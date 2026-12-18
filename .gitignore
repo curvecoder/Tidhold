@@ -1,0 +1,60 @@
+## .NET build output
+[Bb]in/
+[Oo]bj/
+publish/
+dist/
+artifacts/
+
+## IDE
+.vs/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+
+## Quality tooling
+.sonarqube/
+.sonar/
+.sonar-token
+TestResults/
+coverage/
+*.coverage
+*.trx
+.stryker-tmp/
+StrykerOutput/
+
+## Local data and secrets
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite*
+appsettings.*.local.json
+secrets.json
+
+## Logs and caches
+*.log
+logs/
+.cache/
+.playwright/
+
+## OS
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Working documents for delegated tasks
+handoff/
+
+# CodeGraph index (local, rebuilt by codegraph)
+.codegraph/
+
+# Local preview configurations of Claude Code
+.claude/launch.json
+
+## Front-end (Svelte, Vite)
+node_modules/
+web/.svelte-kit/
+web/coverage/
+# Built by `npm run build` from web/ before the .NET build; regenerated on every build
+src/Tidhold.Server/wwwroot/

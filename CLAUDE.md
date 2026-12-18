@@ -1,0 +1,24 @@
+# Tidhold
+
+La charte globale (`~/.claude/CLAUDE.md`) s'applique intégralement ; ce fichier ne contient que ce qui est propre au projet.
+
+## Projet
+- Cloud de fichiers auto-hébergé, sobre en mémoire, multi-utilisateurs : fichiers, partages entre utilisateurs, liens publics éphémères ; chat et autres modules plus tard. Sécurité et performance d'abord. Décisions fondatrices : `docs/adr/0001` à `0005`.
+- Un seul processus : API ASP.NET Core (Minimal APIs, .NET 10) qui sert aussi l'interface Svelte compilée. Cible : conteneur LXC sur Proxmox derrière Nginx Proxy Manager.
+- Solution `Tidhold.slnx`, clé Sonar `Tidhold` :
+  - `src/Tidhold.Server` : hôte ASP.NET Core, endpoints, contrôles de santé, fichiers statiques de l'interface (`wwwroot/`, produit par `web/`, ignoré par Git).
+  - `web/` : interface Svelte 5 + TypeScript (Vite, Vitest, svelte-check), compilée dans `src/Tidhold.Server/wwwroot`.
+  - `tests/Tidhold.Server.Tests` : tests d'intégration (`WebApplicationFactory`), xUnit, AwesomeAssertions.
+  - `tests/Tidhold.Architecture.Tests` : NetArchTest et scans de sources.
+  - `tests/Tidhold.Tests.E2E` : Playwright (Règle 13).
+
+## Langue
+- Code, commentaires, commits et ADR en anglais. Documentation utilisateur en anglais et en français à contenu identique (`X.md` et `X.fr.md`).
+
+## Commandes
+- Interface : `npm --prefix web ci`, `npm --prefix web run check`, `npm --prefix web test`, `npm --prefix web run build`.
+- Boucle rapide .NET : `dotnet build Tidhold.slnx -v q -nologo -clp:ErrorsOnly` puis `dotnet test --no-build -v q --filter <Classe>`.
+- Validation : `./verify.ps1` (SonarQube sur `http://localhost:9000`, jeton dans `SONAR_TOKEN` ou `.sonar-token`).
+
+## Suivi
+- Décisions : `docs/adr/`. Feuille de route : `docs/ROADMAP.md`. Note d'avancement : `docs/progress.md`.
