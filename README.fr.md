@@ -1,0 +1,26 @@
+# Tidhold
+
+Tidhold est un cloud de fichiers auto-hébergé, sobre en mémoire : fichiers, partages entre utilisateurs et liens publics à durée limitée, dans un seul processus, derrière votre propre reverse proxy.
+
+> État : début de développement. Rien n'est encore utilisable ; voir [la feuille de route](docs/ROADMAP.md).
+
+## Conception
+
+- Un seul processus ASP.NET Core sert l'API et une interface Svelte compilée. Ni PHP, ni Redis, ni cron, ni serveur de base de données séparé.
+- SQLite contient les métadonnées ; les fichiers restent sur le disque, dans des emplacements de stockage modifiables depuis l'interface.
+- La sécurité d'abord : vraie adresse du client derrière le proxy, journal de sécurité prêt pour fail2ban ou CrowdSec, limitation de débit, clés d'accès et double facteur, tests de sécurité scriptés.
+- Les mises à jour s'installent à côté de la version en place et se défont en une étape.
+
+Les raisons de chaque choix sont dans [les décisions d'architecture](docs/adr/README.md) (en anglais).
+
+## Compiler depuis les sources
+
+Prérequis : SDK .NET 10, Node.js 22 ou plus récent.
+
+```powershell
+npm --prefix web ci
+npm --prefix web run build
+dotnet run --project src/Tidhold.Server -- --Tidhold:Storage:DataDirectory=C:\TidholdData
+```
+
+`./verify.ps1` exécute tout le pipeline qualité : formatage, vérification des types, audit des dépendances, tests et Quality Gate SonarQube.

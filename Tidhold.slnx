@@ -1,0 +1,10 @@
+﻿<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Tidhold.Server/Tidhold.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tidhold.Architecture.Tests/Tidhold.Architecture.Tests.csproj" />
+    <Project Path="tests/Tidhold.Server.Tests/Tidhold.Server.Tests.csproj" />
+    <Project Path="tests/Tidhold.Tests.E2E/Tidhold.Tests.E2E.csproj" />
+  </Folder>
+</Solution>
