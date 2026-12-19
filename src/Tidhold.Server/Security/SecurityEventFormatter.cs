@@ -25,20 +25,29 @@ internal static class SecurityEventFormatter
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Every security event kind needs a name in the log format."),
     };
 
-    private static string EncodePath(string path, int maximumPathLength)
+    private static string EncodePath(string path, int maximumLength)
     {
-        var source = path.Length > maximumPathLength ? path[..maximumPathLength] : path;
-        var builder = new StringBuilder(source.Length);
+        var builder = new StringBuilder(Math.Min(path.Length, maximumLength));
         Span<byte> bytes = stackalloc byte[4];
-        foreach (var rune in source.EnumerateRunes())
+        foreach (var rune in path.EnumerateRunes())
         {
             if (rune.IsAscii && IsKeptAsIs((char)rune.Value))
             {
+                if (builder.Length + 1 > maximumLength)
+                {
+                    break;
+                }
+
                 builder.Append((char)rune.Value);
                 continue;
             }
 
             var length = rune.EncodeToUtf8(bytes);
+            if (builder.Length + (length * 3) > maximumLength)
+            {
+                break;
+            }
+
             foreach (var value in bytes[..length])
             {
                 builder.Append('%').Append(value.ToString("X2", CultureInfo.InvariantCulture));

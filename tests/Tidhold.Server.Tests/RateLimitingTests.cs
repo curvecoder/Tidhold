@@ -37,7 +37,7 @@ public sealed class RateLimitingTests
             await factory.Server.SendFromAsync(ClientAddress, "/files", cancellationToken: cancellationToken);
         }
 
-        var lines = await File.ReadAllLinesAsync(factory.SecurityLogPath, cancellationToken);
+        var lines = await factory.StopAndReadSecurityLogAsync(cancellationToken);
         lines.Should().ContainSingle().Which.Should().Contain("event=rate-limit-exceeded client=203.0.113.7 path=\"/files\"");
     }
 
@@ -90,17 +90,81 @@ public sealed class RateLimitingTests
     }
 
     [Fact]
-    public async Task RateLimiter_WhenHealthIsPolled_NeverRejects()
+    public async Task RateLimiter_WhenHealthIsPolledBeyondLimit_RejectsLikeAnyPath()
     {
         using var factory = CreateFactory();
         var cancellationToken = TestContext.Current.CancellationToken;
         HttpContext? last = null;
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 3; i++)
         {
-            last = await factory.Server.SendFromAsync(ClientAddress, "/health/live", cancellationToken: cancellationToken);
+            last = await factory.Server.SendFromAsync(ClientAddress, "/health/ready", cancellationToken: cancellationToken);
         }
 
-        last?.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
+        last?.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests, "an Internet client must not poll the readiness probe without limit");
+    }
+
+    [Fact]
+    public async Task RateLimiter_WhenClientKeepsBeingRejected_WritesOneEventPerInterval()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:RateLimiting:PermitLimit"] = "1",
+        });
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await Task.WhenAll(Enumerable.Range(0, 20)
+            .Select(_ => factory.Server.SendFromAsync(ClientAddress, "/files", cancellationToken: cancellationToken)));
+
+        var lines = await factory.StopAndReadSecurityLogAsync(cancellationToken);
+        lines.Should().ContainSingle("a flood of refused requests must not fill the disk");
+    }
+
+    [Fact]
+    public async Task RateLimiter_WhenIpv6ClientRotatesAddressesInItsPrefix_CountsThemAsOneClient()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:RateLimiting:PermitLimit"] = "1",
+        });
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await factory.Server.SendFromAsync("2001:db8:1:2::1", "/", cancellationToken: cancellationToken);
+        var rotated = await factory.Server.SendFromAsync("2001:db8:1:2:ffff::9", "/", cancellationToken: cancellationToken);
+        var otherNetwork = await factory.Server.SendFromAsync("2001:db8:1:3::1", "/", cancellationToken: cancellationToken);
+
+        rotated.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        otherNetwork.Response.StatusCode.Should().NotBe(StatusCodes.Status429TooManyRequests);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/")]
+    [InlineData("health")]
+    public void Start_WhenExemptPathWouldExemptEverythingOrIsRelative_FailsWithMessageNamingTheSetting(string exemptPath)
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:RateLimiting:ExemptPaths:0"] = exemptPath,
+        });
+
+        var start = () => factory.CreateClient();
+
+        start.Should().Throw<Microsoft.Extensions.Options.OptionsValidationException>().Which.Message.Should().Contain("Tidhold:RateLimiting:ExemptPaths");
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("129")]
+    public void Start_WhenIpv6PrefixLengthIsOutOfRange_FailsWithMessageNamingTheSetting(string value)
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:RateLimiting:Ipv6PrefixLength"] = value,
+        });
+
+        var start = () => factory.CreateClient();
+
+        start.Should().Throw<Microsoft.Extensions.Options.OptionsValidationException>().Which.Message.Should().Contain("Tidhold:RateLimiting:Ipv6PrefixLength");
     }
 }

@@ -5,18 +5,40 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Tidhold.Server.Tests;
 
-/// <summary>Hosts the server in memory with its own data directory, deleted when the factory is disposed.</summary>
+/// <summary>
+/// Hosts the server in memory with its own data directory, deleted when the factory is disposed.
+/// The security log goes to a separate folder so tests can read it once the host has stopped and flushed it.
+/// </summary>
 public sealed class TidholdServerFactory(
     IReadOnlyDictionary<string, string>? settings = null,
     Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<Program>
 {
+    private readonly string _logDirectory = Directory.CreateTempSubdirectory("tidhold-log-").FullName;
+    private bool _keepLogUntilRead;
+
     public string DataDirectory { get; } = Directory.CreateTempSubdirectory("tidhold-tests-").FullName;
 
-    public string SecurityLogPath => Path.Combine(DataDirectory, "logs", "security.log");
+    public string SecurityLogPath => Path.Combine(_logDirectory, "security.log");
+
+    /// <summary>Stops the server, which writes every queued event, then returns the lines of the security log.</summary>
+    public async Task<string[]> StopAndReadSecurityLogAsync(CancellationToken cancellationToken)
+    {
+        _keepLogUntilRead = true;
+        await DisposeAsync().ConfigureAwait(false);
+        try
+        {
+            return File.Exists(SecurityLogPath) ? await File.ReadAllLinesAsync(SecurityLogPath, cancellationToken).ConfigureAwait(false) : [];
+        }
+        finally
+        {
+            Directory.Delete(_logDirectory, recursive: true);
+        }
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("Tidhold:Storage:DataDirectory", DataDirectory);
+        builder.UseSetting("Tidhold:Security:LogFile", SecurityLogPath);
         foreach (var (key, value) in settings ?? new Dictionary<string, string>(StringComparer.Ordinal))
         {
             builder.UseSetting(key, value);
@@ -31,9 +53,17 @@ public sealed class TidholdServerFactory(
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing && Directory.Exists(DataDirectory))
+        if (!disposing)
         {
-            Directory.Delete(DataDirectory, recursive: true);
+            return;
+        }
+
+        foreach (var directory in _keepLogUntilRead ? [DataDirectory] : new[] { DataDirectory, _logDirectory })
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
         }
     }
 }

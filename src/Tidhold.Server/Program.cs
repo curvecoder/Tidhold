@@ -12,12 +12,12 @@ builder.Services.AddTidholdReverseProxy(builder.Configuration);
 builder.Services.AddTidholdSecurityHeaders(builder.Configuration);
 builder.Services.AddTidholdSecurityLog(builder.Configuration);
 builder.Services.AddTidholdRateLimiting(builder.Configuration);
-builder.Services.AddTidholdHealthChecks();
+builder.Services.AddTidholdHealthChecks(builder.Configuration);
 
 var app = builder.Build();
 
 // First, so that every later step sees the client address and scheme sent by the trusted proxy.
-app.UseForwardedHeaders();
+app.UseTidholdForwardedHeaders();
 app.UseExceptionHandler();
 app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())
@@ -26,6 +26,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseRateLimiter();
+app.UseOutputCache();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapHealthEndpoints();

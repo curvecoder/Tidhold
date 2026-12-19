@@ -9,6 +9,9 @@ filter    = tidhold
 logpath   = /var/lib/tidhold/logs/security.log
 # Tidhold writes UTC timestamps.
 logtimezone = UTC
+# Never ban the proxy or the local network, even after a configuration mistake.
+ignoreip  = 127.0.0.1/8 ::1 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12
+# Tidhold writes at most one event per client and per minute (Tidhold:Security:EventInterval).
 maxretry  = 5
 findtime  = 10m
 bantime   = 1h

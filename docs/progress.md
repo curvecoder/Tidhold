@@ -18,6 +18,14 @@
 - Errors in problem+json with `traceId`; unknown `/api/*` routes answer 404 instead of `index.html`.
 - Security headers and HSTS configurable.
 
+### Security review of T1 (fixed the same day)
+
+- Flaw found while testing: with `KnownProxies` and `KnownNetworks` both empty, ASP.NET Core's forwarded headers step trusts every sender, so any client could choose its address. Tidhold now applies no forwarded header until a proxy is declared, and warns once when an undeclared address sends `X-Forwarded-For`.
+- Security log: one event per client and interval, bounded queue and single background writer (requests never wait for the disk), path length counted after encoding.
+- Health checks are rate limited like any path; the healthy readiness answer is cached (`Tidhold:Health:CacheDuration`).
+- IPv6 clients counted per /64; `ExemptPaths` validated; `ForwardLimit` configurable for a CDN in front of the proxy.
+- fail2ban docs: `ignoreip`, logrotate, IPv6 limit.
+
 ## Next
 
 - Lot T2: accounts, passkeys and TOTP, groups, SQLite migrations with backup, progressive lockout and block list (moved from T1: they need the database and accounts). Sign-in events go to the security log and the fail2ban filter.

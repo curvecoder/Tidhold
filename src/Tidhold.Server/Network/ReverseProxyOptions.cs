@@ -10,4 +10,7 @@ internal sealed class ReverseProxyOptions
 
     /// <summary>Networks of proxies in CIDR notation, such as <c>172.18.0.0/16</c> for a Docker network.</summary>
     public string[] KnownNetworks { get; set; } = [];
+
+    /// <summary>Proxies in front of Tidhold, counted from the closest one; 2 for a CDN in front of Nginx Proxy Manager.</summary>
+    public int ForwardLimit { get; set; } = 1;
 }

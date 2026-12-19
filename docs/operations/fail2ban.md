@@ -19,6 +19,20 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
 
   Sign-in, second factor, invalid link token and denied access events will be added with the features that raise them.
 - The path is percent-encoded: a client cannot add a line or a fake `client=` field through the URL.
+- One event of a kind is written per client and per minute (`Tidhold:Security:EventInterval`), so a flood cannot fill the disk. The default jail therefore bans a client after 5 minutes of abuse within 10 minutes; lower `maxretry` or the interval for a faster ban.
+- Rotate the file with logrotate, using `copytruncate` or not: Tidhold opens it for each line.
+
+  ```
+  /var/lib/tidhold/logs/security.log {
+      weekly
+      rotate 8
+      compress
+      missingok
+      notifempty
+  }
+  ```
+
+- IPv6: the rate limit counts a whole /64 as one client, but fail2ban bans the address written in the line. A client rotating addresses inside its /64 stays limited by Tidhold, not banned by fail2ban.
 
 ## The client address must be the real one
 
@@ -50,8 +64,9 @@ Run fail2ban on the machine that runs Nginx Proxy Manager, and make the Tidhold 
 
 1. Copy `deploy/fail2ban/filter.d/tidhold.conf` to `/etc/fail2ban/filter.d/`.
 2. Copy `deploy/fail2ban/jail.d/tidhold.local` to `/etc/fail2ban/jail.d/` and set `logpath`.
-3. If Nginx Proxy Manager runs in Docker, uncomment the `action` line: Docker bypasses the INPUT chain, and only `DOCKER-USER` stops traffic to a container.
-4. Check the filter against the real log, then reload:
+3. Add the address of Nginx Proxy Manager and your local network to `ignoreip` in the jail, so a configuration mistake never bans them.
+4. If Nginx Proxy Manager runs in Docker, uncomment the `action` line: Docker bypasses the INPUT chain, and only `DOCKER-USER` stops traffic to a container.
+5. Check the filter against the real log, then reload:
 
    ```sh
    fail2ban-regex /var/lib/tidhold/logs/security.log /etc/fail2ban/filter.d/tidhold.conf
@@ -61,7 +76,7 @@ Run fail2ban on the machine that runs Nginx Proxy Manager, and make the Tidhold 
 
 Default jail: 5 events in 10 minutes ban the address for 1 hour.
 
-The filter is tested by Tidhold's test suite against the lines the server writes. fail2ban itself does not run in that suite, so step 4 is the first run against real fail2ban.
+The filter is tested by Tidhold's test suite against the lines the server writes. fail2ban itself does not run in that suite, so step 5 is the first run against real fail2ban.
 
 ## CrowdSec instead of fail2ban
 

@@ -62,4 +62,16 @@ public sealed class SecurityEventFormatterTests
 
         line.Should().EndWith("path=\"/abc\"");
     }
+
+    [Fact]
+    public void Format_WhenEncodedPathExceedsMaximum_CutsItWithoutSplittingAnEncodedByte()
+    {
+        var securityEvent = new SecurityEvent(SecurityEventKind.RateLimitExceeded, IPAddress.Parse("203.0.113.7"), "/" + new string('\u20AC', 200));
+
+        var line = SecurityEventFormatter.Format(securityEvent, Timestamp, maximumPathLength: 20);
+
+        var path = line[(line.IndexOf("path=\"", StringComparison.Ordinal) + 6)..^1];
+        path.Length.Should().BeLessThanOrEqualTo(20, "the maximum applies to the written line, after encoding");
+        path.Should().MatchRegex("^/(%[0-9A-F]{2})*$");
+    }
 }

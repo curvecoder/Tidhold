@@ -19,6 +19,20 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
 
   Les événements de connexion, de double facteur, de jeton de lien invalide et d'accès refusé arriveront avec les fonctionnalités qui les produisent.
 - Le chemin est encodé en pourcentage : un client ne peut ajouter ni une ligne ni un faux champ `client=` par l'URL.
+- Un seul événement d'un type est écrit par client et par minute (`Tidhold:Security:EventInterval`), pour qu'un afflux ne remplisse pas le disque. La jail par défaut bannit donc un client après 5 minutes d'abus sur 10 minutes ; baissez `maxretry` ou l'intervalle pour bannir plus vite.
+- Faites tourner le fichier avec logrotate, avec ou sans `copytruncate` : Tidhold l'ouvre à chaque ligne.
+
+  ```
+  /var/lib/tidhold/logs/security.log {
+      weekly
+      rotate 8
+      compress
+      missingok
+      notifempty
+  }
+  ```
+
+- IPv6 : la limitation de débit compte un /64 entier comme un seul client, mais fail2ban bannit l'adresse écrite dans la ligne. Un client qui change d'adresse dans son /64 reste limité par Tidhold, sans être banni par fail2ban.
 
 ## L'adresse du client doit être la vraie
 
@@ -50,8 +64,9 @@ Faites tourner fail2ban sur la machine de Nginx Proxy Manager, et rendez-y lisib
 
 1. Copiez `deploy/fail2ban/filter.d/tidhold.conf` dans `/etc/fail2ban/filter.d/`.
 2. Copiez `deploy/fail2ban/jail.d/tidhold.local` dans `/etc/fail2ban/jail.d/` et réglez `logpath`.
-3. Si Nginx Proxy Manager tourne dans Docker, décommentez la ligne `action` : Docker contourne la chaîne INPUT, et seule `DOCKER-USER` arrête le trafic vers un conteneur.
-4. Vérifiez le filtre sur le vrai journal, puis rechargez :
+3. Ajoutez l'adresse de Nginx Proxy Manager et votre réseau local à `ignoreip` dans la jail, pour qu'une erreur de configuration ne les bannisse jamais.
+4. Si Nginx Proxy Manager tourne dans Docker, décommentez la ligne `action` : Docker contourne la chaîne INPUT, et seule `DOCKER-USER` arrête le trafic vers un conteneur.
+5. Vérifiez le filtre sur le vrai journal, puis rechargez :
 
    ```sh
    fail2ban-regex /var/lib/tidhold/logs/security.log /etc/fail2ban/filter.d/tidhold.conf
@@ -61,7 +76,7 @@ Faites tourner fail2ban sur la machine de Nginx Proxy Manager, et rendez-y lisib
 
 Jail par défaut : 5 événements en 10 minutes bannissent l'adresse pendant 1 heure.
 
-Le filtre est testé par la suite de tests de Tidhold contre les lignes qu'écrit le serveur. fail2ban lui-même ne tourne pas dans cette suite : l'étape 4 est donc le premier passage sur un vrai fail2ban.
+Le filtre est testé par la suite de tests de Tidhold contre les lignes qu'écrit le serveur. fail2ban lui-même ne tourne pas dans cette suite : l'étape 5 est donc le premier passage sur un vrai fail2ban.
 
 ## CrowdSec à la place de fail2ban
 

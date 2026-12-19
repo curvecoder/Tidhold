@@ -16,6 +16,10 @@ internal sealed class ReverseProxyOptionsValidator : IValidateOptions<ReversePro
                 .Where(value => !IPNetwork.TryParse(value, out _))
                 .Select(value => $"{ReverseProxyOptions.SectionName}:KnownNetworks contains '{value}', which is not a network in CIDR notation such as 172.18.0.0/16."))
             .ToList();
+        if (options.ForwardLimit < 1)
+        {
+            failures.Add($"{ReverseProxyOptions.SectionName}:ForwardLimit must be at least 1.");
+        }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }

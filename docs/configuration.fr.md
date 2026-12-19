@@ -24,8 +24,9 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 |---------|--------|-------------|
 | `Tidhold:ReverseProxy:KnownProxies` | vide | Adresses IP des proxys autorisés à envoyer `X-Forwarded-For` et `X-Forwarded-Proto`, comme Nginx Proxy Manager. |
 | `Tidhold:ReverseProxy:KnownNetworks` | vide | Idem, sous forme de plages CIDR (`172.18.0.0/16`). |
+| `Tidhold:ReverseProxy:ForwardLimit` | `1` | Nombre de proxys devant Tidhold, comptés depuis le plus proche. Mettre `2` pour un CDN devant Nginx Proxy Manager, et déclarer les deux. |
 
-Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque requête est comptée pour l'adresse de sa connexion TCP.
+Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque requête est comptée pour l'adresse de sa connexion TCP. Si une adresse non déclarée envoie `X-Forwarded-For`, Tidhold écrit un avertissement unique qui la nomme : derrière un proxy, cette adresse doit être déclarée, sinon tous les clients partagent une seule limite.
 
 ## Limitation de débit
 
@@ -33,14 +34,24 @@ Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque req
 |---------|--------|-------------|
 | `Tidhold:RateLimiting:PermitLimit` | `300` | Requêtes qu'une adresse cliente peut envoyer par fenêtre. |
 | `Tidhold:RateLimiting:Window` | `00:01:00` | Durée de la fenêtre. Un client refusé reçoit `429` avec `Retry-After` égal à cette durée en secondes. |
-| `Tidhold:RateLimiting:ExemptPaths` | `/health` | Préfixes de chemins jamais limités. Renseigner cette liste remplace la valeur par défaut : gardez-y `/health` si un superviseur interroge les contrôles de santé. |
+| `Tidhold:RateLimiting:ExemptPaths` | vide | Préfixes de chemins jamais limités, chacun commençant par `/`. Les contrôles de santé sont limités comme tout chemin par défaut, puisque le proxy les rend accessibles depuis Internet. Une entrée vide ou `/` seul arrête le démarrage. |
+| `Tidhold:RateLimiting:Ipv6PrefixLength` | `64` | Les clients IPv6 sont comptés par réseau de cette longueur de préfixe, car une connexion domestique reçoit un /64 entier et pourrait changer d'adresse. |
 
 ## Journal de sécurité
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Security:LogFile` | `logs/security.log` sous le dossier de données | Fichier lu par fail2ban ou CrowdSec. Voir [fail2ban](operations/fail2ban.fr.md). |
-| `Tidhold:Security:MaximumPathLength` | `256` | Longueur maximale du chemin de requête gardé dans une ligne, pour qu'un client ne remplisse pas le disque avec des URL longues. |
+| `Tidhold:Security:MaximumPathLength` | `256` | Longueur maximale du chemin de requête gardé dans une ligne, comptée après encodage, pour qu'un client ne remplisse pas le disque avec des URL longues. |
+| `Tidhold:Security:EventInterval` | `00:01:00` | Un seul événement d'un type est écrit par client et par intervalle. `00:00:00` écrit chaque événement. |
+| `Tidhold:Security:TrackedClients` | `10000` | Clients mémorisés pendant l'intervalle. Quand tous sont récents, les événements des nouveaux clients sont tout de même écrits. |
+| `Tidhold:Security:QueueCapacity` | `1000` | Lignes en attente d'écriture. Au-delà, les nouvelles lignes sont abandonnées, et le journal de l'application indique combien. |
+
+## Contrôles de santé
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Health:CacheDuration` | `00:00:05` | Durée pendant laquelle une réponse de disponibilité saine est réutilisée, pour qu'une interrogation répétée ne refasse pas le travail sur le disque. `00:00:00` désactive le cache. |
 
 ## En-têtes de sécurité
 

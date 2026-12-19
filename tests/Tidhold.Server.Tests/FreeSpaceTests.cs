@@ -55,6 +55,32 @@ public sealed class FreeSpaceTests
             .Which.Message.Should().Contain("Tidhold:Storage:MinimumFreeSpaceMegabytes");
     }
 
+    [Fact]
+    public async Task HealthReady_WhenPolledTwiceWithinCacheDuration_ChecksTheDiskOnce()
+    {
+        var reader = new CountingFreeSpaceReader();
+        using var factory = new TidholdServerFactory(
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Health:CacheDuration"] = "00:01:00" },
+            services => services.Replace(ServiceDescriptor.Singleton<IFreeSpaceReader>(reader)));
+        using var client = factory.CreateClient();
+
+        using var first = await client.GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var second = await client.GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        reader.Calls.Should().Be(1, "repeated polling must not repeat disk work");
+    }
+
+    [Fact]
+    public void Start_WhenHealthCacheDurationIsNegative_FailsWithMessageNamingTheSetting()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Health:CacheDuration"] = "-00:00:01" });
+
+        var start = () => factory.CreateClient();
+
+        start.Should().Throw<Microsoft.Extensions.Options.OptionsValidationException>()
+            .Which.Message.Should().Contain("Tidhold:Health:CacheDuration");
+    }
+
     private static TidholdServerFactory CreateFactory(long? availableBytes, string minimumMegabytes) =>
         new(
             new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Storage:MinimumFreeSpaceMegabytes"] = minimumMegabytes },
@@ -63,5 +89,18 @@ public sealed class FreeSpaceTests
     private sealed class FixedFreeSpaceReader(long? availableBytes) : IFreeSpaceReader
     {
         public long? GetAvailableBytes(string directory) => availableBytes;
+    }
+
+    private sealed class CountingFreeSpaceReader : IFreeSpaceReader
+    {
+        private int _calls;
+
+        public int Calls => _calls;
+
+        public long? GetAvailableBytes(string directory)
+        {
+            Interlocked.Increment(ref _calls);
+            return 4096 * OneMegabyte;
+        }
     }
 }

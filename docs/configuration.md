@@ -24,8 +24,9 @@ Durations use the `[d.]hh:mm:ss` format: `00:01:00` is one minute, `365.00:00:00
 |---------|---------|-------------|
 | `Tidhold:ReverseProxy:KnownProxies` | empty | IP addresses of the proxies allowed to send `X-Forwarded-For` and `X-Forwarded-Proto`, such as Nginx Proxy Manager. |
 | `Tidhold:ReverseProxy:KnownNetworks` | empty | Same, as CIDR ranges (`172.18.0.0/16`). |
+| `Tidhold:ReverseProxy:ForwardLimit` | `1` | Number of proxies in front of Tidhold, counted from the closest one. Set `2` for a CDN in front of Nginx Proxy Manager, and declare both. |
 
-While both are empty, forwarded headers are ignored and every request is counted against the address of its TCP connection.
+While both are empty, forwarded headers are ignored and every request is counted against the address of its TCP connection. If an undeclared address sends `X-Forwarded-For`, Tidhold writes one warning naming it: behind a proxy, that address must be declared, otherwise all clients share one limit.
 
 ## Rate limiting
 
@@ -33,14 +34,24 @@ While both are empty, forwarded headers are ignored and every request is counted
 |---------|---------|-------------|
 | `Tidhold:RateLimiting:PermitLimit` | `300` | Requests one client address may send per window. |
 | `Tidhold:RateLimiting:Window` | `00:01:00` | Length of the window. A refused client gets `429` with `Retry-After` set to this length in seconds. |
-| `Tidhold:RateLimiting:ExemptPaths` | `/health` | Path prefixes never limited. Setting this list replaces the default, so keep `/health` in it if a supervisor polls the health checks. |
+| `Tidhold:RateLimiting:ExemptPaths` | empty | Path prefixes never limited, each starting with `/`. Health checks are limited like any path by default, since the proxy makes them reachable from the Internet. An empty entry or `/` alone stops the start. |
+| `Tidhold:RateLimiting:Ipv6PrefixLength` | `64` | IPv6 clients are counted per network of this prefix length, since a home connection receives a whole /64 and could rotate addresses. |
 
 ## Security log
 
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `Tidhold:Security:LogFile` | `logs/security.log` under the data folder | File read by fail2ban or CrowdSec. See [fail2ban](operations/fail2ban.md). |
-| `Tidhold:Security:MaximumPathLength` | `256` | Longest request path kept in a line, so a client cannot fill the disk with long URLs. |
+| `Tidhold:Security:MaximumPathLength` | `256` | Longest request path kept in a line, counted after percent-encoding, so a client cannot fill the disk with long URLs. |
+| `Tidhold:Security:EventInterval` | `00:01:00` | One event of a kind is written per client and per interval. `00:00:00` writes every event. |
+| `Tidhold:Security:TrackedClients` | `10000` | Clients remembered for the interval. When all are recent, events of new clients are still written. |
+| `Tidhold:Security:QueueCapacity` | `1000` | Lines waiting for the disk. Beyond it new lines are dropped, and the application log reports how many. |
+
+## Health checks
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Health:CacheDuration` | `00:00:05` | How long a healthy readiness answer is reused, so polling does not repeat disk work. `00:00:00` turns the cache off. |
 
 ## Security headers
 

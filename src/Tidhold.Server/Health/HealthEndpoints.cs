@@ -1,16 +1,26 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 
 namespace Tidhold.Server.Health;
 
 internal static class HealthEndpoints
 {
     private const string ReadinessTag = "ready";
+    private const string ReadinessCachePolicy = "readiness";
 
-    public static IServiceCollection AddTidholdHealthChecks(this IServiceCollection services)
+    public static IServiceCollection AddTidholdHealthChecks(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOptions<HealthSettings>()
+            .Bind(configuration.GetSection(HealthSettings.SectionName))
+            .Validate(settings => settings.CacheDuration >= TimeSpan.Zero, $"The setting {HealthSettings.SectionName}:CacheDuration cannot be negative.")
+            .ValidateOnStart();
         services.AddHealthChecks()
             .AddCheck<DataDirectoryHealthCheck>("data-directory", tags: [ReadinessTag])
             .AddCheck<FreeSpaceHealthCheck>("free-space", tags: [ReadinessTag]);
+        services.AddOutputCache();
+        services.AddOptions<Microsoft.AspNetCore.OutputCaching.OutputCacheOptions>()
+            .Configure<IOptions<HealthSettings>>((cache, settings) =>
+                cache.AddPolicy(ReadinessCachePolicy, policy => policy.Expire(settings.Value.CacheDuration).With(_ => settings.Value.CacheDuration > TimeSpan.Zero)));
 
         return services;
     }
@@ -19,7 +29,8 @@ internal static class HealthEndpoints
     {
         // Liveness runs no check: a full disk must not make the supervisor restart a process that is still serving reads.
         endpoints.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-        endpoints.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(ReadinessTag) });
+        endpoints.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(ReadinessTag) })
+            .CacheOutput(ReadinessCachePolicy);
 
         return endpoints;
     }
