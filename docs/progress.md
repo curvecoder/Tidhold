@@ -47,6 +47,8 @@
 
 - T11: design pass (ADR 0015): graphite neutrals and one ink accent in `web/src/app.css` (light and dark), Lucide icons (`@lucide/svelte`) compiled in, a header with the current section marked, the file list in one card with tiles, photo thumbnails, the extension as a small label and icon actions (names kept in `aria-label`), an empty state, centred cards before sign-in, a quiet tab bar in the administration, and the public link page restyled to match. The greeting heading is gone: the E2E tests now check the account link in the banner, and the phone test names the elements that stick out (it caught a folder field pushing its button past a 375 px screen).
 
+- Release v0.1.0 (2026-12-19): tag on `9d9d100`, GitHub Release published on the private repository `curvecoder/Tidhold` with the `linux-x64` and `linux-arm64` archives and `SHA256SUMS.txt`. Preparing it fixed the packaging script under Windows PowerShell and the checksum file (line feeds only, archives of the run only).
+
 ## Next
 
 - The roadmap T0 to T11 is done; next lots to be decided (chat module, account deletion, WebDAV, online editing).
