@@ -75,6 +75,16 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 | `Tidhold:Files:DefaultLocationName` | `Default` | Nom affiché du premier emplacement de stockage. |
 | `Tidhold:Files:LocationNameMaximumLength` | `64` | Longueur maximale du nom d'un emplacement de stockage, entre 1 et 64. |
 
+## Partages
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Shares:DirectoryQueryMinimumLength` | `2` | Nombre minimal de caractères à saisir pour chercher des personnes et des groupes avec qui partager, pour qu'une requête ne puisse pas lister tous les comptes. |
+| `Tidhold:Shares:DirectoryQueryMaximumLength` | `64` | Longueur maximale du texte cherché ; au moins égale à `DirectoryQueryMinimumLength`. |
+| `Tidhold:Shares:DirectorySearchLimit` | `30` | Recherches dans l'annuaire permises à un utilisateur par `DirectorySearchWindow` ; au-delà, réponse 429. Au moins 1. |
+| `Tidhold:Shares:DirectorySearchWindow` | `00:01:00` | Fenêtre sur laquelle `DirectorySearchLimit` est compté ; supérieure à zéro. |
+| `Tidhold:Shares:DirectoryMaximumResults` | `20` | Nombre maximal de comptes, et de groupes, renvoyés par une recherche, entre 1 et 1000. Les comptes désactivés et la personne qui cherche ne sont jamais renvoyés. |
+
 ## Groupes
 
 | Réglage | Défaut | Description |

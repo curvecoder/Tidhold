@@ -14,7 +14,7 @@ internal static class FileEndpoints
 
     public static async Task<IResult> ListAsync(HttpContext context, string? path, FileRequestResolver resolver, FileNameRules rules, IOptions<FilesOptions> files)
     {
-        var (grant, relative, failure) = await resolver.ResolveAsync(context, path).ConfigureAwait(false);
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
         if (grant is null)
         {
             return failure ?? TypedResults.NotFound();
@@ -37,12 +37,12 @@ internal static class FileEndpoints
             .Take(maximum + 1)
             .ToList();
         var truncated = entries.Count > maximum;
-        return TypedResults.Ok(new FolderListing(relative.Value, truncated ? entries[..maximum] : entries, truncated));
+        return TypedResults.Ok(new FolderListing(relative.Value, truncated ? entries[..maximum] : entries, truncated, ShareRightText.Of(grant.Access)));
     }
 
-    public static async Task<IResult> CreateFolderAsync(HttpContext context, FolderRequest request, FileRequestResolver resolver)
+    public static async Task<IResult> CreateFolderAsync(HttpContext context, FolderRequest request, FileRequestResolver resolver, ShareFollower follower)
     {
-        var (grant, relative, failure) = await resolver.ResolveAsync(context, request.Path).ConfigureAwait(false);
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, request.Path, SpaceAccess.Write).ConfigureAwait(false);
         if (grant is null)
         {
             return failure ?? TypedResults.NotFound();
@@ -58,13 +58,15 @@ internal static class FileEndpoints
             return FolderNotFound();
         }
 
+        // A share still naming this path belongs to a folder that is gone; the new folder must not inherit its grants.
+        await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
         var created = Directory.CreateDirectory(grant.FullPath);
         return TypedResults.Created($"/api/files/list?path={Uri.EscapeDataString(relative.Value)}", FileEntry.Of(created));
     }
 
     public static async Task<IResult> DownloadAsync(HttpContext context, string? path, FileRequestResolver resolver)
     {
-        var (grant, relative, failure) = await resolver.ResolveAsync(context, path).ConfigureAwait(false);
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
         if (grant is null)
         {
             return failure ?? TypedResults.NotFound();
@@ -97,7 +99,7 @@ internal static class FileEndpoints
         IOptions<FilesOptions> files,
         IOptions<StorageOptions> storage)
     {
-        var (grant, relative, failure) = await resolver.ResolveAsync(context, path).ConfigureAwait(false);
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write).ConfigureAwait(false);
         if (grant is null)
         {
             return failure ?? TypedResults.NotFound();

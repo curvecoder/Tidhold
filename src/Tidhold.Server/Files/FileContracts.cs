@@ -15,7 +15,8 @@ internal sealed record FileEntry(string Name, bool IsFolder, long? Size, DateTim
 /// <param name="Path">Path of the folder, empty for the home.</param>
 /// <param name="Entries">Its files and folders.</param>
 /// <param name="Truncated">Whether the folder holds more entries than a listing returns.</param>
-internal sealed record FolderListing(string Path, IReadOnlyList<FileEntry> Entries, bool Truncated);
+/// <param name="Access">What the user may do here: owner, manage, write or read.</param>
+internal sealed record FolderListing(string Path, IReadOnlyList<FileEntry> Entries, bool Truncated, string Access);
 
 /// <summary>A file or folder to move or rename.</summary>
 /// <param name="From">Current path.</param>

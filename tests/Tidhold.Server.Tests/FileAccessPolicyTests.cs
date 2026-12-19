@@ -124,6 +124,6 @@ public sealed class FileAccessPolicyTests
         var policy = scope.ServiceProvider.GetRequiredService<FileAccessPolicy>();
         var rules = scope.ServiceProvider.GetRequiredService<FileNameRules>();
         var relative = RelativePath.Parse(path, rules).Path ?? throw new InvalidOperationException($"Invalid test path {path}.");
-        return await policy.AuthorizeAsync(userId, FileSpace.Home, relative, Token);
+        return await policy.AuthorizeAsync(userId, FileSpace.Home, relative, SpaceAccess.Read, Token);
     }
 }

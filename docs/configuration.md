@@ -75,6 +75,16 @@ With the default empty list, administration is reachable from the Internet and p
 | `Tidhold:Files:DefaultLocationName` | `Default` | Name shown for the first storage location. |
 | `Tidhold:Files:LocationNameMaximumLength` | `64` | Longest storage location name, between 1 and 64. |
 
+## Shares
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Shares:DirectoryQueryMinimumLength` | `2` | Fewest characters a user types to search for people and groups to share with, so that one request cannot list every account. |
+| `Tidhold:Shares:DirectoryQueryMaximumLength` | `64` | Longest search text; must be at least `DirectoryQueryMinimumLength`. |
+| `Tidhold:Shares:DirectorySearchLimit` | `30` | Directory searches one user may run per `DirectorySearchWindow`; more answer 429. At least 1. |
+| `Tidhold:Shares:DirectorySearchWindow` | `00:01:00` | Window over which `DirectorySearchLimit` is counted; greater than zero. |
+| `Tidhold:Shares:DirectoryMaximumResults` | `20` | Most accounts, and most groups, one search returns, between 1 and 1000. Disabled accounts and the person searching are never returned. |
+
 ## Groups
 
 | Setting | Default | Description |

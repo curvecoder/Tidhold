@@ -25,6 +25,18 @@ internal static class FilesRegistration
                 options => options.DefaultLocationName.Trim().Length >= 1 && options.DefaultLocationName.Trim().Length <= options.LocationNameMaximumLength,
                 $"The setting {section}:DefaultLocationName must have 1 to LocationNameMaximumLength characters.")
             .ValidateOnStart();
+        const string shares = SharesOptions.SectionName;
+        services.AddOptions<SharesOptions>()
+            .Bind(configuration.GetSection(shares))
+            .Validate(options => options.DirectoryQueryMinimumLength >= 1, $"The setting {shares}:DirectoryQueryMinimumLength must be at least 1.")
+            .Validate(
+                options => options.DirectoryQueryMaximumLength >= options.DirectoryQueryMinimumLength,
+                $"The setting {shares}:DirectoryQueryMaximumLength must be at least DirectoryQueryMinimumLength.")
+            .Validate(options => options.DirectoryMaximumResults is >= 1 and <= 1000, $"The setting {shares}:DirectoryMaximumResults must be between 1 and 1000.")
+            .Validate(options => options.DirectorySearchLimit >= 1, $"The setting {shares}:DirectorySearchLimit must be at least 1.")
+            .Validate(options => options.DirectorySearchWindow > TimeSpan.Zero, $"The setting {shares}:DirectorySearchWindow must be greater than zero.")
+            .ValidateOnStart();
+
         services.AddSingleton(provider =>
         {
             var settings = provider.GetRequiredService<IOptions<FilesOptions>>().Value;
@@ -32,9 +44,13 @@ internal static class FilesRegistration
         });
         services.AddScoped<StorageLocationCatalog>();
         services.AddScoped<FileAccessPolicy>();
+        services.AddScoped<ShareAccessReader>();
+        services.AddScoped<ShareFollower>();
+        services.AddScoped<ShareCatalog>();
         services.AddScoped<FileRequestResolver>();
         services.AddScoped<UploadLeftoverCleaner>();
         services.AddSingleton<UploadSlots>();
+        services.AddSingleton<DirectorySearchLimiter>();
 
         // Registered after the database, so that the migrations have run when it reads the locations.
         services.AddHostedService<UploadLeftoverStartup>();
@@ -68,6 +84,17 @@ internal static class FilesRegistration
         files.MapPost("/move", FileOrganizationEndpoints.MoveAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider));
         files.MapDelete(string.Empty, FileOrganizationEndpoints.DeleteAsync);
         files.MapPut("/content", FileEndpoints.UploadAsync).WithMetadata(new UploadSizeLimit(endpoints.ServiceProvider));
+
+        var bodyLimit = new Accounts.RequestBodyLimit(endpoints.ServiceProvider);
+        var shares = endpoints.MapGroup("/api/shares").RequireAuthorization();
+        shares.MapGet(string.Empty, ShareEndpoints.OwnedAsync);
+        shares.MapPost(string.Empty, ShareEndpoints.CreateAsync).WithMetadata(bodyLimit);
+        shares.MapGet("/incoming", ShareEndpoints.IncomingAsync);
+        shares.MapGet("/{id:guid}", ShareEndpoints.DescribeAsync);
+        shares.MapDelete("/{id:guid}", ShareEndpoints.DeleteAsync);
+        shares.MapPut("/{id:guid}/grants", ShareGrantEndpoints.GrantAsync).WithMetadata(bodyLimit);
+        shares.MapDelete("/{id:guid}/grants/{kind}/{granteeId:guid}", ShareGrantEndpoints.RevokeAsync);
+        endpoints.MapGet("/api/directory", DirectoryEndpoints.SearchAsync).RequireAuthorization();
         return endpoints;
     }
 }

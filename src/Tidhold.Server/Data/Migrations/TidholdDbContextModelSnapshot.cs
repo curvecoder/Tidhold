@@ -198,6 +198,70 @@ namespace Tidhold.Server.Data.Migrations
                     b.ToTable("BlockedNetworks");
                 });
 
+            modelBuilder.Entity("Tidhold.Server.Data.Share", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "Path")
+                        .IsUnique();
+
+                    b.ToTable("Shares");
+                });
+
+            modelBuilder.Entity("Tidhold.Server.Data.ShareGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Right")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ShareId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ShareId", "GroupId")
+                        .IsUnique();
+
+                    b.HasIndex("ShareId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("ShareGrants", t =>
+                        {
+                            t.HasCheckConstraint("CK_ShareGrants_OneGrantee", "(\"UserId\" IS NULL) <> (\"GroupId\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Tidhold.Server.Data.StorageLocation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -516,6 +580,34 @@ namespace Tidhold.Server.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Tidhold.Server.Data.Share", b =>
+                {
+                    b.HasOne("Tidhold.Server.Data.TidholdUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tidhold.Server.Data.ShareGrant", b =>
+                {
+                    b.HasOne("Tidhold.Server.Data.UserGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Tidhold.Server.Data.Share", null)
+                        .WithMany("Grants")
+                        .HasForeignKey("ShareId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Tidhold.Server.Data.TidholdUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("Tidhold.Server.Data.UserGroupMember", b =>
                 {
                     b.HasOne("Tidhold.Server.Data.UserGroup", null)
@@ -544,6 +636,11 @@ namespace Tidhold.Server.Data.Migrations
                         .HasForeignKey("Tidhold.Server.Data.UserHome", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Tidhold.Server.Data.Share", b =>
+                {
+                    b.Navigation("Grants");
                 });
 
             modelBuilder.Entity("Tidhold.Server.Data.UserGroup", b =>

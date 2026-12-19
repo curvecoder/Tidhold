@@ -207,7 +207,7 @@ public sealed class StorageLocationAdministrationTests
     private static async Task<string> HomeOfAsync(TidholdServerFactory factory, Guid userId)
     {
         await using var scope = factory.Services.CreateAsyncScope();
-        var decision = await scope.ServiceProvider.GetRequiredService<FileAccessPolicy>().AuthorizeAsync(userId, FileSpace.Home, RelativePath.Root, Token);
+        var decision = await scope.ServiceProvider.GetRequiredService<FileAccessPolicy>().AuthorizeAsync(userId, FileSpace.Home, RelativePath.Root, SpaceAccess.Read, Token);
         return decision.Grant?.FullPath ?? throw new InvalidOperationException($"No home: {decision.Refusal}.");
     }
 }

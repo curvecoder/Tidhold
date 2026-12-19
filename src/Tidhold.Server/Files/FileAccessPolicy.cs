@@ -4,10 +4,22 @@ using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Files;
 
-/// <summary>The spaces a path can be resolved in. T3 has only the user's own home; shares come with T5.</summary>
-internal enum FileSpace
+/// <summary>The space a path is resolved in: the user's own home, or a share they were given (ADR 0009).</summary>
+/// <param name="ShareId">Share to open; none for the user's home.</param>
+internal readonly record struct FileSpace(Guid? ShareId)
 {
-    Home,
+    public static FileSpace Home => default;
+
+    public static FileSpace Share(Guid shareId) => new(shareId);
+}
+
+/// <summary>What a user may do in a space; each level includes the ones before it.</summary>
+internal enum SpaceAccess
+{
+    Read = 1,
+    Write = 2,
+    Manage = 3,
+    Owner = 4,
 }
 
 /// <summary>Why a path was not resolved.</summary>
@@ -18,14 +30,42 @@ internal enum FileAccessRefusal
 
     /// <summary>A folder of the path is a link, which could lead outside the space.</summary>
     LinkInPath,
+
+    /// <summary>The share does not exist, is not given to the user, its owner is disabled or its folder is gone.</summary>
+    SpaceNotFound,
+
+    /// <summary>The user may open the space but not do what the request asks.</summary>
+    AccessTooLow,
 }
 
 /// <summary>A path the user may use, resolved on the server's disk.</summary>
 /// <param name="UserId">User the grant was given to.</param>
+/// <param name="OwnerId">Owner of the home that holds the space: the user for a home, the share's owner for a share.</param>
+/// <param name="SpaceFolder">Folder of the space relative to the owner's home: empty for a home, the share's path otherwise.</param>
+/// <param name="Access">What the user may do in the space.</param>
 /// <param name="LocationRootPath">Folder of the storage location that holds the space; uploads are staged there.</param>
 /// <param name="RootPath">Full path of the space's folder.</param>
 /// <param name="FullPath">Full path of the requested entry, inside <paramref name="RootPath"/>; it may not exist yet.</param>
-internal sealed record FileAccessGrant(Guid UserId, string LocationRootPath, string RootPath, string FullPath);
+internal sealed record FileAccessGrant(
+    Guid UserId,
+    Guid OwnerId,
+    string SpaceFolder,
+    SpaceAccess Access,
+    string LocationRootPath,
+    string RootPath,
+    string FullPath)
+{
+    /// <summary>Path of the requested entry relative to the owner's home, as shares store it.</summary>
+    public string HomePathOf(RelativePath path)
+    {
+        if (SpaceFolder.Length == 0)
+        {
+            return path.Value;
+        }
+
+        return path.IsRoot ? SpaceFolder : $"{SpaceFolder}/{path.Value}";
+    }
+}
 
 /// <summary>Either a grant or the reason for a refusal.</summary>
 internal sealed record FileAccessDecision(FileAccessGrant? Grant, FileAccessRefusal? Refusal)
@@ -37,19 +77,33 @@ internal sealed record FileAccessDecision(FileAccessGrant? Grant, FileAccessRefu
 /// The only code that turns a user, a space and a relative path into a path on disk (ADR 0008). Every file endpoint goes
 /// through it, so the rules below cannot be skipped by one forgotten call site.
 /// </summary>
-internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocationCatalog catalog, TimeProvider timeProvider)
+internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocationCatalog catalog, ShareAccessReader shares, TimeProvider timeProvider)
 {
     private const string HomesFolder = "homes";
 
-    /// <summary>Resolves <paramref name="path"/> in a space of <paramref name="userId"/>, creating the user's home on first use.</summary>
-    public async Task<FileAccessDecision> AuthorizeAsync(Guid userId, FileSpace space, RelativePath path, CancellationToken cancellationToken)
+    /// <summary>
+    /// Resolves <paramref name="path"/> in a space <paramref name="userId"/> may open with at least <paramref name="required"/>,
+    /// creating the user's home on first use.
+    /// </summary>
+    public async Task<FileAccessDecision> AuthorizeAsync(Guid userId, FileSpace space, RelativePath path, SpaceAccess required, CancellationToken cancellationToken)
     {
-        if (space != FileSpace.Home)
+        var (ownerId, spaceFolder, access) = (userId, string.Empty, SpaceAccess.Owner);
+        if (space.ShareId is { } shareId)
         {
-            throw new ArgumentOutOfRangeException(nameof(space), space, "Only homes exist in this version.");
+            if (await shares.FindAsync(userId, shareId, cancellationToken).ConfigureAwait(false) is not { } opened)
+            {
+                return FileAccessDecision.Refuse(FileAccessRefusal.SpaceNotFound);
+            }
+
+            (ownerId, spaceFolder, access) = (opened.Share.OwnerId, opened.Share.Path, opened.Access);
         }
 
-        var home = await FindOrCreateHomeAsync(userId, cancellationToken).ConfigureAwait(false);
+        if (access < required)
+        {
+            return FileAccessDecision.Refuse(FileAccessRefusal.AccessTooLow);
+        }
+
+        var home = await FindOrCreateHomeAsync(ownerId, cancellationToken).ConfigureAwait(false);
         var location = await database.StorageLocations.AsNoTracking()
             .FirstAsync(entry => entry.Id == home.LocationId, cancellationToken)
             .ConfigureAwait(false);
@@ -58,15 +112,26 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
             return FileAccessDecision.Refuse(FileAccessRefusal.LocationUnavailable);
         }
 
-        var root = Path.Combine([location.RootPath, .. home.Folder.Split('/')]);
+        var homeRoot = Path.Combine([location.RootPath, .. home.Folder.Split('/')]);
 
         // Checked before creating the home, so that nothing is ever created through a link.
-        if (HasLinkBelow(location.RootPath, root))
+        if (HasLinkBelow(location.RootPath, homeRoot))
         {
             return FileAccessDecision.Refuse(FileAccessRefusal.LinkInPath);
         }
 
-        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(homeRoot);
+        var root = spaceFolder.Length == 0 ? homeRoot : Path.Combine([homeRoot, .. spaceFolder.Split('/')]);
+        if (!IsInside(homeRoot, root) || HasLinkBelow(location.RootPath, root))
+        {
+            return FileAccessDecision.Refuse(FileAccessRefusal.LinkInPath);
+        }
+
+        if (!Directory.Exists(root))
+        {
+            return FileAccessDecision.Refuse(FileAccessRefusal.SpaceNotFound);
+        }
+
         var fullPath = Path.Combine([root, .. path.Segments]);
         if (!IsInside(root, fullPath))
         {
@@ -75,7 +140,7 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
 
         return HasLinkBelow(location.RootPath, fullPath)
             ? FileAccessDecision.Refuse(FileAccessRefusal.LinkInPath)
-            : new FileAccessDecision(new FileAccessGrant(userId, location.RootPath, root, fullPath), null);
+            : new FileAccessDecision(new FileAccessGrant(userId, ownerId, spaceFolder, access, location.RootPath, root, fullPath), null);
     }
 
     private static bool IsInside(string root, string fullPath)
