@@ -9,7 +9,12 @@ internal static class StorageRegistration
             .Validate(
                 options => !string.IsNullOrWhiteSpace(options.DataDirectory),
                 $"The setting {StorageOptions.SectionName}:DataDirectory is required: set it to the folder where Tidhold keeps its data.")
+            .Validate(
+                options => options.MinimumFreeSpaceMegabytes >= 0,
+                $"The setting {StorageOptions.SectionName}:MinimumFreeSpaceMegabytes cannot be negative.")
             .ValidateOnStart();
+        services.AddSingleton<IFreeSpaceReader, MountedDriveFreeSpaceReader>();
+        services.AddHostedService<DataDirectoryStartupCheck>();
 
         return services;
     }

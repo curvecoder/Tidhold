@@ -15,7 +15,7 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
 
   | Événement | Écrit quand |
   |-----------|-------------|
-  | `rate-limit-exceeded` | Une adresse cliente envoie plus de requêtes par minute que `Tidhold:RateLimiting:PermitsPerMinute` (300 par défaut). Les contrôles de santé ne sont jamais limités. |
+  | `rate-limit-exceeded` | Une adresse cliente envoie plus de requêtes par minute que `Tidhold:RateLimiting:PermitLimit` par `Tidhold:RateLimiting:Window` (300 par minute par défaut). Les contrôles de santé ne sont jamais limités. |
 
   Les événements de connexion, de double facteur, de jeton de lien invalide et d'accès refusé arriveront avec les fonctionnalités qui les produisent.
 - Le chemin est encodé en pourcentage : un client ne peut ajouter ni une ligne ni un faux champ `client=` par l'URL.

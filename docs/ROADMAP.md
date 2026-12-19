@@ -3,8 +3,8 @@
 | Lot | Content | State |
 |-----|---------|-------|
 | T0 | Repository, quality harness (.NET and Svelte), ADRs 0001 to 0005, server skeleton with health checks and security headers, Svelte shell, E2E test | done |
-| T1 | Forwarded headers from configured proxies, security log and fail2ban filter, rate limiting, startup diagnostics | next |
-| T2 | Accounts (ASP.NET Core Identity, passkeys, TOTP), groups, administration of users, SQLite with migrations and backup before migration | |
+| T1 | Forwarded headers from configured proxies, security log and fail2ban filter, rate limiting, startup diagnostics, every value a setting | done |
+| T2 | Accounts (ASP.NET Core Identity, passkeys, TOTP), groups, administration of users, SQLite with migrations and backup before migration, progressive lockout per account and address, block list managed by the administrator | next |
 | T3 | Storage locations, user homes, single authorization point, path value objects, streamed upload and download | |
 | T4 | File explorer in Svelte: browse, upload with progress, download, rename, move, delete | |
 | T5 | Shares between users and groups (read, write, manage), "shared with me" | |

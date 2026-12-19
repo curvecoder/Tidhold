@@ -10,15 +10,13 @@ namespace Tidhold.Server.Security;
 /// </summary>
 internal static class SecurityEventFormatter
 {
-    private const int MaximumPathLength = 256;
-
-    public static string Format(SecurityEvent securityEvent, DateTimeOffset timestamp)
+    public static string Format(SecurityEvent securityEvent, DateTimeOffset timestamp, int maximumPathLength)
     {
         ArgumentNullException.ThrowIfNull(securityEvent);
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{timestamp.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss.fff'Z'} event={FormatKind(securityEvent.Kind)} client={ClientAddressFormatter.Format(securityEvent.ClientAddress)} path=\"{EncodePath(securityEvent.Path)}\"");
+            $"{timestamp.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss.fff'Z'} event={FormatKind(securityEvent.Kind)} client={ClientAddressFormatter.Format(securityEvent.ClientAddress)} path=\"{EncodePath(securityEvent.Path, maximumPathLength)}\"");
     }
 
     public static string FormatKind(SecurityEventKind kind) => kind switch
@@ -27,9 +25,9 @@ internal static class SecurityEventFormatter
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Every security event kind needs a name in the log format."),
     };
 
-    private static string EncodePath(string path)
+    private static string EncodePath(string path, int maximumPathLength)
     {
-        var source = path.Length > MaximumPathLength ? path[..MaximumPathLength] : path;
+        var source = path.Length > maximumPathLength ? path[..maximumPathLength] : path;
         var builder = new StringBuilder(source.Length);
         Span<byte> bytes = stackalloc byte[4];
         foreach (var rune in source.EnumerateRunes())

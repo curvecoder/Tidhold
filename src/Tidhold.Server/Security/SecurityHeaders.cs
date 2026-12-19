@@ -1,20 +1,43 @@
+using Microsoft.AspNetCore.HttpsPolicy;
+using Microsoft.Extensions.Options;
+
 namespace Tidhold.Server.Security;
 
 internal static class SecurityHeaders
 {
-    // The interface ships all its assets, so no other origin is ever needed (ADR 0005).
-    private const string ContentSecurityPolicy =
-        "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'";
+    public static IServiceCollection AddTidholdSecurityHeaders(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<SecurityHeadersOptions>()
+            .Configure(options => configuration.GetSection(SecurityHeadersOptions.SectionName).Bind(options.Headers));
+        services.AddOptions<HstsSettings>()
+            .Bind(configuration.GetSection(HstsSettings.SectionName))
+            .Validate(settings => settings.MaxAge > TimeSpan.Zero, $"The setting {HstsSettings.SectionName}:MaxAge must be greater than zero.")
+            .ValidateOnStart();
+        services.AddOptions<HstsOptions>()
+            .Configure<IOptions<HstsSettings>>((hsts, settings) =>
+            {
+                hsts.MaxAge = settings.Value.MaxAge;
+                hsts.IncludeSubDomains = settings.Value.IncludeSubDomains;
+                hsts.Preload = settings.Value.Preload;
+            });
 
-    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) =>
-        app.Use(next => context =>
+        return services;
+    }
+
+    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app)
+    {
+        var headers = app.ApplicationServices.GetRequiredService<IOptions<SecurityHeadersOptions>>().Value.Headers
+            .Where(header => !string.IsNullOrWhiteSpace(header.Value))
+            .ToArray();
+
+        return app.Use(next => context =>
         {
-            var headers = context.Response.Headers;
-            headers.ContentSecurityPolicy = ContentSecurityPolicy;
-            headers.XContentTypeOptions = "nosniff";
-            headers.XFrameOptions = "DENY";
-            headers["Referrer-Policy"] = "no-referrer";
-            headers["Cross-Origin-Opener-Policy"] = "same-origin";
+            foreach (var (name, value) in headers)
+            {
+                context.Response.Headers[name] = value;
+            }
+
             return next(context);
         });
+    }
 }

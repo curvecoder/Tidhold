@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Storage;
 
 namespace Tidhold.Server.Security;
 
 internal sealed partial class FileSecurityEventLog(
     IOptions<SecurityLogOptions> options,
+    IOptions<StorageOptions> storage,
     TimeProvider timeProvider,
     ILogger<FileSecurityEventLog> logger) : ISecurityEventLog, IDisposable
 {
@@ -11,10 +13,12 @@ internal sealed partial class FileSecurityEventLog(
 
     public async ValueTask WriteAsync(SecurityEvent securityEvent, CancellationToken cancellationToken = default)
     {
-        var line = SecurityEventFormatter.Format(securityEvent, timeProvider.GetUtcNow());
+        var line = SecurityEventFormatter.Format(securityEvent, timeProvider.GetUtcNow(), options.Value.MaximumPathLength);
         LogSecurityEvent(logger, line);
 
-        var path = options.Value.LogFile;
+        var path = string.IsNullOrWhiteSpace(options.Value.LogFile)
+            ? Path.Combine(storage.Value.DataDirectory, "logs", "security.log")
+            : options.Value.LogFile;
         await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {

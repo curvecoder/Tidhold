@@ -15,7 +15,7 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
 
   | Event | Written when |
   |-------|--------------|
-  | `rate-limit-exceeded` | A client address sends more requests per minute than `Tidhold:RateLimiting:PermitsPerMinute` (default 300). Health checks are never limited. |
+  | `rate-limit-exceeded` | A client address sends more requests per minute than `Tidhold:RateLimiting:PermitLimit` per `Tidhold:RateLimiting:Window` (default 300 per minute). Health checks are never limited. |
 
   Sign-in, second factor, invalid link token and denied access events will be added with the features that raise them.
 - The path is percent-encoded: a client cannot add a line or a fake `client=` field through the URL.

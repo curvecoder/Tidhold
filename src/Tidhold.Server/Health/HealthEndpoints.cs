@@ -9,7 +9,8 @@ internal static class HealthEndpoints
     public static IServiceCollection AddTidholdHealthChecks(this IServiceCollection services)
     {
         services.AddHealthChecks()
-            .AddCheck<DataDirectoryHealthCheck>("data-directory", tags: [ReadinessTag]);
+            .AddCheck<DataDirectoryHealthCheck>("data-directory", tags: [ReadinessTag])
+            .AddCheck<FreeSpaceHealthCheck>("free-space", tags: [ReadinessTag]);
 
         return services;
     }

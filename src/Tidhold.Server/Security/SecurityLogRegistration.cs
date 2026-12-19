@@ -1,6 +1,3 @@
-using Microsoft.Extensions.Options;
-using Tidhold.Server.Storage;
-
 namespace Tidhold.Server.Security;
 
 internal static class SecurityLogRegistration
@@ -9,13 +6,8 @@ internal static class SecurityLogRegistration
     {
         services.AddOptions<SecurityLogOptions>()
             .Bind(configuration.GetSection(SecurityLogOptions.SectionName))
-            .PostConfigure<IOptions<StorageOptions>>((log, storage) =>
-            {
-                if (string.IsNullOrWhiteSpace(log.LogFile))
-                {
-                    log.LogFile = Path.Combine(storage.Value.DataDirectory, "logs", "security.log");
-                }
-            });
+            .Validate(log => log.MaximumPathLength > 0, $"The setting {SecurityLogOptions.SectionName}:MaximumPathLength must be greater than zero.")
+            .ValidateOnStart();
         services.AddSingleton<ISecurityEventLog, FileSecurityEventLog>();
 
         return services;

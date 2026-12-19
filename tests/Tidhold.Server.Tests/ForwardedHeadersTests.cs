@@ -11,7 +11,7 @@ public sealed class ForwardedHeadersTests
     private static TidholdServerFactory CreateFactory() => new(new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["Tidhold:ReverseProxy:KnownProxies:0"] = ProxyAddress,
-        ["Tidhold:RateLimiting:PermitsPerMinute"] = "1",
+        ["Tidhold:RateLimiting:PermitLimit"] = "1",
     });
 
     [Fact]

@@ -8,6 +8,8 @@ namespace Tidhold.Server.Tests;
 /// <summary>Checks the shipped fail2ban filter against the lines the server writes, since fail2ban itself does not run on the build machine.</summary>
 public sealed class Fail2BanFilterTests
 {
+    private const int MaximumPathLength = 256;
+
     private static readonly DateTimeOffset Timestamp = new(2026, 12, 19, 8, 30, 5, TimeSpan.Zero);
 
     // Names rather than values: the enum is internal to the server and cannot appear in a public test signature.
@@ -18,7 +20,7 @@ public sealed class Fail2BanFilterTests
     public void FailRegex_WhenServerWritesEvent_ExtractsTheClientAddress(string kindName)
     {
         var kind = Enum.Parse<SecurityEventKind>(kindName);
-        var line = SecurityEventFormatter.Format(new SecurityEvent(kind, IPAddress.Parse("203.0.113.7"), "/x"), Timestamp);
+        var line = SecurityEventFormatter.Format(new SecurityEvent(kind, IPAddress.Parse("203.0.113.7"), "/x"), Timestamp, MaximumPathLength);
 
         var match = LoadFailRegex().Match(line);
 
@@ -30,7 +32,7 @@ public sealed class Fail2BanFilterTests
     public void FailRegex_WhenPathContainsForgedClient_ExtractsTheRealClient()
     {
         var forged = "/a client=192.0.2.1 ";
-        var line = SecurityEventFormatter.Format(new SecurityEvent(SecurityEventKind.RateLimitExceeded, IPAddress.Parse("203.0.113.7"), forged), Timestamp);
+        var line = SecurityEventFormatter.Format(new SecurityEvent(SecurityEventKind.RateLimitExceeded, IPAddress.Parse("203.0.113.7"), forged), Timestamp, MaximumPathLength);
 
         var match = LoadFailRegex().Match(line);
 
@@ -40,7 +42,7 @@ public sealed class Fail2BanFilterTests
     [Fact]
     public void FailRegex_WhenClientIsUnknown_DoesNotMatch()
     {
-        var line = SecurityEventFormatter.Format(new SecurityEvent(SecurityEventKind.RateLimitExceeded, ClientAddress: null, "/"), Timestamp);
+        var line = SecurityEventFormatter.Format(new SecurityEvent(SecurityEventKind.RateLimitExceeded, ClientAddress: null, "/"), Timestamp, MaximumPathLength);
 
         LoadFailRegex().IsMatch(line).Should().BeFalse("a line without client address cannot lead to a ban");
     }

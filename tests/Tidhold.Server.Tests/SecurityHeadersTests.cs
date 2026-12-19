@@ -20,4 +20,46 @@ public sealed class SecurityHeadersTests
         response.Headers.TryGetValues(header, out var values).Should().BeTrue($"{header} must be sent");
         values.Should().ContainSingle().Which.Should().Be(expectedValue);
     }
+
+    [Fact]
+    public async Task Response_WhenHeaderIsConfigured_SendsConfiguredValue()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:SecurityHeaders:Referrer-Policy"] = "same-origin",
+        });
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.Headers.GetValues("Referrer-Policy").Should().ContainSingle().Which.Should().Be("same-origin");
+    }
+
+    [Fact]
+    public async Task Response_WhenHeaderIsConfiguredEmpty_OmitsIt()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:SecurityHeaders:X-Frame-Options"] = string.Empty,
+        });
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.Headers.Contains("X-Frame-Options").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Response_WhenExtraHeaderIsConfigured_SendsIt()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:SecurityHeaders:Permissions-Policy"] = "camera=()",
+        });
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.Headers.GetValues("Permissions-Policy").Should().ContainSingle().Which.Should().Be("camera=()");
+    }
 }

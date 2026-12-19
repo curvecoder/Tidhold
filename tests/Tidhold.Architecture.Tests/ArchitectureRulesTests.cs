@@ -220,10 +220,7 @@ public sealed partial class ArchitectureRulesTests
         relativePath.StartsWith($"{folder}{separator}", StringComparison.OrdinalIgnoreCase)
         || relativePath.Contains($"{separator}{folder}{separator}", StringComparison.OrdinalIgnoreCase);
 
-    private static string FindSolutionDirectory() =>
-        typeof(ArchitectureRulesTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(attribute => string.Equals(attribute.Key, "SolutionDirectory", StringComparison.Ordinal))?.Value
-        ?? throw new InvalidOperationException("The SolutionDirectory assembly metadata written by the test project is missing.");
+    private static string FindSolutionDirectory() => SolutionDirectory.Path;
 
     [GeneratedRegex(@"public\s+(?:async\s+)?(?:Task|void|ValueTask)\s+(?<name>[A-Za-z0-9_]+)\s*\(", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex TestMethodDeclarationRegex();
