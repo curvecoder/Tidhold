@@ -21,9 +21,11 @@ internal enum FileAccessRefusal
 }
 
 /// <summary>A path the user may use, resolved on the server's disk.</summary>
+/// <param name="UserId">User the grant was given to.</param>
+/// <param name="LocationRootPath">Folder of the storage location that holds the space; uploads are staged there.</param>
 /// <param name="RootPath">Full path of the space's folder.</param>
 /// <param name="FullPath">Full path of the requested entry, inside <paramref name="RootPath"/>; it may not exist yet.</param>
-internal sealed record FileAccessGrant(string RootPath, string FullPath);
+internal sealed record FileAccessGrant(Guid UserId, string LocationRootPath, string RootPath, string FullPath);
 
 /// <summary>Either a grant or the reason for a refusal.</summary>
 internal sealed record FileAccessDecision(FileAccessGrant? Grant, FileAccessRefusal? Refusal)
@@ -57,6 +59,13 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
         }
 
         var root = Path.Combine([location.RootPath, .. home.Folder.Split('/')]);
+
+        // Checked before creating the home, so that nothing is ever created through a link.
+        if (HasLinkBelow(location.RootPath, root))
+        {
+            return FileAccessDecision.Refuse(FileAccessRefusal.LinkInPath);
+        }
+
         Directory.CreateDirectory(root);
         var fullPath = Path.Combine([root, .. path.Segments]);
         if (!IsInside(root, fullPath))
@@ -66,7 +75,7 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
 
         return HasLinkBelow(location.RootPath, fullPath)
             ? FileAccessDecision.Refuse(FileAccessRefusal.LinkInPath)
-            : new FileAccessDecision(new FileAccessGrant(root, fullPath), null);
+            : new FileAccessDecision(new FileAccessGrant(userId, location.RootPath, root, fullPath), null);
     }
 
     private static bool IsInside(string root, string fullPath)

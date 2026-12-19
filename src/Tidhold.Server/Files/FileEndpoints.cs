@@ -1,0 +1,256 @@
+using System.Buffers;
+using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
+using Tidhold.Server.Storage;
+
+namespace Tidhold.Server.Files;
+
+/// <summary>Listing, folders, upload and download in the signed-in user's home (ADR 0008).</summary>
+internal static class FileEndpoints
+{
+    private const long BytesPerMegabyte = 1024 * 1024;
+    private const string UploadsFolder = ".uploads";
+    private const string PartialFileExtension = ".part";
+
+    public static async Task<IResult> ListAsync(HttpContext context, string? path, FileRequestResolver resolver, FileNameRules rules)
+    {
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, path).ConfigureAwait(false);
+        if (grant is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        var folder = new DirectoryInfo(grant.FullPath);
+        if (!folder.Exists)
+        {
+            return FolderNotFound();
+        }
+
+        // Links and names the rules refuse cannot be opened through Tidhold, so they are not shown either.
+        var entries = folder.EnumerateFileSystemInfos()
+            .Where(entry => entry.LinkTarget is null && relative.Append(entry.Name, rules).Path is not null)
+            .Select(FileEntry.Of)
+            .OrderByDescending(entry => entry.IsFolder)
+            .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return TypedResults.Ok(new FolderListing(relative.Value, entries));
+    }
+
+    public static async Task<IResult> CreateFolderAsync(HttpContext context, FolderRequest request, FileRequestResolver resolver)
+    {
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, request.Path).ConfigureAwait(false);
+        if (grant is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        if (relative.IsRoot || Directory.Exists(grant.FullPath) || File.Exists(grant.FullPath))
+        {
+            return Conflict("A file or folder with this name exists already.");
+        }
+
+        if (!Directory.Exists(Path.GetDirectoryName(grant.FullPath)))
+        {
+            return FolderNotFound();
+        }
+
+        var created = Directory.CreateDirectory(grant.FullPath);
+        return TypedResults.Created($"/api/files/list?path={Uri.EscapeDataString(relative.Value)}", FileEntry.Of(created));
+    }
+
+    public static async Task<IResult> DownloadAsync(HttpContext context, string? path, FileRequestResolver resolver)
+    {
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, path).ConfigureAwait(false);
+        if (grant is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        var file = new FileInfo(grant.FullPath);
+        if (!file.Exists)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This file does not exist.");
+        }
+
+        // Always an attachment of an opaque type: a stored HTML or SVG file must never run in the application's origin.
+        context.Response.Headers.CacheControl = "private, no-cache";
+        return TypedResults.PhysicalFile(
+            file.FullName,
+            "application/octet-stream",
+            fileDownloadName: relative.Name,
+            lastModified: new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero),
+            entityTag: new EntityTagHeaderValue($"\"{file.LastWriteTimeUtc.Ticks:x}-{file.Length:x}\""),
+            enableRangeProcessing: true);
+    }
+
+    public static async Task<IResult> UploadAsync(
+        HttpContext context,
+        string? path,
+        bool? overwrite,
+        FileRequestResolver resolver,
+        UploadSlots slots,
+        IFreeSpaceReader freeSpace,
+        IOptions<FilesOptions> files,
+        IOptions<StorageOptions> storage)
+    {
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, path).ConfigureAwait(false);
+        if (grant is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        using var slot = slots.TryTake(grant.UserId, files.Value.MaximumConcurrentUploadsPerUser);
+        if (slot is null)
+        {
+            return TypedResults.Problem(
+                $"You already send {files.Value.MaximumConcurrentUploadsPerUser} files; wait for one to finish.",
+                statusCode: StatusCodes.Status429TooManyRequests,
+                title: "Too many uploads at once.");
+        }
+
+        var space = new UploadSpace(freeSpace, grant.LocationRootPath, storage.Value.MinimumFreeSpaceMegabytes * BytesPerMegabyte);
+        var refusal = CheckTarget(grant, relative, overwrite == true) ?? CheckSize(context.Request.ContentLength, files.Value, space);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        var uploads = Directory.CreateDirectory(Path.Combine(grant.LocationRootPath, UploadsFolder)).FullName;
+        var staged = Path.Combine(uploads, $"{Guid.NewGuid():N}{PartialFileExtension}");
+        try
+        {
+            return await CopyBodyAsync(context.Request.Body, staged, files.Value, space, context.RequestAborted).ConfigureAwait(false) switch
+            {
+                CopyOutcome.TooLarge => TooLarge(files.Value.MaximumUploadBytes),
+                CopyOutcome.DiskFull => DiskFull(),
+                _ => Publish(staged, grant, relative, overwrite == true),
+            };
+        }
+        finally
+        {
+            // Gone already once published; otherwise the partial file of a refused, failed or aborted upload goes now.
+            File.Delete(staged);
+        }
+    }
+
+    private static IResult? CheckTarget(FileAccessGrant grant, RelativePath relative, bool overwrite)
+    {
+        if (relative.IsRoot || Directory.Exists(grant.FullPath))
+        {
+            return Conflict("A folder has this name.");
+        }
+
+        if (!Directory.Exists(Path.GetDirectoryName(grant.FullPath)))
+        {
+            return FolderNotFound();
+        }
+
+        return !overwrite && File.Exists(grant.FullPath) ? Conflict("A file with this name exists already.") : null;
+    }
+
+    private static IResult? CheckSize(long? length, FilesOptions files, UploadSpace space)
+    {
+        if (length > files.MaximumUploadBytes)
+        {
+            return TooLarge(files.MaximumUploadBytes);
+        }
+
+        return space.Allows(length ?? 0) ? null : DiskFull();
+    }
+
+    // The free space is read again while the body arrives: a body without length, or several uploads at once, would
+    // otherwise pass the first check and fill the disk the database lives on.
+    private static async Task<CopyOutcome> CopyBodyAsync(Stream body, string staged, FilesOptions files, UploadSpace space, CancellationToken cancellationToken)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(files.TransferBufferBytes);
+        var target = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0, FileOptions.Asynchronous);
+        await using (target.ConfigureAwait(false))
+        {
+            try
+            {
+                long total = 0;
+                var nextCheck = files.FreeSpaceCheckBytes;
+                int read;
+                while ((read = await body.ReadAsync(buffer.AsMemory(0, files.TransferBufferBytes), cancellationToken).ConfigureAwait(false)) > 0)
+                {
+                    total += read;
+                    if (total > files.MaximumUploadBytes)
+                    {
+                        return CopyOutcome.TooLarge;
+                    }
+
+                    if (total >= nextCheck)
+                    {
+                        nextCheck = total + files.FreeSpaceCheckBytes;
+                        if (!space.Allows(read))
+                        {
+                            return CopyOutcome.DiskFull;
+                        }
+                    }
+
+                    await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                }
+
+                return CopyOutcome.Complete;
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+    }
+
+    private static IResult Publish(string staged, FileAccessGrant grant, RelativePath relative, bool overwrite)
+    {
+        try
+        {
+            // One rename on the same disk: readers see the old file or the new one, never a partial one.
+            File.Move(staged, grant.FullPath, overwrite);
+        }
+        catch (IOException) when (File.Exists(grant.FullPath) || Directory.Exists(grant.FullPath))
+        {
+            // Another upload or a new folder took the name between the checks and the rename; this upload is refused.
+            return Conflict("A file or folder with this name was created meanwhile.");
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // The parent folder was removed during the upload.
+            return FolderNotFound();
+        }
+
+        return TypedResults.Created($"/api/files/content?path={Uri.EscapeDataString(relative.Value)}", FileEntry.Of(new FileInfo(grant.FullPath)));
+    }
+
+    private static IResult DiskFull() =>
+        TypedResults.Problem(
+            "The disk that holds your files is almost full; the administrator must free space first.",
+            statusCode: StatusCodes.Status507InsufficientStorage,
+            title: "Not enough space.");
+
+    private static IResult FolderNotFound() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This folder does not exist.");
+
+    private static IResult Conflict(string detail) =>
+        TypedResults.Problem(detail, statusCode: StatusCodes.Status409Conflict, title: "The name is taken.");
+
+    private static IResult TooLarge(long maximum) =>
+        TypedResults.Problem($"A file cannot be larger than {maximum} bytes.", statusCode: StatusCodes.Status413PayloadTooLarge, title: "The file is too large.");
+}
+
+/// <summary>How copying an upload body ended.</summary>
+internal enum CopyOutcome
+{
+    Complete,
+    TooLarge,
+    DiskFull,
+}
+
+/// <summary>Keeps the free space the readiness check asks for on the disk an upload writes to.</summary>
+/// <param name="Reader">Reads the free space.</param>
+/// <param name="Folder">A folder on the disk.</param>
+/// <param name="MinimumBytes">Space that must stay free.</param>
+internal sealed record UploadSpace(IFreeSpaceReader Reader, string Folder, long MinimumBytes)
+{
+    /// <summary>Whether <paramref name="bytes"/> more can be written; true when the system cannot tell the free space.</summary>
+    public bool Allows(long bytes) => Reader.GetAvailableBytes(Folder) is not { } available || available - bytes >= MinimumBytes;
+}

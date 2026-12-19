@@ -66,7 +66,11 @@ With the default empty list, administration is reachable from the Internet and p
 |---------|---------|-------------|
 | `Tidhold:Files:PortableNames` | `true` | Refuses file and folder names that Windows or an SMB share would refuse (`< > : " \| ? *`, a final dot or space, device names such as `CON`), so that data can move to any disk. On Windows the colon is refused even when this is `false`. |
 | `Tidhold:Files:MaximumPathLength` | `1024` | Longest path inside a home, in characters, between 1 and 32767. Each name is also limited to 255 bytes. |
-| `Tidhold:Files:DefaultLocationFolder` | `files` | Folder of the first storage location, created on first use. A relative path is taken from `Tidhold:Storage:DataDirectory`. Used only while no storage location exists. |
+| `Tidhold:Files:MaximumUploadBytes` | `10737418240` | Largest file one upload may send, in bytes (10 GiB by default). Nginx Proxy Manager must accept bodies this large too (`client_max_body_size`). |
+| `Tidhold:Files:TransferBufferBytes` | `81920` | Buffer that moves an upload from the network to the disk, between 4096 and 4194304 bytes. Each running upload holds one. |
+| `Tidhold:Files:FreeSpaceCheckBytes` | `67108864` | While an upload arrives, the free space of its disk is read again after each such number of bytes (64 MiB). An upload that would leave less than `Tidhold:Storage:MinimumFreeSpaceMegabytes` stops with 507. |
+| `Tidhold:Files:MaximumConcurrentUploadsPerUser` | `4` | Uploads one user may run at the same time; more are refused with 429. |
+| `Tidhold:Files:DefaultLocationFolder` | `files` | Folder of the first storage location, created on first use. A relative path is taken from `Tidhold:Storage:DataDirectory`. Must name a folder inside the data directory. Used only while no storage location exists. |
 | `Tidhold:Files:DefaultLocationName` | `Default` | Name shown for the first storage location. |
 | `Tidhold:Files:LocationNameMaximumLength` | `64` | Longest storage location name, between 1 and 64. |
 

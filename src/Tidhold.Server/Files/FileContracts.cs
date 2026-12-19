@@ -1,0 +1,21 @@
+namespace Tidhold.Server.Files;
+
+/// <summary>A file or a folder in a listing.</summary>
+/// <param name="Name">Name of the entry.</param>
+/// <param name="IsFolder">Whether the entry is a folder.</param>
+/// <param name="Size">Size in bytes, null for a folder.</param>
+/// <param name="ModifiedAt">Last write time.</param>
+internal sealed record FileEntry(string Name, bool IsFolder, long? Size, DateTimeOffset ModifiedAt)
+{
+    public static FileEntry Of(FileSystemInfo info) =>
+        new(info.Name, info is DirectoryInfo, info is FileInfo file ? file.Length : null, new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero));
+}
+
+/// <summary>The content of a folder, folders first.</summary>
+/// <param name="Path">Path of the folder, empty for the home.</param>
+/// <param name="Entries">Its files and folders.</param>
+internal sealed record FolderListing(string Path, IReadOnlyList<FileEntry> Entries);
+
+/// <summary>A folder to create.</summary>
+/// <param name="Path">Path of the new folder; its parent must exist.</param>
+internal sealed record FolderRequest(string? Path);

@@ -44,7 +44,8 @@ internal static class StorageLocationEndpoints
         StorageLocationCatalog catalog,
         TimeProvider timeProvider,
         IOptions<FilesOptions> files,
-        IOptions<StorageOptions> storage)
+        IOptions<StorageOptions> storage,
+        IWebHostEnvironment environment)
     {
         var name = request.Name?.Trim() ?? string.Empty;
         if (name.Length == 0 || name.Length > files.Value.LocationNameMaximumLength || name.Any(char.IsControl))
@@ -52,18 +53,23 @@ internal static class StorageLocationEndpoints
             return Invalid($"The name must have 1 to {files.Value.LocationNameMaximumLength} characters, without control characters.");
         }
 
-        var (root, error) = await StorageFolder.CheckAsync(request.RootPath, context.RequestAborted).ConfigureAwait(false);
+        var (root, error) = StorageFolder.Read(request.RootPath);
         if (root is null)
         {
             return Invalid(error);
         }
 
         await catalog.GetDefaultAsync(context.RequestAborted).ConfigureAwait(false);
-        var existing = await database.StorageLocations.AsNoTracking().ToListAsync(context.RequestAborted).ConfigureAwait(false);
-        var dataDirectory = Path.GetFullPath(storage.Value.DataDirectory);
-        if (StorageFolder.Overlaps(root, dataDirectory) || existing.Exists(location => StorageFolder.Overlaps(root, location.RootPath)))
+        var existing = await database.StorageLocations.AsNoTracking().Select(location => location.RootPath).ToListAsync(context.RequestAborted).ConfigureAwait(false);
+        string[] application = [storage.Value.DataDirectory, environment.ContentRootPath, environment.WebRootPath, AppContext.BaseDirectory];
+        if (StorageFolder.FindForbiddenOverlap(root, [.. application.Where(folder => !string.IsNullOrEmpty(folder)), .. existing]) is { } forbidden)
         {
-            return Conflict("This folder contains or is inside the data directory or another storage location.");
+            return Conflict(forbidden);
+        }
+
+        if (await StorageFolder.ProbeAsync(root, context.RequestAborted).ConfigureAwait(false) is { } unwritable)
+        {
+            return Invalid(unwritable);
         }
 
         var location = new StorageLocation { Id = Guid.NewGuid(), Name = name, RootPath = root, CreatedAt = timeProvider.GetUtcNow() };

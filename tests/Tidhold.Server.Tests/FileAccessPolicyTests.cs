@@ -67,6 +67,41 @@ public sealed class FileAccessPolicyTests
     }
 
     [Fact]
+    public async Task Authorize_WhenTheHomesFolderIsALink_CreatesNothingThroughIt()
+    {
+        using var factory = new TidholdServerFactory();
+        await AuthorizeAsync(factory, await factory.CreateUserAsync("ana"), string.Empty);
+        var homes = Path.Combine(factory.DataDirectory, "files", "homes");
+        Directory.Delete(homes, recursive: true);
+        var outside = Directory.CreateDirectory(Path.Combine(factory.DataDirectory, "outside")).FullName;
+        await DirectoryLink.CreateAsync(homes, outside, Token);
+        try
+        {
+            var decision = await AuthorizeAsync(factory, await factory.CreateUserAsync("bob"), string.Empty);
+
+            decision.Refusal.Should().Be(FileAccessRefusal.LinkInPath);
+            Directory.EnumerateFileSystemEntries(outside).Should().BeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(homes);
+        }
+    }
+
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("../elsewhere")]
+    public void Start_WhenTheDefaultLocationFolderIsNotInsideTheDataDirectory_FailsNamingTheSetting(string folder)
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Files:DefaultLocationFolder"] = folder });
+
+        var start = () => factory.CreateClient();
+
+        start.Should().Throw<Microsoft.Extensions.Options.OptionsValidationException>().Which.Message.Should().Contain("Tidhold:Files:DefaultLocationFolder");
+    }
+
+    [Fact]
     public async Task Authorize_WhenTheLocationFolderIsGone_ReportsTheLocationUnavailable()
     {
         using var factory = new TidholdServerFactory();

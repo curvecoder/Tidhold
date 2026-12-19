@@ -78,6 +78,8 @@ public sealed class RelativePathTests
     [InlineData("CON")]
     [InlineData("con.txt")]
     [InlineData("Lpt1")]
+    [InlineData("COM\u00B9")]
+    [InlineData("lpt\u00B3.txt")]
     public void Parse_WhenANameIsRefusedByWindows_RefusesItWithPortableNames(string text)
     {
         var (portable, _) = RelativePath.Parse(text, Portable);
@@ -94,6 +96,16 @@ public sealed class RelativePathTests
 
         RelativePath.Parse("notes:hidden", windows).Path.Should().BeNull();
         RelativePath.Parse("notes:hidden", Permissive).Path.Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData("name.")]
+    [InlineData("...")]
+    [InlineData("name ")]
+    public void Parse_WhenTheServerRunsOnWindows_RefusesAFinalDotOrSpaceEvenWithoutPortableNames(string text)
+    {
+        // Windows drops them, so "name." would open "name" and "..." the folder itself.
+        RelativePath.Parse(text, Permissive with { IsWindows = true }).Path.Should().BeNull();
     }
 
     [Fact]

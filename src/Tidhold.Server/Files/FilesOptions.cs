@@ -17,6 +17,18 @@ internal sealed class FilesOptions
     /// <summary>Name shown for the first storage location.</summary>
     public string DefaultLocationName { get; init; } = "Default";
 
+    /// <summary>Largest file one upload may send, in bytes.</summary>
+    public long MaximumUploadBytes { get; init; } = 10L * 1024 * 1024 * 1024;
+
+    /// <summary>Size of the buffer that moves an upload from the network to the disk, in bytes.</summary>
+    public int TransferBufferBytes { get; init; } = 80 * 1024;
+
+    /// <summary>While an upload arrives, the free space is checked again after each such number of bytes.</summary>
+    public long FreeSpaceCheckBytes { get; init; } = 64L * 1024 * 1024;
+
+    /// <summary>Uploads one user may run at the same time; more are refused with 429.</summary>
+    public int MaximumConcurrentUploadsPerUser { get; init; } = 4;
+
     /// <summary>Longest name of a storage location.</summary>
     public int LocationNameMaximumLength { get; init; } = 64;
 }

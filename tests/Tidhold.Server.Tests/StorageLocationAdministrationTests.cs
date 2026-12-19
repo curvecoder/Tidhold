@@ -89,6 +89,29 @@ public sealed class StorageLocationAdministrationTests
     }
 
     [Fact]
+    public async Task Add_WhenTheFolderIsTheRootOfTheDisk_Answers409()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var response = await administrator.PostAsync(Route, new { name = "Whole disk", rootPath = Path.GetPathRoot(factory.DataDirectory) }, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task Add_WhenTheFolderHoldsTheApplication_Answers409()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        var contentRoot = factory.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>().ContentRootPath;
+
+        using var response = await administrator.PostAsync(Route, new { name = "App", rootPath = contentRoot }, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
     public async Task MakeDefault_WhenAnotherLocationIsChosen_PutsNewHomesThereAndKeepsTheOldOnes()
     {
         using var factory = new TidholdServerFactory();

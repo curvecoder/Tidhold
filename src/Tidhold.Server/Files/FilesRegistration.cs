@@ -1,0 +1,79 @@
+using Microsoft.Extensions.Options;
+using Tidhold.Server.Storage;
+
+namespace Tidhold.Server.Files;
+
+/// <summary>Settings, services and routes of the files module.</summary>
+internal static class FilesRegistration
+{
+    public static IServiceCollection AddTidholdFiles(this IServiceCollection services, IConfiguration configuration)
+    {
+        const string section = FilesOptions.SectionName;
+        services.AddOptions<FilesOptions>()
+            .Bind(configuration.GetSection(section))
+            .Validate(options => options.MaximumPathLength is >= 1 and <= 32767, $"The setting {section}:MaximumPathLength must be between 1 and 32767.")
+            .Validate(options => options.MaximumUploadBytes >= 1, $"The setting {section}:MaximumUploadBytes must be at least 1.")
+            .Validate(options => options.TransferBufferBytes is >= 4096 and <= 4194304, $"The setting {section}:TransferBufferBytes must be between 4096 and 4194304.")
+            .Validate(options => options.FreeSpaceCheckBytes >= 1, $"The setting {section}:FreeSpaceCheckBytes must be at least 1.")
+            .Validate(options => options.MaximumConcurrentUploadsPerUser >= 1, $"The setting {section}:MaximumConcurrentUploadsPerUser must be at least 1.")
+            .Validate(
+                options => IsStrictlyInside(configuration[$"{StorageOptions.SectionName}:DataDirectory"], options.DefaultLocationFolder),
+                $"The setting {section}:DefaultLocationFolder must name a folder inside {StorageOptions.SectionName}:DataDirectory.")
+            .Validate(options => options.LocationNameMaximumLength is >= 1 and <= 64, $"The setting {section}:LocationNameMaximumLength must be between 1 and 64.")
+            .Validate(
+                options => options.DefaultLocationName.Trim().Length >= 1 && options.DefaultLocationName.Trim().Length <= options.LocationNameMaximumLength,
+                $"The setting {section}:DefaultLocationName must have 1 to LocationNameMaximumLength characters.")
+            .ValidateOnStart();
+        services.AddSingleton(provider =>
+        {
+            var settings = provider.GetRequiredService<IOptions<FilesOptions>>().Value;
+            return new FileNameRules(settings.PortableNames, settings.MaximumPathLength, OperatingSystem.IsWindows());
+        });
+        services.AddScoped<StorageLocationCatalog>();
+        services.AddScoped<FileAccessPolicy>();
+        services.AddScoped<FileRequestResolver>();
+        services.AddScoped<UploadLeftoverCleaner>();
+        services.AddSingleton<UploadSlots>();
+
+        // Registered after the database, so that the migrations have run when it reads the locations.
+        services.AddHostedService<UploadLeftoverStartup>();
+        return services;
+    }
+
+    private static bool IsStrictlyInside(string? dataDirectory, string folder)
+    {
+        // A missing data directory is reported by the storage settings, under its own name.
+        if (string.IsNullOrWhiteSpace(dataDirectory))
+        {
+            return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return false;
+        }
+
+        var root = Path.GetFullPath(dataDirectory);
+        var relative = Path.GetRelativePath(root, Path.GetFullPath(Path.Combine(root, folder)));
+        return !string.Equals(relative, ".", StringComparison.Ordinal) && !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative);
+    }
+
+    public static IEndpointRouteBuilder MapTidholdFiles(this IEndpointRouteBuilder endpoints)
+    {
+        var files = endpoints.MapGroup("/api/files").RequireAuthorization();
+        files.MapGet("/list", FileEndpoints.ListAsync);
+        files.MapPost("/folders", FileEndpoints.CreateFolderAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider));
+        files.MapGet("/content", FileEndpoints.DownloadAsync);
+        files.MapPut("/content", FileEndpoints.UploadAsync).WithMetadata(new UploadSizeLimit(endpoints.ServiceProvider));
+        return endpoints;
+    }
+}
+
+/// <summary>
+/// Raises the largest body Kestrel accepts for uploads to the configured maximum. The setting is read per request, so mapping
+/// the routes never reads settings before they are validated.
+/// </summary>
+internal sealed class UploadSizeLimit(IServiceProvider services) : Microsoft.AspNetCore.Http.Metadata.IRequestSizeLimitMetadata
+{
+    public long? MaxRequestBodySize => services.GetRequiredService<IOptions<FilesOptions>>().Value.MaximumUploadBytes;
+}

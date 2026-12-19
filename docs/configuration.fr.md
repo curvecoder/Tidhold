@@ -66,7 +66,11 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 |---------|--------|-------------|
 | `Tidhold:Files:PortableNames` | `true` | Refuse les noms de fichiers et de dossiers que Windows ou un partage SMB refuseraient (`< > : " \| ? *`, un point ou une espace final, les noms de périphériques comme `CON`), pour que les données puissent passer sur n'importe quel disque. Sous Windows, les deux-points restent refusés même à `false`. |
 | `Tidhold:Files:MaximumPathLength` | `1024` | Longueur maximale d'un chemin dans un dossier personnel, en caractères, entre 1 et 32767. Chaque nom est en outre limité à 255 octets. |
-| `Tidhold:Files:DefaultLocationFolder` | `files` | Dossier du premier emplacement de stockage, créé à la première utilisation. Un chemin relatif part de `Tidhold:Storage:DataDirectory`. Utilisé seulement tant qu'aucun emplacement n'existe. |
+| `Tidhold:Files:MaximumUploadBytes` | `10737418240` | Taille maximale d'un fichier envoyé, en octets (10 Gio par défaut). Nginx Proxy Manager doit aussi accepter des corps de cette taille (`client_max_body_size`). |
+| `Tidhold:Files:TransferBufferBytes` | `81920` | Tampon qui fait passer un envoi du réseau au disque, entre 4096 et 4194304 octets. Chaque envoi en cours en occupe un. |
+| `Tidhold:Files:FreeSpaceCheckBytes` | `67108864` | Pendant la réception d'un envoi, l'espace libre de son disque est relu après chaque tranche de ce nombre d'octets (64 Mio). Un envoi qui laisserait moins que `Tidhold:Storage:MinimumFreeSpaceMegabytes` s'arrête avec une erreur 507. |
+| `Tidhold:Files:MaximumConcurrentUploadsPerUser` | `4` | Nombre d'envois qu'un utilisateur peut faire en même temps ; au-delà, la réponse est 429. |
+| `Tidhold:Files:DefaultLocationFolder` | `files` | Dossier du premier emplacement de stockage, créé à la première utilisation. Un chemin relatif part de `Tidhold:Storage:DataDirectory`. Doit désigner un dossier situé dans le dossier de données. Utilisé seulement tant qu'aucun emplacement n'existe. |
 | `Tidhold:Files:DefaultLocationName` | `Default` | Nom affiché du premier emplacement de stockage. |
 | `Tidhold:Files:LocationNameMaximumLength` | `64` | Longueur maximale du nom d'un emplacement de stockage, entre 1 et 64. |
 

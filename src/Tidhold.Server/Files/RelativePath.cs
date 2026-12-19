@@ -15,7 +15,8 @@ internal sealed class RelativePath : IEquatable<RelativePath>
 
     private static readonly HashSet<string> WindowsDeviceNames = new(
         ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"],
+         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "COM\u00B9", "COM\u00B2", "COM\u00B3", "LPT\u00B9", "LPT\u00B2", "LPT\u00B3"],
         StringComparer.OrdinalIgnoreCase);
 
     private readonly string[] _segments;
@@ -125,6 +126,12 @@ internal sealed class RelativePath : IEquatable<RelativePath>
             return (null, "A name cannot contain a colon on this server.");
         }
 
+        // Windows drops a final dot or space, so "name." would open "name" and "..." the folder itself.
+        if ((rules.IsWindows || rules.PortableNames) && (name.EndsWith('.') || name.EndsWith(' ')))
+        {
+            return (null, "A name cannot end with a dot or a space.");
+        }
+
         return rules.PortableNames ? CheckPortable(name) : (name, null);
     }
 
@@ -133,11 +140,6 @@ internal sealed class RelativePath : IEquatable<RelativePath>
         if (name.IndexOfAny(WindowsReservedCharacters) >= 0)
         {
             return (null, "A name cannot contain < > : \" | ? or *.");
-        }
-
-        if (name.EndsWith('.') || name.EndsWith(' '))
-        {
-            return (null, "A name cannot end with a dot or a space.");
         }
 
         var stem = name.Split('.')[0];

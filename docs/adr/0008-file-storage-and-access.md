@@ -28,6 +28,24 @@ server runs on Linux in production and on Windows for development, and a locatio
   configured ceiling and is checked against the free space before writing. Downloads stream from disk with range support,
   always as `application/octet-stream` attachments, so a stored HTML or SVG file never runs in the application's origin.
 
+## Notes from lot T3
+
+- Routes: `GET /api/files/list`, `POST /api/files/folders`, `GET` and `PUT /api/files/content`, all with the path in the
+  `path` query parameter; renaming, moving and deleting come with the explorer (T4).
+- A listing leaves out links and names the rules refuse, since neither can be opened through Tidhold.
+- An upload is refused with 507 when it would leave less free space than `Tidhold:Storage:MinimumFreeSpaceMegabytes`, the
+  threshold of the readiness check.
+- A storage location cannot be the root of a disk, a Linux system folder, or overlap the application, its web root, the data
+  directory or another location: files there could be served without sign-in or damage the server.
+- Uploads keep the readiness threshold of free space: checked before writing, then again every
+  `Tidhold:Files:FreeSpaceCheckBytes` while the body arrives; one user runs at most
+  `Tidhold:Files:MaximumConcurrentUploadsPerUser` uploads at once. Per-user quotas are not built yet.
+- Left for later lots: listings come back whole (paging with the explorer, T4); paths compare case-sensitively, so shares (T5)
+  must not grant access by comparing path strings on a disk that ignores case; a rename refused by a file held open on Windows
+  answers 409.
+- The link check runs before each use; a link created on the server between the check and the use is not caught. Only someone
+  with a shell on the server can create one, and Tidhold itself never does.
+
 ## Alternatives Considered
 
 ### Paths as plain strings checked with `Path.GetFullPath`

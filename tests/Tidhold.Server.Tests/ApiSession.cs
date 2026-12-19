@@ -48,6 +48,15 @@ internal sealed class ApiSession : IDisposable
     public Task<HttpResponseMessage> PutAsync(string path, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Put, path, body: null, _antiforgeryToken, cancellationToken);
 
+    /// <summary>Sends raw content, as the interface does for an upload.</summary>
+    public async Task<HttpResponseMessage> SendContentAsync(HttpMethod method, string path, HttpContent content, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative)) { Content = content };
+        request.Headers.Add("Origin", "https://localhost");
+        request.Headers.Add(AntiforgeryHeader, AntiforgeryToken);
+        return await _client.SendAsync(request, cancellationToken);
+    }
+
     public Task<HttpResponseMessage> DeleteAsync(string path, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Delete, path, body: null, _antiforgeryToken, cancellationToken);
 
