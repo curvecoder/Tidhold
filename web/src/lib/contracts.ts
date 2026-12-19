@@ -173,3 +173,34 @@ export interface PreviewCapabilities {
   thumbnailExtensions: string[]
   previewExtensions: string[]
 }
+
+export interface StorageLocationSummary {
+  id: string
+  name: string
+  rootPath: string
+  isDefault: boolean
+  available: boolean
+  homeCount: number
+}
+
+export type HomeMoveState = 'queued' | 'copying' | 'switched' | 'done' | 'failed' | 'cancelled'
+
+export interface HomeMoveSummary {
+  id: string
+  userId: string
+  userName: string | null
+  sourceLocation: string
+  targetLocation: string
+  state: HomeMoveState
+  bytesTotal: number
+  bytesCopied: number
+  error: string | null
+  oldCopyKept: boolean
+  requestedAt: string
+  finishedAt: string | null
+}
+
+export interface HomeMoveList {
+  refreshMilliseconds: number
+  moves: HomeMoveSummary[]
+}

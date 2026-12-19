@@ -38,6 +38,25 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
         await Group(group).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Add", Exact = true }).ClickAsync();
     }
 
+    public async Task AddLocationAsync(string name, string folder)
+    {
+        await Page.GetByLabel("Location name").FillAsync(name);
+        await Page.GetByLabel("Folder on the server").FillAsync(folder);
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Add the location" }).ClickAsync();
+        await Assertions.Expect(Page.GetByRole(AriaRole.Cell, new PageGetByRoleOptions { Name = folder })).ToBeVisibleAsync();
+    }
+
+    public async Task MoveFilesAsync(string userName, string location)
+    {
+        await Page.GetByRole(AriaRole.Combobox, new PageGetByRoleOptions { Name = "User" }).SelectOptionAsync(new SelectOptionValue { Label = $"{userName} ({userName})" });
+        await Page.GetByLabel("Move to").SelectOptionAsync(new SelectOptionValue { Label = location });
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Move the files" }).ClickAsync();
+    }
+
+    /// <summary>The row of the latest move of <paramref name="userName"/> in the moves table.</summary>
+    public ILocator Move(string userName) =>
+        Page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { Has = Page.GetByRole(AriaRole.Cell, new PageGetByRoleOptions { Name = userName, Exact = true }) });
+
     public async Task BlockAsync(string network, string reason)
     {
         await Page.GetByLabel("Network or address").FillAsync(network);

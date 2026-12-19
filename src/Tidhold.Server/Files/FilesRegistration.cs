@@ -54,6 +54,25 @@ internal static class FilesRegistration
 
         // Registered after the database, so that the migrations have run when it reads the locations.
         services.AddHostedService<UploadLeftoverStartup>();
+        return services.AddHomeMoves(configuration);
+    }
+
+    /// <summary>Moves of homes between storage locations (ADR 0013); the worker needs the migrated database.</summary>
+    private static IServiceCollection AddHomeMoves(this IServiceCollection services, IConfiguration configuration)
+    {
+        const string moves = HomeMovesOptions.SectionName;
+        services.AddOptions<HomeMovesOptions>()
+            .Bind(configuration.GetSection(moves))
+            .Validate(options => options.CopyBufferBytes is >= 4096 and <= 4194304, $"The setting {moves}:CopyBufferBytes must be between 4096 and 4194304.")
+            .Validate(options => options.MaximumPasses >= 1, $"The setting {moves}:MaximumPasses must be at least 1.")
+            .Validate(options => options.ProgressSaveInterval > TimeSpan.Zero, $"The setting {moves}:ProgressSaveInterval must be greater than zero.")
+            .Validate(options => options.MaximumListedMoves is >= 1 and <= 1000, $"The setting {moves}:MaximumListedMoves must be between 1 and 1000.")
+            .ValidateOnStart();
+        services.AddSingleton<HomeMoveCopier>();
+        services.AddSingleton<HomeMoveQueue>();
+        services.AddSingleton<HomeWriteLeases>();
+        services.AddScoped<HomeMoveExecutor>();
+        services.AddHostedService<HomeMoveWorker>();
         return services;
     }
 

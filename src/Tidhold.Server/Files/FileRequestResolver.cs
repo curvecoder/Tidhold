@@ -4,7 +4,7 @@ using Tidhold.Server.Data;
 namespace Tidhold.Server.Files;
 
 /// <summary>Turns the path of a file request into a grant, or into the answer that explains why it cannot be used.</summary>
-internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAccessPolicy policy, FileNameRules rules)
+internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAccessPolicy policy, FileNameRules rules, HomeWriteLeases leases)
 {
     /// <summary>
     /// Resolves <paramref name="path"/> in the space the request names (its <c>share</c> query parameter, or the user's home)
@@ -36,7 +36,7 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
         }
 
         var decision = await policy.AuthorizeAsync(userId, space, relative, required, context.RequestAborted).ConfigureAwait(false);
-        return decision switch
+        return HoldWriteLease(context, decision, required) switch
         {
             { Grant: { } grant } => (grant, relative, null),
             { Refusal: FileAccessRefusal.SpaceNotFound } => (null, relative, TypedResults.Problem(
@@ -47,6 +47,10 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
                 "Your right on this share does not allow this change.",
                 statusCode: StatusCodes.Status403Forbidden,
                 title: "This change is not allowed.")),
+            { Refusal: FileAccessRefusal.HomeBeingMoved } => (null, relative, TypedResults.Problem(
+                "The administrator is moving these files to another disk: they can be opened, but not changed until the move ends.",
+                statusCode: StatusCodes.Status423Locked,
+                title: "These files are read-only for now.")),
             { Refusal: FileAccessRefusal.LinkInPath } => (null, relative, TypedResults.Problem(
                 "A folder of this path is a link created outside Tidhold; ask the administrator to remove it.",
                 statusCode: StatusCodes.Status403Forbidden,
@@ -56,5 +60,22 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
                 statusCode: StatusCodes.Status503ServiceUnavailable,
                 title: "Your files are unavailable.")),
         };
+    }
+
+    // A write holds a lease until the response ends, so that a move of the home waits for it to finish (ADR 0013).
+    private FileAccessDecision HoldWriteLease(HttpContext context, FileAccessDecision decision, SpaceAccess required)
+    {
+        if (decision.Grant is not { } grant || required < SpaceAccess.Write)
+        {
+            return decision;
+        }
+
+        if (leases.TryEnter(grant.OwnerId) is not { } lease)
+        {
+            return FileAccessDecision.Refuse(FileAccessRefusal.HomeBeingMoved);
+        }
+
+        context.Response.RegisterForDispose(lease);
+        return decision;
     }
 }

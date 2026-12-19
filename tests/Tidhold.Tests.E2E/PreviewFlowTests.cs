@@ -19,6 +19,9 @@ public sealed class PreviewFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         await files.UploadAsync(name, image.WriteToBuffer(".png"));
 
         await Expect(files.Thumbnail(name)).ToBeVisibleAsync();
+        // The thumbnail is made on its first request: visible as soon as the element exists, loaded only later. A broken
+        // image is complete too, so its width is what tells a real thumbnail.
+        await Expect(files.Thumbnail(name)).ToHaveJSPropertyAsync("complete", true);
         (await files.Thumbnail(name).EvaluateAsync<int>("image => image.naturalWidth")).Should().BeGreaterThan(0);
     }
 

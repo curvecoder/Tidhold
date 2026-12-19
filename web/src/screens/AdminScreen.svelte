@@ -2,6 +2,7 @@
   import type { ApiClient } from '../lib/api'
   import BlockListPanel from '../components/BlockListPanel.svelte'
   import GroupsPanel from '../components/GroupsPanel.svelte'
+  import StoragePanel from '../components/StoragePanel.svelte'
   import UsersPanel from '../components/UsersPanel.svelte'
 
   let { api }: { api: ApiClient } = $props()
@@ -9,6 +10,7 @@
   const tabs = [
     { id: 'users', label: 'Users' },
     { id: 'groups', label: 'Groups' },
+    { id: 'storage', label: 'Storage' },
     { id: 'blocked', label: 'Blocked networks' },
   ] as const
 
@@ -29,6 +31,8 @@
     <UsersPanel {api} />
   {:else if tab === 'groups'}
     <GroupsPanel {api} />
+  {:else if tab === 'storage'}
+    <StoragePanel {api} />
   {:else}
     <BlockListPanel {api} />
   {/if}

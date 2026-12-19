@@ -76,6 +76,17 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 | `Tidhold:Files:DefaultLocationName` | `Default` | Nom affiché du premier emplacement de stockage. |
 | `Tidhold:Files:LocationNameMaximumLength` | `64` | Longueur maximale du nom d'un emplacement de stockage, entre 1 et 64. |
 
+## Déplacement des dossiers personnels
+
+Un administrateur peut déplacer le dossier personnel d'un utilisateur vers un autre emplacement de stockage (ADR 0013). Le dossier est en lecture seule pendant le déplacement ; la cible doit garder `Tidhold:Storage:MinimumFreeSpaceMegabytes` libres une fois le dossier copié.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:HomeMoves:CopyBufferBytes` | `1048576` | Tampon qui sert à copier chaque fichier puis à le relire pour le contrôle SHA-256, entre 4096 et 4194304 octets. Un seul déplacement tourne à la fois, donc un seul tampon est utilisé. |
+| `Tidhold:HomeMoves:MaximumPasses` | `3` | Nombre de copies du dossier avant que le déplacement abandonne : après la première copie, les fichiers modifiés entre-temps (par une écriture commencée avant le déplacement) sont recopiés, jusqu'à ce que rien n'ait changé. Au moins 1. |
+| `Tidhold:HomeMoves:ProgressSaveInterval` | `00:00:02` | Délai minimal entre deux enregistrements du nombre d'octets copiés, affiché par l'écran d'administration. Supérieur à zéro. |
+| `Tidhold:HomeMoves:MaximumListedMoves` | `50` | Nombre maximal de déplacements listés par l'administration, du plus récent au plus ancien, entre 1 et 1000. |
+
 ## Partages
 
 | Réglage | Défaut | Description |

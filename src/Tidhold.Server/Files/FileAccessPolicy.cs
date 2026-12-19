@@ -36,6 +36,9 @@ internal enum FileAccessRefusal
 
     /// <summary>The user may open the space but not do what the request asks.</summary>
     AccessTooLow,
+
+    /// <summary>The home that holds the space is being moved to another location; it is read-only until the move ends.</summary>
+    HomeBeingMoved,
 }
 
 /// <summary>A path the user may use, resolved on the server's disk.</summary>
@@ -79,7 +82,8 @@ internal sealed record FileAccessDecision(FileAccessGrant? Grant, FileAccessRefu
 /// </summary>
 internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocationCatalog catalog, ShareAccessReader shares, TimeProvider timeProvider)
 {
-    private const string HomesFolder = "homes";
+    /// <summary>Folder of a location that holds the homes, one folder per user.</summary>
+    public const string HomesFolder = "homes";
 
     /// <summary>
     /// Resolves <paramref name="path"/> in a space <paramref name="userId"/> may open with at least <paramref name="required"/>,
@@ -101,6 +105,13 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
         if (access < required)
         {
             return FileAccessDecision.Refuse(FileAccessRefusal.AccessTooLow);
+        }
+
+        // Reads go on during a move; a write could land in the old folder after it was copied and be lost (ADR 0013).
+        if (required >= SpaceAccess.Write
+            && await database.HomeMoves.AnyAsync(move => move.UserId == ownerId && move.State <= HomeMove.LastActiveState, cancellationToken).ConfigureAwait(false))
+        {
+            return FileAccessDecision.Refuse(FileAccessRefusal.HomeBeingMoved);
         }
 
         return await ResolveInHomeAsync(userId, ownerId, spaceFolder, access, path, cancellationToken).ConfigureAwait(false);
@@ -166,7 +177,7 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
     // A location's own folder may be a mount point or a link chosen by the administrator; below it, Tidhold creates only plain
     // folders and files, so a link there was placed by someone else and may lead out of the space. Each existing component is
     // checked, from the location down to the requested entry.
-    private static bool HasLinkBelow(string locationRoot, string fullPath)
+    public static bool HasLinkBelow(string locationRoot, string fullPath)
     {
         var current = locationRoot;
         foreach (var segment in Path.GetRelativePath(locationRoot, fullPath).Split(Path.DirectorySeparatorChar))
@@ -187,6 +198,9 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
         return false;
     }
 
+    /// <summary>Folder of a user's home relative to the location that holds it.</summary>
+    public static string HomeFolderOf(Guid userId) => $"{HomesFolder}/{userId.ToString("N", CultureInfo.InvariantCulture)}";
+
     private async Task<UserHome> FindOrCreateHomeAsync(Guid userId, CancellationToken cancellationToken)
     {
         if (await database.UserHomes.AsNoTracking().FirstOrDefaultAsync(home => home.UserId == userId, cancellationToken).ConfigureAwait(false) is { } existing)
@@ -199,7 +213,7 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
         {
             UserId = userId,
             LocationId = location.Id,
-            Folder = $"{HomesFolder}/{userId.ToString("N", CultureInfo.InvariantCulture)}",
+            Folder = HomeFolderOf(userId),
             CreatedAt = timeProvider.GetUtcNow(),
         };
         database.UserHomes.Add(created);

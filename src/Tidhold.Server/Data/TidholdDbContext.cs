@@ -30,6 +30,8 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<UserGroupMember> GroupMembers => Set<UserGroupMember>();
 
+    public DbSet<HomeMove> HomeMoves => Set<HomeMove>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -38,6 +40,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new ShareConfiguration());
         builder.ApplyConfiguration(new ShareGrantConfiguration());
         builder.ApplyConfiguration(new PublicLinkConfiguration());
+        builder.ApplyConfiguration(new HomeMoveConfiguration());
         builder.Entity<UserGroup>(group =>
         {
             group.ToTable("Groups");

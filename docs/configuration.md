@@ -76,6 +76,17 @@ With the default empty list, administration is reachable from the Internet and p
 | `Tidhold:Files:DefaultLocationName` | `Default` | Name shown for the first storage location. |
 | `Tidhold:Files:LocationNameMaximumLength` | `64` | Longest storage location name, between 1 and 64. |
 
+## Moving homes
+
+An administrator can move a user's home to another storage location (ADR 0013). The home is read-only during the move; the target must keep `Tidhold:Storage:MinimumFreeSpaceMegabytes` free once the home is copied.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:HomeMoves:CopyBufferBytes` | `1048576` | Buffer used to copy each file and read it back for the SHA-256 check, between 4096 and 4194304 bytes. One move runs at a time, so one buffer is used. |
+| `Tidhold:HomeMoves:MaximumPasses` | `3` | Copies of the home before the move gives up: after the first copy, the files changed meanwhile (by a write that started before the move) are copied again, until nothing changed. At least 1. |
+| `Tidhold:HomeMoves:ProgressSaveInterval` | `00:00:02` | Shortest time between two saves of the bytes copied, which the administration screen shows. Greater than zero. |
+| `Tidhold:HomeMoves:MaximumListedMoves` | `50` | Most moves the administration lists, newest first, between 1 and 1000. |
+
 ## Shares
 
 | Setting | Default | Description |

@@ -136,7 +136,14 @@ internal static class StorageLocationEndpoints
             return Conflict("Users have their home in this location: move them before removing it.");
         }
 
-        // Only the row goes: the folder and anything in it stay on the disk.
+        if (await database.HomeMoves.AnyAsync(
+                move => (move.SourceLocationId == id || move.TargetLocationId == id) && move.State <= HomeMove.LastActiveState, context.RequestAborted)
+            .ConfigureAwait(false))
+        {
+            return Conflict("A move of a home from or to this location is under way: wait for its end or cancel it.");
+        }
+
+        // Only the row goes, with the history of the moves from or to it: the folder and anything in it stay on the disk.
         database.StorageLocations.Remove(location);
         try
         {

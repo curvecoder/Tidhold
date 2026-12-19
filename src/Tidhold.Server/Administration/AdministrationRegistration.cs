@@ -34,7 +34,8 @@ internal static class AdministrationRegistration
             .MapUserAdministrationEndpoints()
             .MapGroupAdministrationEndpoints()
             .MapBlockListEndpoints()
-            .MapStorageLocationEndpoints();
+            .MapStorageLocationEndpoints()
+            .MapHomeMoveEndpoints();
 
         return endpoints;
     }
