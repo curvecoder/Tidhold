@@ -1,6 +1,7 @@
-<#
+﻿<#
 .SYNOPSIS
-Builds the release archives of Tidhold (ADR 0012): dist/tidhold-<version>-<rid>.tar.gz and dist/SHA256SUMS.txt.
+Builds the release archives of Tidhold (ADR 0012): tidhold-<version>-<rid>.tar.gz and SHA256SUMS.txt, in
+<ARTIFACTS_ROOT>\Tidhold\dist unless -OutputDirectory says otherwise.
 
 .DESCRIPTION
 Builds the interface, publishes the server and tidholdctl self-contained for each runtime, adds the deploy files and
@@ -9,7 +10,8 @@ release.json, then writes the archive with Unix modes and its checksum. The vers
 [CmdletBinding()]
 param (
     [string[]]$RuntimeIdentifiers = @("linux-x64", "linux-arm64"),
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot "..\dist")
+    # Empty means the artifacts folder: Windows PowerShell 5.1 leaves $PSScriptRoot empty in parameter defaults.
+    [string]$OutputDirectory = ""
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,6 +21,7 @@ Set-Location $root
 # Same rule as verify.ps1 and Directory.Build.props: regenerable files stay out of the synchronised folder.
 $artifactsRoot = if ($env:ARTIFACTS_ROOT) { $env:ARTIFACTS_ROOT } else { "D:\Claude\Temp" }
 $work = Join-Path $artifactsRoot "Tidhold\publish"
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $artifactsRoot "Tidhold\dist" }
 
 function Assert-LastExitCode ($message) {
     if ($LASTEXITCODE -ne 0) { throw "$message (exit code: $LASTEXITCODE)" }
