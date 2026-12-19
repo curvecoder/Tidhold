@@ -6,6 +6,15 @@ namespace Tidhold.Server.Security;
 internal enum SecurityEventKind
 {
     RateLimitExceeded,
+
+    /// <summary>Wrong user name or password, locked or disabled account, or wrong current password when changing it.</summary>
+    SignInFailed,
+
+    /// <summary>Sign-in attempt from an address locked after too many failures.</summary>
+    SignInBlocked,
+
+    /// <summary>Wrong code while creating the first administrator.</summary>
+    SetupCodeRejected,
 }
 
 /// <summary>One line of the security log.</summary>

@@ -15,11 +15,14 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
 
   | Event | Written when |
   |-------|--------------|
-  | `rate-limit-exceeded` | A client address sends more requests per minute than `Tidhold:RateLimiting:PermitLimit` per `Tidhold:RateLimiting:Window` (default 300 per minute). Health checks are never limited. |
+  | `rate-limit-exceeded` | A client address sends more requests than `Tidhold:RateLimiting:PermitLimit` per `Tidhold:RateLimiting:Window` (default 300 per minute). |
+  | `sign-in-failed` | Wrong user name or password, locked account, or wrong current password when changing it. |
+  | `sign-in-blocked` | A sign-in arrives from an address locked after `Tidhold:SignInProtection:AddressMaxFailures` failures. |
+  | `setup-code-rejected` | Wrong code while creating the first administrator. |
 
-  Sign-in, second factor, invalid link token and denied access events will be added with the features that raise them.
+  Second factor, invalid link token and denied access events will be added with the features that raise them.
 - The path is percent-encoded: a client cannot add a line or a fake `client=` field through the URL.
-- One event of a kind is written per client and per minute (`Tidhold:Security:EventInterval`), so a flood cannot fill the disk. The default jail therefore bans a client after 5 minutes of abuse within 10 minutes; lower `maxretry` or the interval for a faster ban.
+- `rate-limit-exceeded` and `sign-in-blocked` are written once per client and per minute (`Tidhold:Security:EventInterval`), so a flood cannot fill the disk: the default jail bans such a client after 5 minutes of abuse within 10 minutes. `sign-in-failed` and `setup-code-rejected` are written each time, so 5 wrong passwords ban the address at once.
 - Rotate the file with logrotate, using `copytruncate` or not: Tidhold opens it for each line.
 
   ```

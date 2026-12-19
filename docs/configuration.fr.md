@@ -26,6 +26,31 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 | `Tidhold:Database:BackupDirectory` | `backups` dans le dossier de données | Dossier où la base est copiée avant qu'une mise à jour change son schéma. Le placer sur un autre disque permet de survivre à la perte du disque de données. |
 | `Tidhold:Database:BackupsToKeep` | `10` | Nombre de copies gardées ; les plus anciennes sont supprimées après chaque nouvelle copie. Au moins `1`, puisque la copie est ce qui permet le retour arrière. |
 
+## Comptes
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Accounts:PasswordMinimumLength` | `12` | Longueur minimale d'un mot de passe. Aucune règle sur les chiffres ou symboles : la longueur protège mieux. Au moins `8`. |
+| `Tidhold:Accounts:PasswordMaximumLength` | `1024` | Longueur maximale d'un mot de passe, qui borne le temps passé à hacher une requête hostile. Ne peut pas être inférieure à `PasswordMinimumLength`. |
+| `Tidhold:Accounts:UserNameMaximumLength` | `64` | Longueur maximale d'un nom d'utilisateur, de `1` à `256`. |
+| `Tidhold:Accounts:DisplayNameMaximumLength` | `100` | Longueur maximale d'un nom affiché. |
+| `Tidhold:Accounts:RequestBodyLimit` | `16384` | Taille maximale, en octets, du corps des requêtes de connexion, d'installation et de compte. Une requête plus grosse reçoit `413`. Au moins `1024`. |
+| `Tidhold:Accounts:SessionLifetime` | `14.00:00:00` | Une session se termine après ce délai sans aucune requête ; chaque requête la prolonge. |
+| `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | Fréquence à laquelle une session est vérifiée auprès de son compte, pour qu'un changement de mot de passe ou « déconnecter partout » ferme les autres sessions dans ce délai. `00:00:00` vérifie chaque requête. |
+| `Tidhold:Accounts:CookieNamePrefix` | `__Host-tidhold` | Début du nom des cookies. Deux instances sur le même nom d'hôte (ports différents) doivent avoir des préfixes différents. Lettres, chiffres, `-` et `_` seulement ; garder `__Host-` pour que les navigateurs imposent des cookies sécurisés. |
+| `Tidhold:Accounts:SetupCodeFile` | `setup-code` dans le dossier de données | Tant qu'aucun compte n'existe, le serveur écrit ici le code exigé pour créer le premier administrateur, ainsi que dans son journal. Le fichier est supprimé dès que l'administrateur existe. |
+
+## Protection de la connexion
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:SignInProtection:AccountMaxFailures` | `5` | Échecs de connexion consécutifs qui verrouillent un compte. |
+| `Tidhold:SignInProtection:AccountLockoutDuration` | `00:05:00` | Premier verrouillage d'un compte. Chaque nouveau verrouillage le double, jusqu'à une connexion réussie. Un administrateur peut déverrouiller un compte. |
+| `Tidhold:SignInProtection:AddressMaxFailures` | `20` | Échecs de connexion depuis une adresse cliente, quels que soient les comptes essayés, qui verrouillent l'adresse. Les clients IPv6 sont comptés par réseau de `Tidhold:RateLimiting:Ipv6PrefixLength`. |
+| `Tidhold:SignInProtection:AddressLockoutDuration` | `00:05:00` | Premier verrouillage d'une adresse ; chaque nouveau verrouillage le double. Une adresse verrouillée reçoit `429` avec `Retry-After`. |
+| `Tidhold:SignInProtection:MaximumLockoutDuration` | `1.00:00:00` | Verrouillage le plus long. Une adresse sans échec pendant cette durée repart du premier verrouillage. |
+| `Tidhold:SignInProtection:TrackedAddresses` | `10000` | Adresses clientes gardées en mémoire. Quand toutes sont verrouillées, les nouvelles ne sont plus comptées, mais leurs échecs arrivent toujours au journal de sécurité et à fail2ban. |
+
 ## Reverse proxy
 
 | Réglage | Défaut | Description |
@@ -51,7 +76,7 @@ Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque req
 |---------|--------|-------------|
 | `Tidhold:Security:LogFile` | `logs/security.log` sous le dossier de données | Fichier lu par fail2ban ou CrowdSec. Voir [fail2ban](operations/fail2ban.fr.md). |
 | `Tidhold:Security:MaximumPathLength` | `256` | Longueur maximale du chemin de requête gardé dans une ligne, comptée après encodage, pour qu'un client ne remplisse pas le disque avec des URL longues. |
-| `Tidhold:Security:EventInterval` | `00:01:00` | Un seul événement d'un type est écrit par client et par intervalle. `00:00:00` écrit chaque événement. |
+| `Tidhold:Security:EventInterval` | `00:01:00` | Les requêtes refusées par la limite de débit ou venant d'une adresse verrouillée sont écrites une fois par client et par intervalle. Les échecs de connexion et de code d'installation sont toujours écrits, puisque fail2ban compte chacun. `00:00:00` écrit chaque événement. |
 | `Tidhold:Security:TrackedClients` | `10000` | Clients mémorisés pendant l'intervalle. Quand tous sont récents, les événements des nouveaux clients sont tout de même écrits. |
 | `Tidhold:Security:QueueCapacity` | `1000` | Lignes en attente d'écriture. Au-delà, les nouvelles lignes sont abandonnées, et le journal de l'application indique combien. |
 

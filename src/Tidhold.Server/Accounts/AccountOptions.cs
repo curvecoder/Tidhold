@@ -1,0 +1,31 @@
+namespace Tidhold.Server.Accounts;
+
+/// <summary>Passwords, sessions and the first start of the instance.</summary>
+internal sealed class AccountOptions
+{
+    public const string SectionName = "Tidhold:Accounts";
+
+    public int PasswordMinimumLength { get; init; } = 12;
+
+    /// <summary>Longest password accepted; bounds the work of the password hash on a hostile request.</summary>
+    public int PasswordMaximumLength { get; init; } = 1024;
+
+    public int UserNameMaximumLength { get; init; } = 64;
+
+    public int DisplayNameMaximumLength { get; init; } = 100;
+
+    /// <summary>Largest body, in bytes, accepted by the account endpoints, which only receive a few short fields.</summary>
+    public long RequestBodyLimit { get; init; } = 16 * 1024;
+
+    /// <summary>How long a session lasts without activity; each request extends it.</summary>
+    public TimeSpan SessionLifetime { get; init; } = TimeSpan.FromDays(14);
+
+    /// <summary>How often a session is checked against the account, so a password change or "sign out everywhere" ends it.</summary>
+    public TimeSpan SessionValidationInterval { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>Start of the cookie names; two instances on the same host name need different prefixes.</summary>
+    public string CookieNamePrefix { get; init; } = "__Host-tidhold";
+
+    /// <summary>File that receives the setup code while no account exists; empty means <c>setup-code</c> in the data directory.</summary>
+    public string SetupCodeFile { get; init; } = string.Empty;
+}

@@ -1,0 +1,75 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace Tidhold.Server.Tests;
+
+/// <summary>
+/// A browser session against the API: keeps its cookies and sends the anti-forgery token the interface would send.
+/// Uses https because the session cookies are Secure.
+/// </summary>
+internal sealed class ApiSession : IDisposable
+{
+    public const string AntiforgeryHeader = "X-XSRF-TOKEN";
+
+    private readonly HttpClient _client;
+    private string? _antiforgeryToken;
+
+    private ApiSession(HttpClient client) => _client = client;
+
+    public HttpClient Client => _client;
+
+    public static async Task<ApiSession> StartAsync(WebApplicationFactory<Program> factory, CancellationToken cancellationToken)
+    {
+        var session = new ApiSession(factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") }));
+        await session.GetStateAsync(cancellationToken);
+        return session;
+    }
+
+    /// <summary>Reads the sign-in state and keeps the anti-forgery token it carries, as the interface does after each sign-in change.</summary>
+    public async Task<JsonElement> GetStateAsync(CancellationToken cancellationToken)
+    {
+        using var response = await _client.GetAsync(new Uri("/api/auth/state", UriKind.Relative), cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var state = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        _antiforgeryToken = state.GetProperty("antiforgeryToken").GetString();
+        return state;
+    }
+
+    public Task<HttpResponseMessage> PostAsync(string path, object? body, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Post, path, body, _antiforgeryToken, cancellationToken);
+
+    public Task<HttpResponseMessage> PostWithoutTokenAsync(string path, object? body, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Post, path, body, antiforgeryToken: null, cancellationToken);
+
+    public Task<HttpResponseMessage> PostWithTokenAsync(string path, object? body, string token, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Post, path, body, token, cancellationToken);
+
+    public string AntiforgeryToken => _antiforgeryToken ?? throw new InvalidOperationException("The state was never read.");
+
+    /// <summary>Signs in and reads the state again, so the next requests carry a token bound to the signed-in user.</summary>
+    public async Task<HttpResponseMessage> SignInAsync(string userName, string password, CancellationToken cancellationToken)
+    {
+        var response = await PostAsync("/api/auth/sign-in", new { userName, password, rememberMe = false }, cancellationToken);
+        await GetStateAsync(cancellationToken);
+        return response;
+    }
+
+    public void Dispose() => _client.Dispose();
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, string? antiforgeryToken, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
+        if (antiforgeryToken is not null)
+        {
+            request.Headers.Add(AntiforgeryHeader, antiforgeryToken);
+        }
+
+        return await _client.SendAsync(request, cancellationToken);
+    }
+}

@@ -29,9 +29,10 @@ internal static class HealthEndpoints
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         // Liveness runs no check: a full disk must not make the supervisor restart a process that is still serving reads.
-        endpoints.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+        endpoints.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
         endpoints.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains(ReadinessTag) })
-            .CacheOutput(ReadinessCachePolicy);
+            .CacheOutput(ReadinessCachePolicy)
+            .AllowAnonymous();
 
         return endpoints;
     }

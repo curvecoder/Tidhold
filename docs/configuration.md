@@ -26,6 +26,31 @@ Durations use the `[d.]hh:mm:ss` format: `00:01:00` is one minute, `365.00:00:00
 | `Tidhold:Database:BackupDirectory` | `backups` under the data folder | Where the database is copied before an update changes its schema. Put it on another disk to survive the loss of the data disk. |
 | `Tidhold:Database:BackupsToKeep` | `10` | Copies kept; the oldest are deleted after each new copy. At least `1`, since the copy is what allows a rollback. |
 
+## Accounts
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Accounts:PasswordMinimumLength` | `12` | Shortest password accepted. No rule on digits or symbols: length protects better. At least `8`. |
+| `Tidhold:Accounts:PasswordMaximumLength` | `1024` | Longest password accepted, which bounds the time spent hashing a hostile request. Cannot be lower than `PasswordMinimumLength`. |
+| `Tidhold:Accounts:UserNameMaximumLength` | `64` | Longest user name accepted, from `1` to `256`. |
+| `Tidhold:Accounts:DisplayNameMaximumLength` | `100` | Longest display name accepted. |
+| `Tidhold:Accounts:RequestBodyLimit` | `16384` | Largest request body, in bytes, accepted by the sign-in, setup and account endpoints. A larger request gets `413`. At least `1024`. |
+| `Tidhold:Accounts:SessionLifetime` | `14.00:00:00` | A session ends after this time without any request; each request extends it. |
+| `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | How often a session is checked against its account, so a password change or "sign out everywhere" ends the other sessions within this delay. `00:00:00` checks every request. |
+| `Tidhold:Accounts:CookieNamePrefix` | `__Host-tidhold` | Start of the cookie names. Two instances on the same host name (different ports) need different prefixes. Letters, digits, `-` and `_` only; keep `__Host-` so browsers enforce secure cookies. |
+| `Tidhold:Accounts:SetupCodeFile` | `setup-code` under the data folder | While no account exists, the server writes here the code required to create the first administrator, and also to its log. The file is deleted once the administrator exists. |
+
+## Sign-in protection
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:SignInProtection:AccountMaxFailures` | `5` | Failed sign-ins in a row that lock an account. |
+| `Tidhold:SignInProtection:AccountLockoutDuration` | `00:05:00` | First lockout of an account. Each new lockout doubles it, until a successful sign-in. An administrator can unlock an account. |
+| `Tidhold:SignInProtection:AddressMaxFailures` | `20` | Failed sign-ins from one client address, whatever the accounts tried, that lock the address. IPv6 clients are counted per `Tidhold:RateLimiting:Ipv6PrefixLength` network. |
+| `Tidhold:SignInProtection:AddressLockoutDuration` | `00:05:00` | First lockout of an address; each new lockout doubles it. A locked address gets `429` with `Retry-After`. |
+| `Tidhold:SignInProtection:MaximumLockoutDuration` | `1.00:00:00` | Longest lockout. An address without failure for this long starts again from the first duration. |
+| `Tidhold:SignInProtection:TrackedAddresses` | `10000` | Client addresses remembered in memory. When all are locked, new addresses are not counted, but their failures still reach the security log and fail2ban. |
+
 ## Reverse proxy
 
 | Setting | Default | Description |
@@ -51,7 +76,7 @@ While both are empty, forwarded headers are ignored and every request is counted
 |---------|---------|-------------|
 | `Tidhold:Security:LogFile` | `logs/security.log` under the data folder | File read by fail2ban or CrowdSec. See [fail2ban](operations/fail2ban.md). |
 | `Tidhold:Security:MaximumPathLength` | `256` | Longest request path kept in a line, counted after percent-encoding, so a client cannot fill the disk with long URLs. |
-| `Tidhold:Security:EventInterval` | `00:01:00` | One event of a kind is written per client and per interval. `00:00:00` writes every event. |
+| `Tidhold:Security:EventInterval` | `00:01:00` | Requests refused by the rate limiter or from a locked address are written once per client and per interval. Failed sign-ins and setup codes are always written, since fail2ban counts each one. `00:00:00` writes every event. |
 | `Tidhold:Security:TrackedClients` | `10000` | Clients remembered for the interval. When all are recent, events of new clients are still written. |
 | `Tidhold:Security:QueueCapacity` | `1000` | Lines waiting for the disk. Beyond it new lines are dropped, and the application log reports how many. |
 

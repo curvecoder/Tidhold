@@ -15,7 +15,7 @@ internal sealed partial class SecurityEventLog(
         ArgumentNullException.ThrowIfNull(securityEvent);
 
         var key = $"{SecurityEventFormatter.FormatKind(securityEvent.Kind)} {ClientAddressFormatter.Format(securityEvent.ClientAddress)}";
-        if (!throttle.ShouldWrite(key))
+        if (IsThrottled(securityEvent.Kind) && !throttle.ShouldWrite(key))
         {
             return;
         }
@@ -24,6 +24,10 @@ internal sealed partial class SecurityEventLog(
         LogSecurityEvent(logger, line);
         queue.Enqueue(line);
     }
+
+    // Kinds a client can repeat at request speed are throttled to protect the disk. Failed sign-ins are not: the address guard
+    // already bounds them, and fail2ban must count each one to ban within its find time.
+    private static bool IsThrottled(SecurityEventKind kind) => kind is SecurityEventKind.RateLimitExceeded or SecurityEventKind.SignInBlocked;
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Security event: {Line}")]
     private static partial void LogSecurityEvent(ILogger logger, string line);

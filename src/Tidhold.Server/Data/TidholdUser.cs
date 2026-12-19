@@ -7,4 +7,7 @@ internal sealed class TidholdUser : IdentityUser<Guid>
 {
     /// <summary>Name shown to other users; the user name stays the sign-in identifier.</summary>
     public string DisplayName { get; set; } = string.Empty;
+
+    /// <summary>Lockouts since the last successful sign-in; each one doubles the next lockout.</summary>
+    public int ConsecutiveLockouts { get; set; }
 }

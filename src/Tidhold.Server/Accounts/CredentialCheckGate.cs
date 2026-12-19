@@ -1,0 +1,56 @@
+namespace Tidhold.Server.Accounts;
+
+/// <summary>
+/// Runs password checks one at a time per client address and per account. Without it, parallel requests all pass the
+/// address check before any failure is counted, and Identity drops the failure counts that collide on the same account,
+/// so a burst of guesses would get around both lockouts.
+/// </summary>
+internal sealed class CredentialCheckGate
+{
+    // Fixed number of locks shared by hashing the key: memory stays bounded whatever the number of addresses or accounts,
+    // and two keys sharing a lock only wait for each other.
+    private const int LockCount = 256;
+
+    private readonly SemaphoreSlim[] _addressLocks = CreateLocks();
+    private readonly SemaphoreSlim[] _accountLocks = CreateLocks();
+
+    public async Task<IDisposable> EnterAsync(string addressKey, string accountKey, CancellationToken cancellationToken)
+    {
+        // Always the address lock first, then the account lock, from two separate sets: no request can wait in the other order.
+        var addressLock = LockFor(_addressLocks, addressKey);
+        var accountLock = LockFor(_accountLocks, accountKey);
+        await addressLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await accountLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            addressLock.Release();
+            throw;
+        }
+
+        return new Slot(addressLock, accountLock);
+    }
+
+    private static SemaphoreSlim[] CreateLocks() => Enumerable.Range(0, LockCount).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+
+    private static SemaphoreSlim LockFor(SemaphoreSlim[] locks, string key) =>
+        locks[(int)((uint)StringComparer.OrdinalIgnoreCase.GetHashCode(key) % LockCount)];
+
+    private sealed class Slot(SemaphoreSlim addressLock, SemaphoreSlim accountLock) : IDisposable
+    {
+        private int _released;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) == 1)
+            {
+                return;
+            }
+
+            accountLock.Release();
+            addressLock.Release();
+        }
+    }
+}

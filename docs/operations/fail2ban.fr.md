@@ -15,11 +15,14 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
 
   | Événement | Écrit quand |
   |-----------|-------------|
-  | `rate-limit-exceeded` | Une adresse cliente envoie plus de requêtes par minute que `Tidhold:RateLimiting:PermitLimit` par `Tidhold:RateLimiting:Window` (300 par minute par défaut). Les contrôles de santé ne sont jamais limités. |
+  | `rate-limit-exceeded` | Une adresse cliente envoie plus de requêtes que `Tidhold:RateLimiting:PermitLimit` par `Tidhold:RateLimiting:Window` (300 par minute par défaut). |
+  | `sign-in-failed` | Nom d'utilisateur ou mot de passe faux, compte verrouillé, ou mot de passe actuel faux lors de son changement. |
+  | `sign-in-blocked` | Une connexion arrive d'une adresse verrouillée après `Tidhold:SignInProtection:AddressMaxFailures` échecs. |
+  | `setup-code-rejected` | Code faux lors de la création du premier administrateur. |
 
-  Les événements de connexion, de double facteur, de jeton de lien invalide et d'accès refusé arriveront avec les fonctionnalités qui les produisent.
+  Les événements de double facteur, de jeton de lien invalide et d'accès refusé arriveront avec les fonctionnalités qui les produisent.
 - Le chemin est encodé en pourcentage : un client ne peut ajouter ni une ligne ni un faux champ `client=` par l'URL.
-- Un seul événement d'un type est écrit par client et par minute (`Tidhold:Security:EventInterval`), pour qu'un afflux ne remplisse pas le disque. La jail par défaut bannit donc un client après 5 minutes d'abus sur 10 minutes ; baissez `maxretry` ou l'intervalle pour bannir plus vite.
+- `rate-limit-exceeded` et `sign-in-blocked` sont écrits une fois par client et par minute (`Tidhold:Security:EventInterval`), pour qu'un afflux ne remplisse pas le disque : la jail par défaut bannit un tel client après 5 minutes d'abus sur 10 minutes. `sign-in-failed` et `setup-code-rejected` sont écrits à chaque fois, donc 5 mots de passe faux bannissent l'adresse aussitôt.
 - Faites tourner le fichier avec logrotate, avec ou sans `copytruncate` : Tidhold l'ouvre à chaque ligne.
 
   ```

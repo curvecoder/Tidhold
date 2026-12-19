@@ -22,6 +22,9 @@ internal static class SecurityEventFormatter
     public static string FormatKind(SecurityEventKind kind) => kind switch
     {
         SecurityEventKind.RateLimitExceeded => "rate-limit-exceeded",
+        SecurityEventKind.SignInFailed => "sign-in-failed",
+        SecurityEventKind.SignInBlocked => "sign-in-blocked",
+        SecurityEventKind.SetupCodeRejected => "setup-code-rejected",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Every security event kind needs a name in the log format."),
     };
 

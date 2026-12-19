@@ -49,3 +49,6 @@ Tidhold is reachable from the Internet and holds other people's files. Accounts 
 
 ### Risks
 - A setup code left in an old log: it stops working as soon as the first account exists.
+- Lockout as denial of service: anyone who knows a user name can keep that account locked, with about five wrong passwords each time a lockout ends, up to `Tidhold:SignInProtection:MaximumLockoutDuration`. Accepted for a small instance whose users trust each other: the attacker's addresses reach fail2ban, an administrator can unlock the account (T2c), and passkeys (T2d) give the owner a way in that does not depend on the password.
+- Address guard full: an attacker with many IPv6 /64 networks can fill `Tidhold:SignInProtection:TrackedAddresses` with locked entries, after which new addresses are no longer counted in memory. Their failures still reach the security log, so fail2ban keeps banning them.
+- Parallel guessing: password checks run one at a time per address and per account, so a burst of parallel requests is counted like the same requests sent one after the other.
