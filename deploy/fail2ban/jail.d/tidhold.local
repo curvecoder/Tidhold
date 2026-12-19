@@ -1,0 +1,17 @@
+# fail2ban jail for Tidhold (docs/operations/fail2ban.md).
+# Install it on the machine that receives the Internet traffic (the one running Nginx Proxy Manager),
+# not inside the Tidhold container: behind the proxy, every packet reaching Tidhold comes from the proxy.
+
+[tidhold]
+enabled   = true
+filter    = tidhold
+# Path where the Tidhold security log is visible on this machine (bind mount or shared folder).
+logpath   = /var/lib/tidhold/logs/security.log
+# Tidhold writes UTC timestamps.
+logtimezone = UTC
+maxretry  = 5
+findtime  = 10m
+bantime   = 1h
+# Ports of the proxy. With Nginx Proxy Manager in Docker, use the DOCKER-USER chain:
+#   action = iptables-multiport[name=tidhold, port="80,443", chain=DOCKER-USER]
+port      = http,https

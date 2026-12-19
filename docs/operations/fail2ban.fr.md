@@ -1,0 +1,68 @@
+# Bannir les clients abusifs avec fail2ban
+
+Tidhold écrit un journal de sécurité, à raison d'une ligne par événement suspect. fail2ban le lit et bannit les adresses qui les répètent.
+
+## Le journal de sécurité
+
+- Emplacement : `logs/security.log` sous le dossier de données, ou le fichier indiqué par `Tidhold:Security:LogFile`.
+- Format, un événement par ligne, heure UTC :
+
+  ```
+  2026-12-19T08:30:05.123Z event=rate-limit-exceeded client=203.0.113.7 path="/files"
+  ```
+
+- Événements écrits aujourd'hui :
+
+  | Événement | Écrit quand |
+  |-----------|-------------|
+  | `rate-limit-exceeded` | Une adresse cliente envoie plus de requêtes par minute que `Tidhold:RateLimiting:PermitsPerMinute` (300 par défaut). Les contrôles de santé ne sont jamais limités. |
+
+  Les événements de connexion, de double facteur, de jeton de lien invalide et d'accès refusé arriveront avec les fonctionnalités qui les produisent.
+- Le chemin est encodé en pourcentage : un client ne peut ajouter ni une ligne ni un faux champ `client=` par l'URL.
+
+## L'adresse du client doit être la vraie
+
+Derrière Nginx Proxy Manager, Tidhold voit toutes les requêtes venir du proxy. Déclarez le proxy, pour que Tidhold utilise l'adresse de `X-Forwarded-For` :
+
+```json
+"Tidhold": {
+  "ReverseProxy": {
+    "KnownProxies": [ "192.168.1.10" ],
+    "KnownNetworks": [ ]
+  }
+}
+```
+
+`KnownNetworks` accepte des plages CIDR, comme le réseau Docker du proxy (`172.18.0.0/16`). Les en-têtes envoyés depuis toute autre adresse sont ignorés. Tidhold refuse de démarrer si une valeur n'est ni une adresse ni une plage CIDR.
+
+Dans Nginx Proxy Manager, cochez « Websockets Support » sur l'hôte ; NPM envoie déjà `X-Forwarded-For` et `X-Forwarded-Proto`.
+
+## Où fail2ban doit tourner
+
+Un bannissement doit bloquer le client là où ses paquets arrivent d'Internet. Derrière le proxy, tous les paquets parviennent à Tidhold depuis l'adresse du proxy : un fail2ban installé dans le conteneur de Tidhold ne bloquerait rien.
+
+Faites tourner fail2ban sur la machine de Nginx Proxy Manager, et rendez-y lisible le journal de sécurité de Tidhold :
+
+- les deux dans des conteneurs du même hôte Proxmox : montez le dossier de données de Tidhold (la lecture seule suffit) dans le conteneur ou l'hôte du proxy ;
+- sur des machines différentes : un partage réseau en lecture seule du dossier `logs`, ou un renvoi du fichier par rsyslog.
+
+## Installation
+
+1. Copiez `deploy/fail2ban/filter.d/tidhold.conf` dans `/etc/fail2ban/filter.d/`.
+2. Copiez `deploy/fail2ban/jail.d/tidhold.local` dans `/etc/fail2ban/jail.d/` et réglez `logpath`.
+3. Si Nginx Proxy Manager tourne dans Docker, décommentez la ligne `action` : Docker contourne la chaîne INPUT, et seule `DOCKER-USER` arrête le trafic vers un conteneur.
+4. Vérifiez le filtre sur le vrai journal, puis rechargez :
+
+   ```sh
+   fail2ban-regex /var/lib/tidhold/logs/security.log /etc/fail2ban/filter.d/tidhold.conf
+   fail2ban-client reload
+   fail2ban-client status tidhold
+   ```
+
+Jail par défaut : 5 événements en 10 minutes bannissent l'adresse pendant 1 heure.
+
+Le filtre est testé par la suite de tests de Tidhold contre les lignes qu'écrit le serveur. fail2ban lui-même ne tourne pas dans cette suite : l'étape 4 est donc le premier passage sur un vrai fail2ban.
+
+## CrowdSec à la place de fail2ban
+
+CrowdSec peut lire le même fichier avec un analyseur personnalisé, et son bouncer Nginx bloque au niveau du proxy. Le format de ligne ci-dessus est stable : les champs ne sont ajoutés qu'en fin de ligne.

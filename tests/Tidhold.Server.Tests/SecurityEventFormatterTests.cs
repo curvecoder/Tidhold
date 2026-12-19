@@ -1,0 +1,53 @@
+using System.Net;
+using AwesomeAssertions;
+using Tidhold.Server.Security;
+
+namespace Tidhold.Server.Tests;
+
+public sealed class SecurityEventFormatterTests
+{
+    private static readonly DateTimeOffset Timestamp = new(2026, 12, 19, 8, 30, 5, 123, TimeSpan.Zero);
+
+    [Fact]
+    public void Format_WhenEventHasClientAndPath_WritesStableLine()
+    {
+        var securityEvent = new SecurityEvent(SecurityEventKind.RateLimitExceeded, IPAddress.Parse("203.0.113.7"), "/files");
+
+        var line = SecurityEventFormatter.Format(securityEvent, Timestamp);
+
+        line.Should().Be("2026-12-19T08:30:05.123Z event=rate-limit-exceeded client=203.0.113.7 path=\"/files\"");
+    }
+
+    [Fact]
+    public void Format_WhenClientAddressIsUnknown_WritesDash()
+    {
+        var securityEvent = new SecurityEvent(SecurityEventKind.RateLimitExceeded, ClientAddress: null, "/");
+
+        var line = SecurityEventFormatter.Format(securityEvent, Timestamp);
+
+        line.Should().Contain("client=- ");
+    }
+
+    [Fact]
+    public void Format_WhenPathCarriesLineBreakAndFakeClient_KeepsOneLineWithTheRealClient()
+    {
+        var injected = "/x\"\nevent=rate-limit-exceeded client=192.0.2.1 path=\"/";
+        var securityEvent = new SecurityEvent(SecurityEventKind.RateLimitExceeded, IPAddress.Parse("203.0.113.7"), injected);
+
+        var line = SecurityEventFormatter.Format(securityEvent, Timestamp);
+
+        line.Should().NotContain("\n").And.NotContain("\r");
+        line.Split(" client=").Should().HaveCount(2, "a forged client field must not appear in the line");
+        line.Should().Contain("client=203.0.113.7 ");
+    }
+
+    [Fact]
+    public void Format_WhenClientIsIpv4MappedIpv6_WritesIpv4()
+    {
+        var securityEvent = new SecurityEvent(SecurityEventKind.RateLimitExceeded, IPAddress.Parse("::ffff:203.0.113.7"), "/");
+
+        var line = SecurityEventFormatter.Format(securityEvent, Timestamp);
+
+        line.Should().Contain("client=203.0.113.7 ");
+    }
+}

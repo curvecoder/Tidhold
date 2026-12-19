@@ -1,0 +1,68 @@
+# Banning abusive clients with fail2ban
+
+Tidhold writes a security log with one line per suspicious event. fail2ban reads it and bans the addresses that repeat them.
+
+## The security log
+
+- Location: `logs/security.log` under the data directory, or the file set in `Tidhold:Security:LogFile`.
+- Format, one event per line, UTC time:
+
+  ```
+  2026-12-19T08:30:05.123Z event=rate-limit-exceeded client=203.0.113.7 path="/files"
+  ```
+
+- Events written today:
+
+  | Event | Written when |
+  |-------|--------------|
+  | `rate-limit-exceeded` | A client address sends more requests per minute than `Tidhold:RateLimiting:PermitsPerMinute` (default 300). Health checks are never limited. |
+
+  Sign-in, second factor, invalid link token and denied access events will be added with the features that raise them.
+- The path is percent-encoded: a client cannot add a line or a fake `client=` field through the URL.
+
+## The client address must be the real one
+
+Behind Nginx Proxy Manager, Tidhold sees every request coming from the proxy. Declare the proxy, so that Tidhold uses the address in `X-Forwarded-For`:
+
+```json
+"Tidhold": {
+  "ReverseProxy": {
+    "KnownProxies": [ "192.168.1.10" ],
+    "KnownNetworks": [ ]
+  }
+}
+```
+
+`KnownNetworks` takes CIDR ranges, such as the Docker network of the proxy (`172.18.0.0/16`). Headers sent from any other address are ignored. Tidhold refuses to start if a value is not an address or a CIDR range.
+
+In Nginx Proxy Manager, enable "Websockets Support" on the host; NPM already sends `X-Forwarded-For` and `X-Forwarded-Proto`.
+
+## Where fail2ban must run
+
+A ban must block the client where its packets arrive from the Internet. Behind the proxy, all packets reach Tidhold from the proxy address, so a fail2ban inside the Tidhold container would block nothing.
+
+Run fail2ban on the machine that runs Nginx Proxy Manager, and make the Tidhold security log readable there:
+
+- both in containers on the same Proxmox host: mount the Tidhold data folder (read-only is enough) into the proxy container or host;
+- on different machines: a read-only network share of the `logs` folder, or forward the file with rsyslog.
+
+## Installation
+
+1. Copy `deploy/fail2ban/filter.d/tidhold.conf` to `/etc/fail2ban/filter.d/`.
+2. Copy `deploy/fail2ban/jail.d/tidhold.local` to `/etc/fail2ban/jail.d/` and set `logpath`.
+3. If Nginx Proxy Manager runs in Docker, uncomment the `action` line: Docker bypasses the INPUT chain, and only `DOCKER-USER` stops traffic to a container.
+4. Check the filter against the real log, then reload:
+
+   ```sh
+   fail2ban-regex /var/lib/tidhold/logs/security.log /etc/fail2ban/filter.d/tidhold.conf
+   fail2ban-client reload
+   fail2ban-client status tidhold
+   ```
+
+Default jail: 5 events in 10 minutes ban the address for 1 hour.
+
+The filter is tested by Tidhold's test suite against the lines the server writes. fail2ban itself does not run in that suite, so step 4 is the first run against real fail2ban.
+
+## CrowdSec instead of fail2ban
+
+CrowdSec can read the same file with a custom parser, and its Nginx bouncer blocks at the proxy. The line format above is stable: fields are added only at the end of the line.
