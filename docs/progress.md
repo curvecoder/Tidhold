@@ -38,11 +38,12 @@
 - T4: move, rename and delete routes, listing bound; Svelte explorer with breadcrumbs, folder creation, uploads queued one after another with progress, cancel and replace, download links, rename, move and delete; Playwright tests of the explorer.
 - T5: shares of a folder with users and groups, rights read, write and manage (ADR 0009); every file route takes a `share` id resolved by the single access point; shares follow their folder on move and delete; directory search to find people; "Shared" screen and sharing panel; Playwright tests of sharing.
 - T6: public links to a file or folder of the owner's home (ADR 0010): 256-bit token stored as a hash and shown once, mandatory expiry, optional password (Identity hasher, per-link unlock cookie) and download limit (no ranges), server-rendered pages without script, failures logged as `public-link-rejected` and counted by the address lock; links follow moves and deletes; "Link" button, link panel and "Public links" list in the interface.
+- T7: thumbnails with libvips (NetVips; loader allow-list, size and pixel limits, one at a time behind a `WorkGate`, WebP cache trimmed in the background) and PDF previews (PDF files checked by signature and shown inline; office documents converted by LibreOffice when `Tidhold:Previews:LibreOfficePath` is set, with a time limit and a private profile); the interface shows thumbnails and a Preview button and fits a phone screen (ADR 0011, `docs/operations/previews.md`). LibreOffice is not installed on the build machine: conversions are tested with a fake `soffice` script.
 - Each lot went through an independent security review; every HIGH and MEDIUM finding was fixed with a test, the rest is recorded in ADR 0006.
 - Last `verify.ps1`: Quality Gate PASSED.
 
 ## Next
 
-- Lot T7: thumbnails (libvips), PDF previews (LibreOffice on demand), mobile layout.
+- Lot T8: packaging (releases side by side, update and rollback commands, smoke checks).
 - Deleting an account is not built yet: the home moves to the `deleted` folder of its location (ADR 0008) until an administrator removes it.
 - Not yet tested against a real fail2ban: run `fail2ban-regex` on the proxy machine at the first deployment.

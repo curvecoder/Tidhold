@@ -89,6 +89,25 @@ public sealed class StorageLocationAdministrationTests
     }
 
     [Fact]
+    public async Task Add_WhenTheFolderIsThePreviewCache_Answers409()
+    {
+        var cache = Directory.CreateTempSubdirectory("tidhold-cache-");
+        try
+        {
+            using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Previews:CacheDirectory"] = cache.FullName });
+            using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+            using var response = await administrator.PostAsync(Route, new { name = "Cache", rootPath = cache.FullName }, Token);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+        finally
+        {
+            cache.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Add_WhenTheFolderIsTheRootOfTheDisk_Answers409()
     {
         using var factory = new TidholdServerFactory();

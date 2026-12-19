@@ -1,0 +1,72 @@
+# Miniatures et aperçus des documents
+
+Tidhold affiche des miniatures des images et des aperçus PDF des documents (ADR 0011). Les miniatures et les fichiers PDF
+fonctionnent sans réglage. Les documents bureautiques (Word, Excel, PowerPoint, OpenDocument) demandent LibreOffice sur
+le serveur.
+
+## Miniatures
+
+Les miniatures sont faites par libvips, fourni avec Tidhold. Ce sont des images WebP d'au plus 256 pixels, gardées dans le
+dossier de cache (`cache/thumbnails` dans le dossier de données par défaut). Le cache peut être supprimé à tout moment ;
+les miniatures sont refaites à la demande suivante.
+
+Les photos prises en HEIC sur un iPhone n'ont pas de miniature : le libvips fourni ne décode pas le HEVC. JPEG, PNG,
+WebP, GIF, TIFF et AVIF en ont une.
+
+## Activer les aperçus des documents bureautiques
+
+1. Installer LibreOffice dans le conteneur, sans ses parties graphiques :
+
+   ```bash
+   apt install --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress
+   ```
+
+2. Renseigner son chemin dans `appsettings.json` (ou la variable d'environnement `Tidhold__Previews__LibreOfficePath`) :
+
+   ```json
+   "Previews": { "LibreOfficePath": "/usr/bin/soffice" }
+   ```
+
+3. Redémarrer Tidhold. Si le chemin ne désigne aucun fichier, Tidhold ne démarre pas et nomme le réglage.
+
+Chaque conversion coûte 100 à 200 Mo de mémoire pendant qu'elle tourne ; les conversions se font une à une par défaut
+(`MaximumConcurrentConversions`). Un conteneur de 1 Go de mémoire suffit.
+
+## Isoler LibreOffice
+
+LibreOffice ouvre des documents envoyés par les utilisateurs. Un document peut renvoyer vers d'autres fichiers ou des
+adresses, que LibreOffice peut lire pendant la conversion et recopier dans le PDF. Tidhold déjà :
+
+- copie chaque document dans son propre dossier de conversion, si bien que LibreOffice ne lit jamais directement les dossiers des utilisateurs ;
+- donne à LibreOffice un profil qui désactive les macros, Java et la mise à jour des liens ;
+- ne transmet à LibreOffice aucune de ses variables d'environnement : les réglages passés ainsi (secrets compris) restent chez Tidhold.
+
+LibreOffice tourne toutefois sous l'utilisateur de Tidhold et pourrait lire tout fichier accessible à cet utilisateur.
+Sur un serveur ouvert sur Internet, faites-le tourner dans un bac à sable qui ne voit que le dossier de conversion et n'a
+pas de réseau. `deploy/libreoffice/tidhold-soffice` le fait avec bubblewrap :
+
+```bash
+apt install bubblewrap
+install -m 755 deploy/libreoffice/tidhold-soffice /usr/local/bin/tidhold-soffice
+```
+
+puis renseignez `"LibreOfficePath": "/usr/local/bin/tidhold-soffice"` et ouvrez l'aperçu d'un `.docx` pour vérifier.
+Dans un conteneur LXC non privilégié, si bubblewrap indique qu'il ne peut pas créer d'espace de noms, activez l'option
+`nesting=1` du conteneur dans Proxmox.
+
+En seconde ligne, interdisez les nouvelles connexions sortantes à l'utilisateur sous lequel tourne Tidhold ; Tidhold
+n'en ouvre lui-même aucune. Avec nftables, pour un utilisateur nommé `tidhold` :
+
+```bash
+nft add table inet tidhold
+nft add chain inet tidhold output '{ type filter hook output priority 0; }'
+nft add rule inet tidhold output meta skuid tidhold ct state new oif != lo drop
+```
+
+Seules les nouvelles connexions sont bloquées : les réponses au proxy partent toujours, puisqu'elles appartiennent aux connexions que le proxy a ouvertes.
+Cette règle laisse ouverte la boucle locale du serveur ; le bac à sable ci-dessus la ferme pour LibreOffice.
+
+## Tenir libvips et LibreOffice à jour
+
+Les deux lisent des fichiers que tout titulaire d'un compte peut envoyer. libvips est mis à jour avec Tidhold. Mettre à
+jour LibreOffice avec le système (`apt upgrade`) au moins une fois par mois.

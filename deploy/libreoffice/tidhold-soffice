@@ -1,0 +1,16 @@
+#!/bin/sh
+# Runs LibreOffice for Tidhold inside bubblewrap: no network, no other process, and of the server's files only the
+# conversion folder. Tidhold copies each document into that folder and passes it as the last argument.
+set -eu
+
+for document; do :; done
+work=$(dirname -- "$document")
+
+exec bwrap \
+  --unshare-all --die-with-parent --new-session \
+  --clearenv --setenv PATH /usr/bin:/bin --setenv HOME "$work" --setenv TMPDIR "$work" --setenv LANG C.UTF-8 \
+  --ro-bind /usr /usr --ro-bind /etc /etc \
+  --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --proc /proc --dev /dev --tmpfs /tmp \
+  --bind "$work" "$work" \
+  /usr/bin/soffice "$@"

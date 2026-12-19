@@ -167,3 +167,9 @@ export interface LinkSummary {
   downloadLimit: number | null
   downloads: number
 }
+
+/** File name extensions that have a thumbnail or a preview on this server. */
+export interface PreviewCapabilities {
+  thumbnailExtensions: string[]
+  previewExtensions: string[]
+}

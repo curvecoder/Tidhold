@@ -102,6 +102,44 @@ With the default empty list, administration is reachable from the Internet and p
 | `Tidhold:PublicLinks:TrackedLinks` | `10000` | Links whose password failures are counted at once in memory; beyond it, new links are counted once others go quiet. At least 1. |
 | `Tidhold:PublicLinks:UnlockFormMaximumBytes` | `4096` | Largest password form a visitor may post, in bytes; at least 64. |
 
+## Thumbnails
+
+Thumbnails of images, made with libvips (ADR 0011).
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Thumbnails:Size` | `256` | Largest width and height of a thumbnail, in pixels; smaller images are not enlarged. From 16 to 2048. |
+| `Tidhold:Thumbnails:Quality` | `75` | WebP quality of the thumbnails, from 1 to 100. |
+| `Tidhold:Thumbnails:Extensions` | `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, `.tif`, `.tiff`, `.avif` | File name extensions the interface asks thumbnails for; other files keep their icon. Each starts with a dot. |
+| `Tidhold:Thumbnails:Loaders` | `VipsForeignLoadJpegSource`, `VipsForeignLoadPngSource`, `VipsForeignLoadWebpSource`, `VipsForeignLoadNsgifSource`, `VipsForeignLoadTiffSource`, `VipsForeignLoadHeifSource` | libvips loaders allowed to read a source. libvips picks the loader from the content, whatever the name: a file whose loader is not listed gets no thumbnail. |
+| `Tidhold:Thumbnails:SourceMaximumBytes` | `104857600` (100 MiB) | Largest source file read for a thumbnail, in bytes. |
+| `Tidhold:Thumbnails:MaximumPixels` | `40000000` | Largest source image read for a thumbnail, in pixels (width times height), checked before decoding. Progressive JPEG, interlaced PNG and some TIFF are decoded whole, about 3 bytes per pixel: this bounds the memory of one thumbnail (about 120 MB by default). |
+| `Tidhold:Thumbnails:MaximumConcurrent` | `1` | Thumbnails made at once; each costs a few MB of memory. At least 1. |
+| `Tidhold:Thumbnails:MaximumWaiting` | `64` | Requests that may wait for a thumbnail; beyond it the server answers 503 and the file keeps its icon. At least 0. |
+| `Tidhold:Thumbnails:BusyRetryAfter` | `00:00:05` | Time a client is asked to wait (Retry-After) when every thumbnail slot is busy. |
+| `Tidhold:Thumbnails:LibvipsThreads` | `1` | Threads libvips uses for one image. More is faster and uses more memory. |
+| `Tidhold:Thumbnails:CacheMaximumBytes` | `1073741824` (1 GiB) | Size the thumbnail cache is trimmed to, oldest first, in bytes. |
+| `Tidhold:Thumbnails:CacheTrimInterval` | `01:00:00` | Time between two trims of the thumbnail and document caches. |
+
+## Previews
+
+PDF previews of documents, shown by the browser's own PDF viewer (ADR 0011). Office documents need LibreOffice; see the
+[previews guide](operations/previews.md).
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Previews:PdfExtensions` | `.pdf` | Extensions of files shown as they are, after checking that they start like a PDF. Each starts with a dot. |
+| `Tidhold:Previews:ConvertedExtensions` | `.doc`, `.docx`, `.odt`, `.rtf`, `.xls`, `.xlsx`, `.ods`, `.ppt`, `.pptx`, `.odp` | Extensions of documents converted to PDF by LibreOffice, when `LibreOfficePath` is set. Each starts with a dot. |
+| `Tidhold:Previews:LibreOfficePath` | empty | Full path of the LibreOffice program (`soffice`), or of a sandboxing wrapper; empty turns conversions off. When set, it must name an existing file, or the server does not start. |
+| `Tidhold:Previews:ConversionTimeout` | `00:01:00` | Longest time a conversion may take; LibreOffice is then stopped and the document has no preview. |
+| `Tidhold:Previews:MaximumConcurrentConversions` | `1` | Conversions run at once; each LibreOffice costs 100 to 200 MB of memory. At least 1. |
+| `Tidhold:Previews:MaximumWaiting` | `8` | Requests that may wait for a conversion; beyond it the server answers 503. At least 0. |
+| `Tidhold:Previews:BusyRetryAfter` | `00:00:10` | Time a client is asked to wait (Retry-After) when every conversion slot is busy. |
+| `Tidhold:Previews:SourceMaximumBytes` | `52428800` (50 MiB) | Largest document converted, in bytes. |
+| `Tidhold:Previews:OutputMaximumBytes` | `104857600` (100 MiB) | Largest PDF kept from a conversion, in bytes; a small compressed spreadsheet can turn into a huge PDF. Larger ones are dropped and the document has no preview. |
+| `Tidhold:Previews:CacheDirectory` | empty | Folder of the cache of thumbnails and converted documents, as a full path; empty means `cache` in the data directory. It can be deleted at any time. It holds previews of every user's files: no storage location may contain it. |
+| `Tidhold:Previews:CacheMaximumBytes` | `1073741824` (1 GiB) | Size the cache of converted documents is trimmed to, oldest first, in bytes. |
+
 ## Groups
 
 | Setting | Default | Description |

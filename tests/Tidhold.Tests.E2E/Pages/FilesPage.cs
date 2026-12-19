@@ -21,6 +21,10 @@ public sealed class FilesPage(IPage page) : BasePage(page)
 
     public ILocator FolderLink(string name) => Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = $"{name}/", Exact = true });
 
+    public ILocator Thumbnail(string name) => FileLink(name).Locator("img.thumbnail");
+
+    public ILocator PreviewLink(string name) => Table.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = $"Preview {name}", Exact = true });
+
     public ILocator FileLink(string name) => Table.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = name, Exact = true });
 
     public async Task CreateFolderAsync(string name)

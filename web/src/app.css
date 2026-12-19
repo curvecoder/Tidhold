@@ -135,3 +135,68 @@ code {
   font-size: 0.95em;
   overflow-wrap: anywhere;
 }
+
+a.button {
+  display: inline-block;
+  font: inherit;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent);
+  text-decoration: none;
+}
+
+a.button.secondary {
+  color: var(--accent);
+}
+
+a.file {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+img.thumbnail {
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--border);
+  flex: none;
+}
+
+td.name .details {
+  display: none;
+  font-size: 0.85rem;
+}
+
+/* Phones: size and date move under the name, and controls get room for a finger. */
+@media (max-width: 40rem) {
+  table.files .detail {
+    display: none;
+  }
+
+  td.name .details {
+    display: block;
+  }
+
+  th,
+  td {
+    padding: 0.5rem 0.25rem;
+  }
+
+  button,
+  a.button {
+    min-height: 2.75rem;
+  }
+
+  /* Below 16px, iOS zooms into a field when it gets the focus. */
+  input,
+  select {
+    font-size: 16px;
+  }
+
+  section.card {
+    padding: 0.9rem;
+  }
+}

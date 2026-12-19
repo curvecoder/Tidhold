@@ -152,8 +152,16 @@
 
   nav {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 1rem;
+    gap: 0.5rem 1rem;
+  }
+
+  @media (max-width: 40rem) {
+    main,
+    footer {
+      padding: 1rem 0.75rem 0;
+    }
   }
 
   main,

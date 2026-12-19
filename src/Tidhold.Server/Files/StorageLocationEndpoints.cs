@@ -45,7 +45,8 @@ internal static class StorageLocationEndpoints
         TimeProvider timeProvider,
         IOptions<FilesOptions> files,
         IOptions<StorageOptions> storage,
-        IWebHostEnvironment environment)
+        IWebHostEnvironment environment,
+        IConfiguration configuration)
     {
         var name = request.Name?.Trim() ?? string.Empty;
         if (name.Length == 0 || name.Length > files.Value.LocationNameMaximumLength || name.Any(char.IsControl))
@@ -61,8 +62,14 @@ internal static class StorageLocationEndpoints
 
         await catalog.GetDefaultAsync(context.RequestAborted).ConfigureAwait(false);
         var existing = await database.StorageLocations.AsNoTracking().Select(location => location.RootPath).ToListAsync(context.RequestAborted).ConfigureAwait(false);
-        string[] application = [storage.Value.DataDirectory, environment.ContentRootPath, environment.WebRootPath, AppContext.BaseDirectory];
-        if (StorageFolder.FindForbiddenOverlap(root, [.. application.Where(folder => !string.IsNullOrEmpty(folder)), .. existing]) is { } forbidden)
+        // The preview cache holds thumbnails and PDF of every user's files; read by key so that this module does not depend
+        // on the previews module. Its default place is inside the data directory, already protected.
+        string?[] application =
+        [
+            storage.Value.DataDirectory, environment.ContentRootPath, environment.WebRootPath, AppContext.BaseDirectory,
+            configuration["Tidhold:Previews:CacheDirectory"],
+        ];
+        if (StorageFolder.FindForbiddenOverlap(root, [.. application.OfType<string>().Where(folder => folder.Length > 0), .. existing]) is { } forbidden)
         {
             return Conflict(forbidden);
         }

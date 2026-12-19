@@ -102,6 +102,44 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 | `Tidhold:PublicLinks:TrackedLinks` | `10000` | Liens dont les échecs de mot de passe sont comptés en même temps en mémoire ; au-delà, un nouveau lien n'est compté que lorsque d'autres redeviennent calmes. Au moins 1. |
 | `Tidhold:PublicLinks:UnlockFormMaximumBytes` | `4096` | Taille maximale, en octets, du formulaire de mot de passe envoyé par un visiteur ; au moins 64. |
 
+## Miniatures
+
+Miniatures des images, faites avec libvips (ADR 0011).
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Thumbnails:Size` | `256` | Plus grande largeur et hauteur d'une miniature, en pixels ; les images plus petites ne sont pas agrandies. De 16 à 2048. |
+| `Tidhold:Thumbnails:Quality` | `75` | Qualité WebP des miniatures, de 1 à 100. |
+| `Tidhold:Thumbnails:Extensions` | `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, `.tif`, `.tiff`, `.avif` | Extensions de nom de fichier pour lesquelles l'interface demande une miniature ; les autres fichiers gardent leur icône. Chacune commence par un point. |
+| `Tidhold:Thumbnails:Loaders` | `VipsForeignLoadJpegSource`, `VipsForeignLoadPngSource`, `VipsForeignLoadWebpSource`, `VipsForeignLoadNsgifSource`, `VipsForeignLoadTiffSource`, `VipsForeignLoadHeifSource` | Chargeurs libvips autorisés à lire une source. libvips choisit le chargeur d'après le contenu, quel que soit le nom : un fichier dont le chargeur n'est pas listé n'a pas de miniature. |
+| `Tidhold:Thumbnails:SourceMaximumBytes` | `104857600` (100 Mio) | Plus gros fichier source lu pour une miniature, en octets. |
+| `Tidhold:Thumbnails:MaximumPixels` | `40000000` | Plus grande image source lue pour une miniature, en pixels (largeur fois hauteur), vérifiée avant le décodage. Les JPEG progressifs, les PNG entrelacés et certains TIFF sont décodés en entier, environ 3 octets par pixel : ce réglage borne la mémoire d'une miniature (environ 120 Mo par défaut). |
+| `Tidhold:Thumbnails:MaximumConcurrent` | `1` | Miniatures faites en même temps ; chacune coûte quelques Mo de mémoire. Au moins 1. |
+| `Tidhold:Thumbnails:MaximumWaiting` | `64` | Requêtes qui peuvent attendre une miniature ; au-delà, le serveur répond 503 et le fichier garde son icône. Au moins 0. |
+| `Tidhold:Thumbnails:BusyRetryAfter` | `00:00:05` | Délai d'attente demandé au client (Retry-After) quand toutes les places de miniature sont prises. |
+| `Tidhold:Thumbnails:LibvipsThreads` | `1` | Threads utilisés par libvips pour une image. Davantage va plus vite et consomme plus de mémoire. |
+| `Tidhold:Thumbnails:CacheMaximumBytes` | `1073741824` (1 Gio) | Taille à laquelle le cache des miniatures est ramené, les plus anciennes d'abord, en octets. |
+| `Tidhold:Thumbnails:CacheTrimInterval` | `01:00:00` | Délai entre deux réductions des caches de miniatures et de documents. |
+
+## Aperçus
+
+Aperçus PDF des documents, affichés par la visionneuse PDF du navigateur (ADR 0011). Les documents bureautiques demandent
+LibreOffice ; voir le [guide des aperçus](operations/previews.fr.md).
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Previews:PdfExtensions` | `.pdf` | Extensions des fichiers affichés tels quels, après vérification qu'ils commencent comme un PDF. Chacune commence par un point. |
+| `Tidhold:Previews:ConvertedExtensions` | `.doc`, `.docx`, `.odt`, `.rtf`, `.xls`, `.xlsx`, `.ods`, `.ppt`, `.pptx`, `.odp` | Extensions des documents convertis en PDF par LibreOffice, quand `LibreOfficePath` est renseigné. Chacune commence par un point. |
+| `Tidhold:Previews:LibreOfficePath` | vide | Chemin complet du programme LibreOffice (`soffice`), ou d'un script qui l'isole ; vide désactive les conversions. Renseigné, il doit désigner un fichier existant, sinon le serveur ne démarre pas. |
+| `Tidhold:Previews:ConversionTimeout` | `00:01:00` | Durée maximale d'une conversion ; LibreOffice est alors arrêté et le document n'a pas d'aperçu. |
+| `Tidhold:Previews:MaximumConcurrentConversions` | `1` | Conversions menées en même temps ; chaque LibreOffice coûte 100 à 200 Mo de mémoire. Au moins 1. |
+| `Tidhold:Previews:MaximumWaiting` | `8` | Requêtes qui peuvent attendre une conversion ; au-delà, le serveur répond 503. Au moins 0. |
+| `Tidhold:Previews:BusyRetryAfter` | `00:00:10` | Délai d'attente demandé au client (Retry-After) quand toutes les places de conversion sont prises. |
+| `Tidhold:Previews:SourceMaximumBytes` | `52428800` (50 Mio) | Plus gros document converti, en octets. |
+| `Tidhold:Previews:OutputMaximumBytes` | `104857600` (100 Mio) | Plus gros PDF gardé d'une conversion, en octets ; un petit tableur compressé peut donner un PDF énorme. Au-delà, il est abandonné et le document n'a pas d'aperçu. |
+| `Tidhold:Previews:CacheDirectory` | vide | Dossier du cache des miniatures et des documents convertis, en chemin complet ; vide signifie `cache` dans le dossier de données. Il peut être supprimé à tout moment. Il contient des aperçus des fichiers de tous les utilisateurs : aucun emplacement de stockage ne peut le contenir. |
+| `Tidhold:Previews:CacheMaximumBytes` | `1073741824` (1 Gio) | Taille à laquelle le cache des documents convertis est ramené, les plus anciens d'abord, en octets. |
+
 ## Groupes
 
 | Réglage | Défaut | Description |
