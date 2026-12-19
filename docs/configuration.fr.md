@@ -18,6 +18,14 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 | `Tidhold:Storage:DataDirectory` | aucun, obligatoire | Dossier où Tidhold garde ses données. Créé au démarrage s'il manque ; le démarrage s'arrête s'il n'est pas accessible en écriture. |
 | `Tidhold:Storage:MinimumFreeSpaceMegabytes` | `1024` | Sous cet espace libre sur le disque du dossier de données, `/health/ready` indique `Degraded`. `0` désactive l'alerte. |
 
+## Base de données
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Database:FileName` | `tidhold.db` | Fichier de la base SQLite dans le dossier de données. Un nom seul, sans dossier. Si le fichier disparaît pendant que le serveur tourne, `/health/ready` répond `Unhealthy` et aucune base vide n'est créée à sa place. |
+| `Tidhold:Database:BackupDirectory` | `backups` dans le dossier de données | Dossier où la base est copiée avant qu'une mise à jour change son schéma. Le placer sur un autre disque permet de survivre à la perte du disque de données. |
+| `Tidhold:Database:BackupsToKeep` | `10` | Nombre de copies gardées ; les plus anciennes sont supprimées après chaque nouvelle copie. Au moins `1`, puisque la copie est ce qui permet le retour arrière. |
+
 ## Reverse proxy
 
 | Réglage | Défaut | Description |

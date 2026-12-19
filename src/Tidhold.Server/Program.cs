@@ -1,3 +1,4 @@
+using Tidhold.Server.Data;
 using Tidhold.Server.Health;
 using Tidhold.Server.Network;
 using Tidhold.Server.Security;
@@ -8,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
 builder.Services.AddTidholdStorage(builder.Configuration);
+builder.Services.AddTidholdDatabase(builder.Configuration);
 builder.Services.AddTidholdReverseProxy(builder.Configuration);
 builder.Services.AddTidholdSecurityHeaders(builder.Configuration);
 builder.Services.AddTidholdSecurityLog(builder.Configuration);

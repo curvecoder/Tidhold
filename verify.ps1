@@ -88,7 +88,7 @@ try {
             /d:sonar.cs.opencover.reportsPaths="$testResults/*.opencover*.xml" `
             /d:sonar.cs.vstest.reportsPaths="$testResults/*.trx" `
             /d:sonar.javascript.lcov.reportPaths="$webCoverage/lcov.info" `
-            /d:sonar.exclusions="**/*.ps1,**/node_modules/**,src/Tidhold.Server/wwwroot/**" `
+            /d:sonar.exclusions="**/*.ps1,**/node_modules/**,src/Tidhold.Server/wwwroot/**,src/Tidhold.Server/Data/Migrations/**" `
             /d:sonar.coverage.exclusions="**/Program.cs,**/*.ps1,tests/**,web/src/main.ts,web/vite.config.ts,web/svelte.config.js,web/src/**/*.test.ts" `
             /d:sonar.cpd.exclusions="**/*.ps1"
         Assert-LastExitCode "Failed to initialize SonarScanner."

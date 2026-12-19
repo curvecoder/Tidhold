@@ -18,6 +18,14 @@ Durations use the `[d.]hh:mm:ss` format: `00:01:00` is one minute, `365.00:00:00
 | `Tidhold:Storage:DataDirectory` | none, required | Folder where Tidhold keeps its data. Created at start if missing; the start stops if it cannot be written. |
 | `Tidhold:Storage:MinimumFreeSpaceMegabytes` | `1024` | Below this free space on the disk of the data folder, `/health/ready` reports `Degraded`. `0` turns the warning off. |
 
+## Database
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Database:FileName` | `tidhold.db` | SQLite database file inside the data folder. A name only, without folder. If the file disappears while the server runs, `/health/ready` reports `Unhealthy` and no empty database is created in its place. |
+| `Tidhold:Database:BackupDirectory` | `backups` under the data folder | Where the database is copied before an update changes its schema. Put it on another disk to survive the loss of the data disk. |
+| `Tidhold:Database:BackupsToKeep` | `10` | Copies kept; the oldest are deleted after each new copy. At least `1`, since the copy is what allows a rollback. |
+
 ## Reverse proxy
 
 | Setting | Default | Description |

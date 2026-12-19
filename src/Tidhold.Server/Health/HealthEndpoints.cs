@@ -16,7 +16,8 @@ internal static class HealthEndpoints
             .ValidateOnStart();
         services.AddHealthChecks()
             .AddCheck<DataDirectoryHealthCheck>("data-directory", tags: [ReadinessTag])
-            .AddCheck<FreeSpaceHealthCheck>("free-space", tags: [ReadinessTag]);
+            .AddCheck<FreeSpaceHealthCheck>("free-space", tags: [ReadinessTag])
+            .AddCheck<Data.DatabaseHealthCheck>("database", tags: [ReadinessTag]);
         services.AddOutputCache();
         services.AddOptions<Microsoft.AspNetCore.OutputCaching.OutputCacheOptions>()
             .Configure<IOptions<HealthSettings>>((cache, settings) =>

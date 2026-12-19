@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Tidhold.Server.Tests;
@@ -19,6 +20,13 @@ public sealed class TidholdServerFactory(
     public string DataDirectory { get; } = Directory.CreateTempSubdirectory("tidhold-tests-").FullName;
 
     public string SecurityLogPath => Path.Combine(_logDirectory, "security.log");
+
+    /// <summary>Removes the data directory while the server runs, as an unmounted disk would.</summary>
+    public void DeleteDataDirectory()
+    {
+        SqliteConnection.ClearAllPools();
+        Directory.Delete(DataDirectory, recursive: true);
+    }
 
     /// <summary>Stops the server, which writes every queued event, then returns the lines of the security log.</summary>
     public async Task<string[]> StopAndReadSecurityLogAsync(CancellationToken cancellationToken)
@@ -57,6 +65,9 @@ public sealed class TidholdServerFactory(
         {
             return;
         }
+
+        // Pooled SQLite connections keep the database file open, and Windows refuses to delete an open file.
+        SqliteConnection.ClearAllPools();
 
         foreach (var directory in _keepLogUntilRead ? [DataDirectory] : new[] { DataDirectory, _logDirectory })
         {

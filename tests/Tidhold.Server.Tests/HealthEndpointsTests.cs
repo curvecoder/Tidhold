@@ -34,7 +34,7 @@ public sealed class HealthEndpointsTests
     {
         using var factory = new TidholdServerFactory();
         using var client = factory.CreateClient();
-        Directory.Delete(factory.DataDirectory, recursive: true);
+        factory.DeleteDataDirectory();
 
         using var response = await client.GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.Current.CancellationToken);
 
@@ -47,7 +47,7 @@ public sealed class HealthEndpointsTests
     {
         using var factory = new TidholdServerFactory();
         using var client = factory.CreateClient();
-        Directory.Delete(factory.DataDirectory, recursive: true);
+        factory.DeleteDataDirectory();
 
         using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
 

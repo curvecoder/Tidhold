@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
 using Microsoft.Playwright;
 
 namespace Tidhold.Tests.E2E;
@@ -46,6 +47,8 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         public override async ValueTask DisposeAsync()
         {
             await base.DisposeAsync();
+            // Pooled SQLite connections keep the database file open, and Windows refuses to delete an open file.
+            SqliteConnection.ClearAllPools();
             if (Directory.Exists(_dataDirectory))
             {
                 Directory.Delete(_dataDirectory, recursive: true);
