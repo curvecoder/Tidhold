@@ -1,8 +1,8 @@
 /** Screens of the interface. The route lives in the URL fragment, which the browser never sends to the server. */
 export type Route =
-  | { name: 'home' | 'sign-in' | 'setup' | 'account' | 'admin' | 'not-found' }
+  | { name: 'home' | 'sign-in' | 'setup' | 'account' | 'admin' | 'shared' | 'not-found' }
   | { name: 'link'; token: string }
-  | { name: 'files'; path: string }
+  | { name: 'files'; path: string; share?: string }
 
 const simpleRoutes = new Map<string, Route>([
   ['', { name: 'home' }],
@@ -10,12 +10,15 @@ const simpleRoutes = new Map<string, Route>([
   ['setup', { name: 'setup' }],
   ['account', { name: 'account' }],
   ['admin', { name: 'admin' }],
+  ['shared', { name: 'shared' }],
 ])
 
 // Same alphabet and length bound as the server's link tokens (base64url, at most 64 characters).
 const linkToken = /^link\/([A-Za-z0-9_-]{1,64})$/
 
 const folder = /^files(?:\/(.*))?$/
+// A share id is a GUID; anything else after shared/ names no share.
+const shareFolder = /^shared\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:\/(.*))?$/
 
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '')
@@ -27,6 +30,12 @@ export function parseRoute(hash: string): Route {
   const folderPath = folder.exec(path)
   if (folderPath !== null) {
     return parseFolder(folderPath[1] ?? '')
+  }
+
+  const sharePath = shareFolder.exec(path)
+  if (sharePath !== null) {
+    const route = parseFolder(sharePath[2] ?? '')
+    return route.name === 'files' ? { ...route, share: sharePath[1] } : route
   }
 
   return simpleRoutes.get(path) ?? { name: 'not-found' }
@@ -51,7 +60,12 @@ export function hrefOf(route: Route): string {
   }
 
   if (route.name === 'files') {
-    return route.path === '' ? '#/' : `#/files/${route.path.split('/').map(encodeURIComponent).join('/')}`
+    const encoded = route.path.split('/').map(encodeURIComponent).join('/')
+    if (route.share !== undefined) {
+      return route.path === '' ? `#/shared/${route.share}` : `#/shared/${route.share}/${encoded}`
+    }
+
+    return route.path === '' ? '#/' : `#/files/${encoded}`
   }
 
   return route.name === 'home' ? '#/' : `#/${route.name}`

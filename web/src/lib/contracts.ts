@@ -1,3 +1,4 @@
+import type { Access } from './files'
 /** Shapes of the API answers and requests, as the server writes them in JSON (camel case). */
 
 export interface AccountProfile {
@@ -105,4 +106,35 @@ export interface FolderListing {
   path: string
   entries: FileEntry[]
   truncated: boolean
+  access: Access
+}
+
+/** A right given on a share, with the name of whom it was given to. */
+export interface GrantSummary {
+  kind: 'user' | 'group'
+  id: string
+  name: string
+  right: 'read' | 'write' | 'manage'
+}
+
+/** A share as its owner and its managers see it. */
+export interface ShareSummary {
+  id: string
+  path: string
+  name: string
+  grants: GrantSummary[]
+}
+
+/** A share given to the signed-in user. */
+export interface IncomingShare {
+  id: string
+  name: string
+  ownerName: string
+  right: 'read' | 'write' | 'manage'
+}
+
+/** What a directory search found. */
+export interface DirectoryResult {
+  users: { id: string; displayName: string }[]
+  groups: { id: string; name: string }[]
 }

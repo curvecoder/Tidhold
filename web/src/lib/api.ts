@@ -28,6 +28,7 @@ export interface UploadOptions {
   overwrite?: boolean
   onProgress?: (loaded: number, total: number) => void
   signal?: AbortSignal
+  share?: string
 }
 
 /** Calls the Tidhold API with the session cookie and the anti-forgery token. */
@@ -57,15 +58,15 @@ export class ApiClient {
     return this.#send<T>('POST', path, body)
   }
 
-  put(path: string): Promise<void> {
-    return this.#send<void>('PUT', path)
+  put(path: string, body?: unknown): Promise<void> {
+    return this.#send<void>('PUT', path, body)
   }
 
   /** Sends a file to a path of the home, replacing an existing file only when asked. */
   async upload(path: string, body: Blob, options: UploadOptions = {}): Promise<FileEntry> {
     const overwrite = options.overwrite === true ? '&overwrite=true' : ''
     const response = await this.uploader({
-      url: `${contentUrl(path)}${overwrite}`,
+      url: `${contentUrl(path, options.share)}${overwrite}`,
       headers: { Accept: 'application/json', [antiforgeryHeader]: this.#antiforgeryToken },
       body,
       onProgress: options.onProgress ?? (() => undefined),

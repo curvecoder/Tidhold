@@ -6,7 +6,21 @@
 
   type Change = { kind: 'move'; to: string } | { kind: 'delete' }
 
-  let { folder, entry, onChange }: { folder: string; entry: FileEntry; onChange: (change: Change) => Promise<boolean> } = $props()
+  let {
+    folder,
+    entry,
+    share,
+    canWrite,
+    onChange,
+    onShare,
+  }: {
+    folder: string
+    entry: FileEntry
+    share?: string
+    canWrite: boolean
+    onChange: (change: Change) => Promise<boolean>
+    onShare?: () => void
+  } = $props()
 
   let editing = $state<'rename' | 'move' | null>(null)
   let value = $state('')
@@ -26,7 +40,8 @@
 
   async function remove() {
     const what = entry.isFolder ? `the folder ${entry.name} and everything in it` : entry.name
-    if (confirm(`Delete ${what}? This cannot be undone.`)) {
+    const owner = share === undefined ? '' : ' It belongs to the person who shared it with you.'
+    if (confirm(`Delete ${what}? This cannot be undone.${owner}`)) {
       await onChange({ kind: 'delete' })
     }
   }
@@ -35,21 +50,24 @@
 <tr>
   <td>
     {#if entry.isFolder}
-      <a href={hrefOf({ name: 'files', path })}>{entry.name}/</a>
+      <a href={hrefOf({ name: 'files', path, share })}>{entry.name}/</a>
     {:else}
-      <a href={contentUrl(path)} download={entry.name}>{entry.name}</a>
+      <a href={contentUrl(path, share)} download={entry.name}>{entry.name}</a>
     {/if}
   </td>
   <td>{entry.size === null ? '' : formatSize(entry.size)}</td>
   <td>{formatDateTime(entry.modifiedAt)}</td>
   <td>
-    {#if editing === null}
+    {#if canWrite && editing === null}
       <div class="actions">
+        {#if onShare !== undefined && entry.isFolder}
+          <button type="button" class="secondary" onclick={onShare} aria-label={`Share ${entry.name}`}>Share</button>
+        {/if}
         <button type="button" class="secondary" onclick={() => start('rename')} aria-label={`Rename ${entry.name}`}>Rename</button>
         <button type="button" class="secondary" onclick={() => start('move')} aria-label={`Move ${entry.name}`}>Move</button>
         <button type="button" class="danger" onclick={remove} aria-label={`Delete ${entry.name}`}>Delete</button>
       </div>
-    {:else}
+    {:else if editing !== null}
       <form class="inline" onsubmit={onSubmit(save)}>
         <label>
           {editing === 'rename' ? `New name for ${entry.name}` : `Folder to move ${entry.name} to (empty for your home)`}

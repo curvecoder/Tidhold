@@ -65,3 +65,32 @@ describe('files routes', () => {
     expect(hrefOf({ name: 'files', path: '' })).toBe('#/')
   })
 })
+
+describe('share routes', () => {
+  const id = '0b5c8f0e-1a2b-4c3d-8e9f-0a1b2c3d4e5f'
+
+  it('parseRoute_WhenTheHashNamesTheSharedList_ReturnsIt', () => {
+    expect(parseRoute('#/shared')).toEqual({ name: 'shared' })
+  })
+
+  it('parseRoute_WhenTheHashNamesAShareFolder_ReturnsTheShareAndThePath', () => {
+    expect(parseRoute(`#/shared/${id}/Photos/Summer%202026`)).toEqual({ name: 'files', share: id, path: 'Photos/Summer 2026' })
+  })
+
+  it('parseRoute_WhenTheHashNamesTheShareItself_ReturnsAnEmptyPath', () => {
+    expect(parseRoute(`#/shared/${id}`)).toEqual({ name: 'files', share: id, path: '' })
+  })
+
+  it('parseRoute_WhenTheShareIdIsNotAnId_ReturnsNotFound', () => {
+    expect(parseRoute('#/shared/not-an-id').name).toBe('not-found')
+  })
+
+  it('hrefOf_WhenTheFolderIsInAShare_KeepsTheShareInTheHash', () => {
+    expect(hrefOf({ name: 'files', share: id, path: 'a b' })).toBe(`#/shared/${id}/a%20b`)
+    expect(hrefOf({ name: 'files', share: id, path: '' })).toBe(`#/shared/${id}`)
+  })
+
+  it('hrefOf_WhenTheRouteIsTheSharedList_ReturnsItsHash', () => {
+    expect(hrefOf({ name: 'shared' })).toBe('#/shared')
+  })
+})

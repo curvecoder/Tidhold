@@ -80,6 +80,35 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         return page;
     }
 
+    /// <summary>Invites an account from the administration screen and chooses its password on <paramref name="page"/>.</summary>
+    public async Task InviteAndChoosePasswordAsync(IPage page, string userName, string displayName, string password)
+    {
+        var administrator = await GetAdministratorPageAsync();
+        var link = await (await AdministrationPage.OpenAsync(administrator, BaseAddress, "Users")).InviteAsync(userName, displayName);
+
+        await page.GotoAsync(link);
+        var linkPage = new LinkPage(page);
+        await Assertions.Expect(linkPage.Heading).ToHaveTextAsync($"Welcome, {displayName}");
+
+        // The token is a credential until used: the screen takes it out of the address and of the browser history.
+        Assert.DoesNotContain(link[(link.LastIndexOf('/') + 1)..], page.Url, StringComparison.Ordinal);
+        await linkPage.ChoosePasswordAsync(password);
+        await Assertions.Expect(linkPage.Heading).ToHaveTextAsync("Password saved");
+    }
+
+    /// <summary>A new browser context signed in as a new account; the caller disposes the context.</summary>
+    public async Task<(IBrowserContext Context, IPage Page)> SignInNewUserAsync(string userName)
+    {
+        var password = $"{userName}-{Guid.NewGuid():N}";
+        var context = await Browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+        page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
+        await InviteAndChoosePasswordAsync(page, userName, userName, password);
+        await (await SignInPage.OpenAsync(page, BaseAddress)).SignInWithPasswordAsync(userName, password);
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = $"Welcome, {userName}" })).ToBeVisibleAsync();
+        return (context, page);
+    }
+
     private static ILocator Welcome(IPage page) =>
         page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = $"Welcome, {AdministratorDisplayName}" });
 

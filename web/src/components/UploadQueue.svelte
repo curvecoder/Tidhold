@@ -2,7 +2,7 @@
   import { ApiError, describeError, type ApiClient } from '../lib/api'
   import { formatSize, joinPath } from '../lib/files'
 
-  let { api, folder, onUploaded }: { api: ApiClient; folder: string; onUploaded: () => Promise<void> } = $props()
+  let { api, folder, share, onUploaded }: { api: ApiClient; folder: string; share?: string; onUploaded: () => Promise<void> } = $props()
 
   type State = 'waiting' | 'sending' | 'done' | 'taken' | 'failed'
 
@@ -52,6 +52,7 @@
     try {
       await api.upload(upload.path, upload.file, {
         overwrite,
+        share,
         signal: upload.controller.signal,
         onProgress: (loaded) => (upload.loaded = loaded),
       })

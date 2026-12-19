@@ -7,6 +7,7 @@
   import AccountScreen from './screens/AccountScreen.svelte'
   import AdminScreen from './screens/AdminScreen.svelte'
   import FilesScreen from './screens/FilesScreen.svelte'
+  import SharedScreen from './screens/SharedScreen.svelte'
   import LinkScreen from './screens/LinkScreen.svelte'
   import SetupScreen from './screens/SetupScreen.svelte'
   import SignInScreen from './screens/SignInScreen.svelte'
@@ -77,6 +78,7 @@
   {#if session?.user}
     <nav aria-label="Main">
       <a href="#/">Files</a>
+      <a href="#/shared">Shared</a>
       <a href="#/account">{session.user.displayName}</a>
       {#if session.user.isAdministrator}
         <a href="#/admin">Administration</a>
@@ -110,13 +112,15 @@
     </section>
   {:else if route.name === 'admin'}
     <AdminScreen {api} />
+  {:else if route.name === 'shared'}
+    <SharedScreen {api} />
   {:else if route.name === 'not-found'}
     <p>This page does not exist. <a href="#/">Back to the start</a></p>
   {:else}
     {#if route.name === 'home'}
       <h2>Welcome, {session.user.displayName}</h2>
     {/if}
-    <FilesScreen {api} path={route.name === 'files' ? route.path : ''} />
+    <FilesScreen {api} path={route.name === 'files' ? route.path : ''} share={route.name === 'files' ? route.share : undefined} />
   {/if}
 </main>
 

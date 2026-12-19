@@ -19,12 +19,12 @@ export function breadcrumbs(path: string): { name: string; path: string }[] {
   return names.map((name, index) => ({ name, path: names.slice(0, index + 1).join('/') }))
 }
 
-export function contentUrl(path: string): string {
-  return `/api/files/content?path=${encodeURIComponent(path)}`
+export function contentUrl(path: string, share?: string): string {
+  return `/api/files/content?path=${encodeURIComponent(path)}${spaceQuery(share, '&')}`
 }
 
-export function listUrl(path: string): string {
-  return `/api/files/list?path=${encodeURIComponent(path)}`
+export function listUrl(path: string, share?: string): string {
+  return `/api/files/list?path=${encodeURIComponent(path)}${spaceQuery(share, '&')}`
 }
 
 const units = ['B', 'KB', 'MB', 'GB', 'TB']
@@ -39,4 +39,21 @@ export function formatSize(bytes: number, locale?: string): string {
   }
 
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value)} ${units[unit]}`
+}
+
+export type Access = 'owner' | 'manage' | 'write' | 'read'
+
+/** The share part of a query: nothing for the user's home. */
+export function spaceQuery(share: string | undefined, separator: '?' | '&'): string {
+  return share === undefined ? '' : `${separator}share=${encodeURIComponent(share)}`
+}
+
+/** Whether the user may upload, create, rename, move and delete here. */
+export function canWrite(access: Access): boolean {
+  return access !== 'read'
+}
+
+/** Whether the user may change who has access to the share. */
+export function canManage(access: Access): boolean {
+  return access === 'owner' || access === 'manage'
 }

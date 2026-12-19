@@ -25,7 +25,7 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         await using var context = await fixture.Browser.NewContextAsync();
         var page = await context.NewPageAsync();
 
-        await InviteAndChoosePasswordAsync(page, "ana", "Ana", password);
+        await fixture.InviteAndChoosePasswordAsync(page, "ana", "Ana", password);
         var signIn = await SignInPage.OpenAsync(page, fixture.BaseAddress);
         await signIn.SignInWithPasswordAsync("ana", password);
 
@@ -38,7 +38,7 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         var password = $"Ben-{Guid.NewGuid():N}";
         await using var context = await fixture.Browser.NewContextAsync();
         var page = await context.NewPageAsync();
-        await InviteAndChoosePasswordAsync(page, "ben", "Ben", password);
+        await fixture.InviteAndChoosePasswordAsync(page, "ben", "Ben", password);
         await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("ben", password);
         await Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Welcome, Ben" })).ToBeVisibleAsync();
 
@@ -102,20 +102,5 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         await page.GotoAsync(new Uri(fixture.BaseAddress, "#/link/unknown-token").ToString());
 
         await Expect(new LinkPage(page).Heading).ToHaveTextAsync("Link not valid");
-    }
-
-    private async Task InviteAndChoosePasswordAsync(IPage page, string userName, string displayName, string password)
-    {
-        var administrator = await fixture.GetAdministratorPageAsync();
-        var link = await (await AdministrationPage.OpenAsync(administrator, fixture.BaseAddress, "Users")).InviteAsync(userName, displayName);
-
-        await page.GotoAsync(link);
-        var linkPage = new LinkPage(page);
-        await Expect(linkPage.Heading).ToHaveTextAsync($"Welcome, {displayName}");
-
-        // The token is a credential until used: the screen takes it out of the address and of the browser history.
-        Assert.DoesNotContain(link[(link.LastIndexOf('/') + 1)..], page.Url, StringComparison.Ordinal);
-        await linkPage.ChoosePasswordAsync(password);
-        await Expect(linkPage.Heading).ToHaveTextAsync("Password saved");
     }
 }

@@ -1,36 +1,41 @@
 <script lang="ts">
   import { apiPath, type ApiClient } from '../lib/api'
   import type { FileEntry, FolderListing } from '../lib/contracts'
-  import { breadcrumbs, joinPath, listUrl } from '../lib/files'
+  import { breadcrumbs, canWrite, joinPath, listUrl, spaceQuery } from '../lib/files'
   import { onSubmit } from '../lib/forms'
   import { hrefOf } from '../lib/router'
   import { Task } from '../lib/task.svelte'
   import EntryRow from '../components/EntryRow.svelte'
   import ErrorText from '../components/ErrorText.svelte'
+  import SharePanel from '../components/SharePanel.svelte'
   import UploadQueue from '../components/UploadQueue.svelte'
 
-  let { api, path }: { api: ApiClient; path: string } = $props()
+  let { api, path, share }: { api: ApiClient; path: string; share?: string } = $props()
 
   let listing = $state<FolderListing | null>(null)
   let folderName = $state('')
   let queue = $state<ReturnType<typeof UploadQueue> | null>(null)
+  let sharing = $state<string | null>(null)
+  const writable = $derived(listing !== null && canWrite(listing.access))
   const loading = new Task()
   const acting = new Task()
 
   async function load() {
     await loading.run(async () => {
-      listing = await api.get<FolderListing>(listUrl(path))
+      listing = await api.get<FolderListing>(listUrl(path, share))
     })
   }
 
   $effect(() => {
     void path
+    void share
     listing = null
+    sharing = null
     void load()
   })
 
   async function createFolder() {
-    if (await acting.run(() => api.post('/api/files/folders', { path: joinPath(path, folderName.trim()) }))) {
+    if (await acting.run(() => api.post(`/api/files/folders${spaceQuery(share, '?')}`, { path: joinPath(path, folderName.trim()) }))) {
       folderName = ''
       await load()
     }
@@ -41,9 +46,9 @@
       acting.run(async () => {
         const from = joinPath(path, entry.name)
         if (request.kind === 'move') {
-          await api.post('/api/files/move', { from, to: request.to })
+          await api.post(`/api/files/move${spaceQuery(share, '?')}`, { from, to: request.to })
         } else {
-          await api.delete(`${apiPath('files')}?path=${encodeURIComponent(from)}`)
+          await api.delete(`${apiPath('files')}?path=${encodeURIComponent(from)}${spaceQuery(share, '&')}`)
         }
 
         await load()
@@ -60,15 +65,28 @@
   }
 </script>
 
-<h3>Your files</h3>
+<h3>{share === undefined ? 'Your files' : 'Shared folder'}</h3>
 <nav aria-label="Folder path" class="crumbs">
-  <a href={hrefOf({ name: 'files', path: '' })} aria-current={path === '' ? 'page' : undefined}>Home</a>
+  {#if share !== undefined}
+    <a href={hrefOf({ name: 'shared' })}>Shared</a>
+    <span aria-hidden="true">/</span>
+  {/if}
+  <a href={hrefOf({ name: 'files', path: '', share })} aria-current={path === '' ? 'page' : undefined}>{share === undefined ? 'Home' : 'Top'}</a>
   {#each breadcrumbs(path) as crumb (crumb.path)}
     <span aria-hidden="true">/</span>
-    <a href={hrefOf({ name: 'files', path: crumb.path })} aria-current={crumb.path === path ? 'page' : undefined}>{crumb.name}</a>
+    <a href={hrefOf({ name: 'files', path: crumb.path, share })} aria-current={crumb.path === path ? 'page' : undefined}>{crumb.name}</a>
   {/each}
 </nav>
 
+{#if listing !== null && !writable}
+  <p class="muted">You can view and download in this folder; changes are not allowed.</p>
+{/if}
+
+{#if sharing !== null}
+  <SharePanel {api} target={{ path: sharing }} isOwner={true} onClose={() => (sharing = null)} />
+{/if}
+
+{#if writable}
 <section class="card toolbar">
   <form class="inline" onsubmit={onSubmit(createFolder)}>
     <label>
@@ -83,7 +101,9 @@
   </label>
 </section>
 
-<UploadQueue bind:this={queue} {api} folder={path} onUploaded={load} />
+{/if}
+
+<UploadQueue bind:this={queue} {api} folder={path} {share} onUploaded={load} />
 
 <ErrorText message={acting.error} />
 <ErrorText message={loading.error} />
@@ -98,7 +118,14 @@
       </thead>
       <tbody>
         {#each listing.entries as entry (entry.name)}
-          <EntryRow folder={path} {entry} onChange={change(entry)} />
+          <EntryRow
+            folder={path}
+            {entry}
+            {share}
+            canWrite={writable}
+            onChange={change(entry)}
+            onShare={listing.access === 'owner' && share === undefined ? () => (sharing = joinPath(path, entry.name)) : undefined}
+          />
         {/each}
       </tbody>
     </table>

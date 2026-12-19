@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { breadcrumbs, contentUrl, formatSize, joinPath, listUrl, parentOf } from './files'
+import { breadcrumbs, canManage, canWrite, contentUrl, formatSize, joinPath, listUrl, parentOf, spaceQuery } from './files'
 
 describe('paths', () => {
   it('joinPath_WhenTheFolderIsTheHome_ReturnsTheName', () => {
@@ -47,5 +47,32 @@ describe('formatSize', () => {
     [3.25 * 1024 * 1024 * 1024, '3.3 GB'],
   ])('formatSize_WhenGiven%s_Returns%s', (bytes, text) => {
     expect(formatSize(bytes, 'en-US')).toBe(text)
+  })
+})
+
+describe('urls in a share', () => {
+  it('contentUrl_WhenAShareIsGiven_AddsItToTheQuery', () => {
+    expect(contentUrl('a b', 'abc')).toBe('/api/files/content?path=a%20b&share=abc')
+  })
+
+  it('listUrl_WhenAShareIsGiven_AddsItToTheQuery', () => {
+    expect(listUrl('', 'abc')).toBe('/api/files/list?path=&share=abc')
+  })
+
+  it('spaceQuery_WhenAShareIsGivenOrNot_BuildsTheQuery', () => {
+    expect(spaceQuery(undefined, '?')).toBe('')
+    expect(spaceQuery('abc', '?')).toBe('?share=abc')
+  })
+})
+
+describe('rights', () => {
+  it.each([
+    ['owner', true, true],
+    ['manage', true, true],
+    ['write', true, false],
+    ['read', false, false],
+  ] as const)('canWriteAndCanManage_WhenAccessIs%s_Returns%s%s', (access, write, manage) => {
+    expect(canWrite(access)).toBe(write)
+    expect(canManage(access)).toBe(manage)
   })
 })

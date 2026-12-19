@@ -53,6 +53,15 @@ describe('ApiClient', () => {
     expect(fetcher.mock.calls[0][1]?.method).toBe('DELETE')
   })
 
+  it('put_WhenABodyIsGiven_SendsItAsJson', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
+    const client = new ApiClient(fetcher)
+
+    await client.put('/api/shares/1/grants', { kind: 'user' })
+
+    expect(fetcher.mock.calls[0][1]?.body).toBe('{"kind":"user"}')
+  })
+
   it('put_WhenCalled_SendsAPutRequest', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
     const client = new ApiClient(fetcher)

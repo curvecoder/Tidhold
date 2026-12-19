@@ -65,6 +65,22 @@ public sealed class FilesPage(IPage page) : BasePage(page)
         await Table.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Move", Exact = true }).ClickAsync();
     }
 
+    public ILocator SharePanel => Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Sharing" });
+
+    public ILocator UploadControl => Page.GetByLabel("Upload files");
+
+    /// <summary>Shares a folder of the list with an account found by its user name, with the right whose label is given.</summary>
+    public async Task ShareAsync(string folder, string userName, string rightLabel)
+    {
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Share {folder}", Exact = true }).ClickAsync();
+        await SharePanel.GetByLabel("Find a person or a group").FillAsync(userName);
+        await SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Search" }).ClickAsync();
+        await SharePanel.GetByLabel("Give access to").SelectOptionAsync(new SelectOptionValue { Label = userName });
+        await SharePanel.GetByLabel("Right to give").SelectOptionAsync(new SelectOptionValue { Label = rightLabel });
+        await SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Give access" }).ClickAsync();
+        await Assertions.Expect(SharePanel.GetByRole(AriaRole.Cell, new LocatorGetByRoleOptions { Name = userName, Exact = true })).ToBeVisibleAsync();
+    }
+
     public Task DeleteAsync(string name) =>
         Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Delete {name}", Exact = true }).ClickAsync();
 }

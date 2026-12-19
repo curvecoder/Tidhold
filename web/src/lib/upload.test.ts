@@ -29,6 +29,19 @@ describe('ApiClient.upload', () => {
     expect(progress).toEqual([5])
   })
 
+  it('upload_WhenAShareIsGiven_SendsTheFileIntoTheShare', async () => {
+    const requests: UploadRequest[] = []
+    const uploader = async (request: UploadRequest) => {
+      requests.push(request)
+      return { status: 201, body: JSON.stringify({ name: 'a.txt', isFolder: false, size: 1, modifiedAt: '2026-12-19T10:00:00Z' }) }
+    }
+    const client = new ApiClient(vi.fn<typeof fetch>(), uploader)
+
+    await client.upload('a.txt', new Blob(['x']), { share: 'abc' })
+
+    expect(requests[0].url).toBe('/api/files/content?path=a.txt&share=abc')
+  })
+
   it('upload_WhenTheServerRefuses_ThrowsAnApiErrorWithTheProblem', async () => {
     const uploader = async () => ({ status: 409, body: JSON.stringify({ title: 'The name is taken.', detail: 'A file with this name exists already.' }) })
     const client = new ApiClient(vi.fn<typeof fetch>(), uploader)
