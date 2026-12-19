@@ -14,9 +14,38 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<AccountLink> AccountLinks => Set<AccountLink>();
 
+    public DbSet<BlockedNetwork> BlockedNetworks => Set<BlockedNetwork>();
+
+    public DbSet<UserGroup> Groups => Set<UserGroup>();
+
+    public DbSet<UserGroupMember> GroupMembers => Set<UserGroupMember>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<UserGroup>(group =>
+        {
+            group.ToTable("Groups");
+            group.HasIndex(entity => entity.NormalizedName).IsUnique();
+            group.Property(entity => entity.Name).HasMaxLength(256);
+            group.Property(entity => entity.NormalizedName).HasMaxLength(256);
+            group.Property(entity => entity.CreatedAt).HasConversion(new DateTimeOffsetToBinaryConverter());
+            group.HasMany(entity => entity.Members).WithOne().HasForeignKey(member => member.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<UserGroupMember>(member =>
+        {
+            member.ToTable("GroupMembers");
+            member.HasKey(entity => new { entity.GroupId, entity.UserId });
+            member.HasIndex(entity => entity.UserId);
+            member.HasOne<TidholdUser>().WithMany().HasForeignKey(entity => entity.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<BlockedNetwork>(blocked =>
+        {
+            blocked.Property(entity => entity.Network).HasMaxLength(64);
+            blocked.Property(entity => entity.Reason).HasMaxLength(256);
+            blocked.Property(entity => entity.CreatedAt).HasConversion(new DateTimeOffsetToBinaryConverter());
+            blocked.Property(entity => entity.ExpiresAt).HasConversion(new DateTimeOffsetToBinaryConverter());
+        });
         builder.Entity<AccountLink>(link =>
         {
             link.HasIndex(entity => entity.TokenHash).IsUnique();

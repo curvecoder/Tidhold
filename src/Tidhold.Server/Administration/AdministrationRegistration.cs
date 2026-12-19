@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Blocking;
+using Tidhold.Server.Groups;
 
 namespace Tidhold.Server.Administration;
 
@@ -28,7 +30,9 @@ internal static class AdministrationRegistration
         endpoints.MapGroup("/api/admin")
             .WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider))
             .AddEndpointFilter<AdministrationAccess>()
-            .MapUserAdministrationEndpoints();
+            .MapUserAdministrationEndpoints()
+            .MapGroupAdministrationEndpoints()
+            .MapBlockListEndpoints();
 
         return endpoints;
     }

@@ -53,6 +53,19 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 
 Avec la liste vide par défaut, l'administration est accessible depuis Internet et protégée uniquement par les deux facteurs de l'administrateur. Derrière un reverse proxy, ce réglage ne fonctionne qu'une fois le proxy déclaré dans les réglages [Reverse proxy](#reverse-proxy) : sinon toutes les requêtes semblent venir de l'adresse du proxy, en général dans un réseau privé, et la restriction laisse passer tout le monde.
 
+## Liste de blocage
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:BlockList:MaximumEntries` | `10000` | Nombre de réseaux que la liste de blocage peut contenir. Les administrateurs les ajoutent depuis l'écran d'administration ; la liste est gardée en mémoire et vérifiée avant tout autre traitement d'une requête. Les entrées expirées sont supprimées à l'ajout d'une nouvelle. |
+| `Tidhold:BlockList:MaximumDuration` | `365.00:00:00` | Durée maximale qu'un administrateur peut donner à un blocage. Un blocage sans durée dure jusqu'à son retrait. |
+
+## Groupes
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Groups:NameMaximumLength` | `64` | Longueur maximale du nom d'un groupe, entre 1 et 256. Les noms sont comparés sans tenir compte de la casse. |
+
 ## Passkeys
 
 | Réglage | Défaut | Description |

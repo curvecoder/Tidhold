@@ -52,6 +52,7 @@ public sealed class TidholdServerFactory(
             builder.UseSetting(key, value);
         }
 
+        builder.ConfigureTestServices(services => services.AddTransient<IStartupFilter, TestClientAddressFilter>());
         if (configureServices is not null)
         {
             builder.ConfigureTestServices(configureServices);

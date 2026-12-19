@@ -22,10 +22,11 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
   | `second-factor-failed` | Code d'authentification ou de secours faux après un mot de passe correct. |
   | `passkey-failed` | Connexion par passkey inconnue, supprimée ou invalide. |
   | `link-token-rejected` | Lien d'invitation ou de réinitialisation avec un jeton inconnu, déjà utilisé ou expiré. |
+  | `address-blocked` | Requête d'un réseau inscrit sur la liste de blocage gérée par les administrateurs. |
 
   Les événements d'accès refusé arriveront avec les fonctionnalités qui les produisent.
 - Le chemin est encodé en pourcentage : un client ne peut ajouter ni une ligne ni un faux champ `client=` par l'URL.
-- `rate-limit-exceeded` et `sign-in-blocked` sont écrits une fois par client et par minute (`Tidhold:Security:EventInterval`), pour qu'un afflux ne remplisse pas le disque : la jail par défaut bannit un tel client après 5 minutes d'abus sur 10 minutes. Les autres événements sont écrits à chaque fois, donc 5 mots de passe faux bannissent l'adresse aussitôt.
+- `rate-limit-exceeded`, `sign-in-blocked` et `address-blocked` sont écrits une fois par client et par minute (`Tidhold:Security:EventInterval`), pour qu'un afflux ne remplisse pas le disque : la jail par défaut bannit un tel client après 5 minutes d'abus sur 10 minutes. Les autres événements sont écrits à chaque fois, donc 5 mots de passe faux bannissent l'adresse aussitôt.
 - Faites tourner le fichier avec logrotate, avec ou sans `copytruncate` : Tidhold l'ouvre à chaque ligne.
 
   ```

@@ -53,6 +53,19 @@ Durations use the `[d.]hh:mm:ss` format: `00:01:00` is one minute, `365.00:00:00
 
 With the default empty list, administration is reachable from the Internet and protected by the administrator's two factors only. Behind a reverse proxy, this setting only works once the proxy is declared in the [Reverse proxy](#reverse-proxy) settings: otherwise every request seems to come from the proxy's own address, which is usually inside a private network, and the restriction lets everyone in.
 
+## Block list
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:BlockList:MaximumEntries` | `10000` | Networks the block list may hold. Administrators add them from the administration screen; the list is kept in memory and checked before any other processing of a request. Expired entries are removed when a new one is added. |
+| `Tidhold:BlockList:MaximumDuration` | `365.00:00:00` | Longest duration an administrator may give a block. A block without a duration lasts until it is removed. |
+
+## Groups
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Groups:NameMaximumLength` | `64` | Longest group name, between 1 and 256. Names are compared without regard to case. |
+
 ## Passkeys
 
 | Setting | Default | Description |

@@ -24,6 +24,9 @@ internal enum SecurityEventKind
 
     /// <summary>Invitation or password reset link with an unknown, used or expired token.</summary>
     LinkTokenRejected,
+
+    /// <summary>Request from a network on the block list.</summary>
+    AddressBlocked,
 }
 
 /// <summary>One line of the security log.</summary>

@@ -9,10 +9,10 @@ internal static class AdministratorSession
 {
     public const string UserName = "root";
 
-    public static async Task<ApiSession> StartAsync(TidholdServerFactory factory, CancellationToken cancellationToken)
+    public static async Task<ApiSession> StartAsync(TidholdServerFactory factory, CancellationToken cancellationToken, string? clientAddress = null)
     {
         await factory.CreateUserAsync(UserName, isAdministrator: true);
-        var session = await ApiSession.StartAsync(factory, cancellationToken);
+        var session = await ApiSession.StartAsync(factory, cancellationToken, clientAddress);
         (await session.SignInAsync(UserName, AccountSeeder.Password, cancellationToken)).Dispose();
         await session.EnableAuthenticatorAsync(cancellationToken);
         return session;

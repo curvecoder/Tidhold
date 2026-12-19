@@ -74,3 +74,10 @@ Tidhold is reachable from the Internet and holds other people's files. Accounts 
 - An administrator cannot issue a reset link for themself: a stolen administrator session would otherwise replace the owner's password without knowing it.
 - Disabling an account deletes its links; spending a link and changing the password happen in one transaction.
 - `AllowedNetworks` is not enforced against a missing proxy declaration, because a server reached directly is a valid setup; the configuration reference warns about it. The user list is not paged yet: it is only open to administrators and family-sized instances are expected first.
+
+## Notes on the implementation (lot T2e)
+
+- Groups live in `Groups` and `GroupMembers`; names are unique without regard to case. Deleting a group or an account removes its memberships. Users see the groups they belong to; only administrators see the others.
+- The block list is read from the database once and kept in memory; any change through administration makes the next request read it again, and a read that overlaps a change is discarded. The check runs right after the forwarded headers and the exception handler, before the security headers and the rate limiter, and its answer is a bare 403. An entry may have a duration, bounded by a setting; expired entries are removed when a new one is added. An administrator cannot block a network that contains their own address, the loopback or a declared proxy. A network written in IPv4-mapped IPv6 form is stored in IPv4 form, since clients are compared in that form.
+- Group names are stored in Unicode composed form and refuse control and invisible characters, so two names that look the same cannot coexist. Two concurrent writes that pass the checks are settled by the unique index. Refused requests write `address-blocked`, throttled like the rate limit events, so fail2ban can ban the address at the proxy.
+- A request body that is not valid JSON, or lacks a field, now answers 400 instead of 500.

@@ -26,18 +26,18 @@
 - IPv6 clients counted per /64; `ExemptPaths` validated; `ForwardLimit` configurable for a CDN in front of the proxy.
 - fail2ban docs: `ignoreip`, logrotate, IPv6 limit.
 
-## 2026-12-19: lots T2a to T2d done
+## 2026-12-19: lots T2a to T2e done
 
 - T2a: SQLite database `tidhold.db` with EF Core migrations applied at start, after a backup of the database (retention configurable).
 - T2b: Identity accounts, first administrator created with a setup code written to the log and `setup-code`, `__Host-` cookie sessions, anti-forgery header on unsafe `/api` requests, progressive lockout per account and per address, a gate that serializes credential checks.
 - T2c: authenticator app (TOTP) with recovery codes, passkeys; sessions opened with two factors carry `amr=mfa`; once an account has a second factor, only a two-factor session may change them.
 - T2d: administration under `/api/admin` (allowed networks, administrator role, two factors required); invitation and reset links (256-bit tokens, hash stored, single use); disable and enable; administrator role; second factor reset.
+- T2e: groups (case-insensitive unique names in Unicode composed form, membership, administration routes, `/api/account/groups`); block list of networks managed by the administrators, kept in memory, checked right after the forwarded headers, with optional duration; the administrator's own address, the loopback and declared proxies cannot be blocked; `address-blocked` event for fail2ban. A malformed request body now answers 400 instead of 500.
 - Each lot went through an independent security review; every HIGH and MEDIUM finding was fixed with a test, the rest is recorded in ADR 0006.
 - Last `verify.ps1`: Quality Gate PASSED.
 
 ## Next
 
-- Lot T2e: groups (table, membership, administration routes) and the block list (networks in the database and in memory, refused before any other processing).
 - Lot T2f: Svelte screens for sign-in, account, second factors and administration, with Playwright tests (virtual authenticator for passkeys).
 - Deleting an account waits for lot T3, which owns the user's files.
 - Not yet tested against a real fail2ban: run `fail2ban-regex` on the proxy machine at the first deployment.

@@ -1,6 +1,8 @@
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Administration;
+using Tidhold.Server.Blocking;
 using Tidhold.Server.Data;
+using Tidhold.Server.Groups;
 using Tidhold.Server.Health;
 using Tidhold.Server.Network;
 using Tidhold.Server.Security;
@@ -14,6 +16,8 @@ builder.Services.AddTidholdStorage(builder.Configuration);
 builder.Services.AddTidholdDatabase(builder.Configuration);
 builder.Services.AddTidholdAccounts(builder.Configuration);
 builder.Services.AddTidholdAdministration(builder.Configuration);
+builder.Services.AddTidholdGroups(builder.Configuration);
+builder.Services.AddTidholdBlockList(builder.Configuration);
 builder.Services.AddTidholdReverseProxy(builder.Configuration);
 builder.Services.AddTidholdSecurityHeaders(builder.Configuration);
 builder.Services.AddTidholdSecurityLog(builder.Configuration);
@@ -24,7 +28,16 @@ var app = builder.Build();
 
 // First, so that every later step sees the client address and scheme sent by the trusted proxy.
 app.UseTidholdForwardedHeaders();
-app.UseExceptionHandler();
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    // A body that is not valid JSON, or misses a field, is the client's mistake: ASP.NET Core marks it with a 400 that the
+    // handler would otherwise turn into a 500.
+    StatusCodeSelector = exception => exception is BadHttpRequestException badRequest ? badRequest.StatusCode : StatusCodes.Status500InternalServerError,
+});
+
+// Right after the client address is known, and inside the exception handler so that a database failure while reading the
+// list is logged and answered like any other error: a blocked network gets no further work from the server.
+app.UseTidholdBlockList();
 app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())
 {
@@ -43,6 +56,7 @@ app.UseOutputCache();
 app.MapHealthEndpoints();
 app.MapTidholdAccounts();
 app.MapTidholdAdministration();
+app.MapTidholdGroups();
 
 // An unknown API route answers 404 in problem+json; without it the interface fallback would answer 200 with index.html.
 // Both fallbacks are public: every other endpoint requires a session unless it says otherwise.

@@ -19,9 +19,15 @@ internal sealed class ApiSession : IDisposable
 
     public HttpClient Client => _client;
 
-    public static async Task<ApiSession> StartAsync(WebApplicationFactory<Program> factory, CancellationToken cancellationToken)
+    public static async Task<ApiSession> StartAsync(WebApplicationFactory<Program> factory, CancellationToken cancellationToken, string? clientAddress = null)
     {
-        var session = new ApiSession(factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") }));
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        if (clientAddress is not null)
+        {
+            client.DefaultRequestHeaders.Add(TestClientAddressFilter.Header, clientAddress);
+        }
+
+        var session = new ApiSession(client);
         await session.GetStateAsync(cancellationToken);
         return session;
     }
@@ -38,6 +44,9 @@ internal sealed class ApiSession : IDisposable
 
     public Task<HttpResponseMessage> PostAsync(string path, object? body, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Post, path, body, _antiforgeryToken, cancellationToken);
+
+    public Task<HttpResponseMessage> PutAsync(string path, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Put, path, body: null, _antiforgeryToken, cancellationToken);
 
     public Task<HttpResponseMessage> DeleteAsync(string path, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Delete, path, body: null, _antiforgeryToken, cancellationToken);
