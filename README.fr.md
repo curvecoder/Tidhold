@@ -2,7 +2,7 @@
 
 Tidhold est un cloud de fichiers auto-hébergé, sobre en mémoire : fichiers, partages entre utilisateurs et liens publics à durée limitée, dans un seul processus, derrière votre propre reverse proxy.
 
-> État : début de développement. Rien n'est encore utilisable ; voir [la feuille de route](docs/ROADMAP.md).
+> État : début de développement, pas encore éprouvé en production ; voir [la feuille de route](docs/ROADMAP.md).
 
 ## Conception
 
@@ -12,6 +12,10 @@ Tidhold est un cloud de fichiers auto-hébergé, sobre en mémoire : fichiers, p
 - Les mises à jour s'installent à côté de la version en place et se défont en une étape.
 
 Les raisons de chaque choix sont dans [les décisions d'architecture](docs/adr/README.md) (en anglais).
+
+## Installer
+
+Les archives de version et leur installation sont décrites dans [Installer, mettre à jour et revenir en arrière](docs/operations/installation.fr.md). Les réglages sont listés dans [la référence de la configuration](docs/configuration.fr.md).
 
 ## Compiler depuis les sources
 

@@ -1,0 +1,31 @@
+using AwesomeAssertions;
+
+namespace Tidhold.Ctl.Tests;
+
+public sealed class ControlCommandLineTests
+{
+    [Theory]
+    [InlineData("update /tmp/tidhold-1.0.0.tar.gz", "Update", "/tmp/tidhold-1.0.0.tar.gz", false)]
+    [InlineData("rollback", "Rollback", null, false)]
+    [InlineData("rollback --restore-database", "Rollback", null, true)]
+    [InlineData("status", "Status", null, false)]
+    [InlineData("prune", "Prune", null, false)]
+    public void Parse_WhenTheArgumentsAreValid_ReturnsTheCommand(string line, string verb, string? archive, bool restoreDatabase)
+    {
+        var command = ControlCommandLine.Parse(line.Split(' '));
+
+        command.Should().Be(new ControlCommand(Enum.Parse<ControlVerb>(verb), archive, restoreDatabase));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("update")]
+    [InlineData("update a.tar.gz b.tar.gz")]
+    [InlineData("rollback --force")]
+    [InlineData("install a.tar.gz")]
+    [InlineData("status now")]
+    public void Parse_WhenTheArgumentsAreInvalid_ReturnsNull(string line)
+    {
+        ControlCommandLine.Parse(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Should().BeNull();
+    }
+}

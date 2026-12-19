@@ -1,0 +1,100 @@
+using Microsoft.Extensions.Options;
+
+namespace Tidhold.Ctl;
+
+/// <summary>
+/// The installation folder (ADR 0012): releases side by side under releases/, the active one named in current-release
+/// and the one before in previous-release. Each file is replaced by a rename, so a reader never sees half a name;
+/// a crash between the two renames can leave previous-release equal to current-release, which rollback then refuses.
+/// </summary>
+internal sealed class ReleaseLayout(IOptions<ReleasesOptions> options, TimeProvider timeProvider)
+{
+    public const string ReleasesFolder = "releases";
+    public const string CurrentFile = "current-release";
+    public const string PreviousFile = "previous-release";
+    public const string ManifestFile = "release.json";
+    private const string LockFile = ".tidholdctl.lock";
+
+    public string Root => options.Value.InstallDirectory;
+
+    public string ReleasesDirectory => Path.Combine(Root, ReleasesFolder);
+
+    public ReleaseVersion? Current => Read(CurrentFile);
+
+    public ReleaseVersion? Previous => Read(PreviousFile);
+
+    /// <summary>When current-release was last written, or null when no release is active.</summary>
+    public DateTime? CurrentSinceUtc => File.Exists(PathOf(CurrentFile)) ? File.GetLastWriteTimeUtc(PathOf(CurrentFile)) : null;
+
+    public string FolderOf(ReleaseVersion version) => Path.Combine(ReleasesDirectory, version.Value);
+
+    public bool IsInstalled(ReleaseVersion version) => File.Exists(Path.Combine(FolderOf(version), ManifestFile));
+
+    /// <summary>Names the active and the previous release.</summary>
+    public void Point(ReleaseVersion active, ReleaseVersion? before)
+    {
+        if (before is null)
+        {
+            File.Delete(PathOf(PreviousFile));
+        }
+        else
+        {
+            Write(PreviousFile, before);
+        }
+
+        Write(CurrentFile, active);
+    }
+
+    /// <summary>Installed releases, the most recently installed first.</summary>
+    public IReadOnlyList<ReleaseVersion> Installed()
+    {
+        if (!Directory.Exists(ReleasesDirectory))
+        {
+            return [];
+        }
+
+        return Directory.EnumerateDirectories(ReleasesDirectory)
+            .Select(folder => (Version: ReleaseVersion.TryParse(Path.GetFileName(folder)), Manifest: Path.Combine(folder, ManifestFile)))
+            .Where(entry => entry.Version is not null && File.Exists(entry.Manifest))
+            .OrderByDescending(entry => File.GetLastWriteTimeUtc(entry.Manifest))
+            .Select(entry => entry.Version)
+            .OfType<ReleaseVersion>()
+            .ToList();
+    }
+
+    /// <summary>Records the installation time in the manifest's date, which orders releases for prune.</summary>
+    public void MarkInstalled(ReleaseVersion version) =>
+        File.SetLastWriteTimeUtc(Path.Combine(FolderOf(version), ManifestFile), timeProvider.GetUtcNow().UtcDateTime);
+
+    /// <summary>Takes the lock that keeps two operations from running at once, or returns null when another holds it.</summary>
+    public FileStream? TryLock()
+    {
+        Directory.CreateDirectory(ReleasesDirectory);
+        try
+        {
+            return new FileStream(PathOf(LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException)
+        {
+            // Another tidholdctl holds the file: the caller reports it and changes nothing.
+            return null;
+        }
+    }
+
+    private string PathOf(string name) => Path.Combine(Root, name);
+
+    private ReleaseVersion? Read(string name)
+    {
+        var path = PathOf(name);
+        return File.Exists(path) ? ReleaseVersion.TryParse(File.ReadAllText(path).Trim()) : null;
+    }
+
+    private void Write(string name, ReleaseVersion version)
+    {
+        var path = PathOf(name);
+        var temporary = path + ".tmp";
+        File.WriteAllText(temporary, version.Value + "\n");
+        File.SetLastWriteTimeUtc(temporary, timeProvider.GetUtcNow().UtcDateTime);
+        File.Move(temporary, path, overwrite: true);
+    }
+}

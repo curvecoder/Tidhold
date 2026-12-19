@@ -13,3 +13,4 @@
 | [0009](0009-shares-between-users.md) | Shares between users and groups | accepted | 2026-12-19 |
 | [0010](0010-public-links.md) | Public links | accepted | 2026-12-19 |
 | [0011](0011-thumbnails-and-previews.md) | Thumbnails with libvips, document previews with LibreOffice on demand | accepted | 2026-12-19 |
+| [0012](0012-release-control-tool.md) | A release control tool and a version file instead of a link | accepted | 2026-12-19 |

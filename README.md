@@ -2,7 +2,7 @@
 
 Tidhold is a self-hosted file cloud that stays light in memory: files, shares between users and expiring public links, in one process, behind your own reverse proxy.
 
-> Status: early development. Nothing is usable yet; see [the roadmap](docs/ROADMAP.md).
+> Status: early development, not yet tried in production; see [the roadmap](docs/ROADMAP.md).
 
 ## Design
 
@@ -12,6 +12,10 @@ Tidhold is a self-hosted file cloud that stays light in memory: files, shares be
 - Updates install side by side and roll back in one step.
 
 The reasons for each choice are in [the architecture decision records](docs/adr/README.md).
+
+## Install
+
+Release archives and their installation are described in [Install, update and roll back](docs/operations/installation.md). Settings are listed in [the configuration reference](docs/configuration.md).
 
 ## Build from source
 

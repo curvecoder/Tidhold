@@ -1,0 +1,42 @@
+[Unit]
+Description=Tidhold file sharing server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=tidhold
+Group=tidhold
+ExecStart=/opt/tidhold/bin/tidhold-start
+Environment=TIDHOLD_SETTINGS=/etc/tidhold/tidhold.json
+Environment=DOTNET_gcServer=0
+Restart=on-failure
+RestartSec=5
+
+# The server writes only to its data folder; add every storage location on another disk with
+# "systemctl edit tidhold" (ReadWritePaths=/mnt/disk2/tidhold).
+ReadWritePaths=/var/lib/tidhold
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+ProtectProc=invisible
+ProtectKernelLogs=true
+ProtectClock=true
+ProtectHostname=true
+RestrictRealtime=true
+# Not set: RestrictNamespaces (bubblewrap needs namespaces for LibreOffice) and MemoryDenyWriteExecute (the .NET JIT).
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

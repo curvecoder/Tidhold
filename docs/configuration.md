@@ -4,8 +4,9 @@ Every value an administrator may need to change is a setting. Tidhold reads them
 
 1. `appsettings.json` next to the executable, which lists every setting with its default value;
 2. `appsettings.<Environment>.json`, if present;
-3. environment variables, with `__` in place of `:` (for example `Tidhold__Storage__DataDirectory=/var/lib/tidhold`);
-4. command-line arguments (`--Tidhold:Storage:DataDirectory=/var/lib/tidhold`).
+3. the file named by the `TIDHOLD_SETTINGS` environment variable, outside the releases so that updates keep it (`/etc/tidhold/tidhold.json` with the provided service); the server does not start if the variable names a missing file;
+4. environment variables, with `__` in place of `:` (for example `Tidhold__Storage__DataDirectory=/var/lib/tidhold`);
+5. command-line arguments (`--Tidhold:Storage:DataDirectory=/var/lib/tidhold`).
 
 Tidhold checks the settings when it starts. A missing or invalid value stops the start with a message that names the setting.
 
@@ -218,3 +219,22 @@ Sent on HTTPS responses outside the `Development` environment.
 | `Tidhold:Hsts:MaxAge` | `365.00:00:00` | How long browsers refuse plain HTTP for the domain. |
 | `Tidhold:Hsts:IncludeSubDomains` | `false` | Applies the rule to every subdomain. Enable it only if all of them serve HTTPS. |
 | `Tidhold:Hsts:Preload` | `false` | Allows submitting the domain to the browsers' preload list, which is hard to undo. |
+
+## Release control tool
+
+`tidholdctl` installs, checks and rolls back releases (ADR 0012). It reads `tidholdctl.json` next to it, then the file named by the `TIDHOLDCTL_SETTINGS` environment variable (`/etc/tidhold/tidholdctl.json` with the provided scripts), then environment variables. A missing or invalid value stops it with exit code 2 and a message that names the setting.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Releases:InstallDirectory` | `/opt/tidhold` | Folder that holds `releases/`, `current-release`, `previous-release` and `bin/`. The `bin/tidholdctl` script sets it to its own installation. |
+| `Tidhold:Releases:ServerAddress` | `http://127.0.0.1:5000` | Address where the tool reaches the server on the same machine for the health and smoke checks. It must match the address the server listens on. |
+| `Tidhold:Releases:RestartCommand` | `["/usr/bin/systemctl", "restart", "tidhold"]` | Program, by its full path, and arguments that restart the service after a switch. They run without a shell. |
+| `Tidhold:Releases:StopCommand` | `["/usr/bin/systemctl", "stop", "tidhold"]` | Program, by its full path, and arguments that stop the service before a database restore. |
+| `Tidhold:Releases:StartCommand` | `["/usr/bin/systemctl", "start", "tidhold"]` | Program, by its full path, and arguments that start the service after a database restore. |
+| `Tidhold:Releases:CommandTimeout` | `00:01:00` | Longest wait for a service command; past it the command is stopped and the operation fails. |
+| `Tidhold:Releases:ReadyTimeout` | `00:01:00` | Longest wait for `/health/ready` to answer 200 after a restart. The database migration runs during this wait. |
+| `Tidhold:Releases:ReadyPollInterval` | `00:00:01` | Pause between two calls to `/health/ready`. |
+| `Tidhold:Releases:RequestTimeout` | `00:00:10` | Longest wait for one HTTP answer during the checks. |
+| `Tidhold:Releases:ReleasesToKeep` | `3` | Old releases that `prune` keeps besides the current and previous ones. |
+| `Tidhold:Releases:DatabaseFile` | `/var/lib/tidhold/tidhold.db` | Database that `rollback --restore-database` replaces. It must match the server's data folder and database file name. |
+| `Tidhold:Releases:BackupDirectory` | `/var/lib/tidhold/backups` | Folder where the server writes its backups before a migration, read by `rollback --restore-database`. |

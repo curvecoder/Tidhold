@@ -4,8 +4,9 @@ Toute valeur qu'un administrateur peut avoir à changer est un réglage. Tidhold
 
 1. `appsettings.json` à côté de l'exécutable, qui liste chaque réglage avec sa valeur par défaut ;
 2. `appsettings.<Environnement>.json`, s'il existe ;
-3. les variables d'environnement, avec `__` à la place de `:` (par exemple `Tidhold__Storage__DataDirectory=/var/lib/tidhold`) ;
-4. les arguments de la ligne de commande (`--Tidhold:Storage:DataDirectory=/var/lib/tidhold`).
+3. le fichier nommé par la variable d'environnement `TIDHOLD_SETTINGS`, hors des versions pour que les mises à jour le conservent (`/etc/tidhold/tidhold.json` avec le service fourni) ; le serveur ne démarre pas si la variable nomme un fichier absent ;
+4. les variables d'environnement, avec `__` à la place de `:` (par exemple `Tidhold__Storage__DataDirectory=/var/lib/tidhold`) ;
+5. les arguments de la ligne de commande (`--Tidhold:Storage:DataDirectory=/var/lib/tidhold`).
 
 Tidhold vérifie les réglages au démarrage. Une valeur absente ou invalide arrête le démarrage avec un message qui nomme le réglage.
 
@@ -218,3 +219,22 @@ Envoyé sur les réponses HTTPS hors de l'environnement `Development`.
 | `Tidhold:Hsts:MaxAge` | `365.00:00:00` | Durée pendant laquelle les navigateurs refusent le HTTP simple pour le domaine. |
 | `Tidhold:Hsts:IncludeSubDomains` | `false` | Étend la règle à tous les sous-domaines. À n'activer que si tous servent du HTTPS. |
 | `Tidhold:Hsts:Preload` | `false` | Permet d'inscrire le domaine dans la liste de préchargement des navigateurs, difficile à annuler. |
+
+## Outil de gestion des versions
+
+`tidholdctl` installe, vérifie et annule les versions (ADR 0012). Il lit `tidholdctl.json` à côté de lui, puis le fichier nommé par la variable d'environnement `TIDHOLDCTL_SETTINGS` (`/etc/tidhold/tidholdctl.json` avec les scripts fournis), puis les variables d'environnement. Une valeur absente ou invalide l'arrête avec le code de sortie 2 et un message qui nomme le réglage.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Releases:InstallDirectory` | `/opt/tidhold` | Dossier qui contient `releases/`, `current-release`, `previous-release` et `bin/`. Le script `bin/tidholdctl` le fixe à sa propre installation. |
+| `Tidhold:Releases:ServerAddress` | `http://127.0.0.1:5000` | Adresse où l'outil joint le serveur, sur la même machine, pour les contrôles de santé et de fumée. Elle doit correspondre à l'adresse d'écoute du serveur. |
+| `Tidhold:Releases:RestartCommand` | `["/usr/bin/systemctl", "restart", "tidhold"]` | Programme, par son chemin complet, et arguments qui redémarrent le service après une bascule. Ils s'exécutent sans shell. |
+| `Tidhold:Releases:StopCommand` | `["/usr/bin/systemctl", "stop", "tidhold"]` | Programme, par son chemin complet, et arguments qui arrêtent le service avant une restauration de la base. |
+| `Tidhold:Releases:StartCommand` | `["/usr/bin/systemctl", "start", "tidhold"]` | Programme, par son chemin complet, et arguments qui démarrent le service après une restauration de la base. |
+| `Tidhold:Releases:CommandTimeout` | `00:01:00` | Attente maximale d'une commande du service ; au-delà, la commande est arrêtée et l'opération échoue. |
+| `Tidhold:Releases:ReadyTimeout` | `00:01:00` | Attente maximale d'une réponse 200 de `/health/ready` après un redémarrage. La migration de la base se fait pendant cette attente. |
+| `Tidhold:Releases:ReadyPollInterval` | `00:00:01` | Pause entre deux appels à `/health/ready`. |
+| `Tidhold:Releases:RequestTimeout` | `00:00:10` | Attente maximale d'une réponse HTTP pendant les contrôles. |
+| `Tidhold:Releases:ReleasesToKeep` | `3` | Anciennes versions que `prune` conserve en plus de la version courante et de la précédente. |
+| `Tidhold:Releases:DatabaseFile` | `/var/lib/tidhold/tidhold.db` | Base que `rollback --restore-database` remplace. Elle doit correspondre au dossier de données et au nom de fichier de la base du serveur. |
+| `Tidhold:Releases:BackupDirectory` | `/var/lib/tidhold/backups` | Dossier où le serveur écrit ses sauvegardes avant une migration, lu par `rollback --restore-database`. |

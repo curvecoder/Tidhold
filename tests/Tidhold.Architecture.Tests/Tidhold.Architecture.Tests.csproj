@@ -26,6 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Tidhold.Ctl\Tidhold.Ctl.csproj" />
     <ProjectReference Include="..\..\src\Tidhold.Server\Tidhold.Server.csproj" />
   </ItemGroup>
 

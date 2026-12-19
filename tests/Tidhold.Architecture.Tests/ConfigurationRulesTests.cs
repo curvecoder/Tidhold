@@ -14,6 +14,13 @@ public sealed partial class ConfigurationRulesTests
 {
     private const string SectionNameField = "SectionName";
 
+    // Each program with settings: its assembly and the settings file shipped beside it.
+    private static readonly (string Assembly, string File)[] SettingsSources =
+    [
+        ("Tidhold.Server", Path.Combine("src", "Tidhold.Server", "appsettings.json")),
+        ("tidholdctl", Path.Combine("src", "Tidhold.Ctl", "tidholdctl.json")),
+    ];
+
     public static TheoryData<string> SettingKeys => new(EnumerateSettingKeys());
 
     public static TheoryData<string> ReferenceDocuments => new("configuration.md", "configuration.fr.md");
@@ -28,9 +35,10 @@ public sealed partial class ConfigurationRulesTests
     [MemberData(nameof(SettingKeys))]
     public void AppSettings_WhenSettingIsDeclared_ContainsItsKey(string key)
     {
-        using var appSettings = JsonDocument.Parse(File.ReadAllText(Path.Combine(SolutionDirectory.Path, "src", "Tidhold.Server", "appsettings.json")));
+        var file = EnumerateSettings().First(setting => string.Equals(setting.Key, key, StringComparison.Ordinal)).File;
+        using var appSettings = JsonDocument.Parse(File.ReadAllText(Path.Combine(SolutionDirectory.Path, file)));
 
-        HasPath(appSettings.RootElement, key.Split(':')).Should().BeTrue($"appsettings.json must show the setting {key} with its default value");
+        HasPath(appSettings.RootElement, key.Split(':')).Should().BeTrue($"{file} must show the setting {key} with its default value");
     }
 
     [Theory]
@@ -73,14 +81,16 @@ public sealed partial class ConfigurationRulesTests
     }
 
     private static List<string> EnumerateSettingKeys() =>
-        Assembly.Load("Tidhold.Server").GetTypes()
+        EnumerateSettings().Select(setting => setting.Key).Order(StringComparer.Ordinal).ToList();
+
+    private static IEnumerable<(string Key, string File)> EnumerateSettings() =>
+        SettingsSources.SelectMany(source => Assembly.Load(source.Assembly).GetTypes()
             .Select(type => (type, section: type.GetField(SectionNameField, BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue() as string))
             .Where(entry => entry.section is not null)
             .SelectMany(entry => entry.type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Select(property => IsDictionary(property.PropertyType) ? entry.section : $"{entry.section}:{property.Name}"))
             .OfType<string>()
-            .Order(StringComparer.Ordinal)
-            .ToList();
+            .Select(key => (key, source.File)));
 
     // A dictionary setting is the section itself: its keys are chosen by the administrator.
     private static bool IsDictionary(Type type) => typeof(IDictionary).IsAssignableFrom(type);

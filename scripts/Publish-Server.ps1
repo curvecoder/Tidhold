@@ -1,0 +1,57 @@
+<#
+.SYNOPSIS
+Builds the release archives of Tidhold (ADR 0012): dist/tidhold-<version>-<rid>.tar.gz and dist/SHA256SUMS.txt.
+
+.DESCRIPTION
+Builds the interface, publishes the server and tidholdctl self-contained for each runtime, adds the deploy files and
+release.json, then writes the archive with Unix modes and its checksum. The version comes from the Git tags (MinVer).
+#>
+[CmdletBinding()]
+param (
+    [string[]]$RuntimeIdentifiers = @("linux-x64", "linux-arm64"),
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot "..\dist")
+)
+
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+Set-Location $root
+
+# Same rule as verify.ps1 and Directory.Build.props: regenerable files stay out of the synchronised folder.
+$artifactsRoot = if ($env:ARTIFACTS_ROOT) { $env:ARTIFACTS_ROOT } else { "D:\Claude\Temp" }
+$work = Join-Path $artifactsRoot "Tidhold\publish"
+
+function Assert-LastExitCode ($message) {
+    if ($LASTEXITCODE -ne 0) { throw "$message (exit code: $LASTEXITCODE)" }
+}
+
+$version = (dotnet msbuild src/Tidhold.Server/Tidhold.Server.csproj -t:MinVer -getProperty:MinVerVersion -nologo).Trim()
+Assert-LastExitCode "Reading the version failed"
+Write-Host "Version $version"
+
+npm --prefix web ci --no-fund --no-audit
+Assert-LastExitCode "npm ci failed"
+npm --prefix web run build
+Assert-LastExitCode "The interface build failed"
+
+New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
+foreach ($rid in $RuntimeIdentifiers) {
+    $staging = Join-Path $work $rid
+    if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
+
+    dotnet publish src/Tidhold.Server/Tidhold.Server.csproj -c Release -r $rid --self-contained -o (Join-Path $staging "server") -nologo -v q
+    Assert-LastExitCode "Publishing the server for $rid failed"
+    dotnet publish src/Tidhold.Ctl/Tidhold.Ctl.csproj -c Release -r $rid --self-contained -o (Join-Path $staging "ctl") -nologo -v q
+    Assert-LastExitCode "Publishing tidholdctl for $rid failed"
+
+    Copy-Item -Recurse (Join-Path $root "deploy") (Join-Path $staging "deploy")
+    Copy-Item (Join-Path $root "README.md"), (Join-Path $root "README.fr.md") $staging
+    Copy-Item -Recurse (Join-Path $root "docs") (Join-Path $staging "docs")
+    [System.IO.File]::WriteAllText((Join-Path $staging "release.json"), "{`"version`":`"$version`",`"runtime`":`"$rid`"}")
+
+    $archive = Join-Path $OutputDirectory "tidhold-$version-$rid.tar.gz"
+    dotnet run --project tools/Tidhold.Packaging -c Release -- $staging $archive `
+        server/Tidhold.Server server/createdump ctl/tidholdctl ctl/createdump `
+        deploy/install.sh deploy/bin/tidhold-start deploy/bin/tidholdctl deploy/libreoffice/tidhold-soffice
+    Assert-LastExitCode "Writing the archive for $rid failed"
+    Write-Host "Wrote $archive"
+}

@@ -1,0 +1,18 @@
+{
+  "Tidhold": {
+    "Releases": {
+      "InstallDirectory": "/opt/tidhold",
+      "ServerAddress": "http://127.0.0.1:5000",
+      "RestartCommand": [ "/usr/bin/systemctl", "restart", "tidhold" ],
+      "StopCommand": [ "/usr/bin/systemctl", "stop", "tidhold" ],
+      "StartCommand": [ "/usr/bin/systemctl", "start", "tidhold" ],
+      "CommandTimeout": "00:01:00",
+      "ReadyTimeout": "00:01:00",
+      "ReadyPollInterval": "00:00:01",
+      "RequestTimeout": "00:00:10",
+      "ReleasesToKeep": 3,
+      "DatabaseFile": "/var/lib/tidhold/tidhold.db",
+      "BackupDirectory": "/var/lib/tidhold/backups"
+    }
+  }
+}

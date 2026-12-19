@@ -5,6 +5,7 @@ using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 using Tidhold.Server.Groups;
 using Tidhold.Server.Health;
+using Tidhold.Server.Hosting;
 using Tidhold.Server.Links;
 using Tidhold.Server.Network;
 using Tidhold.Server.Previews;
@@ -12,6 +13,7 @@ using Tidhold.Server.Security;
 using Tidhold.Server.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
+AdministratorSettingsFile.Add(builder.Configuration, Environment.GetEnvironmentVariable(AdministratorSettingsFile.VariableName));
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();

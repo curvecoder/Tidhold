@@ -1,0 +1,46 @@
+namespace Tidhold.Ctl;
+
+/// <summary>
+/// Settings of tidholdctl (ADR 0012), read from tidholdctl.json beside it, then from the file named by the
+/// TIDHOLDCTL_SETTINGS environment variable, then from environment variables.
+/// </summary>
+internal sealed class ReleasesOptions
+{
+    public const string SectionName = "Tidhold:Releases";
+
+    /// <summary>Folder holding releases/, current-release and previous-release.</summary>
+    public string InstallDirectory { get; init; } = "/opt/tidhold";
+
+    /// <summary>Address where the server answers on this machine, used for the health and smoke checks.</summary>
+    public string ServerAddress { get; init; } = "http://127.0.0.1:5000";
+
+    /// <summary>Command, then its arguments, that restarts the server.</summary>
+    public string[] RestartCommand { get; set; } = [];
+
+    /// <summary>Command, then its arguments, that stops the server.</summary>
+    public string[] StopCommand { get; set; } = [];
+
+    /// <summary>Command, then its arguments, that starts the server.</summary>
+    public string[] StartCommand { get; set; } = [];
+
+    /// <summary>Longest time a service command may take.</summary>
+    public TimeSpan CommandTimeout { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>Longest time the server may take to answer /health/ready after a restart.</summary>
+    public TimeSpan ReadyTimeout { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>Time between two calls of /health/ready while waiting.</summary>
+    public TimeSpan ReadyPollInterval { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Longest time one check request may take.</summary>
+    public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Releases kept by prune, besides the current and the previous one.</summary>
+    public int ReleasesToKeep { get; init; } = 3;
+
+    /// <summary>The server's database file, put back by rollback --restore-database.</summary>
+    public string DatabaseFile { get; init; } = "/var/lib/tidhold/tidhold.db";
+
+    /// <summary>Folder where the server writes a database backup before each migration.</summary>
+    public string BackupDirectory { get; init; } = "/var/lib/tidhold/backups";
+}

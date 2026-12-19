@@ -9,9 +9,14 @@ public sealed partial class ArchitectureRulesTests
 {
     private const string ServerName = "Tidhold.Server";
 
-    private static readonly string[] ProductionProjects = [ServerName];
+    // Folder under src/ and assembly name of each production project; the release tool is named for the command line.
+    private static readonly (string Folder, string Assembly)[] ProductionProjects = [(ServerName, ServerName), ("Tidhold.Ctl", "tidholdctl")];
 
-    public static TheoryData<string> ProductionAssemblyNames => new(ProductionProjects);
+    // The composition root of the console tool hands Console.Out to the rest: the presentation layer of a command line
+    // tool (charter Rule 9).
+    private static readonly string ConsoleEntryPoint = Path.Combine("src", "Tidhold.Ctl", "Program.cs");
+
+    public static TheoryData<string> ProductionAssemblyNames => new(ProductionProjects.Select(project => project.Assembly));
 
     [Theory]
     [MemberData(nameof(ProductionAssemblyNames))]
@@ -84,7 +89,8 @@ public sealed partial class ArchitectureRulesTests
     [Fact]
     public void ProductionSources_WhenScanned_DoNotUseConsoleOrAmbientClock()
     {
-        var violations = FindProductionLines(InfrastructureCallRegex(), "*.cs");
+        var violations = FindProductionLines(InfrastructureCallRegex(), "*.cs")
+            .Where(violation => !violation.StartsWith(ConsoleEntryPoint + ":", StringComparison.Ordinal) || violation.Contains("DateTime", StringComparison.Ordinal));
 
         violations.Should().BeEmpty("Console and DateTime.Now must be injected (ILogger, TimeProvider)");
     }
@@ -171,7 +177,7 @@ public sealed partial class ArchitectureRulesTests
         var solutionDirectory = FindSolutionDirectory();
         var violations = new List<string>();
 
-        foreach (var file in ProductionProjects.SelectMany(project => EnumerateFiles(Path.Combine(solutionDirectory, "src", project), pattern)))
+        foreach (var file in ProductionProjects.SelectMany(project => EnumerateFiles(Path.Combine(solutionDirectory, "src", project.Folder), pattern)))
         {
             var lines = File.ReadAllLines(file);
             for (var i = 0; i < lines.Length; i++)
