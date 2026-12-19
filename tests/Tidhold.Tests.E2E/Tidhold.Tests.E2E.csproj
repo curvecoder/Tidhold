@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Tidhold.Server\Tidhold.Server.csproj" />
+    <!-- Shared with the server tests by link rather than copied, so the TOTP computation exists once. -->
+    <Compile Include="..\Tidhold.Server.Tests\TotpCalculator.cs" Link="TotpCalculator.cs" />
   </ItemGroup>
 
 </Project>

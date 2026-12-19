@@ -1,9 +1,137 @@
 :root {
   color-scheme: light dark;
+  --text: light-dark(#1d2125, #e6e8ea);
+  --muted: light-dark(#5b636b, #9aa3ab);
+  --surface: light-dark(#ffffff, #1b1e21);
+  --background: light-dark(#f4f5f6, #121416);
+  --border: light-dark(#d5d9dd, #33383d);
+  --accent: light-dark(#2f5d8a, #7fb0de);
+  --accent-text: light-dark(#ffffff, #0d1a26);
+  --danger: light-dark(#a3302a, #f08a84);
+  --radius: 6px;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+  color: var(--text);
+  background: var(--background);
 }
 
 body {
   margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+h2 {
+  margin-top: 0;
+  font-size: 1.4rem;
+}
+
+h3 {
+  font-size: 1.1rem;
+  margin: 0 0 0.75rem;
+}
+
+section.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 26rem;
+}
+
+form.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  max-width: none;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 500;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: normal;
+}
+
+input,
+select {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--text);
+}
+
+button {
+  font: inherit;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+}
+
+button.danger {
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--danger);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.error {
+  color: var(--danger);
+  margin: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+code {
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
 }

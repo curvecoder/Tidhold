@@ -21,7 +21,7 @@ La charte globale (`~/.claude/CLAUDE.md`) s'applique intégralement ; ce fichier
 ## Commandes
 - Interface : `npm --prefix web ci`, `npm --prefix web run check`, `npm --prefix web test`, `npm --prefix web run build`.
 - Boucle rapide .NET : `dotnet build Tidhold.slnx -v q -nologo -clp:ErrorsOnly` puis `dotnet test --project tests/<Projet> --no-build --filter-class "*<Classe>"` (Microsoft.Testing.Platform, xunit v3).
-- Les tests E2E servent `src/Tidhold.Server/wwwroot` : lancer `npm --prefix web run build` avant `dotnet test` si l'interface a changé.
+- Les tests E2E servent `src/Tidhold.Server/wwwroot` : lancer `npm --prefix web run build` avant `dotnet test` si l'interface a changé. Ils tournent en HTTPS avec le certificat de développement .NET, qui doit être approuvé (`dotnet dev-certs https --trust`, une fois par machine).
 - Validation : `./verify.ps1` (SonarQube sur `http://localhost:9000`, jeton dans `SONAR_TOKEN` ou `.sonar-token`).
 
 ## Suivi

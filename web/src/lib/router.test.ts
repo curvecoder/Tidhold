@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+import { accountLinkUrl, hrefOf, parseRoute } from './router'
+
+describe('parseRoute', () => {
+  it.each([
+    ['', 'home'],
+    ['#/', 'home'],
+    ['#/sign-in', 'sign-in'],
+    ['#/setup', 'setup'],
+    ['#/account', 'account'],
+    ['#/admin', 'admin'],
+    ['#/elsewhere', 'not-found'],
+  ])('parseRoute_WhenTheHashIs%s_Returns%s', (hash, name) => {
+    expect(parseRoute(hash).name).toBe(name)
+  })
+
+  it('parseRoute_WhenTheHashHoldsALinkToken_ReturnsTheToken', () => {
+    expect(parseRoute('#/link/AbC_d-9')).toEqual({ name: 'link', token: 'AbC_d-9' })
+  })
+
+  it.each(['#/link/', '#/link/has space', '#/link/a/b', `#/link/${'a'.repeat(65)}`])(
+    'parseRoute_WhenTheLinkTokenIsMalformed_ReturnsNotFound(%s)',
+    (hash) => {
+      expect(parseRoute(hash).name).toBe('not-found')
+    },
+  )
+})
+
+describe('hrefOf', () => {
+  it('hrefOf_WhenTheRouteIsALink_PutsTheTokenInTheHash', () => {
+    expect(hrefOf({ name: 'link', token: 'abc' })).toBe('#/link/abc')
+  })
+
+  it('hrefOf_WhenTheRouteIsHome_ReturnsTheRootHash', () => {
+    expect(hrefOf({ name: 'home' })).toBe('#/')
+  })
+
+  it('accountLinkUrl_WhenGivenAnOrigin_KeepsTheTokenOutOfThePath', () => {
+    expect(accountLinkUrl('https://cloud.example', 'abc')).toBe('https://cloud.example/#/link/abc')
+  })
+
+  it.each(['sign-in', 'setup', 'account', 'admin'] as const)('hrefOf_WhenTheRouteIs%s_RoundTrips', (name) => {
+    expect(parseRoute(hrefOf({ name })).name).toBe(name)
+  })
+})

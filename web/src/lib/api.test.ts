@@ -1,0 +1,125 @@
+import { describe, expect, it, vi } from 'vitest'
+import { ApiClient, ApiError, antiforgeryHeader, apiPath, describeError } from './api'
+
+function jsonResponse(status: number, body: unknown, contentType = 'application/json'): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': contentType } })
+}
+
+describe('ApiClient', () => {
+  it('state_WhenCalled_KeepsTheAntiforgeryTokenForLaterWrites', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(200, { antiforgeryToken: 'token-1', setupRequired: false, user: null }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    const client = new ApiClient(fetcher)
+
+    await client.state()
+    await client.post('/api/auth/sign-out')
+
+    const headers = fetcher.mock.calls[1][1]?.headers as Record<string, string>
+    expect(headers[antiforgeryHeader]).toBe('token-1')
+  })
+
+  it('get_WhenTheRequestIsRead_SendsNoAntiforgeryToken', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(200, []))
+    const client = new ApiClient(fetcher)
+
+    await client.get('/api/account/groups')
+
+    const headers = fetcher.mock.calls[0][1]?.headers as Record<string, string>
+    expect(headers[antiforgeryHeader]).toBeUndefined()
+  })
+
+  it('post_WhenABodyIsGiven_SendsItAsJson', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(200, { result: 'signed-in' }))
+    const client = new ApiClient(fetcher)
+
+    const response = await client.post<{ result: string }>('/api/auth/sign-in', { userName: 'ana' })
+
+    const init = fetcher.mock.calls[0][1]
+    expect(init?.method).toBe('POST')
+    expect(init?.body).toBe('{"userName":"ana"}')
+    expect((init?.headers as Record<string, string>)['Content-Type']).toBe('application/json')
+    expect(response.result).toBe('signed-in')
+  })
+
+  it('delete_WhenTheServerAnswersNoContent_ReturnsUndefined', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
+    const client = new ApiClient(fetcher)
+
+    const response = await client.delete('/api/admin/groups/1')
+
+    expect(response).toBeUndefined()
+    expect(fetcher.mock.calls[0][1]?.method).toBe('DELETE')
+  })
+
+  it('put_WhenCalled_SendsAPutRequest', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
+    const client = new ApiClient(fetcher)
+
+    await client.put('/api/admin/groups/1/members/2')
+
+    expect(fetcher.mock.calls[0][1]?.method).toBe('PUT')
+  })
+
+  it('post_WhenTheServerAnswersAProblem_ThrowsAnApiErrorWithItsDetail', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse(409, { status: 409, detail: 'Another group already has this name.' }, 'application/problem+json'))
+    const client = new ApiClient(fetcher)
+
+    const error = await client.post('/api/admin/groups', { name: 'x' }).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(409)
+    expect((error as ApiError).message).toBe('Another group already has this name.')
+  })
+
+  it('post_WhenTheErrorBodyIsNotJson_ThrowsAnApiErrorWithTheStatus', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 403 }))
+    const client = new ApiClient(fetcher)
+
+    const error = await client.post('/api/admin/groups').catch((caught: unknown) => caught)
+
+    expect((error as ApiError).status).toBe(403)
+    expect((error as ApiError).message).toBe('The server refused the request (403).')
+  })
+})
+
+describe('describeError', () => {
+  it('describeError_WhenTheProblemHasFieldErrors_ListsThem', () => {
+    const error = new ApiError(400, { title: 'One or more validation errors occurred.', errors: { name: ['Give the group a name.'], other: ['Second.'] } })
+
+    expect(describeError(error)).toBe('Give the group a name. Second.')
+  })
+
+  it('describeError_WhenTheServerIsUnreachable_SaysSo', () => {
+    expect(describeError(new TypeError('Failed to fetch'))).toBe('The server cannot be reached. Check your connection and try again.')
+  })
+
+  it('describeError_WhenTheProblemHasOnlyATitle_UsesIt', () => {
+    expect(describeError(new ApiError(401, { title: 'Sign-in failed' }))).toBe('Sign-in failed')
+  })
+})
+
+describe('describeError for the browser', () => {
+  it('describeError_WhenThePasskeyPromptIsCancelled_SaysSo', () => {
+    expect(describeError(new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError'))).toBe(
+      'The passkey request was cancelled or timed out.',
+    )
+  })
+
+  it('describeError_WhenTheAuthenticatorHoldsTheKeyAlready_SaysSo', () => {
+    expect(describeError(new DOMException('excluded', 'InvalidStateError'))).toBe('This authenticator already holds a passkey for this account.')
+  })
+
+  it('describeError_WhenAnotherErrorHappensInTheBrowser_ShowsItsMessage', () => {
+    expect(describeError(new Error('No passkey was selected.'))).toBe('No passkey was selected.')
+  })
+})
+
+describe('apiPath', () => {
+  it('apiPath_WhenASegmentHoldsReservedCharacters_EncodesIt', () => {
+    expect(apiPath('admin', 'groups', '../users', 'a b')).toBe('/api/admin/groups/..%2Fusers/a%20b')
+  })
+})

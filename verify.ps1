@@ -115,6 +115,11 @@ try {
     $powerShell = if (Get-Command "pwsh" -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
     & $powerShell -NoProfile -ExecutionPolicy Bypass -File $playwrightScript install chromium
     Assert-LastExitCode "Failed to install Chromium for Playwright."
+
+    # The E2E server runs in HTTPS with the .NET development certificate: the server refuses plain HTTP and the browser offers
+    # passkeys only on a page without certificate error. Stopping here names the cause instead of letting every test time out.
+    & dotnet dev-certs https --check --trust | Out-Null
+    Assert-LastExitCode "No trusted .NET development certificate: run 'dotnet dev-certs https --trust' once, then run verify.ps1 again."
     dotnet test --solution Tidhold.slnx --no-build --configuration Release `
         --results-directory $testResults --report-trx `
         --coverlet --coverlet-output-format opencover

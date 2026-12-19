@@ -9,8 +9,8 @@
 | T2c | Second factors: authenticator app (TOTP), recovery codes, passkeys | done |
 | T2d | Administration of users: invitation and password reset links, disable, administrator role, second factor reset, allowed networks | done |
 | T2e | Groups, block list managed by the administrator | done |
-| T2f | Svelte screens for sign-in, account, second factors and administration, with E2E tests | next |
-| T3 | Storage locations, user homes, single authorization point, path value objects, streamed upload and download | |
+| T2f | Svelte screens for sign-in, account, second factors and administration, with E2E tests | done |
+| T3 | Storage locations, user homes, single authorization point, path value objects, streamed upload and download | next |
 | T4 | File explorer in Svelte: browse, upload with progress, download, rename, move, delete | |
 | T5 | Shares between users and groups (read, write, manage), "shared with me" | |
 | T6 | Public links: random token, expiry, password, download limit, revocation, server-rendered pages | |

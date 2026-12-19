@@ -23,4 +23,4 @@ npm --prefix web run build
 dotnet run --project src/Tidhold.Server -- --Tidhold:Storage:DataDirectory=C:\TidholdData
 ```
 
-`./verify.ps1` exécute tout le pipeline qualité : formatage, vérification des types, audit des dépendances, tests et Quality Gate SonarQube.
+`./verify.ps1` exécute tout le pipeline qualité : formatage, vérification des types, audit des dépendances, tests et Quality Gate SonarQube. Ses tests dans le navigateur lancent le serveur en HTTPS avec le certificat de développement .NET, qui doit être approuvé une fois par machine : `dotnet dev-certs https --trust`.

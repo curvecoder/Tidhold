@@ -8,3 +8,4 @@
 | [0004](0004-updates-and-rollback.md) | Releases side by side, health checks and rollback | accepted | 2026-12-18 |
 | [0005](0005-security-baseline.md) | Security baseline for an Internet-facing instance | accepted | 2026-12-18 |
 | [0006](0006-accounts-and-sign-in.md) | Accounts, sign-in and protection against guessing | accepted | 2026-12-19 |
+| [0007](0007-interface-routing-and-api-client.md) | Interface routing in the URL fragment, one API client | accepted | 2026-12-19 |

@@ -1,28 +1,51 @@
+using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.Playwright;
+using Tidhold.Tests.E2E.Pages;
 
 namespace Tidhold.Tests.E2E;
 
-/// <summary>Runs the server on a real Kestrel port with its own data directory, and one headless Chromium for all tests.</summary>
+/// <summary>
+/// Runs the server on a real Kestrel port with its own data directory, and one headless Chromium for all tests. On request it
+/// also sets the instance up and keeps one page signed in as administrator with a passkey, which administration requires.
+/// </summary>
 public sealed class TidholdE2EFixture : IAsyncLifetime
 {
+    public const string AdministratorUserName = "root";
+    public const string AdministratorDisplayName = "Root Admin";
+
     private readonly KestrelServerFactory _factory = new();
     private IPlaywright? _playwright;
     private IBrowser? _browser;
+    private Lazy<Task<IPage>>? _administratorPage;
 
     public IBrowser Browser => _browser ?? throw new InvalidOperationException("The browser is created by InitializeAsync.");
 
-    public Uri BaseAddress => _factory.ClientOptions.BaseAddress;
+    /// <summary>The server address with the host name "localhost", the name of the certificate; WebAuthn also refuses an IP address.</summary>
+    public Uri BaseAddress => new UriBuilder(_factory.ClientOptions.BaseAddress) { Host = "localhost" }.Uri;
+
+    public string AdministratorPassword { get; } = $"E2E-{Guid.NewGuid():N}";
 
     public async ValueTask InitializeAsync()
     {
-        _factory.UseKestrel(0);
+        // The server sets its cookies Secure and refuses plain HTTP, and the browser offers WebAuthn only on a page without
+        // certificate error: the tests use HTTPS with the trusted .NET development certificate (dotnet dev-certs https --trust),
+        // whose name, localhost, is the address the browser opens.
+        _factory.UseKestrel(options => options.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps()));
         _factory.StartServer();
         _playwright = await Playwright.CreateAsync();
         _browser = await _playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true });
+        _administratorPage = new Lazy<Task<IPage>>(SetUpAdministratorAsync);
     }
+
+    /// <summary>
+    /// The page of the administrator, signed in with a passkey. The first call sets the instance up; a failed setup is reported
+    /// to every later caller as it happened, since the setup code it consumed cannot be used again.
+    /// </summary>
+    public Task<IPage> GetAdministratorPageAsync() =>
+        (_administratorPage ?? throw new InvalidOperationException("The fixture is initialized by InitializeAsync.")).Value;
 
     public async ValueTask DisposeAsync()
     {
@@ -35,13 +58,38 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         await _factory.DisposeAsync();
     }
 
+    private async Task<IPage> SetUpAdministratorAsync()
+    {
+        var context = await Browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+        await VirtualAuthenticator.AttachAsync(page);
+
+        // The screens ask before removing or disabling anything; the tests confirm every question.
+        page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
+
+        await page.GotoAsync(BaseAddress.ToString());
+        var setupCode = await File.ReadAllTextAsync(Path.Combine(_factory.DataDirectory, "setup-code"));
+        await new SetupPage(page).CreateAdministratorAsync(setupCode.Trim(), AdministratorUserName, AdministratorDisplayName, AdministratorPassword);
+        await Assertions.Expect(Welcome(page)).ToBeVisibleAsync();
+
+        var account = await AccountPage.OpenAsync(page, BaseAddress);
+        await account.AddPasskeyAsync("E2E authenticator", AdministratorPassword);
+        await new HeaderBar(page).SignOutAsync();
+        await new SignInPage(page).SignInWithPasskeyAsync();
+        await Assertions.Expect(Welcome(page)).ToBeVisibleAsync();
+        return page;
+    }
+
+    private static ILocator Welcome(IPage page) =>
+        page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = $"Welcome, {AdministratorDisplayName}" });
+
     private sealed class KestrelServerFactory : WebApplicationFactory<Program>
     {
-        private readonly string _dataDirectory = Directory.CreateTempSubdirectory("tidhold-e2e-").FullName;
+        public string DataDirectory { get; } = Directory.CreateTempSubdirectory("tidhold-e2e-").FullName;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.UseSetting("Tidhold:Storage:DataDirectory", _dataDirectory);
+            builder.UseSetting("Tidhold:Storage:DataDirectory", DataDirectory);
         }
 
         public override async ValueTask DisposeAsync()
@@ -49,9 +97,9 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
             await base.DisposeAsync();
             // Pooled SQLite connections keep the database file open, and Windows refuses to delete an open file.
             SqliteConnection.ClearAllPools();
-            if (Directory.Exists(_dataDirectory))
+            if (Directory.Exists(DataDirectory))
             {
-                Directory.Delete(_dataDirectory, recursive: true);
+                Directory.Delete(DataDirectory, recursive: true);
             }
         }
     }

@@ -1,0 +1,121 @@
+using Microsoft.Playwright;
+using Tidhold.Server.Tests;
+using Tidhold.Tests.E2E.Pages;
+using static Microsoft.Playwright.Assertions;
+
+namespace Tidhold.Tests.E2E;
+
+/// <summary>The account and administration screens against a real server, from setup to second factors.</summary>
+public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<TidholdE2EFixture>
+{
+    [Fact]
+    public async Task Administration_WhenSignedInWithAPasskey_ListsTheUsers()
+    {
+        var page = await fixture.GetAdministratorPageAsync();
+
+        var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Users");
+
+        await Expect(administration.Users).ToContainTextAsync(TidholdE2EFixture.AdministratorUserName);
+    }
+
+    [Fact]
+    public async Task Invitation_WhenTheUserChoosesAPassword_LetsThemSignIn()
+    {
+        var password = $"Ana-{Guid.NewGuid():N}";
+        await using var context = await fixture.Browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+
+        await InviteAndChoosePasswordAsync(page, "ana", "Ana", password);
+        var signIn = await SignInPage.OpenAsync(page, fixture.BaseAddress);
+        await signIn.SignInWithPasswordAsync("ana", password);
+
+        await Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Welcome, Ana" })).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Authenticator_WhenTurnedOn_AsksForItsCodeAtSignIn()
+    {
+        var password = $"Ben-{Guid.NewGuid():N}";
+        await using var context = await fixture.Browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+        await InviteAndChoosePasswordAsync(page, "ben", "Ben", password);
+        await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("ben", password);
+        await Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Welcome, Ben" })).ToBeVisibleAsync();
+
+        var account = await AccountPage.OpenAsync(page, fixture.BaseAddress);
+        var key = await account.StartAuthenticatorSetupAsync();
+        await account.TurnOnAuthenticatorAsync(TotpCalculator.CodeFor(key, DateTimeOffset.UtcNow), password);
+        await Expect(account.RecoveryCodes.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(10);
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "I saved them" }).ClickAsync();
+        await new HeaderBar(page).SignOutAsync();
+        var signIn = new SignInPage(page);
+        await signIn.SignInWithPasswordAsync("ben", password);
+        await signIn.EnterAuthenticatorCodeAsync(TotpCalculator.CodeFor(key, DateTimeOffset.UtcNow));
+
+        await Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Welcome, Ben" })).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Groups_WhenAMemberIsAdded_ShowsThemInTheGroup()
+    {
+        var page = await fixture.GetAdministratorPageAsync();
+        var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Groups");
+
+        await administration.CreateGroupAsync("Family");
+        await administration.AddMemberAsync("Family", $"{TidholdE2EFixture.AdministratorDisplayName} ({TidholdE2EFixture.AdministratorUserName})");
+
+        await Expect(administration.Group("Family").GetByRole(AriaRole.Listitem)).ToContainTextAsync(TidholdE2EFixture.AdministratorDisplayName);
+    }
+
+    [Fact]
+    public async Task BlockList_WhenANetworkIsBlockedThenUnblocked_ListsItThenClearsIt()
+    {
+        var page = await fixture.GetAdministratorPageAsync();
+        var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Blocked networks");
+
+        await administration.BlockAsync("203.0.113.0/24", "scanner");
+        await Expect(page.GetByRole(AriaRole.Cell, new PageGetByRoleOptions { Name = "203.0.113.0/24" })).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Unblock" }).ClickAsync();
+
+        await Expect(page.GetByText("No network is blocked.")).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task SignIn_WhenThePasswordIsWrong_ShowsTheFailure()
+    {
+        await fixture.GetAdministratorPageAsync();
+        await using var context = await fixture.Browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+
+        var signIn = await SignInPage.OpenAsync(page, fixture.BaseAddress);
+        await signIn.SignInWithPasswordAsync(TidholdE2EFixture.AdministratorUserName, "not the password at all");
+
+        await Expect(signIn.Error).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Link_WhenTheTokenIsUnknown_SaysTheLinkIsNotValid()
+    {
+        await using var context = await fixture.Browser.NewContextAsync();
+        var page = await context.NewPageAsync();
+
+        await page.GotoAsync(new Uri(fixture.BaseAddress, "#/link/unknown-token").ToString());
+
+        await Expect(new LinkPage(page).Heading).ToHaveTextAsync("Link not valid");
+    }
+
+    private async Task InviteAndChoosePasswordAsync(IPage page, string userName, string displayName, string password)
+    {
+        var administrator = await fixture.GetAdministratorPageAsync();
+        var link = await (await AdministrationPage.OpenAsync(administrator, fixture.BaseAddress, "Users")).InviteAsync(userName, displayName);
+
+        await page.GotoAsync(link);
+        var linkPage = new LinkPage(page);
+        await Expect(linkPage.Heading).ToHaveTextAsync($"Welcome, {displayName}");
+
+        // The token is a credential until used: the screen takes it out of the address and of the browser history.
+        Assert.DoesNotContain(link[(link.LastIndexOf('/') + 1)..], page.Url, StringComparison.Ordinal);
+        await linkPage.ChoosePasswordAsync(password);
+        await Expect(linkPage.Heading).ToHaveTextAsync("Password saved");
+    }
+}
