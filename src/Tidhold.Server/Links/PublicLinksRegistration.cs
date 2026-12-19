@@ -1,0 +1,51 @@
+using Microsoft.AspNetCore.Identity;
+using Tidhold.Server.Accounts;
+using Tidhold.Server.Data;
+
+namespace Tidhold.Server.Links;
+
+internal static class PublicLinksRegistration
+{
+    public static IServiceCollection AddTidholdPublicLinks(this IServiceCollection services, IConfiguration configuration)
+    {
+        const string section = PublicLinksOptions.SectionName;
+        services.AddOptions<PublicLinksOptions>()
+            .Bind(configuration.GetSection(section))
+            .Validate(options => options.MaximumLifetime > TimeSpan.Zero, $"The setting {section}:MaximumLifetime must be greater than zero.")
+            .Validate(
+                options => options.DefaultLifetime.TotalDays >= 1 && options.DefaultLifetime <= options.MaximumLifetime,
+                $"The setting {section}:DefaultLifetime must be at least one day and at most MaximumLifetime.")
+            .Validate(options => options.PasswordMinimumLength >= 1, $"The setting {section}:PasswordMinimumLength must be at least 1.")
+            .Validate(options => options.PasswordMaximumLength >= options.PasswordMinimumLength, $"The setting {section}:PasswordMaximumLength must be at least PasswordMinimumLength.")
+            .Validate(options => options.MaximumDownloadLimit >= 1, $"The setting {section}:MaximumDownloadLimit must be at least 1.")
+            .Validate(options => options.MaximumLinksPerUser >= 1, $"The setting {section}:MaximumLinksPerUser must be at least 1.")
+            .Validate(options => options.UnlockLifetime > TimeSpan.Zero, $"The setting {section}:UnlockLifetime must be greater than zero.")
+            .Validate(options => options.UnlockMaxFailures >= 1, $"The setting {section}:UnlockMaxFailures must be at least 1.")
+            .Validate(options => options.UnlockLockoutDuration > TimeSpan.Zero, $"The setting {section}:UnlockLockoutDuration must be greater than zero.")
+            .Validate(options => options.TrackedLinks >= 1, $"The setting {section}:TrackedLinks must be at least 1.")
+            .Validate(options => options.UnlockFormMaximumBytes >= 64, $"The setting {section}:UnlockFormMaximumBytes must be at least 64.")
+            .ValidateOnStart();
+        services.AddSingleton<IPasswordHasher<PublicLink>, PasswordHasher<PublicLink>>();
+        services.AddSingleton<PublicLinkUnlock>();
+        services.AddSingleton<PublicLinkPasswordGuard>();
+        services.AddScoped<PublicLinkReader>();
+        services.AddScoped<PublicLinkVisit>();
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapTidholdPublicLinks(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/api/links", PublicLinkEndpoints.ListAsync).RequireAuthorization();
+        endpoints.MapGet("/api/links/limits", PublicLinkEndpoints.Limits).RequireAuthorization();
+        endpoints.MapPost("/api/links", PublicLinkEndpoints.CreateAsync).RequireAuthorization().WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider));
+        endpoints.MapDelete("/api/links/{id:guid}", PublicLinkEndpoints.RevokeAsync).RequireAuthorization();
+
+        // Visitors have no account; these routes are public by design and protected by the token, the password and the
+        // password locks. The password form needs no anti-forgery token: there is no session to ride on. It refuses posts
+        // from other sites instead, which could otherwise make a visitor's address fail passwords and get it locked.
+        endpoints.MapGet("/s/{token}", PublicLinkPages.ShowAsync).AllowAnonymous();
+        endpoints.MapGet("/s/{token}/download", PublicLinkPages.DownloadAsync).AllowAnonymous();
+        endpoints.MapPost("/s/{token}/unlock", PublicLinkPages.UnlockAsync).AllowAnonymous().DisableAntiforgery();
+        return endpoints;
+    }
+}

@@ -26,6 +26,8 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<ShareGrant> ShareGrants => Set<ShareGrant>();
 
+    public DbSet<PublicLink> PublicLinks => Set<PublicLink>();
+
     public DbSet<UserGroupMember> GroupMembers => Set<UserGroupMember>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -35,6 +37,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new UserHomeConfiguration());
         builder.ApplyConfiguration(new ShareConfiguration());
         builder.ApplyConfiguration(new ShareGrantConfiguration());
+        builder.ApplyConfiguration(new PublicLinkConfiguration());
         builder.Entity<UserGroup>(group =>
         {
             group.ToTable("Groups");

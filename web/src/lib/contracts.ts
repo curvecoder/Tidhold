@@ -138,3 +138,32 @@ export interface DirectoryResult {
   users: { id: string; displayName: string }[]
   groups: { id: string; name: string }[]
 }
+
+/** What the server allows when creating a public link. */
+export interface LinkLimits {
+  defaultDays: number
+  maximumDays: number
+  passwordMinimumLength: number
+  passwordMaximumLength: number
+  maximumDownloadLimit: number
+}
+
+/** A public link just created; its token is shown this once. */
+export interface LinkCreated {
+  id: string
+  token: string
+  expiresAt: string
+}
+
+/** A public link of the signed-in user, without its token. */
+export interface LinkSummary {
+  id: string
+  path: string
+  name: string
+  isFolder: boolean
+  createdAt: string
+  expiresAt: string
+  hasPassword: boolean
+  downloadLimit: number | null
+  downloads: number
+}

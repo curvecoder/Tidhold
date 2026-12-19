@@ -6,7 +6,7 @@ internal static class FileOrganizationEndpoints
     // Category of the log lines; a static class cannot be the type argument of ILogger<T>.
     private const string LogCategory = "Tidhold.Server.Files.FileOrganization";
 
-    public static async Task<IResult> MoveAsync(HttpContext context, MoveRequest request, FileRequestResolver resolver, ShareFollower follower, ILoggerFactory loggers)
+    public static async Task<IResult> MoveAsync(HttpContext context, MoveRequest request, FileRequestResolver resolver, HomePathFollower follower, ILoggerFactory loggers)
     {
         // Both paths resolve in the space the request names, so a move never hands data to another owner (ADR 0009).
         var (source, sourcePath, sourceFailure) = await resolver.ResolveAsync(context, request.From, SpaceAccess.Write).ConfigureAwait(false);
@@ -38,7 +38,7 @@ internal static class FileOrganizationEndpoints
             return refusal;
         }
 
-        // Shares still naming the free target path belong to a folder that is gone; the moved folder must not inherit them.
+        // Shares and links still naming the free target path belong to an entry that is gone; the moved entry must not inherit them.
         await follower.ForgetAsync(target.OwnerId, target.HomePathOf(targetPath), context.RequestAborted).ConfigureAwait(false);
         var failure = MoveOnDisk(source.FullPath, target.FullPath, isFolder, loggers.CreateLogger(LogCategory));
         if (failure is not null)
@@ -46,17 +46,14 @@ internal static class FileOrganizationEndpoints
             return failure;
         }
 
-        if (isFolder)
-        {
-            // The disk has changed already: the shares must follow even when the client has left, or they would point nowhere.
-            await follower.FollowMoveAsync(source.OwnerId, source.HomePathOf(sourcePath), target.HomePathOf(targetPath), CancellationToken.None).ConfigureAwait(false);
-        }
+        // The disk has changed already: shares and links must follow even when the client has left, or they would point nowhere.
+        await follower.FollowMoveAsync(source.OwnerId, source.HomePathOf(sourcePath), target.HomePathOf(targetPath), CancellationToken.None).ConfigureAwait(false);
 
         FileSystemInfo moved = isFolder ? new DirectoryInfo(target.FullPath) : new FileInfo(target.FullPath);
         return TypedResults.Ok(FileEntry.Of(moved));
     }
 
-    public static async Task<IResult> DeleteAsync(HttpContext context, string? path, FileRequestResolver resolver, ShareFollower follower, ILoggerFactory loggers)
+    public static async Task<IResult> DeleteAsync(HttpContext context, string? path, FileRequestResolver resolver, HomePathFollower follower, ILoggerFactory loggers)
     {
         var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write).ConfigureAwait(false);
         if (grant is null)
@@ -74,11 +71,8 @@ internal static class FileOrganizationEndpoints
             return NotFound("This file or folder does not exist.");
         }
 
-        // Shares go before the files: should the delete stop half-way, the folder left behind is private rather than shared.
-        if (Directory.Exists(grant.FullPath))
-        {
-            await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
-        }
+        // Shares and links go before the files: should the delete stop half-way, what is left behind is private rather than shared.
+        await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
 
         try
         {

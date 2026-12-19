@@ -12,8 +12,13 @@ public sealed class Fail2BanFilterTests
 
     private static readonly DateTimeOffset Timestamp = new(2026, 12, 19, 8, 30, 5, TimeSpan.Zero);
 
+    // Kinds that anyone can cause in a visitor's browser, from another site, are logged but must never lead to a ban (ADR 0010).
+    private static readonly string[] LoggedOnlyKinds = [nameof(SecurityEventKind.PublicLinkNotFound)];
+
     // Names rather than values: the enum is internal to the server and cannot appear in a public test signature.
-    public static TheoryData<string> BannableKinds => new(Enum.GetNames<SecurityEventKind>());
+    public static TheoryData<string> BannableKinds => new(Enum.GetNames<SecurityEventKind>().Except(LoggedOnlyKinds, StringComparer.Ordinal));
+
+    public static TheoryData<string> LoggedOnly => new(LoggedOnlyKinds);
 
     [Theory]
     [MemberData(nameof(BannableKinds))]
@@ -26,6 +31,15 @@ public sealed class Fail2BanFilterTests
 
         match.Success.Should().BeTrue($"the filter must match: {line}");
         match.Groups["host"].Value.Should().Be("203.0.113.7");
+    }
+
+    [Theory]
+    [MemberData(nameof(LoggedOnly))]
+    public void FailRegex_WhenTheEventIsLoggedOnly_DoesNotMatch(string kindName)
+    {
+        var line = SecurityEventFormatter.Format(new SecurityEvent(Enum.Parse<SecurityEventKind>(kindName), IPAddress.Parse("203.0.113.7"), "/x"), Timestamp, MaximumPathLength);
+
+        LoadFailRegex().IsMatch(line).Should().BeFalse($"another site can cause this event in a visitor's browser: {line}");
     }
 
     [Fact]

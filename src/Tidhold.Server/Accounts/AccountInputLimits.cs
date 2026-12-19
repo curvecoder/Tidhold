@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Security;
 
 namespace Tidhold.Server.Accounts;
 
@@ -42,10 +43,10 @@ internal sealed class AccountInputLimits(IOptions<AccountOptions> options, IOpti
         return Errors(Field("name", request.Name, passkeys.Value.NameMaximumLength), Password("currentPassword", request.CurrentPassword));
     }
 
-    public static Dictionary<string, string[]>? Check(AccountLinkRequest request) => Errors(Field("token", request.Token, AccountLinkToken.MaximumLength));
+    public static Dictionary<string, string[]>? Check(AccountLinkRequest request) => Errors(Field("token", request.Token, RandomToken.MaximumLength));
 
     public Dictionary<string, string[]>? Check(AccountLinkPasswordRequest request) =>
-        Errors(Field("token", request.Token, AccountLinkToken.MaximumLength), Password("newPassword", request.NewPassword));
+        Errors(Field("token", request.Token, RandomToken.MaximumLength), Password("newPassword", request.NewPassword));
 
     public Dictionary<string, string[]>? Check(string userName, string displayName) =>
         Errors(UserName(userName), Field("displayName", displayName, options.Value.DisplayNameMaximumLength));

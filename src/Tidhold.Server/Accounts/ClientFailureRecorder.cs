@@ -16,6 +16,17 @@ internal sealed class ClientFailureRecorder(AddressSignInGuard guard, ISecurityE
         Record(context, kind);
     }
 
+    /// <summary>Counts the failure and logs it with <paramref name="loggedPath"/> in place of a request path that holds a secret.</summary>
+    public void RecordFailure(HttpContext context, SecurityEventKind kind, string loggedPath)
+    {
+        guard.RecordFailure(KeyOf(context));
+        Log(context, kind, loggedPath);
+    }
+
+    /// <summary>Logs an event without counting it against the address.</summary>
+    public void Log(HttpContext context, SecurityEventKind kind, string loggedPath) =>
+        securityLog.Record(new SecurityEvent(kind, context.Connection.RemoteIpAddress, loggedPath));
+
     /// <summary>Records the failure and returns the outcome every failed credential check answers with.</summary>
     public SignInOutcome Fail(HttpContext context, SecurityEventKind kind)
     {

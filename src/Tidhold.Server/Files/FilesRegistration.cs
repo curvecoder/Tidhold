@@ -45,7 +45,7 @@ internal static class FilesRegistration
         services.AddScoped<StorageLocationCatalog>();
         services.AddScoped<FileAccessPolicy>();
         services.AddScoped<ShareAccessReader>();
-        services.AddScoped<ShareFollower>();
+        services.AddScoped<HomePathFollower>();
         services.AddScoped<ShareCatalog>();
         services.AddScoped<FileRequestResolver>();
         services.AddScoped<UploadLeftoverCleaner>();

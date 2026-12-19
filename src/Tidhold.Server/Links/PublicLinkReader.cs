@@ -1,0 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+using Tidhold.Server.Data;
+using Tidhold.Server.Security;
+
+namespace Tidhold.Server.Links;
+
+/// <summary>Finds the link a visitor's token opens and counts its downloads.</summary>
+internal sealed class PublicLinkReader(TidholdDbContext database, TimeProvider clock)
+{
+    /// <summary>The link, or nothing when the token is unknown or malformed, the link expired or its owner is disabled.</summary>
+    public async Task<PublicLink?> FindAsync(string token, CancellationToken cancellationToken)
+    {
+        if (RandomToken.HashOf(token) is not { } hash)
+        {
+            return null;
+        }
+
+        var now = clock.GetUtcNow();
+        return await database.PublicLinks.AsNoTracking()
+            .Where(link => link.TokenHash == hash && link.ExpiresAt > now && database.Users.Any(user => user.Id == link.OwnerId && !user.IsDisabled))
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Counts one download; false when the limit is reached. One statement, so that parallel downloads cannot pass it.</summary>
+    public async Task<bool> TryCountDownloadAsync(Guid linkId, CancellationToken cancellationToken) =>
+        await database.PublicLinks
+            .Where(link => link.Id == linkId && (link.DownloadLimit == null || link.Downloads < link.DownloadLimit))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(link => link.Downloads, link => link.Downloads + 1), cancellationToken)
+            .ConfigureAwait(false) == 1;
+}

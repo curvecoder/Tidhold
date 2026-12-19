@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
+using Tidhold.Server.Security;
 
 namespace Tidhold.Server.Accounts;
 
@@ -18,7 +19,7 @@ internal sealed class AccountLinkService(TidholdDbContext database, TimeProvider
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var (token, hash) = AccountLinkToken.Create();
+        var (token, hash) = RandomToken.Create();
         var lifetime = purpose == AccountLinkPurpose.Invitation ? options.Value.InvitationLifetime : options.Value.ResetLinkLifetime;
         var link = new AccountLink { Id = Guid.NewGuid(), UserId = userId, Purpose = purpose, TokenHash = hash, CreatedAt = now, ExpiresAt = now + lifetime };
         database.AccountLinks.Add(link);
@@ -30,7 +31,7 @@ internal sealed class AccountLinkService(TidholdDbContext database, TimeProvider
     /// <summary>The link a token opens, or null when the token is unknown, used or expired.</summary>
     public async Task<AccountLink?> FindAsync(string token, CancellationToken cancellationToken)
     {
-        if (AccountLinkToken.HashOf(token) is not { } hash)
+        if (RandomToken.HashOf(token) is not { } hash)
         {
             return null;
         }

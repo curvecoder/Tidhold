@@ -5,6 +5,7 @@ using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 using Tidhold.Server.Groups;
 using Tidhold.Server.Health;
+using Tidhold.Server.Links;
 using Tidhold.Server.Network;
 using Tidhold.Server.Security;
 using Tidhold.Server.Storage;
@@ -16,6 +17,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddTidholdStorage(builder.Configuration);
 builder.Services.AddTidholdDatabase(builder.Configuration);
 builder.Services.AddTidholdFiles(builder.Configuration);
+builder.Services.AddTidholdPublicLinks(builder.Configuration);
 builder.Services.AddTidholdAccounts(builder.Configuration);
 builder.Services.AddTidholdAdministration(builder.Configuration);
 builder.Services.AddTidholdGroups(builder.Configuration);
@@ -60,6 +62,7 @@ app.MapTidholdAccounts();
 app.MapTidholdAdministration();
 app.MapTidholdGroups();
 app.MapTidholdFiles();
+app.MapTidholdPublicLinks();
 
 // An unknown API route answers 404 in problem+json; without it the interface fallback would answer 200 with index.html.
 // Both fallbacks are public: every other endpoint requires a session unless it says otherwise.

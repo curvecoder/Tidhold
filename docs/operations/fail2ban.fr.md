@@ -22,6 +22,12 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
   | `second-factor-failed` | Code d'authentification ou de secours faux après un mot de passe correct. |
   | `passkey-failed` | Connexion par passkey inconnue, supprimée ou invalide. |
   | `link-token-rejected` | Lien d'invitation ou de réinitialisation avec un jeton inconnu, déjà utilisé ou expiré. |
+  | `public-link-password-failed` | Mauvais mot de passe sur un lien public. |
+
+  Le journal enregistre aussi `public-link-not-found` (lien public avec un jeton inconnu, expiré ou révoqué). Le filtre
+  fourni l'écarte volontairement : un jeton ne se devine pas, et n'importe quelle page web ou courriel peut faire demander un
+  lien mort au navigateur d'un visiteur ; bannir sur cet événement permettrait à n'importe qui de faire bannir un visiteur,
+  ou le propriétaire.
   | `address-blocked` | Requête d'un réseau inscrit sur la liste de blocage gérée par les administrateurs. |
 
   Les événements d'accès refusé arriveront avec les fonctionnalités qui les produisent.

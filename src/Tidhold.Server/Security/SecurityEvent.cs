@@ -27,6 +27,15 @@ internal enum SecurityEventKind
 
     /// <summary>Request from a network on the block list.</summary>
     AddressBlocked,
+
+    /// <summary>
+    /// Public link with an unknown, expired or revoked token. Logged but left out of the ready-made fail2ban filter: a token
+    /// cannot be guessed, and any web page can make a browser request a dead link, so banning on it would let others ban visitors.
+    /// </summary>
+    PublicLinkNotFound,
+
+    /// <summary>Wrong password on a public link.</summary>
+    PublicLinkPasswordFailed,
 }
 
 /// <summary>One line of the security log.</summary>

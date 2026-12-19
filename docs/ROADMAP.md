@@ -13,8 +13,8 @@
 | T3 | Storage locations, user homes, single authorization point, path value objects, streamed upload and download | done |
 | T4 | File explorer in Svelte: browse, upload with progress, download, rename, move, delete | done |
 | T5 | Shares between users and groups (read, write, manage), "shared with me" | done |
-| T6 | Public links: random token, expiry, password, download limit, revocation, server-rendered pages | next |
-| T7 | Thumbnails (libvips), PDF previews (LibreOffice on demand), mobile layout | |
+| T6 | Public links: random token, expiry, password, download limit, revocation, server-rendered pages | done |
+| T7 | Thumbnails (libvips), PDF previews (LibreOffice on demand), mobile layout | next |
 | T8 | Packaging: releases side by side, update and rollback commands, smoke checks | |
 | T9 | Move a user's data between storage locations from the interface | |
 | T10 | Security test suite against a test instance: OWASP ZAP, Nuclei, testssl.sh | |

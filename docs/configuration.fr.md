@@ -85,6 +85,23 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 | `Tidhold:Shares:DirectorySearchWindow` | `00:01:00` | Fenêtre sur laquelle `DirectorySearchLimit` est compté ; supérieure à zéro. |
 | `Tidhold:Shares:DirectoryMaximumResults` | `20` | Nombre maximal de comptes, et de groupes, renvoyés par une recherche, entre 1 et 1000. Les comptes désactivés et la personne qui cherche ne sont jamais renvoyés. |
 
+## Liens publics
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:PublicLinks:DefaultLifetime` | `7.00:00:00` | Expiration proposée par l'interface pour un nouveau lien ; au moins un jour et au plus `MaximumLifetime`. |
+| `Tidhold:PublicLinks:MaximumLifetime` | `90.00:00:00` | Durée maximale de validité d'un lien public ; son créateur choisit une expiration dans cette limite. Supérieure à zéro. |
+| `Tidhold:PublicLinks:PasswordMinimumLength` | `8` | Longueur minimale du mot de passe d'un lien, au moins 1. |
+| `Tidhold:PublicLinks:PasswordMaximumLength` | `128` | Longueur maximale du mot de passe d'un lien, au moins `PasswordMinimumLength`. |
+| `Tidhold:PublicLinks:MaximumDownloadLimit` | `100000` | Limite de téléchargements la plus haute qu'un lien peut porter, au moins 1. |
+| `Tidhold:PublicLinks:MaximumLinksPerUser` | `500` | Liens qu'un utilisateur peut avoir en même temps, hors liens expirés ; au moins 1. |
+| `Tidhold:PublicLinks:UnlockLifetime` | `01:00:00` | Durée pendant laquelle un mot de passe de lien correct garde le lien ouvert dans le navigateur du visiteur. Supérieure à zéro. |
+| `Tidhold:PublicLinks:RobotsTag` | `noindex, nofollow` | Valeur de l'en-tête `X-Robots-Tag` des pages de lien, pour que les moteurs de recherche ne les listent pas. |
+| `Tidhold:PublicLinks:UnlockMaxFailures` | `10` | Mauvais mots de passe sur un même lien, toutes adresses confondues, avant que le lien refuse les mots de passe pendant `UnlockLockoutDuration` ; au moins 1. |
+| `Tidhold:PublicLinks:UnlockLockoutDuration` | `00:15:00` | Durée pendant laquelle un lien refuse les mots de passe après `UnlockMaxFailures` ; les échecs plus anciens sont oubliés. Supérieure à zéro. |
+| `Tidhold:PublicLinks:TrackedLinks` | `10000` | Liens dont les échecs de mot de passe sont comptés en même temps en mémoire ; au-delà, un nouveau lien n'est compté que lorsque d'autres redeviennent calmes. Au moins 1. |
+| `Tidhold:PublicLinks:UnlockFormMaximumBytes` | `4096` | Taille maximale, en octets, du formulaire de mot de passe envoyé par un visiteur ; au moins 64. |
+
 ## Groupes
 
 | Réglage | Défaut | Description |

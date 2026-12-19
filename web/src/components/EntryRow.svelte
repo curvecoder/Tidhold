@@ -13,6 +13,7 @@
     canWrite,
     onChange,
     onShare,
+    onLink,
   }: {
     folder: string
     entry: FileEntry
@@ -20,6 +21,7 @@
     canWrite: boolean
     onChange: (change: Change) => Promise<boolean>
     onShare?: () => void
+    onLink?: () => void
   } = $props()
 
   let editing = $state<'rename' | 'move' | null>(null)
@@ -62,6 +64,9 @@
       <div class="actions">
         {#if onShare !== undefined && entry.isFolder}
           <button type="button" class="secondary" onclick={onShare} aria-label={`Share ${entry.name}`}>Share</button>
+        {/if}
+        {#if onLink !== undefined}
+          <button type="button" class="secondary" onclick={onLink} aria-label={`Public link to ${entry.name}`}>Link</button>
         {/if}
         <button type="button" class="secondary" onclick={() => start('rename')} aria-label={`Rename ${entry.name}`}>Rename</button>
         <button type="button" class="secondary" onclick={() => start('move')} aria-label={`Move ${entry.name}`}>Move</button>

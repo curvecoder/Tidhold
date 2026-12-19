@@ -81,6 +81,22 @@ public sealed class FilesPage(IPage page) : BasePage(page)
         await Assertions.Expect(SharePanel.GetByRole(AriaRole.Cell, new LocatorGetByRoleOptions { Name = userName, Exact = true })).ToBeVisibleAsync();
     }
 
+    /// <summary>Creates a public link to an entry of the list and returns the address the panel shows once.</summary>
+    public async Task<string> CreateLinkAsync(string name, string? password = null)
+    {
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Public link to {name}", Exact = true }).ClickAsync();
+        var panel = Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Public link" });
+        if (password is not null)
+        {
+            await panel.GetByLabel("Password (optional)").FillAsync(password);
+        }
+
+        await panel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Create link" }).ClickAsync();
+        var link = panel.GetByLabel("Link", new LocatorGetByLabelOptions { Exact = true });
+        await Assertions.Expect(link).ToHaveValueAsync(new System.Text.RegularExpressions.Regex("/s/", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)));
+        return await link.InputValueAsync();
+    }
+
     public Task DeleteAsync(string name) =>
         Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Delete {name}", Exact = true }).ClickAsync();
 }

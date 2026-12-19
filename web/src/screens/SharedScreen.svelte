@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { ApiClient } from '../lib/api'
-  import type { IncomingShare, ShareSummary } from '../lib/contracts'
+  import { apiPath, type ApiClient } from '../lib/api'
+  import type { IncomingShare, LinkSummary, ShareSummary } from '../lib/contracts'
+  import { formatDateTime } from '../lib/forms'
+  import { downloadsText } from '../lib/links'
   import { hrefOf } from '../lib/router'
   import { Task } from '../lib/task.svelte'
   import ErrorText from '../components/ErrorText.svelte'
@@ -11,6 +13,7 @@
 
   let incoming = $state<IncomingShare[]>([])
   let owned = $state<ShareSummary[]>([])
+  let links = $state<LinkSummary[]>([])
   let managing = $state<{ shareId: string; isOwner: boolean } | null>(null)
   const loading = new Task()
 
@@ -18,8 +21,19 @@
 
   async function load() {
     await loading.run(async () => {
-      ;[incoming, owned] = await Promise.all([api.get<IncomingShare[]>('/api/shares/incoming'), api.get<ShareSummary[]>('/api/shares')])
+      ;[incoming, owned, links] = await Promise.all([
+        api.get<IncomingShare[]>('/api/shares/incoming'),
+        api.get<ShareSummary[]>('/api/shares'),
+        api.get<LinkSummary[]>('/api/links'),
+      ])
     })
+  }
+
+  async function revoke(link: LinkSummary) {
+    if (confirm(`Revoke the public link to ${link.name}? It stops working at once.`)) {
+      await loading.run(() => api.delete(apiPath('links', link.id)))
+      await load()
+    }
   }
 
   async function closePanel() {
@@ -77,6 +91,30 @@
             <td><a href={hrefOf({ name: 'files', path: share.path })}>{share.path}</a></td>
             <td>{share.grants.length === 0 ? 'Nobody yet' : share.grants.map((grant) => grant.name).join(', ')}</td>
             <td><button type="button" class="secondary" onclick={() => (managing = { shareId: share.id, isOwner: true })} aria-label={`Manage access to ${share.name}`}>Manage access</button></td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
+</section>
+
+<section class="card">
+  <h3>Public links</h3>
+  {#if links.length === 0}
+    <p class="muted">You have no public link. Use Link on a file or a folder of your files.</p>
+  {:else}
+    <table aria-label="Public links">
+      <thead>
+        <tr><th scope="col">File or folder</th><th scope="col">Expires</th><th scope="col">Downloads</th><th scope="col">Password</th><th scope="col"></th></tr>
+      </thead>
+      <tbody>
+        {#each links as link (link.id)}
+          <tr>
+            <td>{link.path}{link.isFolder ? '/' : ''}</td>
+            <td>{formatDateTime(link.expiresAt)}</td>
+            <td>{downloadsText(link.downloads, link.downloadLimit)}</td>
+            <td>{link.hasPassword ? 'Yes' : 'No'}</td>
+            <td><button type="button" class="danger" onclick={() => revoke(link)} aria-label={`Revoke the link to ${link.name}`}>Revoke</button></td>
           </tr>
         {/each}
       </tbody>

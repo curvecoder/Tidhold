@@ -1,12 +1,12 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 
-namespace Tidhold.Server.Accounts;
+namespace Tidhold.Server.Security;
 
-/// <summary>Random tokens of account links and the hash stored in their place.</summary>
-internal static class AccountLinkToken
+/// <summary>Random tokens of account links and public links, and the hash stored in their place.</summary>
+internal static class RandomToken
 {
-    // 256 bits: ADR 0006 requires at least 128, and the token travels only once, so its length costs nothing.
+    // 256 bits: ADRs 0005 and 0006 require at least 128, and a longer link costs nothing.
     private const int TokenBytes = 32;
 
     /// <summary>Longest text accepted as a token; the base64url form of 32 bytes is 43 characters.</summary>

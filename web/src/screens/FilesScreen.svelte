@@ -7,6 +7,7 @@
   import { Task } from '../lib/task.svelte'
   import EntryRow from '../components/EntryRow.svelte'
   import ErrorText from '../components/ErrorText.svelte'
+  import LinkPanel from '../components/LinkPanel.svelte'
   import SharePanel from '../components/SharePanel.svelte'
   import UploadQueue from '../components/UploadQueue.svelte'
 
@@ -16,6 +17,7 @@
   let folderName = $state('')
   let queue = $state<ReturnType<typeof UploadQueue> | null>(null)
   let sharing = $state<string | null>(null)
+  let linking = $state<{ path: string; name: string; isFolder: boolean } | null>(null)
   const writable = $derived(listing !== null && canWrite(listing.access))
   const loading = new Task()
   const acting = new Task()
@@ -31,6 +33,7 @@
     void share
     listing = null
     sharing = null
+    linking = null
     void load()
   })
 
@@ -86,6 +89,10 @@
   <SharePanel {api} target={{ path: sharing }} isOwner={true} onClose={() => (sharing = null)} />
 {/if}
 
+{#if linking !== null}
+  <LinkPanel {api} path={linking.path} name={linking.name} isFolder={linking.isFolder} onClose={() => (linking = null)} />
+{/if}
+
 {#if writable}
 <section class="card toolbar">
   <form class="inline" onsubmit={onSubmit(createFolder)}>
@@ -125,6 +132,9 @@
             canWrite={writable}
             onChange={change(entry)}
             onShare={listing.access === 'owner' && share === undefined ? () => (sharing = joinPath(path, entry.name)) : undefined}
+            onLink={listing.access === 'owner' && share === undefined
+              ? () => (linking = { path: joinPath(path, entry.name), name: entry.name, isFolder: entry.isFolder })
+              : undefined}
           />
         {/each}
       </tbody>

@@ -22,6 +22,11 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
   | `second-factor-failed` | Wrong authenticator or recovery code after a correct password. |
   | `passkey-failed` | Passkey sign-in with an unknown, removed or invalid passkey. |
   | `link-token-rejected` | Invitation or password reset link with an unknown, used or expired token. |
+  | `public-link-password-failed` | Wrong password on a public link. |
+
+  The log also records `public-link-not-found` (a public link with an unknown, expired or revoked token). The ready-made
+  filter leaves it out on purpose: a token cannot be guessed, and any web page or mail can make a visitor's browser request
+  a dead link, so banning on it would let anyone get a visitor, or the owner, banned.
   | `address-blocked` | Request from a network on the block list managed by the administrators. |
 
   Denied access events will be added with the features that raise them.

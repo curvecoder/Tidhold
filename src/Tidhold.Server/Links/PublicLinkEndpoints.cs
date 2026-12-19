@@ -1,0 +1,131 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Tidhold.Server.Data;
+using Tidhold.Server.Files;
+using Tidhold.Server.Security;
+
+namespace Tidhold.Server.Links;
+
+/// <summary>The owner's side of public links: create, list and revoke (ADR 0010).</summary>
+internal static class PublicLinkEndpoints
+{
+    public static async Task<IResult> CreateAsync(
+        HttpContext context,
+        LinkRequest request,
+        FileRequestResolver resolver,
+        TidholdDbContext database,
+        IPasswordHasher<PublicLink> hasher,
+        IOptions<PublicLinksOptions> options,
+        TimeProvider clock)
+    {
+        // A link through a share would make another owner's data public without them knowing.
+        if (context.Request.Query.ContainsKey("share"))
+        {
+            return Invalid("Links are made on your own files only.");
+        }
+
+        var now = clock.GetUtcNow();
+        if (Check(request, options.Value, now) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, request.Path, SpaceAccess.Owner).ConfigureAwait(false);
+        if (grant is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        if (relative.IsRoot)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Your whole home cannot be made public; pick a file or a folder.");
+        }
+
+        var isFolder = Directory.Exists(grant.FullPath);
+        if (!isFolder && !File.Exists(grant.FullPath))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This file or folder does not exist.");
+        }
+
+        await database.PublicLinks.Where(link => link.OwnerId == grant.OwnerId && link.ExpiresAt <= now).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
+        if (await database.PublicLinks.CountAsync(link => link.OwnerId == grant.OwnerId, context.RequestAborted).ConfigureAwait(false) >= options.Value.MaximumLinksPerUser)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "You have too many links; revoke some first.");
+        }
+
+        var (token, hash) = RandomToken.Create();
+        var created = new PublicLink
+        {
+            Id = Guid.NewGuid(),
+            OwnerId = grant.OwnerId,
+            Path = grant.HomePathOf(relative),
+            IsFolder = isFolder,
+            TokenHash = hash,
+            CreatedAt = now,
+            // Stored in UTC: dates are kept as numbers of the clock time they carry, so another offset would move the expiry.
+            ExpiresAt = request.ExpiresAt.ToUniversalTime(),
+            DownloadLimit = request.DownloadLimit,
+        };
+        created.PasswordHash = request.Password is null ? null : hasher.HashPassword(created, request.Password);
+        database.PublicLinks.Add(created);
+        await database.SaveChangesAsync(context.RequestAborted).ConfigureAwait(false);
+        return TypedResults.Created($"/api/links/{created.Id}", new LinkCreated(created.Id, token, created.ExpiresAt));
+    }
+
+    public static async Task<IResult> ListAsync(HttpContext context, UserManager<TidholdUser> users, TidholdDbContext database, TimeProvider clock)
+    {
+        if (ShareEndpoints.CallerOf(context, users) is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var now = clock.GetUtcNow();
+        var links = await database.PublicLinks.AsNoTracking()
+            .Where(link => link.OwnerId == userId && link.ExpiresAt > now)
+            .ToListAsync(context.RequestAborted)
+            .ConfigureAwait(false);
+        return TypedResults.Ok(links
+            .OrderByDescending(link => link.CreatedAt)
+            .Select(link => new LinkSummary(
+                link.Id, link.Path, link.Path[(link.Path.LastIndexOf('/') + 1)..], link.IsFolder, link.CreatedAt, link.ExpiresAt, link.PasswordHash is not null, link.DownloadLimit, link.Downloads))
+            .ToList());
+    }
+
+    public static IResult Limits(IOptions<PublicLinksOptions> options)
+    {
+        var limits = options.Value;
+        return TypedResults.Ok(new LinkLimits(
+            (int)limits.DefaultLifetime.TotalDays, (int)limits.MaximumLifetime.TotalDays, limits.PasswordMinimumLength, limits.PasswordMaximumLength, limits.MaximumDownloadLimit));
+    }
+
+    public static async Task<IResult> RevokeAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, TidholdDbContext database)
+    {
+        if (ShareEndpoints.CallerOf(context, users) is not { } userId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var removed = await database.PublicLinks.Where(link => link.Id == id && link.OwnerId == userId).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
+        return removed == 1 ? TypedResults.NoContent() : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such link.");
+    }
+
+    private static IResult? Check(LinkRequest request, PublicLinksOptions options, DateTimeOffset now)
+    {
+        if (request.ExpiresAt <= now || request.ExpiresAt > now + options.MaximumLifetime)
+        {
+            return Invalid($"The expiry must be in the future and at most {options.MaximumLifetime.TotalDays:0} days away.");
+        }
+
+        if (request.Password is { } password && (password.Length < options.PasswordMinimumLength || password.Length > options.PasswordMaximumLength))
+        {
+            return Invalid($"The password must have between {options.PasswordMinimumLength} and {options.PasswordMaximumLength} characters.");
+        }
+
+        return request.DownloadLimit is { } limit && (limit < 1 || limit > options.MaximumDownloadLimit)
+            ? Invalid($"The download limit must be between 1 and {options.MaximumDownloadLimit}.")
+            : null;
+    }
+
+    private static IResult Invalid(string title) => TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: title);
+}

@@ -1,0 +1,12 @@
+/* Pages of public links, rendered by the server without script (ADR 0010). */
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0; padding: 1.5rem 1rem; }
+main { max-width: 40rem; margin: 0 auto; }
+h1 { font-size: 1.4rem; word-break: break-word; }
+.size { color: GrayText; }
+.error { color: #b00020; }
+.entries { list-style: none; padding: 0; }
+.entries li { padding: 0.5rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); word-break: break-word; }
+.entries .folder a::after { content: "/"; }
+.button, button { display: inline-block; padding: 0.6rem 1.2rem; border-radius: 0.4rem; border: none; background: #2f5d8a; color: #fff; text-decoration: none; font: inherit; cursor: pointer; }
+input { display: block; width: 100%; box-sizing: border-box; margin: 0.4rem 0 1rem; padding: 0.5rem; font: inherit; }

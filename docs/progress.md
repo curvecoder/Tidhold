@@ -37,11 +37,12 @@
 - T3: storage locations managed by administrators, user homes created on first use, `RelativePath` and `FileAccessPolicy` as the only way to a path on disk, folder listing and creation, streamed upload through a staging folder and an atomic rename, download as an attachment with ranges (ADR 0008). Guide for Nginx Proxy Manager in `docs/operations/nginx-proxy-manager.md`.
 - T4: move, rename and delete routes, listing bound; Svelte explorer with breadcrumbs, folder creation, uploads queued one after another with progress, cancel and replace, download links, rename, move and delete; Playwright tests of the explorer.
 - T5: shares of a folder with users and groups, rights read, write and manage (ADR 0009); every file route takes a `share` id resolved by the single access point; shares follow their folder on move and delete; directory search to find people; "Shared" screen and sharing panel; Playwright tests of sharing.
+- T6: public links to a file or folder of the owner's home (ADR 0010): 256-bit token stored as a hash and shown once, mandatory expiry, optional password (Identity hasher, per-link unlock cookie) and download limit (no ranges), server-rendered pages without script, failures logged as `public-link-rejected` and counted by the address lock; links follow moves and deletes; "Link" button, link panel and "Public links" list in the interface.
 - Each lot went through an independent security review; every HIGH and MEDIUM finding was fixed with a test, the rest is recorded in ADR 0006.
 - Last `verify.ps1`: Quality Gate PASSED.
 
 ## Next
 
-- Lot T6: public links (random token, expiry, optional password, download limit, revocation, server-rendered pages).
+- Lot T7: thumbnails (libvips), PDF previews (LibreOffice on demand), mobile layout.
 - Deleting an account is not built yet: the home moves to the `deleted` folder of its location (ADR 0008) until an administrator removes it.
 - Not yet tested against a real fail2ban: run `fail2ban-regex` on the proxy machine at the first deployment.

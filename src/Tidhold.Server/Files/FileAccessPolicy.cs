@@ -103,6 +103,19 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
             return FileAccessDecision.Refuse(FileAccessRefusal.AccessTooLow);
         }
 
+        return await ResolveInHomeAsync(userId, ownerId, spaceFolder, access, path, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Resolves <paramref name="path"/> below the folder a public link opens, read-only (ADR 0010). The caller has checked the
+    /// link and its owner; the same rules as for users apply below it.
+    /// </summary>
+    public Task<FileAccessDecision> ResolveForLinkAsync(Guid ownerId, string linkFolder, RelativePath path, CancellationToken cancellationToken) =>
+        ResolveInHomeAsync(ownerId, ownerId, linkFolder, SpaceAccess.Read, path, cancellationToken);
+
+    private async Task<FileAccessDecision> ResolveInHomeAsync(
+        Guid userId, Guid ownerId, string spaceFolder, SpaceAccess access, RelativePath path, CancellationToken cancellationToken)
+    {
         var home = await FindOrCreateHomeAsync(ownerId, cancellationToken).ConfigureAwait(false);
         var location = await database.StorageLocations.AsNoTracking()
             .FirstAsync(entry => entry.Id == home.LocationId, cancellationToken)

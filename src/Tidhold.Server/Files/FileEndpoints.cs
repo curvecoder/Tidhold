@@ -26,21 +26,11 @@ internal static class FileEndpoints
             return FolderNotFound();
         }
 
-        // Links, names the rules refuse and names not in composed form (NFC) cannot be opened through Tidhold: a path is
-        // composed on the way in, so a decomposed name would lead to another entry, or to none. They are not shown either.
-        var maximum = files.Value.MaximumListingEntries;
-        var entries = folder.EnumerateFileSystemInfos()
-            .Where(entry => entry.LinkTarget is null && string.Equals(relative.Append(entry.Name, rules).Path?.Name, entry.Name, StringComparison.Ordinal))
-            .Select(FileEntry.Of)
-            .OrderByDescending(entry => entry.IsFolder)
-            .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
-            .Take(maximum + 1)
-            .ToList();
-        var truncated = entries.Count > maximum;
-        return TypedResults.Ok(new FolderListing(relative.Value, truncated ? entries[..maximum] : entries, truncated, ShareRightText.Of(grant.Access)));
+        var (entries, truncated) = FolderEntryReader.Read(folder, relative, rules, files.Value.MaximumListingEntries);
+        return TypedResults.Ok(new FolderListing(relative.Value, entries, truncated, ShareRightText.Of(grant.Access)));
     }
 
-    public static async Task<IResult> CreateFolderAsync(HttpContext context, FolderRequest request, FileRequestResolver resolver, ShareFollower follower)
+    public static async Task<IResult> CreateFolderAsync(HttpContext context, FolderRequest request, FileRequestResolver resolver, HomePathFollower follower)
     {
         var (grant, relative, failure) = await resolver.ResolveAsync(context, request.Path, SpaceAccess.Write).ConfigureAwait(false);
         if (grant is null)

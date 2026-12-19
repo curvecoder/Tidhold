@@ -1,0 +1,43 @@
+namespace Tidhold.Server.Links;
+
+/// <summary>Limits of public links (ADR 0010).</summary>
+internal sealed class PublicLinksOptions
+{
+    public const string SectionName = "Tidhold:PublicLinks";
+
+    /// <summary>Expiry the interface proposes for a new link; at most <see cref="MaximumLifetime"/>.</summary>
+    public TimeSpan DefaultLifetime { get; init; } = TimeSpan.FromDays(7);
+
+    /// <summary>Longest time a link may stay valid; the creator picks an expiry within it.</summary>
+    public TimeSpan MaximumLifetime { get; init; } = TimeSpan.FromDays(90);
+
+    /// <summary>Shortest link password accepted.</summary>
+    public int PasswordMinimumLength { get; init; } = 8;
+
+    /// <summary>Longest link password accepted.</summary>
+    public int PasswordMaximumLength { get; init; } = 128;
+
+    /// <summary>Highest download limit a link may carry.</summary>
+    public int MaximumDownloadLimit { get; init; } = 100_000;
+
+    /// <summary>Links one user may have at once, expired ones not counted.</summary>
+    public int MaximumLinksPerUser { get; init; } = 500;
+
+    /// <summary>How long a correct link password keeps the link open in the visitor's browser.</summary>
+    public TimeSpan UnlockLifetime { get; init; } = TimeSpan.FromHours(1);
+
+    /// <summary>Value of the X-Robots-Tag header on link pages, so that search engines do not list them.</summary>
+    public string RobotsTag { get; init; } = "noindex, nofollow";
+
+    /// <summary>Wrong passwords on one link, from any addresses, before the link refuses passwords for <see cref="UnlockLockoutDuration"/>.</summary>
+    public int UnlockMaxFailures { get; init; } = 10;
+
+    /// <summary>How long a link refuses passwords after <see cref="UnlockMaxFailures"/>; failures older than this are forgotten.</summary>
+    public TimeSpan UnlockLockoutDuration { get; init; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>Links whose password failures are counted at once in memory; beyond it, new links are not counted until others go quiet.</summary>
+    public int TrackedLinks { get; init; } = 10_000;
+
+    /// <summary>Largest password form a visitor may post, in bytes.</summary>
+    public int UnlockFormMaximumBytes { get; init; } = 4096;
+}

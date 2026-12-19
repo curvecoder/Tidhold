@@ -11,3 +11,4 @@
 | [0007](0007-interface-routing-and-api-client.md) | Interface routing in the URL fragment, one API client | accepted | 2026-12-19 |
 | [0008](0008-file-storage-and-access.md) | File storage layout, path rules and the single access point | accepted | 2026-12-19 |
 | [0009](0009-shares-between-users.md) | Shares between users and groups | accepted | 2026-12-19 |
+| [0010](0010-public-links.md) | Public links | accepted | 2026-12-19 |

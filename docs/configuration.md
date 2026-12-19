@@ -85,6 +85,23 @@ With the default empty list, administration is reachable from the Internet and p
 | `Tidhold:Shares:DirectorySearchWindow` | `00:01:00` | Window over which `DirectorySearchLimit` is counted; greater than zero. |
 | `Tidhold:Shares:DirectoryMaximumResults` | `20` | Most accounts, and most groups, one search returns, between 1 and 1000. Disabled accounts and the person searching are never returned. |
 
+## Public links
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:PublicLinks:DefaultLifetime` | `7.00:00:00` | Expiry the interface proposes for a new link; at least one day and at most `MaximumLifetime`. |
+| `Tidhold:PublicLinks:MaximumLifetime` | `90.00:00:00` | Longest time a public link may stay valid; its creator picks an expiry within it. Greater than zero. |
+| `Tidhold:PublicLinks:PasswordMinimumLength` | `8` | Shortest link password, at least 1. |
+| `Tidhold:PublicLinks:PasswordMaximumLength` | `128` | Longest link password, at least `PasswordMinimumLength`. |
+| `Tidhold:PublicLinks:MaximumDownloadLimit` | `100000` | Highest download limit a link may carry, at least 1. |
+| `Tidhold:PublicLinks:MaximumLinksPerUser` | `500` | Links one user may have at once, expired ones not counted; at least 1. |
+| `Tidhold:PublicLinks:UnlockLifetime` | `01:00:00` | How long a correct link password keeps the link open in the visitor's browser. Greater than zero. |
+| `Tidhold:PublicLinks:RobotsTag` | `noindex, nofollow` | Value of the `X-Robots-Tag` header on link pages, so that search engines do not list them. |
+| `Tidhold:PublicLinks:UnlockMaxFailures` | `10` | Wrong passwords on one link, from any addresses, before the link refuses passwords for `UnlockLockoutDuration`; at least 1. |
+| `Tidhold:PublicLinks:UnlockLockoutDuration` | `00:15:00` | How long a link refuses passwords after `UnlockMaxFailures`; failures older than this are forgotten. Greater than zero. |
+| `Tidhold:PublicLinks:TrackedLinks` | `10000` | Links whose password failures are counted at once in memory; beyond it, new links are counted once others go quiet. At least 1. |
+| `Tidhold:PublicLinks:UnlockFormMaximumBytes` | `4096` | Largest password form a visitor may post, in bytes; at least 64. |
+
 ## Groups
 
 | Setting | Default | Description |
