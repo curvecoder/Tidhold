@@ -14,7 +14,13 @@ internal sealed record FileEntry(string Name, bool IsFolder, long? Size, DateTim
 /// <summary>The content of a folder, folders first.</summary>
 /// <param name="Path">Path of the folder, empty for the home.</param>
 /// <param name="Entries">Its files and folders.</param>
-internal sealed record FolderListing(string Path, IReadOnlyList<FileEntry> Entries);
+/// <param name="Truncated">Whether the folder holds more entries than a listing returns.</param>
+internal sealed record FolderListing(string Path, IReadOnlyList<FileEntry> Entries, bool Truncated);
+
+/// <summary>A file or folder to move or rename.</summary>
+/// <param name="From">Current path.</param>
+/// <param name="To">New path; its parent folder must exist.</param>
+internal sealed record MoveRequest(string? From, string? To);
 
 /// <summary>A folder to create.</summary>
 /// <param name="Path">Path of the new folder; its parent must exist.</param>

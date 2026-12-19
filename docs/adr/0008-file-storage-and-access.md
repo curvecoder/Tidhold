@@ -30,9 +30,21 @@ server runs on Linux in production and on Windows for development, and a locatio
 
 ## Notes from lot T3
 
-- Routes: `GET /api/files/list`, `POST /api/files/folders`, `GET` and `PUT /api/files/content`, all with the path in the
-  `path` query parameter; renaming, moving and deleting come with the explorer (T4).
-- A listing leaves out links and names the rules refuse, since neither can be opened through Tidhold.
+- Routes: `GET /api/files/list`, `POST /api/files/folders`, `GET` and `PUT /api/files/content`, `POST /api/files/move`
+  (rename and move) and `DELETE /api/files`, with the path in the `path` query parameter or the JSON body.
+- Deleting is permanent and recursive; a recursive delete removes links found inside without following them. A recycle bin is
+  not built yet. When the file system refuses an item (a file held open, a missing permission), the delete stops there and
+  answers 409 saying that part of the folder may be gone; a refused move changes nothing and answers 409 too.
+- A listing leaves out names not in composed form (NFC): paths are composed on the way in, so such a name would lead to
+  another entry, or to none.
+- Known limits, for the recycle bin lot: a delete runs on the request and is not cancelled when the client leaves, so a huge
+  tree keeps a thread busy until it is gone; moving it into a trash folder and emptying that in the background removes both.
+  The listing bound limits the answer, not the work: every entry is still read and sorted.
+- On Linux, `Directory.Move` checks that the target is free, then renames; `rename` replaces an empty folder created in
+  between, so such a race loses at most an empty folder. On file systems without hard links (SMB shares, exFAT) .NET moves a
+  file the same way; storage locations on such file systems carry that limit.
+- A listing leaves out links and names the rules refuse, since neither can be opened through Tidhold, and returns at most
+  `Tidhold:Files:MaximumListingEntries` entries with a `truncated` flag.
 - An upload is refused with 507 when it would leave less free space than `Tidhold:Storage:MinimumFreeSpaceMegabytes`, the
   threshold of the readiness check.
 - A storage location cannot be the root of a disk, a Linux system folder, or overlap the application, its web root, the data
@@ -40,7 +52,7 @@ server runs on Linux in production and on Windows for development, and a locatio
 - Uploads keep the readiness threshold of free space: checked before writing, then again every
   `Tidhold:Files:FreeSpaceCheckBytes` while the body arrives; one user runs at most
   `Tidhold:Files:MaximumConcurrentUploadsPerUser` uploads at once. Per-user quotas are not built yet.
-- Left for later lots: listings come back whole (paging with the explorer, T4); paths compare case-sensitively, so shares (T5)
+- Left for later lots: paths compare case-sensitively, so shares (T5)
   must not grant access by comparing path strings on a disk that ignores case; a rename refused by a file held open on Windows
   answers 409.
 - The link check runs before each use; a link created on the server between the check and the use is not caught. Only someone

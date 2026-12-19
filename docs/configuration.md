@@ -70,6 +70,7 @@ With the default empty list, administration is reachable from the Internet and p
 | `Tidhold:Files:TransferBufferBytes` | `81920` | Buffer that moves an upload from the network to the disk, between 4096 and 4194304 bytes. Each running upload holds one. |
 | `Tidhold:Files:FreeSpaceCheckBytes` | `67108864` | While an upload arrives, the free space of its disk is read again after each such number of bytes (64 MiB). An upload that would leave less than `Tidhold:Storage:MinimumFreeSpaceMegabytes` stops with 507. |
 | `Tidhold:Files:MaximumConcurrentUploadsPerUser` | `4` | Uploads one user may run at the same time; more are refused with 429. |
+| `Tidhold:Files:MaximumListingEntries` | `10000` | Most entries one folder listing returns, folders first then by name; the listing says when more exist. |
 | `Tidhold:Files:DefaultLocationFolder` | `files` | Folder of the first storage location, created on first use. A relative path is taken from `Tidhold:Storage:DataDirectory`. Must name a folder inside the data directory. Used only while no storage location exists. |
 | `Tidhold:Files:DefaultLocationName` | `Default` | Name shown for the first storage location. |
 | `Tidhold:Files:LocationNameMaximumLength` | `64` | Longest storage location name, between 1 and 64. |

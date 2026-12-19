@@ -29,6 +29,9 @@ internal sealed class FilesOptions
     /// <summary>Uploads one user may run at the same time; more are refused with 429.</summary>
     public int MaximumConcurrentUploadsPerUser { get; init; } = 4;
 
+    /// <summary>Most entries one folder listing returns; the rest is left out and the listing says so.</summary>
+    public int MaximumListingEntries { get; init; } = 10000;
+
     /// <summary>Longest name of a storage location.</summary>
     public int LocationNameMaximumLength { get; init; } = 64;
 }

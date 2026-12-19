@@ -14,6 +14,7 @@ internal static class FilesRegistration
             .Validate(options => options.MaximumPathLength is >= 1 and <= 32767, $"The setting {section}:MaximumPathLength must be between 1 and 32767.")
             .Validate(options => options.MaximumUploadBytes >= 1, $"The setting {section}:MaximumUploadBytes must be at least 1.")
             .Validate(options => options.TransferBufferBytes is >= 4096 and <= 4194304, $"The setting {section}:TransferBufferBytes must be between 4096 and 4194304.")
+            .Validate(options => options.MaximumListingEntries >= 1, $"The setting {section}:MaximumListingEntries must be at least 1.")
             .Validate(options => options.FreeSpaceCheckBytes >= 1, $"The setting {section}:FreeSpaceCheckBytes must be at least 1.")
             .Validate(options => options.MaximumConcurrentUploadsPerUser >= 1, $"The setting {section}:MaximumConcurrentUploadsPerUser must be at least 1.")
             .Validate(
@@ -64,6 +65,8 @@ internal static class FilesRegistration
         files.MapGet("/list", FileEndpoints.ListAsync);
         files.MapPost("/folders", FileEndpoints.CreateFolderAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider));
         files.MapGet("/content", FileEndpoints.DownloadAsync);
+        files.MapPost("/move", FileOrganizationEndpoints.MoveAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider));
+        files.MapDelete(string.Empty, FileOrganizationEndpoints.DeleteAsync);
         files.MapPut("/content", FileEndpoints.UploadAsync).WithMetadata(new UploadSizeLimit(endpoints.ServiceProvider));
         return endpoints;
     }

@@ -70,6 +70,7 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 | `Tidhold:Files:TransferBufferBytes` | `81920` | Tampon qui fait passer un envoi du réseau au disque, entre 4096 et 4194304 octets. Chaque envoi en cours en occupe un. |
 | `Tidhold:Files:FreeSpaceCheckBytes` | `67108864` | Pendant la réception d'un envoi, l'espace libre de son disque est relu après chaque tranche de ce nombre d'octets (64 Mio). Un envoi qui laisserait moins que `Tidhold:Storage:MinimumFreeSpaceMegabytes` s'arrête avec une erreur 507. |
 | `Tidhold:Files:MaximumConcurrentUploadsPerUser` | `4` | Nombre d'envois qu'un utilisateur peut faire en même temps ; au-delà, la réponse est 429. |
+| `Tidhold:Files:MaximumListingEntries` | `10000` | Nombre maximal d'éléments renvoyés pour un dossier, dossiers d'abord puis par nom ; la liste signale quand il y en a davantage. |
 | `Tidhold:Files:DefaultLocationFolder` | `files` | Dossier du premier emplacement de stockage, créé à la première utilisation. Un chemin relatif part de `Tidhold:Storage:DataDirectory`. Doit désigner un dossier situé dans le dossier de données. Utilisé seulement tant qu'aucun emplacement n'existe. |
 | `Tidhold:Files:DefaultLocationName` | `Default` | Nom affiché du premier emplacement de stockage. |
 | `Tidhold:Files:LocationNameMaximumLength` | `64` | Longueur maximale du nom d'un emplacement de stockage, entre 1 et 64. |

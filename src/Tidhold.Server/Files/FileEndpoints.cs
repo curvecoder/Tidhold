@@ -12,7 +12,7 @@ internal static class FileEndpoints
     private const string UploadsFolder = ".uploads";
     private const string PartialFileExtension = ".part";
 
-    public static async Task<IResult> ListAsync(HttpContext context, string? path, FileRequestResolver resolver, FileNameRules rules)
+    public static async Task<IResult> ListAsync(HttpContext context, string? path, FileRequestResolver resolver, FileNameRules rules, IOptions<FilesOptions> files)
     {
         var (grant, relative, failure) = await resolver.ResolveAsync(context, path).ConfigureAwait(false);
         if (grant is null)
@@ -26,14 +26,18 @@ internal static class FileEndpoints
             return FolderNotFound();
         }
 
-        // Links and names the rules refuse cannot be opened through Tidhold, so they are not shown either.
+        // Links, names the rules refuse and names not in composed form (NFC) cannot be opened through Tidhold: a path is
+        // composed on the way in, so a decomposed name would lead to another entry, or to none. They are not shown either.
+        var maximum = files.Value.MaximumListingEntries;
         var entries = folder.EnumerateFileSystemInfos()
-            .Where(entry => entry.LinkTarget is null && relative.Append(entry.Name, rules).Path is not null)
+            .Where(entry => entry.LinkTarget is null && string.Equals(relative.Append(entry.Name, rules).Path?.Name, entry.Name, StringComparison.Ordinal))
             .Select(FileEntry.Of)
             .OrderByDescending(entry => entry.IsFolder)
             .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(maximum + 1)
             .ToList();
-        return TypedResults.Ok(new FolderListing(relative.Value, entries));
+        var truncated = entries.Count > maximum;
+        return TypedResults.Ok(new FolderListing(relative.Value, truncated ? entries[..maximum] : entries, truncated));
     }
 
     public static async Task<IResult> CreateFolderAsync(HttpContext context, FolderRequest request, FileRequestResolver resolver)
