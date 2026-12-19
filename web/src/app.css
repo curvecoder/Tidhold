@@ -1,18 +1,32 @@
+/*
+ * Tidhold's look (ADR 0015): quiet graphite neutrals, one ink accent, and the content (photo thumbnails, file labels)
+ * carrying what colour there is. Every size sits on a 4px grid; radii nest (controls 8, cards 12).
+ */
 :root {
   color-scheme: light dark;
-  --text: light-dark(#1d2125, #e6e8ea);
-  --muted: light-dark(#5b636b, #9aa3ab);
-  --surface: light-dark(#ffffff, #1b1e21);
-  --background: light-dark(#f4f5f6, #121416);
-  --border: light-dark(#d5d9dd, #33383d);
-  --accent: light-dark(#2f5d8a, #7fb0de);
-  --accent-text: light-dark(#ffffff, #0d1a26);
-  --danger: light-dark(#a3302a, #f08a84);
-  --radius: 6px;
-  font-family: system-ui, sans-serif;
+  --background: light-dark(#f6f6f4, #141516);
+  --surface: light-dark(#ffffff, #1b1c1e);
+  --sunken: light-dark(#efefec, #232427);
+  --text: light-dark(#1c1d1f, #e8e8e6);
+  --secondary: light-dark(#55585c, #b0b2b5);
+  --muted: light-dark(#73777c, #8a8d91);
+  --border: light-dark(rgb(28 29 31 / 10%), rgb(232 232 230 / 10%));
+  --border-strong: light-dark(rgb(28 29 31 / 18%), rgb(232 232 230 / 18%));
+  --accent: light-dark(#1d6175, #86c5d6);
+  --accent-text: light-dark(#ffffff, #0b1d23);
+  --accent-soft: light-dark(rgb(29 97 117 / 9%), rgb(134 197 214 / 12%));
+  --danger: light-dark(#a23a2f, #f0938a);
+  --danger-soft: light-dark(rgb(162 58 47 / 8%), rgb(240 147 138 / 12%));
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
   line-height: 1.5;
   color: var(--text);
   background: var(--background);
+  font-variant-numeric: tabular-nums;
 }
 
 body {
@@ -21,97 +35,194 @@ body {
 
 a {
   color: var(--accent);
+  text-underline-offset: 3px;
 }
 
 h2 {
-  margin-top: 0;
-  font-size: 1.4rem;
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 h3 {
-  font-size: 1.1rem;
-  margin: 0 0 0.75rem;
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+p {
+  margin: 0 0 12px;
 }
 
 section.card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1.25rem;
-  margin-bottom: 1rem;
+  border-radius: var(--radius-card);
+  padding: 20px 24px;
+  margin-bottom: 16px;
 }
 
 form {
   display: grid;
-  gap: 0.75rem;
-  max-width: 26rem;
+  gap: 12px;
+  max-width: 416px;
+}
+
+form > button {
+  justify-self: start;
 }
 
 form.inline {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
+  gap: 8px;
   max-width: none;
 }
 
 label {
   display: grid;
-  gap: 0.25rem;
+  gap: 4px;
+  font-size: 14px;
   font-weight: 500;
+  color: var(--secondary);
 }
 
 label.check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-weight: normal;
+  gap: 8px;
+  font-weight: 400;
+  color: var(--text);
 }
 
 input,
 select {
   font: inherit;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--background);
+  font-size: 15px;
   color: var(--text);
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  transition: border-color 120ms var(--ease);
 }
 
-button {
+input[type='checkbox'] {
+  min-height: 0;
+  accent-color: var(--accent);
+}
+
+input:hover,
+select:hover {
+  border-color: var(--muted);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 6px 14px;
   font: inherit;
-  padding: 0.45rem 0.9rem;
-  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: var(--radius-control);
   border: 1px solid var(--accent);
   background: var(--accent);
   color: var(--accent-text);
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease),
+    color 120ms var(--ease),
+    transform 120ms var(--ease);
 }
 
-button.secondary {
-  background: transparent;
-  color: var(--accent);
+button:active:not(:disabled),
+.button:active {
+  transform: scale(0.98);
+}
+
+button.secondary,
+.button.secondary {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+
+button.secondary:hover:not(:disabled),
+.button.secondary:hover {
+  background: var(--sunken);
 }
 
 button.danger {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--danger);
+}
+
+button.danger:hover:not(:disabled) {
   border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+/* Icon buttons in dense rows: no frame until hovered, the label is the aria-label and the tooltip. */
+button.icon,
+.button.icon {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-color: transparent;
   background: transparent;
+  color: var(--secondary);
+}
+
+button.icon:hover:not(:disabled),
+.button.icon:hover {
+  background: var(--sunken);
+  color: var(--text);
+}
+
+button.icon.danger:hover:not(:disabled) {
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
 button:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: default;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 8px;
 }
 
 .error {
   color: var(--danger);
-  margin: 0;
+  margin: 0 0 12px;
 }
 
 .muted {
@@ -121,73 +232,76 @@ button:disabled {
 table {
   width: 100%;
   border-collapse: collapse;
+  font-size: 14px;
 }
 
-th,
+th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
 td {
   text-align: left;
-  padding: 0.5rem;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border);
-  vertical-align: top;
+  vertical-align: middle;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
 }
 
 code {
-  font-size: 0.95em;
+  font-family: var(--mono);
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 
-a.button {
+.figure {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+
+/* The signature detail: a file's extension as a small label, like the tag on a box in a storeroom. */
+.label-tag {
   display: inline-block;
-  font: inherit;
-  padding: 0.45rem 0.9rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--accent);
-  text-decoration: none;
+  padding: 0 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--secondary);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  white-space: nowrap;
 }
 
-a.button.secondary {
-  color: var(--accent);
+/* Hidden from sight, kept for screen readers and for the file picker its label opens. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-a.file {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  overflow-wrap: anywhere;
-}
-
-img.thumbnail {
-  width: 3rem;
-  height: 3rem;
-  object-fit: cover;
-  border-radius: var(--radius);
-  background: var(--border);
-  flex: none;
-}
-
-td.name .details {
-  display: none;
-  font-size: 0.85rem;
-}
-
-/* Phones: size and date move under the name, and controls get room for a finger. */
+/* Phones: controls get room for a finger. */
 @media (max-width: 40rem) {
-  table.files .detail {
-    display: none;
-  }
-
-  td.name .details {
-    display: block;
-  }
-
-  th,
-  td {
-    padding: 0.5rem 0.25rem;
-  }
-
   button,
-  a.button {
-    min-height: 2.75rem;
+  .button {
+    min-height: 44px;
+  }
+
+  button.icon,
+  .button.icon {
+    min-width: 40px;
+    min-height: 40px;
   }
 
   /* Below 16px, iOS zooms into a field when it gets the focus. */
@@ -197,6 +311,11 @@ td.name .details {
   }
 
   section.card {
-    padding: 0.9rem;
+    padding: 16px;
+  }
+
+  th,
+  td {
+    padding: 8px 4px;
   }
 }

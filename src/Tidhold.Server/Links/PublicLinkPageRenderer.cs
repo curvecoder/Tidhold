@@ -65,7 +65,8 @@ internal static class PublicLinkPageRenderer
         + "<meta name=\"referrer\" content=\"no-referrer\">"
         + $"<title>{Html(title)} · Tidhold</title>"
         + "<link rel=\"stylesheet\" href=\"/public-link.css\"></head>"
-        + $"<body><main><h1>{Html(title)}</h1>{body}</main></body></html>";
+        + "<body><p class=\"brand\"><span class=\"mark\" aria-hidden=\"true\"></span>Tidhold</p>"
+        + $"<main><h1>{Html(title)}</h1>{body}</main></body></html>";
 
     private static string LinkUrl(string token, string suffix, string? path) =>
         $"/s/{UrlEncoder.Default.Encode(token)}{suffix}{(path is null ? string.Empty : $"?path={UrlEncoder.Default.Encode(path)}")}";

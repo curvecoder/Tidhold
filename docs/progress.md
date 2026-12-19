@@ -45,9 +45,11 @@
 - Each lot went through an independent security review; every HIGH and MEDIUM finding was fixed with a test, the rest is recorded in ADR 0006.
 - Last `verify.ps1`: Quality Gate PASSED.
 
+- T11: design pass (ADR 0015): graphite neutrals and one ink accent in `web/src/app.css` (light and dark), Lucide icons (`@lucide/svelte`) compiled in, a header with the current section marked, the file list in one card with tiles, photo thumbnails, the extension as a small label and icon actions (names kept in `aria-label`), an empty state, centred cards before sign-in, a quiet tab bar in the administration, and the public link page restyled to match. The greeting heading is gone: the E2E tests now check the account link in the banner, and the phone test names the elements that stick out (it caught a folder field pushing its button past a 375 px screen).
+
 ## Next
 
-- Lot T11: design pass on every screen.
+- The roadmap T0 to T11 is done; next lots to be decided (chat module, account deletion, WebDAV, online editing).
 - Run `scripts/Test-Security.ps1 -TlsHost <domain>` against the deployed front once Tidhold is behind Nginx Proxy Manager.
 - Try `deploy/install.sh`, an update and a rollback on a Debian LXC (or WSL with systemd) before the first real deployment.
 - Deleting an account is not built yet: the home moves to the `deleted` folder of its location (ADR 0008) until an administrator removes it.

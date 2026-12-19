@@ -70,13 +70,13 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         await page.GotoAsync(BaseAddress.ToString());
         var setupCode = await File.ReadAllTextAsync(Path.Combine(_factory.DataDirectory, "setup-code"));
         await new SetupPage(page).CreateAdministratorAsync(setupCode.Trim(), AdministratorUserName, AdministratorDisplayName, AdministratorPassword);
-        await Assertions.Expect(Welcome(page)).ToBeVisibleAsync();
+        await Assertions.Expect(SignedInAs(page, AdministratorDisplayName)).ToBeVisibleAsync();
 
         var account = await AccountPage.OpenAsync(page, BaseAddress);
         await account.AddPasskeyAsync("E2E authenticator", AdministratorPassword);
         await new HeaderBar(page).SignOutAsync();
         await new SignInPage(page).SignInWithPasskeyAsync();
-        await Assertions.Expect(Welcome(page)).ToBeVisibleAsync();
+        await Assertions.Expect(SignedInAs(page, AdministratorDisplayName)).ToBeVisibleAsync();
         return page;
     }
 
@@ -105,12 +105,13 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
         await InviteAndChoosePasswordAsync(page, userName, userName, password);
         await (await SignInPage.OpenAsync(page, BaseAddress)).SignInWithPasswordAsync(userName, password);
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = $"Welcome, {userName}" })).ToBeVisibleAsync();
+        await Assertions.Expect(SignedInAs(page, userName)).ToBeVisibleAsync();
         return (context, page);
     }
 
-    private static ILocator Welcome(IPage page) =>
-        page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = $"Welcome, {AdministratorDisplayName}" });
+    /// <summary>The link to the account page in the banner, named after the person signed in.</summary>
+    public static ILocator SignedInAs(IPage page, string displayName) =>
+        page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = displayName, Exact = true });
 
     private sealed class KestrelServerFactory : WebApplicationFactory<Program>
     {

@@ -18,9 +18,9 @@
 </script>
 
 <h2>Administration</h2>
-<div class="actions tabs" role="tablist">
+<div class="tabs" role="tablist">
   {#each tabs as entry (entry.id)}
-    <button type="button" role="tab" aria-selected={tab === entry.id} class={tab === entry.id ? '' : 'secondary'} onclick={() => (tab = entry.id)}>
+    <button type="button" role="tab" aria-selected={tab === entry.id} onclick={() => (tab = entry.id)}>
       {entry.label}
     </button>
   {/each}
@@ -40,6 +40,27 @@
 
 <style>
   .tabs {
-    margin-bottom: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tabs button {
+    border-color: transparent;
+    background: transparent;
+    color: var(--secondary);
+  }
+
+  .tabs button:hover {
+    background: var(--sunken);
+    color: var(--text);
+  }
+
+  .tabs button[aria-selected='true'] {
+    background: var(--accent-soft);
+    color: var(--accent);
   }
 </style>

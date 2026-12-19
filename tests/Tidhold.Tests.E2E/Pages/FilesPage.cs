@@ -19,7 +19,7 @@ public sealed class FilesPage(IPage page) : BasePage(page)
         return new FilesPage(page);
     }
 
-    public ILocator FolderLink(string name) => Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = $"{name}/", Exact = true });
+    public ILocator FolderLink(string name) => Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = name, Exact = true });
 
     public ILocator Thumbnail(string name) => FileLink(name).Locator("img.thumbnail");
 

@@ -81,7 +81,7 @@
 <section class="card">
   <h3>Shared by you</h3>
   {#if owned.length === 0}
-    <p class="muted">You have not shared any folder. Use Share on a folder of your files.</p>
+    <p class="muted">You have not shared any folder yet. In your files, the Share with people button of a folder gives other accounts access to it.</p>
   {:else}
     <table aria-label="Shared by you">
       <thead><tr><th scope="col">Folder</th><th scope="col">With</th><th scope="col"></th></tr></thead>
@@ -101,7 +101,7 @@
 <section class="card">
   <h3>Public links</h3>
   {#if links.length === 0}
-    <p class="muted">You have no public link. Use Link on a file or a folder of your files.</p>
+    <p class="muted">You have no public link yet. In your files, the Public link button of a file or folder makes one.</p>
   {:else}
     <table aria-label="Public links">
       <thead>

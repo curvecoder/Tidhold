@@ -11,6 +11,12 @@
   import LinkScreen from './screens/LinkScreen.svelte'
   import SetupScreen from './screens/SetupScreen.svelte'
   import SignInScreen from './screens/SignInScreen.svelte'
+  import Archive from '@lucide/svelte/icons/archive'
+  import Folder from '@lucide/svelte/icons/folder'
+  import LogOut from '@lucide/svelte/icons/log-out'
+  import Shield from '@lucide/svelte/icons/shield'
+  import User from '@lucide/svelte/icons/user'
+  import Users from '@lucide/svelte/icons/users'
 
   const labels: Record<Readiness | 'checking', string> = {
     checking: 'Checking the server…',
@@ -24,6 +30,9 @@
   let route = $state<Route>(parseRoute(location.hash))
   let session = $state<SignInState | null>(null)
   let loadError = $state('')
+  const section = $derived(
+    route.name === 'account' ? 'account' : route.name === 'admin' ? 'admin' : route.name === 'shared' || (route.name === 'files' && route.share !== undefined) ? 'shared' : 'files',
+  )
 
   async function refresh() {
     try {
@@ -74,17 +83,21 @@
 </script>
 
 <header>
-  <h1><a href="#/">Tidhold</a></h1>
+  <h1>
+    <a href="#/"><span class="mark" aria-hidden="true"><Archive size={18} strokeWidth={1.75} /></span>Tidhold</a>
+  </h1>
   {#if session?.user}
     <nav aria-label="Main">
-      <a href="#/">Files</a>
-      <a href="#/shared">Shared</a>
-      <a href="#/account">{session.user.displayName}</a>
+      <a href="#/" aria-current={section === 'files' ? 'page' : undefined}><Folder size={16} strokeWidth={1.75} aria-hidden="true" />Files</a>
+      <a href="#/shared" aria-current={section === 'shared' ? 'page' : undefined}><Users size={16} strokeWidth={1.75} aria-hidden="true" />Shared</a>
       {#if session.user.isAdministrator}
-        <a href="#/admin">Administration</a>
+        <a href="#/admin" aria-current={section === 'admin' ? 'page' : undefined}><Shield size={16} strokeWidth={1.75} aria-hidden="true" />Administration</a>
       {/if}
-      <button type="button" class="secondary" onclick={signOut}>Sign out</button>
     </nav>
+    <div class="who">
+      <a href="#/account" aria-current={section === 'account' ? 'page' : undefined}><User size={16} strokeWidth={1.75} aria-hidden="true" />{session.user.displayName}</a>
+      <button type="button" class="icon" onclick={signOut} aria-label="Sign out" title="Sign out"><LogOut size={16} strokeWidth={1.75} aria-hidden="true" /></button>
+    </div>
   {/if}
 </header>
 
@@ -95,11 +108,11 @@
   {:else if session === null}
     <p class="muted">Loading…</p>
   {:else if route.name === 'link'}
-    <LinkScreen {api} token={route.token} />
+    <div class="narrow"><LinkScreen {api} token={route.token} /></div>
   {:else if session.setupRequired}
-    <SetupScreen {api} onDone={signedIn} />
+    <div class="narrow"><SetupScreen {api} onDone={signedIn} /></div>
   {:else if session.user === null}
-    <SignInScreen {api} onSignedIn={signedIn} />
+    <div class="narrow"><SignInScreen {api} onSignedIn={signedIn} /></div>
   {:else if route.name === 'account'}
     <AccountScreen {api} user={session.user} onSessionChanged={refresh} />
   {:else if route.name === 'admin' && !session.user.isAdministrator}
@@ -115,17 +128,14 @@
   {:else if route.name === 'shared'}
     <SharedScreen {api} />
   {:else if route.name === 'not-found'}
-    <p>This page does not exist. <a href="#/">Back to the start</a></p>
+    <p>This page does not exist. <a href="#/">Back to your files</a></p>
   {:else}
-    {#if route.name === 'home'}
-      <h2>Welcome, {session.user.displayName}</h2>
-    {/if}
     <FilesScreen {api} path={route.name === 'files' ? route.path : ''} share={route.name === 'files' ? route.share : undefined} />
   {/if}
 </main>
 
 <footer>
-  <p role="status" data-testid="server-readiness" data-state={readiness} class="muted">{labels[readiness]}</p>
+  <p role="status" data-testid="server-readiness" data-state={readiness} class="readiness"><span class="dot" aria-hidden="true"></span>{labels[readiness]}</p>
 </footer>
 
 <style>
@@ -133,45 +143,147 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
+    gap: 8px 24px;
+    min-height: 56px;
+    box-sizing: border-box;
+    padding: 8px 24px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
 
   h1 {
     margin: 0;
-    font-size: 1.3rem;
+    font-size: 17px;
+    font-weight: 600;
   }
 
   h1 a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     color: inherit;
     text-decoration: none;
   }
 
-  nav {
+  .mark {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  nav,
+  .who {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 1rem;
+    gap: 4px;
   }
 
-  @media (max-width: 40rem) {
-    main,
-    footer {
-      padding: 1rem 0.75rem 0;
-    }
+  .who {
+    margin-left: auto;
+  }
+
+  nav a,
+  .who a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: var(--radius-control);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--secondary);
+    text-decoration: none;
+    transition:
+      background-color 120ms var(--ease),
+      color 120ms var(--ease);
+  }
+
+  nav a:hover,
+  .who a:hover {
+    background: var(--sunken);
+    color: var(--text);
+  }
+
+  nav a[aria-current='page'],
+  .who a[aria-current='page'] {
+    background: var(--accent-soft);
+    color: var(--accent);
   }
 
   main,
   footer {
-    max-width: 60rem;
+    max-width: 1120px;
     margin: 0 auto;
-    padding: 1.5rem 1rem 0;
+    padding: 32px 24px 0;
   }
 
-  footer p {
-    font-size: 0.85rem;
+  footer {
+    padding-bottom: 24px;
+  }
+
+  /* Screens before an account is open: one card, centred, like the page a public link opens. */
+  .narrow {
+    max-width: 440px;
+    margin: 24px auto 0;
+  }
+
+  .narrow :global(section.card) {
+    padding: 28px 32px;
+  }
+
+  .readiness {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--muted);
+  }
+
+  .readiness[data-state='ready'] .dot {
+    background: light-dark(#3d7a4f, #7cc48f);
+  }
+
+  .readiness[data-state='not-ready'] .dot,
+  .readiness[data-state='unreachable'] .dot {
+    background: var(--danger);
+  }
+
+  @media (max-width: 40rem) {
+    header {
+      padding: 8px 12px;
+      gap: 4px 8px;
+    }
+
+    nav {
+      order: 3;
+      width: 100%;
+    }
+
+    nav a,
+    .who a {
+      min-height: 40px;
+    }
+
+    main,
+    footer {
+      padding: 20px 12px 0;
+    }
+
+    footer {
+      padding-bottom: 16px;
+    }
   }
 </style>

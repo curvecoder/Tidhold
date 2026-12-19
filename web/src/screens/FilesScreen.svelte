@@ -6,6 +6,10 @@
   import { hasExtension } from '../lib/previews'
   import { hrefOf } from '../lib/router'
   import { Task } from '../lib/task.svelte'
+  import ChevronRight from '@lucide/svelte/icons/chevron-right'
+  import FolderOpen from '@lucide/svelte/icons/folder-open'
+  import FolderPlus from '@lucide/svelte/icons/folder-plus'
+  import Upload from '@lucide/svelte/icons/upload'
   import EntryRow from '../components/EntryRow.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import LinkPanel from '../components/LinkPanel.svelte'
@@ -78,18 +82,38 @@
   }
 </script>
 
-<h3>{share === undefined ? 'Your files' : 'Shared folder'}</h3>
-<nav aria-label="Folder path" class="crumbs">
-  {#if share !== undefined}
-    <a href={hrefOf({ name: 'shared' })}>Shared</a>
-    <span aria-hidden="true">/</span>
+<div class="heading">
+  <div>
+    <h2>{share === undefined ? 'Your files' : 'Shared folder'}</h2>
+    <nav aria-label="Folder path" class="crumbs">
+      {#if share !== undefined}
+        <a href={hrefOf({ name: 'shared' })}>Shared</a>
+        <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+      {/if}
+      <a href={hrefOf({ name: 'files', path: '', share })} aria-current={path === '' ? 'page' : undefined}>{share === undefined ? 'Home' : 'Top'}</a>
+      {#each breadcrumbs(path) as crumb (crumb.path)}
+        <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+        <a href={hrefOf({ name: 'files', path: crumb.path, share })} aria-current={crumb.path === path ? 'page' : undefined}>{crumb.name}</a>
+      {/each}
+    </nav>
+  </div>
+
+  {#if writable}
+    <div class="toolbar">
+      <form class="inline" onsubmit={onSubmit(createFolder)}>
+        <label>
+          <span class="visually-hidden">Folder name</span>
+          <input bind:value={folderName} required placeholder="Folder name" />
+        </label>
+        <button type="submit" class="secondary" disabled={acting.busy}><FolderPlus size={16} strokeWidth={1.75} aria-hidden="true" />Create folder</button>
+      </form>
+      <label class="button upload">
+        <Upload size={16} strokeWidth={1.75} aria-hidden="true" />Upload files
+        <input class="visually-hidden" type="file" multiple onchange={chooseFiles} />
+      </label>
+    </div>
   {/if}
-  <a href={hrefOf({ name: 'files', path: '', share })} aria-current={path === '' ? 'page' : undefined}>{share === undefined ? 'Home' : 'Top'}</a>
-  {#each breadcrumbs(path) as crumb (crumb.path)}
-    <span aria-hidden="true">/</span>
-    <a href={hrefOf({ name: 'files', path: crumb.path, share })} aria-current={crumb.path === path ? 'page' : undefined}>{crumb.name}</a>
-  {/each}
-</nav>
+</div>
 
 {#if listing !== null && !writable}
   <p class="muted">You can view and download in this folder; changes are not allowed.</p>
@@ -103,23 +127,6 @@
   <LinkPanel {api} path={linking.path} name={linking.name} isFolder={linking.isFolder} onClose={() => (linking = null)} />
 {/if}
 
-{#if writable}
-<section class="card toolbar">
-  <form class="inline" onsubmit={onSubmit(createFolder)}>
-    <label>
-      Folder name
-      <input bind:value={folderName} required />
-    </label>
-    <button type="submit" disabled={acting.busy}>Create folder</button>
-  </form>
-  <label class="upload">
-    Upload files
-    <input type="file" multiple onchange={chooseFiles} />
-  </label>
-</section>
-
-{/if}
-
 <UploadQueue bind:this={queue} {api} folder={path} {share} onUploaded={load} />
 
 <ErrorText message={acting.error} />
@@ -127,11 +134,18 @@
 
 {#if listing !== null}
   {#if listing.entries.length === 0}
-    <p class="muted">This folder is empty.</p>
+    <div class="empty">
+      <FolderOpen size={28} strokeWidth={1.5} aria-hidden="true" />
+      <p>This folder is empty.</p>
+      {#if writable}
+        <p class="muted">Upload files or create a folder to fill it.</p>
+      {/if}
+    </div>
   {:else}
+    <div class="listing">
     <table aria-label="Files" class="files">
       <thead>
-        <tr><th scope="col">Name</th><th scope="col" class="detail">Size</th><th scope="col" class="detail">Modified</th><th scope="col">Actions</th></tr>
+        <tr><th scope="col">Name</th><th scope="col" class="detail size">Size</th><th scope="col" class="detail">Modified</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
       </thead>
       <tbody>
         {#each listing.entries as entry (entry.name)}
@@ -151,6 +165,7 @@
         {/each}
       </tbody>
     </table>
+    </div>
     {#if listing.truncated}
       <p class="muted">This folder holds more items than one page shows; only the first {listing.entries.length} are listed.</p>
     {/if}
@@ -160,24 +175,141 @@
 {/if}
 
 <style>
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin-bottom: 20px;
+  }
+
+  .heading h2 {
+    margin-bottom: 4px;
+  }
+
   .crumbs {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-bottom: 1rem;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .crumbs a {
+    color: var(--secondary);
+    text-decoration: none;
+  }
+
+  .crumbs a:hover {
+    color: var(--accent);
+    text-decoration: underline;
   }
 
   .crumbs a[aria-current='page'] {
-    font-weight: 600;
-    color: inherit;
-    text-decoration: none;
+    color: var(--text);
+    font-weight: 500;
   }
 
   .toolbar {
     display: flex;
     flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: 1rem;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .toolbar input {
+    width: 192px;
+  }
+
+  /* The label is the visible button; the file input inside it stays reachable for keyboards and the file picker. */
+  label.upload {
+    display: inline-flex;
+    flex-direction: row;
+    gap: 8px;
+    color: var(--accent-text);
+  }
+
+  label.upload:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .listing {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+
+  .listing :global(th:first-child),
+  .listing :global(td:first-child) {
+    padding-left: 16px;
+  }
+
+  .listing :global(th:last-child),
+  .listing :global(td:last-child) {
+    padding-right: 12px;
+  }
+
+  .listing :global(th.size) {
+    text-align: right;
+  }
+
+  .empty {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-card);
+  }
+
+  .empty p {
+    margin: 0;
+    color: var(--text);
+  }
+
+  .empty p.muted {
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  @media (max-width: 40rem) {
+    .toolbar,
+    .toolbar form {
+      width: 100%;
+    }
+
+    .toolbar input {
+      width: 100%;
+    }
+
+    .toolbar form {
+      flex-wrap: nowrap;
+    }
+
+    /* A field's own minimum width would otherwise push the button past the edge of a phone. */
+    .toolbar form label {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .listing :global(tbody tr:last-child) {
+      border-bottom: none;
+    }
+
+    .listing :global(th:first-child),
+    .listing :global(td:first-child) {
+      padding-left: 8px;
+    }
+
+    .listing :global(.detail) {
+      display: none;
+    }
   }
 </style>

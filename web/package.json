@@ -11,6 +11,7 @@
     "test": "vitest run --coverage"
   },
   "devDependencies": {
+    "@lucide/svelte": "^1.94.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
     "@types/node": "^26.6.12",

@@ -52,6 +52,11 @@ public sealed class PreviewFlowTests(TidholdE2EFixture fixture) : IClassFixture<
 
         await files.UploadAsync(name, [1, 2, 3]);
 
+        // Naming the elements that stick out tells which part of the screen to fix when this fails.
+        (await phone.EvaluateAsync<string[]>(
+            "() => [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5)"
+            + ".map(e => e.tagName + '.' + (e.className.baseVal ?? e.className) + ' ' + Math.round(e.getBoundingClientRect().right))"))
+            .Should().BeEmpty();
         (await phone.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= window.innerWidth")).Should().BeTrue();
         await Expect(files.Table.GetByRole(Microsoft.Playwright.AriaRole.Columnheader, new() { Name = "Size" })).ToBeHiddenAsync();
         await phone.CloseAsync();

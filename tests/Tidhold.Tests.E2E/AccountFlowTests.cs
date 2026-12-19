@@ -29,7 +29,7 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         var signIn = await SignInPage.OpenAsync(page, fixture.BaseAddress);
         await signIn.SignInWithPasswordAsync("ana", password);
 
-        await Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Welcome, Ana" })).ToBeVisibleAsync();
+        await Expect(TidholdE2EFixture.SignedInAs(page, "Ana")).ToBeVisibleAsync();
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         var page = await context.NewPageAsync();
         await fixture.InviteAndChoosePasswordAsync(page, "ben", "Ben", password);
         await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("ben", password);
-        await Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Welcome, Ben" })).ToBeVisibleAsync();
+        await Expect(TidholdE2EFixture.SignedInAs(page, "Ben")).ToBeVisibleAsync();
 
         var account = await AccountPage.OpenAsync(page, fixture.BaseAddress);
         var key = await account.StartAuthenticatorSetupAsync();
@@ -52,7 +52,7 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         await signIn.SignInWithPasswordAsync("ben", password);
         await signIn.EnterAuthenticatorCodeAsync(TotpCalculator.CodeFor(key, DateTimeOffset.UtcNow));
 
-        await Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Welcome, Ben" })).ToBeVisibleAsync();
+        await Expect(TidholdE2EFixture.SignedInAs(page, "Ben")).ToBeVisibleAsync();
     }
 
     [Fact]

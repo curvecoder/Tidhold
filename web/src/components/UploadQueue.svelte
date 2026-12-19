@@ -100,15 +100,15 @@
         <li data-state={upload.state}>
           <span class="name">{upload.path}</span>
           <progress max={Math.max(upload.file.size, 1)} value={upload.loaded} aria-label={`Progress of ${upload.file.name}`}></progress>
-          <span class="muted">{formatSize(upload.loaded)} / {formatSize(upload.file.size)} · {labels[upload.state]}</span>
+          <span class="figure">{formatSize(upload.loaded)} / {formatSize(upload.file.size)} · {labels[upload.state]}</span>
           {#if upload.message}
             <span class="error">{upload.message}</span>
           {/if}
           {#if upload.state === 'taken'}
-            <button type="button" class="secondary" onclick={() => replace(upload)}>Replace {upload.file.name}</button>
+            <button type="button" class="secondary" onclick={() => replace(upload)} aria-label={`Replace ${upload.file.name}`}>Replace</button>
           {/if}
           {#if upload.state === 'waiting' || upload.state === 'sending'}
-            <button type="button" class="secondary" onclick={() => cancel(upload)}>Cancel {upload.file.name}</button>
+            <button type="button" class="secondary" onclick={() => cancel(upload)} aria-label={`Cancel ${upload.file.name}`}>Cancel</button>
           {/if}
         </li>
       {/each}
@@ -120,24 +120,36 @@
 <style>
   .uploads {
     list-style: none;
+    margin: 0 0 16px;
     padding: 0;
     display: grid;
-    gap: 0.5rem;
+    gap: 12px;
   }
 
   .uploads li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 4px 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
   }
 
   .name {
-    font-weight: 600;
+    flex: 1 1 100%;
+    min-width: 0;
+    font-weight: 500;
     overflow-wrap: anywhere;
   }
 
   progress {
-    flex: 1 1 8rem;
+    flex: 1 1 128px;
+    height: 6px;
+    accent-color: var(--accent);
+  }
+
+  li[data-state='failed'] .figure,
+  li[data-state='taken'] .figure {
+    color: var(--danger);
   }
 </style>
