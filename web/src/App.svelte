@@ -6,6 +6,7 @@
   import { hrefOf, parseRoute, type Route } from './lib/router'
   import AccountScreen from './screens/AccountScreen.svelte'
   import AdminScreen from './screens/AdminScreen.svelte'
+  import FilesScreen from './screens/FilesScreen.svelte'
   import LinkScreen from './screens/LinkScreen.svelte'
   import SetupScreen from './screens/SetupScreen.svelte'
   import SignInScreen from './screens/SignInScreen.svelte'
@@ -75,6 +76,7 @@
   <h1><a href="#/">Tidhold</a></h1>
   {#if session?.user}
     <nav aria-label="Main">
+      <a href="#/">Files</a>
       <a href="#/account">{session.user.displayName}</a>
       {#if session.user.isAdministrator}
         <a href="#/admin">Administration</a>
@@ -111,10 +113,10 @@
   {:else if route.name === 'not-found'}
     <p>This page does not exist. <a href="#/">Back to the start</a></p>
   {:else}
-    <section class="card">
+    {#if route.name === 'home'}
       <h2>Welcome, {session.user.displayName}</h2>
-      <p>Your files will appear here. Manage your password and sign-in methods on <a href="#/account">your account page</a>.</p>
-    </section>
+    {/if}
+    <FilesScreen {api} path={route.name === 'files' ? route.path : ''} />
   {/if}
 </main>
 

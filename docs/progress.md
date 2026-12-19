@@ -35,11 +35,12 @@
 - T2e: groups (case-insensitive unique names in Unicode composed form, membership, administration routes, `/api/account/groups`); block list of networks managed by the administrators, kept in memory, checked right after the forwarded headers, with optional duration; the administrator's own address, the loopback and declared proxies cannot be blocked; `address-blocked` event for fail2ban. A malformed request body now answers 400 instead of 500.
 - T2f: Svelte screens for setup, sign-in (password, authenticator code, recovery code, passkey), invitation and reset links, account (password, sessions, authenticator app, recovery codes, passkeys, groups) and administration (users, groups, block list); routes in the URL fragment so link tokens never reach a log, and the link screen removes the token from the history (ADR 0007). Playwright tests run the server in HTTPS with the trusted .NET development certificate and a virtual authenticator.
 - T3: storage locations managed by administrators, user homes created on first use, `RelativePath` and `FileAccessPolicy` as the only way to a path on disk, folder listing and creation, streamed upload through a staging folder and an atomic rename, download as an attachment with ranges (ADR 0008). Guide for Nginx Proxy Manager in `docs/operations/nginx-proxy-manager.md`.
+- T4: move, rename and delete routes, listing bound; Svelte explorer with breadcrumbs, folder creation, uploads queued one after another with progress, cancel and replace, download links, rename, move and delete; Playwright tests of the explorer.
 - Each lot went through an independent security review; every HIGH and MEDIUM finding was fixed with a test, the rest is recorded in ADR 0006.
 - Last `verify.ps1`: Quality Gate PASSED.
 
 ## Next
 
-- Lot T4: file explorer in Svelte, with the rename, move and delete routes.
-- Deleting an account comes with lot T4: the home moves to the `deleted` folder of its location (ADR 0008) until an administrator removes it.
+- Lot T5: shares between users and groups (read, write, manage) and "shared with me"; paths compare case-sensitively (ADR 0008 notes).
+- Deleting an account is not built yet: the home moves to the `deleted` folder of its location (ADR 0008) until an administrator removes it.
 - Not yet tested against a real fail2ban: run `fail2ban-regex` on the proxy machine at the first deployment.

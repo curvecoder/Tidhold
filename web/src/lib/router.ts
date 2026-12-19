@@ -2,6 +2,7 @@
 export type Route =
   | { name: 'home' | 'sign-in' | 'setup' | 'account' | 'admin' | 'not-found' }
   | { name: 'link'; token: string }
+  | { name: 'files'; path: string }
 
 const simpleRoutes = new Map<string, Route>([
   ['', { name: 'home' }],
@@ -14,6 +15,8 @@ const simpleRoutes = new Map<string, Route>([
 // Same alphabet and length bound as the server's link tokens (base64url, at most 64 characters).
 const linkToken = /^link\/([A-Za-z0-9_-]{1,64})$/
 
+const folder = /^files(?:\/(.*))?$/
+
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '')
   const token = linkToken.exec(path)?.[1]
@@ -21,12 +24,34 @@ export function parseRoute(hash: string): Route {
     return { name: 'link', token }
   }
 
+  const folderPath = folder.exec(path)
+  if (folderPath !== null) {
+    return parseFolder(folderPath[1] ?? '')
+  }
+
   return simpleRoutes.get(path) ?? { name: 'not-found' }
+}
+
+function parseFolder(encoded: string): Route {
+  try {
+    return { name: 'files', path: encoded.split('/').map(decodeURIComponent).join('/') }
+  } catch (error) {
+    // decodeURIComponent throws URIError on a malformed escape: such an address names no folder.
+    if (error instanceof URIError) {
+      return { name: 'not-found' }
+    }
+
+    throw error
+  }
 }
 
 export function hrefOf(route: Route): string {
   if (route.name === 'link') {
     return `#/link/${route.token}`
+  }
+
+  if (route.name === 'files') {
+    return route.path === '' ? '#/' : `#/files/${route.path.split('/').map(encodeURIComponent).join('/')}`
   }
 
   return route.name === 'home' ? '#/' : `#/${route.name}`

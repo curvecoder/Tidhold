@@ -43,3 +43,25 @@ describe('hrefOf', () => {
     expect(parseRoute(hrefOf({ name })).name).toBe(name)
   })
 })
+
+describe('files routes', () => {
+  it('parseRoute_WhenTheHashNamesAFolder_DecodesEachSegment', () => {
+    expect(parseRoute('#/files/Photos/Summer%202026')).toEqual({ name: 'files', path: 'Photos/Summer 2026' })
+  })
+
+  it('parseRoute_WhenTheHashNamesNoFolder_ReturnsTheHome', () => {
+    expect(parseRoute('#/files')).toEqual({ name: 'files', path: '' })
+  })
+
+  it('parseRoute_WhenASegmentIsBadlyEncoded_ReturnsNotFound', () => {
+    expect(parseRoute('#/files/%E0%A4%A').name).toBe('not-found')
+  })
+
+  it('hrefOf_WhenTheRouteIsAFolder_EncodesEachSegment', () => {
+    expect(hrefOf({ name: 'files', path: 'Photos/Summer 2026/a#b' })).toBe('#/files/Photos/Summer%202026/a%23b')
+  })
+
+  it('hrefOf_WhenTheFolderIsTheHome_ReturnsTheRootHash', () => {
+    expect(hrefOf({ name: 'files', path: '' })).toBe('#/')
+  })
+})

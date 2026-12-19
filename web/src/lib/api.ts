@@ -1,3 +1,6 @@
+import type { FileEntry } from './contracts'
+import { contentUrl } from './files'
+import { browserUploader, type Uploader } from './upload'
 /** Header that carries the anti-forgery token on every request that changes something (ADR 0006). */
 export const antiforgeryHeader = 'X-XSRF-TOKEN'
 
@@ -20,11 +23,21 @@ export class ApiError extends Error {
   }
 }
 
+/** How an upload runs: replace an existing file, follow the bytes sent, cancel. */
+export interface UploadOptions {
+  overwrite?: boolean
+  onProgress?: (loaded: number, total: number) => void
+  signal?: AbortSignal
+}
+
 /** Calls the Tidhold API with the session cookie and the anti-forgery token. */
 export class ApiClient {
   #antiforgeryToken = ''
 
-  constructor(private readonly fetcher: typeof fetch = (input, init) => fetch(input, init)) {}
+  constructor(
+    private readonly fetcher: typeof fetch = (input, init) => fetch(input, init),
+    private readonly uploader: Uploader = browserUploader(),
+  ) {}
 
   /**
    * Reads the sign-in state and keeps its anti-forgery token. The token belongs to the signed-in user, so the state is read
@@ -46,6 +59,24 @@ export class ApiClient {
 
   put(path: string): Promise<void> {
     return this.#send<void>('PUT', path)
+  }
+
+  /** Sends a file to a path of the home, replacing an existing file only when asked. */
+  async upload(path: string, body: Blob, options: UploadOptions = {}): Promise<FileEntry> {
+    const overwrite = options.overwrite === true ? '&overwrite=true' : ''
+    const response = await this.uploader({
+      url: `${contentUrl(path)}${overwrite}`,
+      headers: { Accept: 'application/json', [antiforgeryHeader]: this.#antiforgeryToken },
+      body,
+      onProgress: options.onProgress ?? (() => undefined),
+      signal: options.signal,
+    })
+    if (response.status < 200 || response.status > 299) {
+      const answer = new Response(response.body, { status: response.status, headers: { 'Content-Type': 'application/problem+json' } })
+      throw new ApiError(response.status, await readProblem(answer))
+    }
+
+    return JSON.parse(response.body) as FileEntry
   }
 
   delete(path: string): Promise<void> {
@@ -87,6 +118,7 @@ export function apiPath(...segments: string[]): string {
 const browserErrors = new Map<string, string>([
   ['NotAllowedError', 'The passkey request was cancelled or timed out.'],
   ['InvalidStateError', 'This authenticator already holds a passkey for this account.'],
+  ['AbortError', 'The upload was cancelled.'],
 ])
 
 /** The sentence the interface shows for a failed call. */

@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import { breadcrumbs, contentUrl, formatSize, joinPath, listUrl, parentOf } from './files'
+
+describe('paths', () => {
+  it('joinPath_WhenTheFolderIsTheHome_ReturnsTheName', () => {
+    expect(joinPath('', 'a.txt')).toBe('a.txt')
+  })
+
+  it('joinPath_WhenTheFolderHasAPath_SeparatesWithASlash', () => {
+    expect(joinPath('Photos/2026', 'a.jpg')).toBe('Photos/2026/a.jpg')
+  })
+
+  it.each([
+    ['Photos/2026/a.jpg', 'Photos/2026'],
+    ['a.jpg', ''],
+    ['', ''],
+  ])('parentOf_WhenThePathIs%s_Returns%s', (path, parent) => {
+    expect(parentOf(path)).toBe(parent)
+  })
+
+  it('breadcrumbs_WhenThePathHasFolders_ListsEachWithItsPath', () => {
+    expect(breadcrumbs('Photos/2026')).toEqual([
+      { name: 'Photos', path: 'Photos' },
+      { name: '2026', path: 'Photos/2026' },
+    ])
+  })
+
+  it('breadcrumbs_WhenThePathIsTheHome_ReturnsNothing', () => {
+    expect(breadcrumbs('')).toEqual([])
+  })
+
+  it('contentUrl_WhenThePathHoldsReservedCharacters_EncodesThem', () => {
+    expect(contentUrl('a b/c&d=e#f')).toBe('/api/files/content?path=a%20b%2Fc%26d%3De%23f')
+  })
+
+  it('listUrl_WhenThePathIsTheHome_SendsAnEmptyPath', () => {
+    expect(listUrl('')).toBe('/api/files/list?path=')
+  })
+})
+
+describe('formatSize', () => {
+  it.each([
+    [0, '0 B'],
+    [1023, '1,023 B'],
+    [1536, '1.5 KB'],
+    [5 * 1024 * 1024, '5 MB'],
+    [3.25 * 1024 * 1024 * 1024, '3.3 GB'],
+  ])('formatSize_WhenGiven%s_Returns%s', (bytes, text) => {
+    expect(formatSize(bytes, 'en-US')).toBe(text)
+  })
+})

@@ -91,3 +91,18 @@ export interface BlockedNetworkSummary {
   createdAt: string
   expiresAt: string | null
 }
+
+/** A file or a folder in a listing. */
+export interface FileEntry {
+  name: string
+  isFolder: boolean
+  size: number | null
+  modifiedAt: string
+}
+
+/** The content of a folder, folders first. */
+export interface FolderListing {
+  path: string
+  entries: FileEntry[]
+  truncated: boolean
+}
