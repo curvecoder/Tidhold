@@ -34,3 +34,13 @@ internal sealed record PasskeySignInRequest(string Credential, bool RememberMe);
 internal sealed record PasskeySummary(string Id, string? Name, DateTimeOffset CreatedAt);
 
 internal sealed record AccountSecurity(bool TwoFactorEnabled, int RecoveryCodesLeft, IReadOnlyList<PasskeySummary> Passkeys);
+
+internal sealed record IssuedAccountLink(string Token, DateTimeOffset ExpiresAt);
+
+internal sealed record AccountLinkRequest(string Token);
+
+internal sealed record AccountLinkPasswordRequest(string Token, string NewPassword);
+
+/// <summary>What the page opened from a link shows before the password is chosen.</summary>
+/// <param name="Purpose"><c>invitation</c> or <c>password-reset</c>.</param>
+internal sealed record AccountLinkDetails(string Purpose, string UserName, string DisplayName, DateTimeOffset ExpiresAt);

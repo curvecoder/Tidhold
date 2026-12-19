@@ -33,7 +33,9 @@ internal sealed class PasswordSignInService(
 
         // Read inside the gate, so the failure count Identity updates is the current one.
         var user = await users.FindByNameAsync(userName).ConfigureAwait(false);
-        if (user is null || await users.IsLockedOutAsync(user).ConfigureAwait(false))
+        // A disabled account, or one still waiting for its invitation to be used, answers like a wrong password, with the
+        // same hashing time, so the answer does not tell which accounts exist.
+        if (user is null || user.IsDisabled || user.PasswordHash is null || await users.IsLockedOutAsync(user).ConfigureAwait(false))
         {
             decoy.Verify(password);
             return failures.Fail(context, SecurityEventKind.SignInFailed);

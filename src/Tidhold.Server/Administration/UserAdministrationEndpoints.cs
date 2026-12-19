@@ -1,0 +1,99 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Tidhold.Server.Accounts;
+using Tidhold.Server.Data;
+
+namespace Tidhold.Server.Administration;
+
+/// <summary>Accounts as an administrator manages them: list, invite, reset link, disable, administrator role, second factors.</summary>
+internal static class UserAdministrationEndpoints
+{
+    public static RouteGroupBuilder MapUserAdministrationEndpoints(this RouteGroupBuilder administration)
+    {
+        var users = administration.MapGroup("/users");
+        users.MapGet(string.Empty, ListAsync);
+        users.MapPost(string.Empty, CreateAsync);
+        users.MapPost("/{id:guid}/reset-link", IssueResetLinkAsync);
+        users.MapPost("/{id:guid}/disable", (HttpContext context, Guid id, UserAccountChanges changes) => changes.DisableAsync(context, id));
+        users.MapPost("/{id:guid}/enable", (HttpContext context, Guid id, UserAccountChanges changes) => changes.EnableAsync(context, id));
+        users.MapPost("/{id:guid}/administrator/grant", (HttpContext context, Guid id, UserAccountChanges changes) => changes.GrantAdministratorAsync(context, id));
+        users.MapPost("/{id:guid}/administrator/revoke", (HttpContext context, Guid id, UserAccountChanges changes) => changes.RevokeAdministratorAsync(context, id));
+        users.MapPost("/{id:guid}/second-factors/reset", (HttpContext context, Guid id, UserAccountChanges changes) => changes.ResetSecondFactorsAsync(context, id));
+
+        return administration;
+    }
+
+    private static async Task<IResult> ListAsync(HttpContext context, UserSummaryReader summaries) =>
+        TypedResults.Ok(await summaries.ReadAllAsync(context.RequestAborted).ConfigureAwait(false));
+
+    private static async Task<IResult> CreateAsync(
+        HttpContext context,
+        CreateUserRequest request,
+        AccountInputLimits limits,
+        UserManager<TidholdUser> users,
+        AccountLinkService links,
+        UserSummaryReader summaries,
+        TidholdDbContext database)
+    {
+        if (limits.Check(request.UserName, request.DisplayName) is { } tooLong)
+        {
+            return TypedResults.ValidationProblem(tooLong);
+        }
+
+        var (user, result, link) = await CreateInvitedAccountAsync(users, links, database, request, context.RequestAborted).ConfigureAwait(false);
+        if (link is null)
+        {
+            return TypedResults.ValidationProblem(IdentityErrors.ToDictionary(result));
+        }
+
+        var summary = await summaries.ReadAsync(user, context.RequestAborted).ConfigureAwait(false);
+        return TypedResults.Created($"/api/admin/users/{user.Id}", new CreatedUser(summary, link));
+    }
+
+    // One transaction: an account without its invitation link, or without the role asked for, would be left half made.
+    private static async Task<(TidholdUser User, IdentityResult Result, IssuedAccountLink? Link)> CreateInvitedAccountAsync(
+        UserManager<TidholdUser> users,
+        AccountLinkService links,
+        TidholdDbContext database,
+        CreateUserRequest request,
+        CancellationToken cancellationToken)
+    {
+        var transaction = await database.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (transaction.ConfigureAwait(false))
+        {
+            var user = new TidholdUser { UserName = request.UserName, DisplayName = request.DisplayName };
+            var result = await users.CreateAsync(user).ConfigureAwait(false);
+            if (result.Succeeded && request.IsAdministrator)
+            {
+                result = await users.AddToRoleAsync(user, AccountRoles.Administrator).ConfigureAwait(false);
+            }
+
+            if (!result.Succeeded)
+            {
+                return (user, result, null);
+            }
+
+            var link = await links.IssueAsync(user.Id, AccountLinkPurpose.Invitation, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return (user, result, link);
+        }
+    }
+
+    private static async Task<IResult> IssueResetLinkAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, AccountLinkService links)
+    {
+        if (await users.FindByIdAsync(id.ToString()).ConfigureAwait(false) is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // A stolen administrator session must not turn into the account itself: a link to reset one's own password would
+        // replace the owner's password without the current one, which the account screen requires.
+        if (string.Equals(users.GetUserId(context.User), id.ToString(), StringComparison.OrdinalIgnoreCase))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "Change your own password from your account screen.");
+        }
+
+        var purpose = AccountLinkPurpose.PasswordReset;
+        return TypedResults.Ok(await links.IssueAsync(id, purpose, context.RequestAborted).ConfigureAwait(false));
+    }
+}

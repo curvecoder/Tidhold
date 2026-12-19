@@ -20,6 +20,7 @@ internal static partial class AccountRegistration
         services.AddIdentity<TidholdUser, TidholdRole>()
             .AddEntityFrameworkStores<TidholdDbContext>()
             .AddDefaultTokenProviders();
+        services.AddScoped<ISecurityStampValidator, AccountSessionValidator>();
         services.AddOptions<IdentityOptions>()
             .Configure<IOptions<AccountOptions>, IOptions<SignInProtectionOptions>>((identity, accounts, protection) =>
             {
@@ -51,6 +52,7 @@ internal static partial class AccountRegistration
         services.AddScoped<SecondFactorSignInService>();
         services.AddScoped<PasskeySignInService>();
         services.AddScoped<SecondFactorChangeGuard>();
+        services.AddScoped<AccountLinkService>();
         services.AddScoped<AccountProfileReader>();
         services.AddHostedService<SetupCodeIssuer>();
         services.ConfigureHttpJsonOptions(json =>
@@ -71,6 +73,7 @@ internal static partial class AccountRegistration
         api.MapAccountEndpoints();
         api.MapSecondFactorEndpoints();
         api.MapPasskeyEndpoints();
+        api.MapAccountLinkEndpoints();
 
         return endpoints;
     }
@@ -91,6 +94,8 @@ internal static partial class AccountRegistration
             .Validate(options => !string.IsNullOrWhiteSpace(options.AuthenticatorIssuer), $"The setting {accounts}:AuthenticatorIssuer cannot be empty.")
             .Validate(options => options.RecoveryCodeCount >= 1, $"The setting {accounts}:RecoveryCodeCount must be at least 1.")
             .Validate(options => options.SecondFactorTimeout > TimeSpan.Zero, $"The setting {accounts}:SecondFactorTimeout must be greater than zero.")
+            .Validate(options => options.InvitationLifetime > TimeSpan.Zero, $"The setting {accounts}:InvitationLifetime must be greater than zero.")
+            .Validate(options => options.ResetLinkLifetime > TimeSpan.Zero, $"The setting {accounts}:ResetLinkLifetime must be greater than zero.")
             .Validate(options => options.RequestBodyLimit >= 1024, $"The setting {accounts}:RequestBodyLimit must be at least 1024 bytes.")
             .Validate(options => options.SessionLifetime > TimeSpan.Zero, $"The setting {accounts}:SessionLifetime must be greater than zero.")
             .Validate(options => options.SessionValidationInterval >= TimeSpan.Zero, $"The setting {accounts}:SessionValidationInterval cannot be negative.")

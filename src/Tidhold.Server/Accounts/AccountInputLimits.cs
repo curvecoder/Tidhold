@@ -42,6 +42,14 @@ internal sealed class AccountInputLimits(IOptions<AccountOptions> options, IOpti
         return Errors(Field("name", request.Name, passkeys.Value.NameMaximumLength), Password("currentPassword", request.CurrentPassword));
     }
 
+    public static Dictionary<string, string[]>? Check(AccountLinkRequest request) => Errors(Field("token", request.Token, AccountLinkToken.MaximumLength));
+
+    public Dictionary<string, string[]>? Check(AccountLinkPasswordRequest request) =>
+        Errors(Field("token", request.Token, AccountLinkToken.MaximumLength), Password("newPassword", request.NewPassword));
+
+    public Dictionary<string, string[]>? Check(string userName, string displayName) =>
+        Errors(UserName(userName), Field("displayName", displayName, options.Value.DisplayNameMaximumLength));
+
     private (string Field, int Limit)? UserName(string value) => Field("userName", value, options.Value.UserNameMaximumLength);
 
     private (string Field, int Limit)? Password(string field, string value) => Field(field, value, options.Value.PasswordMaximumLength);

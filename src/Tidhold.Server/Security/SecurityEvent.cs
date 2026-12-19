@@ -21,6 +21,9 @@ internal enum SecurityEventKind
 
     /// <summary>Passkey sign-in with an unknown, removed or invalid credential.</summary>
     PasskeyFailed,
+
+    /// <summary>Invitation or password reset link with an unknown, used or expired token.</summary>
+    LinkTokenRejected,
 }
 
 /// <summary>One line of the security log.</summary>

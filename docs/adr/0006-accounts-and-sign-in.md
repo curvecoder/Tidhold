@@ -62,4 +62,15 @@ Tidhold is reachable from the Internet and holds other people's files. Accounts 
 - Once an account has a second factor (authenticator app or passkey), only a session opened with two factors may add, remove or renew one, and adding one also asks for the current password. The password alone, or a stolen password-only session, cannot plant the attacker's own factor or remove the owner's.
 - The second step of a sign-in reads the account again inside the credential gate, so parallel wrong codes are each counted and lock the account like wrong passwords.
 - Identity stores the authenticator key and the recovery codes in clear in the database. Reading them requires the database file, which already holds everything else; backups (lot T4) must therefore be protected like the database itself.
-- Planned for T2d: a passkey sign-in must refuse a deactivated account, since it does not go through Identity's password checks.
+
+## Notes on the implementation (lot T2d)
+
+- Invitation and password reset links carry 256 random bits in base64url; only their SHA-256 is stored. A new link of the same purpose replaces the previous one, a used link is deleted before the password changes, and a refused password leaves the link usable. Setting the password renews the security stamp, ends the other sessions and lifts a lockout, but signs nobody in: an account with a second factor still needs it at the next sign-in.
+- An invited account has no password until its link is used; a sign-in attempt on it answers like a wrong password, with the same hashing time.
+- A disabled account is refused at the password, second factor and passkey steps, and its sessions end at their next check.
+- Administration (`/api/admin`) checks, in this order, the client network (`Tidhold:Administration:AllowedNetworks`), the administrator role read from the database, and the two-factor mark of the session. An administrator cannot disable themself, revoke their own role or reset their own second factors, so the instance cannot lose its last administrator by accident.
+- Deleting an account is left to lot T3, which owns the user's files.
+- The periodic session check also refuses a disabled account (`AccountSessionValidator`): an account action can renew the security stamp, so the stamp alone does not end the sessions of a disabled user.
+- An administrator cannot issue a reset link for themself: a stolen administrator session would otherwise replace the owner's password without knowing it.
+- Disabling an account deletes its links; spending a link and changing the password happen in one transaction.
+- `AllowedNetworks` is not enforced against a missing proxy declaration, because a server reached directly is a valid setup; the configuration reference warns about it. The user list is not paged yet: it is only open to administrators and family-sized instances are expected first.

@@ -10,4 +10,7 @@ internal sealed class TidholdUser : IdentityUser<Guid>
 
     /// <summary>Lockouts since the last successful sign-in; each one doubles the next lockout.</summary>
     public int ConsecutiveLockouts { get; set; }
+
+    /// <summary>Set by an administrator: the account keeps its data but cannot sign in, and its sessions end.</summary>
+    public bool IsDisabled { get; set; }
 }

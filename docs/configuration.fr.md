@@ -41,7 +41,17 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 | `Tidhold:Accounts:AuthenticatorIssuer` | `Tidhold` | Nom que l'application d'authentification affiche à côté du compte. |
 | `Tidhold:Accounts:RecoveryCodeCount` | `10` | Codes de secours à usage unique donnés à l'activation de l'application d'authentification ou au renouvellement des codes. |
 | `Tidhold:Accounts:SecondFactorTimeout` | `00:05:00` | Délai entre le mot de passe et le code d'une connexion ; passé ce délai, le mot de passe est redemandé. |
+| `Tidhold:Accounts:InvitationLifetime` | `7.00:00:00` | Durée de validité du lien qui permet à un nouvel utilisateur de choisir son premier mot de passe. |
+| `Tidhold:Accounts:ResetLinkLifetime` | `1.00:00:00` | Durée de validité d'un lien de réinitialisation du mot de passe. Émettre un nouveau lien annule le précédent. |
 | `Tidhold:Accounts:SetupCodeFile` | `setup-code` dans le dossier de données | Tant qu'aucun compte n'existe, le serveur écrit ici le code exigé pour créer le premier administrateur, ainsi que dans son journal. Le fichier est supprimé dès que l'administrateur existe. |
+
+## Administration
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Administration:AllowedNetworks` | vide | Réseaux au format CIDR, par exemple `192.168.1.0/24`, depuis lesquels l'administration répond. Vide autorise tous les réseaux. L'adresse vérifiée est celle du client après les proxys de confiance (voir [Reverse proxy](#reverse-proxy)). L'administration exige en plus un administrateur connecté avec deux facteurs, quel que soit ce réglage. |
+
+Avec la liste vide par défaut, l'administration est accessible depuis Internet et protégée uniquement par les deux facteurs de l'administrateur. Derrière un reverse proxy, ce réglage ne fonctionne qu'une fois le proxy déclaré dans les réglages [Reverse proxy](#reverse-proxy) : sinon toutes les requêtes semblent venir de l'adresse du proxy, en général dans un réseau privé, et la restriction laisse passer tout le monde.
 
 ## Passkeys
 

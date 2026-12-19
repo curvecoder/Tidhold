@@ -38,6 +38,11 @@ internal sealed class SecondFactorSignInService(
         // Read again inside the gate: Identity finds the account through this request's database context, which still holds
         // the failure count from before the wait, and a stale count lets parallel guesses escape the lockout.
         await database.Entry(user).ReloadAsync(context.RequestAborted).ConfigureAwait(false);
+        if (user.IsDisabled)
+        {
+            return failures.Fail(context, SecurityEventKind.SecondFactorFailed);
+        }
+
         var result = await check().ConfigureAwait(false);
         if (result.Succeeded)
         {

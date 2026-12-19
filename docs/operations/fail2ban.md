@@ -21,8 +21,9 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
   | `setup-code-rejected` | Wrong code while creating the first administrator. |
   | `second-factor-failed` | Wrong authenticator or recovery code after a correct password. |
   | `passkey-failed` | Passkey sign-in with an unknown, removed or invalid passkey. |
+  | `link-token-rejected` | Invitation or password reset link with an unknown, used or expired token. |
 
-  Invalid link token and denied access events will be added with the features that raise them.
+  Denied access events will be added with the features that raise them.
 - The path is percent-encoded: a client cannot add a line or a fake `client=` field through the URL.
 - `rate-limit-exceeded` and `sign-in-blocked` are written once per client and per minute (`Tidhold:Security:EventInterval`), so a flood cannot fill the disk: the default jail bans such a client after 5 minutes of abuse within 10 minutes. The other events are written each time, so 5 wrong passwords ban the address at once.
 - Rotate the file with logrotate, using `copytruncate` or not: Tidhold opens it for each line.

@@ -41,7 +41,17 @@ Durations use the `[d.]hh:mm:ss` format: `00:01:00` is one minute, `365.00:00:00
 | `Tidhold:Accounts:AuthenticatorIssuer` | `Tidhold` | Name the authenticator app shows next to the account. |
 | `Tidhold:Accounts:RecoveryCodeCount` | `10` | Single-use recovery codes given when the authenticator app is turned on or the codes are renewed. |
 | `Tidhold:Accounts:SecondFactorTimeout` | `00:05:00` | Time allowed between the password and the code of a sign-in; after it, the password is asked again. |
+| `Tidhold:Accounts:InvitationLifetime` | `7.00:00:00` | How long the link that lets a new user choose their first password stays valid. |
+| `Tidhold:Accounts:ResetLinkLifetime` | `1.00:00:00` | How long a password reset link stays valid. Issuing a new link cancels the previous one. |
 | `Tidhold:Accounts:SetupCodeFile` | `setup-code` under the data folder | While no account exists, the server writes here the code required to create the first administrator, and also to its log. The file is deleted once the administrator exists. |
+
+## Administration
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Administration:AllowedNetworks` | empty | Networks in CIDR form, such as `192.168.1.0/24`, that administration answers from. Empty allows every network. The address checked is the client address after the trusted proxies (see [Reverse proxy](#reverse-proxy)). Administration also requires an administrator signed in with two factors, whatever this setting. |
+
+With the default empty list, administration is reachable from the Internet and protected by the administrator's two factors only. Behind a reverse proxy, this setting only works once the proxy is declared in the [Reverse proxy](#reverse-proxy) settings: otherwise every request seems to come from the proxy's own address, which is usually inside a private network, and the restriction lets everyone in.
 
 ## Passkeys
 

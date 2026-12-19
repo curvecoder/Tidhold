@@ -27,6 +27,7 @@ internal static class SecurityEventFormatter
         SecurityEventKind.SetupCodeRejected => "setup-code-rejected",
         SecurityEventKind.SecondFactorFailed => "second-factor-failed",
         SecurityEventKind.PasskeyFailed => "passkey-failed",
+        SecurityEventKind.LinkTokenRejected => "link-token-rejected",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Every security event kind needs a name in the log format."),
     };
 

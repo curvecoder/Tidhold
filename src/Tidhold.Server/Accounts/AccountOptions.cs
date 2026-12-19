@@ -34,6 +34,12 @@ internal sealed class AccountOptions
     /// <summary>Time allowed between the password and the second factor of a sign-in.</summary>
     public TimeSpan SecondFactorTimeout { get; init; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>How long the link that lets a new user choose their first password stays valid.</summary>
+    public TimeSpan InvitationLifetime { get; init; } = TimeSpan.FromDays(7);
+
+    /// <summary>How long a password reset link stays valid.</summary>
+    public TimeSpan ResetLinkLifetime { get; init; } = TimeSpan.FromDays(1);
+
     /// <summary>File that receives the setup code while no account exists; empty means <c>setup-code</c> in the data directory.</summary>
     public string SetupCodeFile { get; init; } = string.Empty;
 }

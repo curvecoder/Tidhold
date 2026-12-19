@@ -14,7 +14,7 @@ internal sealed class SecondFactorChangeGuard(UserManager<TidholdUser> users, Pa
     public async Task<(TidholdUser User, IResult? Refusal)> AuthorizeAsync(HttpContext context, string? currentPassword)
     {
         var user = await users.GetUserAsync(context.User).ConfigureAwait(false);
-        if (user?.UserName is not { } userName)
+        if (user is null || user.IsDisabled || user.UserName is not { } userName)
         {
             return (new TidholdUser(), TypedResults.Unauthorized());
         }

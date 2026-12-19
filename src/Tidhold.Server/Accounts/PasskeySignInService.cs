@@ -30,7 +30,12 @@ internal sealed class PasskeySignInService(
             return failures.Fail(context, SecurityEventKind.PasskeyFailed);
         }
 
+        // A passkey sign-in does not go through Identity's password checks, so a disabled account is refused here.
         var user = assertion.User;
+        if (user.IsDisabled)
+        {
+            return failures.Fail(context, SecurityEventKind.PasskeyFailed);
+        }
 
         // The stored passkey keeps the authenticator's signature counter, which reveals a cloned authenticator.
         await users.AddOrUpdatePasskeyAsync(user, assertion.Passkey).ConfigureAwait(false);
