@@ -3,6 +3,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Tests;
@@ -236,6 +237,20 @@ public sealed class PasskeyTests
             cookie.Should().StartWith("__Host-tidhold-");
             cookie.ToLowerInvariant().Should().Contain("secure").And.Contain("httponly").And.Contain("samesite=strict");
         });
+    }
+
+    [Fact]
+    public async Task PasskeySignIn_WhenNoSignInWasStarted_AnswersSignInFailed()
+    {
+        var logs = new CollectingLoggerProvider();
+        using var factory = new TidholdServerFactory(configureServices: services => services.AddSingleton<ILoggerProvider>(logs));
+        var session = await ApiSession.StartAsync(factory, Token);
+
+        using var response = await session.PostAsync("/api/auth/passkey/sign-in", new { credential = "{}", rememberMe = false }, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        logs.Entries.Should().Contain(entry => entry.Level == LogLevel.Warning && entry.Message.Contains("Passkey sign-in refused after an error", StringComparison.Ordinal),
+            "a server fault refused as a failed sign-in must still reach the administrator");
     }
 
     private static async Task<int> PasskeyCountAsync(TidholdServerFactory factory)

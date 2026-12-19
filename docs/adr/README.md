@@ -15,3 +15,4 @@
 | [0011](0011-thumbnails-and-previews.md) | Thumbnails with libvips, document previews with LibreOffice on demand | accepted | 2026-12-19 |
 | [0012](0012-release-control-tool.md) | A release control tool and a version file instead of a link | accepted | 2026-12-19 |
 | [0013](0013-moving-a-home-between-locations.md) | Moving a user's home between storage locations | accepted | 2026-12-19 |
+| [0014](0014-security-test-suite.md) | Security test suite against a throwaway local instance | accepted | 2026-12-19 |

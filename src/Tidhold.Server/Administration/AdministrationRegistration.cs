@@ -19,6 +19,10 @@ internal static class AdministrationRegistration
                 $"Every entry of the setting {section}:AllowedNetworks must be a network in CIDR form, such as 192.168.1.0/24.")
             .ValidateOnStart();
 
+        // The document generator is always registered and only mapped when the setting allows it, so the two never disagree.
+        services.AddOptions<ApiDocumentOptions>().Bind(configuration.GetSection(ApiDocumentOptions.SectionName));
+        services.AddOpenApi();
+
         services.AddSingleton(provider => new AdministrationNetworks(provider.GetRequiredService<IOptions<AdministrationOptions>>().Value.AllowedNetworks));
         services.AddScoped<AdministrationAccess>();
         services.AddScoped<UserAccountChanges>();
@@ -28,14 +32,20 @@ internal static class AdministrationRegistration
 
     public static IEndpointRouteBuilder MapTidholdAdministration(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGroup("/api/admin")
+        var administration = endpoints.MapGroup("/api/admin")
             .WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider))
-            .AddEndpointFilter<AdministrationAccess>()
+            .AddEndpointFilter<AdministrationAccess>();
+        administration
             .MapUserAdministrationEndpoints()
             .MapGroupAdministrationEndpoints()
             .MapBlockListEndpoints()
             .MapStorageLocationEndpoints()
             .MapHomeMoveEndpoints();
+
+        if (endpoints.ServiceProvider.GetRequiredService<IOptions<ApiDocumentOptions>>().Value.Enabled)
+        {
+            administration.MapOpenApi("/openapi.json");
+        }
 
         return endpoints;
     }

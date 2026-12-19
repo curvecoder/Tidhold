@@ -8,12 +8,13 @@ namespace Tidhold.Server.Accounts;
 /// Sign-in with a passkey. The authenticator checks the user (fingerprint, face or PIN) and holds the key, so a passkey
 /// counts as two factors (ADR 0006).
 /// </summary>
-internal sealed class PasskeySignInService(
+internal sealed partial class PasskeySignInService(
     UserManager<TidholdUser> users,
     SignInManager<TidholdUser> signIn,
     ClientFailureRecorder failures,
     CredentialCheckGate gate,
-    AccountLockout lockout)
+    AccountLockout lockout,
+    ILogger<PasskeySignInService> logger)
 {
     public async Task<SignInOutcome> SignInAsync(HttpContext context, PasskeySignInRequest request)
     {
@@ -24,7 +25,20 @@ internal sealed class PasskeySignInService(
             return new SignInOutcome(SignInOutcomeKind.AddressLocked, retryAfter);
         }
 
-        var assertion = await signIn.PerformPasskeyAssertionAsync(request.Credential).ConfigureAwait(false);
+        PasskeyAssertionResult<TidholdUser> assertion;
+        try
+        {
+            assertion = await signIn.PerformPasskeyAssertionAsync(request.Credential).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException exception)
+        {
+            // Identity throws this when no passkey sign-in was started in this browser (no options asked, or their state
+            // expired), and offers no way to check first. For the client it is a failed sign-in like any other; the log keeps
+            // the exception, since a server fault would look the same.
+            LogAssertionError(exception);
+            return failures.Fail(context, SecurityEventKind.PasskeyFailed);
+        }
+
         if (!assertion.Succeeded)
         {
             return failures.Fail(context, SecurityEventKind.PasskeyFailed);
@@ -43,4 +57,7 @@ internal sealed class PasskeySignInService(
         await signIn.SignInWithClaimsAsync(user, request.RememberMe, [AccountClaims.SecondFactorUsed()]).ConfigureAwait(false);
         return new SignInOutcome(SignInOutcomeKind.SignedIn);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Passkey sign-in refused after an error; usually no sign-in was started in this browser.")]
+    private partial void LogAssertionError(Exception exception);
 }

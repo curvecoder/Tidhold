@@ -74,7 +74,7 @@ public sealed class RateLimitingTests
             last = await factory.Server.SendFromAsync(ClientAddress, "/status/disk", cancellationToken: cancellationToken);
         }
 
-        last?.Response.StatusCode.Should().NotBe(StatusCodes.Status429TooManyRequests);
+        (last?.Response.StatusCode).Should().NotBe(StatusCodes.Status429TooManyRequests);
     }
 
     [Theory]
@@ -101,7 +101,7 @@ public sealed class RateLimitingTests
             last = await factory.Server.SendFromAsync(ClientAddress, "/health/ready", cancellationToken: cancellationToken);
         }
 
-        last?.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests, "an Internet client must not poll the readiness probe without limit");
+        (last?.Response.StatusCode).Should().Be(StatusCodes.Status429TooManyRequests, "an Internet client must not poll the readiness probe without limit");
     }
 
     [Fact]

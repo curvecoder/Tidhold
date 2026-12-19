@@ -51,6 +51,7 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Administration:AllowedNetworks` | vide | Réseaux au format CIDR, par exemple `192.168.1.0/24`, depuis lesquels l'administration répond. Vide autorise tous les réseaux. L'adresse vérifiée est celle du client après les proxys de confiance (voir [Reverse proxy](#reverse-proxy)). L'administration exige en plus un administrateur connecté avec deux facteurs, quel que soit ce réglage. |
+| `Tidhold:ApiDocument:Enabled` | `false` | Publie le document OpenAPI du serveur à l'adresse `/api/admin/openapi.json`, derrière les mêmes contrôles que l'administration. Destiné aux instances de test, où la [suite de tests de sécurité](operations/security-tests.fr.md) l'active ; à laisser désactivé en production. |
 
 Avec la liste vide par défaut, l'administration est accessible depuis Internet et protégée uniquement par les deux facteurs de l'administrateur. Derrière un reverse proxy, ce réglage ne fonctionne qu'une fois le proxy déclaré dans les réglages [Reverse proxy](#reverse-proxy) : sinon toutes les requêtes semblent venir de l'adresse du proxy, en général dans un réseau privé, et la restriction laisse passer tout le monde.
 
@@ -213,13 +214,19 @@ Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque req
 |---------|--------|-------------|
 | `Tidhold:Health:CacheDuration` | `00:00:05` | Durée pendant laquelle une réponse de disponibilité saine est réutilisée, pour qu'une interrogation répétée ne refasse pas le travail sur le disque. `00:00:00` désactive le cache. |
 
+## Kestrel
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Kestrel:EndpointDefaults:SslProtocols` | `["Tls12", "Tls13"]` | Versions de TLS acceptées par Kestrel quand il sert lui-même le HTTPS. Derrière Nginx Proxy Manager, Kestrel écoute en HTTP simple sur l'adresse de bouclage et ce sont les réglages TLS du proxy qui s'appliquent. TLS 1.0 et 1.1 sont cassés ; laisser ce réglage vide laisse le système choisir, et certains les proposent encore. |
+
 ## En-têtes de sécurité
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:SecurityHeaders` | voir `appsettings.json` | En-têtes ajoutés à chaque réponse, une entrée par nom d'en-tête. Une valeur remplace celle par défaut, une valeur vide retire l'en-tête, un nouveau nom ajoute un en-tête. |
 
-La `Content-Security-Policy` par défaut n'autorise rien venant d'une autre origine. L'assouplir permet à un script injecté dans une page de joindre d'autres sites.
+Les valeurs par défaut empêchent aussi d'autres sites de charger les fichiers de Tidhold (`Cross-Origin-Resource-Policy`) et désactivent les fonctions du navigateur dont Tidhold ne se sert pas, comme la caméra ou la localisation (`Permissions-Policy`) ; les clés d'accès restent autorisées. Toute réponse sous `/api` porte en plus `Cache-Control: no-store`, hors de ce réglage, car elle contient des données privées. La `Content-Security-Policy` par défaut n'autorise rien venant d'une autre origine. L'assouplir permet à un script injecté dans une page de joindre d'autres sites.
 
 ## HSTS
 

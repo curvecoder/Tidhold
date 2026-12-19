@@ -121,7 +121,7 @@ public sealed class SignInTests
         using var response = await session.SignInAsync(UserName, AccountSeeder.Password, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
-        response.Headers.RetryAfter?.Delta.Should().Be(TimeSpan.FromMinutes(10));
+        (response.Headers.RetryAfter?.Delta).Should().Be(TimeSpan.FromMinutes(10));
     }
 
     [Fact]

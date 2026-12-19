@@ -21,7 +21,7 @@ public sealed class ThumbnailTests
         using var response = await ThumbnailAsync(ana, "photo.png");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("image/webp");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("image/webp");
         using var thumbnail = Image.NewFromBuffer(await response.Content.ReadAsByteArrayAsync(Token));
         (thumbnail.Width, thumbnail.Height).Should().Be((256, 128));
     }

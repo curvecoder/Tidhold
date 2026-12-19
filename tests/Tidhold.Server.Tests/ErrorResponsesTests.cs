@@ -14,7 +14,7 @@ public sealed class ErrorResponsesTests
         using var response = await client.GetAsync(new Uri("/api/unknown", UriKind.Relative), TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Contain("\"traceId\"");
     }
 
@@ -32,6 +32,6 @@ public sealed class ErrorResponsesTests
         using var response = await session.Client.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("application/problem+json");
     }
 }

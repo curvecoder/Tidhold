@@ -22,9 +22,21 @@ public sealed class PreviewTests
         using var response = await PreviewAsync(ana, "report.pdf");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/pdf");
-        response.Content.Headers.ContentDisposition?.DispositionType.Should().Be("inline");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("application/pdf");
+        (response.Content.Headers.ContentDisposition?.DispositionType).Should().Be("inline");
         response.Headers.GetValues("X-Content-Type-Options").Should().ContainSingle("nosniff");
+    }
+
+    [Fact]
+    public async Task Preview_WhenTheFileIsAPdf_LeavesOutTheEmbedderPolicy()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("report.pdf", Encoding.ASCII.GetBytes("%PDF-1.4 report"));
+
+        using var response = await PreviewAsync(ana, "report.pdf");
+
+        response.Headers.Contains("Cross-Origin-Embedder-Policy").Should().BeFalse("the browser's own PDF viewer is not guaranteed to load under require-corp");
     }
 
     [Fact]

@@ -10,7 +10,7 @@ public sealed class ReleaseVersionTests
     [InlineData("1.0.0+abc123")]
     public void TryParse_WhenTheTextIsAVersion_ReturnsIt(string text)
     {
-        ReleaseVersion.TryParse(text)?.Value.Should().Be(text);
+        (ReleaseVersion.TryParse(text)?.Value).Should().Be(text);
     }
 
     [Theory]

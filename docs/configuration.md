@@ -51,6 +51,7 @@ Durations use the `[d.]hh:mm:ss` format: `00:01:00` is one minute, `365.00:00:00
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `Tidhold:Administration:AllowedNetworks` | empty | Networks in CIDR form, such as `192.168.1.0/24`, that administration answers from. Empty allows every network. The address checked is the client address after the trusted proxies (see [Reverse proxy](#reverse-proxy)). Administration also requires an administrator signed in with two factors, whatever this setting. |
+| `Tidhold:ApiDocument:Enabled` | `false` | Publishes the OpenAPI document of the server at `/api/admin/openapi.json`, behind the same checks as administration. Meant for test instances, where the [security test suite](operations/security-tests.md) turns it on; leave it off in production. |
 
 With the default empty list, administration is reachable from the Internet and protected by the administrator's two factors only. Behind a reverse proxy, this setting only works once the proxy is declared in the [Reverse proxy](#reverse-proxy) settings: otherwise every request seems to come from the proxy's own address, which is usually inside a private network, and the restriction lets everyone in.
 
@@ -213,13 +214,19 @@ While both are empty, forwarded headers are ignored and every request is counted
 |---------|---------|-------------|
 | `Tidhold:Health:CacheDuration` | `00:00:05` | How long a healthy readiness answer is reused, so polling does not repeat disk work. `00:00:00` turns the cache off. |
 
+## Kestrel
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Kestrel:EndpointDefaults:SslProtocols` | `["Tls12", "Tls13"]` | TLS versions Kestrel accepts when it serves HTTPS itself. Behind Nginx Proxy Manager, Kestrel listens in plain HTTP on the loopback address and the proxy's own TLS settings apply. TLS 1.0 and 1.1 are broken; leaving this empty lets the operating system choose, and some still offer them. |
+
 ## Security headers
 
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `Tidhold:SecurityHeaders` | see `appsettings.json` | Headers added to every response, one entry per header name. A value replaces the default, an empty value removes the header, a new name adds a header. |
 
-The default `Content-Security-Policy` allows nothing from another origin. Loosening it lets a script injected in a page reach other sites.
+The defaults also keep other sites from loading Tidhold's files (`Cross-Origin-Resource-Policy`) and turn off browser features Tidhold does not use, such as the camera or location (`Permissions-Policy`); passkeys stay allowed. Every answer under `/api` is also marked `Cache-Control: no-store`, outside this setting, since it holds private data. The default `Content-Security-Policy` allows nothing from another origin. Loosening it lets a script injected in a page reach other sites.
 
 ## HSTS
 

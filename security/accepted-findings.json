@@ -1,0 +1,33 @@
+{
+  "accepted": [
+    {
+      "tool": "zap",
+      "id": "100001",
+      "reason": "Paths outside /api, /s and /health answer the interface page (text/html) by design: the interface routes in the URL fragment (ADR 0007). Unknown /api paths answer a 404 problem in JSON."
+    },
+    {
+      "tool": "testssl",
+      "id": "cert_chain_of_trust",
+      "where": "host.docker.internal",
+      "reason": "The local test instance uses the .NET development certificate, which no public authority signs. In production Nginx Proxy Manager terminates TLS with its own certificate; check it with -TlsHost on the public front."
+    },
+    {
+      "tool": "testssl",
+      "id": "cert_revocation",
+      "where": "host.docker.internal",
+      "reason": "The .NET development certificate carries no CRL or OCSP address. The production certificate is the reverse proxy's, issued by a public authority that provides them."
+    },
+    {
+      "tool": "testssl",
+      "id": "overall_grade",
+      "where": "host.docker.internal",
+      "reason": "Capped to B only because the development certificate's chain is incomplete (grade_cap_reason_1). The production grade is measured on the reverse proxy."
+    },
+    {
+      "tool": "testssl",
+      "id": "FS_KEMs",
+      "where": "host.docker.internal",
+      "reason": "Post-quantum key exchange depends on the TLS library of the local machine (Windows Schannel here), not on Tidhold. In production the reverse proxy's OpenSSL negotiates TLS."
+    }
+  ]
+}

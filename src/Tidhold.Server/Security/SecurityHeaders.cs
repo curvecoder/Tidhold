@@ -37,6 +37,21 @@ internal static class SecurityHeaders
                 context.Response.Headers[name] = value;
             }
 
+            // API answers hold private data that no browser or shared proxy may keep; a route that chose its own caching
+            // (thumbnails) keeps it, since the header is only added when the response starts without one.
+            if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.OnStarting(() =>
+                {
+                    if (string.IsNullOrEmpty(context.Response.Headers.CacheControl))
+                    {
+                        context.Response.Headers.CacheControl = "no-store";
+                    }
+
+                    return Task.CompletedTask;
+                });
+            }
+
             return next(context);
         });
     }

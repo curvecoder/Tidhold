@@ -4,6 +4,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Tidhold.Server.Files;
 using Tidhold.Server.Storage;
 
@@ -89,9 +90,9 @@ public sealed class FileTransferTests
         upload.StatusCode.Should().Be(HttpStatusCode.Created);
         download.StatusCode.Should().Be(HttpStatusCode.OK);
         (await download.Content.ReadAsByteArrayAsync(Token)).Should().Equal(content);
-        download.Content.Headers.ContentType?.MediaType.Should().Be("application/octet-stream");
-        download.Content.Headers.ContentDisposition?.DispositionType.Should().Be("attachment");
-        download.Content.Headers.ContentDisposition?.FileNameStar.Should().Be("Report final.pdf");
+        (download.Content.Headers.ContentType?.MediaType).Should().Be("application/octet-stream");
+        (download.Content.Headers.ContentDisposition?.DispositionType).Should().Be("attachment");
+        (download.Content.Headers.ContentDisposition?.FileNameStar).Should().Be("Report final.pdf");
     }
 
     [Fact]
@@ -146,6 +147,32 @@ public sealed class FileTransferTests
         refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
         replaced.StatusCode.Should().Be(HttpStatusCode.Created);
         (await download.Content.ReadAsByteArrayAsync(Token)).Should().Equal(3);
+    }
+
+    [Fact]
+    public async Task Upload_WhenTheFileToReplaceIsOpenElsewhere_NeverAnswersAServerError()
+    {
+        var logs = new CollectingLoggerProvider();
+        using var factory = new TidholdServerFactory(configureServices: services => services.AddSingleton<ILoggerProvider>(logs));
+        using var ana = await SignInAsync(factory, "ana");
+        (await UploadAsync(ana, "a.txt", [1])).Dispose();
+        var file = Directory.EnumerateFiles(Path.Combine(factory.DataDirectory, "files"), "a.txt", SearchOption.AllDirectories).Single();
+
+        // A download or a thumbnail reading the file: Windows refuses to replace a file opened without delete sharing.
+        HttpResponseMessage response;
+        await using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            response = await UploadAsync(ana, "a.txt", [2], overwrite: true);
+        }
+
+        using (response)
+        {
+            response.StatusCode.Should().BeOneOf(HttpStatusCode.Created, HttpStatusCode.Conflict);
+            if (response.StatusCode == HttpStatusCode.Conflict)
+            {
+                logs.Entries.Should().Contain(entry => entry.Level == LogLevel.Warning && entry.Message.Contains("could not replace", StringComparison.Ordinal), "a refusal that may hide a permission problem must reach the administrator");
+            }
+        }
     }
 
     [Fact]

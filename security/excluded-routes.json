@@ -1,0 +1,13 @@
+{
+  "excluded": [
+    { "route": "/api/auth/sign-out", "reason": "Ends the scanner's session." },
+    { "route": "/api/account/sign-out-everywhere", "reason": "Renews the scanner's security stamp, which ends its session." },
+    { "route": "/api/account/password", "reason": "A changed password renews the security stamp and ends the scanner's session." },
+    { "route": "/api/account/authenticator", "reason": "Turning the authenticator off or renewing its key downgrades or ends the scanner's two-factor session." },
+    { "route": "/api/account/recovery-codes", "reason": "Renewing the recovery codes changes the scanner's second factors." },
+    { "route": "/api/account/passkeys", "reason": "Adding or removing passkeys changes the scanner's second factors." },
+    { "route": "/api/admin/storage-locations", "reason": "Takes any folder of the machine; the instance runs as the developer's account, so attacks could write outside the throwaway data folder." },
+    { "route": "/api/admin/home-moves", "reason": "Copies homes between storage locations, which may be any folder of the machine." },
+    { "route": "/api/admin/users/{id}/home/move", "reason": "Starts a home move to a storage location, which may be any folder of the machine." }
+  ]
+}

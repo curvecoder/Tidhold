@@ -17,6 +17,6 @@
 | T7 | Thumbnails (libvips), PDF previews (LibreOffice on demand), mobile layout | done |
 | T8 | Packaging: releases side by side, update and rollback commands, smoke checks | done |
 | T9 | Move a user's data between storage locations from the interface | done |
-| T10 | Security test suite against a test instance: OWASP ZAP, Nuclei, testssl.sh | next |
-| T11 | Design pass on every screen: visual identity, colours, typography, icons, finish | |
+| T10 | Security test suite against a test instance: OWASP ZAP, Nuclei, testssl.sh | done |
+| T11 | Design pass on every screen: visual identity, colours, typography, icons, finish | next |
 | Later | Chat (SignalR), WebDAV, online editing (WOPI) | |

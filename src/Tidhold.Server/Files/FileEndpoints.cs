@@ -6,7 +6,7 @@ using Tidhold.Server.Storage;
 namespace Tidhold.Server.Files;
 
 /// <summary>Listing, folders, upload and download in the signed-in user's home (ADR 0008).</summary>
-internal static class FileEndpoints
+internal static partial class FileEndpoints
 {
     private const long BytesPerMegabyte = 1024 * 1024;
     private const string UploadsFolder = ".uploads";
@@ -50,7 +50,17 @@ internal static class FileEndpoints
 
         // A share still naming this path belongs to a folder that is gone; the new folder must not inherit its grants.
         await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
-        var created = Directory.CreateDirectory(grant.FullPath);
+        DirectoryInfo created;
+        try
+        {
+            created = Directory.CreateDirectory(grant.FullPath);
+        }
+        catch (IOException) when (File.Exists(grant.FullPath))
+        {
+            // An upload took the name between the checks and the creation; this request is refused like a taken name.
+            return Conflict("A file or folder with this name exists already.");
+        }
+
         return TypedResults.Created($"/api/files/list?path={Uri.EscapeDataString(relative.Value)}", FileEntry.Of(created));
     }
 
@@ -87,7 +97,8 @@ internal static class FileEndpoints
         UploadSlots slots,
         IFreeSpaceReader freeSpace,
         IOptions<FilesOptions> files,
-        IOptions<StorageOptions> storage)
+        IOptions<StorageOptions> storage,
+        ILoggerFactory loggers)
     {
         var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write).ConfigureAwait(false);
         if (grant is null)
@@ -119,7 +130,7 @@ internal static class FileEndpoints
             {
                 CopyOutcome.TooLarge => TooLarge(files.Value.MaximumUploadBytes),
                 CopyOutcome.DiskFull => DiskFull(),
-                _ => Publish(staged, grant, relative, overwrite == true),
+                _ => Publish(staged, grant, relative, overwrite == true, loggers.CreateLogger(typeof(FileEndpoints))),
             };
         }
         finally
@@ -196,22 +207,34 @@ internal static class FileEndpoints
         }
     }
 
-    private static IResult Publish(string staged, FileAccessGrant grant, RelativePath relative, bool overwrite)
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An upload could not replace {Path}: the file is in use or the server may not write it.")]
+    private static partial void LogReplaceRefused(ILogger logger, Exception exception, string path);
+
+    private static IResult Publish(string staged, FileAccessGrant grant, RelativePath relative, bool overwrite, ILogger logger)
     {
         try
         {
             // One rename on the same disk: readers see the old file or the new one, never a partial one.
             File.Move(staged, grant.FullPath, overwrite);
         }
-        catch (IOException) when (File.Exists(grant.FullPath) || Directory.Exists(grant.FullPath))
+        catch (Exception exception) when ((exception is IOException && (File.Exists(grant.FullPath) || Directory.Exists(grant.FullPath)))
+            || (exception is UnauthorizedAccessException && Directory.Exists(grant.FullPath)))
         {
-            // Another upload or a new folder took the name between the checks and the rename; this upload is refused.
+            // Another upload or a new folder took the name between the checks and the rename; this upload is refused. Windows
+            // reports a folder in the way as a denied access when replacing, and as an existing name otherwise.
             return Conflict("A file or folder with this name was created meanwhile.");
         }
         catch (DirectoryNotFoundException)
         {
             // The parent folder was removed during the upload.
             return FolderNotFound();
+        }
+        catch (UnauthorizedAccessException exception) when (OperatingSystem.IsWindows() && overwrite && File.Exists(grant.FullPath))
+        {
+            // Windows refuses to replace a file another request is reading (a download, a thumbnail); Linux allows it. The same
+            // error comes from a read-only file or a denied permission, which would then repeat: the log tells them apart.
+            LogReplaceRefused(logger, exception, relative.Value);
+            return Conflict("The file is being read; try again in a moment.");
         }
 
         return TypedResults.Created($"/api/files/content?path={Uri.EscapeDataString(relative.Value)}", FileEntry.Of(new FileInfo(grant.FullPath)));

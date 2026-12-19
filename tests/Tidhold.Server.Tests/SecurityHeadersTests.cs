@@ -1,4 +1,6 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Tidhold.Server.Tests;
 
@@ -10,6 +12,9 @@ public sealed class SecurityHeadersTests
     [InlineData("Referrer-Policy", "no-referrer")]
     [InlineData("X-Frame-Options", "DENY")]
     [InlineData("Cross-Origin-Opener-Policy", "same-origin")]
+    [InlineData("Cross-Origin-Resource-Policy", "same-origin")]
+    [InlineData("Cross-Origin-Embedder-Policy", "require-corp")]
+    [InlineData("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()")]
     public async Task Response_WhenAnyRouteIsServed_CarriesSecurityHeader(string header, string expectedValue)
     {
         using var factory = new TidholdServerFactory();
@@ -19,6 +24,30 @@ public sealed class SecurityHeadersTests
 
         response.Headers.TryGetValues(header, out var values).Should().BeTrue($"{header} must be sent");
         values.Should().ContainSingle().Which.Should().Be(expectedValue);
+    }
+
+    [Fact]
+    public async Task Response_WhenAnApiRouteAnswers_AsksNotToStoreIt()
+    {
+        using var factory = new TidholdServerFactory();
+        await factory.CreateUserAsync("ana");
+        var session = await ApiSession.StartAsync(factory, TestContext.Current.CancellationToken);
+        (await session.SignInAsync("ana", AccountSeeder.Password, TestContext.Current.CancellationToken)).Dispose();
+
+        using var response = await session.Client.GetAsync(new Uri("/api/account/groups", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        (response.Headers.CacheControl?.NoStore ?? false).Should().BeTrue("API answers hold private data that no browser or proxy may keep");
+    }
+
+    [Fact]
+    public void Configuration_WhenShipped_LimitsKestrelToCurrentTlsVersions()
+    {
+        using var factory = new TidholdServerFactory();
+
+        var protocols = factory.Services.GetRequiredService<IConfiguration>().GetSection("Kestrel:EndpointDefaults:SslProtocols").Get<string[]>();
+
+        protocols.Should().BeEquivalentTo(["Tls12", "Tls13"], "TLS 1.0 and 1.1 are broken, and the operating system may still offer them");
     }
 
     [Fact]

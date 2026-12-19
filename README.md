@@ -15,7 +15,7 @@ The reasons for each choice are in [the architecture decision records](docs/adr/
 
 ## Install
 
-Release archives and their installation are described in [Install, update and roll back](docs/operations/installation.md). Settings are listed in [the configuration reference](docs/configuration.md).
+Release archives and their installation are described in [Install, update and roll back](docs/operations/installation.md). Settings are listed in [the configuration reference](docs/configuration.md). Security tests before a release are described in [Run the security tests](docs/operations/security-tests.md).
 
 ## Build from source
 

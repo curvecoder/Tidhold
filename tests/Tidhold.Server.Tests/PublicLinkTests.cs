@@ -26,8 +26,8 @@ public sealed class PublicLinkTests
         page.StatusCode.Should().Be(HttpStatusCode.OK);
         (await page.TextAsync()).Should().Contain("report.pdf");
         download.StatusCode.Should().Be(HttpStatusCode.OK);
-        download.Content.Headers.ContentDisposition?.DispositionType.Should().Be("attachment");
-        download.Content.Headers.ContentType?.MediaType.Should().Be("application/octet-stream");
+        (download.Content.Headers.ContentDisposition?.DispositionType).Should().Be("attachment");
+        (download.Content.Headers.ContentType?.MediaType).Should().Be("application/octet-stream");
         (await download.Content.ReadAsByteArrayAsync(Token)).Should().Equal(1, 2, 3);
     }
 
@@ -42,10 +42,10 @@ public sealed class PublicLinkTests
 
         using var page = await visitor.OpenAsync(token);
 
-        page.Headers.CacheControl?.NoStore.Should().BeTrue();
+        (page.Headers.CacheControl?.NoStore).Should().BeTrue();
         page.Headers.GetValues("X-Robots-Tag").Should().ContainSingle("noindex, nofollow");
         page.Headers.GetValues("Referrer-Policy").Should().ContainSingle("no-referrer");
-        page.Content.Headers.ContentType?.MediaType.Should().Be("text/html");
+        (page.Content.Headers.ContentType?.MediaType).Should().Be("text/html");
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class PublicLinkTests
         {
             using var page = await visitor.OpenAsync("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
             page.StatusCode.Should().Be(HttpStatusCode.NotFound);
-            page.Content.Headers.ContentType?.MediaType.Should().Be("text/html");
+            (page.Content.Headers.ContentType?.MediaType).Should().Be("text/html");
         }
 
         var lines = await factory.StopAndReadSecurityLogAsync(Token);
@@ -302,7 +302,7 @@ public sealed class PublicLinkTests
 
         using var download = await visitor.DownloadAsync(token);
 
-        download.Headers.CacheControl?.NoStore.Should().BeTrue();
+        (download.Headers.CacheControl?.NoStore).Should().BeTrue();
         download.Headers.GetValues("X-Robots-Tag").Should().ContainSingle("noindex, nofollow");
     }
 

@@ -15,7 +15,7 @@ Les raisons de chaque choix sont dans [les décisions d'architecture](docs/adr/R
 
 ## Installer
 
-Les archives de version et leur installation sont décrites dans [Installer, mettre à jour et revenir en arrière](docs/operations/installation.fr.md). Les réglages sont listés dans [la référence de la configuration](docs/configuration.fr.md).
+Les archives de version et leur installation sont décrites dans [Installer, mettre à jour et revenir en arrière](docs/operations/installation.fr.md). Les réglages sont listés dans [la référence de la configuration](docs/configuration.fr.md). Les tests de sécurité avant une version sont décrits dans [Lancer les tests de sécurité](docs/operations/security-tests.fr.md).
 
 ## Compiler depuis les sources
 

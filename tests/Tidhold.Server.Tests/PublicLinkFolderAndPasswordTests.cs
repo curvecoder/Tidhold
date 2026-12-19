@@ -93,7 +93,7 @@ public sealed class PublicLinkFolderAndPasswordTests
         using var download = await visitor.DownloadAsync(token);
 
         unlock.StatusCode.Should().Be(HttpStatusCode.SeeOther);
-        unlock.Headers.Location?.OriginalString.Should().Be($"/s/{token}");
+        (unlock.Headers.Location?.OriginalString).Should().Be($"/s/{token}");
         var cookie = unlock.Headers.GetValues("Set-Cookie").Should().ContainSingle().Subject;
         cookie.Should().StartWith("__Host-").And.Contain("httponly").And.Contain("secure").And.Contain("samesite=lax").And.Contain("path=/");
         download.StatusCode.Should().Be(HttpStatusCode.OK);

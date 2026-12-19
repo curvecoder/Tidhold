@@ -119,7 +119,7 @@ public sealed class SignInHardeningTests
         var endpoint = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Single(candidate => string.Equals("/" + candidate.RoutePattern.RawText?.TrimStart('/'), route, StringComparison.Ordinal));
 
-        endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize.Should().Be(2048);
+        (endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize).Should().Be(2048);
     }
 
     [Fact]

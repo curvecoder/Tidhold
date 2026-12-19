@@ -192,12 +192,20 @@ public sealed partial class ArchitectureRulesTests
         return violations;
     }
 
+    [Fact]
+    public void TestSources_WhenScanned_HaveNoAssertionSkippedByANullConditional()
+    {
+        var violations = FindMultilineMatches(SkippedAssertionRegex());
+
+        violations.Should().BeEmpty("a null-conditional before Should() skips the whole assertion when its left side is null, and the test passes without checking anything");
+    }
+
     private static List<string> FindMultilineMatches(Regex regex)
     {
         var solutionDirectory = FindSolutionDirectory();
         var violations = new List<string>();
 
-        foreach (var file in new[] { "src", "tests" }.SelectMany(root => EnumerateFiles(Path.Combine(solutionDirectory, root), "*.cs")))
+        foreach (var file in new[] { "src", "tests", "tools" }.SelectMany(root => EnumerateFiles(Path.Combine(solutionDirectory, root), "*.cs")))
         {
             var content = File.ReadAllText(file);
             violations.AddRange(regex.Matches(content)
@@ -238,6 +246,9 @@ public sealed partial class ArchitectureRulesTests
     // or a separator is a null-forgiving operator. Inequality, negation and punctuation inside strings are not.
     [GeneratedRegex(@"[\w)\]]![.;,)\[\]]", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex NullForgivingRegex();
+
+    [GeneratedRegex(@"\?\.(?:[\w.\[\]""]|\(\))*\.Should\(\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex SkippedAssertionRegex();
 
     [GeneratedRegex(@"catch\s*(?:\([^)]*\))?\s*(?:when\s*\([^)]*\)\s*)?\{\s*\}", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex EmptyCatchRegex();

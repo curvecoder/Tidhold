@@ -6,10 +6,12 @@
   <Folder Name="/tests/">
     <Project Path="tests/Tidhold.Architecture.Tests/Tidhold.Architecture.Tests.csproj" />
     <Project Path="tests/Tidhold.Ctl.Tests/Tidhold.Ctl.Tests.csproj" />
+    <Project Path="tests/Tidhold.SecurityScan.Tests/Tidhold.SecurityScan.Tests.csproj" />
     <Project Path="tests/Tidhold.Server.Tests/Tidhold.Server.Tests.csproj" />
     <Project Path="tests/Tidhold.Tests.E2E/Tidhold.Tests.E2E.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/Tidhold.Packaging/Tidhold.Packaging.csproj" />
+    <Project Path="tools/Tidhold.SecurityScan/Tidhold.SecurityScan.csproj" />
   </Folder>
 </Solution>
