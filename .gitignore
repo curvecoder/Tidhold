@@ -58,3 +58,6 @@ web/.svelte-kit/
 web/coverage/
 # Built by `npm run build` from web/ before the .NET build; regenerated on every build
 src/Tidhold.Server/wwwroot/
+
+# The launcher scripts of a release are sources, not build output.
+!deploy/bin/

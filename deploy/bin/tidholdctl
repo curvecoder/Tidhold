@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs tidholdctl from the current release, for the installation this script belongs to (ADR 0012).
+set -eu
+
+root=$(dirname -- "$(dirname -- "$(readlink -f -- "$0")")")
+export Tidhold__Releases__InstallDirectory="$root"
+if [ -z "${TIDHOLDCTL_SETTINGS:-}" ] && [ -f /etc/tidhold/tidholdctl.json ]; then
+  export TIDHOLDCTL_SETTINGS=/etc/tidhold/tidholdctl.json
+fi
+
+if [ -f "$root/current-release" ]; then
+  version=$(cat -- "$root/current-release")
+  exec "$root/releases/$version/ctl/tidholdctl" "$@"
+fi
+
+echo "No release is installed in $root: run deploy/install.sh from a release archive first." >&2
+exit 2

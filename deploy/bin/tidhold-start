@@ -1,0 +1,12 @@
+#!/bin/sh
+# Starts the server of the release named in current-release (ADR 0012). The service runs this script, so switching
+# release is rewriting one file and restarting the service.
+set -eu
+
+root=$(dirname -- "$(dirname -- "$(readlink -f -- "$0")")")
+version=$(cat -- "$root/current-release")
+server="$root/releases/$version/server"
+
+# ASP.NET Core finds appsettings.json and wwwroot in the working folder.
+cd -- "$server"
+exec "$server/Tidhold.Server" "$@"
