@@ -60,6 +60,16 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 | `Tidhold:BlockList:MaximumEntries` | `10000` | Nombre de réseaux que la liste de blocage peut contenir. Les administrateurs les ajoutent depuis l'écran d'administration ; la liste est gardée en mémoire et vérifiée avant tout autre traitement d'une requête. Les entrées expirées sont supprimées à l'ajout d'une nouvelle. |
 | `Tidhold:BlockList:MaximumDuration` | `365.00:00:00` | Durée maximale qu'un administrateur peut donner à un blocage. Un blocage sans durée dure jusqu'à son retrait. |
 
+## Fichiers
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Files:PortableNames` | `true` | Refuse les noms de fichiers et de dossiers que Windows ou un partage SMB refuseraient (`< > : " \| ? *`, un point ou une espace final, les noms de périphériques comme `CON`), pour que les données puissent passer sur n'importe quel disque. Sous Windows, les deux-points restent refusés même à `false`. |
+| `Tidhold:Files:MaximumPathLength` | `1024` | Longueur maximale d'un chemin dans un dossier personnel, en caractères, entre 1 et 32767. Chaque nom est en outre limité à 255 octets. |
+| `Tidhold:Files:DefaultLocationFolder` | `files` | Dossier du premier emplacement de stockage, créé à la première utilisation. Un chemin relatif part de `Tidhold:Storage:DataDirectory`. Utilisé seulement tant qu'aucun emplacement n'existe. |
+| `Tidhold:Files:DefaultLocationName` | `Default` | Nom affiché du premier emplacement de stockage. |
+| `Tidhold:Files:LocationNameMaximumLength` | `64` | Longueur maximale du nom d'un emplacement de stockage, entre 1 et 64. |
+
 ## Groupes
 
 | Réglage | Défaut | Description |

@@ -1,0 +1,56 @@
+# ADR-0008: File storage layout, path rules and the single access point
+
+**Date**: 2026-12-19
+**Status**: accepted
+**Deciders**: maintainer, Claude
+
+## Context
+
+Lot T3 puts user files on disk (ADR 0003). The server is exposed on the Internet, every path in a request comes from a client,
+files can be several gigabytes, and the administrator must be able to add disks and later move users between them (T9). The
+server runs on Linux in production and on Windows for development, and a location may sit on a network share.
+
+## Decision
+
+- **Locations.** A storage location is a folder declared by an administrator (absolute path, writable, overlapping no other
+  location, not containing the data directory). The first location, `Default`, is created on first use in a folder of the data
+  directory. Inside a location, Tidhold owns three folders: `homes/<user id>` (one per user, created on first use),
+  `.uploads` (files being received) and `deleted` (homes of deleted accounts, kept until an administrator removes them).
+- **Paths.** Every path from a client is parsed into a `RelativePath` value: segments separated by `/`, composed Unicode form,
+  no empty, `.` or `..` segment, no control character, no `\`, no `:` on Windows, at most 255 bytes per name and a configured
+  total length. With portable names on (the default), names that Windows or SMB shares refuse are refused everywhere
+  (`* ? " < > |`, a final dot or space, device names such as `CON`), so that data can move to any disk.
+- **One access point.** `FileAccessPolicy` is the only code that turns a user, a space and a relative path into a full path.
+  It checks the right to the space (in T3, only the user's own home), the location's availability, that the full path stays
+  under the space's root, and that no existing component of the path is a link, which could lead outside the root.
+- **Transfers.** Uploads stream into `.uploads` on the same disk, then move into place in one rename, so a reader never sees a
+  partial file and an interrupted upload leaves nothing in the home; leftovers are removed at start. The upload size has a
+  configured ceiling and is checked against the free space before writing. Downloads stream from disk with range support,
+  always as `application/octet-stream` attachments, so a stored HTML or SVG file never runs in the application's origin.
+
+## Alternatives Considered
+
+### Paths as plain strings checked with `Path.GetFullPath`
+- **Pros**: less code.
+- **Cons**: the check must be repeated at every call site; one forgotten call is a traversal.
+- **Why not**: a value that cannot hold `..` and one function that resolves it make the rule impossible to skip.
+
+### Write uploads directly at their final path
+- **Pros**: no rename.
+- **Cons**: readers and listings see partial files; an interrupted upload leaves a truncated file over a good one.
+- **Why not**: the rename is atomic on one disk and costs nothing.
+
+### Serve files inline with their own content type
+- **Pros**: a browser displays images and PDFs directly.
+- **Cons**: an uploaded HTML or SVG file would run scripts in the application's origin, with the user's session.
+- **Why not**: previews (T7) will be generated server-side; raw content is always an attachment.
+
+## Consequences
+
+### Positive
+- Traversal, link escapes and partial files are ruled out in one place, which the tests target directly.
+- Homes are a location plus a relative folder: moving a user (T9) changes one row.
+
+### Negative
+- Portable names refuse a few characters Linux would accept; an administrator can turn the rule off.
+- Nginx Proxy Manager must be told to accept and stream large bodies (`client_max_body_size`, `proxy_request_buffering`).

@@ -18,11 +18,17 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<UserGroup> Groups => Set<UserGroup>();
 
+    public DbSet<StorageLocation> StorageLocations => Set<StorageLocation>();
+
+    public DbSet<UserHome> UserHomes => Set<UserHome>();
+
     public DbSet<UserGroupMember> GroupMembers => Set<UserGroupMember>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.ApplyConfiguration(new StorageLocationConfiguration());
+        builder.ApplyConfiguration(new UserHomeConfiguration());
         builder.Entity<UserGroup>(group =>
         {
             group.ToTable("Groups");

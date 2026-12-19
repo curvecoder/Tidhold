@@ -60,6 +60,16 @@ With the default empty list, administration is reachable from the Internet and p
 | `Tidhold:BlockList:MaximumEntries` | `10000` | Networks the block list may hold. Administrators add them from the administration screen; the list is kept in memory and checked before any other processing of a request. Expired entries are removed when a new one is added. |
 | `Tidhold:BlockList:MaximumDuration` | `365.00:00:00` | Longest duration an administrator may give a block. A block without a duration lasts until it is removed. |
 
+## Files
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Files:PortableNames` | `true` | Refuses file and folder names that Windows or an SMB share would refuse (`< > : " \| ? *`, a final dot or space, device names such as `CON`), so that data can move to any disk. On Windows the colon is refused even when this is `false`. |
+| `Tidhold:Files:MaximumPathLength` | `1024` | Longest path inside a home, in characters, between 1 and 32767. Each name is also limited to 255 bytes. |
+| `Tidhold:Files:DefaultLocationFolder` | `files` | Folder of the first storage location, created on first use. A relative path is taken from `Tidhold:Storage:DataDirectory`. Used only while no storage location exists. |
+| `Tidhold:Files:DefaultLocationName` | `Default` | Name shown for the first storage location. |
+| `Tidhold:Files:LocationNameMaximumLength` | `64` | Longest storage location name, between 1 and 64. |
+
 ## Groups
 
 | Setting | Default | Description |

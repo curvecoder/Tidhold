@@ -1,0 +1,145 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Tidhold.Server.Data;
+using Tidhold.Server.Storage;
+
+namespace Tidhold.Server.Files;
+
+/// <summary>Storage locations as an administrator manages them: list, declare, choose the default, remove an unused one.</summary>
+internal static class StorageLocationEndpoints
+{
+    public static RouteGroupBuilder MapStorageLocationEndpoints(this RouteGroupBuilder administration)
+    {
+        var locations = administration.MapGroup("/storage-locations");
+        locations.MapGet(string.Empty, ListAsync);
+        locations.MapPost(string.Empty, AddAsync);
+        locations.MapPost("/{id:guid}/default", MakeDefaultAsync);
+        locations.MapDelete("/{id:guid}", RemoveAsync);
+
+        return administration;
+    }
+
+    private static async Task<IResult> ListAsync(HttpContext context, TidholdDbContext database, StorageLocationCatalog catalog)
+    {
+        await catalog.GetDefaultAsync(context.RequestAborted).ConfigureAwait(false);
+        var locations = await database.StorageLocations.AsNoTracking()
+            .OrderBy(location => location.Name)
+            .Select(location => new { Location = location, HomeCount = database.UserHomes.Count(home => home.LocationId == location.Id) })
+            .ToListAsync(context.RequestAborted)
+            .ConfigureAwait(false);
+
+        return TypedResults.Ok(locations.Select(entry => new StorageLocationSummary(
+            entry.Location.Id,
+            entry.Location.Name,
+            entry.Location.RootPath,
+            entry.Location.IsDefault,
+            StorageLocationCatalog.IsAvailable(entry.Location),
+            entry.HomeCount)));
+    }
+
+    private static async Task<IResult> AddAsync(
+        HttpContext context,
+        StorageLocationRequest request,
+        TidholdDbContext database,
+        StorageLocationCatalog catalog,
+        TimeProvider timeProvider,
+        IOptions<FilesOptions> files,
+        IOptions<StorageOptions> storage)
+    {
+        var name = request.Name?.Trim() ?? string.Empty;
+        if (name.Length == 0 || name.Length > files.Value.LocationNameMaximumLength || name.Any(char.IsControl))
+        {
+            return Invalid($"The name must have 1 to {files.Value.LocationNameMaximumLength} characters, without control characters.");
+        }
+
+        var (root, error) = await StorageFolder.CheckAsync(request.RootPath, context.RequestAborted).ConfigureAwait(false);
+        if (root is null)
+        {
+            return Invalid(error);
+        }
+
+        await catalog.GetDefaultAsync(context.RequestAborted).ConfigureAwait(false);
+        var existing = await database.StorageLocations.AsNoTracking().ToListAsync(context.RequestAborted).ConfigureAwait(false);
+        var dataDirectory = Path.GetFullPath(storage.Value.DataDirectory);
+        if (StorageFolder.Overlaps(root, dataDirectory) || existing.Exists(location => StorageFolder.Overlaps(root, location.RootPath)))
+        {
+            return Conflict("This folder contains or is inside the data directory or another storage location.");
+        }
+
+        var location = new StorageLocation { Id = Guid.NewGuid(), Name = name, RootPath = root, CreatedAt = timeProvider.GetUtcNow() };
+        database.StorageLocations.Add(location);
+        try
+        {
+            await database.SaveChangesAsync(context.RequestAborted).ConfigureAwait(false);
+        }
+        catch (DbUpdateException exception) when (ConstraintViolation.IsUniqueViolation(exception))
+        {
+            return Conflict("Another storage location has this name.");
+        }
+
+        return TypedResults.Created($"/api/admin/storage-locations/{location.Id}", new StorageLocationCreated(location.Id));
+    }
+
+    private static async Task<IResult> MakeDefaultAsync(HttpContext context, Guid id, TidholdDbContext database)
+    {
+        if (await database.StorageLocations.FindAsync([id], context.RequestAborted).ConfigureAwait(false) is not { } chosen)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (!StorageLocationCatalog.IsAvailable(chosen))
+        {
+            return Conflict("The folder of this location cannot be reached: new homes cannot be created there.");
+        }
+
+        var transaction = await database.Database.BeginTransactionAsync(context.RequestAborted).ConfigureAwait(false);
+        await using (transaction.ConfigureAwait(false))
+        {
+            await database.StorageLocations.Where(location => location.IsDefault && location.Id != id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(location => location.IsDefault, false), context.RequestAborted)
+                .ConfigureAwait(false);
+            chosen.IsDefault = true;
+            await database.SaveChangesAsync(context.RequestAborted).ConfigureAwait(false);
+            await transaction.CommitAsync(context.RequestAborted).ConfigureAwait(false);
+        }
+
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<IResult> RemoveAsync(HttpContext context, Guid id, TidholdDbContext database)
+    {
+        if (await database.StorageLocations.FindAsync([id], context.RequestAborted).ConfigureAwait(false) is not { } location)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (location.IsDefault)
+        {
+            return Conflict("Choose another default location before removing this one.");
+        }
+
+        if (await database.UserHomes.AnyAsync(home => home.LocationId == id, context.RequestAborted).ConfigureAwait(false))
+        {
+            return Conflict("Users have their home in this location: move them before removing it.");
+        }
+
+        // Only the row goes: the folder and anything in it stay on the disk.
+        database.StorageLocations.Remove(location);
+        try
+        {
+            await database.SaveChangesAsync(context.RequestAborted).ConfigureAwait(false);
+        }
+        catch (DbUpdateException exception) when (ConstraintViolation.IsUniqueViolation(exception))
+        {
+            return Conflict("A home was created in this location meanwhile.");
+        }
+
+        return TypedResults.NoContent();
+    }
+
+    private static IResult Invalid(string? detail) =>
+        TypedResults.Problem(detail, statusCode: StatusCodes.Status400BadRequest, title: "The storage location is not valid.");
+
+    private static IResult Conflict(string detail) =>
+        TypedResults.Problem(detail, statusCode: StatusCodes.Status409Conflict, title: "The storage location cannot be changed this way.");
+}

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Blocking;
+using Tidhold.Server.Files;
 using Tidhold.Server.Groups;
 
 namespace Tidhold.Server.Administration;
@@ -32,7 +33,8 @@ internal static class AdministrationRegistration
             .AddEndpointFilter<AdministrationAccess>()
             .MapUserAdministrationEndpoints()
             .MapGroupAdministrationEndpoints()
-            .MapBlockListEndpoints();
+            .MapBlockListEndpoints()
+            .MapStorageLocationEndpoints();
 
         return endpoints;
     }
