@@ -26,6 +26,14 @@ internal sealed class AccountOptions
     /// <summary>Start of the cookie names; two instances on the same host name need different prefixes.</summary>
     public string CookieNamePrefix { get; init; } = "__Host-tidhold";
 
+    /// <summary>Name shown by authenticator apps next to the account.</summary>
+    public string AuthenticatorIssuer { get; init; } = "Tidhold";
+
+    public int RecoveryCodeCount { get; init; } = 10;
+
+    /// <summary>Time allowed between the password and the second factor of a sign-in.</summary>
+    public TimeSpan SecondFactorTimeout { get; init; } = TimeSpan.FromMinutes(5);
+
     /// <summary>File that receives the setup code while no account exists; empty means <c>setup-code</c> in the data directory.</summary>
     public string SetupCodeFile { get; init; } = string.Empty;
 }

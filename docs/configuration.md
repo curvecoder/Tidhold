@@ -38,7 +38,19 @@ Durations use the `[d.]hh:mm:ss` format: `00:01:00` is one minute, `365.00:00:00
 | `Tidhold:Accounts:SessionLifetime` | `14.00:00:00` | A session ends after this time without any request; each request extends it. |
 | `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | How often a session is checked against its account, so a password change or "sign out everywhere" ends the other sessions within this delay. `00:00:00` checks every request. |
 | `Tidhold:Accounts:CookieNamePrefix` | `__Host-tidhold` | Start of the cookie names. Two instances on the same host name (different ports) need different prefixes. Letters, digits, `-` and `_` only; keep `__Host-` so browsers enforce secure cookies. |
+| `Tidhold:Accounts:AuthenticatorIssuer` | `Tidhold` | Name the authenticator app shows next to the account. |
+| `Tidhold:Accounts:RecoveryCodeCount` | `10` | Single-use recovery codes given when the authenticator app is turned on or the codes are renewed. |
+| `Tidhold:Accounts:SecondFactorTimeout` | `00:05:00` | Time allowed between the password and the code of a sign-in; after it, the password is asked again. |
 | `Tidhold:Accounts:SetupCodeFile` | `setup-code` under the data folder | While no account exists, the server writes here the code required to create the first administrator, and also to its log. The file is deleted once the administrator exists. |
+
+## Passkeys
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Passkeys:ServerDomain` | empty | Domain the passkeys are bound to, such as `cloud.example.org`. Empty uses the host name of each request. Changing it later makes the existing passkeys unusable. |
+| `Tidhold:Passkeys:AuthenticatorTimeout` | `00:05:00` | Time the browser leaves the user to answer the phone or security key. Browsers may ignore it. |
+| `Tidhold:Passkeys:NameMaximumLength` | `64` | Longest passkey name, such as "Phone". |
+| `Tidhold:Passkeys:MaximumPerUser` | `20` | Passkeys one account may hold. |
 
 ## Sign-in protection
 

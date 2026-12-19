@@ -38,7 +38,19 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 | `Tidhold:Accounts:SessionLifetime` | `14.00:00:00` | Une session se termine après ce délai sans aucune requête ; chaque requête la prolonge. |
 | `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | Fréquence à laquelle une session est vérifiée auprès de son compte, pour qu'un changement de mot de passe ou « déconnecter partout » ferme les autres sessions dans ce délai. `00:00:00` vérifie chaque requête. |
 | `Tidhold:Accounts:CookieNamePrefix` | `__Host-tidhold` | Début du nom des cookies. Deux instances sur le même nom d'hôte (ports différents) doivent avoir des préfixes différents. Lettres, chiffres, `-` et `_` seulement ; garder `__Host-` pour que les navigateurs imposent des cookies sécurisés. |
+| `Tidhold:Accounts:AuthenticatorIssuer` | `Tidhold` | Nom que l'application d'authentification affiche à côté du compte. |
+| `Tidhold:Accounts:RecoveryCodeCount` | `10` | Codes de secours à usage unique donnés à l'activation de l'application d'authentification ou au renouvellement des codes. |
+| `Tidhold:Accounts:SecondFactorTimeout` | `00:05:00` | Délai entre le mot de passe et le code d'une connexion ; passé ce délai, le mot de passe est redemandé. |
 | `Tidhold:Accounts:SetupCodeFile` | `setup-code` dans le dossier de données | Tant qu'aucun compte n'existe, le serveur écrit ici le code exigé pour créer le premier administrateur, ainsi que dans son journal. Le fichier est supprimé dès que l'administrateur existe. |
+
+## Passkeys
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Passkeys:ServerDomain` | vide | Domaine auquel les passkeys sont liées, par exemple `cloud.example.org`. Vide utilise le nom d'hôte de chaque requête. Le changer plus tard rend les passkeys existantes inutilisables. |
+| `Tidhold:Passkeys:AuthenticatorTimeout` | `00:05:00` | Temps que le navigateur laisse pour répondre sur le téléphone ou la clé de sécurité. Les navigateurs peuvent l'ignorer. |
+| `Tidhold:Passkeys:NameMaximumLength` | `64` | Longueur maximale du nom d'une passkey, par exemple « Téléphone ». |
+| `Tidhold:Passkeys:MaximumPerUser` | `20` | Passkeys qu'un compte peut avoir. |
 
 ## Protection de la connexion
 

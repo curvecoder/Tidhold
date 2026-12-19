@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
 using Tidhold.Server.Security;
 
@@ -15,8 +14,7 @@ internal sealed class PasswordSignInService(
     DecoyPasswordHash decoy,
     ClientFailureRecorder failures,
     CredentialCheckGate gate,
-    IOptions<SignInProtectionOptions> protection,
-    TimeProvider timeProvider)
+    AccountLockout lockout)
 {
     public Task<SignInOutcome> SignInAsync(HttpContext context, SignInRequest request) =>
         CheckAsync(context, request.UserName, request.Password, user => signIn.PasswordSignInAsync(user, request.Password, request.RememberMe, lockoutOnFailure: true));
@@ -38,13 +36,13 @@ internal sealed class PasswordSignInService(
         if (user is null || await users.IsLockedOutAsync(user).ConfigureAwait(false))
         {
             decoy.Verify(password);
-            return Fail(context);
+            return failures.Fail(context, SecurityEventKind.SignInFailed);
         }
 
         var result = await check(user).ConfigureAwait(false);
         if (result.Succeeded)
         {
-            await ResetLockoutsAsync(user).ConfigureAwait(false);
+            await lockout.ResetAsync(user).ConfigureAwait(false);
             return new SignInOutcome(SignInOutcomeKind.SignedIn);
         }
 
@@ -54,37 +52,7 @@ internal sealed class PasswordSignInService(
             return new SignInOutcome(SignInOutcomeKind.SecondFactorRequired);
         }
 
-        if (result.IsLockedOut)
-        {
-            await LockProgressivelyAsync(user).ConfigureAwait(false);
-        }
-
-        return Fail(context);
-    }
-
-    private SignInOutcome Fail(HttpContext context)
-    {
-        failures.RecordFailure(context, SecurityEventKind.SignInFailed);
-        return new SignInOutcome(SignInOutcomeKind.Failed);
-    }
-
-    // Identity has just locked the account for its fixed duration; the lockout is replaced by one that doubles each time.
-    private Task<IdentityResult> LockProgressivelyAsync(TidholdUser user)
-    {
-        var settings = protection.Value;
-        user.ConsecutiveLockouts++;
-        var duration = LockoutDuration.For(settings.AccountLockoutDuration, settings.MaximumLockoutDuration, user.ConsecutiveLockouts);
-        return users.SetLockoutEndDateAsync(user, timeProvider.GetUtcNow() + duration);
-    }
-
-    private async Task ResetLockoutsAsync(TidholdUser user)
-    {
-        if (user.ConsecutiveLockouts == 0)
-        {
-            return;
-        }
-
-        user.ConsecutiveLockouts = 0;
-        await users.UpdateAsync(user).ConfigureAwait(false);
+        await lockout.AfterFailureAsync(user, result).ConfigureAwait(false);
+        return failures.Fail(context, SecurityEventKind.SignInFailed);
     }
 }

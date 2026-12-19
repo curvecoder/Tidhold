@@ -34,9 +34,7 @@ internal static partial class AccountRegistration
                 identity.Lockout.MaxFailedAccessAttempts = protection.Value.AccountMaxFailures;
                 identity.Lockout.DefaultLockoutTimeSpan = protection.Value.AccountLockoutDuration;
             });
-        services.AddOptions<SecurityStampValidatorOptions>()
-            .Configure<IOptions<AccountOptions>>((validator, accounts) => validator.ValidationInterval = accounts.Value.SessionValidationInterval);
-
+        ConfigureSecondFactors(services);
         ConfigureCookies(services);
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
@@ -48,7 +46,11 @@ internal static partial class AccountRegistration
         services.AddSingleton<ClientFailureRecorder>();
         services.AddSingleton<CredentialCheckGate>();
         services.AddSingleton<AccountInputLimits>();
+        services.AddScoped<AccountLockout>();
         services.AddScoped<PasswordSignInService>();
+        services.AddScoped<SecondFactorSignInService>();
+        services.AddScoped<PasskeySignInService>();
+        services.AddScoped<SecondFactorChangeGuard>();
         services.AddScoped<AccountProfileReader>();
         services.AddHostedService<SetupCodeIssuer>();
         services.ConfigureHttpJsonOptions(json =>
@@ -67,6 +69,8 @@ internal static partial class AccountRegistration
         api.MapAuthEndpoints();
         api.MapSetupEndpoints();
         api.MapAccountEndpoints();
+        api.MapSecondFactorEndpoints();
+        api.MapPasskeyEndpoints();
 
         return endpoints;
     }
@@ -84,12 +88,23 @@ internal static partial class AccountRegistration
                 options => options.UserNameMaximumLength is >= 1 and <= MaximumStoredUserNameLength,
                 $"The setting {accounts}:UserNameMaximumLength must be between 1 and {MaximumStoredUserNameLength}.")
             .Validate(options => options.DisplayNameMaximumLength >= 1, $"The setting {accounts}:DisplayNameMaximumLength must be at least 1.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.AuthenticatorIssuer), $"The setting {accounts}:AuthenticatorIssuer cannot be empty.")
+            .Validate(options => options.RecoveryCodeCount >= 1, $"The setting {accounts}:RecoveryCodeCount must be at least 1.")
+            .Validate(options => options.SecondFactorTimeout > TimeSpan.Zero, $"The setting {accounts}:SecondFactorTimeout must be greater than zero.")
             .Validate(options => options.RequestBodyLimit >= 1024, $"The setting {accounts}:RequestBodyLimit must be at least 1024 bytes.")
             .Validate(options => options.SessionLifetime > TimeSpan.Zero, $"The setting {accounts}:SessionLifetime must be greater than zero.")
             .Validate(options => options.SessionValidationInterval >= TimeSpan.Zero, $"The setting {accounts}:SessionValidationInterval cannot be negative.")
             .Validate(
                 options => CookieNamePattern().IsMatch(options.CookieNamePrefix),
                 $"The setting {accounts}:CookieNamePrefix must contain only letters, digits, '-' and '_'.")
+            .ValidateOnStart();
+
+        const string passkeys = PasskeyOptions.SectionName;
+        services.AddOptions<PasskeyOptions>()
+            .Bind(configuration.GetSection(passkeys))
+            .Validate(options => options.AuthenticatorTimeout > TimeSpan.Zero, $"The setting {passkeys}:AuthenticatorTimeout must be greater than zero.")
+            .Validate(options => options.NameMaximumLength >= 1, $"The setting {passkeys}:NameMaximumLength must be at least 1.")
+            .Validate(options => options.MaximumPerUser >= 1, $"The setting {passkeys}:MaximumPerUser must be at least 1.")
             .ValidateOnStart();
 
         const string protection = SignInProtectionOptions.SectionName;
@@ -104,6 +119,28 @@ internal static partial class AccountRegistration
                 $"The setting {protection}:MaximumLockoutDuration cannot be shorter than the first lockout durations.")
             .Validate(options => options.TrackedAddresses >= 1, $"The setting {protection}:TrackedAddresses must be at least 1.")
             .ValidateOnStart();
+    }
+
+    private static void ConfigureSecondFactors(IServiceCollection services)
+    {
+        services.AddOptions<IdentityPasskeyOptions>()
+            .Configure<IOptions<PasskeyOptions>>((identity, passkeys) =>
+            {
+                identity.ServerDomain = string.IsNullOrWhiteSpace(passkeys.Value.ServerDomain) ? null : passkeys.Value.ServerDomain;
+                identity.AuthenticatorTimeout = passkeys.Value.AuthenticatorTimeout;
+            });
+        services.AddOptions<SecurityStampValidatorOptions>()
+            .Configure<IOptions<AccountOptions>>((validator, accounts) =>
+            {
+                validator.ValidationInterval = accounts.Value.SessionValidationInterval;
+
+                // Identity rebuilds the session from the account at each check and drops the two-factor mark; it is carried over.
+                validator.OnRefreshingPrincipal = context =>
+                {
+                    AccountClaims.CarryOver(context.CurrentPrincipal, context.NewPrincipal);
+                    return Task.CompletedTask;
+                };
+            });
     }
 
     private static void ConfigureCookies(IServiceCollection services)
@@ -132,6 +169,10 @@ internal static partial class AccountRegistration
                 {
                     cookie.Cookie.Name = $"{accounts.Value.CookieNamePrefix}-{suffix}";
                     SecureCookie(cookie.Cookie);
+                    if (string.Equals(scheme, IdentityConstants.TwoFactorUserIdScheme, StringComparison.Ordinal))
+                    {
+                        cookie.ExpireTimeSpan = accounts.Value.SecondFactorTimeout;
+                    }
                 });
         }
 

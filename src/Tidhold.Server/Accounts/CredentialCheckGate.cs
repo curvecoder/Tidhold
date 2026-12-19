@@ -33,12 +33,20 @@ internal sealed class CredentialCheckGate
         return new Slot(addressLock, accountLock);
     }
 
+    /// <summary>For checks that do not name an account up front, such as a passkey sign-in.</summary>
+    public async Task<IDisposable> EnterAsync(string addressKey, CancellationToken cancellationToken)
+    {
+        var addressLock = LockFor(_addressLocks, addressKey);
+        await addressLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return new Slot(addressLock, accountLock: null);
+    }
+
     private static SemaphoreSlim[] CreateLocks() => Enumerable.Range(0, LockCount).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
 
     private static SemaphoreSlim LockFor(SemaphoreSlim[] locks, string key) =>
         locks[(int)((uint)StringComparer.OrdinalIgnoreCase.GetHashCode(key) % LockCount)];
 
-    private sealed class Slot(SemaphoreSlim addressLock, SemaphoreSlim accountLock) : IDisposable
+    private sealed class Slot(SemaphoreSlim addressLock, SemaphoreSlim? accountLock) : IDisposable
     {
         private int _released;
 
@@ -49,7 +57,7 @@ internal sealed class CredentialCheckGate
                 return;
             }
 
-            accountLock.Release();
+            accountLock?.Release();
             addressLock.Release();
         }
     }

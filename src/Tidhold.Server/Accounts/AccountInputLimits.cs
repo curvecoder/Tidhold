@@ -6,8 +6,11 @@ namespace Tidhold.Server.Accounts;
 /// Rejects over-long fields before any database query or password hash, so a hostile request cannot make the server spend
 /// memory or time on them. The messages name the field and its limit, never its content.
 /// </summary>
-internal sealed class AccountInputLimits(IOptions<AccountOptions> options)
+internal sealed class AccountInputLimits(IOptions<AccountOptions> options, IOptions<PasskeyOptions> passkeys)
 {
+    // Codes are six digits or a recovery code of a dozen characters; anything longer is not a code. A format, not a choice.
+    private const int CodeMaximumLength = 64;
+
     public Dictionary<string, string[]>? Check(SignInRequest request) =>
         Errors(UserName(request.UserName), Password("password", request.Password));
 
@@ -19,6 +22,25 @@ internal sealed class AccountInputLimits(IOptions<AccountOptions> options)
 
     public Dictionary<string, string[]>? Check(ChangePasswordRequest request) =>
         Errors(Password("currentPassword", request.CurrentPassword), Password("newPassword", request.NewPassword));
+
+    public static Dictionary<string, string[]>? Check(SecondFactorSignInRequest request) => Errors(Field("code", request.Code, CodeMaximumLength));
+
+    public static Dictionary<string, string[]>? Check(RecoveryCodeSignInRequest request) => Errors(Field("code", request.Code, CodeMaximumLength));
+
+    public Dictionary<string, string[]>? Check(CurrentPasswordRequest request) => Errors(Password("currentPassword", request.CurrentPassword));
+
+    public Dictionary<string, string[]>? Check(EnableAuthenticatorRequest request) =>
+        Errors(Password("currentPassword", request.CurrentPassword), Field("code", request.Code, CodeMaximumLength));
+
+    public Dictionary<string, string[]>? Check(PasskeyRegistrationRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name))
+        {
+            return new Dictionary<string, string[]>(StringComparer.Ordinal) { ["name"] = ["Give the passkey a name, such as the device it is on."] };
+        }
+
+        return Errors(Field("name", request.Name, passkeys.Value.NameMaximumLength), Password("currentPassword", request.CurrentPassword));
+    }
 
     private (string Field, int Limit)? UserName(string value) => Field("userName", value, options.Value.UserNameMaximumLength);
 

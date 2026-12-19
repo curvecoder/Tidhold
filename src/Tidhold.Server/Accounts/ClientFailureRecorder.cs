@@ -16,6 +16,13 @@ internal sealed class ClientFailureRecorder(AddressSignInGuard guard, ISecurityE
         Record(context, kind);
     }
 
+    /// <summary>Records the failure and returns the outcome every failed credential check answers with.</summary>
+    public SignInOutcome Fail(HttpContext context, SecurityEventKind kind)
+    {
+        RecordFailure(context, kind);
+        return new SignInOutcome(SignInOutcomeKind.Failed);
+    }
+
     public void RecordBlocked(HttpContext context) => Record(context, SecurityEventKind.SignInBlocked);
 
     private void Record(HttpContext context, SecurityEventKind kind) =>

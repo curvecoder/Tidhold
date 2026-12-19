@@ -15,6 +15,12 @@ internal enum SecurityEventKind
 
     /// <summary>Wrong code while creating the first administrator.</summary>
     SetupCodeRejected,
+
+    /// <summary>Wrong authenticator or recovery code after a correct password.</summary>
+    SecondFactorFailed,
+
+    /// <summary>Passkey sign-in with an unknown, removed or invalid credential.</summary>
+    PasskeyFailed,
 }
 
 /// <summary>One line of the security log.</summary>

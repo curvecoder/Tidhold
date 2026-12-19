@@ -39,6 +39,9 @@ internal sealed class ApiSession : IDisposable
     public Task<HttpResponseMessage> PostAsync(string path, object? body, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Post, path, body, _antiforgeryToken, cancellationToken);
 
+    public Task<HttpResponseMessage> DeleteAsync(string path, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Delete, path, body: null, _antiforgeryToken, cancellationToken);
+
     public Task<HttpResponseMessage> PostWithoutTokenAsync(string path, object? body, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Post, path, body, antiforgeryToken: null, cancellationToken);
 
@@ -65,6 +68,8 @@ internal sealed class ApiSession : IDisposable
             request.Content = JsonContent.Create(body);
         }
 
+        // Browsers send the page origin with every request that changes state; passkey checks compare it with the credential.
+        request.Headers.Add("Origin", "https://localhost");
         if (antiforgeryToken is not null)
         {
             request.Headers.Add(AntiforgeryHeader, antiforgeryToken);

@@ -1,0 +1,102 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using Tidhold.Server.Data;
+
+namespace Tidhold.Server.Accounts;
+
+/// <summary>Passkeys of the signed-in user: register one from the browser, remove one.</summary>
+internal static class PasskeyEndpoints
+{
+    public static RouteGroupBuilder MapPasskeyEndpoints(this RouteGroupBuilder api)
+    {
+        var passkeys = api.MapGroup("/account/passkeys").RequireAuthorization();
+        passkeys.MapPost("/options", CreationOptionsAsync);
+        passkeys.MapPost(string.Empty, RegisterAsync);
+        passkeys.MapDelete("/{id}", RemoveAsync);
+
+        return api;
+    }
+
+    private static async Task<IResult> CreationOptionsAsync(HttpContext context, UserManager<TidholdUser> users, SignInManager<TidholdUser> signIn)
+    {
+        if (await users.GetUserAsync(context.User).ConfigureAwait(false) is not { UserName: { } userName } user)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var entity = new PasskeyUserEntity
+        {
+            Id = user.Id.ToString("D", CultureInfo.InvariantCulture),
+            Name = userName,
+            DisplayName = user.DisplayName,
+        };
+        return TypedResults.Content(await signIn.MakePasskeyCreationOptionsAsync(entity).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> RegisterAsync(
+        HttpContext context,
+        PasskeyRegistrationRequest request,
+        AccountInputLimits limits,
+        UserManager<TidholdUser> users,
+        SignInManager<TidholdUser> signIn,
+        SecondFactorChangeGuard guard,
+        IOptions<PasskeyOptions> options)
+    {
+        if (limits.Check(request) is { } invalid)
+        {
+            return TypedResults.ValidationProblem(invalid);
+        }
+
+        var (user, refusal) = await guard.AuthorizeAsync(context, request.CurrentPassword).ConfigureAwait(false);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        if ((await users.GetPasskeysAsync(user).ConfigureAwait(false)).Count >= options.Value.MaximumPerUser)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "This account has as many passkeys as allowed; remove one first.");
+        }
+
+        var attestation = await signIn.PerformPasskeyAttestationAsync(request.Credential).ConfigureAwait(false);
+
+        // The options were made for the signed-in user; a credential made for another account is refused.
+        if (!attestation.Succeeded || !string.Equals(attestation.UserEntity.Id, user.Id.ToString("D", CultureInfo.InvariantCulture), StringComparison.Ordinal))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["credential"] = ["The passkey could not be verified; start again from this page."],
+            });
+        }
+
+        attestation.Passkey.Name = request.Name.Trim();
+        var added = await users.AddOrUpdatePasskeyAsync(user, attestation.Passkey).ConfigureAwait(false);
+        if (!added.Succeeded)
+        {
+            return TypedResults.ValidationProblem(IdentityErrors.ToDictionary(added));
+        }
+
+        // The password and the new passkey were both just proved: this session counts as two factors.
+        await SessionRenewal.SignInAgainAsync(context, signIn, user, secondFactorUsed: true).ConfigureAwait(false);
+        return TypedResults.Created($"/api/account/passkeys/{PasskeyIds.Format(attestation.Passkey.CredentialId)}");
+    }
+
+    private static async Task<IResult> RemoveAsync(HttpContext context, string id, UserManager<TidholdUser> users, SecondFactorChangeGuard guard)
+    {
+        var (user, refusal) = await guard.AuthorizeAsync(context, currentPassword: null).ConfigureAwait(false);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        // Looked up among this user's passkeys only, so another account's passkey answers like one that does not exist.
+        if (PasskeyIds.Parse(id) is not { } credentialId || await users.GetPasskeyAsync(user, credentialId).ConfigureAwait(false) is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var removed = await users.RemovePasskeyAsync(user, credentialId).ConfigureAwait(false);
+        return removed.Succeeded ? TypedResults.NoContent() : TypedResults.ValidationProblem(IdentityErrors.ToDictionary(removed));
+    }
+}

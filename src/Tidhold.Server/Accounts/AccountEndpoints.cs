@@ -20,7 +20,7 @@ internal static class AccountEndpoints
     private static async Task<Results<Ok<AccountProfile>, UnauthorizedHttpResult>> GetProfileAsync(HttpContext context, AccountProfileReader profiles) =>
         await profiles.ReadAsync(context.User).ConfigureAwait(false) is { } profile ? TypedResults.Ok(profile) : TypedResults.Unauthorized();
 
-    private static async Task<Results<NoContent, ValidationProblem, UnauthorizedHttpResult, ProblemHttpResult>> ChangePasswordAsync(
+    private static async Task<IResult> ChangePasswordAsync(
         HttpContext context,
         ChangePasswordRequest request,
         AccountInputLimits limits,
@@ -41,13 +41,9 @@ internal static class AccountEndpoints
 
         // Checked like a sign-in, with the same lockouts, so a stolen session cannot be used to guess the current password.
         var check = await passwords.CheckCurrentPasswordAsync(context, userName, request.CurrentPassword).ConfigureAwait(false);
-        switch (check.Kind)
+        if (CurrentPasswordCheck.Refusal(check) is { } refusal)
         {
-            case SignInOutcomeKind.AddressLocked:
-                return TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests, detail: "Too many failed attempts from this address.");
-            case SignInOutcomeKind.Failed:
-                var mismatch = new IdentityErrorDescriber().PasswordMismatch();
-                return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { [mismatch.Code] = [mismatch.Description] });
+            return refusal;
         }
 
         user = await users.GetUserAsync(context.User).ConfigureAwait(false) ?? user;
