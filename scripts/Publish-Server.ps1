@@ -37,6 +37,10 @@ npm --prefix web run build
 Assert-LastExitCode "The interface build failed"
 
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
+# The checksum file lists the archives of this run only: a line left by an earlier build would point to an archive
+# that is not part of the release.
+$sums = Join-Path $OutputDirectory "SHA256SUMS.txt"
+if (Test-Path $sums) { Remove-Item $sums }
 foreach ($rid in $RuntimeIdentifiers) {
     $staging = Join-Path $work $rid
     if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }

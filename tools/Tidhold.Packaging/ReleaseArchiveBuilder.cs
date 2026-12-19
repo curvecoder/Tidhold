@@ -70,6 +70,9 @@ internal static class ReleaseArchiveBuilder
         var others = File.Exists(sums)
             ? (await File.ReadAllLinesAsync(sums, cancellationToken).ConfigureAwait(false)).Where(line => !line.EndsWith("  " + name, StringComparison.Ordinal))
             : [];
-        await File.WriteAllLinesAsync(sums, others.Append(string.Create(CultureInfo.InvariantCulture, $"{hash}  {name}")), cancellationToken).ConfigureAwait(false);
+        // Line feeds only, whatever system builds the release: sha256sum -c on Linux reads a carriage return as part of
+        // the file name. ReadAllLines above accepts both, so a file written by an older build is rewritten cleanly.
+        var lines = others.Append(string.Create(CultureInfo.InvariantCulture, $"{hash}  {name}"));
+        await File.WriteAllTextAsync(sums, string.Concat(lines.Select(line => line + "\n")), cancellationToken).ConfigureAwait(false);
     }
 }

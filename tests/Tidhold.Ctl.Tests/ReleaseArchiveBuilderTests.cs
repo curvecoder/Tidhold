@@ -43,6 +43,18 @@ public sealed class ReleaseArchiveBuilderTests : IDisposable
     }
 
     [Fact]
+    public async Task Write_WhenRunOnAnySystem_EndsChecksumLinesWithLineFeedsOnly()
+    {
+        // sha256sum -c on Linux reads a carriage return as part of the file name and fails on every line.
+        var archive = Path.Combine(directory.FullName, "out", "tidhold-2.0.0-linux-x64.tar.gz");
+
+        await ReleaseArchiveBuilder.WriteAsync(Staging("2.0.0"), archive, [], Token);
+
+        var text = await File.ReadAllTextAsync(Path.Combine(directory.FullName, "out", "SHA256SUMS.txt"), Token);
+        text.Should().NotContain("\r").And.EndWith("tidhold-2.0.0-linux-x64.tar.gz\n");
+    }
+
+    [Fact]
     public async Task Write_WhenTidholdctlUpdatesFromIt_InstallsTheRelease()
     {
         var archive = Path.Combine(directory.FullName, "out", "tidhold-2.0.0-linux-x64.tar.gz");
