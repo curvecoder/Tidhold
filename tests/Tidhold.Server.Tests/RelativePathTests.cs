@@ -99,6 +99,17 @@ public sealed class RelativePathTests
     }
 
     [Theory]
+    [InlineData("nul")]
+    [InlineData("CON")]
+    [InlineData("com1.txt")]
+    [InlineData("photos/aux")]
+    public void Parse_WhenTheServerRunsOnWindows_RefusesADeviceNameEvenWithoutPortableNames(string text)
+    {
+        // Windows opens the device, not a file: "nul" would swallow an upload and "con" write to the console.
+        RelativePath.Parse(text, Permissive with { IsWindows = true }).Path.Should().BeNull();
+    }
+
+    [Theory]
     [InlineData("name.")]
     [InlineData("...")]
     [InlineData("name ")]

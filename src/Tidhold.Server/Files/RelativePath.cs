@@ -132,18 +132,16 @@ internal sealed class RelativePath : IEquatable<RelativePath>
             return (null, "A name cannot end with a dot or a space.");
         }
 
-        return rules.PortableNames ? CheckPortable(name) : (name, null);
-    }
-
-    private static (string? Name, string? Error) CheckPortable(string name)
-    {
-        if (name.IndexOfAny(WindowsReservedCharacters) >= 0)
+        if (rules.PortableNames && name.IndexOfAny(WindowsReservedCharacters) >= 0)
         {
             return (null, "A name cannot contain < > : \" | ? or *.");
         }
 
+        // On Windows a device name opens the device whatever the folder: "nul" would swallow an upload.
         var stem = name.Split('.')[0];
-        return WindowsDeviceNames.Contains(stem) ? (null, $"\"{stem}\" is a device name on Windows.") : (name, null);
+        return (rules.IsWindows || rules.PortableNames) && WindowsDeviceNames.Contains(stem)
+            ? (null, $"\"{stem}\" is a device name on Windows.")
+            : (name, null);
     }
 
     private static bool HasOnlyPrintableText(string text)
