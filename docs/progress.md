@@ -60,7 +60,7 @@
 ## Next
 
 - T12 code is done: session keys in the data folder, signed releases (DER, key `deploy/release-signing.pub`, private key in `%USERPROFILE%\.tidhold`), `deploy/get-tidhold.sh` installs or updates in one command, AGPL-3.0 licence. `scripts/Test-Install.ps1` runs it in a throwaway Debian container. Left for T12: the checks on the real LXC behind Nginx Proxy Manager, with the user.
-- Run `scripts/Test-Security.ps1 -TlsHost <domain>` against the deployed front once Tidhold is behind Nginx Proxy Manager.
+- Deployed front scanned on 2026-12-20: testssl 96/100, ZAP baseline and throttled ZAP API scan (0 failures, 120 passes, 1 informative warning on the content type of unknown addresses), Nuclei low and above (no finding). Next lot: T13 hardening, before the trash.
 - Try `get-tidhold.sh`, an update and a rollback on the real Debian LXC (with systemd) before opening Tidhold to others.
 - Deleting an account is not built yet: the home moves to the `deleted` folder of its location (ADR 0008) until an administrator removes it.
 - Not yet tested against a real fail2ban: run `fail2ban-regex` on the proxy machine at the first deployment.
