@@ -198,6 +198,12 @@ Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque req
 | `Tidhold:RateLimiting:ExemptPaths` | vide | Préfixes de chemins jamais limités, chacun commençant par `/`. Les contrôles de santé sont limités comme tout chemin par défaut, puisque le proxy les rend accessibles depuis Internet. Une entrée vide ou `/` seul arrête le démarrage. |
 | `Tidhold:RateLimiting:Ipv6PrefixLength` | `64` | Les clients IPv6 sont comptés par réseau de cette longueur de préfixe, car une connexion domestique reçoit un /64 entier et pourrait changer d'adresse. |
 
+## Clés de session
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:DataProtection:KeysDirectory` | `keys` sous le dossier de données | Clés qui protègent les cookies de connexion, les jetons anti-falsification, les liens de compte et les liens publics déverrouillés. Elles survivent aux redémarrages, aux mises à jour et aux retours arrière ; les perdre déconnecte tout le monde et annule les liens envoyés. Seul le compte de service peut les lire ; gardez-les dans les sauvegardes du dossier de données. |
+
 ## Journal de sécurité
 
 | Réglage | Défaut | Description |
@@ -256,3 +262,4 @@ Envoyé sur les réponses HTTPS hors de l'environnement `Development`.
 | `Tidhold:Releases:ReleasesToKeep` | `3` | Anciennes versions que `prune` conserve en plus de la version courante et de la précédente. |
 | `Tidhold:Releases:DatabaseFile` | `/var/lib/tidhold/tidhold.db` | Base que `rollback --restore-database` remplace. Elle doit correspondre au dossier de données et au nom de fichier de la base du serveur. |
 | `Tidhold:Releases:BackupDirectory` | `/var/lib/tidhold/backups` | Dossier où le serveur écrit ses sauvegardes avant une migration, lu par `rollback --restore-database`. |
+| `Tidhold:Releases:SigningKeyFile` | `/etc/tidhold/release-signing.pub` | Clé publique qui doit avoir signé `SHA256SUMS.txt` ; `update` refuse toute autre version. Le script d'installation l'écrit depuis la première archive et ne la remplace jamais. |

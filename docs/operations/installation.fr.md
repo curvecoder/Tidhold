@@ -11,7 +11,9 @@ Ce guide installe Tidhold sur un serveur Debian ou Ubuntu, par exemple un conten
 - `deploy/` : le script d'installation, l'unité systemd, les scripts de lancement, des exemples de réglages, le filtre fail2ban et l'enveloppe LibreOffice ;
 - `release.json` : la version, à laquelle l'outil se fie plutôt qu'au nom du fichier.
 
-`SHA256SUMS.txt` est publié à côté des archives. Gardez-le à côté de l'archive téléchargée : l'outil refuse une archive dont l'empreinte ne correspond pas.
+`SHA256SUMS.txt` et sa signature `SHA256SUMS.txt.sig` sont publiés à côté des archives. Gardez-les tous deux à côté de l'archive téléchargée : l'outil refuse une archive dont l'empreinte ne correspond pas, et un fichier d'empreintes que la clé de publication n'a pas signé.
+
+L'archive contient aussi `deploy/release-signing.pub`, la clé publique de la clé de publication. La première installation la copie dans `/etc/tidhold/release-signing.pub` et les mises à jour suivantes sont vérifiées avec cette copie, jamais avec la clé contenue dans la nouvelle archive. Avant la première installation, assurez-vous que l'archive vient bien de votre dépôt : comparez `sha256sum deploy/release-signing.pub` avec l'empreinte donnée dans les notes de version.
 
 ## Première installation
 
@@ -19,7 +21,7 @@ En root :
 
 ```sh
 mkdir /tmp/tidhold && cd /tmp/tidhold
-# Copier ici tidhold-<version>-linux-x64.tar.gz et SHA256SUMS.txt, puis vérifier le téléchargement :
+# Copier ici tidhold-<version>-linux-x64.tar.gz, SHA256SUMS.txt et SHA256SUMS.txt.sig, puis vérifier le téléchargement :
 sha256sum --check --ignore-missing SHA256SUMS.txt
 tar -xzf tidhold-<version>-linux-x64.tar.gz
 sh deploy/install.sh "$PWD/tidhold-<version>-linux-x64.tar.gz"
@@ -30,8 +32,9 @@ sh deploy/install.sh "$PWD/tidhold-<version>-linux-x64.tar.gz"
 1. crée le compte système `tidhold` ;
 2. crée `/opt/tidhold` (versions), `/var/lib/tidhold` (données, lisibles par `tidhold` seul) et `/etc/tidhold` (réglages) ;
 3. copie les exemples de réglages dans `/etc/tidhold/tidhold.json` et `/etc/tidhold/tidholdctl.json`, seulement s'ils n'existent pas encore ;
-4. installe et active le service systemd `tidhold` ;
-5. lance `tidholdctl update`, qui installe la version, démarre le service et le vérifie.
+4. installe la clé publique de publication dans `/etc/tidhold/release-signing.pub`, seulement si elle n'existe pas encore ;
+5. installe et active le service systemd `tidhold` ;
+6. lance `tidholdctl update`, qui installe la version, démarre le service et le vérifie.
 
 Modifiez ensuite `/etc/tidhold/tidhold.json` (voir la [référence de la configuration](../configuration.fr.md)) :
 
@@ -49,7 +52,7 @@ sha256sum --check --ignore-missing SHA256SUMS.txt
 
 L'outil :
 
-1. vérifie l'archive avec `SHA256SUMS.txt` ;
+1. vérifie que `SHA256SUMS.txt.sig` est la signature de `SHA256SUMS.txt` par la clé de `/etc/tidhold/release-signing.pub`, puis vérifie l'archive avec `SHA256SUMS.txt` ;
 2. l'extrait dans `/opt/tidhold/releases/<version>/`, en refusant une version déjà installée ;
 3. écrit la nouvelle version dans `current-release` et l'ancienne dans `previous-release` ;
 4. redémarre le service ; le serveur sauvegarde la base avant de la migrer ;

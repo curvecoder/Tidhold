@@ -41,6 +41,9 @@ internal sealed class ReleasesOptions
     /// <summary>The server's database file, put back by rollback --restore-database.</summary>
     public string DatabaseFile { get; init; } = "/var/lib/tidhold/tidhold.db";
 
+    /// <summary>Public key that must have signed SHA256SUMS.txt before an update installs anything (ADR 0017).</summary>
+    public string SigningKeyFile { get; init; } = "/etc/tidhold/release-signing.pub";
+
     /// <summary>Folder where the server writes a database backup before each migration.</summary>
     public string BackupDirectory { get; init; } = "/var/lib/tidhold/backups";
 }

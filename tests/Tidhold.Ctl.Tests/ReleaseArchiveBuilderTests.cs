@@ -59,6 +59,11 @@ public sealed class ReleaseArchiveBuilderTests : IDisposable
     {
         var archive = Path.Combine(directory.FullName, "out", "tidhold-2.0.0-linux-x64.tar.gz");
         await ReleaseArchiveBuilder.WriteAsync(Staging("2.0.0"), archive, ["server/Tidhold.Server"], Token);
+        var privateKey = Path.Combine(directory.FullName, "release-signing.pem");
+        var publicKey = Path.Combine(directory.FullName, "release-signing.pub");
+        await File.WriteAllTextAsync(privateKey, TestReleaseKey.PrivatePem, Token);
+        await File.WriteAllTextAsync(publicKey, TestReleaseKey.PublicPem, Token);
+        await ReleaseSigner.SignAsync(Path.Combine(directory.FullName, "out", "SHA256SUMS.txt"), privateKey, publicKey, Token);
         using var fixture = new ControlFixture();
 
         var updated = await fixture.Deployer.UpdateAsync(archive, Token);

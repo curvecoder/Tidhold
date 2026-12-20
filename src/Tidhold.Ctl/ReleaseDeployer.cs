@@ -20,6 +20,11 @@ internal sealed class ReleaseDeployer(
             return await FailAsync("Another tidholdctl operation is running; nothing was changed.").ConfigureAwait(false);
         }
 
+        if (await ReleaseSignature.FindProblemAsync(archive, options.Value.SigningKeyFile, cancellationToken).ConfigureAwait(false) is { } untrusted)
+        {
+            return await FailAsync(untrusted + " Nothing was changed.").ConfigureAwait(false);
+        }
+
         if (await ReleaseChecksum.FindProblemAsync(archive, cancellationToken).ConfigureAwait(false) is { } damaged)
         {
             return await FailAsync(damaged + " Nothing was changed.").ConfigureAwait(false);

@@ -198,6 +198,12 @@ While both are empty, forwarded headers are ignored and every request is counted
 | `Tidhold:RateLimiting:ExemptPaths` | empty | Path prefixes never limited, each starting with `/`. Health checks are limited like any path by default, since the proxy makes them reachable from the Internet. An empty entry or `/` alone stops the start. |
 | `Tidhold:RateLimiting:Ipv6PrefixLength` | `64` | IPv6 clients are counted per network of this prefix length, since a home connection receives a whole /64 and could rotate addresses. |
 
+## Session keys
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:DataProtection:KeysDirectory` | `keys` under the data folder | Keys that protect sign-in cookies, anti-forgery tokens, account links and unlocked public links. They outlive restarts, updates and rollbacks; losing them signs everyone out and voids the links sent. Only the service account can read them; keep them in the backups of the data folder. |
+
 ## Security log
 
 | Setting | Default | Description |
@@ -256,3 +262,4 @@ Sent on HTTPS responses outside the `Development` environment.
 | `Tidhold:Releases:ReleasesToKeep` | `3` | Old releases that `prune` keeps besides the current and previous ones. |
 | `Tidhold:Releases:DatabaseFile` | `/var/lib/tidhold/tidhold.db` | Database that `rollback --restore-database` replaces. It must match the server's data folder and database file name. |
 | `Tidhold:Releases:BackupDirectory` | `/var/lib/tidhold/backups` | Folder where the server writes its backups before a migration, read by `rollback --restore-database`. |
+| `Tidhold:Releases:SigningKeyFile` | `/etc/tidhold/release-signing.pub` | Public key that must have signed `SHA256SUMS.txt`; `update` refuses any other release. The installation script writes it from the first archive and never replaces it. |

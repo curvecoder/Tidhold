@@ -18,6 +18,7 @@ AdministratorSettingsFile.Add(builder.Configuration, Environment.GetEnvironmentV
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddProblemDetails();
 builder.Services.AddTidholdStorage(builder.Configuration);
+builder.Services.AddTidholdKeyStorage(builder.Configuration);
 builder.Services.AddTidholdDatabase(builder.Configuration);
 builder.Services.AddTidholdFiles(builder.Configuration);
 builder.Services.AddTidholdPublicLinks(builder.Configuration);

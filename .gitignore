@@ -61,3 +61,7 @@ src/Tidhold.Server/wwwroot/
 
 # The launcher scripts of a release are sources, not build output.
 !deploy/bin/
+
+# Release signing keys stay with the maintainer (ADR 0017); only deploy/release-signing.pub is tracked.
+*.pem
+*.key

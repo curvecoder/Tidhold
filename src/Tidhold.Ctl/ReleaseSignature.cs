@@ -1,0 +1,57 @@
+using System.Security.Cryptography;
+
+namespace Tidhold.Ctl;
+
+/// <summary>
+/// Checks that the maintainer's key signed SHA256SUMS.txt, so that an archive replaced together with its checksum is
+/// refused (ADR 0017). The checksum then ties the archive to the signed file.
+/// </summary>
+internal static class ReleaseSignature
+{
+    public const string SignatureFile = ReleaseChecksum.SumsFile + ".sig";
+
+    private const string KeySetting = ReleasesOptions.SectionName + ":SigningKeyFile";
+
+    /// <summary>Checks the signature beside <paramref name="archive"/> with the public key in <paramref name="keyFile"/>.</summary>
+    /// <returns>The reason the release cannot be trusted, or null when its checksums are signed by the key.</returns>
+    public static async Task<string?> FindProblemAsync(string archive, string keyFile, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(keyFile))
+        {
+            return $"The trusted release key {keyFile} does not exist: install it, or set {KeySetting}.";
+        }
+
+        using var key = ECDsa.Create();
+        try
+        {
+            key.ImportFromPem(await File.ReadAllTextAsync(keyFile, cancellationToken).ConfigureAwait(false));
+        }
+        catch (ArgumentException)
+        {
+            return $"{keyFile} holds no public key in PEM form: check {KeySetting}.";
+        }
+
+        var folder = Path.GetDirectoryName(Path.GetFullPath(archive)) ?? ".";
+        var signaturePath = Path.Combine(folder, SignatureFile);
+        var sumsPath = Path.Combine(folder, ReleaseChecksum.SumsFile);
+        if (!File.Exists(signaturePath) || !File.Exists(sumsPath))
+        {
+            return $"{SignatureFile} was not found next to the archive: download it with the archive.";
+        }
+
+        byte[] signature;
+        try
+        {
+            signature = Convert.FromBase64String((await File.ReadAllTextAsync(signaturePath, cancellationToken).ConfigureAwait(false)).Trim());
+        }
+        catch (FormatException)
+        {
+            return $"{SignatureFile} is not a signature: download it again.";
+        }
+
+        var sums = await File.ReadAllBytesAsync(sumsPath, cancellationToken).ConfigureAwait(false);
+        return key.VerifyData(sums, signature, HashAlgorithmName.SHA256)
+            ? null
+            : $"{ReleaseChecksum.SumsFile} is not signed by the trusted release key: this archive may have been altered.";
+    }
+}

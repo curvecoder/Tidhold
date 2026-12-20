@@ -29,6 +29,7 @@ internal static class ReleaseArchiveWriter
         var sums = Path.Combine(folder, "SHA256SUMS.txt");
         var hash = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(archive)));
         File.AppendAllText(sums, $"{hash}  {fileName}\n");
+        TestReleaseKey.Sign(sums);
         return archive;
     }
 }

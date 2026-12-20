@@ -5,7 +5,7 @@
 # tidholdctl install and check the release. Later releases are installed with: /opt/tidhold/bin/tidholdctl update <archive>
 set -eu
 
-archive=${1:?Give the path of the release archive; SHA256SUMS.txt must be beside it.}
+archive=${1:?Give the path of the release archive; SHA256SUMS.txt and SHA256SUMS.txt.sig must be beside it.}
 here=$(dirname -- "$(readlink -f -- "$0")")
 release=$(dirname -- "$here")
 root=/opt/tidhold
@@ -24,6 +24,9 @@ install -m 755 "$here/bin/tidhold-start" "$here/bin/tidholdctl" "$root/bin/"
 # The administrator's settings survive every update: never overwrite them.
 [ -f /etc/tidhold/tidhold.json ] || install -m 640 -o root -g tidhold "$here/settings/tidhold.json" /etc/tidhold/tidhold.json
 [ -f /etc/tidhold/tidholdctl.json ] || install -m 640 "$here/settings/tidholdctl.json" /etc/tidhold/tidholdctl.json
+
+# The key that checks every later release (ADR 0017). It is never replaced: a forged archive cannot bring its own.
+[ -f /etc/tidhold/release-signing.pub ] || install -m 644 "$here/release-signing.pub" /etc/tidhold/release-signing.pub
 
 install -m 644 "$here/systemd/tidhold.service" /etc/systemd/system/tidhold.service
 systemctl daemon-reload

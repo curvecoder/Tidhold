@@ -18,7 +18,9 @@ internal sealed class ControlFixture : IDisposable
             DatabaseFile = Path.Combine(directory.FullName, "data", "tidhold.db"),
             BackupDirectory = Path.Combine(directory.FullName, "data", "backups"),
             ReleasesToKeep = releasesToKeep,
+            SigningKeyFile = Path.Combine(directory.FullName, "release-signing.pub"),
         });
+        File.WriteAllText(Options.Value.SigningKeyFile, TestReleaseKey.PublicPem);
         Directory.CreateDirectory(Options.Value.InstallDirectory);
         Directory.CreateDirectory(Options.Value.BackupDirectory);
         Layout = new ReleaseLayout(Options, Clock);

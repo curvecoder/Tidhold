@@ -64,7 +64,7 @@ administrator rights, where the tests run.
 
 ### Risks
 - `SHA256SUMS.txt` comes from the same place as the archive: it detects a damaged download, not a forged release.
-  Signing releases is left for later.
+  Releases are now signed: see ADR 0017.
 - The tool runs as root to restart the service; it only reads archives the administrator gives it and writes under the
   installation folder. The archive is read twice (checksum, then extraction): it must sit in a folder only root can
   write, as the installation guide does.

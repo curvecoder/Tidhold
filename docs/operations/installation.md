@@ -11,7 +11,9 @@ This guide installs Tidhold on a Debian or Ubuntu server, for example a Proxmox 
 - `deploy/`: the installation script, the systemd unit, the launcher scripts, example settings, the fail2ban filter and the LibreOffice wrapper;
 - `release.json`: the version, which the tool trusts rather than the file name.
 
-`SHA256SUMS.txt` is published beside the archives. Keep it next to the archive you download: the tool refuses an archive whose checksum does not match.
+`SHA256SUMS.txt` and its signature `SHA256SUMS.txt.sig` are published beside the archives. Keep both next to the archive you download: the tool refuses an archive whose checksum does not match, and a checksum file that the release key did not sign.
+
+The archive also holds `deploy/release-signing.pub`, the public key of the release key. The first installation copies it to `/etc/tidhold/release-signing.pub` and later updates are checked against that copy, never against the key inside the new archive. Before the first installation, make sure the archive comes from your own copy of the repository: compare `sha256sum deploy/release-signing.pub` with the fingerprint given in the release notes.
 
 ## First installation
 
@@ -19,7 +21,7 @@ As root:
 
 ```sh
 mkdir /tmp/tidhold && cd /tmp/tidhold
-# Copy tidhold-<version>-linux-x64.tar.gz and SHA256SUMS.txt here, then check the download:
+# Copy tidhold-<version>-linux-x64.tar.gz, SHA256SUMS.txt and SHA256SUMS.txt.sig here, then check the download:
 sha256sum --check --ignore-missing SHA256SUMS.txt
 tar -xzf tidhold-<version>-linux-x64.tar.gz
 sh deploy/install.sh "$PWD/tidhold-<version>-linux-x64.tar.gz"
@@ -30,8 +32,9 @@ sh deploy/install.sh "$PWD/tidhold-<version>-linux-x64.tar.gz"
 1. creates the `tidhold` system account;
 2. creates `/opt/tidhold` (releases), `/var/lib/tidhold` (data, readable by `tidhold` only) and `/etc/tidhold` (settings);
 3. copies the example settings to `/etc/tidhold/tidhold.json` and `/etc/tidhold/tidholdctl.json`, only if they do not exist yet;
-4. installs and enables the `tidhold` systemd service;
-5. runs `tidholdctl update`, which installs the release, starts the service and checks it.
+4. installs the release public key to `/etc/tidhold/release-signing.pub`, only if it does not exist yet;
+5. installs and enables the `tidhold` systemd service;
+6. runs `tidholdctl update`, which installs the release, starts the service and checks it.
 
 Then edit `/etc/tidhold/tidhold.json` (see the [configuration reference](../configuration.md)):
 
@@ -49,7 +52,7 @@ sha256sum --check --ignore-missing SHA256SUMS.txt
 
 The tool:
 
-1. checks the archive against `SHA256SUMS.txt`;
+1. checks that `SHA256SUMS.txt.sig` is the signature of `SHA256SUMS.txt` by the key in `/etc/tidhold/release-signing.pub`, then checks the archive against `SHA256SUMS.txt`;
 2. extracts it into `/opt/tidhold/releases/<version>/`, refusing a version already installed;
 3. writes the new version into `current-release` and the old one into `previous-release`;
 4. restarts the service; the server backs up the database before migrating it;

@@ -12,7 +12,8 @@ namespace Tidhold.Server.Tests;
 /// </summary>
 public sealed class TidholdServerFactory(
     IReadOnlyDictionary<string, string>? settings = null,
-    Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<Program>
+    Action<IServiceCollection>? configureServices = null,
+    string? contentRoot = null) : WebApplicationFactory<Program>
 {
     private readonly string _logDirectory = Directory.CreateTempSubdirectory("tidhold-log-").FullName;
     private bool _keepLogUntilRead;
@@ -45,6 +46,11 @@ public sealed class TidholdServerFactory(
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        if (contentRoot is not null)
+        {
+            builder.UseContentRoot(contentRoot);
+        }
+
         builder.UseSetting("Tidhold:Storage:DataDirectory", DataDirectory);
         builder.UseSetting("Tidhold:Security:LogFile", SecurityLogPath);
         foreach (var (key, value) in settings ?? new Dictionary<string, string>(StringComparer.Ordinal))

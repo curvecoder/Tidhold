@@ -17,3 +17,5 @@
 | [0013](0013-moving-a-home-between-locations.md) | Moving a user's home between storage locations | accepted | 2026-12-19 |
 | [0014](0014-security-test-suite.md) | Security test suite against a throwaway local instance | accepted | 2026-12-19 |
 | [0015](0015-visual-design.md) | Visual design of the interface | accepted | 2026-12-19 |
+| [0016](0016-data-protection-keys.md) | Data Protection keys in the data folder, under a fixed application name | accepted | 2026-12-20 |
+| [0017](0017-signed-releases.md) | Signed releases checked against a key installed once | accepted | 2026-12-20 |

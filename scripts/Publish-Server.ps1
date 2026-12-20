@@ -1,6 +1,7 @@
 ﻿<#
 .SYNOPSIS
-Builds the release archives of Tidhold (ADR 0012): tidhold-<version>-<rid>.tar.gz and SHA256SUMS.txt, in
+Builds the release archives of Tidhold (ADR 0012): tidhold-<version>-<rid>.tar.gz, SHA256SUMS.txt and its signature
+SHA256SUMS.txt.sig (ADR 0017), in
 <ARTIFACTS_ROOT>\Tidhold\dist unless -OutputDirectory says otherwise.
 
 .DESCRIPTION
@@ -11,7 +12,9 @@ release.json, then writes the archive with Unix modes and its checksum. The vers
 param (
     [string[]]$RuntimeIdentifiers = @("linux-x64", "linux-arm64"),
     # Empty means the artifacts folder: Windows PowerShell 5.1 leaves $PSScriptRoot empty in parameter defaults.
-    [string]$OutputDirectory = ""
+    [string]$OutputDirectory = "",
+    # The maintainer's private key (ADR 0017); it never enters the repository.
+    [string]$SigningKey = $(if ($env:TIDHOLD_SIGNING_KEY) { $env:TIDHOLD_SIGNING_KEY } else { Join-Path $HOME ".tidhold\release-signing.pem" })
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,6 +28,14 @@ if (-not $OutputDirectory) { $OutputDirectory = Join-Path $artifactsRoot "Tidhol
 
 function Assert-LastExitCode ($message) {
     if ($LASTEXITCODE -ne 0) { throw "$message (exit code: $LASTEXITCODE)" }
+}
+
+# Checked before the long build: a release without its signature cannot be installed by tidholdctl.
+if (-not (Test-Path $SigningKey)) {
+    throw "The release signing key $SigningKey was not found. Create it once with: dotnet run --project tools/Tidhold.Packaging -- keys $SigningKey deploy/release-signing.pub"
+}
+if (-not (Test-Path (Join-Path $root "deploy\release-signing.pub"))) {
+    throw "deploy/release-signing.pub is missing: installations would have no key to check releases with."
 }
 
 $version = (dotnet msbuild src/Tidhold.Server/Tidhold.Server.csproj -t:MinVer -getProperty:MinVerVersion -nologo).Trim()
@@ -62,3 +73,7 @@ foreach ($rid in $RuntimeIdentifiers) {
     Assert-LastExitCode "Writing the archive for $rid failed"
     Write-Host "Wrote $archive"
 }
+
+dotnet run --project tools/Tidhold.Packaging -c Release -- sign $sums $SigningKey (Join-Path $root "deploy\release-signing.pub")
+Assert-LastExitCode "Signing $sums failed"
+Write-Host "Wrote $sums.sig"

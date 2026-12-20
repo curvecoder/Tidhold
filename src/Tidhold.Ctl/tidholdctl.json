@@ -12,7 +12,8 @@
       "RequestTimeout": "00:00:10",
       "ReleasesToKeep": 3,
       "DatabaseFile": "/var/lib/tidhold/tidhold.db",
-      "BackupDirectory": "/var/lib/tidhold/backups"
+      "BackupDirectory": "/var/lib/tidhold/backups",
+      "SigningKeyFile": "/etc/tidhold/release-signing.pub"
     }
   }
 }
