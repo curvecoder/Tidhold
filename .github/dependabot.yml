@@ -1,0 +1,18 @@
+# Version updates. Security alerts are switched on in the repository settings and do not depend on this file.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # Shared frameworks come from a private feed that Dependabot cannot read; they are updated by hand.
+      - dependency-name: "FileForge.*"
+      - dependency-name: "LocaleForge*"
+      - dependency-name: "SqliteForge*"
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
