@@ -59,7 +59,22 @@ internal static class FilesRegistration
 
         // Registered after the database, so that the migrations have run when it reads the locations.
         services.AddHostedService<UploadLeftoverStartup>();
-        return services.AddTrash(configuration).AddHomeMoves(configuration);
+        return services.AddTrash(configuration).AddHomeMoves(configuration).AddQuotas(configuration);
+    }
+
+    /// <summary>Storage limits per account and the cache of what each one uses (ADR 0021).</summary>
+    private static IServiceCollection AddQuotas(this IServiceCollection services, IConfiguration configuration)
+    {
+        const string quotas = QuotaOptions.SectionName;
+        services.AddOptions<QuotaOptions>()
+            .Bind(configuration.GetSection(quotas))
+            .Validate(
+                options => options.DefaultBytes is >= 0 and <= StorageQuotaService.MaximumBytes,
+                $"The setting {quotas}:DefaultBytes must be between 0 and {StorageQuotaService.MaximumBytes}; 0 means no limit.")
+            .Validate(options => options.UsageCacheDuration >= TimeSpan.Zero, $"The setting {quotas}:UsageCacheDuration cannot be negative.")
+            .ValidateOnStart();
+        services.AddSingleton<StorageUsageCache>();
+        return services.AddScoped<StorageQuotaService>();
     }
 
     /// <summary>The trash and its purge (ADR 0019); the worker needs the migrated database.</summary>
@@ -136,6 +151,7 @@ internal static class FilesRegistration
         shares.MapPut("/{id:guid}/grants", ShareGrantEndpoints.GrantAsync).WithMetadata(bodyLimit);
         shares.MapDelete("/{id:guid}/grants/{kind}/{granteeId:guid}", ShareGrantEndpoints.RevokeAsync);
         endpoints.MapGet("/api/directory", DirectoryEndpoints.SearchAsync).RequireAuthorization();
+        endpoints.MapGet("/api/account/storage", StorageQuotaEndpoints.GetOwnAsync).RequireAuthorization();
         return endpoints.MapTidholdTrash();
     }
 }

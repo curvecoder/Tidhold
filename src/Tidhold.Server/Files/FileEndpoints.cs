@@ -1,4 +1,5 @@
 using System.Buffers;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using Tidhold.Server.Storage;
@@ -135,6 +136,7 @@ internal static partial class FileEndpoints
         IFreeSpaceReader freeSpace,
         IOptions<FilesOptions> files,
         IOptions<StorageOptions> storage,
+        StorageQuotaService quotas,
         ILoggerFactory loggers)
     {
         var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write).ConfigureAwait(false);
@@ -152,22 +154,60 @@ internal static partial class FileEndpoints
                 title: "Too many uploads at once.");
         }
 
-        var space = new UploadSpace(freeSpace, grant.LocationRootPath, storage.Value.MinimumFreeSpaceMegabytes * BytesPerMegabyte);
-        var refusal = CheckTarget(grant, relative, overwrite == true) ?? CheckSize(context.Request.ContentLength, files.Value, space);
+        var refusal = CheckTarget(grant, relative, overwrite == true);
         if (refusal is not null)
         {
             return refusal;
         }
 
+        // A replaced file frees its own length, so only the difference counts against the quota of the space's owner.
+        var replaced = overwrite == true && File.Exists(grant.FullPath) ? new FileInfo(grant.FullPath).Length : 0;
+        // Checked before the quota, whose first read of an account walks its home.
+        if (context.Request.ContentLength > files.Value.MaximumUploadBytes)
+        {
+            return TooLarge(files.Value.MaximumUploadBytes);
+        }
+
+        // A body without length reserves nothing: it is held to what is left when it starts, and other uploads running meanwhile
+        // can still use the same room (ADR 0021).
+        using var reservation = await quotas.ReserveAsync(grant.OwnerId, (context.Request.ContentLength ?? 0) - replaced, context.RequestAborted).ConfigureAwait(false);
+        var quotaBytes = reservation.RemainingBytes == long.MaxValue ? long.MaxValue : reservation.RemainingBytes + replaced;
+        var space = new UploadSpace(freeSpace, grant.LocationRootPath, storage.Value.MinimumFreeSpaceMegabytes * BytesPerMegabyte, quotaBytes);
+        refusal = CheckSize(context.Request.ContentLength, files.Value, space);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        var result = await ReceiveAsync(context, grant, relative, overwrite == true, files.Value, space, loggers).ConfigureAwait(false);
+        if (result is Created<FileEntry> { Value.Size: { } size })
+        {
+            // Counted before the reservation ends, so that the bytes are never missing from both.
+            quotas.Added(grant.OwnerId, size - replaced);
+        }
+
+        return result;
+    }
+
+    private static async Task<IResult> ReceiveAsync(
+        HttpContext context,
+        FileAccessGrant grant,
+        RelativePath relative,
+        bool overwrite,
+        FilesOptions files,
+        UploadSpace space,
+        ILoggerFactory loggers)
+    {
         var uploads = Directory.CreateDirectory(Path.Combine(grant.LocationRootPath, UploadsFolder)).FullName;
         var staged = Path.Combine(uploads, $"{Guid.NewGuid():N}{PartialFileExtension}");
         try
         {
-            return await CopyBodyAsync(context.Request.Body, staged, files.Value, space, context.RequestAborted).ConfigureAwait(false) switch
+            return await CopyBodyAsync(context.Request.Body, staged, files, space, context.RequestAborted).ConfigureAwait(false) switch
             {
-                CopyOutcome.TooLarge => TooLarge(files.Value.MaximumUploadBytes),
+                CopyOutcome.TooLarge => TooLarge(files.MaximumUploadBytes),
                 CopyOutcome.DiskFull => DiskFull(),
-                _ => Publish(staged, grant, relative, overwrite == true, loggers.CreateLogger(typeof(FileEndpoints))),
+                CopyOutcome.QuotaUsedUp => QuotaUsedUp(),
+                _ => Publish(staged, grant, relative, overwrite, loggers.CreateLogger(typeof(FileEndpoints))),
             };
         }
         finally
@@ -199,6 +239,11 @@ internal static partial class FileEndpoints
             return TooLarge(files.MaximumUploadBytes);
         }
 
+        if (length > space.QuotaBytes)
+        {
+            return QuotaUsedUp();
+        }
+
         return space.Allows(length ?? 0) ? null : DiskFull();
     }
 
@@ -221,6 +266,12 @@ internal static partial class FileEndpoints
                     if (total > files.MaximumUploadBytes)
                     {
                         return CopyOutcome.TooLarge;
+                    }
+
+                    // A body sent without a length is counted while it arrives.
+                    if (total > space.QuotaBytes)
+                    {
+                        return CopyOutcome.QuotaUsedUp;
                     }
 
                     if (total >= nextCheck)
@@ -283,6 +334,12 @@ internal static partial class FileEndpoints
             statusCode: StatusCodes.Status507InsufficientStorage,
             title: "Not enough space.");
 
+    private static IResult QuotaUsedUp() =>
+        TypedResults.Problem(
+            "The storage quota of this space is used up: delete files and empty the trash, or ask the administrator for more space.",
+            statusCode: StatusCodes.Status507InsufficientStorage,
+            title: "Storage quota reached.");
+
     private static IResult FolderNotFound() =>
         TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This folder does not exist.");
 
@@ -299,13 +356,15 @@ internal enum CopyOutcome
     Complete,
     TooLarge,
     DiskFull,
+    QuotaUsedUp,
 }
 
-/// <summary>Keeps the free space the readiness check asks for on the disk an upload writes to.</summary>
+/// <summary>Keeps the free space the readiness check asks for on the disk an upload writes to, and the owner's quota.</summary>
 /// <param name="Reader">Reads the free space.</param>
 /// <param name="Folder">A folder on the disk.</param>
 /// <param name="MinimumBytes">Space that must stay free.</param>
-internal sealed record UploadSpace(IFreeSpaceReader Reader, string Folder, long MinimumBytes)
+/// <param name="QuotaBytes">Bytes the quota of the space's owner still allows for this upload.</param>
+internal sealed record UploadSpace(IFreeSpaceReader Reader, string Folder, long MinimumBytes, long QuotaBytes)
 {
     /// <summary>Whether <paramref name="bytes"/> more can be written; true when the system cannot tell the free space.</summary>
     public bool Allows(long bytes) => Reader.GetAvailableBytes(Folder) is not { } available || available - bytes >= MinimumBytes;

@@ -13,4 +13,7 @@ internal sealed class TidholdUser : IdentityUser<Guid>
 
     /// <summary>Set by an administrator: the account keeps its data but cannot sign in, and its sessions end.</summary>
     public bool IsDisabled { get; set; }
+
+    /// <summary>Storage limit set by an administrator: null follows the default, 0 means no limit (ADR 0021).</summary>
+    public long? QuotaBytes { get; set; }
 }

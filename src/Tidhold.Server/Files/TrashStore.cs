@@ -27,7 +27,12 @@ internal sealed record TrashRestore(string? Path, TrashRestoreFailure? Failure);
 /// entry, out of reach of every file path (ADR 0019).
 /// </summary>
 internal sealed partial class TrashStore(
-    TidholdDbContext database, TimeProvider clock, HomeMoveCopier copier, FileNameRules rules, ILogger<TrashStore> logger)
+    TidholdDbContext database,
+    TimeProvider clock,
+    HomeMoveCopier copier,
+    FileNameRules rules,
+    StorageUsageCache usages,
+    ILogger<TrashStore> logger)
 {
     /// <summary>Folder of a location that holds the trash.</summary>
     public const string Folder = "trash";
@@ -87,7 +92,8 @@ internal sealed partial class TrashStore(
         // Measured once in the trash, so that the delete itself is a single rename, however large the folder.
         if (isFolder)
         {
-            var size = SizeOf(target);
+            // The entry is already in the trash: its size is recorded even when the client left meanwhile.
+            var size = FolderSize.Measure(target, CancellationToken.None);
             await database.TrashItems.Where(entry => entry.Id == item.Id)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Size, size), CancellationToken.None).ConfigureAwait(false);
         }
@@ -171,6 +177,9 @@ internal sealed partial class TrashStore(
         }
 
         await DropAsync(item.Id, CancellationToken.None).ConfigureAwait(false);
+
+        // The only way bytes leave an account: its cached usage would otherwise refuse uploads until it expires.
+        usages.Forget(item.OwnerId);
         return true;
     }
 
@@ -283,11 +292,6 @@ internal sealed partial class TrashStore(
     }
 
     // Links inside the entry are not followed: their targets are not part of what was deleted.
-    private static long SizeOf(string folder) =>
-        new DirectoryInfo(folder)
-            .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true })
-            .Sum(file => file.Length);
-
     private void RemoveItemFolder(string folder)
     {
         try

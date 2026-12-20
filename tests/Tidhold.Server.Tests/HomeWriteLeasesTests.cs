@@ -40,4 +40,21 @@ public sealed class HomeWriteLeasesTests
         other.Should().NotBeNull();
         allowed.Should().NotBeNull();
     }
+
+    [Fact]
+    public async Task Unblock_WhenTwoBlocksWereTaken_RefusesWritesUntilBothEnd()
+    {
+        var leases = new HomeWriteLeases();
+        var owner = Guid.NewGuid();
+        await leases.BlockAsync(owner, Token);
+        await leases.BlockAsync(owner, Token);
+
+        leases.Unblock(owner);
+        var refused = leases.TryEnter(owner);
+        leases.Unblock(owner);
+        using var allowed = leases.TryEnter(owner);
+
+        refused.Should().BeNull();
+        allowed.Should().NotBeNull();
+    }
 }

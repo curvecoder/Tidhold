@@ -2,11 +2,15 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Data;
+using Tidhold.Server.Files;
 
 namespace Tidhold.Server.Administration;
 
-/// <summary>Builds the administration view of accounts in a fixed number of queries, whatever the number of users.</summary>
-internal sealed class UserSummaryReader(TidholdDbContext database, UserManager<TidholdUser> users, TimeProvider timeProvider)
+/// <summary>
+/// Builds the administration view of accounts in a fixed number of queries, whatever the number of users; the storage used
+/// comes from the usage cache and walks only the homes whose value expired.
+/// </summary>
+internal sealed class UserSummaryReader(TidholdDbContext database, UserManager<TidholdUser> users, StorageQuotaService quotas, TimeProvider timeProvider)
 {
     public async Task<IReadOnlyList<UserSummary>> ReadAllAsync(CancellationToken cancellationToken)
     {
@@ -18,17 +22,25 @@ internal sealed class UserSummaryReader(TidholdDbContext database, UserManager<T
             .ToDictionaryAsync(entry => entry.UserId, entry => entry.Count, cancellationToken)
             .ConfigureAwait(false);
 
-        return [.. accounts.Select(user => Summarize(user, administrators.Contains(user.Id), passkeys.GetValueOrDefault(user.Id)))];
+        var summaries = new List<UserSummary>(accounts.Count);
+        foreach (var user in accounts)
+        {
+            var used = await quotas.UsageOfAsync(user.Id, cancellationToken).ConfigureAwait(false);
+            summaries.Add(Summarize(user, administrators.Contains(user.Id), passkeys.GetValueOrDefault(user.Id), used));
+        }
+
+        return summaries;
     }
 
     public async Task<UserSummary> ReadAsync(TidholdUser user, CancellationToken cancellationToken)
     {
         var isAdministrator = await users.IsInRoleAsync(user, AccountRoles.Administrator).ConfigureAwait(false);
         var passkeyCount = await database.UserPasskeys.CountAsync(passkey => passkey.UserId == user.Id, cancellationToken).ConfigureAwait(false);
-        return Summarize(user, isAdministrator, passkeyCount);
+        var used = await quotas.UsageOfAsync(user.Id, cancellationToken).ConfigureAwait(false);
+        return Summarize(user, isAdministrator, passkeyCount, used);
     }
 
-    private UserSummary Summarize(TidholdUser user, bool isAdministrator, int passkeyCount)
+    private UserSummary Summarize(TidholdUser user, bool isAdministrator, int passkeyCount, long usedBytes)
     {
         var lockedUntil = user.LockoutEnd > timeProvider.GetUtcNow() ? user.LockoutEnd : null;
         return new UserSummary(
@@ -40,6 +52,9 @@ internal sealed class UserSummaryReader(TidholdDbContext database, UserManager<T
             user.PasswordHash is null,
             user.TwoFactorEnabled,
             passkeyCount,
-            lockedUntil);
+            lockedUntil,
+            user.QuotaBytes,
+            quotas.LimitFrom(user.QuotaBytes),
+            usedBytes);
     }
 }
