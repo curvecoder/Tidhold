@@ -226,6 +226,14 @@ Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque req
 |---------|--------|-------------|
 | `Kestrel:EndpointDefaults:SslProtocols` | `["Tls12", "Tls13"]` | Versions de TLS acceptées par Kestrel quand il sert lui-même le HTTPS. Derrière Nginx Proxy Manager, Kestrel écoute en HTTP simple sur l'adresse de bouclage et ce sont les réglages TLS du proxy qui s'appliquent. TLS 1.0 et 1.1 sont cassés ; laisser ce réglage vide laisse le système choisir, et certains les proposent encore. |
 
+## Interface
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Interface:AssetCacheDuration` | `365.00:00:00` | Durée pendant laquelle un navigateur garde un fichier du dossier `assets` de l'interface sans le redemander. Leurs noms changent à chaque version : une longue durée ne sert donc jamais une ancienne interface. La page elle-même, `robots.txt` et l'icône sont envoyés avec `Cache-Control: no-cache`, pour qu'une mise à jour atteigne les navigateurs tout de suite. |
+
+L'interface sert aussi un `robots.txt` qui demande aux moteurs de recherche de ne rien référencer.
+
 ## En-têtes de sécurité
 
 | Réglage | Défaut | Description |

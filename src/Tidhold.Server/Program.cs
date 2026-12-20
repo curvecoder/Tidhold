@@ -6,6 +6,7 @@ using Tidhold.Server.Files;
 using Tidhold.Server.Groups;
 using Tidhold.Server.Health;
 using Tidhold.Server.Hosting;
+using Tidhold.Server.Interface;
 using Tidhold.Server.Links;
 using Tidhold.Server.Network;
 using Tidhold.Server.Previews;
@@ -32,6 +33,7 @@ builder.Services.AddTidholdSecurityHeaders(builder.Configuration);
 builder.Services.AddTidholdSecurityLog(builder.Configuration);
 builder.Services.AddTidholdRateLimiting(builder.Configuration);
 builder.Services.AddTidholdHealthChecks(builder.Configuration);
+builder.Services.AddTidholdInterface(builder.Configuration);
 
 var app = builder.Build();
 
@@ -55,9 +57,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseRateLimiter();
 
-// The interface files are public; served before authorization, which otherwise applies the session requirement to them too.
-app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseTidholdInterfaceFiles();
 app.UseAuthentication();
 app.UseAntiforgeryHeaderCheck();
 app.UseAuthorization();
@@ -73,7 +73,7 @@ app.MapTidholdPreviews();
 // An unknown API route answers 404 in problem+json; without it the interface fallback would answer 200 with index.html.
 // Both fallbacks are public: every other endpoint requires a session unless it says otherwise.
 app.MapFallback("/api/{**path}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound)).AllowAnonymous();
-app.MapFallbackToFile("index.html").AllowAnonymous();
+app.MapTidholdInterfaceFallback();
 
 // Not RunAsync: it disposes the host when the start fails, and the test host then reads a disposed container instead of
 // reporting the setting or folder that stopped the start. The process exits on that exception either way.

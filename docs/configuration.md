@@ -226,6 +226,14 @@ While both are empty, forwarded headers are ignored and every request is counted
 |---------|---------|-------------|
 | `Kestrel:EndpointDefaults:SslProtocols` | `["Tls12", "Tls13"]` | TLS versions Kestrel accepts when it serves HTTPS itself. Behind Nginx Proxy Manager, Kestrel listens in plain HTTP on the loopback address and the proxy's own TLS settings apply. TLS 1.0 and 1.1 are broken; leaving this empty lets the operating system choose, and some still offer them. |
 
+## Interface
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Interface:AssetCacheDuration` | `365.00:00:00` | How long a browser keeps a file of the interface's `assets` folder without asking again. Their names change with each release, so a long duration never serves an old interface. The page itself, `robots.txt` and the icon are sent with `Cache-Control: no-cache`, so an update reaches browsers at once. |
+
+The interface also serves a `robots.txt` that asks search engines to list nothing.
+
 ## Security headers
 
 | Setting | Default | Description |
