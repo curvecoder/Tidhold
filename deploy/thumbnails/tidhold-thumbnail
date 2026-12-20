@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs the Tidhold thumbnail process inside bubblewrap (ADR 0018): no network, no other process, the system and the
+# server program read-only, and of the data only the folder holding the copy of one image. Tidhold passes its program
+# first, then --make-thumbnail and that folder, last.
+set -eu
+
+program=$1
+for work; do :; done
+server=$(dirname -- "$program")
+
+exec bwrap \
+  --unshare-all --die-with-parent --new-session \
+  --clearenv --setenv PATH /usr/bin:/bin --setenv HOME "$work" --setenv TMPDIR "$work" --setenv LANG C.UTF-8 \
+  --setenv DOTNET_EnableDiagnostics 0 --setenv DOTNET_gcServer 0 \
+  --ro-bind /usr /usr \
+  --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --proc /proc --dev /dev --tmpfs /tmp \
+  --ro-bind "$server" "$server" \
+  --bind "$work" "$work" \
+  "$@"

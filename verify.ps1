@@ -22,6 +22,20 @@ $artifacts = Join-Path $artifactsRoot "Tidhold"
 $testResults = Join-Path $artifacts "TestResults"
 $webCoverage = Join-Path $artifacts "web-coverage"
 
+function Assert-NoVulnerablePackage {
+    # JSON rather than text: the text is translated in the language of the machine. nuget.org alone: it holds the advisories,
+    # and the private feed of the shared frameworks answers 401 to this query.
+    $report = dotnet list Tidhold.slnx package --vulnerable --include-transitive --format json --source https://api.nuget.org/v3/index.json
+    Assert-LastExitCode "The check of vulnerable .NET packages could not run."
+    $found = ($report | Out-String | ConvertFrom-Json).projects |
+        ForEach-Object { $_.frameworks } | Where-Object { $_ } |
+        ForEach-Object { @($_.topLevelPackages) + @($_.transitivePackages) } | Where-Object { $_ -and $_.vulnerabilities }
+    if ($found) {
+        $found | ForEach-Object { Write-Host "$($_.id) $($_.resolvedVersion): $(($_.vulnerabilities | ForEach-Object { $_.advisoryurl }) -join ', ')" }
+        throw "A .NET package has a known vulnerability."
+    }
+}
+
 function Write-Step ($message) {
     Write-Host "`n=== $message ===" -ForegroundColor Cyan
 }
@@ -99,10 +113,15 @@ try {
     Assert-LastExitCode "The interface build failed."
     dotnet build Tidhold.slnx --configuration Release --no-incremental -warnaserror
     Assert-LastExitCode "Build failed or reported warnings."
-    $vulnerable = dotnet list Tidhold.slnx package --vulnerable --include-transitive 2>&1 | Out-String
-    if ($vulnerable -match "has the following vulnerable packages") {
-        Write-Host $vulnerable
-        throw "A .NET package has a known vulnerability."
+    Assert-NoVulnerablePackage
+    Push-Location web
+    try {
+        # Only the packages shipped in the interface block the pipeline; build tools never reach a browser.
+        npm audit --omit=dev --audit-level=low
+        Assert-LastExitCode "An interface package has a known vulnerability."
+    }
+    finally {
+        Pop-Location
     }
 
     Write-Step "5/6 Running interface, unit, architecture and E2E tests with coverage"
