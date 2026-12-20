@@ -79,6 +79,17 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 | `Tidhold:Files:HomeArchiveName` | `Files` | Nom de l'archive quand un utilisateur télécharge tout son dossier personnel, sans `.zip` ; l'archive de tout autre dossier prend le nom du dossier. |
 | `Tidhold:Files:ArchiveCompressionLevel` | `Fastest` | Compression des archives de dossiers : `Fastest`, `Optimal`, `SmallestSize` ou `NoCompression`. Les photos et vidéos sont déjà compressées : `Fastest` donne presque la même taille pour peu de temps de calcul. |
 
+## Corbeille
+
+Un fichier ou un dossier supprimé va dans la corbeille de son propriétaire, dans un dossier `trash` de l'emplacement de stockage qui le contenait (ADR 0019). Ce qu'un utilisateur d'un partage supprime va dans la corbeille du propriétaire du partage.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Trash:RetentionDays` | `30` | Nombre de jours pendant lesquels un élément supprimé reste dans la corbeille avant d'être supprimé définitivement, entre 1 et 3650. La corbeille occupe de la place sur le disque jusque-là. |
+| `Tidhold:Trash:PurgeInterval` | `01:00:00` | Délai entre deux passages qui suppriment les éléments expirés. Au moins une minute. |
+| `Tidhold:Trash:MaximumListedItems` | `1000` | Nombre maximal d'éléments listés par la corbeille, du plus récent au plus ancien, entre 1 et 100000. Vider la corbeille les supprime tous, par lots de cette taille. |
+| `Tidhold:Trash:PurgeBatchSize` | `500` | Nombre d'éléments expirés qu'un passage de la purge lit dans la base à la fois, entre 1 et 100000. |
+
 ## Déplacement des dossiers personnels
 
 Un administrateur peut déplacer le dossier personnel d'un utilisateur vers un autre emplacement de stockage (ADR 0013). Le dossier est en lecture seule pendant le déplacement ; la cible doit garder `Tidhold:Storage:MinimumFreeSpaceMegabytes` libres une fois le dossier copié.

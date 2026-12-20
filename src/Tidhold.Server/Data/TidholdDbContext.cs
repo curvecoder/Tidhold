@@ -32,6 +32,8 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<HomeMove> HomeMoves => Set<HomeMove>();
 
+    public DbSet<TrashItem> TrashItems => Set<TrashItem>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -41,6 +43,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new ShareGrantConfiguration());
         builder.ApplyConfiguration(new PublicLinkConfiguration());
         builder.ApplyConfiguration(new HomeMoveConfiguration());
+        builder.ApplyConfiguration(new TrashItemConfiguration());
         builder.Entity<UserGroup>(group =>
         {
             group.ToTable("Groups");

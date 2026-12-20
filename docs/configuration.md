@@ -79,6 +79,17 @@ With the default empty list, administration is reachable from the Internet and p
 | `Tidhold:Files:HomeArchiveName` | `Files` | Name of the archive when a user downloads their whole home, without `.zip`; the archive of any other folder takes the folder's name. |
 | `Tidhold:Files:ArchiveCompressionLevel` | `Fastest` | Compression of folder archives: `Fastest`, `Optimal`, `SmallestSize` or `NoCompression`. Photos and videos are already compressed, so `Fastest` gives nearly the same size for little processor time. |
 
+## Trash
+
+A deleted file or folder goes to its owner's trash, in a `trash` folder of the storage location that held it (ADR 0019). Entries deleted by a user of a share go to the trash of the share's owner.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Trash:RetentionDays` | `30` | Days a deleted entry stays in the trash before it is deleted for good, between 1 and 3650. The trash takes disk space until then. |
+| `Tidhold:Trash:PurgeInterval` | `01:00:00` | Time between two passes that delete the expired entries. At least one minute. |
+| `Tidhold:Trash:MaximumListedItems` | `1000` | Most entries the trash lists, newest first, between 1 and 100000. Emptying the trash deletes all of them, in batches of this size. |
+| `Tidhold:Trash:PurgeBatchSize` | `500` | Expired entries a pass of the purge reads from the database at a time, between 1 and 100000. |
+
 ## Moving homes
 
 An administrator can move a user's home to another storage location (ADR 0013). The home is read-only during the move; the target must keep `Tidhold:Storage:MinimumFreeSpaceMegabytes` free once the home is copied.

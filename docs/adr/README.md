@@ -20,3 +20,4 @@
 | [0016](0016-data-protection-keys.md) | Data Protection keys in the data folder, under a fixed application name | accepted | 2026-12-20 |
 | [0017](0017-signed-releases.md) | Signed releases checked against a key installed once | accepted | 2026-12-20 |
 | [0018](0018-thumbnails-in-a-separate-process.md) | Thumbnails made in a separate, sandboxed process | accepted | 2026-12-20 |
+| [0019](0019-trash.md) | Trash beside the homes, one row per deleted entry | accepted | 2026-12-20 |

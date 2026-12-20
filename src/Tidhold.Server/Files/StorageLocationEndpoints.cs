@@ -143,6 +143,11 @@ internal static class StorageLocationEndpoints
             return Conflict("A move of a home from or to this location is under way: wait for its end or cancel it.");
         }
 
+        if (await database.TrashItems.AnyAsync(item => item.LocationId == id, context.RequestAborted).ConfigureAwait(false))
+        {
+            return Conflict("Deleted files of users are still in the trash of this location: they must restore or delete them, or wait until they expire.");
+        }
+
         // Only the row goes, with the history of the moves from or to it: the folder and anything in it stay on the disk.
         database.StorageLocations.Remove(location);
         try
