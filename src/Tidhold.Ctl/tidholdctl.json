@@ -3,6 +3,7 @@
     "Releases": {
       "InstallDirectory": "/opt/tidhold",
       "ServerAddress": "http://127.0.0.1:5000",
+      "ServerSettingsFile": "/etc/tidhold/tidhold.json",
       "RestartCommand": [ "/usr/bin/systemctl", "restart", "tidhold" ],
       "StopCommand": [ "/usr/bin/systemctl", "stop", "tidhold" ],
       "StartCommand": [ "/usr/bin/systemctl", "start", "tidhold" ],

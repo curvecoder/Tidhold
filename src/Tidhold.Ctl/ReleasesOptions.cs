@@ -11,8 +11,13 @@ internal sealed class ReleasesOptions
     /// <summary>Folder holding releases/, current-release and previous-release.</summary>
     public string InstallDirectory { get; init; } = "/opt/tidhold";
 
-    /// <summary>Address where the server answers on this machine, used for the health and smoke checks.</summary>
+    /// <summary>
+    /// Address of the server for the health and smoke checks when <see cref="ServerSettingsFile"/> names no Urls.
+    /// </summary>
     public string ServerAddress { get; init; } = "http://127.0.0.1:5000";
+
+    /// <summary>The server's own settings file, whose Urls tells where the server listens.</summary>
+    public string ServerSettingsFile { get; init; } = "/etc/tidhold/tidhold.json";
 
     /// <summary>Command, then its arguments, that restarts the server.</summary>
     public string[] RestartCommand { get; set; } = [];

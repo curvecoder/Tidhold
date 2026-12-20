@@ -28,7 +28,7 @@ public sealed class HttpServerProbeTests
 
         var problems = await Probe(server).CheckAsync(Token);
 
-        problems.Should().ContainSingle().Which.Should().Contain("/health/ready");
+        problems.Should().ContainSingle().Which.Should().Contain("http://127.0.0.1:5000/health/ready");
         server.Requests.Should().OnlyContain(path => string.Equals(path, "/health/ready", StringComparison.Ordinal));
     }
 

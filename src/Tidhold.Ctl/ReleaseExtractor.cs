@@ -28,7 +28,12 @@ internal sealed class ReleaseExtractor(ReleaseLayout layout)
                 return ExtractedRelease.Failed($"The archive has no {ReleaseLayout.ManifestFile} with a valid version.");
             }
 
-            if (Directory.Exists(layout.FolderOf(version)))
+            if (version == layout.Current)
+            {
+                return ExtractedRelease.Failed($"Release {version} is already running.");
+            }
+
+            if (version == layout.Previous)
             {
                 return ExtractedRelease.Failed($"Release {version} is already installed: use rollback to return to it.");
             }
@@ -37,6 +42,13 @@ internal sealed class ReleaseExtractor(ReleaseLayout layout)
             if (!allowDowngrade && layout.Current is { } running && version.IsOlderThan(running))
             {
                 return ExtractedRelease.Failed($"Release {version} is older than the running release {running}: use rollback, or update with --allow-downgrade.");
+            }
+
+            // Left by an update whose checks failed, or kept by prune: neither runs, and the archive was just checked
+            // against the release key, so the new copy replaces it and the update can be tried again.
+            if (Directory.Exists(layout.FolderOf(version)))
+            {
+                Directory.Delete(layout.FolderOf(version), recursive: true);
             }
 
             Directory.Move(staging.FullName, layout.FolderOf(version));

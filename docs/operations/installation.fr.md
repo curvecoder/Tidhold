@@ -77,7 +77,7 @@ sh deploy/install.sh "$PWD/tidhold-<version>-linux-x64.tar.gz"
 
 Modifiez ensuite `/etc/tidhold/tidhold.json` (voir la [référence de la configuration](../configuration.fr.md)) :
 
-- `Urls` : par défaut, le serveur écoute sur `http://127.0.0.1:5000`, joignable depuis cette machine seulement. Si Nginx Proxy Manager tourne sur une autre machine ou un autre conteneur, mettez l'adresse de ce conteneur sur le réseau qu'ils partagent (par exemple `http://192.168.1.20:5000`), et ne laissez que le proxy joindre ce port (pare-feu Proxmox ou `nftables`) : c'est le proxy qui apporte HTTPS et les filtres de sécurité. Mettez aussi cette adresse dans `Tidhold:Releases:ServerAddress` de `/etc/tidhold/tidholdctl.json`.
+- `Urls` : par défaut, le serveur écoute sur `http://127.0.0.1:5000`, joignable depuis cette machine seulement. Si Nginx Proxy Manager tourne sur une autre machine ou un autre conteneur, mettez l'adresse de ce conteneur sur le réseau qu'ils partagent (par exemple `http://192.168.1.20:5000`), et ne laissez que le proxy joindre ce port (pare-feu Proxmox ou `nftables`) : c'est le proxy qui apporte HTTPS et les filtres de sécurité. `tidholdctl` lit cette adresse dans le même fichier pour ses contrôles : rien à recopier dans `tidholdctl.json`.
 - `Tidhold:ReverseProxy:KnownProxies` : l'adresse de Nginx Proxy Manager ([guide](nginx-proxy-manager.fr.md)). Redémarrez avec `systemctl restart tidhold`.
 
 Une mise à jour ne touche jamais aux réglages de l'administrateur dans `/etc/tidhold`.
@@ -94,7 +94,7 @@ L'outil :
 
 1. copie l'archive, `SHA256SUMS.txt` et `SHA256SUMS.txt.sig` dans un dossier que seul root peut ouvrir, puis ne travaille que sur cette copie : un fichier remplacé entre-temps dans le dossier de téléchargement n'est jamais installé ; il refuse les liens, les périphériques et les archives plus grandes que `Tidhold:Releases:MaximumArchiveSize` ;
 2. vérifie que `SHA256SUMS.txt.sig` est la signature de `SHA256SUMS.txt` par la clé de `/etc/tidhold/release-signing.pub`, puis vérifie l'archive avec `SHA256SUMS.txt` ;
-3. l'extrait dans `/opt/tidhold/releases/<version>/`, en refusant une version déjà installée, et une version plus ancienne que celle en service sauf avec `--allow-downgrade` (`rollback` revient à la version précédente) ;
+3. l'extrait dans `/opt/tidhold/releases/<version>/`, en refusant la version en service, la précédente (utiliser `rollback`), et une version plus ancienne que celle en service sauf avec `--allow-downgrade`. Une version laissée par une mise à jour dont les contrôles ont échoué est remplacée : la même mise à jour peut être relancée une fois la cause corrigée ;
 4. écrit la nouvelle version dans `current-release` et l'ancienne dans `previous-release` ;
 5. redémarre le service ; le serveur sauvegarde la base avant de la migrer ;
 6. attend `/health/ready`, puis vérifie que l'interface répond, que l'API refuse un appel anonyme et qu'un lien public inconnu donne 404.

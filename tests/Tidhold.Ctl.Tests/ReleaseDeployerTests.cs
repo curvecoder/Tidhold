@@ -57,6 +57,24 @@ public sealed class ReleaseDeployerTests
     }
 
     [Fact]
+    public async Task Update_WhenAnEarlierUpdateToTheVersionFailed_InstallsItAgain()
+    {
+        // The failed release stays for inspection; once its cause is fixed, the same update must be able to run again.
+        using var fixture = new ControlFixture();
+        await fixture.InstallAsync("1.0.0", "1.1.0");
+        fixture.Probe.BrokenVersions.Add("1.2.0");
+        var archive = fixture.Archive("1.2.0");
+        await fixture.Deployer.UpdateAsync(archive, Token);
+        fixture.Probe.BrokenVersions.Clear();
+
+        var again = await fixture.Deployer.UpdateAsync(archive, Token);
+
+        again.Should().BeTrue(fixture.Output.ToString());
+        fixture.Layout.Current.Should().Be(ReleaseVersion.TryParse("1.2.0"));
+        fixture.Layout.Previous.Should().Be(ReleaseVersion.TryParse("1.1.0"));
+    }
+
+    [Fact]
     public async Task Update_WhenTheArchiveDoesNotMatchItsChecksum_ChangesNothing()
     {
         using var fixture = new ControlFixture();

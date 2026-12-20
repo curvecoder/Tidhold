@@ -77,7 +77,7 @@ sh deploy/install.sh "$PWD/tidhold-<version>-linux-x64.tar.gz"
 
 Then edit `/etc/tidhold/tidhold.json` (see the [configuration reference](../configuration.md)):
 
-- `Urls`: the server listens on `http://127.0.0.1:5000` by default, reachable from this machine only. If Nginx Proxy Manager runs on another machine or container, set the address of this container on the network they share (for example `http://192.168.1.20:5000`), and let only the proxy reach that port (Proxmox firewall or `nftables`): the proxy is what brings HTTPS and the security filters. Also set the same address in `Tidhold:Releases:ServerAddress` of `/etc/tidhold/tidholdctl.json`.
+- `Urls`: the server listens on `http://127.0.0.1:5000` by default, reachable from this machine only. If Nginx Proxy Manager runs on another machine or container, set the address of this container on the network they share (for example `http://192.168.1.20:5000`), and let only the proxy reach that port (Proxmox firewall or `nftables`): the proxy is what brings HTTPS and the security filters. `tidholdctl` reads this address from the same file for its checks; there is nothing to repeat in `tidholdctl.json`.
 - `Tidhold:ReverseProxy:KnownProxies`: the address of Nginx Proxy Manager ([guide](nginx-proxy-manager.md)). Restart with `systemctl restart tidhold`.
 
 The administrator's settings in `/etc/tidhold` are never touched by an update.
@@ -94,7 +94,7 @@ The tool:
 
 1. copies the archive, `SHA256SUMS.txt` and `SHA256SUMS.txt.sig` into a folder only root can open, then works on that copy only, so a file replaced in the download folder meanwhile is never installed; it refuses links, devices and archives larger than `Tidhold:Releases:MaximumArchiveSize`;
 2. checks that `SHA256SUMS.txt.sig` is the signature of `SHA256SUMS.txt` by the key in `/etc/tidhold/release-signing.pub`, then checks the archive against `SHA256SUMS.txt`;
-3. extracts it into `/opt/tidhold/releases/<version>/`, refusing a version already installed, and a version older than the running one unless `--allow-downgrade` is given (`rollback` returns to the previous release);
+3. extracts it into `/opt/tidhold/releases/<version>/`, refusing the running version, the previous one (use `rollback`), and a version older than the running one unless `--allow-downgrade` is given. A version left by an update whose checks failed is replaced, so the same update can be run again once the cause is fixed;
 4. writes the new version into `current-release` and the old one into `previous-release`;
 5. restarts the service; the server backs up the database before migrating it;
 6. waits for `/health/ready`, then checks that the interface answers, that the API refuses an anonymous call and that an unknown public link gives 404.
