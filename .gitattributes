@@ -1,3 +1,4 @@
 # Scripts and settings run on Linux servers: a carriage return would break the shebang line.
 *.sh text eol=lf
 deploy/** text eol=lf
+scripts/install-test/** text eol=lf

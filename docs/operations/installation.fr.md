@@ -9,23 +9,62 @@ Ce guide installe Tidhold sur un serveur Debian ou Ubuntu, par exemple un conten
 - `server/` : le serveur, autonome, sans environnement .NET à installer ;
 - `ctl/tidholdctl` : l'outil de gestion des versions ;
 - `deploy/` : le script d'installation, l'unité systemd, les scripts de lancement, des exemples de réglages, le filtre fail2ban et l'enveloppe LibreOffice ;
-- `release.json` : la version, à laquelle l'outil se fie plutôt qu'au nom du fichier.
+- `release.json` : la version, à laquelle l'outil se fie plutôt qu'au nom du fichier ;
+- `LICENSE` : la licence publique générale GNU Affero v3.0.
 
 `SHA256SUMS.txt` et sa signature `SHA256SUMS.txt.sig` sont publiés à côté des archives. Gardez-les tous deux à côté de l'archive téléchargée : l'outil refuse une archive dont l'empreinte ne correspond pas, et un fichier d'empreintes que la clé de publication n'a pas signé.
 
-L'archive contient aussi `deploy/release-signing.pub`, la clé publique de la clé de publication. La première installation la copie dans `/etc/tidhold/release-signing.pub` et les mises à jour suivantes sont vérifiées avec cette copie, jamais avec la clé contenue dans la nouvelle archive. Avant la première installation, assurez-vous que l'archive vient bien de votre dépôt : comparez `sha256sum deploy/release-signing.pub` avec l'empreinte donnée dans les notes de version.
+L'archive contient aussi `deploy/release-signing.pub`, la clé publique de la clé de publication. La première installation la copie dans `/etc/tidhold/release-signing.pub` et les mises à jour suivantes sont vérifiées avec cette copie, jamais avec la clé contenue dans la nouvelle archive. La clé de la première installation doit donc venir d'ailleurs que de l'archive : `get-tidhold.sh` la porte, et l'installation manuelle ci-dessous la vérifie par son empreinte :
 
-## Première installation
+```text
+26ae8788feb0765aed6a17096e3b84ea40e4642737bda65eb6b84eb04d3f6699
+```
+
+## Installation en une commande
+
+En root, sur Debian ou Ubuntu :
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/curvecoder/Tidhold/main/deploy/get-tidhold.sh
+sh get-tidhold.sh
+```
+
+Le script :
+
+1. installe les paquets dont Tidhold a besoin (`ca-certificates`, `curl`, `openssl`) ;
+2. télécharge la dernière version pour ce processeur, avec `SHA256SUMS.txt` et `SHA256SUMS.txt.sig` ;
+3. vérifie la signature avec la clé de publication écrite dans le script lui-même, puis l'archive avec son empreinte, avant de lancer quoi que ce soit venant de l'archive ;
+4. demande s'il faut afficher l'aperçu des documents Office ; si oui, installe LibreOffice (environ 400 Mo) et bubblewrap, et règle `Tidhold:Previews:LibreOfficePath` sur l'enveloppe isolée ([aperçus](previews.fr.md)) ;
+5. lance `deploy/install.sh` (première installation) ou `tidholdctl update` (Tidhold déjà installé) ;
+6. affiche l'adresse du serveur et, à la première installation, le code de création du premier administrateur.
+
+Relancez-le pour mettre à jour. Options et réglages :
+
+| Option | Variable d'environnement | Défaut | Effet |
+|--------|-------------------------|--------|-------|
+| `--version <x.y.z>` | `TIDHOLD_VERSION` | `latest` | Version à installer. |
+| `--with-office`, `--without-office` | `TIDHOLD_OFFICE` (`ask`, `yes`, `no`) | `ask` | Aperçu des documents Office. Sans terminal pour poser la question, `ask` vaut non. |
+| | `TIDHOLD_REPOSITORY` | `curvecoder/Tidhold` | Dépôt GitHub des versions. |
+| | `TIDHOLD_RELEASES_URL` | `https://github.com/<dépôt>/releases/download` | Adresse de téléchargement des fichiers de version (`<adresse>/v<version>/<fichier>`). |
+| | `TIDHOLD_API_URL` | `https://api.github.com` | API GitHub qui donne la dernière version. |
+
+## Installation manuelle
 
 En root :
 
 ```sh
 mkdir /tmp/tidhold && cd /tmp/tidhold
-# Copier ici tidhold-<version>-linux-x64.tar.gz, SHA256SUMS.txt et SHA256SUMS.txt.sig, puis vérifier le téléchargement :
+# Copier ici tidhold-<version>-linux-x64.tar.gz, SHA256SUMS.txt et SHA256SUMS.txt.sig, et release-signing.pub
+# depuis le dépôt ; comparer son empreinte avec celle donnée plus haut :
+sha256sum release-signing.pub
+base64 -d SHA256SUMS.txt.sig > SHA256SUMS.txt.der
+openssl dgst -sha256 -verify release-signing.pub -signature SHA256SUMS.txt.der SHA256SUMS.txt
 sha256sum --check --ignore-missing SHA256SUMS.txt
 tar -xzf tidhold-<version>-linux-x64.tar.gz
 sh deploy/install.sh "$PWD/tidhold-<version>-linux-x64.tar.gz"
 ```
+
+`openssl` doit afficher `Verified OK`. `deploy/install.sh` vient de l'archive : il ne peut donc pas prouver lui-même qu'elle est authentique, ce sont ces vérifications qui le font.
 
 `deploy/install.sh` :
 
@@ -45,20 +84,22 @@ Une mise à jour ne touche jamais aux réglages de l'administrateur dans `/etc/t
 
 ## Mettre à jour
 
+`sh get-tidhold.sh` met à jour vers la dernière version. À la main, avec l'archive et les deux fichiers à côté :
+
 ```sh
-sha256sum --check --ignore-missing SHA256SUMS.txt
 /opt/tidhold/bin/tidholdctl update /chemin/vers/tidhold-<version>-linux-x64.tar.gz
 ```
 
 L'outil :
 
-1. vérifie que `SHA256SUMS.txt.sig` est la signature de `SHA256SUMS.txt` par la clé de `/etc/tidhold/release-signing.pub`, puis vérifie l'archive avec `SHA256SUMS.txt` ;
-2. l'extrait dans `/opt/tidhold/releases/<version>/`, en refusant une version déjà installée ;
-3. écrit la nouvelle version dans `current-release` et l'ancienne dans `previous-release` ;
-4. redémarre le service ; le serveur sauvegarde la base avant de la migrer ;
-5. attend `/health/ready`, puis vérifie que l'interface répond, que l'API refuse un appel anonyme et qu'un lien public inconnu donne 404.
+1. copie l'archive, `SHA256SUMS.txt` et `SHA256SUMS.txt.sig` dans un dossier que seul root peut ouvrir, puis ne travaille que sur cette copie : un fichier remplacé entre-temps dans le dossier de téléchargement n'est jamais installé ; il refuse les liens, les périphériques et les archives plus grandes que `Tidhold:Releases:MaximumArchiveSize` ;
+2. vérifie que `SHA256SUMS.txt.sig` est la signature de `SHA256SUMS.txt` par la clé de `/etc/tidhold/release-signing.pub`, puis vérifie l'archive avec `SHA256SUMS.txt` ;
+3. l'extrait dans `/opt/tidhold/releases/<version>/`, en refusant une version déjà installée, et une version plus ancienne que celle en service sauf avec `--allow-downgrade` (`rollback` revient à la version précédente) ;
+4. écrit la nouvelle version dans `current-release` et l'ancienne dans `previous-release` ;
+5. redémarre le service ; le serveur sauvegarde la base avant de la migrer ;
+6. attend `/health/ready`, puis vérifie que l'interface répond, que l'API refuse un appel anonyme et qu'un lien public inconnu donne 404.
 
-Si une étape échoue après la bascule, l'outil revient à l'ancienne version, la redémarre et sort avec le code 1. La sortie indique le contrôle en échec.
+Si une étape échoue après la bascule, l'outil revient à l'ancienne version, la redémarre et sort avec le code 1. La sortie indique le contrôle en échec. Quand la version en échec est la première installée, il n'y a rien vers quoi revenir : l'outil la retire, pour qu'on puisse relancer l'installation une fois la cause corrigée.
 
 ## Revenir en arrière
 

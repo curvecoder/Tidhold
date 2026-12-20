@@ -19,15 +19,21 @@ internal static class KeyStorageRegistration
 
     public static IServiceCollection AddTidholdKeyStorage(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<KeyStorageOptions>().Bind(configuration.GetSection(KeyStorageOptions.SectionName));
+        services.AddOptions<KeyStorageOptions>()
+            .Bind(configuration.GetSection(KeyStorageOptions.SectionName))
+            .Validate(
+                options => string.IsNullOrWhiteSpace(options.KeysDirectory) || Path.IsPathFullyQualified(options.KeysDirectory),
+                $"The setting {KeyStorageOptions.SectionName}:KeysDirectory must be an absolute path, or empty for the keys folder of the data directory.")
+            .ValidateOnStart();
         services.AddDataProtection().SetApplicationName(ApplicationName);
         services.AddOptions<KeyManagementOptions>()
             .Configure<IOptions<KeyStorageOptions>, IOptions<StorageOptions>, ILoggerFactory>((management, keys, storage, loggers) =>
                 management.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(FolderOf(keys.Value, storage.Value)), loggers));
+        services.AddHostedService<KeyFolderStartupCheck>();
 
         return services;
     }
 
-    private static string FolderOf(KeyStorageOptions keys, StorageOptions storage) =>
+    public static string FolderOf(KeyStorageOptions keys, StorageOptions storage) =>
         string.IsNullOrWhiteSpace(keys.KeysDirectory) ? Path.Combine(storage.DataDirectory, DefaultFolder) : keys.KeysDirectory;
 }

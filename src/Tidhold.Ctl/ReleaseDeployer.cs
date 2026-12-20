@@ -12,7 +12,7 @@ internal sealed class ReleaseDeployer(
     TextWriter output,
     IOptions<ReleasesOptions> options)
 {
-    public async Task<bool> UpdateAsync(string archive, CancellationToken cancellationToken)
+    public async Task<bool> UpdateAsync(string archive, CancellationToken cancellationToken, bool allowDowngrade = false)
     {
         using var held = layout.TryLock();
         if (held is null)
@@ -20,17 +20,7 @@ internal sealed class ReleaseDeployer(
             return await FailAsync("Another tidholdctl operation is running; nothing was changed.").ConfigureAwait(false);
         }
 
-        if (await ReleaseSignature.FindProblemAsync(archive, options.Value.SigningKeyFile, cancellationToken).ConfigureAwait(false) is { } untrusted)
-        {
-            return await FailAsync(untrusted + " Nothing was changed.").ConfigureAwait(false);
-        }
-
-        if (await ReleaseChecksum.FindProblemAsync(archive, cancellationToken).ConfigureAwait(false) is { } damaged)
-        {
-            return await FailAsync(damaged + " Nothing was changed.").ConfigureAwait(false);
-        }
-
-        var extracted = await extractor.ExtractAsync(archive, cancellationToken).ConfigureAwait(false);
+        var extracted = await ExtractCheckedAsync(archive, allowDowngrade, cancellationToken).ConfigureAwait(false);
         if (extracted.Version is not { } version)
         {
             return await FailAsync($"{extracted.Problem} Nothing was changed.").ConfigureAwait(false);
@@ -47,7 +37,9 @@ internal sealed class ReleaseDeployer(
 
         if (current is null)
         {
-            return await FailAsync($"Release {version} does not work and no release was active before it.").ConfigureAwait(false);
+            // Nothing to return to: remove the release so that running the installation again tries it afresh.
+            layout.Forget(version);
+            return await FailAsync($"Release {version} does not work and no release was active before it; it was removed so the installation can be run again. Read the server's journal (journalctl -u tidhold).").ConfigureAwait(false);
         }
 
         layout.Point(current, previous);
@@ -56,6 +48,40 @@ internal sealed class ReleaseDeployer(
         return await FailAsync(restored
             ? $"Release {current} is running again. Release {version} stays in {layout.FolderOf(version)} for inspection. If it migrated the database, {current} runs on the migrated schema (ADR 0004); the backup written before the migration is in {options.Value.BackupDirectory}."
             : $"Release {current} does not answer either: read the server's journal (journalctl -u tidhold).").ConfigureAwait(false);
+    }
+
+    // Checks then extracts a private copy of the download (ADR 0017): signature, then checksum, then the archive.
+    private async Task<ExtractedRelease> ExtractCheckedAsync(string archive, bool allowDowngrade, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(archive))
+        {
+            return ExtractedRelease.Failed($"The archive {archive} does not exist.");
+        }
+
+        ReleaseDownload download;
+        try
+        {
+            download = await ReleaseDownload.CopyAsync(archive, layout, options.Value.MaximumArchiveSize, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return ExtractedRelease.Failed(exception.Message);
+        }
+
+        using (download)
+        {
+            if (await ReleaseSignature.FindProblemAsync(download.Archive, options.Value.SigningKeyFile, cancellationToken).ConfigureAwait(false) is { } untrusted)
+            {
+                return ExtractedRelease.Failed(untrusted);
+            }
+
+            if (await ReleaseChecksum.FindProblemAsync(download.Archive, cancellationToken).ConfigureAwait(false) is { } damaged)
+            {
+                return ExtractedRelease.Failed(damaged);
+            }
+
+            return await extractor.ExtractAsync(download.Archive, allowDowngrade, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task<bool> RollbackAsync(bool restoreDatabase, CancellationToken cancellationToken)

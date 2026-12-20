@@ -41,10 +41,10 @@ public static class ReleaseSigner
 
         using var key = ECDsa.Create();
         key.ImportFromPem(await File.ReadAllTextAsync(privateKeyFile, cancellationToken).ConfigureAwait(false));
-        var signature = key.SignData(await File.ReadAllBytesAsync(sumsFile, cancellationToken).ConfigureAwait(false), HashAlgorithmName.SHA256);
+        var signature = key.SignData(await File.ReadAllBytesAsync(sumsFile, cancellationToken).ConfigureAwait(false), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
         using var shipped = ECDsa.Create();
         shipped.ImportFromPem(await File.ReadAllTextAsync(publicKeyFile, cancellationToken).ConfigureAwait(false));
-        if (!shipped.VerifyData(await File.ReadAllBytesAsync(sumsFile, cancellationToken).ConfigureAwait(false), signature, HashAlgorithmName.SHA256))
+        if (!shipped.VerifyData(await File.ReadAllBytesAsync(sumsFile, cancellationToken).ConfigureAwait(false), signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence))
         {
             throw new InvalidOperationException($"The signing key {privateKeyFile} is not the pair of {publicKeyFile}: installations would refuse this release.");
         }

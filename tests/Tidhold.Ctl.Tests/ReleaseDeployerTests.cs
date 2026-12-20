@@ -39,6 +39,24 @@ public sealed class ReleaseDeployerTests
     }
 
     [Fact]
+    public async Task Update_WhenTheFirstReleaseFailsItsChecks_RemovesItSoTheInstallationCanBeRunAgain()
+    {
+        // Otherwise current-release names a release that never ran, and the next attempt says "already installed".
+        using var fixture = new ControlFixture();
+        fixture.Probe.BrokenVersions.Add("1.0.0");
+        var archive = fixture.Archive("1.0.0");
+
+        var first = await fixture.Deployer.UpdateAsync(archive, Token);
+        fixture.Probe.BrokenVersions.Clear();
+        var again = await fixture.Deployer.UpdateAsync(archive, Token);
+
+        first.Should().BeFalse();
+        fixture.Output.ToString().Should().Contain("Release 1.0.0 does not work and no release was active before it");
+        again.Should().BeTrue(fixture.Output.ToString());
+        fixture.Layout.Current.Should().Be(ReleaseVersion.TryParse("1.0.0"));
+    }
+
+    [Fact]
     public async Task Update_WhenTheArchiveDoesNotMatchItsChecksum_ChangesNothing()
     {
         using var fixture = new ControlFixture();
@@ -112,6 +130,45 @@ public sealed class ReleaseDeployerTests
         updated.Should().BeFalse();
         fixture.Layout.Current.Should().Be(ReleaseVersion.TryParse("1.1.0"));
         fixture.Output.ToString().Should().Contain("already installed");
+    }
+
+    [Fact]
+    public async Task Update_WhenTheVersionIsOlderThanTheRunningOne_ChangesNothing()
+    {
+        // After prune, an old signed release would install again with its known flaws (ADR 0017).
+        using var fixture = new ControlFixture(releasesToKeep: 0);
+        await fixture.InstallAsync("1.0.0", "1.1.0", "1.2.0");
+        (await fixture.Deployer.PruneAsync(Token)).Should().BeTrue();
+        var old = ReleaseArchiveWriter.WriteWithManifest(Path.Combine(fixture.Downloads, "old"), "old.tar.gz", """{"version":"1.0.0"}""");
+
+        var updated = await fixture.Deployer.UpdateAsync(old, Token);
+
+        updated.Should().BeFalse();
+        fixture.Layout.Current.Should().Be(ReleaseVersion.TryParse("1.2.0"));
+        fixture.Output.ToString().Should().Contain("older than the running release 1.2.0").And.Contain("--allow-downgrade");
+    }
+
+    [Fact]
+    public async Task Update_WhenGoingBackIsAllowed_InstallsTheOlderRelease()
+    {
+        using var fixture = new ControlFixture();
+        await fixture.InstallAsync("1.1.0");
+        var old = ReleaseArchiveWriter.WriteWithManifest(Path.Combine(fixture.Downloads, "old"), "old.tar.gz", """{"version":"1.0.0"}""");
+
+        var updated = await fixture.Deployer.UpdateAsync(old, Token, allowDowngrade: true);
+
+        updated.Should().BeTrue(fixture.Output.ToString());
+        fixture.Layout.Current.Should().Be(ReleaseVersion.TryParse("1.0.0"));
+    }
+
+    [Fact]
+    public async Task Update_WhenItEnds_LeavesNoCopyOfTheDownload()
+    {
+        using var fixture = new ControlFixture();
+
+        await fixture.InstallAsync("1.0.0");
+
+        Directory.EnumerateDirectories(fixture.Layout.ReleasesDirectory, ".download-*").Should().BeEmpty();
     }
 
     [Fact]

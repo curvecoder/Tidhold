@@ -93,5 +93,42 @@ public sealed class ReleaseSignatureTests : IDisposable
         fixture.Output.ToString().Should().Contain("Tidhold:Releases:SigningKeyFile").And.Contain("holds no public key");
     }
 
+    [Fact]
+    public async Task Update_WhenTheTrustedKeyFileHoldsAPrivateKey_RefusesIt()
+    {
+        // A private key left readable in /etc/tidhold must be noticed, not quietly used.
+        var archive = fixture.Archive("1.0.0");
+        await File.WriteAllTextAsync(fixture.Options.Value.SigningKeyFile, TestReleaseKey.PrivatePem, Token);
+
+        (await fixture.Deployer.UpdateAsync(archive, Token)).Should().BeFalse();
+
+        fixture.Output.ToString().Should().Contain("holds no public key");
+    }
+
+    [Fact]
+    public async Task Update_WhenTheTrustedKeyIsAnotherKind_NamesTheSettingInsteadOfFailing()
+    {
+        var archive = fixture.Archive("1.0.0");
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        await File.WriteAllTextAsync(fixture.Options.Value.SigningKeyFile, rsa.ExportSubjectPublicKeyInfoPem(), Token);
+
+        (await fixture.Deployer.UpdateAsync(archive, Token)).Should().BeFalse();
+
+        fixture.Output.ToString().Should().Contain("Tidhold:Releases:SigningKeyFile").And.Contain("P-256");
+    }
+
+    [Fact]
+    public async Task Update_WhenTheTrustedKeyHasExplicitCurveParameters_NamesTheSettingInsteadOfFailing()
+    {
+        var archive = fixture.Archive("1.0.0");
+        using var named = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        using var spelledOut = System.Security.Cryptography.ECDsa.Create(named.ExportExplicitParameters(includePrivateParameters: false));
+        await File.WriteAllTextAsync(fixture.Options.Value.SigningKeyFile, spelledOut.ExportSubjectPublicKeyInfoPem(), Token);
+
+        (await fixture.Deployer.UpdateAsync(archive, Token)).Should().BeFalse();
+
+        fixture.Output.ToString().Should().Contain("Tidhold:Releases:SigningKeyFile");
+    }
+
     public void Dispose() => fixture.Dispose();
 }

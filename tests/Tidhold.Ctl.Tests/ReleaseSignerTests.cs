@@ -27,6 +27,24 @@ public sealed class ReleaseSignerTests : IDisposable
     }
 
     [Fact]
+    public async Task Sign_WhenDone_WritesADerSignatureOpenSslCanCheck()
+    {
+        // get-tidhold.sh checks the signature with openssl before it runs anything from the archive, and openssl
+        // reads DER signatures only.
+        await ReleaseSigner.CreateKeysAsync(PrivateKey, PublicKey, Token);
+        var sums = Path.Combine(directory.FullName, "SHA256SUMS.txt");
+        await File.WriteAllTextAsync(sums, "abc  x.tar.gz\n", Token);
+
+        await ReleaseSigner.SignAsync(sums, PrivateKey, PublicKey, Token);
+
+        using var key = System.Security.Cryptography.ECDsa.Create();
+        key.ImportFromPem(await File.ReadAllTextAsync(PublicKey, Token));
+        var signature = Convert.FromBase64String((await File.ReadAllTextAsync(sums + ".sig", Token)).Trim());
+        key.VerifyData(await File.ReadAllBytesAsync(sums, Token), signature, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.DSASignatureFormat.Rfc3279DerSequence)
+            .Should().BeTrue();
+    }
+
+    [Fact]
     public async Task CreateKeys_WhenAPrivateKeyIsAlreadyThere_KeepsItAndFails()
     {
         await ReleaseSigner.CreateKeysAsync(PrivateKey, PublicKey, Token);

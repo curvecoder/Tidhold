@@ -12,7 +12,9 @@ verrouillages et fail2ban viseraient alors le proxy au lieu du client.
 
 ## Réglages de l'hôte proxy
 
-1. Dans NPM, ouvrir l'hôte proxy de Tidhold et activer **Block Common Exploits** et **Websockets Support**.
+1. Dans NPM, ouvrir l'hôte proxy de Tidhold. **Scheme** : `http`, avec l'adresse et le port de Tidhold (`5000` par défaut) :
+   NPM termine HTTPS et transmet `X-Forwarded-Proto: https`, que Tidhold lit parce que NPM est dans `KnownProxies`. Le
+   tronçon entre NPM et Tidhold est protégé par le pare-feu, qui ne laisse que NPM joindre ce port. Activer aussi **Block Common Exploits** et **Websockets Support**.
 2. Dans l'onglet **SSL**, choisir le certificat, puis activer **Force SSL** et **HTTP/2 Support**. Laisser HSTS à Tidhold, qui l'envoie lui-même (`Tidhold:Hsts`).
 3. Dans l'onglet **Advanced**, coller :
 

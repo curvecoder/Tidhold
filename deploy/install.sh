@@ -26,7 +26,12 @@ install -m 755 "$here/bin/tidhold-start" "$here/bin/tidholdctl" "$root/bin/"
 [ -f /etc/tidhold/tidholdctl.json ] || install -m 640 "$here/settings/tidholdctl.json" /etc/tidhold/tidholdctl.json
 
 # The key that checks every later release (ADR 0017). It is never replaced: a forged archive cannot bring its own.
-[ -f /etc/tidhold/release-signing.pub ] || install -m 644 "$here/release-signing.pub" /etc/tidhold/release-signing.pub
+# This script comes from the archive it installs, so it cannot prove the archive genuine: get-tidhold.sh, or the
+# openssl check in the installation guide, does that before this script runs.
+if [ ! -f /etc/tidhold/release-signing.pub ]; then
+  install -m 644 "$here/release-signing.pub" /etc/tidhold/release-signing.pub
+  echo "Release key installed, SHA-256 fingerprint $(sha256sum /etc/tidhold/release-signing.pub | cut -d ' ' -f 1)."
+fi
 
 install -m 644 "$here/systemd/tidhold.service" /etc/systemd/system/tidhold.service
 systemctl daemon-reload

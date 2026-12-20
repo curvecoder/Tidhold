@@ -202,7 +202,7 @@ While both are empty, forwarded headers are ignored and every request is counted
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `Tidhold:DataProtection:KeysDirectory` | `keys` under the data folder | Keys that protect sign-in cookies, anti-forgery tokens, account links and unlocked public links. They outlive restarts, updates and rollbacks; losing them signs everyone out and voids the links sent. Only the service account can read them; keep them in the backups of the data folder. |
+| `Tidhold:DataProtection:KeysDirectory` | `keys` under the data folder | Keys that protect sign-in cookies, anti-forgery tokens, account links and unlocked public links. They outlive restarts, updates and rollbacks; losing them signs everyone out and voids the links sent. Only the service account can read them; keep them in the backups of the data folder. Must be an absolute path; Tidhold does not start if the folder cannot be written. |
 
 ## Security log
 
@@ -260,6 +260,7 @@ Sent on HTTPS responses outside the `Development` environment.
 | `Tidhold:Releases:ReadyPollInterval` | `00:00:01` | Pause between two calls to `/health/ready`. |
 | `Tidhold:Releases:RequestTimeout` | `00:00:10` | Longest wait for one HTTP answer during the checks. |
 | `Tidhold:Releases:ReleasesToKeep` | `3` | Old releases that `prune` keeps besides the current and previous ones. |
+| `Tidhold:Releases:MaximumArchiveSize` | `1073741824` (1 GiB) | Largest archive `update` copies, in bytes. Release archives are about 100 MB; the limit stops a file in the download folder from filling the disk. |
 | `Tidhold:Releases:DatabaseFile` | `/var/lib/tidhold/tidhold.db` | Database that `rollback --restore-database` replaces. It must match the server's data folder and database file name. |
 | `Tidhold:Releases:BackupDirectory` | `/var/lib/tidhold/backups` | Folder where the server writes its backups before a migration, read by `rollback --restore-database`. |
 | `Tidhold:Releases:SigningKeyFile` | `/etc/tidhold/release-signing.pub` | Public key that must have signed `SHA256SUMS.txt`; `update` refuses any other release. The installation script writes it from the first archive and never replaces it. |

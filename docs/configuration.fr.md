@@ -202,7 +202,7 @@ Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque req
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:DataProtection:KeysDirectory` | `keys` sous le dossier de données | Clés qui protègent les cookies de connexion, les jetons anti-falsification, les liens de compte et les liens publics déverrouillés. Elles survivent aux redémarrages, aux mises à jour et aux retours arrière ; les perdre déconnecte tout le monde et annule les liens envoyés. Seul le compte de service peut les lire ; gardez-les dans les sauvegardes du dossier de données. |
+| `Tidhold:DataProtection:KeysDirectory` | `keys` sous le dossier de données | Clés qui protègent les cookies de connexion, les jetons anti-falsification, les liens de compte et les liens publics déverrouillés. Elles survivent aux redémarrages, aux mises à jour et aux retours arrière ; les perdre déconnecte tout le monde et annule les liens envoyés. Seul le compte de service peut les lire ; gardez-les dans les sauvegardes du dossier de données. Doit être un chemin absolu ; Tidhold ne démarre pas si le dossier ne peut pas être écrit. |
 
 ## Journal de sécurité
 
@@ -260,6 +260,7 @@ Envoyé sur les réponses HTTPS hors de l'environnement `Development`.
 | `Tidhold:Releases:ReadyPollInterval` | `00:00:01` | Pause entre deux appels à `/health/ready`. |
 | `Tidhold:Releases:RequestTimeout` | `00:00:10` | Attente maximale d'une réponse HTTP pendant les contrôles. |
 | `Tidhold:Releases:ReleasesToKeep` | `3` | Anciennes versions que `prune` conserve en plus de la version courante et de la précédente. |
+| `Tidhold:Releases:MaximumArchiveSize` | `1073741824` (1 Gio) | Plus grande archive que `update` copie, en octets. Les archives de version font environ 100 Mo ; la limite empêche un fichier du dossier de téléchargement de remplir le disque. |
 | `Tidhold:Releases:DatabaseFile` | `/var/lib/tidhold/tidhold.db` | Base que `rollback --restore-database` remplace. Elle doit correspondre au dossier de données et au nom de fichier de la base du serveur. |
 | `Tidhold:Releases:BackupDirectory` | `/var/lib/tidhold/backups` | Dossier où le serveur écrit ses sauvegardes avant une migration, lu par `rollback --restore-database`. |
 | `Tidhold:Releases:SigningKeyFile` | `/etc/tidhold/release-signing.pub` | Clé publique qui doit avoir signé `SHA256SUMS.txt` ; `update` refuse toute autre version. Le script d'installation l'écrit depuis la première archive et ne la remplace jamais. |

@@ -45,6 +45,14 @@ internal sealed class ReleaseLayout(IOptions<ReleasesOptions> options, TimeProvi
         Write(CurrentFile, active);
     }
 
+    /// <summary>Removes a release that never ran and the pointers to it, when no release was active before it.</summary>
+    public void Forget(ReleaseVersion version)
+    {
+        File.Delete(PathOf(CurrentFile));
+        File.Delete(PathOf(PreviousFile));
+        Directory.Delete(FolderOf(version), recursive: true);
+    }
+
     /// <summary>Installed releases, the most recently installed first.</summary>
     public IReadOnlyList<ReleaseVersion> Installed()
     {

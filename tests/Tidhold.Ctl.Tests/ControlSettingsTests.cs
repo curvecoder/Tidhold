@@ -12,6 +12,7 @@ public sealed class ControlSettingsTests
     [InlineData("Tidhold:Releases:ServerAddress", "127.0.0.1:5000")]
     [InlineData("Tidhold:Releases:ReadyTimeout", "00:00:00")]
     [InlineData("Tidhold:Releases:ReleasesToKeep", "-1")]
+    [InlineData("Tidhold:Releases:MaximumArchiveSize", "0")]
     [InlineData("Tidhold:Releases:RestartCommand:0", "systemctl")]
     [InlineData("Tidhold:Releases:DatabaseFile", "tidhold.db")]
     public void Read_WhenASettingIsInvalid_StopsAndNamesIt(string key, string value)

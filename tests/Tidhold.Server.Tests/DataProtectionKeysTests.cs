@@ -53,6 +53,47 @@ public sealed class DataProtectionKeysTests : IDisposable
         Directory.GetFiles(keys, "key-*.xml").Should().ContainSingle();
     }
 
+    [Fact]
+    public void Start_WhenTheKeysFolderCannotBeCreated_StopsWithTheSettingName()
+    {
+        // Otherwise the server starts, passes its health checks, and refuses every sign-in.
+        var blocked = Path.Combine(sharedData.FullName, "a-file");
+        File.WriteAllText(blocked, "not a folder");
+        using var factory = Release(firstRelease, Path.Combine(blocked, "keys"));
+
+        var start = () => factory.CreateClient();
+
+        start.Should().Throw<Exception>().Which.ToString().Should().Contain("Tidhold:DataProtection:KeysDirectory");
+    }
+
+    [Fact]
+    public void Start_WhenOtherAccountsCanOpenTheKeysFolder_StopsWithTheSettingName()
+    {
+        // The keys are stored unencrypted on Linux: another account that reads them can forge sign-in cookies.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var keys = Directory.CreateDirectory(Path.Combine(sharedData.FullName, "open-keys"));
+        File.SetUnixFileMode(keys.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+        using var factory = Release(firstRelease, keys.FullName);
+
+        var start = () => factory.CreateClient();
+
+        start.Should().Throw<Exception>().Which.ToString().Should().Contain("Tidhold:DataProtection:KeysDirectory").And.Contain("other accounts");
+    }
+
+    [Fact]
+    public void Start_WhenTheKeysFolderIsRelative_StopsWithTheSettingName()
+    {
+        using var factory = Release(firstRelease, "keys");
+
+        var start = () => factory.CreateClient();
+
+        start.Should().Throw<Exception>().Which.ToString().Should().Contain("Tidhold:DataProtection:KeysDirectory").And.Contain("absolute");
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

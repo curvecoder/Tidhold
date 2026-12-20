@@ -20,6 +20,9 @@ with one release folder and reads it with another reproduced it.
 - The keys are written to `keys` under the data folder, or to `Tidhold:DataProtection:KeysDirectory`. They follow the
   data folder: same disk, same backups, readable by the service account only (`/var/lib/tidhold` is `750`, the unit
   sets `UMask=0027`).
+- The start stops, naming the setting, when `KeysDirectory` is not an absolute path or the folder cannot be created
+  and written, or, on Linux, when other accounts can open it. Otherwise the server would pass its health checks and then
+  refuse every sign-in, or leave unencrypted keys readable by other accounts.
 - The key files are not encrypted at rest. On Linux, ASP.NET Core has no system key store; encrypting them with a
   certificate kept on the same disk would protect nothing more.
 

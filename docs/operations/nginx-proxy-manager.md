@@ -12,7 +12,9 @@ proxy instead of the client.
 
 ## Proxy host settings
 
-1. In NPM, open the proxy host of Tidhold and turn on **Block Common Exploits** and **Websockets Support**.
+1. In NPM, open the proxy host of Tidhold. **Scheme**: `http`, with the address and port of Tidhold (`5000` by default):
+   NPM ends HTTPS and passes `X-Forwarded-Proto: https`, which Tidhold reads because NPM is in `KnownProxies`. The
+   link between NPM and Tidhold is protected by the firewall, which lets only NPM reach that port. Also turn on **Block Common Exploits** and **Websockets Support**.
 2. In the **SSL** tab, choose the certificate, then turn on **Force SSL** and **HTTP/2 Support**. Leave HSTS to Tidhold, which sends it itself (`Tidhold:Hsts`).
 3. In the **Advanced** tab, paste:
 

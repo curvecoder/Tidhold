@@ -11,7 +11,7 @@ namespace Tidhold.Ctl;
 /// </summary>
 internal sealed class ReleaseExtractor(ReleaseLayout layout)
 {
-    public async Task<ExtractedRelease> ExtractAsync(string archive, CancellationToken cancellationToken)
+    public async Task<ExtractedRelease> ExtractAsync(string archive, bool allowDowngrade, CancellationToken cancellationToken)
     {
         var staging = Directory.CreateDirectory(Path.Combine(layout.ReleasesDirectory, $".incoming-{Guid.NewGuid():N}"));
         try
@@ -31,6 +31,12 @@ internal sealed class ReleaseExtractor(ReleaseLayout layout)
             if (Directory.Exists(layout.FolderOf(version)))
             {
                 return ExtractedRelease.Failed($"Release {version} is already installed: use rollback to return to it.");
+            }
+
+            // A pruned release would otherwise install again with the flaws its successors fixed (ADR 0017).
+            if (!allowDowngrade && layout.Current is { } running && version.IsOlderThan(running))
+            {
+                return ExtractedRelease.Failed($"Release {version} is older than the running release {running}: use rollback, or update with --allow-downgrade.");
             }
 
             Directory.Move(staging.FullName, layout.FolderOf(version));

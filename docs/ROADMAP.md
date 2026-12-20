@@ -19,7 +19,7 @@
 | T9 | Move a user's data between storage locations from the interface | done |
 | T10 | Security test suite against a test instance: OWASP ZAP, Nuclei, testssl.sh | done |
 | T11 | Design pass on every screen: visual identity, colours, typography, icons, finish (ADR 0015) | done |
-| T12 | Ready for the first deployment: Data Protection keys kept in the data folder (sessions survive restarts and updates), release archives signed, then install, update, rollback, fail2ban and TLS checks on the real LXC behind Nginx Proxy Manager | next |
+| T12 | Ready for the first deployment: Data Protection keys kept in the data folder (sessions survive restarts and updates), release archives signed, then install, update, rollback, fail2ban and TLS checks on the real LXC behind Nginx Proxy Manager | code done; real LXC checks pending |
 | T13 | Trash: a deletion moves files to the owner's trash, restore from the interface, emptied after a retention period (setting) | |
 | T14 | Account deletion (home kept in `deleted`, then removed by an administrator) and storage quota per user | |
 | T15 | Operations: diagnostics page with a report export (no secrets), notifications by e-mail or ntfy (disk nearly full, repeated errors, failed update) | |

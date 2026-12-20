@@ -13,5 +13,5 @@ internal static class TestReleaseKey
 
     /// <summary>Signs the checksum file the way the packaging tool does.</summary>
     public static void Sign(string sums) =>
-        File.WriteAllText(sums + ".sig", Convert.ToBase64String(Key.SignData(File.ReadAllBytes(sums), HashAlgorithmName.SHA256)) + "\n");
+        File.WriteAllText(sums + ".sig", Convert.ToBase64String(Key.SignData(File.ReadAllBytes(sums), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)) + "\n");
 }

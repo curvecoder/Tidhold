@@ -1,0 +1,27 @@
+#!/bin/sh
+# Stands in for systemctl in a container without systemd: runs the server the way tidhold.service does, as the
+# tidhold account with the same settings, so get-tidhold.sh and tidholdctl can be tested end to end.
+pid_file=/var/lib/tidhold/.test-server-pid
+
+stop() {
+  [ -f "$pid_file" ] || return 0
+  pid=$(cat "$pid_file")
+  kill "$pid" 2>/dev/null || true
+  while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+  rm -f "$pid_file"
+}
+
+start() {
+  su -s /bin/sh tidhold -c "cd /var/lib/tidhold && TIDHOLD_SETTINGS=/etc/tidhold/tidhold.json DOTNET_gcServer=0 \
+    $(sed -n 's/^Environment=\(Tidhold__.*\)$/\1/p' /etc/systemd/system/tidhold.service.d/*.conf 2>/dev/null | tr '\n' ' ') \
+    nohup /opt/tidhold/bin/tidhold-start >>/var/lib/tidhold/.test-server.log 2>&1 & echo \$! >$pid_file"
+}
+
+case ${1:-} in
+  daemon-reload | enable) ;;
+  start) start ;;
+  stop) stop ;;
+  restart) stop; start ;;
+  is-active) [ -f "$pid_file" ] && kill -0 "$(cat "$pid_file")" 2>/dev/null ;;
+  *) echo "systemctl stand-in: unsupported command $*" >&2; exit 1 ;;
+esac

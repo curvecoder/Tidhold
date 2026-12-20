@@ -17,6 +17,14 @@ public sealed class ControlCommandLineTests
         command.Should().Be(new ControlCommand(Enum.Parse<ControlVerb>(verb), archive, restoreDatabase));
     }
 
+    [Fact]
+    public void Parse_WhenUpdateAllowsGoingBack_SaysSo()
+    {
+        var command = ControlCommandLine.Parse(["update", "/tmp/tidhold-1.0.0.tar.gz", "--allow-downgrade"]);
+
+        command.Should().Be(new ControlCommand(ControlVerb.Update, "/tmp/tidhold-1.0.0.tar.gz", RestoreDatabase: false, AllowDowngrade: true));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("update")]

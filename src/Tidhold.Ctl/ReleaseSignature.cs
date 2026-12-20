@@ -22,13 +22,9 @@ internal static class ReleaseSignature
         }
 
         using var key = ECDsa.Create();
-        try
+        if (await ReadPublicKeyAsync(keyFile, key, cancellationToken).ConfigureAwait(false) is { } unusable)
         {
-            key.ImportFromPem(await File.ReadAllTextAsync(keyFile, cancellationToken).ConfigureAwait(false));
-        }
-        catch (ArgumentException)
-        {
-            return $"{keyFile} holds no public key in PEM form: check {KeySetting}.";
+            return unusable;
         }
 
         var folder = Path.GetDirectoryName(Path.GetFullPath(archive)) ?? ".";
@@ -50,8 +46,34 @@ internal static class ReleaseSignature
         }
 
         var sums = await File.ReadAllBytesAsync(sumsPath, cancellationToken).ConfigureAwait(false);
-        return key.VerifyData(sums, signature, HashAlgorithmName.SHA256)
+        // DER, the form openssl reads: get-tidhold.sh checks the same file before it runs anything from the archive.
+        return key.VerifyData(sums, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)
             ? null
             : $"{ReleaseChecksum.SumsFile} is not signed by the trusted release key: this archive may have been altered.";
+    }
+
+    // Only a single PUBLIC KEY block on the P-256 curve is accepted: a private key copied there by mistake must be
+    // noticed, and a key of another kind would otherwise fail with an exception instead of a message.
+    private static async Task<string?> ReadPublicKeyAsync(string keyFile, ECDsa key, CancellationToken cancellationToken)
+    {
+        var text = await File.ReadAllTextAsync(keyFile, cancellationToken).ConfigureAwait(false);
+        if (!PemEncoding.TryFind(text, out var fields) || !text[fields.Label].Equals("PUBLIC KEY", StringComparison.Ordinal))
+        {
+            return $"{keyFile} holds no public key in PEM form: check {KeySetting}.";
+        }
+
+        try
+        {
+            key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(text[fields.Base64Data]), out _);
+        }
+        catch (CryptographicException)
+        {
+            return $"{keyFile} is not an ECDSA P-256 public key: check {KeySetting}.";
+        }
+
+        var curve = key.ExportParameters(includePrivateParameters: false).Curve;
+        return curve.IsNamed && string.Equals(curve.Oid.Value, ECCurve.NamedCurves.nistP256.Oid.Value, StringComparison.Ordinal)
+            ? null
+            : $"{keyFile} is not an ECDSA P-256 public key: check {KeySetting}.";
     }
 }

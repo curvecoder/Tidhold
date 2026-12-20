@@ -1,0 +1,161 @@
+#!/bin/sh
+# Installs Tidhold on a Debian or Ubuntu server, or updates it when it is already installed. Run it as root:
+#   curl -fsSLO https://raw.githubusercontent.com/curvecoder/Tidhold/main/deploy/get-tidhold.sh
+#   sh get-tidhold.sh [--version <x.y.z>] [--with-office | --without-office]
+#
+# It downloads the release for this machine, checks its signature with the release key written below BEFORE running
+# anything from it, installs the packages Tidhold needs, then runs the archive's install.sh (first installation) or
+# tidholdctl update (later ones). Settings, as environment variables:
+#   TIDHOLD_VERSION        release to install, "latest" by default
+#   TIDHOLD_OFFICE         ask | yes | no: install LibreOffice and bubblewrap for Office previews, "ask" by default
+#   TIDHOLD_REPOSITORY     GitHub repository of the releases, curvecoder/Tidhold by default
+#   TIDHOLD_RELEASES_URL   where release files are downloaded from, the repository's GitHub releases by default
+#   TIDHOLD_API_URL        GitHub API used to find the latest release, https://api.github.com by default
+set -eu
+
+repository=${TIDHOLD_REPOSITORY:-curvecoder/Tidhold}
+version=${TIDHOLD_VERSION:-latest}
+office=${TIDHOLD_OFFICE:-ask}
+releases_url=${TIDHOLD_RELEASES_URL:-https://github.com/$repository/releases/download}
+api_url=${TIDHOLD_API_URL:-https://api.github.com}
+
+# Downloads go over HTTPS only, redirects included; file:// is accepted only when a setting names it, for tests.
+fetch() {
+  case $1 in
+    file://*) curl -fsSL --retry 3 "$@" ;;
+    *) curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' "$@" ;;
+  esac
+}
+
+# The trust anchor. It comes with this script from the repository, never from the downloaded archive, so a forged
+# archive cannot bring its own key (ADR 0017). A test checks that it equals deploy/release-signing.pub.
+release_key='-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDfehIBZ80wyL2km7PqJJfMgY8kH4
+lYLNXRH9IpXmj0w33l93btAGkAP324wGXAHBQZ0jsfzdmS9GTvTkR1sLCg==
+-----END PUBLIC KEY-----'
+
+fail() {
+  echo "get-tidhold: $*" >&2
+  exit 2
+}
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --version) [ $# -ge 2 ] || fail "--version needs a version number."; version=$2; shift 2 ;;
+    --with-office) office=yes; shift ;;
+    --without-office) office=no; shift ;;
+    *) fail "unknown option $1. Usage: sh get-tidhold.sh [--version <x.y.z>] [--with-office | --without-office]" ;;
+  esac
+done
+
+[ "$(id -u)" -eq 0 ] || fail "run this script as root."
+command -v apt-get >/dev/null 2>&1 || fail "this script needs Debian or Ubuntu (apt-get was not found)."
+case $office in ask | yes | no) ;; *) fail "TIDHOLD_OFFICE must be ask, yes or no, not '$office'." ;; esac
+
+case $(uname -m) in
+  x86_64 | amd64) runtime=linux-x64 ;;
+  aarch64 | arm64) runtime=linux-arm64 ;;
+  *) fail "no release is built for the processor $(uname -m)." ;;
+esac
+
+echo "Installing the packages Tidhold needs..."
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+# .NET reads TLS certificates and calls OpenSSL; openssl also checks the release signature below.
+apt-get install -y -qq --no-install-recommends ca-certificates curl openssl tar coreutils >/dev/null
+
+if [ "$version" = latest ]; then
+  version=$(fetch "$api_url/repos/$repository/releases/latest" | sed -n 's/^ *"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n 1)
+  [ -n "$version" ] || fail "the latest release of $repository could not be found at $api_url."
+fi
+# The version also names files and folders: accept only the characters a release version uses.
+case $version in
+  [0-9]*) ;;
+  *) fail "'$version' is not a release version." ;;
+esac
+case $version in
+  *[!0-9A-Za-z.+-]* | *..*) fail "'$version' is not a release version." ;;
+esac
+
+if [ -f /opt/tidhold/current-release ] && [ "$(cat /opt/tidhold/current-release)" = "$version" ] \
+  && systemctl is-active --quiet tidhold 2>/dev/null; then
+  echo "Tidhold $version is already installed: nothing to do."
+  exit 0
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 130' INT TERM
+archive=tidhold-$version-$runtime.tar.gz
+echo "Downloading Tidhold $version for $runtime..."
+for file in "$archive" SHA256SUMS.txt SHA256SUMS.txt.sig; do
+  fetch "$releases_url/v$version/$file" -o "$work/$file" || fail "$releases_url/v$version/$file could not be downloaded."
+done
+
+printf '%s\n' "$release_key" >"$work/release-signing.pub"
+base64 -d "$work/SHA256SUMS.txt.sig" >"$work/signature.der" 2>/dev/null || fail "SHA256SUMS.txt.sig is not a signature."
+openssl dgst -sha256 -verify "$work/release-signing.pub" -signature "$work/signature.der" "$work/SHA256SUMS.txt" >/dev/null 2>&1 \
+  || fail "SHA256SUMS.txt is not signed by the Tidhold release key: the download may have been altered. Nothing was installed."
+expected=$(awk -v name="$archive" '$2 == name || $2 == "*" name { print $1 }' "$work/SHA256SUMS.txt")
+[ -n "$expected" ] || fail "SHA256SUMS.txt does not list $archive. Nothing was installed."
+actual=$(sha256sum "$work/$archive" | cut -d ' ' -f 1)
+[ "$expected" = "$actual" ] || fail "$archive does not match its checksum: download it again. Nothing was installed."
+echo "Signature and checksum checked."
+
+mkdir "$work/release"
+tar -xzf "$work/$archive" -C "$work/release" --no-same-owner
+cmp -s "$work/release-signing.pub" "$work/release/deploy/release-signing.pub" \
+  || fail "the archive ships another release key than this script. Nothing was installed."
+
+if [ -x /opt/tidhold/bin/tidholdctl ] && [ -f /opt/tidhold/current-release ]; then
+  echo "Tidhold $(cat /opt/tidhold/current-release) is installed: updating it."
+  command -v systemctl >/dev/null 2>&1 && systemctl daemon-reload
+  # Installations made before releases were signed (0.1.0) have no key: give them the one this script trusts.
+  if [ ! -f /etc/tidhold/release-signing.pub ]; then
+    install -m 644 "$work/release-signing.pub" /etc/tidhold/release-signing.pub
+  fi
+  # tidholdctl checks the signature again, with the key installed the first time.
+  /opt/tidhold/bin/tidholdctl update "$work/$archive"
+else
+  sh "$work/release/deploy/install.sh" "$work/$archive"
+fi
+
+# Office previews come after a successful installation, so a refused release changes nothing on the server.
+if [ "$office" = ask ]; then
+  office=no
+  # /dev/tty exists even without a terminal (pct exec, ssh without -t): only opening it tells.
+  if (: </dev/tty >/dev/tty) 2>/dev/null; then
+    printf 'Preview Office documents (Word, Excel, PowerPoint)? It installs LibreOffice, about 400 MB. [y/N] ' >/dev/tty
+    read -r answer </dev/tty || answer=
+    case $answer in [yY]*) office=yes ;; esac
+  fi
+fi
+
+if [ "$office" = yes ]; then
+  echo "Installing LibreOffice and bubblewrap..."
+  apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress bubblewrap >/dev/null
+  install -m 755 "$work/release/deploy/libreoffice/tidhold-soffice" /usr/local/bin/tidhold-soffice
+  # Tidhold refuses to start when this path names no file; the drop-in survives the updates of the service file.
+  install -d -m 755 /etc/systemd/system/tidhold.service.d
+  printf '[Service]\nEnvironment=Tidhold__Previews__LibreOfficePath=/usr/local/bin/tidhold-soffice\n' \
+    >/etc/systemd/system/tidhold.service.d/office.conf
+  if grep -q '"LibreOfficePath": *"[^"]' /etc/tidhold/tidhold.json; then
+    echo "Note: the LibreOfficePath of /etc/tidhold/tidhold.json is replaced by /usr/local/bin/tidhold-soffice;" >&2
+    echo "remove /etc/systemd/system/tidhold.service.d/office.conf to keep yours." >&2
+  fi
+  systemctl daemon-reload
+  systemctl restart tidhold
+  if ! bwrap --ro-bind / / --unshare-all true 2>/dev/null; then
+    echo "Note: bubblewrap cannot create a sandbox here. In an unprivileged Proxmox container, turn on the option" >&2
+    echo "nesting=1, then restart the container; until then Office previews fail and the rest works." >&2
+  fi
+fi
+
+address=$(sed -n 's/^ *"Urls": *"\([^"]*\)".*/\1/p' /etc/tidhold/tidhold.json | head -n 1)
+echo
+echo "Tidhold $version is running on ${address:-the address set by Urls in /etc/tidhold/tidhold.json}."
+echo "Next: point Nginx Proxy Manager to that address (docs/operations/nginx-proxy-manager.md in the repository)."
+# The code exists only until the first administrator is created, and only root and the service account can read it.
+if [ -f /var/lib/tidhold/setup-code ]; then
+  echo "Then open Tidhold and create the first administrator with this setup code: $(cat /var/lib/tidhold/setup-code)"
+fi

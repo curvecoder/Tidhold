@@ -23,6 +23,7 @@ internal static class ControlServices
             .Validate(options => options.ReadyPollInterval > TimeSpan.Zero, $"The setting {section}:ReadyPollInterval must be longer than zero.")
             .Validate(options => options.RequestTimeout > TimeSpan.Zero, $"The setting {section}:RequestTimeout must be longer than zero.")
             .Validate(options => options.ReleasesToKeep >= 0, $"The setting {section}:ReleasesToKeep must be zero or more.")
+            .Validate(options => options.MaximumArchiveSize > 0, $"The setting {section}:MaximumArchiveSize must be a number of bytes above zero.")
             .Validate(options => Path.IsPathFullyQualified(options.DatabaseFile), $"The setting {section}:DatabaseFile must be a full path.")
             .Validate(options => Path.IsPathFullyQualified(options.BackupDirectory), $"The setting {section}:BackupDirectory must be a full path.");
         services.AddSingleton(TimeProvider.System);

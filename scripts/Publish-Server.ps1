@@ -62,7 +62,7 @@ foreach ($rid in $RuntimeIdentifiers) {
     Assert-LastExitCode "Publishing tidholdctl for $rid failed"
 
     Copy-Item -Recurse (Join-Path $root "deploy") (Join-Path $staging "deploy")
-    Copy-Item (Join-Path $root "README.md"), (Join-Path $root "README.fr.md") $staging
+    Copy-Item (Join-Path $root "README.md"), (Join-Path $root "README.fr.md"), (Join-Path $root "LICENSE") $staging
     Copy-Item -Recurse (Join-Path $root "docs") (Join-Path $staging "docs")
     [System.IO.File]::WriteAllText((Join-Path $staging "release.json"), "{`"version`":`"$version`",`"runtime`":`"$rid`"}")
 
