@@ -79,7 +79,6 @@
 - T12 code is done: session keys in the data folder, signed releases (DER, key `deploy/release-signing.pub`, private key in `%USERPROFILE%\.tidhold`), `deploy/get-tidhold.sh` installs or updates in one command, AGPL-3.0 licence. `scripts/Test-Install.ps1` runs it in a throwaway Debian container. Left for T12: the checks on the real LXC behind Nginx Proxy Manager, with the user.
 - Deployed front scanned on 2026-12-20: testssl 96/100, ZAP baseline and throttled ZAP API scan (0 failures, 120 passes, 1 informative warning on the content type of unknown addresses), Nuclei low and above (no finding). Next lot: T14 trash.
 - Try `get-tidhold.sh`, an update and a rollback on the real Debian LXC (with systemd) before opening Tidhold to others.
-- Deleting an account is not built yet: the home moves to the `deleted` folder of its location (ADR 0008) until an administrator removes it.
 - Not yet tested against a real fail2ban: run `fail2ban-regex` on the proxy machine at the first deployment.
 
 ## 2026-12-20: v0.3.0 released, v0.3.1 in progress
@@ -107,3 +106,21 @@
   locations after a home move. `TrashPurgeWorker` deletes expired entries every `PurgeInterval` and cleans leftovers at
   start. A location with trash entries cannot be removed. Settings `Tidhold:Trash:*`.
 - Interface: Trash page (restore, delete for good, empty), the delete confirmation says where the entry goes.
+
+## 2026-12-20: lot T15 account deletion and quotas done
+
+- Account deletion (ADR 0020): `AccountDeletionService` blocks writes to the home (blocks are counted), records a
+  `DeletedAccount` row and deletes the user in one transaction (shares, links, trash rows, group memberships cascade), then
+  renames the home and the user's trash folder of each location into `<location>/deleted/<record>/home|trash`; removing
+  the entry finishes renames a stop left undone. Refused on the administrator's own account, during a home move, or when
+  the home or part of the trash is on a location that cannot be reached. The administration lists deleted accounts and
+  removes their files for good; a location that holds some cannot be removed.
+- Quotas (ADR 0021): `Tidhold:Quotas:DefaultBytes` and a per-account `QuotaBytes` (null default, 0 no limit). Usage is
+  the home plus the trash, cached per account for `UsageCacheDuration`, raised by uploads, dropped when trash entries are
+  deleted for good; one measure per account at a time. Uploads reserve their length until they end and answer 507 over
+  the limit, also while a body without length arrives; uploads in a share count against the owner.
+- Security review (opus): no critical or high finding; the 5 medium and 4 of the 5 low are fixed, the link swap by someone
+  with disk access is accepted in ADR 0020. `GET /api/account/storage`, usage and limit in the administration list.
+- Interface: Storage column, Storage limit and Delete account in the users panel, Deleted accounts panel, storage line
+  on the account page; detail columns fold under the name on phones.
+

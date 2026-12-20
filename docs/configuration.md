@@ -90,6 +90,15 @@ A deleted file or folder goes to its owner's trash, in a `trash` folder of the s
 | `Tidhold:Trash:MaximumListedItems` | `1000` | Most entries the trash lists, newest first, between 1 and 100000. Emptying the trash deletes all of them, in batches of this size. |
 | `Tidhold:Trash:PurgeBatchSize` | `500` | Expired entries a pass of the purge reads from the database at a time, between 1 and 100000. |
 
+## Quotas
+
+An administrator can limit the storage of each account (ADR 0021). The usage of an account is its home plus its trash; files uploaded into a share count against the share's owner. An upload that would go over the limit is refused with `507`. The administration sets a limit per account, which replaces the default: a number of bytes, or 0 for no limit.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Quotas:DefaultBytes` | `0` | Limit in bytes of the accounts that have none of their own. 0 means no limit. Cannot be negative. |
+| `Tidhold:Quotas:UsageCacheDuration` | `00:05:00` | How long the measured usage of an account is reused before its home is walked again. Uploads raise the cached value; before refusing an upload the usage is measured again, so a stale value never refuses wrongly. Files added on the disk outside Tidhold are counted once it expires. 0 measures on every upload. |
+
 ## Moving homes
 
 An administrator can move a user's home to another storage location (ADR 0013). The home is read-only during the move; the target must keep `Tidhold:Storage:MinimumFreeSpaceMegabytes` free once the home is copied.

@@ -154,3 +154,9 @@ La dernière ligne doit citer le nouveau dossier à côté de `/var/lib/tidhold`
 ## Corbeille
 
 Un fichier ou un dossier supprimé va dans la corbeille de son propriétaire, dans un dossier `trash` à la racine de son emplacement de stockage, à côté de `homes`. Il y reste `Tidhold:Trash:RetentionDays` jours (30 par défaut), puis le serveur le supprime définitivement. D'ici là, il occupe toujours de la place sur le disque et figure dans vos sauvegardes. Un emplacement de stockage ne peut pas être retiré tant que sa corbeille contient des éléments : les utilisateurs les restaurent ou les suppriment, ou ils expirent.
+## Comptes supprimés et quotas
+
+Supprimer un compte dans l'administration met ses fichiers de côté au lieu de les effacer : son dossier personnel et sa corbeille vont dans un dossier `deleted/<enregistrement>` à la racine de leur emplacement de stockage, à côté de `homes`. Le compte, ses partages et ses liens publics disparaissent ; le nom d'utilisateur redevient libre. La liste **Deleted accounts** de l'administration montre ce qui est gardé et la place que cela prend ; **Remove files** le supprime définitivement. D'ici là, vous pouvez copier les fichiers depuis `deleted/<enregistrement>/home` sur le disque, par exemple pour les remettre à quelqu'un. Un emplacement de stockage ne peut pas être retiré tant qu'il contient des fichiers d'un compte supprimé. La suppression d'un compte, comme celle de ses fichiers, attend que tous les emplacements de stockage qui peuvent les contenir soient accessibles.
+
+Une limite d'espace par compte évite qu'une personne remplisse le disque pour tout le monde : fixez une valeur par défaut avec `Tidhold:Quotas:DefaultBytes`, et une autre limite, ou aucune, pour un compte dans l'administration. Les fichiers de la corbeille comptent jusqu'à leur suppression définitive.
+

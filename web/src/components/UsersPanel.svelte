@@ -3,8 +3,10 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { CreatedUser, IssuedAccountLink, UserSummary } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
+  import { limitSetting, parseLimit, usageText } from '../lib/quotas'
   import { accountLinkUrl } from '../lib/router'
   import { Task } from '../lib/task.svelte'
+  import DeletedAccountsPanel from './DeletedAccountsPanel.svelte'
   import ErrorText from './ErrorText.svelte'
   import LinkBox from './LinkBox.svelte'
 
@@ -15,6 +17,7 @@
   let displayName = $state('')
   let isAdministrator = $state(false)
   let issued = $state<{ label: string; link: IssuedAccountLink } | null>(null)
+  let deletions = $state(0)
   const creating = new Task()
   const acting = new Task()
 
@@ -48,6 +51,39 @@
         await load()
       })
     }
+  }
+
+  async function setLimit(user: UserSummary) {
+    const current = user.quotaBytes === null ? '' : user.quotaBytes === 0 ? '0' : limitSetting(user.quotaBytes)
+    const answer = prompt(`Storage limit for ${user.userName}: a size such as 10 GB, 0 for no limit, or empty for the default.`, current)
+    if (answer === null) {
+      return
+    }
+
+    await acting.run(async () => {
+      const bytes = parseLimit(answer)
+      if (bytes === undefined) {
+        throw new Error('Type a size such as 500 MB or 10 GB, 0 for no limit, or nothing for the default.')
+      }
+
+      await api.put(apiPath('admin', 'users', user.id, 'quota'), { bytes })
+      await load()
+    })
+  }
+
+  async function remove(user: UserSummary) {
+    const question = `Delete the account ${user.userName}? Their shares and public links are deleted now; their files are kept under Deleted accounts until you remove them.`
+    if (confirm(question)) {
+      await acting.run(async () => {
+        await api.delete(apiPath('admin', 'users', user.id))
+        await load()
+        deletions++
+      })
+    }
+  }
+
+  function secondFactors(user: UserSummary): string {
+    return [user.twoFactorEnabled ? 'Authenticator app' : '', user.passkeyCount > 0 ? `${user.passkeyCount} passkey(s)` : ''].filter(Boolean).join(', ') || 'None'
   }
 
   function status(user: UserSummary): string {
@@ -84,17 +120,22 @@
 <section class="card">
   <h3>Users</h3>
   <ErrorText message={acting.error} />
-  <table>
-    <thead><tr><th>User</th><th>Status</th><th>Second factors</th><th>Actions</th></tr></thead>
+  <table aria-label="Users">
+    <thead><tr><th>User</th><th class="detail">Status</th><th class="detail">Storage</th><th class="detail">Second factors</th><th>Actions</th></tr></thead>
     <tbody>
       {#each users as user (user.id)}
         <tr>
           <td>
             <strong>{user.displayName}</strong><br /><span class="muted">{user.userName}</span>
             {#if user.isAdministrator}<br /><span class="muted">Administrator</span>{/if}
+            <span class="details">{status(user)} · {usageText(user.usedBytes, user.limitBytes)}</span>
           </td>
-          <td>{status(user)}</td>
-          <td>{[user.twoFactorEnabled ? 'Authenticator app' : '', user.passkeyCount > 0 ? `${user.passkeyCount} passkey(s)` : ''].filter(Boolean).join(', ') || 'None'}</td>
+          <td class="detail">{status(user)}</td>
+          <td class="detail">
+            {usageText(user.usedBytes, user.limitBytes)}
+            {#if user.quotaBytes !== null}<br /><span class="muted">Own limit: {limitSetting(user.quotaBytes)}</span>{/if}
+          </td>
+          <td class="detail">{secondFactors(user)}</td>
           <td class="actions">
             <button type="button" class="secondary" disabled={acting.busy} onclick={() => issueResetLink(user)}>Reset link</button>
             {#if user.isDisabled}
@@ -110,9 +151,40 @@
             {#if user.twoFactorEnabled || user.passkeyCount > 0}
               <button type="button" class="danger" disabled={acting.busy} onclick={() => change(user, 'second-factors/reset', `Remove every second factor of ${user.userName}?`)}>Reset second factors</button>
             {/if}
+            <button type="button" class="secondary" disabled={acting.busy} onclick={() => setLimit(user)}>Storage limit</button>
+            <button type="button" class="danger" disabled={acting.busy} onclick={() => remove(user)}>Delete account</button>
           </td>
         </tr>
       {/each}
     </tbody>
   </table>
 </section>
+
+{#key deletions}
+  <DeletedAccountsPanel {api} />
+{/key}
+
+<style>
+  .details {
+    display: none;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  @media (max-width: 40rem) {
+    .detail {
+      display: none;
+    }
+
+    .details {
+      display: block;
+    }
+
+    td.actions {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+</style>

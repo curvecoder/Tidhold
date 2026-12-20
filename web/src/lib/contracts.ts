@@ -66,6 +66,30 @@ export interface UserSummary {
   twoFactorEnabled: boolean
   passkeyCount: number
   lockedUntil: string | null
+  /** The account's own limit: null follows the default, 0 means no limit. */
+  quotaBytes: number | null
+  /** The limit that applies, null when there is none. */
+  limitBytes: number | null
+  usedBytes: number
+}
+
+export interface StorageUsage {
+  usedBytes: number
+  limitBytes: number | null
+}
+
+export interface DeletedAccountSummary {
+  id: string
+  userName: string
+  displayName: string
+  locationName: string | null
+  sizeBytes: number
+  deletedBy: string
+  deletedAt: string
+}
+
+export interface DeletedAccountListing {
+  accounts: DeletedAccountSummary[]
 }
 
 export interface CreatedUser {

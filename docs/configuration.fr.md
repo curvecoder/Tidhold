@@ -90,6 +90,15 @@ Un fichier ou un dossier supprimé va dans la corbeille de son propriétaire, da
 | `Tidhold:Trash:MaximumListedItems` | `1000` | Nombre maximal d'éléments listés par la corbeille, du plus récent au plus ancien, entre 1 et 100000. Vider la corbeille les supprime tous, par lots de cette taille. |
 | `Tidhold:Trash:PurgeBatchSize` | `500` | Nombre d'éléments expirés qu'un passage de la purge lit dans la base à la fois, entre 1 et 100000. |
 
+## Quotas
+
+Un administrateur peut limiter l'espace de chaque compte (ADR 0021). L'espace utilisé par un compte comprend son dossier personnel et sa corbeille ; les fichiers envoyés dans un partage comptent pour le propriétaire du partage. Un envoi qui dépasserait la limite est refusé avec `507`. L'administration fixe une limite par compte, qui remplace celle par défaut : un nombre d'octets, ou 0 pour aucune limite.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Quotas:DefaultBytes` | `0` | Limite en octets des comptes qui n'en ont pas de propre. 0 signifie aucune limite. Ne peut pas être négative. |
+| `Tidhold:Quotas:UsageCacheDuration` | `00:05:00` | Durée pendant laquelle l'espace mesuré d'un compte est réutilisé avant de parcourir à nouveau son dossier personnel. Les envois augmentent la valeur gardée ; avant de refuser un envoi, l'espace est mesuré à nouveau, si bien qu'une valeur périmée ne refuse jamais à tort. Les fichiers ajoutés sur le disque en dehors de Tidhold sont comptés une fois ce délai passé. 0 mesure à chaque envoi. |
+
 ## Déplacement des dossiers personnels
 
 Un administrateur peut déplacer le dossier personnel d'un utilisateur vers un autre emplacement de stockage (ADR 0013). Le dossier est en lecture seule pendant le déplacement ; la cible doit garder `Tidhold:Storage:MinimumFreeSpaceMegabytes` libres une fois le dossier copié.
