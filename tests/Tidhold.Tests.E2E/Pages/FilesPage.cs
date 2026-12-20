@@ -40,6 +40,21 @@ public sealed class FilesPage(IPage page) : BasePage(page)
         await Assertions.Expect(FolderPath.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = name, Exact = true })).ToBeVisibleAsync();
     }
 
+    /// <summary>
+    /// Clears the uploads of earlier tests: the queue belongs to the browser session, which the tests share, so its
+    /// counts would otherwise add up from one test to the next.
+    /// </summary>
+    public async Task ClearFinishedUploadsAsync()
+    {
+        var clear = Uploads.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Clear finished uploads" });
+        if (await clear.IsVisibleAsync())
+        {
+            await clear.ClickAsync();
+        }
+
+        await Assertions.Expect(Uploads).ToHaveCountAsync(0);
+    }
+
     public Task ChooseFilesAsync(params FilePayload[] files) => Page.GetByLabel("Upload files").SetInputFilesAsync(files);
 
     /// <summary>Picks a folder of the test machine, as the browser's folder picker does.</summary>

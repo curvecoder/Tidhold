@@ -94,6 +94,38 @@ internal static partial class FileEndpoints
             enableRangeProcessing: true);
     }
 
+    public static async Task<IResult> ArchiveAsync(HttpContext context, string? path, FileRequestResolver resolver, FolderArchiveWriter writer, IOptions<FilesOptions> files)
+    {
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
+        if (grant is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        var folder = new DirectoryInfo(grant.FullPath);
+        if (!folder.Exists)
+        {
+            return FolderNotFound();
+        }
+
+        context.Response.Headers.CacheControl = "private, no-cache";
+        return writer.Archive(folder, relative, ArchiveName(context, folder, relative, files.Value), context.RequestAborted);
+    }
+
+    /// <summary>
+    /// The root of a home is a folder named after an internal identifier, so its archive takes the name from the settings;
+    /// the root of a share and any subfolder have their real name.
+    /// </summary>
+    private static string ArchiveName(HttpContext context, DirectoryInfo folder, RelativePath relative, FilesOptions files)
+    {
+        if (!relative.IsRoot)
+        {
+            return relative.Name;
+        }
+
+        return context.Request.Query.ContainsKey("share") ? folder.Name : files.HomeArchiveName;
+    }
+
     public static async Task<IResult> UploadAsync(
         HttpContext context,
         string? path,

@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using AwesomeAssertions;
 using Microsoft.Playwright;
 using Tidhold.Tests.E2E.Pages;
 using static Microsoft.Playwright.Assertions;
@@ -18,7 +20,7 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
         var downloaded = await files.DownloadAsync("report final.pdf");
 
         Assert.Equal(content, downloaded);
-        await Expect(files.Uploads).ToContainTextAsync("Sent");
+        await Expect(files.Uploads).ToContainTextAsync("1 of 1 files sent");
     }
 
     [Fact]
@@ -74,7 +76,7 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
 
         await files.ChooseFolderAsync(Path.Combine(source.Path, "Holidays"));
 
-        await Expect(files.Uploads).ToContainTextAsync("Holidays/2026/beach.jpg");
+        await Expect(files.Uploads).ToContainTextAsync("2 of 2 files sent");
         await files.OpenFolderAsync("Holidays");
         await Expect(files.FileLink("notes.txt")).ToBeVisibleAsync();
         await files.OpenFolderAsync("2026");
@@ -89,16 +91,45 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
         source.Write("Album/a.txt", [1]);
         source.Write("Album/b.txt", [1]);
         await files.ChooseFolderAsync(Path.Combine(source.Path, "Album"));
-        await Expect(files.Uploads.GetByText("Sent")).ToHaveCountAsync(2);
+        await Expect(files.Uploads).ToContainTextAsync("2 of 2 files sent");
         source.Write("Album/a.txt", [2, 2]);
         source.Write("Album/b.txt", [2, 2]);
 
         await files.ChooseFolderAsync(Path.Combine(source.Path, "Album"));
         await files.Uploads.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Replace all" }).ClickAsync();
 
+        await Expect(files.Uploads).ToContainTextAsync("4 of 4 files sent");
         await Expect(files.Uploads.GetByText("Name taken")).ToHaveCountAsync(0);
         await files.OpenFolderAsync("Album");
         Assert.Equal([2, 2], await files.DownloadAsync("b.txt"));
+    }
+
+    [Fact]
+    public async Task UploadFolder_WhenTheUserOpensAnotherPage_KeepsShowingTheUploads()
+    {
+        var files = await OpenOwnFolderAsync();
+        using var source = new LocalFolder();
+        source.Write("Trip/a.txt", [1]);
+        await files.ChooseFolderAsync(Path.Combine(source.Path, "Trip"));
+        await Expect(files.Uploads).ToContainTextAsync("1 of 1 files sent");
+
+        await files.Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Shared" }).ClickAsync();
+
+        await Expect(files.Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Uploads" })).ToContainTextAsync("1 of 1 files sent");
+    }
+
+    [Fact]
+    public async Task DownloadFolder_WhenTheButtonIsClicked_ReturnsAZipOfTheFolder()
+    {
+        var files = await OpenOwnFolderAsync();
+        await files.UploadAsync("notes.txt", [1, 2, 3]);
+
+        var download = await files.Page.RunAndWaitForDownloadAsync(
+            () => files.Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Download this folder" }).ClickAsync());
+
+        download.SuggestedFilename.Should().EndWith(".zip");
+        using var archive = new ZipArchive(File.OpenRead(await download.PathAsync()), ZipArchiveMode.Read);
+        archive.Entries.Select(entry => entry.FullName).Should().Equal("notes.txt");
     }
 
     private async Task<FilesPage> OpenOwnFolderAsync()
@@ -106,6 +137,7 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
         var page = await fixture.GetAdministratorPageAsync();
         var name = $"test-{Guid.NewGuid():N}";
         var home = await FilesPage.OpenAsync(page, fixture.BaseAddress);
+        await home.ClearFinishedUploadsAsync();
         await home.CreateFolderAsync(name);
         await home.OpenFolderAsync(name);
         return home;

@@ -76,6 +76,8 @@ With the default empty list, administration is reachable from the Internet and p
 | `Tidhold:Files:DefaultLocationFolder` | `files` | Folder of the first storage location, created on first use. A relative path is taken from `Tidhold:Storage:DataDirectory`. Must name a folder inside the data directory. Used only while no storage location exists. |
 | `Tidhold:Files:DefaultLocationName` | `Default` | Name shown for the first storage location. |
 | `Tidhold:Files:LocationNameMaximumLength` | `64` | Longest storage location name, between 1 and 64. |
+| `Tidhold:Files:HomeArchiveName` | `Files` | Name of the archive when a user downloads their whole home, without `.zip`; the archive of any other folder takes the folder's name. |
+| `Tidhold:Files:ArchiveCompressionLevel` | `Fastest` | Compression of folder archives: `Fastest`, `Optimal`, `SmallestSize` or `NoCompression`. Photos and videos are already compressed, so `Fastest` gives nearly the same size for little processor time. |
 
 ## Moving homes
 
@@ -262,7 +264,8 @@ Sent on HTTPS responses outside the `Development` environment.
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `Tidhold:Releases:InstallDirectory` | `/opt/tidhold` | Folder that holds `releases/`, `current-release`, `previous-release` and `bin/`. The `bin/tidholdctl` script sets it to its own installation. |
-| `Tidhold:Releases:ServerAddress` | `http://127.0.0.1:5000` | Address where the tool reaches the server on the same machine for the health and smoke checks. It must match the address the server listens on. |
+| `Tidhold:Releases:ServerAddress` | `http://127.0.0.1:5000` | Address where the tool reaches the server for the health and smoke checks when `ServerSettingsFile` names no `Urls`. |
+| `Tidhold:Releases:ServerSettingsFile` | `/etc/tidhold/tidhold.json` | The server's settings file. The tool checks the server at the first address of its `Urls`; an address on every interface (`0.0.0.0`, `*`, `+`, `[::]`) is reached through loopback. A `Urls` that is not an http or https address stops the tool. |
 | `Tidhold:Releases:RestartCommand` | `["/usr/bin/systemctl", "restart", "tidhold"]` | Program, by its full path, and arguments that restart the service after a switch. They run without a shell. |
 | `Tidhold:Releases:StopCommand` | `["/usr/bin/systemctl", "stop", "tidhold"]` | Program, by its full path, and arguments that stop the service before a database restore. |
 | `Tidhold:Releases:StartCommand` | `["/usr/bin/systemctl", "start", "tidhold"]` | Program, by its full path, and arguments that start the service after a database restore. |

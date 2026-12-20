@@ -20,6 +20,10 @@ internal static class FilesRegistration
             .Validate(
                 options => IsStrictlyInside(configuration[$"{StorageOptions.SectionName}:DataDirectory"], options.DefaultLocationFolder),
                 $"The setting {section}:DefaultLocationFolder must name a folder inside {StorageOptions.SectionName}:DataDirectory.")
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.HomeArchiveName) && options.HomeArchiveName.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) < 0,
+                $"The setting {section}:HomeArchiveName must be a file name without a path.")
+            .Validate(options => Enum.IsDefined(options.ArchiveCompressionLevel), $"The setting {section}:ArchiveCompressionLevel must be Fastest, Optimal, SmallestSize or NoCompression.")
             .Validate(options => options.LocationNameMaximumLength is >= 1 and <= 64, $"The setting {section}:LocationNameMaximumLength must be between 1 and 64.")
             .Validate(
                 options => options.DefaultLocationName.Trim().Length >= 1 && options.DefaultLocationName.Trim().Length <= options.LocationNameMaximumLength,
@@ -48,6 +52,7 @@ internal static class FilesRegistration
         services.AddScoped<HomePathFollower>();
         services.AddScoped<ShareCatalog>();
         services.AddScoped<FileRequestResolver>();
+        services.AddSingleton<FolderArchiveWriter>();
         services.AddScoped<UploadLeftoverCleaner>();
         services.AddSingleton<UploadSlots>();
         services.AddSingleton<DirectorySearchLimiter>();
@@ -100,6 +105,7 @@ internal static class FilesRegistration
         files.MapGet("/list", FileEndpoints.ListAsync);
         files.MapPost("/folders", FileEndpoints.CreateFolderAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider));
         files.MapGet("/content", FileEndpoints.DownloadAsync);
+        files.MapGet("/archive", FileEndpoints.ArchiveAsync);
         files.MapPost("/move", FileOrganizationEndpoints.MoveAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider));
         files.MapDelete(string.Empty, FileOrganizationEndpoints.DeleteAsync);
         files.MapPut("/content", FileEndpoints.UploadAsync).WithMetadata(new UploadSizeLimit(endpoints.ServiceProvider));

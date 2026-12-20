@@ -1,12 +1,13 @@
 <script lang="ts">
   import type { FileEntry } from '../lib/contracts'
-  import { contentUrl, formatSize, joinPath } from '../lib/files'
+  import { archiveUrl, contentUrl, formatSize, joinPath } from '../lib/files'
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { previewUrl, thumbnailUrl } from '../lib/previews'
   import { kindOf } from '../lib/kinds'
   import { hrefOf } from '../lib/router'
   import KindIcon from './KindIcon.svelte'
   import Eye from '@lucide/svelte/icons/eye'
+  import FolderDown from '@lucide/svelte/icons/folder-down'
   import FolderInput from '@lucide/svelte/icons/folder-input'
   import Link from '@lucide/svelte/icons/link'
   import Pencil from '@lucide/svelte/icons/pencil'
@@ -100,8 +101,11 @@
   <td class="detail size figure">{entry.size === null ? '' : formatSize(entry.size)}</td>
   <td class="detail figure">{formatDateTime(entry.modifiedAt)}</td>
   <td class="row-actions">
-    {#if editing === null && (canWrite || hasPreview)}
+    {#if editing === null && (canWrite || hasPreview || entry.isFolder)}
       <div class="actions">
+        {#if entry.isFolder}
+          <a class="button icon" href={archiveUrl(path, share)} download aria-label={`Download ${entry.name} as a zip archive`} title="Download as .zip"><FolderDown {...glyph} /></a>
+        {/if}
         {#if hasPreview}
           <a class="button icon" href={previewUrl(path, share)} target="_blank" rel="noopener" aria-label={`Preview ${entry.name}`} title="Preview"><Eye {...glyph} /></a>
         {/if}

@@ -76,6 +76,36 @@ internal static class PublicLinkPages
         return TypedResults.PhysicalFile(file.FullName, "application/octet-stream", fileDownloadName: relative.IsRoot ? file.Name : relative.Name, enableRangeProcessing: false);
     }
 
+    public static async Task<IResult> ArchiveAsync(HttpContext context, string token, string? path, PublicLinkVisit visit, PublicLinkUnlock unlock, PublicLinkReader reader, FolderArchiveWriter writer)
+    {
+        var (link, refusal) = await visit.OpenAsync(context, token).ConfigureAwait(false);
+        if (link is null)
+        {
+            return refusal ?? visit.NotFound(context);
+        }
+
+        if (!unlock.IsOpen(context, link))
+        {
+            return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.PasswordForm(token, "Enter the password first."));
+        }
+
+        var (target, relative) = await visit.ResolveAsync(context, link, path).ConfigureAwait(false);
+        var folder = target is null ? null : new DirectoryInfo(target.FullPath);
+        if (folder is not { Exists: true })
+        {
+            return visit.NotFound(context);
+        }
+
+        // The whole archive counts as one download, like a file: a limit of three lets three people take the folder.
+        if (!await reader.TryCountDownloadAsync(link.Id, context.RequestAborted).ConfigureAwait(false))
+        {
+            return visit.Page(context, StatusCodes.Status410Gone, PublicLinkPageRenderer.Message("No downloads left", "This link has been used as many times as its owner allowed."));
+        }
+
+        visit.KeepPrivate(context);
+        return writer.Archive(folder, relative, relative.IsRoot ? folder.Name : relative.Name, context.RequestAborted);
+    }
+
     public static async Task<IResult> UnlockAsync(
         HttpContext context,
         string token,

@@ -58,6 +58,11 @@ describe('ApiClient.upload', () => {
 class FakeRequest {
   status = 0
   responseText = ''
+  readonly responseHeaders = new Map<string, string>()
+
+  getResponseHeader(name: string): string | null {
+    return this.responseHeaders.get(name) ?? null
+  }
   readonly upload = new EventTarget()
   readonly events = new EventTarget()
   readonly headers: Record<string, string> = {}
@@ -111,7 +116,7 @@ describe('browserUploader', () => {
     fake.upload.dispatchEvent(progressEvent(1, 1))
     fake.finish(201, '{}')
 
-    await expect(upload).resolves.toEqual({ status: 201, body: '{}' })
+    await expect(upload).resolves.toEqual({ status: 201, body: '{}', retryAfter: null })
     expect(fake.opened).toBe('PUT /api/files/content?path=a')
     expect(fake.headers['X-Test']).toBe('1')
     expect(progress).toEqual([1])

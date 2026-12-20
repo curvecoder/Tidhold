@@ -75,6 +75,15 @@ server runs on Linux in production and on Windows for development, and a locatio
 - **Cons**: an uploaded HTML or SVG file would run scripts in the application's origin, with the user's session.
 - **Why not**: previews (T7) will be generated server-side; raw content is always an attachment.
 
+## Folder archives (2026-12-20)
+
+A folder is downloaded as one zip archive (`GET /api/files/archive`, `GET /s/{token}/archive`), written while it is sent:
+nothing is kept in memory or on disk, so a folder of any size costs the same. The archive holds what the listing shows:
+links and names the rules refuse are left out. `ZipArchive` writes its headers synchronously, which the server refuses on a
+response; a small write-only stream keeps those writes and sends them asynchronously rather than letting a download block a
+thread. A file deleted or locked after the folder was read is left out and logged, since the response can no longer fail.
+Through a public link the archive counts as one download.
+
 ## Consequences
 
 ### Positive

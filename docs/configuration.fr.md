@@ -76,6 +76,8 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 | `Tidhold:Files:DefaultLocationFolder` | `files` | Dossier du premier emplacement de stockage, créé à la première utilisation. Un chemin relatif part de `Tidhold:Storage:DataDirectory`. Doit désigner un dossier situé dans le dossier de données. Utilisé seulement tant qu'aucun emplacement n'existe. |
 | `Tidhold:Files:DefaultLocationName` | `Default` | Nom affiché du premier emplacement de stockage. |
 | `Tidhold:Files:LocationNameMaximumLength` | `64` | Longueur maximale du nom d'un emplacement de stockage, entre 1 et 64. |
+| `Tidhold:Files:HomeArchiveName` | `Files` | Nom de l'archive quand un utilisateur télécharge tout son dossier personnel, sans `.zip` ; l'archive de tout autre dossier prend le nom du dossier. |
+| `Tidhold:Files:ArchiveCompressionLevel` | `Fastest` | Compression des archives de dossiers : `Fastest`, `Optimal`, `SmallestSize` ou `NoCompression`. Les photos et vidéos sont déjà compressées : `Fastest` donne presque la même taille pour peu de temps de calcul. |
 
 ## Déplacement des dossiers personnels
 
@@ -262,7 +264,8 @@ Envoyé sur les réponses HTTPS hors de l'environnement `Development`.
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Releases:InstallDirectory` | `/opt/tidhold` | Dossier qui contient `releases/`, `current-release`, `previous-release` et `bin/`. Le script `bin/tidholdctl` le fixe à sa propre installation. |
-| `Tidhold:Releases:ServerAddress` | `http://127.0.0.1:5000` | Adresse où l'outil joint le serveur, sur la même machine, pour les contrôles de santé et de fumée. Elle doit correspondre à l'adresse d'écoute du serveur. |
+| `Tidhold:Releases:ServerAddress` | `http://127.0.0.1:5000` | Adresse où l'outil joint le serveur pour les contrôles de santé et de fumée quand `ServerSettingsFile` ne donne pas de `Urls`. |
+| `Tidhold:Releases:ServerSettingsFile` | `/etc/tidhold/tidhold.json` | Fichier de réglages du serveur. L'outil contrôle le serveur à la première adresse de son `Urls` ; une adresse sur toutes les interfaces (`0.0.0.0`, `*`, `+`, `[::]`) est jointe par la boucle locale. Un `Urls` qui n'est pas une adresse http ou https arrête l'outil. |
 | `Tidhold:Releases:RestartCommand` | `["/usr/bin/systemctl", "restart", "tidhold"]` | Programme, par son chemin complet, et arguments qui redémarrent le service après une bascule. Ils s'exécutent sans shell. |
 | `Tidhold:Releases:StopCommand` | `["/usr/bin/systemctl", "stop", "tidhold"]` | Programme, par son chemin complet, et arguments qui arrêtent le service avant une restauration de la base. |
 | `Tidhold:Releases:StartCommand` | `["/usr/bin/systemctl", "start", "tidhold"]` | Programme, par son chemin complet, et arguments qui démarrent le service après une restauration de la base. |

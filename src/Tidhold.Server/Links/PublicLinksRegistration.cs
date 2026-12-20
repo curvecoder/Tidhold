@@ -45,6 +45,7 @@ internal static class PublicLinksRegistration
         // from other sites instead, which could otherwise make a visitor's address fail passwords and get it locked.
         endpoints.MapGet("/s/{token}", PublicLinkPages.ShowAsync).AllowAnonymous();
         endpoints.MapGet("/s/{token}/download", PublicLinkPages.DownloadAsync).AllowAnonymous();
+        endpoints.MapGet("/s/{token}/archive", PublicLinkPages.ArchiveAsync).AllowAnonymous();
         endpoints.MapPost("/s/{token}/unlock", PublicLinkPages.UnlockAsync).AllowAnonymous().DisableAntiforgery();
         return endpoints;
     }

@@ -3,6 +3,8 @@
   import { ApiClient, describeError } from './lib/api'
   import type { SignInState } from './lib/contracts'
   import { fetchReadiness, type Readiness } from './lib/readiness'
+  import { Uploads } from './lib/uploads.svelte'
+  import UploadPanel from './components/UploadPanel.svelte'
   import { hrefOf, parseRoute, type Route } from './lib/router'
   import AccountScreen from './screens/AccountScreen.svelte'
   import AdminScreen from './screens/AdminScreen.svelte'
@@ -34,6 +36,20 @@
     route.name === 'account' ? 'account' : route.name === 'admin' ? 'admin' : route.name === 'shared' || (route.name === 'files' && route.share !== undefined) ? 'shared' : 'files',
   )
 
+  // Kept by the application, not by a screen, so uploads go on and stay visible on every page.
+  const uploads = new Uploads(api)
+
+  // Closing or reloading the tab would stop the uploads that are left.
+  $effect(() => {
+    if (!uploads.running) {
+      return
+    }
+
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  })
+
   async function refresh() {
     try {
       session = await api.state<SignInState>()
@@ -53,6 +69,8 @@
   }
 
   async function signOut() {
+    uploads.cancelAll()
+    uploads.clearFinished()
     try {
       await api.post('/api/auth/sign-out')
     } finally {
@@ -113,6 +131,11 @@
     <div class="narrow"><SetupScreen {api} onDone={signedIn} /></div>
   {:else if session.user === null}
     <div class="narrow"><SignInScreen {api} onSignedIn={signedIn} /></div>
+  {:else}
+    <UploadPanel {uploads} />
+  {/if}
+  {#if loadError || session === null || route.name === 'link' || !session.user}
+    <!-- Shown above. -->
   {:else if route.name === 'account'}
     <AccountScreen {api} user={session.user} onSessionChanged={refresh} />
   {:else if route.name === 'admin' && !session.user.isAdministrator}
@@ -130,7 +153,7 @@
   {:else if route.name === 'not-found'}
     <p>This page does not exist. <a href="#/">Back to your files</a></p>
   {:else}
-    <FilesScreen {api} path={route.name === 'files' ? route.path : ''} share={route.name === 'files' ? route.share : undefined} />
+    <FilesScreen {api} {uploads} path={route.name === 'files' ? route.path : ''} share={route.name === 'files' ? route.share : undefined} />
   {/if}
 </main>
 
