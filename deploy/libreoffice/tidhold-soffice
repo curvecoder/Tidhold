@@ -6,11 +6,18 @@ set -eu
 for document; do :; done
 work=$(dirname -- "$document")
 
-exec bwrap \
+# Of /etc only what LibreOffice reads (fonts, its own configuration, the library cache), never the settings of Tidhold.
+status=0
+bwrap \
   --unshare-all --die-with-parent --new-session \
   --clearenv --setenv PATH /usr/bin:/bin --setenv HOME "$work" --setenv TMPDIR "$work" --setenv LANG C.UTF-8 \
-  --ro-bind /usr /usr --ro-bind /etc /etc \
+  --ro-bind /usr /usr --ro-bind /etc/fonts /etc/fonts --ro-bind /etc/libreoffice /etc/libreoffice --ro-bind-try /etc/ld.so.cache /etc/ld.so.cache \
   --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
   --proc /proc --dev /dev --tmpfs /tmp \
   --bind "$work" "$work" \
-  /usr/bin/soffice "$@"
+  /usr/bin/soffice "$@" || status=$?
+
+# Once the sandbox has exited, nothing runs in it any more: links, pipes and other special files it left are removed, so
+# that the server only ever opens regular files from the conversion folder (ADR 0018).
+find "$work" -mindepth 1 ! -type f ! -type d -delete
+exit "$status"

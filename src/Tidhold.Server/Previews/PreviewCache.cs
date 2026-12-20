@@ -12,6 +12,9 @@ internal sealed class PreviewCache(IOptions<PreviewsOptions> options, IOptions<S
 
     public const string Documents = "documents";
 
+    /// <summary>Folders where each thumbnail or conversion runs on a copy of its source (ADR 0018).</summary>
+    public const string Work = "work";
+
     public string Root => string.IsNullOrWhiteSpace(options.Value.CacheDirectory)
         ? Path.Combine(storage.Value.DataDirectory, "cache")
         : options.Value.CacheDirectory;

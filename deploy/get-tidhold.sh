@@ -109,6 +109,9 @@ cmp -s "$work/release-signing.pub" "$work/release/deploy/release-signing.pub" \
 
 if [ -x /opt/tidhold/bin/tidholdctl ] && [ -f /opt/tidhold/current-release ]; then
   echo "Tidhold $(cat /opt/tidhold/current-release) is installed: updating it."
+  # The service file of the new release, so that its restrictions reach existing servers; the administrator's own lines
+  # live in tidhold.service.d and are kept. A rollback keeps this file: older releases run under it too.
+  install -m 644 "$work/release/deploy/systemd/tidhold.service" /etc/systemd/system/tidhold.service
   command -v systemctl >/dev/null 2>&1 && systemctl daemon-reload
   # Installations made before releases were signed (0.1.0) have no key: give them the one this script trusts.
   if [ ! -f /etc/tidhold/release-signing.pub ]; then
@@ -119,6 +122,24 @@ if [ -x /opt/tidhold/bin/tidholdctl ] && [ -f /opt/tidhold/current-release ]; th
 else
   sh "$work/release/deploy/install.sh" "$work/$archive"
 fi
+
+# Thumbnails are made in a bubblewrap sandbox when the server can create one (ADR 0018); without it they are still made in
+# a separate process. This comes after a successful installation, so a refused release changes nothing on the server.
+apt-get install -y -qq --no-install-recommends bubblewrap >/dev/null
+install -m 755 "$work/release/deploy/thumbnails/tidhold-thumbnail" /usr/local/bin/tidhold-thumbnail
+install -d -m 755 /etc/systemd/system/tidhold.service.d
+# Tried as the service account, which is the one that runs the sandbox: root may create namespaces where it cannot.
+sandbox_works() { runuser -u tidhold -- bwrap --ro-bind / / --unshare-all true 2>/dev/null; }
+if sandbox_works; then
+  printf '[Service]\nEnvironment=Tidhold__Thumbnails__SandboxCommand=/usr/local/bin/tidhold-thumbnail\n' \
+    >/etc/systemd/system/tidhold.service.d/thumbnails.conf
+else
+  rm -f /etc/systemd/system/tidhold.service.d/thumbnails.conf
+  echo "Note: bubblewrap cannot create a sandbox here, so thumbnails are made in a separate process without one. In an" >&2
+  echo "unprivileged Proxmox container, turn on the option nesting=1, restart the container and run this script again." >&2
+fi
+systemctl daemon-reload
+systemctl restart tidhold
 
 # Office previews come after a successful installation, so a refused release changes nothing on the server.
 if [ "$office" = ask ]; then
@@ -132,11 +153,10 @@ if [ "$office" = ask ]; then
 fi
 
 if [ "$office" = yes ]; then
-  echo "Installing LibreOffice and bubblewrap..."
-  apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress bubblewrap >/dev/null
+  echo "Installing LibreOffice..."
+  apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress >/dev/null
   install -m 755 "$work/release/deploy/libreoffice/tidhold-soffice" /usr/local/bin/tidhold-soffice
   # Tidhold refuses to start when this path names no file; the drop-in survives the updates of the service file.
-  install -d -m 755 /etc/systemd/system/tidhold.service.d
   printf '[Service]\nEnvironment=Tidhold__Previews__LibreOfficePath=/usr/local/bin/tidhold-soffice\n' \
     >/etc/systemd/system/tidhold.service.d/office.conf
   if grep -q '"LibreOfficePath": *"[^"]' /etc/tidhold/tidhold.json; then
@@ -145,9 +165,9 @@ if [ "$office" = yes ]; then
   fi
   systemctl daemon-reload
   systemctl restart tidhold
-  if ! bwrap --ro-bind / / --unshare-all true 2>/dev/null; then
-    echo "Note: bubblewrap cannot create a sandbox here. In an unprivileged Proxmox container, turn on the option" >&2
-    echo "nesting=1, then restart the container; until then Office previews fail and the rest works." >&2
+  if ! sandbox_works; then
+    echo "Note: Office previews need the bubblewrap sandbox, which cannot be created here (see the note above);" >&2
+    echo "until then they fail and the rest works." >&2
   fi
 fi
 

@@ -1,19 +1,24 @@
 using Microsoft.Extensions.Options;
-using NetVips;
 
 namespace Tidhold.Server.Previews;
 
-/// <summary>Makes and caches thumbnails with libvips, within the limits of ADR 0011.</summary>
+/// <summary>
+/// Makes and caches thumbnails within the limits of ADR 0011. Each image is decoded by a separate process (ADR 0018), from
+/// a copy, so that neither a crafted image nor a change of the file meanwhile reaches the server.
+/// </summary>
 internal sealed partial class ThumbnailMaker(
     IOptions<ThumbnailsOptions> options,
     PreviewCache cache,
+    ThumbnailProcess process,
     [FromKeyedServices(ThumbnailMaker.GateKey)] WorkGate gate,
     ILogger<ThumbnailMaker> logger)
 {
     public const string GateKey = "thumbnails";
 
+    private const int CopyBufferBytes = 81_920;
+
     public bool HasThumbnail(string fileName) =>
-        options.Value.Extensions.Contains(System.IO.Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
+        options.Value.Extensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
 
     public async Task<PreviewResult> GetAsync(FileInfo source, CancellationToken cancellationToken)
     {
@@ -41,56 +46,117 @@ internal sealed partial class ThumbnailMaker(
             return PreviewResult.Ready(target);
         }
 
-        return await Task.Run(() => Make(source.FullName, target, settings), cancellationToken).ConfigureAwait(false);
+        return await MakeAsync(source, target, settings, cancellationToken).ConfigureAwait(false);
     }
 
-    private PreviewResult Make(string source, string target, ThumbnailsOptions settings)
+    private async Task<PreviewResult> MakeAsync(FileInfo source, string target, ThumbnailsOptions settings, CancellationToken cancellationToken)
     {
+        var work = Directory.CreateDirectory(Path.Combine(cache.Root, PreviewCache.Work, Guid.NewGuid().ToString("N")));
         try
         {
-            // One open file for every step: a user who replaces the file meanwhile cannot get another content past the
-            // loader and pixel checks.
-            using var stream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var loader = Image.FindLoadStream(stream);
-            if (stream.Length > settings.SourceMaximumBytes || loader is null || !settings.Loaders.Contains(loader, StringComparer.Ordinal))
+            var copy = Path.Combine(work.FullName, ThumbnailWorker.SourceName);
+            if (!await CopyAsync(source, copy, settings.SourceMaximumBytes, cancellationToken).ConfigureAwait(false))
             {
                 return PreviewResult.Unsupported;
             }
 
-            stream.Position = 0;
-            using (var header = Image.NewFromStream(stream, access: Enums.Access.Sequential, failOn: Enums.FailOn.Error))
+            var request = new ThumbnailRequest(settings.Size, settings.Quality, settings.MaximumPixels, settings.Loaders, settings.LibvipsThreads);
+            await File.WriteAllTextAsync(Path.Combine(work.FullName, ThumbnailWorker.RequestName), System.Text.Json.JsonSerializer.Serialize(request), cancellationToken).ConfigureAwait(false);
+            if (!await process.RunAsync(work.FullName, source.FullName, cancellationToken).ConfigureAwait(false))
             {
-                if ((long)header.Width * header.Height > settings.MaximumPixels)
-                {
-                    return PreviewResult.Unsupported;
-                }
+                return PreviewResult.Unsupported;
             }
 
-            stream.Position = 0;
-            using var thumbnail = Image.ThumbnailStream(stream, settings.Size, height: settings.Size, size: Enums.Size.Down, failOn: Enums.FailOn.Error);
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target) ?? ".");
-
-            // Written aside then moved, so that a request never reads half a thumbnail.
-            var part = $"{target[..^".webp".Length]}.{Guid.NewGuid():N}.part.webp";
-            thumbnail.WriteToFile($"{part}[Q={settings.Quality},keep=none]");
-            File.Move(part, target, overwrite: true);
-            return PreviewResult.Ready(target);
-        }
-        catch (VipsException exception)
-        {
-            LogUnreadable(logger, source, exception.Message);
-            return PreviewResult.Unsupported;
+            return await KeepAsync(Path.Combine(work.FullName, ThumbnailWorker.OutputName), target, settings, source.FullName, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            LogNotWritten(logger, source, exception.Message);
+            LogNotWritten(logger, source.FullName, exception.Message);
             return PreviewResult.Unsupported;
+        }
+        finally
+        {
+            Remove(work);
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "No thumbnail for {Path}: libvips could not read it ({Reason}).")]
-    private static partial void LogUnreadable(ILogger logger, string path, string reason);
+    /// <summary>
+    /// Copies the thumbnail the process left into the cache. The work folder is hostile (ADR 0018): only a regular WebP file
+    /// within the limit is kept, copied into a file the server creates, then moved whole so a request never reads half of it.
+    /// </summary>
+    private async Task<PreviewResult> KeepAsync(string output, string target, ThumbnailsOptions settings, string source, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(target) ?? ".");
+        var copy = target + "." + Guid.NewGuid().ToString("N") + ".part";
+        try
+        {
+            if (!await SandboxOutput.CopyAsync(output, copy, settings.OutputMaximumBytes, cancellationToken).ConfigureAwait(false)
+                || !await WebPSignature.MatchesAsync(copy, cancellationToken).ConfigureAwait(false))
+            {
+                LogRefused(logger, source);
+                return PreviewResult.Unsupported;
+            }
+
+            File.Move(copy, target, overwrite: true);
+            return PreviewResult.Ready(target);
+        }
+        finally
+        {
+            File.Delete(copy);
+        }
+    }
+
+    /// <summary>Copies the source, or gives up and returns false when it is, or grows, beyond the limit.</summary>
+    private static async Task<bool> CopyAsync(FileInfo source, string copy, long maximumBytes, CancellationToken cancellationToken)
+    {
+        var from = new FileStream(source.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, CopyBufferBytes, useAsync: true);
+        await using (from.ConfigureAwait(false))
+        {
+            if (from.Length > maximumBytes)
+            {
+                return false;
+            }
+
+            var to = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None, CopyBufferBytes, useAsync: true);
+            await using (to.ConfigureAwait(false))
+            {
+                var buffer = new byte[CopyBufferBytes];
+                long total = 0;
+                int read;
+                while ((read = await from.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                {
+                    total += read;
+                    if (total > maximumBytes)
+                    {
+                        return false;
+                    }
+
+                    await to.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private void Remove(DirectoryInfo work)
+    {
+        try
+        {
+            work.Delete(recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogLeftover(logger, work.FullName, exception.Message);
+        }
+    }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No thumbnail for {Path}: the source or the cache could not be used ({Reason}).")]
     private static partial void LogNotWritten(ILogger logger, string path, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No thumbnail for {Path}: the thumbnail process left something else than a WebP image within Tidhold:Thumbnails:OutputMaximumBytes.")]
+    private static partial void LogRefused(ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The thumbnail folder {Path} could not be removed: {Reason}")]
+    private static partial void LogLeftover(ILogger logger, string path, string reason);
 }

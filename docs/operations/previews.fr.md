@@ -13,6 +13,19 @@ les miniatures sont refaites à la demande suivante.
 Les photos prises en HEIC sur un iPhone n'ont pas de miniature : le libvips fourni ne décode pas le HEVC. JPEG, PNG,
 WebP, GIF, TIFF et AVIF en ont une.
 
+Chaque miniature est faite par un processus à part, qui voit la copie d'une image et rien d'autre du serveur (ADR 0018).
+Quand bubblewrap peut créer un bac à sable sur la machine, `get-tidhold.sh` installe `/usr/local/bin/tidhold-thumbnail`
+et y fait pointer `Tidhold:Thumbnails:SandboxCommand`, dans `/etc/systemd/system/tidhold.service.d/thumbnails.conf` : le
+processus n'a alors pas de réseau et ne voit que l'image. Pour le vérifier après un changement du conteneur :
+
+```bash
+bwrap --ro-bind / / --unshare-all true && echo "bac à sable disponible"
+systemctl show tidhold -p Environment
+```
+
+Si les miniatures n'apparaissent plus, `journalctl -u tidhold` nomme l'image et la raison (délai dépassé, bac à sable qui
+ne démarre pas, fichier non pris en charge).
+
 ## Activer les aperçus des documents bureautiques
 
 1. Installer LibreOffice dans le conteneur, sans ses parties graphiques :

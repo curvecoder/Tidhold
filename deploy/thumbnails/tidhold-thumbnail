@@ -8,7 +8,8 @@ program=$1
 for work; do :; done
 server=$(dirname -- "$program")
 
-exec bwrap \
+status=0
+bwrap \
   --unshare-all --die-with-parent --new-session \
   --clearenv --setenv PATH /usr/bin:/bin --setenv HOME "$work" --setenv TMPDIR "$work" --setenv LANG C.UTF-8 \
   --setenv DOTNET_EnableDiagnostics 0 --setenv DOTNET_gcServer 0 \
@@ -17,4 +18,9 @@ exec bwrap \
   --proc /proc --dev /dev --tmpfs /tmp \
   --ro-bind "$server" "$server" \
   --bind "$work" "$work" \
-  "$@"
+  "$@" || status=$?
+
+# Once the sandbox has exited, nothing runs in it any more: links, pipes and other special files it left are removed, so
+# that the server only ever opens regular files from the work folder.
+find "$work" -mindepth 1 ! -type f ! -type d -delete
+exit "$status"

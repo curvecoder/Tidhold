@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
 
@@ -17,7 +16,7 @@ internal sealed partial class LibreOfficeConverter(IOptions<PreviewsOptions> opt
     public async Task<bool> ConvertAsync(FileInfo source, string target, CancellationToken cancellationToken)
     {
         var settings = options.Value;
-        var work = Directory.CreateDirectory(Path.Combine(cache.Root, "work", Guid.NewGuid().ToString("N")));
+        var work = Directory.CreateDirectory(Path.Combine(cache.Root, PreviewCache.Work, Guid.NewGuid().ToString("N")));
         try
         {
             // A copy under a fixed name: LibreOffice never reads the user's folder, and the name cannot matter.
@@ -29,26 +28,44 @@ internal sealed partial class LibreOfficeConverter(IOptions<PreviewsOptions> opt
                 return false;
             }
 
-            var output = new FileInfo(Path.Combine(work.FullName, "document.pdf"));
-            if (!output.Exists || !await PdfSignature.MatchesAsync(output.FullName, cancellationToken).ConfigureAwait(false))
-            {
-                LogNoOutput(logger, source.FullName);
-                return false;
-            }
-
-            if (output.Length > settings.OutputMaximumBytes)
-            {
-                LogTooLarge(logger, source.FullName, output.Length);
-                return false;
-            }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(target) ?? ".");
-            File.Move(output.FullName, target, overwrite: true);
-            return true;
+            return await KeepAsync(Path.Combine(work.FullName, "document.pdf"), target, settings, source.FullName, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             Remove(work);
+        }
+    }
+
+    /// <summary>
+    /// Copies the PDF LibreOffice left into the cache. The conversion folder is hostile once a document has run in it
+    /// (ADR 0018): only a regular PDF file within the limit is kept, copied into a file the server creates.
+    /// </summary>
+    private async Task<bool> KeepAsync(string output, string target, PreviewsOptions settings, string source, CancellationToken cancellationToken)
+    {
+        var length = new FileInfo(output) is { Exists: true } entry ? entry.Length : 0;
+        if (length > settings.OutputMaximumBytes)
+        {
+            LogTooLarge(logger, source, length);
+            return false;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(target) ?? ".");
+        var copy = target + "." + Guid.NewGuid().ToString("N") + ".part";
+        try
+        {
+            if (!await SandboxOutput.CopyAsync(output, copy, settings.OutputMaximumBytes, cancellationToken).ConfigureAwait(false)
+                || !await PdfSignature.MatchesAsync(copy, cancellationToken).ConfigureAwait(false))
+            {
+                LogNoOutput(logger, source);
+                return false;
+            }
+
+            File.Move(copy, target, overwrite: true);
+            return true;
+        }
+        finally
+        {
+            File.Delete(copy);
         }
     }
 
@@ -67,37 +84,18 @@ internal sealed partial class LibreOfficeConverter(IOptions<PreviewsOptions> opt
 
     private async Task<bool> RunAsync(PreviewsOptions settings, string document, DirectoryInfo work, CancellationToken cancellationToken)
     {
-        using var process = new Process { StartInfo = StartInformation(settings.LibreOfficePath, document, work) };
-        try
+        var outcome = await TimedProcess.RunAsync(StartInformation(settings.LibreOfficePath, document, work), settings.ConversionTimeout, cancellationToken).ConfigureAwait(false);
+        switch (outcome.State)
         {
-            process.Start();
-        }
-        catch (Win32Exception exception)
-        {
-            LogCannotStart(logger, settings.LibreOfficePath, exception.Message);
-            return false;
-        }
-
-        // Read and dropped, so that a chatty LibreOffice never blocks on a full pipe.
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(settings.ConversionTimeout);
-        try
-        {
-            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-            return true;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            process.Kill(entireProcessTree: true);
-            LogTimedOut(logger, document, settings.ConversionTimeout);
-            return false;
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
-            throw;
+            case TimedProcessState.NotStarted:
+                LogCannotStart(logger, settings.LibreOfficePath, outcome.Error);
+                return false;
+            case TimedProcessState.TimedOut:
+                LogTimedOut(logger, document, settings.ConversionTimeout);
+                return false;
+            default:
+                // The exit code is not relied on: the caller checks that a PDF was written and that it is one.
+                return true;
         }
     }
 
@@ -105,14 +103,7 @@ internal sealed partial class LibreOfficeConverter(IOptions<PreviewsOptions> opt
     {
         // Arguments are passed one by one, never through a shell; the output folder comes just before the document, which
         // a sandboxing wrapper may rely on (docs/operations/previews.md).
-        var start = new ProcessStartInfo(program)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = work.FullName,
-        };
+        var start = new ProcessStartInfo(program) { WorkingDirectory = work.FullName };
         foreach (var argument in new[]
         {
             "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nologo",

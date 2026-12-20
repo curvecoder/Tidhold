@@ -131,6 +131,9 @@ Thumbnails of images, made with libvips (ADR 0011).
 | `Tidhold:Thumbnails:MaximumWaiting` | `64` | Requests that may wait for a thumbnail; beyond it the server answers 503 and the file keeps its icon. At least 0. |
 | `Tidhold:Thumbnails:BusyRetryAfter` | `00:00:05` | Time a client is asked to wait (Retry-After) when every thumbnail slot is busy. |
 | `Tidhold:Thumbnails:LibvipsThreads` | `1` | Threads libvips uses for one image. More is faster and uses more memory. |
+| `Tidhold:Thumbnails:SandboxCommand` | empty | Full path of a program that runs the thumbnail process inside a sandbox, such as `/usr/local/bin/tidhold-thumbnail` (bubblewrap, set by `get-tidhold.sh` when the server can create sandboxes). It gets the server program and its arguments, the work folder last. Empty runs the thumbnail process directly, still apart from the server. The server does not start when the path names no file. |
+| `Tidhold:Thumbnails:Timeout` | `00:00:30` | Time the thumbnail process of one image may take; beyond it the process is stopped and the file keeps its icon. |
+| `Tidhold:Thumbnails:OutputMaximumBytes` | `1048576` (1 MiB) | Largest thumbnail kept from the thumbnail process, in bytes. What the process leaves is checked as hostile: anything larger, not a regular file or not a WebP image is refused and the file keeps its icon. |
 | `Tidhold:Thumbnails:CacheMaximumBytes` | `1073741824` (1 GiB) | Size the thumbnail cache is trimmed to, oldest first, in bytes. |
 | `Tidhold:Thumbnails:CacheTrimInterval` | `01:00:00` | Time between two trims of the thumbnail and document caches. |
 
