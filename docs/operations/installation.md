@@ -142,8 +142,11 @@ Exit codes: `0` success, `1` the operation failed, `2` wrong command line or inv
 The service may only write to `/var/lib/tidhold`. To add a storage location on another disk, mount it in the container (Proxmox `mpN`), give it to the `tidhold` account, then allow it:
 
 ```sh
-systemctl edit tidhold
-# [Service]
-# ReadWritePaths=/mnt/disk2/tidhold
+install -d -m 755 /etc/systemd/system/tidhold.service.d
+printf '[Service]\nReadWritePaths=/mnt/disk2/tidhold\n' > /etc/systemd/system/tidhold.service.d/storage.conf
+systemctl daemon-reload
 systemctl restart tidhold
+systemctl show tidhold -p ReadWritePaths
 ```
+
+The last line must list the new folder beside `/var/lib/tidhold`. A file in `tidhold.service.d` survives the updates of the service file. Avoid `systemctl edit` here: it keeps nothing when the lines are left inside the commented part of its editor.
