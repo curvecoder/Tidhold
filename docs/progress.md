@@ -51,7 +51,7 @@
 
 ## Next
 
-- The roadmap T0 to T11 is done; next lots to be decided (chat module, account deletion, WebDAV, online editing).
+- Next lots T12 to T17 are planned in `docs/ROADMAP.md`; T12 comes first, before the first real deployment.
 - Run `scripts/Test-Security.ps1 -TlsHost <domain>` against the deployed front once Tidhold is behind Nginx Proxy Manager.
 - Try `deploy/install.sh`, an update and a rollback on a Debian LXC (or WSL with systemd) before the first real deployment.
 - Deleting an account is not built yet: the home moves to the `deleted` folder of its location (ADR 0008) until an administrator removes it.
