@@ -15,7 +15,14 @@ Les raisons de chaque choix sont dans [les décisions d'architecture](docs/adr/R
 
 ## Installer
 
-Les archives de version et leur installation sont décrites dans [Installer, mettre à jour et revenir en arrière](docs/operations/installation.fr.md). Les réglages sont listés dans [la référence de la configuration](docs/configuration.fr.md). Les tests de sécurité avant une version sont décrits dans [Lancer les tests de sécurité](docs/operations/security-tests.fr.md).
+Sur un serveur Debian ou Ubuntu (un conteneur LXC Proxmox suffit), en root :
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/curvecoder/Tidhold/main/deploy/get-tidhold.sh
+sh get-tidhold.sh
+```
+
+Le script vérifie la signature de la version avant d'installer quoi que ce soit, et met Tidhold à jour quand on le relance. Les archives de version et leur installation sont décrites dans [Installer, mettre à jour et revenir en arrière](docs/operations/installation.fr.md). Les réglages sont listés dans [la référence de la configuration](docs/configuration.fr.md). Les tests de sécurité avant une version sont décrits dans [Lancer les tests de sécurité](docs/operations/security-tests.fr.md).
 
 ## Compiler depuis les sources
 
@@ -28,3 +35,8 @@ dotnet run --project src/Tidhold.Server -- --Tidhold:Storage:DataDirectory=C:\Ti
 ```
 
 `./verify.ps1` exécute tout le pipeline qualité : formatage, vérification des types, audit des dépendances, tests et Quality Gate SonarQube. Ses tests dans le navigateur lancent le serveur en HTTPS avec le certificat de développement .NET, qui doit être approuvé une fois par machine : `dotnet dev-certs https --trust`.
+
+## Licence
+
+Tidhold est un logiciel libre sous [licence publique générale GNU Affero v3.0](LICENSE). Quiconque propose une version
+modifiée à des utilisateurs à travers un réseau doit en publier le code source.
