@@ -3,10 +3,10 @@
   import { contentUrl, formatSize, joinPath } from '../lib/files'
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { previewUrl, thumbnailUrl } from '../lib/previews'
+  import { kindOf } from '../lib/kinds'
   import { hrefOf } from '../lib/router'
+  import KindIcon from './KindIcon.svelte'
   import Eye from '@lucide/svelte/icons/eye'
-  import File from '@lucide/svelte/icons/file'
-  import Folder from '@lucide/svelte/icons/folder'
   import FolderInput from '@lucide/svelte/icons/folder-input'
   import Link from '@lucide/svelte/icons/link'
   import Pencil from '@lucide/svelte/icons/pencil'
@@ -77,7 +77,7 @@
     <div class="entry">
       {#if entry.isFolder}
         <a href={hrefOf({ name: 'files', path, share })}>
-          <span class="tile folder" aria-hidden="true"><Folder size={18} strokeWidth={1.75} /></span>
+          <KindIcon kind="folder" />
           <span class="entry-name">{entry.name}</span>
         </a>
       {:else}
@@ -86,7 +86,7 @@
             <!-- The server answers 415 or 503 when it has no thumbnail; the plain tile stays then. -->
             <img class="thumbnail tile" src={thumbnailUrl(path, share)} alt="" loading="lazy" onerror={() => (thumbnailFailed = true)} />
           {:else}
-            <span class="tile" aria-hidden="true"><File size={18} strokeWidth={1.75} /></span>
+            <KindIcon kind={kindOf(entry.name, false)} />
           {/if}
           <span class="entry-name">{entry.name}</span>
         </a>
@@ -158,24 +158,19 @@
     text-decoration: underline;
   }
 
-  .tile {
+  /* KindIcon draws the tile too; it is a child component, so the rule reaches it through :global. */
+  .entry :global(.tile) {
     display: inline-grid;
     place-items: center;
     flex: none;
     width: 40px;
     height: 40px;
     border-radius: var(--radius-control);
-    background: var(--sunken);
-    color: var(--secondary);
-  }
-
-  .tile.folder {
-    background: var(--accent-soft);
-    color: var(--accent);
   }
 
   img.tile {
     object-fit: cover;
+    background: var(--sunken);
   }
 
   .details {

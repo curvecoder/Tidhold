@@ -25,4 +25,5 @@ internal sealed record MoveRequest(string? From, string? To);
 
 /// <summary>A folder to create.</summary>
 /// <param name="Path">Path of the new folder; its parent must exist.</param>
-internal sealed record FolderRequest(string? Path);
+/// <summary>A folder to create; <paramref name="KeepExisting"/> answers 200 for a folder already there, as a folder upload needs.</summary>
+internal sealed record FolderRequest(string? Path, bool KeepExisting = false);

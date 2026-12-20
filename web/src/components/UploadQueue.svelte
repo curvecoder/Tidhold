@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ApiError, describeError, type ApiClient } from '../lib/api'
-  import { formatSize, joinPath } from '../lib/files'
+  import { formatSize, joinPath, spaceQuery } from '../lib/files'
+  import type { PickedTree } from '../lib/folders'
 
   let { api, folder, share, onUploaded }: { api: ApiClient; folder: string; share?: string; onUploaded: () => Promise<void> } = $props()
 
@@ -14,19 +15,47 @@
     state: State
     message: string
     controller: AbortController
+    /** Settles once the folders of the upload exist; holds why they could not be created. */
+    ready: Promise<string | null>
   }
 
   let uploads = $state<Upload[]>([])
   let running = false
   let nextId = 0
 
-  /** Adds files to the queue; they go one after another, which keeps the server's per-user limit out of the way. */
-  export function add(files: FileList | File[]) {
-    for (const file of files) {
-      uploads.push({ id: nextId++, file, path: joinPath(folder, file.name), loaded: 0, state: 'waiting', message: '', controller: new AbortController() })
+  // Folder batches are created one after another, so a second drop waits for the folders of the first.
+  let folders: Promise<unknown> = Promise.resolve()
+
+  /**
+   * Adds files to the queue, with the folders they need below the current one; they go one after another, which keeps the
+   * server's per-user limit out of the way.
+   */
+  export function add(tree: PickedTree) {
+    const base = folder
+    const ready = createFolders(base, tree.folders)
+    folders = ready
+    for (const picked of tree.files) {
+      const upload = { id: nextId++, file: picked.file, path: joinPath(base, picked.path), loaded: 0, state: 'waiting', message: '', controller: new AbortController(), ready }
+      uploads.push(upload as Upload)
     }
 
     void drain()
+    if (tree.files.length === 0) {
+      void ready.then(() => onUploaded())
+    }
+  }
+
+  async function createFolders(base: string, paths: string[]): Promise<string | null> {
+    await folders
+    try {
+      for (const path of paths) {
+        await api.post(`/api/files/folders${spaceQuery(share, '?')}`, { path: joinPath(base, path), keepExisting: true })
+      }
+
+      return null
+    } catch (error) {
+      return describeError(error)
+    }
   }
 
   async function drain() {
@@ -47,6 +76,13 @@
   }
 
   async function send(upload: Upload, overwrite: boolean) {
+    const failure = await upload.ready
+    if (failure !== null) {
+      upload.state = 'failed'
+      upload.message = failure
+      return
+    }
+
     upload.state = 'sending'
     upload.loaded = 0
     try {
@@ -68,6 +104,12 @@
   async function replace(upload: Upload) {
     upload.controller = new AbortController()
     await send(upload, true)
+  }
+
+  async function replaceAll() {
+    for (const upload of uploads.filter((entry) => entry.state === 'taken')) {
+      await replace(upload)
+    }
   }
 
   function cancel(upload: Upload) {
@@ -113,7 +155,12 @@
         </li>
       {/each}
     </ul>
-    <button type="button" class="secondary" onclick={clearFinished}>Clear finished uploads</button>
+    <div class="actions">
+      {#if uploads.filter((upload) => upload.state === 'taken').length > 1}
+        <button type="button" onclick={replaceAll}>Replace all</button>
+      {/if}
+      <button type="button" class="secondary" onclick={clearFinished}>Clear finished uploads</button>
+    </div>
   </section>
 {/if}
 
@@ -140,6 +187,12 @@
     min-width: 0;
     font-weight: 500;
     overflow-wrap: anywhere;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   progress {

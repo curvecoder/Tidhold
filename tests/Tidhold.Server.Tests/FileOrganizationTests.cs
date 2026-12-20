@@ -9,6 +9,44 @@ public sealed class FileOrganizationTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task CreateFolder_WhenTheFolderExistsAndMayBeKept_AnswersOkAndKeepsItsContent()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await SignInAsync(factory, "ana");
+        await CreateFolderAsync(ana, "Photos");
+        await UploadAsync(ana, "Photos/beach.jpg");
+
+        using var response = await ana.PostAsync("/api/files/folders", new { path = "Photos", keepExisting = true }, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, "a folder upload completes a folder that exists already");
+        (await NamesAsync(ana, "Photos")).Should().Equal("beach.jpg");
+    }
+
+    [Fact]
+    public async Task CreateFolder_WhenAFileHasTheNameEvenIfFoldersMayBeKept_Answers409()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await SignInAsync(factory, "ana");
+        await UploadAsync(ana, "Photos");
+
+        using var response = await ana.PostAsync("/api/files/folders", new { path = "Photos", keepExisting = true }, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task CreateFolder_WhenTheFolderExistsWithoutKeeping_Answers409()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await SignInAsync(factory, "ana");
+        await CreateFolderAsync(ana, "Photos");
+
+        using var response = await ana.PostAsync("/api/files/folders", new { path = "Photos" }, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
     public async Task Move_WhenTheTargetNameIsFree_RenamesTheFile()
     {
         using var factory = new TidholdServerFactory();

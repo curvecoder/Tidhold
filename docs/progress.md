@@ -49,6 +49,14 @@
 
 - Release v0.1.0 (2026-12-19): tag on `9d9d100`, GitHub Release published on the private repository `curvecoder/Tidhold` with the `linux-x64` and `linux-arm64` archives and `SHA256SUMS.txt`. Preparing it fixed the packaging script under Windows PowerShell and the checksum file (line feeds only, archives of the run only).
 
+## 2026-12-20: first deployment and requests from use
+
+- v0.2.0 runs on the user's LXC behind Nginx Proxy Manager (`tidhold.lecoeuvre-cloud.fr`). TLS 96/100 by testssl, passive ZAP clean, CAA record set by the user.
+- `robots.txt` and cache headers for the interface (`Tidhold:Interface:AssetCacheDuration`).
+- Folder upload: a folder button and drops of folders on the files screen create the tree (`POST /api/files/folders` with `keepExisting`) then send the files; "Replace all" for names taken.
+- The public link panel of an entry lists its links and revokes them; the panels are recreated for each entry (one showed the previous entry's link).
+- Coloured tiles by file kind (`web/src/lib/kinds.ts`, `KindIcon.svelte`, colours in `app.css`).
+
 ## Next
 
 - T12 code is done: session keys in the data folder, signed releases (DER, key `deploy/release-signing.pub`, private key in `%USERPROFILE%\.tidhold`), `deploy/get-tidhold.sh` installs or updates in one command, AGPL-3.0 licence. `scripts/Test-Install.ps1` runs it in a throwaway Debian container. Left for T12: the checks on the real LXC behind Nginx Proxy Manager, with the user.
