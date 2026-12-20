@@ -36,6 +36,7 @@ internal static class PublicLinkPageRenderer
             body.Append(CultureInfo.InvariantCulture, $"<p><a href=\"{Html(LinkUrl(token, string.Empty, path.Parent.IsRoot ? null : path.Parent.Value))}\">Up</a></p>");
         }
 
+        body.Append(CultureInfo.InvariantCulture, $"<p><a class=\"button\" href=\"{Html(LinkUrl(token, "/archive", path.IsRoot ? null : path.Value))}\" download>Download the folder (.zip)</a></p>");
         body.Append("<ul class=\"entries\">");
         foreach (var entry in entries)
         {

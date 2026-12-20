@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { breadcrumbs, canManage, canWrite, contentUrl, formatSize, joinPath, listUrl, parentOf, spaceQuery } from './files'
+import { archiveUrl, breadcrumbs, canManage, canWrite, contentUrl, formatSize, joinPath, listUrl, parentOf, spaceQuery } from './files'
 
 describe('paths', () => {
   it('joinPath_WhenTheFolderIsTheHome_ReturnsTheName', () => {
@@ -31,6 +31,10 @@ describe('paths', () => {
 
   it('contentUrl_WhenThePathHoldsReservedCharacters_EncodesThem', () => {
     expect(contentUrl('a b/c&d=e#f')).toBe('/api/files/content?path=a%20b%2Fc%26d%3De%23f')
+  })
+
+  it('archiveUrl_WhenAFolderOfAShareIsGiven_NamesThePathAndTheShare', () => {
+    expect(archiveUrl('a b/c', 'f00d')).toBe('/api/files/archive?path=a%20b%2Fc&share=f00d')
   })
 
   it('listUrl_WhenThePathIsTheHome_SendsAnEmptyPath', () => {

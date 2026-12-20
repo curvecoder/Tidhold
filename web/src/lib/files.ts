@@ -23,6 +23,11 @@ export function contentUrl(path: string, share?: string): string {
   return `/api/files/content?path=${encodeURIComponent(path)}${spaceQuery(share, '&')}`
 }
 
+/** The whole folder as one zip archive, written by the server while it is downloaded. */
+export function archiveUrl(path: string, share?: string): string {
+  return `/api/files/archive?path=${encodeURIComponent(path)}${spaceQuery(share, '&')}`
+}
+
 export function listUrl(path: string, share?: string): string {
   return `/api/files/list?path=${encodeURIComponent(path)}${spaceQuery(share, '&')}`
 }

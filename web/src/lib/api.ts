@@ -17,6 +17,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly problem: Problem,
+    /** Seconds the server asks to wait before trying again, from its Retry-After header. */
+    readonly retryAfter?: number,
   ) {
     super(problem.detail ?? problem.title ?? `The server refused the request (${status}).`)
     this.name = 'ApiError'
@@ -74,7 +76,7 @@ export class ApiClient {
     })
     if (response.status < 200 || response.status > 299) {
       const answer = new Response(response.body, { status: response.status, headers: { 'Content-Type': 'application/problem+json' } })
-      throw new ApiError(response.status, await readProblem(answer))
+      throw new ApiError(response.status, await readProblem(answer), secondsOf(response.retryAfter))
     }
 
     return JSON.parse(response.body) as FileEntry
@@ -102,7 +104,7 @@ export class ApiClient {
       cache: 'no-store',
     })
     if (!response.ok) {
-      throw new ApiError(response.status, await readProblem(response))
+      throw new ApiError(response.status, await readProblem(response), secondsOf(response.headers.get('Retry-After')))
     }
 
     const text = await response.text()
@@ -139,6 +141,11 @@ export function describeError(error: unknown): string {
 
   const fieldErrors = Object.values(error.problem.errors ?? {}).flat()
   return fieldErrors.length > 0 ? fieldErrors.join(' ') : error.message
+}
+
+// Retry-After may also be a date; the server sends seconds, and anything else is left for the caller to treat as a failure.
+function secondsOf(retryAfter: string | null | undefined): number | undefined {
+  return retryAfter !== null && retryAfter !== undefined && /^\d+$/.test(retryAfter.trim()) ? Number(retryAfter.trim()) : undefined
 }
 
 async function readProblem(response: Response): Promise<Problem> {

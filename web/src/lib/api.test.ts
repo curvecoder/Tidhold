@@ -132,3 +132,32 @@ describe('apiPath', () => {
     expect(apiPath('admin', 'groups', '../users', 'a b')).toBe('/api/admin/groups/..%2Fusers/a%20b')
   })
 })
+
+describe('ApiError.retryAfter', () => {
+  it('post_WhenTheServerAnswers429_KeepsTheSecondsOfRetryAfter', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 429, headers: { 'Retry-After': '60' } }))
+    const client = new ApiClient(fetcher)
+
+    const error = await client.post('/api/files/folders', {}).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).retryAfter).toBe(60)
+  })
+
+  it('upload_WhenTheServerAnswers429_KeepsTheSecondsOfRetryAfter', async () => {
+    const client = new ApiClient(vi.fn<typeof fetch>(), () => Promise.resolve({ status: 429, body: '{}', retryAfter: '30' }))
+
+    const error = await client.upload('a.txt', new Blob(['x'])).catch((caught: unknown) => caught)
+
+    expect((error as ApiError).retryAfter).toBe(30)
+  })
+
+  it('post_WhenRetryAfterIsNotANumberOfSeconds_LeavesItUnset', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 429, headers: { 'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT' } }))
+    const client = new ApiClient(fetcher)
+
+    const error = await client.post('/api/files/folders', {}).catch((caught: unknown) => caught)
+
+    expect((error as ApiError).retryAfter).toBeUndefined()
+  })
+})

@@ -11,6 +11,8 @@ export interface UploadRequest {
 export interface UploadResponse {
   status: number
   body: string
+  /** The Retry-After header, when the server sent one. */
+  retryAfter?: string | null
 }
 
 export type Uploader = (request: UploadRequest) => Promise<UploadResponse>
@@ -29,7 +31,7 @@ export function browserUploader(create: () => XMLHttpRequest = () => new XMLHttp
       }
 
       xhr.upload.addEventListener('progress', (event) => request.onProgress(event.loaded, event.total))
-      xhr.addEventListener('load', () => resolve({ status: xhr.status, body: xhr.responseText }))
+      xhr.addEventListener('load', () => resolve({ status: xhr.status, body: xhr.responseText, retryAfter: xhr.getResponseHeader('Retry-After') }))
       xhr.addEventListener('error', () => reject(new TypeError('The server cannot be reached.')))
       xhr.addEventListener('abort', () => reject(new DOMException('The upload was cancelled.', 'AbortError')))
       request.signal?.addEventListener('abort', () => xhr.abort(), { once: true })

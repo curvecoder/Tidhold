@@ -32,6 +32,15 @@ internal sealed class FilesOptions
     /// <summary>Most entries one folder listing returns; the rest is left out and the listing says so.</summary>
     public int MaximumListingEntries { get; init; } = 10000;
 
+    /// <summary>Name of the archive of a whole home, without the <c>.zip</c> extension; other archives take the folder's name.</summary>
+    public string HomeArchiveName { get; init; } = "Files";
+
+    /// <summary>
+    /// Compression of folder archives: <c>Fastest</c>, <c>Optimal</c>, <c>SmallestSize</c> or <c>NoCompression</c>. Photos and
+    /// videos are already compressed, so <c>Fastest</c> spends little processor time for the same size.
+    /// </summary>
+    public System.IO.Compression.CompressionLevel ArchiveCompressionLevel { get; init; } = System.IO.Compression.CompressionLevel.Fastest;
+
     /// <summary>Longest name of a storage location.</summary>
     public int LocationNameMaximumLength { get; init; } = 64;
 }

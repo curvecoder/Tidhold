@@ -1,7 +1,8 @@
 <script lang="ts">
   import { apiPath, type ApiClient } from '../lib/api'
   import type { FileEntry, FolderListing, PreviewCapabilities } from '../lib/contracts'
-  import { breadcrumbs, canWrite, joinPath, listUrl, spaceQuery } from '../lib/files'
+  import type { Uploads } from '../lib/uploads.svelte'
+  import { archiveUrl, breadcrumbs, canWrite, joinPath, listUrl, spaceQuery } from '../lib/files'
   import { treeFromEntries, treeFromInput, type DroppedEntry } from '../lib/folders'
   import { onSubmit } from '../lib/forms'
   import { hasExtension } from '../lib/previews'
@@ -10,19 +11,18 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import FolderOpen from '@lucide/svelte/icons/folder-open'
   import FolderPlus from '@lucide/svelte/icons/folder-plus'
+  import FolderDown from '@lucide/svelte/icons/folder-down'
   import FolderUp from '@lucide/svelte/icons/folder-up'
   import Upload from '@lucide/svelte/icons/upload'
   import EntryRow from '../components/EntryRow.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import LinkPanel from '../components/LinkPanel.svelte'
   import SharePanel from '../components/SharePanel.svelte'
-  import UploadQueue from '../components/UploadQueue.svelte'
 
-  let { api, path, share }: { api: ApiClient; path: string; share?: string } = $props()
+  let { api, uploads, path, share }: { api: ApiClient; uploads: Uploads; path: string; share?: string } = $props()
 
   let listing = $state<FolderListing | null>(null)
   let folderName = $state('')
-  let queue = $state<ReturnType<typeof UploadQueue> | null>(null)
   let sharing = $state<string | null>(null)
   let linking = $state<{ path: string; name: string; isFolder: boolean } | null>(null)
   const writable = $derived(listing !== null && canWrite(listing.access))
@@ -35,6 +35,18 @@
       listing = await api.get<FolderListing>(listUrl(path, share))
     })
   }
+
+  // The listing follows the uploads once per batch: reloading it after each of thousands of files would double the
+  // requests and run into the server's request limit.
+  let seenBatches: number | undefined
+  $effect(() => {
+    const finished = uploads.finishedBatches
+    if (seenBatches !== undefined && finished !== seenBatches) {
+      void load()
+    }
+
+    seenBatches = finished
+  })
 
   // Without the lists, files simply keep their names and have no Preview button; the folder still loads.
   $effect(() => {
@@ -77,7 +89,7 @@
   function chooseFiles(event: Event) {
     const input = event.currentTarget as HTMLInputElement
     if (input.files !== null && input.files.length > 0) {
-      queue?.add(treeFromInput(input.files))
+      void uploads.add(treeFromInput(input.files), path, share)
     }
 
     input.value = ''
@@ -104,7 +116,10 @@
     // The entries must be taken during the event: the browser empties the transfer once the handler returns.
     const entries = [...event.dataTransfer.items].map((item) => item.webkitGetAsEntry()).filter((entry) => entry !== null)
     const files = [...event.dataTransfer.files]
-    await acting.run(async () => queue?.add(entries.length > 0 ? await treeFromEntries(entries as DroppedEntry[]) : treeFromInput(files)))
+    await acting.run(async () => {
+      const tree = entries.length > 0 ? await treeFromEntries(entries as DroppedEntry[]) : treeFromInput(files)
+      void uploads.add(tree, path, share)
+    })
   }
 </script>
 
@@ -126,8 +141,8 @@
     </nav>
   </div>
 
-  {#if writable}
-    <div class="toolbar">
+  <div class="toolbar">
+    {#if writable}
       <form class="inline" onsubmit={onSubmit(createFolder)}>
         <label>
           <span class="visually-hidden">Folder name</span>
@@ -143,8 +158,13 @@
         <FolderUp size={16} strokeWidth={1.75} aria-hidden="true" />Upload a folder
         <input class="visually-hidden" type="file" webkitdirectory onchange={chooseFiles} />
       </label>
-    </div>
-  {/if}
+    {/if}
+    {#if listing !== null}
+      <a class="button secondary" href={archiveUrl(path, share)} download>
+        <FolderDown size={16} strokeWidth={1.75} aria-hidden="true" />Download this folder
+      </a>
+    {/if}
+  </div>
 </div>
 
 {#if listing !== null && !writable}
@@ -164,7 +184,6 @@
   {/key}
 {/if}
 
-<UploadQueue bind:this={queue} {api} folder={path} {share} onUploaded={load} />
 
 <ErrorText message={acting.error} />
 <ErrorText message={loading.error} />
