@@ -10,12 +10,16 @@ public sealed class FileOrganizationFailureTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Delete_WhenAFileInsideIsHeldOpen_AnswersAProblemThatSaysTheDeleteMayBePartial()
+    public async Task Delete_WhenAFileInsideIsHeldOpen_AnswersAProblemAndLeavesTheFolderWhole()
     {
         using var factory = new TidholdServerFactory();
         var (ana, home) = await SignInAsync(factory, "ana");
         using var _ = ana;
         await UploadAsync(ana, "Busy/a.txt", createFolder: "Busy");
+        using (var share = await ana.PostAsync("/api/shares", new { path = "Busy" }, Token))
+        {
+            share.EnsureSuccessStatusCode();
+        }
 
         HttpStatusCode status;
         string body;
@@ -26,11 +30,17 @@ public sealed class FileOrganizationFailureTests
             body = await response.Content.ReadAsStringAsync(Token);
         }
 
-        // Linux lets a held file be deleted; Windows refuses, and that refusal is what this test is about.
+        // Linux lets a folder holding an open file be renamed to the trash; Windows refuses, and that refusal is what this test is about.
+        // The move to the trash is one rename, so a refusal leaves the folder as it was and no trash entry behind (ADR 0019).
         if (OperatingSystem.IsWindows())
         {
             status.Should().Be(HttpStatusCode.Conflict);
-            body.Should().Contain("may have been deleted");
+            body.Should().Contain("nothing was deleted");
+            File.Exists(Path.Combine(home, "Busy", "a.txt")).Should().BeTrue();
+            using var trash = await ana.Client.GetAsync(new Uri("/api/trash", UriKind.Relative), Token);
+            (await trash.Content.ReadAsStringAsync(Token)).Should().Contain("\"items\":[]");
+            using var shares = await ana.Client.GetAsync(new Uri("/api/shares", UriKind.Relative), Token);
+            (await shares.Content.ReadAsStringAsync(Token)).Should().Contain("\"path\":\"Busy\"");
         }
         else
         {

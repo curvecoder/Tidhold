@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Identity;
+using Tidhold.Server.Data;
+
 namespace Tidhold.Server.Files;
 
 /// <summary>Moving, renaming and deleting files and folders in the signed-in user's home.</summary>
@@ -53,7 +56,8 @@ internal static class FileOrganizationEndpoints
         return TypedResults.Ok(FileEntry.Of(moved));
     }
 
-    public static async Task<IResult> DeleteAsync(HttpContext context, string? path, FileRequestResolver resolver, HomePathFollower follower, ILoggerFactory loggers)
+    public static async Task<IResult> DeleteAsync(
+        HttpContext context, string? path, FileRequestResolver resolver, HomePathFollower follower, TrashStore trash, UserManager<TidholdUser> users, ILoggerFactory loggers)
     {
         var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write).ConfigureAwait(false);
         if (grant is null)
@@ -71,20 +75,20 @@ internal static class FileOrganizationEndpoints
             return NotFound("This file or folder does not exist.");
         }
 
-        // Shares and links go before the files: should the delete stop half-way, what is left behind is private rather than shared.
-        await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
-
         try
         {
-            Delete(grant.FullPath);
+            // Goes to the owner's trash, also when a user of a share deletes it (ADR 0019).
+            await trash.MoveToTrashAsync(grant, grant.HomePathOf(relative), users.GetUserName(context.User) ?? string.Empty, context.RequestAborted).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // A folder is deleted item by item: when one item is refused, the items before it are gone already.
-            loggers.CreateLogger(LogCategory).LogWarning(exception, "Deleting {Path} failed", relative);
-            return Conflict("The file system refused the delete. Part of the folder may have been deleted already; a file may be open in another program.");
+            // The move to the trash is one rename, so nothing was deleted.
+            loggers.CreateLogger(LogCategory).LogWarning(exception, "Moving {Path} to the trash failed", relative);
+            return Conflict("The file system refused the delete; nothing was deleted. A file may be open in another program.");
         }
 
+        // After the move, so that a refused delete keeps its shares and links; a restore does not bring them back (ADR 0019).
+        await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
         return TypedResults.NoContent();
     }
 
@@ -114,18 +118,6 @@ internal static class FileOrganizationEndpoints
             logger.LogWarning(exception, "Moving {Source} to {Target} failed", source, target);
             return Conflict("The file system refused the move. A file may be open in another program; try again later.");
         }
-    }
-
-    private static void Delete(string fullPath)
-    {
-        if (Directory.Exists(fullPath))
-        {
-            // A recursive delete removes links found inside without following them, so nothing outside the home goes.
-            Directory.Delete(fullPath, recursive: true);
-            return;
-        }
-
-        File.Delete(fullPath);
     }
 
     private static IResult? CheckTarget(string source, string target, bool isFolder)

@@ -59,7 +59,23 @@ internal static class FilesRegistration
 
         // Registered after the database, so that the migrations have run when it reads the locations.
         services.AddHostedService<UploadLeftoverStartup>();
-        return services.AddHomeMoves(configuration);
+        return services.AddTrash(configuration).AddHomeMoves(configuration);
+    }
+
+    /// <summary>The trash and its purge (ADR 0019); the worker needs the migrated database.</summary>
+    private static IServiceCollection AddTrash(this IServiceCollection services, IConfiguration configuration)
+    {
+        const string trash = TrashOptions.SectionName;
+        services.AddOptions<TrashOptions>()
+            .Bind(configuration.GetSection(trash))
+            .Validate(options => options.RetentionDays is >= 1 and <= 3650, $"The setting {trash}:RetentionDays must be between 1 and 3650.")
+            .Validate(options => options.PurgeInterval >= TrashOptions.MinimumPurgeInterval, $"The setting {trash}:PurgeInterval must be at least one minute.")
+            .Validate(options => options.MaximumListedItems is >= 1 and <= 100000, $"The setting {trash}:MaximumListedItems must be between 1 and 100000.")
+            .Validate(options => options.PurgeBatchSize is >= 1 and <= 100000, $"The setting {trash}:PurgeBatchSize must be between 1 and 100000.")
+            .ValidateOnStart();
+        services.AddScoped<TrashStore>();
+        services.AddScoped<TrashPurger>();
+        return services.AddHostedService<TrashPurgeWorker>();
     }
 
     /// <summary>Moves of homes between storage locations (ADR 0013); the worker needs the migrated database.</summary>
@@ -120,7 +136,7 @@ internal static class FilesRegistration
         shares.MapPut("/{id:guid}/grants", ShareGrantEndpoints.GrantAsync).WithMetadata(bodyLimit);
         shares.MapDelete("/{id:guid}/grants/{kind}/{granteeId:guid}", ShareGrantEndpoints.RevokeAsync);
         endpoints.MapGet("/api/directory", DirectoryEndpoints.SearchAsync).RequireAuthorization();
-        return endpoints;
+        return endpoints.MapTidholdTrash();
     }
 }
 

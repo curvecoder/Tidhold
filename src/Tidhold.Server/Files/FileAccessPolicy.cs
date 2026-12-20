@@ -54,6 +54,7 @@ internal sealed record FileAccessGrant(
     Guid OwnerId,
     string SpaceFolder,
     SpaceAccess Access,
+    Guid LocationId,
     string LocationRootPath,
     string RootPath,
     string FullPath)
@@ -164,7 +165,7 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
 
         return HasLinkBelow(location.RootPath, fullPath)
             ? FileAccessDecision.Refuse(FileAccessRefusal.LinkInPath)
-            : new FileAccessDecision(new FileAccessGrant(userId, ownerId, spaceFolder, access, location.RootPath, root, fullPath), null);
+            : new FileAccessDecision(new FileAccessGrant(userId, ownerId, spaceFolder, access, location.Id, location.RootPath, root, fullPath), null);
     }
 
     private static bool IsInside(string root, string fullPath)
