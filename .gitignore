@@ -65,3 +65,8 @@ src/Tidhold.Server/wwwroot/
 # Release signing keys stay with the maintainer (ADR 0017); only deploy/release-signing.pub is tracked.
 *.pem
 *.key
+
+# Instructions for coding agents, kept on the maintainer's machine.
+CLAUDE.md
+AGENTS.md
+.claude/
