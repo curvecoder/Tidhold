@@ -24,6 +24,9 @@
 | T14 | Trash: a deletion moves files to the owner's trash, restore from the interface, emptied after a retention period (setting) | |
 | T15 | Account deletion (home kept in `deleted`, then removed by an administrator) and storage quota per user | |
 | T16 | Operations: diagnostics page with a report export (no secrets), notifications by e-mail or ntfy (disk nearly full, repeated errors, failed update) | |
-| T17 | Chat module (SignalR): conversations between users and groups, module switched on or off by the administrator (ADR 0002) | |
-| T18 | WebDAV: mount the files on a computer or a phone app, with app passwords instead of the account password | |
+| T17 | Settings from the administration: the settings an administrator changes at run time (limits, durations, quotas, retention) edited in the interface, validated and applied without restart where possible, each change in the security log; per-user values where they apply (request limit of signed-in users, quotas); settings that open the server (`Urls`, `KnownProxies`, allowed networks) stay in the file | |
+| T18 | Languages: interface and e-mails in English and French, chosen per user with the browser's language as default; one translation file per language, so a language is added without code, and a test checks every language has every key | |
+| T19 | Folder download as a streamed zip archive, for the owner, shares and public links (moved into 0.3.1) | done |
+| T20 | Chat module (SignalR): conversations between users and groups, module switched on or off by the administrator (ADR 0002) | |
+| T21 | WebDAV: mount the files on a computer or a phone app, with app passwords instead of the account password | |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

@@ -81,3 +81,19 @@
 - Try `get-tidhold.sh`, an update and a rollback on the real Debian LXC (with systemd) before opening Tidhold to others.
 - Deleting an account is not built yet: the home moves to the `deleted` folder of its location (ADR 0008) until an administrator removes it.
 - Not yet tested against a real fail2ban: run `fail2ban-regex` on the proxy machine at the first deployment.
+
+## 2026-12-20: v0.3.0 released, v0.3.1 in progress
+
+- v0.3.0 published and running on the user's server. The update first failed: `tidholdctl` probed `127.0.0.1` while the
+  server listened on the LAN address, then refused to retry a release left by the failed update. Both fixed: the address
+  comes from `Urls` in the server's settings file (`Tidhold:Releases:ServerSettingsFile`, `ServerAddress` only as fallback),
+  and a release that is neither running nor the rollback target is replaced.
+- Upload queue moved to the application (`web/src/lib/uploads.svelte.ts`, `UploadPanel.svelte`): it survives page changes,
+  shows a summary instead of one row per file (only sending, failed and taken files are listed), offers Cancel all and
+  Retry failed, waits for `Retry-After` on 429 instead of failing files, refreshes the listing once per batch, and warns
+  before the tab is closed during uploads.
+- Folder download as a streamed zip for owners, shares and public links (ADR 0008, `Tidhold:Files:HomeArchiveName`,
+  `Tidhold:Files:ArchiveCompressionLevel`).
+- Roadmap: T17 settings from the administration (per user where it applies), T18 languages (EN and FR first, one file per
+  language), T19 folder download (done in 0.3.1), T20 chat, T21 WebDAV.
+- Repository: `CLAUDE.md` no longer tracked; rulesets protect `main` (no deletion, no force push) and `v*` tags.
