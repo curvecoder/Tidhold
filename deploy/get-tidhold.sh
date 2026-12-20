@@ -123,6 +123,19 @@ else
   sh "$work/release/deploy/install.sh" "$work/$archive"
 fi
 
+# Restarts the server after a change of its drop-ins and waits until it answers again, so that the script ends on a
+# working server; tidholdctl knows the address the server listens on.
+restart_and_wait() {
+  systemctl daemon-reload
+  systemctl restart tidhold
+  tries=0
+  until /opt/tidhold/bin/tidholdctl status 2>/dev/null | grep -q "Server ready: yes"; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 60 ] || fail "Tidhold does not answer after its restart: read its journal (journalctl -u tidhold)."
+    sleep 1
+  done
+}
+
 # Thumbnails are made in a bubblewrap sandbox when the server can create one (ADR 0018); without it they are still made in
 # a separate process. This comes after a successful installation, so a refused release changes nothing on the server.
 apt-get install -y -qq --no-install-recommends bubblewrap >/dev/null
@@ -138,8 +151,7 @@ else
   echo "Note: bubblewrap cannot create a sandbox here, so thumbnails are made in a separate process without one. In an" >&2
   echo "unprivileged Proxmox container, turn on the option nesting=1, restart the container and run this script again." >&2
 fi
-systemctl daemon-reload
-systemctl restart tidhold
+restart_and_wait
 
 # Office previews come after a successful installation, so a refused release changes nothing on the server.
 if [ "$office" = ask ]; then
@@ -163,8 +175,7 @@ if [ "$office" = yes ]; then
     echo "Note: the LibreOfficePath of /etc/tidhold/tidhold.json is replaced by /usr/local/bin/tidhold-soffice;" >&2
     echo "remove /etc/systemd/system/tidhold.service.d/office.conf to keep yours." >&2
   fi
-  systemctl daemon-reload
-  systemctl restart tidhold
+  restart_and_wait
   if ! sandbox_works; then
     echo "Note: Office previews need the bubblewrap sandbox, which cannot be created here (see the note above);" >&2
     echo "until then they fail and the rest works." >&2
