@@ -26,6 +26,7 @@ internal static class AdministrationRegistration
         services.AddSingleton(provider => new AdministrationNetworks(provider.GetRequiredService<IOptions<AdministrationOptions>>().Value.AllowedNetworks));
         services.AddScoped<AdministrationAccess>();
         services.AddScoped<UserAccountChanges>();
+        services.AddScoped<AccountDeletionService>();
         services.AddScoped<UserSummaryReader>();
         return services;
     }

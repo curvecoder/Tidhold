@@ -34,6 +34,8 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<TrashItem> TrashItems => Set<TrashItem>();
 
+    public DbSet<DeletedAccount> DeletedAccounts => Set<DeletedAccount>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -44,6 +46,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new PublicLinkConfiguration());
         builder.ApplyConfiguration(new HomeMoveConfiguration());
         builder.ApplyConfiguration(new TrashItemConfiguration());
+        builder.ApplyConfiguration(new DeletedAccountConfiguration());
         builder.Entity<UserGroup>(group =>
         {
             group.ToTable("Groups");

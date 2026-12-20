@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Data;
+using Tidhold.Server.Files;
 
 namespace Tidhold.Server.Administration;
 
@@ -56,6 +57,25 @@ internal sealed class UserAccountChanges(UserManager<TidholdUser> users, Account
             // Sessions opened with the removed factors still count as two factors until they end.
             return await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
         });
+
+    /// <summary>Sets the account's own storage limit: null follows the default, 0 means no limit (ADR 0021).</summary>
+    public Task<IResult> SetQuotaAsync(HttpContext context, Guid id, QuotaRequest request)
+    {
+        if (request.Bytes is < 0 or > StorageQuotaService.MaximumBytes)
+        {
+            return Task.FromResult<IResult>(TypedResults.ValidationProblem(
+                new Dictionary<string, string[]>(StringComparer.Ordinal)
+                {
+                    ["bytes"] = [$"The limit must be between 0 and {StorageQuotaService.MaximumBytes} bytes; 0 means no limit."],
+                }));
+        }
+
+        return ApplyAsync(context, id, refuseOnSelf: false, user =>
+        {
+            user.QuotaBytes = request.Bytes;
+            return users.UpdateAsync(user);
+        });
+    }
 
     private async Task<IResult> ApplyAsync(HttpContext context, Guid id, bool refuseOnSelf, Func<TidholdUser, Task<IdentityResult>> change)
     {

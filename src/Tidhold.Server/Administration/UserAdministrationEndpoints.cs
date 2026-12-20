@@ -5,7 +5,7 @@ using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Administration;
 
-/// <summary>Accounts as an administrator manages them: list, invite, reset link, disable, administrator role, second factors.</summary>
+/// <summary>Accounts as an administrator manages them: list, invite, reset link, disable, administrator role, second factors, deletion.</summary>
 internal static class UserAdministrationEndpoints
 {
     public static RouteGroupBuilder MapUserAdministrationEndpoints(this RouteGroupBuilder administration)
@@ -19,6 +19,12 @@ internal static class UserAdministrationEndpoints
         users.MapPost("/{id:guid}/administrator/grant", (HttpContext context, Guid id, UserAccountChanges changes) => changes.GrantAdministratorAsync(context, id));
         users.MapPost("/{id:guid}/administrator/revoke", (HttpContext context, Guid id, UserAccountChanges changes) => changes.RevokeAdministratorAsync(context, id));
         users.MapPost("/{id:guid}/second-factors/reset", (HttpContext context, Guid id, UserAccountChanges changes) => changes.ResetSecondFactorsAsync(context, id));
+        users.MapPut("/{id:guid}/quota", (HttpContext context, Guid id, QuotaRequest request, UserAccountChanges changes) => changes.SetQuotaAsync(context, id, request));
+        users.MapDelete("/{id:guid}", (HttpContext context, Guid id, AccountDeletionService deletion) => deletion.DeleteAsync(context, id));
+
+        var deleted = administration.MapGroup("/deleted-accounts");
+        deleted.MapGet(string.Empty, (HttpContext context, AccountDeletionService deletion) => deletion.ListAsync(context.RequestAborted));
+        deleted.MapDelete("/{id:guid}", (HttpContext context, Guid id, AccountDeletionService deletion) => deletion.RemoveFilesAsync(id, context.RequestAborted));
 
         return administration;
     }

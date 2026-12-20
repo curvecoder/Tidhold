@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Administration;
 using Tidhold.Server.Data;
 using Tidhold.Server.Storage;
 
@@ -141,6 +142,18 @@ internal static class StorageLocationEndpoints
             .ConfigureAwait(false))
         {
             return Conflict("A move of a home from or to this location is under way: wait for its end or cancel it.");
+        }
+
+        // Their trash may be on any location: one that cannot be reached is kept while deleted accounts wait for their removal.
+        var deleted = await database.DeletedAccounts.AsNoTracking()
+            .Select(account => new { account.Id, account.UserId, account.LocationId })
+            .ToListAsync(context.RequestAborted)
+            .ConfigureAwait(false);
+        if (deleted.Exists(account => account.LocationId == id)
+            || (deleted.Count > 0 && !StorageLocationCatalog.IsAvailable(location))
+            || deleted.Exists(account => AccountDeletionService.HoldsFilesOf(location.RootPath, account.Id, account.UserId)))
+        {
+            return Conflict("Files of deleted accounts are kept in this location: remove them in the administration first.");
         }
 
         if (await database.TrashItems.AnyAsync(item => item.LocationId == id, context.RequestAborted).ConfigureAwait(false))

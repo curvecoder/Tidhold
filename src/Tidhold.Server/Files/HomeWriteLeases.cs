@@ -9,7 +9,7 @@ internal sealed class HomeWriteLeases
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, int> _running = [];
-    private readonly Dictionary<Guid, TaskCompletionSource> _blocked = [];
+    private readonly Dictionary<Guid, Block> _blocked = [];
 
     /// <summary>Counts a write in the home of <paramref name="ownerId"/>, or returns null when a move blocked it.</summary>
     public IDisposable? TryEnter(Guid ownerId)
@@ -26,28 +26,39 @@ internal sealed class HomeWriteLeases
         }
     }
 
-    /// <summary>Refuses new writes in the home of <paramref name="ownerId"/> and waits until the running ones end.</summary>
+    /// <summary>
+    /// Refuses new writes in the home of <paramref name="ownerId"/> and waits until the running ones end. Each call needs its
+    /// own <see cref="Unblock"/>: a move and an account deletion may block the same home, and the first to end must not let
+    /// writes in under the other.
+    /// </summary>
     public Task BlockAsync(Guid ownerId, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
-            var drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _blocked[ownerId] = drained;
-            if (!_running.ContainsKey(ownerId))
+            if (!_blocked.TryGetValue(ownerId, out var block))
             {
-                drained.TrySetResult();
+                block = new Block();
+                _blocked[ownerId] = block;
+                if (!_running.ContainsKey(ownerId))
+                {
+                    block.Drained.TrySetResult();
+                }
             }
 
-            return drained.Task.WaitAsync(cancellationToken);
+            block.Count++;
+            return block.Drained.Task.WaitAsync(cancellationToken);
         }
     }
 
-    /// <summary>Lets writes in the home of <paramref name="ownerId"/> run again.</summary>
+    /// <summary>Ends one block of the home of <paramref name="ownerId"/>; writes run again once every block ended.</summary>
     public void Unblock(Guid ownerId)
     {
         lock (_gate)
         {
-            _blocked.Remove(ownerId);
+            if (_blocked.TryGetValue(ownerId, out var block) && --block.Count == 0)
+            {
+                _blocked.Remove(ownerId);
+            }
         }
     }
 
@@ -63,11 +74,18 @@ internal sealed class HomeWriteLeases
             }
 
             _running.Remove(ownerId);
-            if (_blocked.TryGetValue(ownerId, out var drained))
+            if (_blocked.TryGetValue(ownerId, out var block))
             {
-                drained.TrySetResult();
+                block.Drained.TrySetResult();
             }
         }
+    }
+
+    private sealed class Block
+    {
+        public TaskCompletionSource Drained { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Count { get; set; }
     }
 
     private sealed class Lease(HomeWriteLeases leases, Guid ownerId) : IDisposable

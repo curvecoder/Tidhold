@@ -4,7 +4,15 @@ namespace Tidhold.Tests.E2E.Pages;
 
 public sealed class AdministrationPage(IPage page) : BasePage(page)
 {
-    public ILocator Users => Page.GetByRole(AriaRole.Table);
+    public ILocator Users => Page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = "Users", Exact = true });
+
+    public ILocator DeletedAccounts => Page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = "Deleted accounts", Exact = true });
+
+    /// <summary>The row of <paramref name="userName"/> in the users table.</summary>
+    public ILocator User(string userName) => Users.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = userName });
+
+    public Task ClickInRowAsync(ILocator row, string button) =>
+        row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = button, Exact = true }).ClickAsync();
 
     public static async Task<AdministrationPage> OpenAsync(IPage page, Uri baseAddress, string tab)
     {

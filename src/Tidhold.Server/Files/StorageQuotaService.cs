@@ -1,0 +1,76 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Tidhold.Server.Data;
+
+namespace Tidhold.Server.Files;
+
+/// <summary>Storage limit of each account and what it uses, the home and the trash together (ADR 0021).</summary>
+internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsageCache cache, TimeProvider timeProvider, IOptions<QuotaOptions> options)
+{
+    /// <summary>
+    /// The largest limit an administrator can set: the largest whole number the interface reads exactly, far above any disk,
+    /// which also keeps the sums of the upload checks away from an overflow.
+    /// </summary>
+    public const long MaximumBytes = 9_007_199_254_740_992;
+
+    /// <summary>The limit that applies with an account's own setting <paramref name="ownBytes"/>, or null when there is none.</summary>
+    public long? LimitFrom(long? ownBytes) => (ownBytes ?? options.Value.DefaultBytes) is var limit and > 0 ? limit : null;
+
+    public async Task<long?> LimitOfAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var own = await database.Users.Where(user => user.Id == userId).Select(user => user.QuotaBytes).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return LimitFrom(own);
+    }
+
+    public async Task<long> UsageOfAsync(Guid userId, CancellationToken cancellationToken) =>
+        cache.TryGet(userId) ?? await MeasureAsync(userId, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>
+    /// Holds <paramref name="neededBytes"/> of what the account <paramref name="userId"/> has left for one upload, so that uploads
+    /// running at once cannot each use the same room. Dispose the reservation when the upload ends.
+    /// </summary>
+    public async Task<QuotaReservation> ReserveAsync(Guid userId, long neededBytes, CancellationToken cancellationToken)
+    {
+        if (await LimitOfAsync(userId, cancellationToken).ConfigureAwait(false) is not { } limit)
+        {
+            return QuotaReservation.Unlimited;
+        }
+
+        var used = await UsageOfAsync(userId, cancellationToken).ConfigureAwait(false);
+        return cache.Reserve(userId, limit - used, neededBytes);
+    }
+
+    public void Added(Guid userId, long bytes) => cache.Add(userId, bytes);
+
+    /// <summary>Drops the cached usage after files left the account for good, so the next check measures it again.</summary>
+    public void Forget(Guid userId) => cache.Forget(userId);
+
+    private async Task<long> MeasureAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var gate = cache.MeasureGateOf(userId);
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // A request that waited behind another measure of the same account takes its result.
+            if (cache.TryGet(userId) is { } measured)
+            {
+                return measured;
+            }
+
+            var started = timeProvider.GetUtcNow();
+            var home = await database.UserHomes.AsNoTracking()
+                .Where(entry => entry.UserId == userId)
+                .Join(database.StorageLocations, entry => entry.LocationId, location => location.Id, (entry, location) => new { location.RootPath, entry.Folder })
+                .FirstOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+            var homeBytes = home is null ? 0 : FolderSize.Measure(Path.Combine(home.RootPath, home.Folder), cancellationToken);
+            var trashBytes = await database.TrashItems.Where(item => item.OwnerId == userId).SumAsync(item => item.Size, cancellationToken).ConfigureAwait(false);
+            cache.Set(userId, homeBytes + trashBytes, started);
+            return homeBytes + trashBytes;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+}
