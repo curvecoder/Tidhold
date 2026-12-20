@@ -204,3 +204,23 @@ export interface HomeMoveList {
   refreshMilliseconds: number
   moves: HomeMoveSummary[]
 }
+
+export interface TrashEntry {
+  id: string
+  name: string
+  path: string
+  isFolder: boolean
+  size: number
+  deletedBy: string
+  deletedAt: string
+  expiresAt: string
+}
+
+export interface TrashListing {
+  retentionDays: number
+  items: TrashEntry[]
+}
+
+export interface RestoredEntry {
+  path: string
+}

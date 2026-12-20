@@ -9,6 +9,7 @@ describe('parseRoute', () => {
     ['#/setup', 'setup'],
     ['#/account', 'account'],
     ['#/admin', 'admin'],
+    ['#/trash', 'trash'],
     ['#/elsewhere', 'not-found'],
   ])('parseRoute_WhenTheHashIs%s_Returns%s', (hash, name) => {
     expect(parseRoute(hash).name).toBe(name)
