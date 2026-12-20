@@ -38,6 +38,11 @@ internal static partial class FileEndpoints
             return failure ?? TypedResults.NotFound();
         }
 
+        if (request.KeepExisting && !relative.IsRoot && Directory.Exists(grant.FullPath))
+        {
+            return TypedResults.Ok(FileEntry.Of(new DirectoryInfo(grant.FullPath)));
+        }
+
         if (relative.IsRoot || Directory.Exists(grant.FullPath) || File.Exists(grant.FullPath))
         {
             return Conflict("A file or folder with this name exists already.");

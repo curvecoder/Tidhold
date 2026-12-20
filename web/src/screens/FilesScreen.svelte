@@ -2,6 +2,7 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { FileEntry, FolderListing, PreviewCapabilities } from '../lib/contracts'
   import { breadcrumbs, canWrite, joinPath, listUrl, spaceQuery } from '../lib/files'
+  import { treeFromEntries, treeFromInput, type DroppedEntry } from '../lib/folders'
   import { onSubmit } from '../lib/forms'
   import { hasExtension } from '../lib/previews'
   import { hrefOf } from '../lib/router'
@@ -9,6 +10,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import FolderOpen from '@lucide/svelte/icons/folder-open'
   import FolderPlus from '@lucide/svelte/icons/folder-plus'
+  import FolderUp from '@lucide/svelte/icons/folder-up'
   import Upload from '@lucide/svelte/icons/upload'
   import EntryRow from '../components/EntryRow.svelte'
   import ErrorText from '../components/ErrorText.svelte'
@@ -75,13 +77,39 @@
   function chooseFiles(event: Event) {
     const input = event.currentTarget as HTMLInputElement
     if (input.files !== null && input.files.length > 0) {
-      queue?.add([...input.files])
+      queue?.add(treeFromInput(input.files))
     }
 
     input.value = ''
   }
+
+  let dropping = $state(false)
+
+  function dragOver(event: DragEvent) {
+    if (!writable || !(event.dataTransfer?.types.includes('Files') ?? false)) {
+      return
+    }
+
+    event.preventDefault()
+    dropping = true
+  }
+
+  async function drop(event: DragEvent) {
+    dropping = false
+    if (!writable || event.dataTransfer === null) {
+      return
+    }
+
+    event.preventDefault()
+    // The entries must be taken during the event: the browser empties the transfer once the handler returns.
+    const entries = [...event.dataTransfer.items].map((item) => item.webkitGetAsEntry()).filter((entry) => entry !== null)
+    const files = [...event.dataTransfer.files]
+    await acting.run(async () => queue?.add(entries.length > 0 ? await treeFromEntries(entries as DroppedEntry[]) : treeFromInput(files)))
+  }
 </script>
 
+<!-- The whole screen takes dropped files and folders; the outline shows where they will go. -->
+<div class="drop-area" role="region" aria-label="Folder content" data-dropping={dropping} ondragover={dragOver} ondragleave={() => (dropping = false)} ondrop={drop}>
 <div class="heading">
   <div>
     <h2>{share === undefined ? 'Your files' : 'Shared folder'}</h2>
@@ -111,6 +139,10 @@
         <Upload size={16} strokeWidth={1.75} aria-hidden="true" />Upload files
         <input class="visually-hidden" type="file" multiple onchange={chooseFiles} />
       </label>
+      <label class="button upload secondary">
+        <FolderUp size={16} strokeWidth={1.75} aria-hidden="true" />Upload a folder
+        <input class="visually-hidden" type="file" webkitdirectory onchange={chooseFiles} />
+      </label>
     </div>
   {/if}
 </div>
@@ -120,11 +152,16 @@
 {/if}
 
 {#if sharing !== null}
-  <SharePanel {api} target={{ path: sharing }} isOwner={true} onClose={() => (sharing = null)} />
+  {#key sharing}
+    <SharePanel {api} target={{ path: sharing }} isOwner={true} onClose={() => (sharing = null)} />
+  {/key}
 {/if}
 
 {#if linking !== null}
-  <LinkPanel {api} path={linking.path} name={linking.name} isFolder={linking.isFolder} onClose={() => (linking = null)} />
+  <!-- A new panel for each entry: a link shown once for one file must not stay on screen for the next. -->
+  {#key linking.path}
+    <LinkPanel {api} path={linking.path} name={linking.name} isFolder={linking.isFolder} onClose={() => (linking = null)} />
+  {/key}
 {/if}
 
 <UploadQueue bind:this={queue} {api} folder={path} {share} onUploaded={load} />
@@ -174,6 +211,8 @@
   <p class="muted">Loading…</p>
 {/if}
 
+</div>
+
 <style>
   .heading {
     display: flex;
@@ -212,6 +251,17 @@
     font-weight: 500;
   }
 
+  .drop-area {
+    border-radius: 12px;
+    outline: 2px dashed transparent;
+    outline-offset: 8px;
+    transition: outline-color 120ms ease-out;
+  }
+
+  .drop-area[data-dropping='true'] {
+    outline-color: var(--accent);
+  }
+
   .toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -224,11 +274,17 @@
   }
 
   /* The label is the visible button; the file input inside it stays reachable for keyboards and the file picker. */
+  /* Positioned so the hidden input stays inside its button instead of reaching past a phone's screen. */
   label.upload {
+    position: relative;
     display: inline-flex;
     flex-direction: row;
     gap: 8px;
     color: var(--accent-text);
+  }
+
+  label.upload.secondary {
+    color: var(--text);
   }
 
   label.upload:focus-within {

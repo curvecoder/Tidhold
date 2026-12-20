@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { ApiClient } from '../lib/api'
-  import type { LinkCreated, LinkLimits } from '../lib/contracts'
+  import { apiPath, type ApiClient } from '../lib/api'
+  import type { LinkCreated, LinkLimits, LinkSummary } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
-  import { expiryAfterDays, publicLinkUrl } from '../lib/links'
+  import { downloadsText, expiryAfterDays, publicLinkUrl } from '../lib/links'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
 
@@ -15,14 +15,30 @@
   let downloadLimit = $state<number | null>(null)
   let created = $state<{ url: string; expiresAt: string } | null>(null)
   let copied = $state(false)
+  let existing = $state<LinkSummary[]>([])
   const task = new Task()
+
+  // The owner's links are few (a setting caps them), so the panel keeps those to this entry from the full list.
+  async function loadExisting() {
+    existing = (await api.get<LinkSummary[]>('/api/links')).filter((link) => link.path === path)
+  }
 
   onMount(() => {
     void task.run(async () => {
       limits = await api.get<LinkLimits>('/api/links/limits')
       days = limits.defaultDays
+      await loadExisting()
     })
   })
+
+  async function revoke(link: LinkSummary) {
+    if (confirm(`Revoke the public link to ${name}? It stops working at once.`)) {
+      await task.run(async () => {
+        await api.delete(apiPath('links', link.id))
+        await loadExisting()
+      })
+    }
+  }
 
   async function create() {
     await task.run(async () => {
@@ -34,6 +50,7 @@
       })
       created = { url: publicLinkUrl(window.location.origin, result.token), expiresAt: result.expiresAt }
       password = ''
+      await loadExisting()
     })
   }
 
@@ -77,7 +94,38 @@
       <button type="submit" disabled={task.busy}>Create link</button>
     </form>
   {/if}
+  <h4>Links to {name}</h4>
+  {#if existing.length === 0}
+    <p class="muted">No public link to this {isFolder ? 'folder' : 'file'} works now.</p>
+  {:else}
+    <ul class="links">
+      {#each existing as link (link.id)}
+        <li>
+          <span>Expires {formatDateTime(link.expiresAt)} · downloads {downloadsText(link.downloads, link.downloadLimit)}{link.hasPassword ? ' · password' : ''}</span>
+          <button type="button" class="danger" onclick={() => revoke(link)} aria-label={`Revoke the link that expires ${formatDateTime(link.expiresAt)}`}>Revoke</button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
   <div class="actions">
     <button type="button" class="secondary" onclick={onClose}>Close</button>
   </div>
 </section>
+
+<style>
+  .links {
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+  }
+
+  .links li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+</style>

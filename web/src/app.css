@@ -319,3 +319,57 @@ code {
     padding: 8px 4px;
   }
 }
+
+/*
+ * File kinds: each has its own hue so a folder of mixed files reads at a glance. The tile takes a soft tint of the hue and the
+ * icon the full hue; the dark values are lighter so they keep their contrast on the dark surfaces.
+ */
+.tile.kind {
+  --kind: var(--secondary);
+  background: color-mix(in srgb, var(--kind) 14%, transparent);
+  color: var(--kind);
+}
+
+.tile.kind[data-kind='folder'] {
+  --kind: light-dark(#b7791f, #e9b45a);
+}
+
+.tile.kind[data-kind='folder'] svg {
+  fill: color-mix(in srgb, var(--kind) 30%, transparent);
+}
+
+.tile.kind[data-kind='image'] {
+  --kind: light-dark(#2f855a, #6fcf97);
+}
+
+.tile.kind[data-kind='video'] {
+  --kind: light-dark(#6b46c1, #b39ddb);
+}
+
+.tile.kind[data-kind='audio'] {
+  --kind: light-dark(#b83280, #f48fb1);
+}
+
+.tile.kind[data-kind='pdf'] {
+  --kind: light-dark(#c0392b, #f28b82);
+}
+
+.tile.kind[data-kind='document'] {
+  --kind: light-dark(#2b6cb0, #8ab4f8);
+}
+
+.tile.kind[data-kind='sheet'] {
+  --kind: light-dark(#1e7d4f, #81c995);
+}
+
+.tile.kind[data-kind='slides'] {
+  --kind: light-dark(#c05621, #f6ad55);
+}
+
+.tile.kind[data-kind='archive'] {
+  --kind: light-dark(#8a5a44, #d2a98f);
+}
+
+.tile.kind[data-kind='code'] {
+  --kind: light-dark(#4c51bf, #a3bffa);
+}

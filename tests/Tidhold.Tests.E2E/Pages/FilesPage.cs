@@ -42,6 +42,9 @@ public sealed class FilesPage(IPage page) : BasePage(page)
 
     public Task ChooseFilesAsync(params FilePayload[] files) => Page.GetByLabel("Upload files").SetInputFilesAsync(files);
 
+    /// <summary>Picks a folder of the test machine, as the browser's folder picker does.</summary>
+    public Task ChooseFolderAsync(string folder) => Page.GetByLabel("Upload a folder").SetInputFilesAsync(folder);
+
     public async Task UploadAsync(string name, byte[] content)
     {
         await ChooseFilesAsync(new FilePayload { Name = name, MimeType = "application/octet-stream", Buffer = content });
@@ -83,6 +86,15 @@ public sealed class FilesPage(IPage page) : BasePage(page)
         await SharePanel.GetByLabel("Right to give").SelectOptionAsync(new SelectOptionValue { Label = rightLabel });
         await SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Give access" }).ClickAsync();
         await Assertions.Expect(SharePanel.GetByRole(AriaRole.Cell, new LocatorGetByRoleOptions { Name = userName, Exact = true })).ToBeVisibleAsync();
+    }
+
+    /// <summary>Opens the public link panel of an entry of the list, which lists the links already made to it.</summary>
+    public async Task<ILocator> OpenLinkPanelAsync(string name)
+    {
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Public link to {name}", Exact = true }).ClickAsync();
+        var panel = Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Public link" });
+        await Assertions.Expect(panel).ToBeVisibleAsync();
+        return panel;
     }
 
     /// <summary>Creates a public link to an entry of the list and returns the address the panel shows once.</summary>

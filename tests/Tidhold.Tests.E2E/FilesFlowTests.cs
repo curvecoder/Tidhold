@@ -64,6 +64,43 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
         Assert.Equal([2, 2], await files.DownloadAsync("notes.txt"));
     }
 
+    [Fact]
+    public async Task UploadFolder_WhenAFolderIsChosen_CreatesItsSubfoldersAndSendsItsFiles()
+    {
+        var files = await OpenOwnFolderAsync();
+        using var source = new LocalFolder();
+        source.Write("Holidays/notes.txt", [1, 2]);
+        source.Write("Holidays/2026/beach.jpg", [3, 3, 3]);
+
+        await files.ChooseFolderAsync(Path.Combine(source.Path, "Holidays"));
+
+        await Expect(files.Uploads).ToContainTextAsync("Holidays/2026/beach.jpg");
+        await files.OpenFolderAsync("Holidays");
+        await Expect(files.FileLink("notes.txt")).ToBeVisibleAsync();
+        await files.OpenFolderAsync("2026");
+        Assert.Equal([3, 3, 3], await files.DownloadAsync("beach.jpg"));
+    }
+
+    [Fact]
+    public async Task UploadFolder_WhenItsFilesExistAlready_ReplacesThemAllAtOnce()
+    {
+        var files = await OpenOwnFolderAsync();
+        using var source = new LocalFolder();
+        source.Write("Album/a.txt", [1]);
+        source.Write("Album/b.txt", [1]);
+        await files.ChooseFolderAsync(Path.Combine(source.Path, "Album"));
+        await Expect(files.Uploads.GetByText("Sent")).ToHaveCountAsync(2);
+        source.Write("Album/a.txt", [2, 2]);
+        source.Write("Album/b.txt", [2, 2]);
+
+        await files.ChooseFolderAsync(Path.Combine(source.Path, "Album"));
+        await files.Uploads.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Replace all" }).ClickAsync();
+
+        await Expect(files.Uploads.GetByText("Name taken")).ToHaveCountAsync(0);
+        await files.OpenFolderAsync("Album");
+        Assert.Equal([2, 2], await files.DownloadAsync("b.txt"));
+    }
+
     private async Task<FilesPage> OpenOwnFolderAsync()
     {
         var page = await fixture.GetAdministratorPageAsync();

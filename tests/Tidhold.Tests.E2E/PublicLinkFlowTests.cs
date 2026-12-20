@@ -41,4 +41,23 @@ public sealed class PublicLinkFlowTests(TidholdE2EFixture fixture) : IClassFixtu
 
         await Expect(visitor.Heading).ToHaveTextAsync("This link does not work");
     }
+
+    [Fact]
+    public async Task RevokeLink_FromTheFilePanel_StopsTheLinkAndRemovesItFromThePanel()
+    {
+        var name = $"plan-{Guid.NewGuid():N}"[..13] + ".txt";
+        var page = await fixture.GetAdministratorPageAsync();
+        var files = await FilesPage.OpenAsync(page, fixture.BaseAddress);
+        await files.UploadAsync(name, [1]);
+        var url = await files.CreateLinkAsync(name);
+        await using var context = await fixture.Browser.NewContextAsync();
+        var visitor = new PublicLinkPage(await context.NewPageAsync());
+
+        var panel = await files.OpenLinkPanelAsync(name);
+        await panel.GetByRole(Microsoft.Playwright.AriaRole.Button, new() { Name = "Revoke the link that expires", Exact = false }).ClickAsync();
+
+        await Expect(panel.GetByText("No public link to this")).ToBeVisibleAsync();
+        await visitor.Page.GotoAsync(url);
+        await Expect(visitor.Heading).ToHaveTextAsync("This link does not work");
+    }
 }
