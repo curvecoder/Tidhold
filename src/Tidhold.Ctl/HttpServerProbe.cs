@@ -26,7 +26,7 @@ internal sealed class HttpServerProbe(HttpClient client, IOptions<ReleasesOption
         {
             if (timeProvider.GetUtcNow() >= deadline)
             {
-                return [$"{ReadyPath} did not answer 200 within {settings.ReadyTimeout}."];
+                return [$"{new Uri(client.BaseAddress ?? new Uri(settings.ServerAddress), ReadyPath)} did not answer 200 within {settings.ReadyTimeout}."];
             }
 
             await Task.Delay(settings.ReadyPollInterval, timeProvider, cancellationToken).ConfigureAwait(false);

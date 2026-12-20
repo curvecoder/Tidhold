@@ -15,6 +15,7 @@ public sealed class ControlSettingsTests
     [InlineData("Tidhold:Releases:MaximumArchiveSize", "0")]
     [InlineData("Tidhold:Releases:RestartCommand:0", "systemctl")]
     [InlineData("Tidhold:Releases:DatabaseFile", "tidhold.db")]
+    [InlineData("Tidhold:Releases:ServerSettingsFile", "tidhold.json")]
     public void Read_WhenASettingIsInvalid_StopsAndNamesIt(string key, string value)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(Valid().Where(setting => !string.Equals(setting.Key, key, StringComparison.Ordinal)).Append(new(key, value))).Build();
@@ -39,6 +40,7 @@ public sealed class ControlSettingsTests
         new("Tidhold:Releases:InstallDirectory", Path.GetTempPath()),
         new("Tidhold:Releases:DatabaseFile", Path.Combine(Path.GetTempPath(), "tidhold.db")),
         new("Tidhold:Releases:BackupDirectory", Path.GetTempPath()),
+        new("Tidhold:Releases:ServerSettingsFile", Path.Combine(Path.GetTempPath(), "missing-tidhold.json")),
         new("Tidhold:Releases:RestartCommand:0", Path.Combine(Path.GetTempPath(), "systemctl")),
         new("Tidhold:Releases:StopCommand:0", Path.Combine(Path.GetTempPath(), "systemctl")),
         new("Tidhold:Releases:StartCommand:0", Path.Combine(Path.GetTempPath(), "systemctl")),
