@@ -57,10 +57,27 @@
 - The public link panel of an entry lists its links and revokes them; the panels are recreated for each entry (one showed the previous entry's link).
 - Coloured tiles by file kind (`web/src/lib/kinds.ts`, `KindIcon.svelte`, colours in `app.css`).
 
+## 2026-12-20: lot T13 hardening done
+
+- Dependency check in `verify.ps1` now reads the JSON report of `dotnet list package --vulnerable` (the text match never
+  fired under a French locale) and runs `npm audit`; Dependabot watches NuGet and npm; `SECURITY.md` in EN and FR.
+- systemd unit: system calls filtered, outbound addresses denied except local networks, `AF_NETLINK` added (bubblewrap
+  needs it: Office previews could not work under the v0.2.0 unit); `systemd-analyze security` 3.6 to 2.3 on a real
+  systemd. `get-tidhold.sh` now installs the unit of each release on update, keeping the drop-ins.
+- Thumbnails are made by the server program in `--make-thumbnail` mode, in a bubblewrap sandbox when available
+  (ADR 0018). The adversarial review found that a process taken over inside a sandbox could leave a link to the database
+  as its output, which the server then served (also true of the LibreOffice previews). Outputs are now treated as hostile;
+  the attack was reproduced in the systemd container and is closed.
+- Property tests on paths, passkey ids and blocked ranges (60 000 generated inputs): they found that a Windows server
+  accepted device names such as `nul`, fixed.
+- Operator guide `docs/operations/hardening.md`: administration on the LAN, container firewall egress, NPM, sandboxes,
+  Proxmox Backup Server with an append-only user.
+- Open choice: without bubblewrap (no `nesting=1`), the thumbnail process still runs apart but with the service's rights.
+
 ## Next
 
 - T12 code is done: session keys in the data folder, signed releases (DER, key `deploy/release-signing.pub`, private key in `%USERPROFILE%\.tidhold`), `deploy/get-tidhold.sh` installs or updates in one command, AGPL-3.0 licence. `scripts/Test-Install.ps1` runs it in a throwaway Debian container. Left for T12: the checks on the real LXC behind Nginx Proxy Manager, with the user.
-- Deployed front scanned on 2026-12-20: testssl 96/100, ZAP baseline and throttled ZAP API scan (0 failures, 120 passes, 1 informative warning on the content type of unknown addresses), Nuclei low and above (no finding). Next lot: T13 hardening, before the trash.
+- Deployed front scanned on 2026-12-20: testssl 96/100, ZAP baseline and throttled ZAP API scan (0 failures, 120 passes, 1 informative warning on the content type of unknown addresses), Nuclei low and above (no finding). Next lot: T14 trash.
 - Try `get-tidhold.sh`, an update and a rollback on the real Debian LXC (with systemd) before opening Tidhold to others.
 - Deleting an account is not built yet: the home moves to the `deleted` folder of its location (ADR 0008) until an administrator removes it.
 - Not yet tested against a real fail2ban: run `fail2ban-regex` on the proxy machine at the first deployment.

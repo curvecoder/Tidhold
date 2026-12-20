@@ -1,0 +1,103 @@
+# Harden a Tidhold server
+
+Tidhold already refuses what it does not expect, and the release limits what the service may do. This guide covers what
+only the administrator can set around it: the container, the proxy, the network and the backups. Each section is
+independent; the first three take a few minutes and close most of the surface.
+
+## 1. Keep administration on the local network
+
+Set the networks administration answers from in `/etc/tidhold/tidhold.json`, for example your home network:
+
+```json
+"Tidhold": {
+  "Administration": { "AllowedNetworks": [ "192.168.68.0/24" ] }
+}
+```
+
+From anywhere else, the administration API refuses every request (403). This only works once the proxy is
+declared in `Tidhold:ReverseProxy:KnownProxies`, otherwise every request seems to come from the proxy. Administration also
+requires an administrator signed in with two factors (an authenticator app or a passkey), whatever this setting: an
+administrator account without a second factor cannot open it.
+
+## 2. Block outbound connections
+
+Tidhold never needs to reach the Internet. Blocking outbound traffic means that code run through a flaw cannot download
+anything or send data away.
+
+The service file already denies every address except the local networks (`IPAddressDeny=any`). In an LXC container this
+relies on a kernel feature that Proxmox does not always give containers, so add the container firewall, which works in
+every case. In the Proxmox web interface, on the Tidhold container:
+
+1. **Firewall > Options**: set **Firewall** to **Yes** and **Output policy** to **DROP**; keep **Input policy** at
+   **ACCEPT** unless you already filter incoming traffic.
+2. **Firewall > Add**, direction **out**, action **ACCEPT**, one rule each:
+   - destination your local network (for example `192.168.68.0/24`), for Nginx Proxy Manager and DNS;
+   - destination the Debian mirrors, protocol `tcp`, port `80,443`, only while you update the system or Tidhold, then
+     turn the rule off.
+3. In the container's **Network** settings, tick **Firewall** on its network interface, otherwise the rules do not apply.
+
+Check from inside the container: `curl -m 5 https://deb.debian.org` must fail when the mirror rule is off, and
+`curl http://127.0.0.1:5000/health/ready` must still answer.
+
+`get-tidhold.sh` downloads releases from GitHub: turn on a rule for `tcp` port `443` to any address while you run it.
+
+## 3. Proxy settings
+
+In Nginx Proxy Manager, on the Tidhold proxy host (details in [nginx-proxy-manager.md](nginx-proxy-manager.md)):
+
+- **SSL**: Force SSL and HTTP/2 on; HSTS **off** (Tidhold sends it itself, two headers would conflict).
+- **Advanced**: the lines of the proxy guide, in particular `proxy_request_buffering off`.
+- Forward over `http` to the container address on port `5000`; the container firewall must let only Nginx Proxy Manager
+  reach that port (an **in** rule with source the proxy address, then input policy **DROP**).
+- A DNS `CAA` record on the domain, such as `0 issue "letsencrypt.org"`, keeps other authorities from issuing a
+  certificate for it.
+
+## 4. What the service file already restricts
+
+`/etc/systemd/system/tidhold.service` comes with each release; `get-tidhold.sh` installs the new one at each update. It
+runs Tidhold under the `tidhold` account with no privilege and no way to gain one, a read-only system except the data
+folder, no access to other users' home folders, a reduced set of system calls and no outbound network. To see the
+score systemd gives it (lower is better; the current service file scores about 2.3):
+
+```bash
+systemd-analyze security tidhold
+```
+
+Never edit that file: put your own lines in a file of `/etc/systemd/system/tidhold.service.d/`, which updates keep.
+
+## 5. Sandboxes for thumbnails and Office previews
+
+Images and Office documents are decoded by native code fed with files anyone with an account can upload. Tidhold decodes
+them in separate processes, inside a bubblewrap sandbox when the container allows one: no network, and of the data only
+the file being read. Check that it is available:
+
+```bash
+bwrap --ro-bind / / --unshare-all true && echo "sandbox available"
+```
+
+In an unprivileged Proxmox container, it needs the container option **Options > Features > nesting**. After turning it
+on, restart the container and run `get-tidhold.sh` again so it sets the sandbox up. See
+[previews.md](previews.md).
+
+## 6. Backups that an attack cannot erase
+
+An attacker or a faulty update that can write to the data can also delete it, and backups on the same machine with it.
+Keep at least one copy that the Tidhold container cannot reach:
+
+- **Proxmox Backup Server** on another machine or disk, with a daily backup job of the container. Give the Proxmox host
+  a PBS user with the **DatastoreBackup** role only: it can add backups but not delete or change old ones. Set the
+  pruning on the PBS side, not on the host.
+- Turn on **verify jobs** on the datastore, so a damaged backup is noticed before you need it.
+- Keep a copy offline from time to time (a USB disk unplugged afterwards, or a PBS sync to another site).
+- Try a restore once, into a new container number, to know how long it takes.
+
+Tidhold copies its database when a new release first starts (`backups` in the data folder), but those copies sit on the
+same disk: they protect against a failed update, not against a lost disk or an attack.
+
+## 7. Updates and alerts
+
+- Update Tidhold when a release fixes a security problem: run `get-tidhold.sh` again. A release that fails its checks
+  after the switch is replaced by the previous one on its own.
+- Update the container system: `apt update && apt full-upgrade`, then restart the container.
+- Watch the repository's releases on GitHub (**Watch > Custom > Releases**) to hear about them.
+- Report a flaw as described in the [security policy](../../SECURITY.md).

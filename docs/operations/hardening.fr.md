@@ -1,0 +1,110 @@
+# Durcir un serveur Tidhold
+
+Tidhold refuse déjà ce qu'il n'attend pas, et la version livrée limite ce que le service peut faire. Ce guide couvre ce
+que seul l'administrateur peut régler autour : le conteneur, le proxy, le réseau et les sauvegardes. Chaque section est
+indépendante ; les trois premières prennent quelques minutes et ferment l'essentiel de la surface.
+
+## 1. Garder l'administration sur le réseau local
+
+Indiquez dans `/etc/tidhold/tidhold.json` les réseaux depuis lesquels l'administration répond, par exemple votre réseau
+domestique :
+
+```json
+"Tidhold": {
+  "Administration": { "AllowedNetworks": [ "192.168.68.0/24" ] }
+}
+```
+
+Depuis tout autre réseau, l'API d'administration refuse chaque requête (403). Cela ne fonctionne qu'une fois le proxy
+déclaré dans `Tidhold:ReverseProxy:KnownProxies` ; sinon, toutes les requêtes semblent venir du proxy. L'administration
+exige en outre un administrateur connecté avec deux facteurs (application d'authentification ou clé d'accès), quel que
+soit ce réglage : un compte administrateur sans second facteur ne peut pas l'ouvrir.
+
+## 2. Bloquer les connexions sortantes
+
+Tidhold n'a jamais besoin de joindre Internet. Bloquer le trafic sortant empêche du code lancé par une faille de
+télécharger quoi que ce soit ou d'envoyer des données ailleurs.
+
+Le fichier de service refuse déjà toutes les adresses sauf les réseaux locaux (`IPAddressDeny=any`). Dans un conteneur
+LXC, cela repose sur une fonction du noyau que Proxmox ne donne pas toujours aux conteneurs : ajoutez donc le pare-feu du
+conteneur, qui fonctionne dans tous les cas. Dans l'interface web de Proxmox, sur le conteneur Tidhold :
+
+1. **Firewall > Options** : mettez **Firewall** à **Yes** et **Output policy** à **DROP** ; laissez **Input policy** à
+   **ACCEPT**, sauf si vous filtrez déjà le trafic entrant.
+2. **Firewall > Add**, direction **out**, action **ACCEPT**, une règle pour chacun :
+   - destination votre réseau local (par exemple `192.168.68.0/24`), pour Nginx Proxy Manager et le DNS ;
+   - destination les miroirs Debian, protocole `tcp`, ports `80,443`, uniquement pendant la mise à jour du système ou de
+     Tidhold ; désactivez ensuite la règle.
+3. Dans les réglages **Network** du conteneur, cochez **Firewall** sur son interface réseau, sinon les règles ne
+   s'appliquent pas.
+
+Vérifiez depuis le conteneur : `curl -m 5 https://deb.debian.org` doit échouer quand la règle des miroirs est
+désactivée, et `curl http://127.0.0.1:5000/health/ready` doit toujours répondre.
+
+`get-tidhold.sh` télécharge les versions depuis GitHub : activez une règle `tcp` port `443` vers toute adresse le temps
+de le lancer.
+
+## 3. Réglages du proxy
+
+Dans Nginx Proxy Manager, sur l'hôte proxy de Tidhold (détails dans [nginx-proxy-manager.fr.md](nginx-proxy-manager.fr.md)) :
+
+- **SSL** : Force SSL et HTTP/2 activés ; HSTS **désactivé** (Tidhold l'envoie lui-même, deux en-têtes se
+  contrediraient).
+- **Advanced** : les lignes du guide du proxy, en particulier `proxy_request_buffering off`.
+- Transfert en `http` vers l'adresse du conteneur, port `5000` ; le pare-feu du conteneur ne doit laisser que Nginx Proxy
+  Manager joindre ce port (une règle **in** avec pour source l'adresse du proxy, puis politique d'entrée **DROP**).
+- Un enregistrement DNS `CAA` sur le domaine, comme `0 issue "letsencrypt.org"`, empêche les autres autorités d'émettre
+  un certificat pour lui.
+
+## 4. Ce que le fichier de service restreint déjà
+
+`/etc/systemd/system/tidhold.service` est fourni avec chaque version ; `get-tidhold.sh` installe le nouveau à chaque mise
+à jour. Il lance Tidhold sous le compte `tidhold`, sans privilège ni moyen d'en obtenir, avec un système en lecture seule
+sauf le dossier de données, sans accès aux dossiers personnels des autres comptes, avec un jeu réduit d'appels système et
+sans réseau sortant. Pour voir la note que systemd lui donne (plus bas vaut mieux ; le fichier de service actuel obtient
+environ 2,3) :
+
+```bash
+systemd-analyze security tidhold
+```
+
+Ne modifiez jamais ce fichier : placez vos propres lignes dans un fichier de `/etc/systemd/system/tidhold.service.d/`,
+que les mises à jour conservent.
+
+## 5. Bacs à sable des miniatures et des aperçus Office
+
+Les images et les documents Office sont décodés par du code natif alimenté par des fichiers que toute personne ayant un
+compte peut envoyer. Tidhold les décode dans des processus séparés, dans un bac à sable bubblewrap quand le conteneur le
+permet : sans réseau et, des données, seulement le fichier lu. Vérifiez qu'il est disponible :
+
+```bash
+bwrap --ro-bind / / --unshare-all true && echo "bac à sable disponible"
+```
+
+Dans un conteneur Proxmox non privilégié, il faut l'option du conteneur **Options > Features > nesting**. Après l'avoir
+activée, redémarrez le conteneur et relancez `get-tidhold.sh` pour qu'il mette le bac à sable en place. Voir
+[previews.fr.md](previews.fr.md).
+
+## 6. Des sauvegardes qu'une attaque ne peut pas effacer
+
+Un attaquant ou une mise à jour défaillante qui peut écrire dans les données peut aussi les supprimer, et les sauvegardes
+posées sur la même machine avec. Gardez au moins une copie que le conteneur Tidhold ne peut pas atteindre :
+
+- **Proxmox Backup Server** sur une autre machine ou un autre disque, avec une sauvegarde quotidienne du conteneur.
+  Donnez à l'hôte Proxmox un utilisateur PBS avec le seul rôle **DatastoreBackup** : il peut ajouter des sauvegardes mais
+  ni supprimer ni modifier les anciennes. Réglez l'élagage côté PBS, pas sur l'hôte.
+- Activez les **verify jobs** sur le datastore, pour qu'une sauvegarde abîmée soit repérée avant d'en avoir besoin.
+- Gardez de temps en temps une copie hors ligne (un disque USB débranché ensuite, ou une synchronisation PBS vers un
+  autre site).
+- Essayez une restauration une fois, vers un nouveau numéro de conteneur, pour savoir combien de temps elle prend.
+
+Tidhold copie sa base de données au premier démarrage d'une nouvelle version (`backups` dans le dossier de données), mais
+ces copies sont sur le même disque : elles protègent d'une mise à jour ratée, pas d'un disque perdu ni d'une attaque.
+
+## 7. Mises à jour et alertes
+
+- Mettez Tidhold à jour quand une version corrige un problème de sécurité : relancez `get-tidhold.sh`. Une version qui
+  échoue à ses contrôles après la bascule est remplacée d'elle-même par la précédente.
+- Mettez à jour le système du conteneur : `apt update && apt full-upgrade`, puis redémarrez le conteneur.
+- Suivez les versions du dépôt sur GitHub (**Watch > Custom > Releases**) pour en être averti.
+- Signalez une faille comme indiqué dans la [politique de sécurité](../../SECURITY.fr.md).
