@@ -84,7 +84,8 @@ if [ -f /opt/tidhold/current-release ] && [ "$(cat /opt/tidhold/current-release)
 fi
 
 work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
+ctl=
+trap 'rm -rf -- "$work" ${ctl:+"$ctl"}' EXIT
 trap 'exit 130' INT TERM
 archive=tidhold-$version-$runtime.tar.gz
 echo "Downloading Tidhold $version for $runtime..."
@@ -117,8 +118,19 @@ if [ -x /opt/tidhold/bin/tidholdctl ] && [ -f /opt/tidhold/current-release ]; th
   if [ ! -f /etc/tidhold/release-signing.pub ]; then
     install -m 644 "$work/release-signing.pub" /etc/tidhold/release-signing.pub
   fi
+  # The tidholdctl of the new release runs the update, so that a fix to tidholdctl helps the very update that brings it:
+  # the one of 0.3.0 probed 127.0.0.1 even when the server listened on another address, and rolled every update back.
+  # The archive is already checked; its tidholdctl runs from a folder under /opt/tidhold, since /tmp may be noexec.
   # tidholdctl checks the signature again, with the key installed the first time.
-  /opt/tidhold/bin/tidholdctl update "$work/$archive"
+  ctl=$(mktemp -d /opt/tidhold/.ctl-XXXXXX)
+  cp -a "$work/release/ctl/." "$ctl/"
+  settings=
+  [ -f /etc/tidhold/tidholdctl.json ] && settings=/etc/tidhold/tidholdctl.json
+  status=0
+  Tidhold__Releases__InstallDirectory=/opt/tidhold TIDHOLDCTL_SETTINGS="${TIDHOLDCTL_SETTINGS:-$settings}" \
+    "$ctl/tidholdctl" update "$work/$archive" || status=$?
+  rm -rf "$ctl"
+  [ "$status" -eq 0 ] || exit "$status"
 else
   sh "$work/release/deploy/install.sh" "$work/$archive"
 fi
