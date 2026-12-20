@@ -28,10 +28,29 @@ internal static class KeyStorageRegistration
         services.AddDataProtection().SetApplicationName(ApplicationName);
         services.AddOptions<KeyManagementOptions>()
             .Configure<IOptions<KeyStorageOptions>, IOptions<StorageOptions>, ILoggerFactory>((management, keys, storage, loggers) =>
-                management.XmlRepository = new FileSystemXmlRepository(new DirectoryInfo(FolderOf(keys.Value, storage.Value)), loggers));
+                management.XmlRepository = new FileSystemXmlRepository(CreateClosedFolder(FolderOf(keys.Value, storage.Value)), loggers));
         services.AddHostedService<KeyFolderStartupCheck>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Creates the keys folder for the service account only, whatever the umask, before ASP.NET Core writes the first
+    /// key into it: systemd sets 0027, but a server started another way would make it readable by every account.
+    /// </summary>
+    public static DirectoryInfo CreateClosedFolder(string folder)
+    {
+        try
+        {
+            return OperatingSystem.IsWindows()
+                ? Directory.CreateDirectory(folder)
+                : Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // KeyFolderStartupCheck creates it again and stops the start with a message that names the setting.
+            return new DirectoryInfo(folder);
+        }
     }
 
     public static string FolderOf(KeyStorageOptions keys, StorageOptions storage) =>

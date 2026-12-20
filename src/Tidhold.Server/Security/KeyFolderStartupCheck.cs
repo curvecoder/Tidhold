@@ -14,7 +14,7 @@ internal sealed class KeyFolderStartupCheck(IOptions<KeyStorageOptions> keys, IO
         var folder = KeyStorageRegistration.FolderOf(keys.Value, storage.Value);
         try
         {
-            CreateClosedFolder(folder);
+            KeyStorageRegistration.CreateClosedFolder(folder);
             await DataDirectoryProbe.WriteAsync(folder, cancellationToken).ConfigureAwait(false);
             RefuseOpenFolder(folder);
         }
@@ -28,19 +28,6 @@ internal sealed class KeyFolderStartupCheck(IOptions<KeyStorageOptions> keys, IO
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    // Created for the service account only, whatever the umask: systemd sets 0027, but a server started another way
-    // would otherwise make the folder readable by everyone and then refuse it.
-    private static void CreateClosedFolder(string folder)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            Directory.CreateDirectory(folder);
-            return;
-        }
-
-        Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
 
     // On Linux the keys are stored unencrypted (ADR 0016): an account that reads them can forge sign-in cookies.
     private static void RefuseOpenFolder(string folder)
