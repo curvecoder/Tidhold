@@ -154,3 +154,9 @@ The last line must list the new folder beside `/var/lib/tidhold`. A file in `tid
 ## Trash
 
 A deleted file or folder goes to the trash of its owner, in a `trash` folder at the root of its storage location, beside `homes`. It stays there `Tidhold:Trash:RetentionDays` days (30 by default), then the server deletes it for good. Until then it still takes disk space and is part of your backups. A storage location cannot be removed while its trash holds entries: users restore or delete them, or they expire.
+## Deleted accounts and quotas
+
+Deleting an account in the administration sets its files aside instead of deleting them: its home and its trash move to a `deleted/<record>` folder at the root of their storage location, beside `homes`. The account, its shares and its public links are gone; the user name is free again. The **Deleted accounts** list of the administration shows what is kept and how much space it takes; **Remove files** deletes it for good. Until then you can copy the files from `deleted/<record>/home` on the disk, for example to hand them over. A storage location cannot be removed while it holds files of a deleted account. Deleting an account, and removing its files, wait until every storage location that may hold them can be reached.
+
+A storage limit per account keeps one person from filling the disk for everyone: set a default with `Tidhold:Quotas:DefaultBytes`, and a different limit or no limit for an account in the administration. Files in the trash count until they are deleted for good.
+
