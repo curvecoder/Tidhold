@@ -30,7 +30,13 @@ grep -q "is not signed by the Tidhold release key" /tmp/forged.log
 [ ! -e /opt/tidhold ] || { echo "FAIL: /opt/tidhold exists after a refused download"; exit 1; }
 
 echo "== the latest release installs and starts"
-sh /test/get-tidhold.sh | tee /tmp/install.log
+# dash has no pipefail: keep the exit status of the script, then show its output.
+if ! sh /test/get-tidhold.sh >/tmp/install.log 2>&1; then
+  cat /tmp/install.log
+  echo "--- server output"; cat /var/lib/tidhold/.test-server.log 2>/dev/null | tail -40
+  echo "FAIL: installation"; exit 1
+fi
+cat /tmp/install.log
 [ "$(cat /opt/tidhold/current-release)" = "$version" ]
 curl -fsS http://127.0.0.1:5000/health/ready
 echo

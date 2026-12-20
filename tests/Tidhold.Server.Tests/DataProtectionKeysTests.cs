@@ -67,6 +67,22 @@ public sealed class DataProtectionKeysTests : IDisposable
     }
 
     [Fact]
+    public void Start_WhenTheKeysFolderDoesNotExist_CreatesItForTheServiceAccountOnly()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var keys = Path.Combine(sharedData.FullName, "new-keys");
+        using var factory = Release(firstRelease, keys);
+
+        factory.CreateClient().Dispose();
+
+        File.GetUnixFileMode(keys).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    [Fact]
     public void Start_WhenOtherAccountsCanOpenTheKeysFolder_StopsWithTheSettingName()
     {
         // The keys are stored unencrypted on Linux: another account that reads them can forge sign-in cookies.
