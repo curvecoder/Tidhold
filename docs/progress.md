@@ -97,3 +97,13 @@
 - Roadmap: T17 settings from the administration (per user where it applies), T18 languages (EN and FR first, one file per
   language), T19 folder download (done in 0.3.1), T20 chat, T21 WebDAV.
 - Repository: `CLAUDE.md` no longer tracked; rulesets protect `main` (no deletion, no force push) and `v*` tags.
+
+## 2026-12-20: v0.4.0 released, lot T14 trash done
+
+- v0.4.0 published and running on the user's server: `get-tidhold.sh` now runs the `tidholdctl` of the new release.
+- Trash (ADR 0019): a delete renames the entry into `<location>/trash/<owner>/<item>` and records a `TrashItem` row, so
+  nothing is copied and a failed rename deletes nothing. Entries deleted in a share go to the owner's trash; shares and
+  links of a deleted entry are removed and not restored. Restore numbers the name when it is taken and copies across
+  locations after a home move. `TrashPurgeWorker` deletes expired entries every `PurgeInterval` and cleans leftovers at
+  start. A location with trash entries cannot be removed. Settings `Tidhold:Trash:*`.
+- Interface: Trash page (restore, delete for good, empty), the delete confirmation says where the entry goes.

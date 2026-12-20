@@ -150,3 +150,7 @@ systemctl show tidhold -p ReadWritePaths
 ```
 
 The last line must list the new folder beside `/var/lib/tidhold`. A file in `tidhold.service.d` survives the updates of the service file. Avoid `systemctl edit` here: it keeps nothing when the lines are left inside the commented part of its editor.
+
+## Trash
+
+A deleted file or folder goes to the trash of its owner, in a `trash` folder at the root of its storage location, beside `homes`. It stays there `Tidhold:Trash:RetentionDays` days (30 by default), then the server deletes it for good. Until then it still takes disk space and is part of your backups. A storage location cannot be removed while its trash holds entries: users restore or delete them, or they expire.

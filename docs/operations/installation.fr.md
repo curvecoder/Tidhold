@@ -150,3 +150,7 @@ systemctl show tidhold -p ReadWritePaths
 ```
 
 La dernière ligne doit citer le nouveau dossier à côté de `/var/lib/tidhold`. Un fichier de `tidhold.service.d` survit aux mises à jour du fichier de service. Évitez `systemctl edit` ici : il n'enregistre rien quand les lignes restent dans la partie commentée de son éditeur.
+
+## Corbeille
+
+Un fichier ou un dossier supprimé va dans la corbeille de son propriétaire, dans un dossier `trash` à la racine de son emplacement de stockage, à côté de `homes`. Il y reste `Tidhold:Trash:RetentionDays` jours (30 par défaut), puis le serveur le supprime définitivement. D'ici là, il occupe toujours de la place sur le disque et figure dans vos sauvegardes. Un emplacement de stockage ne peut pas être retiré tant que sa corbeille contient des éléments : les utilisateurs les restaurent ou les suppriment, ou ils expirent.

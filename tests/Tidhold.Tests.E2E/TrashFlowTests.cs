@@ -1,0 +1,80 @@
+using Microsoft.Playwright;
+using Tidhold.Tests.E2E.Pages;
+using static Microsoft.Playwright.Assertions;
+
+namespace Tidhold.Tests.E2E;
+
+/// <summary>Deleting goes to the trash, from where an entry is restored or deleted for good (ADR 0019).</summary>
+public sealed class TrashFlowTests(TidholdE2EFixture fixture) : IClassFixture<TidholdE2EFixture>
+{
+    [Fact]
+    public async Task Delete_ThenRestore_PutsTheFileBackInItsFolder()
+    {
+        var (files, folder) = await OpenOwnFolderAsync();
+        var name = UniqueName();
+        await files.UploadAsync(name, [1, 2, 3]);
+        await DeleteAsync(files, name);
+
+        var trash = await TrashPage.OpenAsync(files.Page, fixture.BaseAddress);
+        await Expect(trash.Row(name)).ToContainTextAsync(folder);
+        await trash.RestoreAsync(name);
+        await Expect(trash.Restored).ToContainTextAsync($"{folder}/{name}");
+        await Expect(trash.Row(name)).ToHaveCountAsync(0);
+        await trash.Restored.GetByRole(AriaRole.Link).ClickAsync();
+
+        await Expect(files.FileLink(name)).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task DeleteForGood_WhenConfirmed_RemovesTheEntryFromTheTrash()
+    {
+        var (files, _) = await OpenOwnFolderAsync();
+        var name = UniqueName();
+        await files.UploadAsync(name, [4]);
+        await DeleteAsync(files, name);
+
+        var trash = await TrashPage.OpenAsync(files.Page, fixture.BaseAddress);
+        await Expect(trash.Row(name)).ToHaveCountAsync(1);
+        await trash.DeleteForeverAsync(name);
+
+        await Expect(trash.Row(name)).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Empty_WhenConfirmed_LeavesAnEmptyTrash()
+    {
+        var (files, _) = await OpenOwnFolderAsync();
+        var first = UniqueName();
+        var second = UniqueName();
+        await files.UploadAsync(first, [5]);
+        await files.UploadAsync(second, [6]);
+        await DeleteAsync(files, first);
+        await DeleteAsync(files, second);
+
+        var trash = await TrashPage.OpenAsync(files.Page, fixture.BaseAddress);
+        await Expect(trash.Row(second)).ToHaveCountAsync(1);
+        await trash.EmptyAsync();
+
+        await Expect(trash.Page.GetByText("The trash is empty.")).ToBeVisibleAsync();
+    }
+
+    // The delete request runs after the click: waiting for the row to leave the list keeps the trash page from opening first.
+    private static async Task DeleteAsync(FilesPage files, string name)
+    {
+        await files.DeleteAsync(name);
+        await Expect(files.FileLink(name)).ToHaveCountAsync(0);
+    }
+
+    private static string UniqueName() => $"trash-{Guid.NewGuid():N}.txt";
+
+    private async Task<(FilesPage Files, string Folder)> OpenOwnFolderAsync()
+    {
+        var page = await fixture.GetAdministratorPageAsync();
+        var name = $"test-{Guid.NewGuid():N}";
+        var home = await FilesPage.OpenAsync(page, fixture.BaseAddress);
+        await home.ClearFinishedUploadsAsync();
+        await home.CreateFolderAsync(name);
+        await home.OpenFolderAsync(name);
+        return (home, name);
+    }
+}

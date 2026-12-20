@@ -66,8 +66,8 @@
 
   async function remove() {
     const what = entry.isFolder ? `the folder ${entry.name} and everything in it` : entry.name
-    const owner = share === undefined ? '' : ' It belongs to the person who shared it with you.'
-    if (confirm(`Delete ${what}? This cannot be undone.${owner}`)) {
+    const trash = share === undefined ? 'your trash' : 'the trash of the person who shared it with you'
+    if (confirm(`Delete ${what}? It goes to ${trash}, where it can be restored.`)) {
       await onChange({ kind: 'delete' })
     }
   }

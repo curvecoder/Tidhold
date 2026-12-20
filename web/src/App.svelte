@@ -10,6 +10,7 @@
   import AdminScreen from './screens/AdminScreen.svelte'
   import FilesScreen from './screens/FilesScreen.svelte'
   import SharedScreen from './screens/SharedScreen.svelte'
+  import TrashScreen from './screens/TrashScreen.svelte'
   import LinkScreen from './screens/LinkScreen.svelte'
   import SetupScreen from './screens/SetupScreen.svelte'
   import SignInScreen from './screens/SignInScreen.svelte'
@@ -17,6 +18,7 @@
   import Folder from '@lucide/svelte/icons/folder'
   import LogOut from '@lucide/svelte/icons/log-out'
   import Shield from '@lucide/svelte/icons/shield'
+  import Trash2 from '@lucide/svelte/icons/trash-2'
   import User from '@lucide/svelte/icons/user'
   import Users from '@lucide/svelte/icons/users'
 
@@ -33,7 +35,7 @@
   let session = $state<SignInState | null>(null)
   let loadError = $state('')
   const section = $derived(
-    route.name === 'account' ? 'account' : route.name === 'admin' ? 'admin' : route.name === 'shared' || (route.name === 'files' && route.share !== undefined) ? 'shared' : 'files',
+    route.name === 'account' ? 'account' : route.name === 'admin' ? 'admin' : route.name === 'trash' ? 'trash' : route.name === 'shared' || (route.name === 'files' && route.share !== undefined) ? 'shared' : 'files',
   )
 
   // Kept by the application, not by a screen, so uploads go on and stay visible on every page.
@@ -108,6 +110,7 @@
     <nav aria-label="Main">
       <a href="#/" aria-current={section === 'files' ? 'page' : undefined}><Folder size={16} strokeWidth={1.75} aria-hidden="true" />Files</a>
       <a href="#/shared" aria-current={section === 'shared' ? 'page' : undefined}><Users size={16} strokeWidth={1.75} aria-hidden="true" />Shared</a>
+      <a href="#/trash" aria-current={section === 'trash' ? 'page' : undefined}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Trash</a>
       {#if session.user.isAdministrator}
         <a href="#/admin" aria-current={section === 'admin' ? 'page' : undefined}><Shield size={16} strokeWidth={1.75} aria-hidden="true" />Administration</a>
       {/if}
@@ -150,6 +153,8 @@
     <AdminScreen {api} />
   {:else if route.name === 'shared'}
     <SharedScreen {api} />
+  {:else if route.name === 'trash'}
+    <TrashScreen {api} />
   {:else if route.name === 'not-found'}
     <p>This page does not exist. <a href="#/">Back to your files</a></p>
   {:else}
