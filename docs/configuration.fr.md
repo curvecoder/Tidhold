@@ -131,6 +131,9 @@ Miniatures des images, faites avec libvips (ADR 0011).
 | `Tidhold:Thumbnails:MaximumWaiting` | `64` | Requêtes qui peuvent attendre une miniature ; au-delà, le serveur répond 503 et le fichier garde son icône. Au moins 0. |
 | `Tidhold:Thumbnails:BusyRetryAfter` | `00:00:05` | Délai d'attente demandé au client (Retry-After) quand toutes les places de miniature sont prises. |
 | `Tidhold:Thumbnails:LibvipsThreads` | `1` | Threads utilisés par libvips pour une image. Davantage va plus vite et consomme plus de mémoire. |
+| `Tidhold:Thumbnails:SandboxCommand` | vide | Chemin complet d'un programme qui lance le processus des miniatures dans un bac à sable, comme `/usr/local/bin/tidhold-thumbnail` (bubblewrap, réglé par `get-tidhold.sh` quand le serveur peut créer des bacs à sable). Il reçoit le programme du serveur et ses arguments, le dossier de travail en dernier. Vide lance le processus des miniatures directement, toujours à part du serveur. Le serveur ne démarre pas quand le chemin ne désigne aucun fichier. |
+| `Tidhold:Thumbnails:Timeout` | `00:00:30` | Temps que peut prendre le processus des miniatures pour une image ; au-delà, il est arrêté et le fichier garde son icône. |
+| `Tidhold:Thumbnails:OutputMaximumBytes` | `1048576` (1 Mio) | Plus grande miniature gardée du processus des miniatures, en octets. Ce que laisse le processus est traité comme hostile : tout ce qui est plus grand, n'est pas un fichier ordinaire ou n'est pas une image WebP est refusé, et le fichier garde son icône. |
 | `Tidhold:Thumbnails:CacheMaximumBytes` | `1073741824` (1 Gio) | Taille à laquelle le cache des miniatures est ramené, les plus anciennes d'abord, en octets. |
 | `Tidhold:Thumbnails:CacheTrimInterval` | `01:00:00` | Délai entre deux réductions des caches de miniatures et de documents. |
 

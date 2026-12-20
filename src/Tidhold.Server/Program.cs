@@ -13,6 +13,13 @@ using Tidhold.Server.Previews;
 using Tidhold.Server.Security;
 using Tidhold.Server.Storage;
 
+// The same program decodes each image for a thumbnail in a separate process, so that a crafted image never reaches the
+// server's memory (ADR 0018).
+if (args is [ThumbnailWorker.Argument, var thumbnailWork])
+{
+    return ThumbnailWorker.Run(thumbnailWork);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 AdministratorSettingsFile.Add(builder.Configuration, Environment.GetEnvironmentVariable(AdministratorSettingsFile.VariableName));
 
@@ -80,3 +87,4 @@ app.MapTidholdInterfaceFallback();
 await app.StartAsync().ConfigureAwait(false);
 await app.WaitForShutdownAsync().ConfigureAwait(false);
 await app.DisposeAsync().ConfigureAwait(false);
+return 0;

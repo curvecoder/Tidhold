@@ -21,6 +21,11 @@ internal static class PreviewsRegistration
             .Validate(options => options.LibvipsThreads >= 1, $"The setting {section}:LibvipsThreads must be at least 1.")
             .Validate(options => options.CacheMaximumBytes >= 0, $"The setting {section}:CacheMaximumBytes must be at least 0.")
             .Validate(options => options.CacheTrimInterval > TimeSpan.Zero, $"The setting {section}:CacheTrimInterval must be greater than zero.")
+            .Validate(options => options.Timeout > TimeSpan.Zero, $"The setting {section}:Timeout must be greater than zero.")
+            .Validate(options => options.OutputMaximumBytes > 0, $"The setting {section}:OutputMaximumBytes must be greater than zero.")
+            .Validate(
+                options => string.IsNullOrWhiteSpace(options.SandboxCommand) || (Path.IsPathFullyQualified(options.SandboxCommand) && File.Exists(options.SandboxCommand)),
+                $"The setting {section}:SandboxCommand must be the full path of the sandbox wrapper, or be empty to run the thumbnail process without one.")
             .ValidateOnStart();
 
         const string previews = PreviewsOptions.SectionName;
@@ -50,6 +55,7 @@ internal static class PreviewsRegistration
             var settings = provider.GetRequiredService<IOptions<ThumbnailsOptions>>().Value;
             return new WorkGate(settings.MaximumConcurrent, settings.MaximumWaiting);
         });
+        services.AddSingleton<ThumbnailProcess>();
         services.AddSingleton<ThumbnailMaker>();
         services.AddKeyedSingleton(DocumentPreviewer.GateKey, (provider, _) =>
         {
@@ -58,7 +64,6 @@ internal static class PreviewsRegistration
         });
         services.AddSingleton<IDocumentConverter, LibreOfficeConverter>();
         services.AddSingleton<DocumentPreviewer>();
-        services.AddHostedService<LibvipsStartup>();
         services.AddHostedService<PreviewCacheTrimmer>();
         return services;
     }

@@ -69,7 +69,7 @@ foreach ($rid in $RuntimeIdentifiers) {
     $archive = Join-Path $OutputDirectory "tidhold-$version-$rid.tar.gz"
     dotnet run --project tools/Tidhold.Packaging -c Release -- $staging $archive `
         server/Tidhold.Server server/createdump ctl/tidholdctl ctl/createdump `
-        deploy/install.sh deploy/bin/tidhold-start deploy/bin/tidholdctl deploy/libreoffice/tidhold-soffice
+        deploy/install.sh deploy/bin/tidhold-start deploy/bin/tidholdctl deploy/libreoffice/tidhold-soffice deploy/thumbnails/tidhold-thumbnail
     Assert-LastExitCode "Writing the archive for $rid failed"
     Write-Host "Wrote $archive"
 }

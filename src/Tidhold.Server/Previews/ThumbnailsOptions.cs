@@ -26,6 +26,9 @@ internal sealed class ThumbnailsOptions
     /// </summary>
     public long MaximumPixels { get; init; } = 40_000_000;
 
+    /// <summary>Largest thumbnail kept from the thumbnail process, in bytes; anything larger is refused (ADR 0018).</summary>
+    public long OutputMaximumBytes { get; init; } = 1_048_576;
+
     /// <summary>Thumbnails made at once.</summary>
     public int MaximumConcurrent { get; init; } = 1;
 
@@ -34,6 +37,15 @@ internal sealed class ThumbnailsOptions
 
     /// <summary>Time a client is asked to wait when every thumbnail slot is busy.</summary>
     public TimeSpan BusyRetryAfter { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Full path of a program that runs the thumbnail process inside a sandbox (deploy/thumbnails/tidhold-thumbnail); it gets
+    /// the server program and its arguments. Empty runs the thumbnail process directly, still apart from the server.
+    /// </summary>
+    public string SandboxCommand { get; init; } = "";
+
+    /// <summary>Time the thumbnail process of one image may take before it is stopped and the file keeps its icon.</summary>
+    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>Threads libvips uses for one image.</summary>
     public int LibvipsThreads { get; init; } = 1;

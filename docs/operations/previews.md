@@ -12,6 +12,19 @@ again when they are next asked for.
 Photos taken in HEIC on an iPhone have no thumbnail: the bundled libvips does not decode HEVC. JPEG, PNG, WebP, GIF, TIFF
 and AVIF have one.
 
+Each thumbnail is made by a separate process that sees a copy of one image and nothing else of the server (ADR 0018).
+When bubblewrap can create a sandbox on the machine, `get-tidhold.sh` installs `/usr/local/bin/tidhold-thumbnail` and
+sets `Tidhold:Thumbnails:SandboxCommand` to it, in `/etc/systemd/system/tidhold.service.d/thumbnails.conf`: the process
+then has no network and sees only the image. To check it after a change of the container:
+
+```bash
+bwrap --ro-bind / / --unshare-all true && echo "sandbox available"
+systemctl show tidhold -p Environment
+```
+
+If thumbnails stop appearing, `journalctl -u tidhold` names the image and the reason (time limit, sandbox that cannot
+start, unsupported file).
+
 ## Turn on office document previews
 
 1. Install LibreOffice in the container, without its desktop parts:

@@ -103,6 +103,92 @@ public sealed class ThumbnailTests
     }
 
     [Fact]
+    public async Task Thumbnail_WhenASandboxCommandIsSet_MakesTheThumbnailThroughIt()
+    {
+        var tools = Path.Combine(Path.GetTempPath(), "tidhold-sandbox-" + Guid.NewGuid().ToString("N"));
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:Thumbnails:SandboxCommand"] = FakeSandbox.Create(tools, FakeSandbox.Behaviour.Runs),
+        });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("photo.png", Png(600, 300));
+
+        using var response = await ThumbnailAsync(ana, "photo.png");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await File.ReadAllTextAsync(Path.Combine(tools, FakeSandbox.CallFile), Token)).Should().Contain("--make-thumbnail");
+        Directory.Delete(tools, recursive: true);
+    }
+
+    [Fact]
+    public async Task Thumbnail_WhenTheMakerRunsLongerThanTheTimeout_StopsItAndAnswers415()
+    {
+        var tools = Path.Combine(Path.GetTempPath(), "tidhold-sandbox-" + Guid.NewGuid().ToString("N"));
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:Thumbnails:SandboxCommand"] = FakeSandbox.Create(tools, FakeSandbox.Behaviour.Hangs),
+            ["Tidhold:Thumbnails:Timeout"] = "00:00:02",
+        });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("photo.png", Png(60, 30));
+        var started = TimeProvider.System.GetTimestamp();
+
+        using var response = await ThumbnailAsync(ana, "photo.png");
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        TimeProvider.System.GetElapsedTime(started).Should().BeLessThan(TimeSpan.FromSeconds(30));
+        Directory.Delete(tools, recursive: true);
+    }
+
+    [Fact]
+    public async Task Thumbnail_WhenTheProcessLeavesSomethingElseThanAWebPImage_Answers415AndCachesNothing()
+    {
+        var tools = Path.Combine(Path.GetTempPath(), "tidhold-sandbox-" + Guid.NewGuid().ToString("N"));
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:Thumbnails:SandboxCommand"] = FakeSandbox.Create(tools, FakeSandbox.Behaviour.Forges),
+        });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("photo.png", Png(60, 30));
+
+        using var response = await ThumbnailAsync(ana, "photo.png");
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        Directory.Delete(tools, recursive: true);
+    }
+
+    [Fact]
+    public async Task Start_WhenWorkFoldersAreLeftFromAStoppedServer_RemovesThem()
+    {
+        using var factory = new TidholdServerFactory();
+        var leftover = Path.Combine(factory.DataDirectory, "cache", "work", "0123456789abcdef");
+        Directory.CreateDirectory(leftover);
+        await File.WriteAllTextAsync(Path.Combine(leftover, "source"), "a copy of someone's photo", Token);
+
+        using var client = factory.CreateClient();
+        var deadline = TimeProvider.System.GetTimestamp();
+        while (Directory.Exists(leftover) && TimeProvider.System.GetElapsedTime(deadline) < TimeSpan.FromSeconds(10))
+        {
+            await Task.Delay(50, Token);
+        }
+
+        Directory.Exists(leftover).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("Tidhold:Thumbnails:SandboxCommand", "sandbox")]
+    [InlineData("Tidhold:Thumbnails:Timeout", "00:00:00")]
+    [InlineData("Tidhold:Thumbnails:OutputMaximumBytes", "0")]
+    public void Start_WhenAThumbnailProcessSettingIsInvalid_StopsAndNamesIt(string setting, string value)
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { [setting] = value });
+
+        var start = () => factory.CreateClient();
+
+        start.Should().Throw<Microsoft.Extensions.Options.OptionsValidationException>().Which.Message.Should().Contain(setting);
+    }
+
+    [Fact]
     public async Task Capabilities_WhenSignedIn_ListThePreviewableExtensions()
     {
         using var factory = new TidholdServerFactory();
