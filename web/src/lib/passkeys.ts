@@ -1,3 +1,5 @@
+import { t } from './i18n.svelte'
+
 /** The browser's WebAuthn calls, behind an interface so the conversion around them can be tested without a browser. */
 export interface WebAuthn {
   parseCreationOptions(json: unknown): PublicKeyCredentialCreationOptions
@@ -30,7 +32,7 @@ export async function getPasskeyCredential(options: unknown, webAuthn: WebAuthn 
 
 function serialize(credential: unknown): string {
   if (credential === null || typeof credential !== 'object' || !('toJSON' in credential) || typeof credential.toJSON !== 'function') {
-    throw new Error('No passkey was selected.')
+    throw new Error(t('passkeys.none-selected'))
   }
 
   return JSON.stringify(credential.toJSON())

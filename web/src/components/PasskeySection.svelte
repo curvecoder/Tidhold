@@ -2,6 +2,7 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { AccountSecurity } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
+  import { t } from '../lib/i18n.svelte'
   import { createPasskeyCredential, passkeysSupported } from '../lib/passkeys'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
@@ -25,25 +26,25 @@
   }
 
   async function remove(id: string, label: string) {
-    if (confirm(`Remove the passkey "${label}"?`) && (await task.run(() => api.delete(apiPath('account', 'passkeys', id))))) {
+    if (confirm(t('passkeys.remove-confirm', { name: label })) && (await task.run(() => api.delete(apiPath('account', 'passkeys', id))))) {
       await onChanged()
     }
   }
 </script>
 
 <section class="card">
-  <h3>Passkeys</h3>
-  <p class="muted">A passkey signs you in with your fingerprint, face or device PIN, and counts as two factors.</p>
+  <h3>{t('passkeys.title')}</h3>
+  <p class="muted">{t('passkeys.intro')}</p>
   {#if security.passkeys.length > 0}
     <table>
-      <thead><tr><th>Name</th><th>Added</th><th></th></tr></thead>
+      <thead><tr><th>{t('passkeys.column.name')}</th><th>{t('passkeys.column.added')}</th><th></th></tr></thead>
       <tbody>
         {#each security.passkeys as passkey (passkey.id)}
           <tr>
-            <td>{passkey.name ?? 'Unnamed'}</td>
+            <td>{passkey.name ?? t('passkeys.unnamed')}</td>
             <td>{formatDateTime(passkey.createdAt)}</td>
             <td>
-              <button type="button" class="danger" disabled={task.busy} onclick={() => remove(passkey.id, passkey.name ?? 'Unnamed')}>Remove</button>
+              <button type="button" class="danger" disabled={task.busy} onclick={() => remove(passkey.id, passkey.name ?? t('passkeys.unnamed'))}>{t('passkeys.remove')}</button>
             </td>
           </tr>
         {/each}
@@ -52,12 +53,12 @@
   {/if}
   {#if passkeysSupported()}
     <form onsubmit={onSubmit(add)}>
-      <label>Passkey name <input bind:value={name} required placeholder="Phone, laptop…" /></label>
-      <label>Current password <input type="password" bind:value={currentPassword} required autocomplete="current-password" /></label>
+      <label>{t('passkeys.name')} <input bind:value={name} required placeholder={t('passkeys.name-placeholder')} /></label>
+      <label>{t('passkeys.current-password')} <input type="password" bind:value={currentPassword} required autocomplete="current-password" /></label>
       <ErrorText message={task.error} />
-      <div class="actions"><button disabled={task.busy}>Add a passkey</button></div>
+      <div class="actions"><button disabled={task.busy}>{t('passkeys.add')}</button></div>
     </form>
   {:else}
-    <p>This browser cannot create passkeys.</p>
+    <p>{t('passkeys.unsupported')}</p>
   {/if}
 </section>

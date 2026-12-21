@@ -63,7 +63,7 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
 
     private async Task<IPage> SetUpAdministratorAsync()
     {
-        var context = await Browser.NewContextAsync();
+        var context = await NewContextAsync();
         var page = await context.NewPageAsync();
         await VirtualAuthenticator.AttachAsync(page);
 
@@ -104,7 +104,7 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
     public async Task<(IBrowserContext Context, IPage Page)> SignInNewUserAsync(string userName)
     {
         var password = $"{userName}-{Guid.NewGuid():N}";
-        var context = await Browser.NewContextAsync();
+        var context = await NewContextAsync();
         var page = await context.NewPageAsync();
         page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
         await InviteAndChoosePasswordAsync(page, userName, userName, password);
@@ -112,6 +112,13 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         await Assertions.Expect(SignedInAs(page, userName)).ToBeVisibleAsync();
         return (context, page);
     }
+
+    /// <summary>
+    /// A browser context in <paramref name="locale"/>: the interface follows the browser language (ADR 0025), so the
+    /// tests fix it instead of inheriting the language of the machine that runs them.
+    /// </summary>
+    public Task<IBrowserContext> NewContextAsync(string locale = "en-US") =>
+        Browser.NewContextAsync(new BrowserNewContextOptions { Locale = locale });
 
     /// <summary>The link to the account page in the banner, named after the person signed in.</summary>
     public static ILocator SignedInAs(IPage page, string displayName) =>

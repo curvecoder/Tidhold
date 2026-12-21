@@ -4,6 +4,7 @@
   import type { ChannelResult, Diagnostics } from '../lib/contracts'
   import { formatSize } from '../lib/files'
   import { formatDateTime } from '../lib/forms'
+  import { t, tn } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
 
@@ -15,9 +16,9 @@
   const testing = new Task()
 
   const forwardingText = {
-    applied: 'the proxy is trusted and the client address is the real one',
-    ignored: 'a proxy sends X-Forwarded-For but is not trusted: every client shares its address',
-    direct: 'this request did not come through a proxy',
+    applied: 'diagnostics.forwarding.applied',
+    ignored: 'diagnostics.forwarding.ignored',
+    direct: 'diagnostics.forwarding.direct',
   }
 
   async function load() {
@@ -37,34 +38,41 @@
 </script>
 
 <section class="card">
-  <h3>Diagnostics</h3>
+  <h3>{t('diagnostics.title')}</h3>
   <ErrorText message={loading.error} />
   {#if diagnostics}
     <dl class="facts">
-      <dt>Version</dt><dd>{diagnostics.version}</dd>
-      <dt>Started</dt><dd>{formatDateTime(diagnostics.startedAt)}</dd>
-      <dt>Memory</dt><dd>{formatSize(diagnostics.memoryBytes)}</dd>
-      <dt>Runtime</dt><dd>{diagnostics.runtime}, {diagnostics.operatingSystem}</dd>
-      <dt>Data folder</dt><dd><code>{diagnostics.dataDirectory}</code></dd>
-      <dt>Proxy</dt>
+      <dt>{t('diagnostics.version')}</dt><dd>{diagnostics.version}</dd>
+      <dt>{t('diagnostics.started')}</dt><dd>{formatDateTime(diagnostics.startedAt)}</dd>
+      <dt>{t('diagnostics.memory')}</dt><dd>{formatSize(diagnostics.memoryBytes)}</dd>
+      <dt>{t('diagnostics.runtime')}</dt><dd>{diagnostics.runtime}, {diagnostics.operatingSystem}</dd>
+      <dt>{t('diagnostics.data-folder')}</dt><dd><code>{diagnostics.dataDirectory}</code></dd>
+      <dt>{t('diagnostics.proxy')}</dt>
       <dd class:problem={diagnostics.proxy.forwarding === 'ignored'}>
-        {forwardingText[diagnostics.proxy.forwarding]} ({diagnostics.proxy.clientAddress}, {diagnostics.proxy.scheme})
+        {t(forwardingText[diagnostics.proxy.forwarding])} ({diagnostics.proxy.clientAddress}, {diagnostics.proxy.scheme})
       </dd>
-      <dt>Previews</dt>
+      <dt>{t('diagnostics.previews-title')}</dt>
       <dd>
-        Thumbnail sandbox {diagnostics.previews.thumbnailSandbox ? 'on' : 'off'}, Office previews {diagnostics.previews.officePreviews ? 'on' : 'off'}
+        {t('diagnostics.previews', {
+          thumbnails: diagnostics.previews.thumbnailSandbox ? t('diagnostics.on') : t('diagnostics.off'),
+          office: diagnostics.previews.officePreviews ? t('diagnostics.on') : t('diagnostics.off'),
+        })}
       </dd>
-      <dt>Errors</dt><dd class:problem={diagnostics.recentErrors > 0}>{diagnostics.recentErrors} recently logged</dd>
+      <dt>{t('diagnostics.errors')}</dt><dd class:problem={diagnostics.recentErrors > 0}>{tn('diagnostics.recent-errors', diagnostics.recentErrors)}</dd>
       {#if diagnostics.lastUpdateFailure}
-        <dt>Last update</dt>
+        <dt>{t('diagnostics.last-update')}</dt>
         <dd class="problem">
-          {diagnostics.lastUpdateFailure.failedVersion} failed on {formatDateTime(diagnostics.lastUpdateFailure.at)}, back to {diagnostics.lastUpdateFailure.runningVersion}
+          {t('diagnostics.update-failed', {
+            failed: diagnostics.lastUpdateFailure.failedVersion,
+            date: formatDateTime(diagnostics.lastUpdateFailure.at),
+            running: diagnostics.lastUpdateFailure.runningVersion,
+          })}
         </dd>
       {/if}
     </dl>
 
-    <table aria-label="Checks">
-      <thead><tr><th>Check</th><th>Status</th><th class="detail">Details</th></tr></thead>
+    <table aria-label={t('diagnostics.checks')}>
+      <thead><tr><th>{t('diagnostics.column.check')}</th><th>{t('diagnostics.column.status')}</th><th class="detail">{t('diagnostics.column.details')}</th></tr></thead>
       <tbody>
         {#each diagnostics.checks as check (check.name)}
           <tr>
@@ -77,26 +85,26 @@
     </table>
 
     <div class="buttons">
-      <a class="button" href="/api/admin/diagnostics/report" download>Download report</a>
-      <button type="button" disabled={loading.busy} onclick={() => loading.run(load)}>Refresh</button>
+      <a class="button" href="/api/admin/diagnostics/report" download>{t('diagnostics.download-report')}</a>
+      <button type="button" disabled={loading.busy} onclick={() => loading.run(load)}>{t('diagnostics.refresh')}</button>
     </div>
-    <p class="muted">The report holds no password or token: you can attach it to a question.</p>
+    <p class="muted">{t('diagnostics.report-note')}</p>
   {/if}
 </section>
 
 <section class="card">
-  <h3>Notifications</h3>
+  <h3>{t('diagnostics.notifications')}</h3>
   {#if diagnostics}
     {#if diagnostics.channels.length === 0}
-      <p class="muted">No channel is set: alerts only go to the journal. Set <code>Tidhold:Notifications:Ntfy</code> or <code>Tidhold:Notifications:Email</code>.</p>
+      <p class="muted">{t('diagnostics.no-channel-before')} <code>Tidhold:Notifications:Ntfy</code> {t('diagnostics.no-channel-or')} <code>Tidhold:Notifications:Email</code>.</p>
     {:else}
-      <p>Alerts go to {diagnostics.channels.join(' and ')}.</p>
+      <p>{t('diagnostics.alerts-go-to', { channels: diagnostics.channels.join(t('diagnostics.channels-separator')) })}</p>
       <ErrorText message={testing.error} />
-      <button type="button" disabled={testing.busy} onclick={sendTest}>Send a test notification</button>
+      <button type="button" disabled={testing.busy} onclick={sendTest}>{t('diagnostics.send-test')}</button>
       {#if results}
-        <ul aria-label="Test results">
+        <ul aria-label={t('diagnostics.test-results')}>
           {#each results as result (result.channel)}
-            <li class:problem={result.error !== null}>{result.channel}: {result.error ?? 'sent'}</li>
+            <li class:problem={result.error !== null}>{result.channel}: {result.error ?? t('diagnostics.sent')}</li>
           {/each}
         </ul>
       {/if}

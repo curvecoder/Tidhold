@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { apiPath, type ApiClient } from '../lib/api'
   import type { SettingView } from '../lib/contracts'
+  import { t } from '../lib/i18n.svelte'
   import { filterSettings, groupSettings, nameOf } from '../lib/settings'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
@@ -19,9 +20,9 @@
   const waiting = $derived(settings.some((setting) => setting.waitsForRestart))
 
   const sourceText: Record<string, string> = {
-    default: 'Default',
-    configuration: 'Settings file',
-    administration: 'Changed here',
+    default: 'settings.source.default',
+    configuration: 'settings.source.configuration',
+    administration: 'settings.source.administration',
   }
 
   async function load() {
@@ -41,7 +42,7 @@
   }
 
   async function reset(setting: SettingView) {
-    if (confirm(`Return ${setting.key} to the value of the settings file?`)) {
+    if (confirm(t('settings.reset-confirm', { key: setting.key }))) {
       await acting.run(async () => {
         await api.delete(apiPath('admin', 'settings', setting.key))
         await load()
@@ -50,7 +51,7 @@
   }
 
   async function restart() {
-    if (confirm('Restart the server now? Uploads and downloads in progress are cut; the server is back in a few seconds.')) {
+    if (confirm(t('settings.restart-confirm'))) {
       await acting.run(async () => {
         await api.post('/api/admin/restart')
         restarting = true
@@ -64,65 +65,64 @@
 </script>
 
 <section class="card">
-  <h3>Settings</h3>
+  <h3>{t('settings.title')}</h3>
   <p class="muted">
-    A value changed here wins over the settings file. Settings that decide who reaches the server, where data lives and which programs run
-    can only be changed in the settings file.
+    {t('settings.intro')}
   </p>
   <ErrorText message={loading.error || acting.error} />
   {#if restarting}
-    <p role="status">The server is restarting. Reload the page in a few seconds.</p>
+    <p role="status">{t('settings.restarting')}</p>
   {:else if waiting}
     <p role="status" class="restart">
-      Some changes apply after a restart.
-      <button type="button" disabled={acting.busy} onclick={restart}>Restart the server</button>
+      {t('settings.changes-after-restart')}
+      <button type="button" disabled={acting.busy} onclick={restart}>{t('settings.restart')}</button>
     </p>
   {/if}
   <label class="search">
-    Filter
-    <input type="search" bind:value={query} placeholder="Name or value" />
+    {t('settings.filter')}
+    <input type="search" bind:value={query} placeholder={t('settings.filter-placeholder')} />
   </label>
 
   {#each groups as group (group.section)}
     <h4>{group.section}</h4>
-    <table aria-label={`Settings ${group.section}`}>
+    <table aria-label={t('settings.group-label', { section: group.section })}>
       <tbody>
         {#each group.settings as setting (setting.key)}
           <tr data-key={setting.key}>
             <th scope="row">
               {nameOf(setting.key)}
               <span class="muted">
-                {sourceText[setting.source] ?? setting.source}{#if !setting.isSecret && setting.defaultValue !== null && setting.source !== 'default'}
-                  · default {setting.defaultValue}{/if}{#if !setting.appliesAtOnce} · after a restart{/if}{#if setting.waitsForRestart} · waiting for a restart{/if}
+                {sourceText[setting.source] ? t(sourceText[setting.source]) : setting.source}{#if !setting.isSecret && setting.defaultValue !== null && setting.source !== 'default'}
+                  {t('settings.default-value', { value: setting.defaultValue })}{/if}{#if !setting.appliesAtOnce} {t('settings.after-restart')}{/if}{#if setting.waitsForRestart} {t('settings.waiting-restart')}{/if}
               </span>
             </th>
             <td>
               {#if setting.locked}
-                <span class="value">{setting.isSecret ? (setting.isSet ? 'Set' : 'Not set') : setting.value || '(empty)'}</span>
+                <span class="value">{setting.isSecret ? (setting.isSet ? t('settings.set') : t('settings.not-set')) : setting.value || t('settings.empty')}</span>
               {:else if setting.kind === 'boolean'}
                 <select aria-label={setting.key} bind:value={drafts[setting.key]}>
-                  <option value="true">Yes</option>
-                  <option value="false">No</option>
+                  <option value="true">{t('settings.yes')}</option>
+                  <option value="false">{t('settings.no')}</option>
                 </select>
               {:else if setting.kind === 'choice'}
                 <select aria-label={setting.key} bind:value={drafts[setting.key]}>
                   {#each setting.choices as choice (choice)}<option value={choice}>{choice}</option>{/each}
                 </select>
               {:else if setting.kind === 'list'}
-                <textarea aria-label={setting.key} rows="3" bind:value={drafts[setting.key]} placeholder="One entry per line"></textarea>
+                <textarea aria-label={setting.key} rows="3" bind:value={drafts[setting.key]} placeholder={t('settings.list-placeholder')}></textarea>
               {:else if setting.isSecret}
-                <input aria-label={setting.key} type="password" autocomplete="new-password" bind:value={drafts[setting.key]} placeholder={setting.isSet ? 'Set: type to replace' : 'Not set'} />
+                <input aria-label={setting.key} type="password" autocomplete="new-password" bind:value={drafts[setting.key]} placeholder={setting.isSet ? t('settings.secret-set-placeholder') : t('settings.not-set')} />
               {:else}
                 <input aria-label={setting.key} inputmode={setting.kind === 'number' ? 'numeric' : undefined} bind:value={drafts[setting.key]} />
               {/if}
             </td>
             <td class="actions">
               {#if setting.locked}
-                <span class="muted">Settings file only</span>
+                <span class="muted">{t('settings.file-only')}</span>
               {:else}
-                <button type="button" disabled={acting.busy || !changed(setting)} onclick={() => save(setting)}>Save</button>
+                <button type="button" disabled={acting.busy || !changed(setting)} onclick={() => save(setting)}>{t('settings.save')}</button>
                 {#if setting.source === 'administration'}
-                  <button type="button" class="secondary" disabled={acting.busy} onclick={() => reset(setting)}>Reset</button>
+                  <button type="button" class="secondary" disabled={acting.busy} onclick={() => reset(setting)}>{t('settings.reset')}</button>
                 {/if}
               {/if}
             </td>

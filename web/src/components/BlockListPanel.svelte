@@ -3,6 +3,7 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { BlockedNetworkSummary } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
+  import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
 
@@ -10,11 +11,11 @@
 
   // Durations offered in the form, in the server's TimeSpan form; the server bounds them with Tidhold:BlockList:MaximumDuration.
   const durations = [
-    { label: 'No end', value: '' },
-    { label: '1 hour', value: '01:00:00' },
-    { label: '1 day', value: '1.00:00:00' },
-    { label: '7 days', value: '7.00:00:00' },
-    { label: '30 days', value: '30.00:00:00' },
+    { label: 'block-list.duration.none', value: '' },
+    { label: 'block-list.duration.hour', value: '01:00:00' },
+    { label: 'block-list.duration.day', value: '1.00:00:00' },
+    { label: 'block-list.duration.week', value: '7.00:00:00' },
+    { label: 'block-list.duration.month', value: '30.00:00:00' },
   ]
 
   let entries = $state<BlockedNetworkSummary[]>([])
@@ -38,7 +39,7 @@
   }
 
   async function remove(entry: BlockedNetworkSummary) {
-    if (confirm(`Unblock ${entry.network}?`)) {
+    if (confirm(t('block-list.unblock-confirm', { network: entry.network }))) {
       await task.run(async () => {
         await api.delete(apiPath('admin', 'blocked-networks', entry.id))
         await load()
@@ -52,38 +53,38 @@
 </script>
 
 <section class="card">
-  <h3>Block a network</h3>
-  <p class="muted">Requests from a blocked network are refused before anything else. Your own address and the proxy cannot be blocked.</p>
+  <h3>{t('block-list.block-title')}</h3>
+  <p class="muted">{t('block-list.block-intro')}</p>
   <form class="inline" onsubmit={onSubmit(add)}>
-    <label>Network or address <input bind:value={network} required placeholder="203.0.113.0/24" autocomplete="off" /></label>
-    <label>Reason <input bind:value={reason} autocomplete="off" /></label>
+    <label>{t('block-list.network')} <input bind:value={network} required placeholder="203.0.113.0/24" autocomplete="off" /></label>
+    <label>{t('block-list.reason')} <input bind:value={reason} autocomplete="off" /></label>
     <label>
-      Duration
+      {t('block-list.duration')}
       <select bind:value={duration}>
         {#each durations as option (option.value)}
-          <option value={option.value}>{option.label}</option>
+          <option value={option.value}>{t(option.label)}</option>
         {/each}
       </select>
     </label>
-    <button disabled={task.busy}>Block</button>
+    <button disabled={task.busy}>{t('block-list.block')}</button>
   </form>
   <ErrorText message={task.error} />
 </section>
 
 <section class="card">
-  <h3>Blocked networks</h3>
+  <h3>{t('block-list.blocked-title')}</h3>
   {#if entries.length === 0}
-    <p class="muted">No network is blocked.</p>
+    <p class="muted">{t('block-list.none')}</p>
   {:else}
     <table>
-      <thead><tr><th>Network</th><th>Reason</th><th>Until</th><th></th></tr></thead>
+      <thead><tr><th>{t('block-list.column.network')}</th><th>{t('block-list.column.reason')}</th><th>{t('block-list.column.until')}</th><th></th></tr></thead>
       <tbody>
         {#each entries as entry (entry.id)}
           <tr>
             <td><code>{entry.network}</code></td>
             <td>{entry.reason}</td>
-            <td>{entry.expiresAt === null ? 'Removed by hand' : formatDateTime(entry.expiresAt)}</td>
-            <td><button type="button" class="secondary" disabled={task.busy} onclick={() => remove(entry)}>Unblock</button></td>
+            <td>{entry.expiresAt === null ? t('block-list.removed-by-hand') : formatDateTime(entry.expiresAt)}</td>
+            <td><button type="button" class="secondary" disabled={task.busy} onclick={() => remove(entry)}>{t('block-list.unblock')}</button></td>
           </tr>
         {/each}
       </tbody>

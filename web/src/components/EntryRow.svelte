@@ -3,6 +3,7 @@
   import { archiveUrl, contentUrl, formatSize, joinPath } from '../lib/files'
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { previewUrl, thumbnailUrl } from '../lib/previews'
+  import { t } from '../lib/i18n.svelte'
   import { kindOf } from '../lib/kinds'
   import { hrefOf } from '../lib/router'
   import KindIcon from './KindIcon.svelte'
@@ -65,9 +66,9 @@
   }
 
   async function remove() {
-    const what = entry.isFolder ? `the folder ${entry.name} and everything in it` : entry.name
-    const trash = share === undefined ? 'your trash' : 'the trash of the person who shared it with you'
-    if (confirm(`Delete ${what}? It goes to ${trash}, where it can be restored.`)) {
+    const what = entry.isFolder ? t('entry.folder-and-contents', { name: entry.name }) : entry.name
+    const trash = share === undefined ? t('entry.your-trash') : t('entry.sharer-trash')
+    if (confirm(t('entry.delete-confirm', { what, trash }))) {
       await onChange({ kind: 'delete' })
     }
   }
@@ -104,31 +105,31 @@
     {#if editing === null && (canWrite || hasPreview || entry.isFolder)}
       <div class="actions">
         {#if entry.isFolder}
-          <a class="button icon" href={archiveUrl(path, share)} download aria-label={`Download ${entry.name} as a zip archive`} title="Download as .zip"><FolderDown {...glyph} /></a>
+          <a class="button icon" href={archiveUrl(path, share)} download aria-label={t('entry.download-zip-label', { name: entry.name })} title={t('entry.download-zip')}><FolderDown {...glyph} /></a>
         {/if}
         {#if hasPreview}
-          <a class="button icon" href={previewUrl(path, share)} target="_blank" rel="noopener" aria-label={`Preview ${entry.name}`} title="Preview"><Eye {...glyph} /></a>
+          <a class="button icon" href={previewUrl(path, share)} target="_blank" rel="noopener" aria-label={t('entry.preview-label', { name: entry.name })} title={t('entry.preview')}><Eye {...glyph} /></a>
         {/if}
         {#if canWrite}
           {#if onShare !== undefined && entry.isFolder}
-            <button type="button" class="icon" onclick={onShare} aria-label={`Share ${entry.name}`} title="Share with people"><Users {...glyph} /></button>
+            <button type="button" class="icon" onclick={onShare} aria-label={t('entry.share-label', { name: entry.name })} title={t('entry.share')}><Users {...glyph} /></button>
           {/if}
           {#if onLink !== undefined}
-            <button type="button" class="icon" onclick={onLink} aria-label={`Public link to ${entry.name}`} title="Public link"><Link {...glyph} /></button>
+            <button type="button" class="icon" onclick={onLink} aria-label={t('entry.link-label', { name: entry.name })} title={t('entry.link')}><Link {...glyph} /></button>
           {/if}
-          <button type="button" class="icon" onclick={() => start('rename')} aria-label={`Rename ${entry.name}`} title="Rename"><Pencil {...glyph} /></button>
-          <button type="button" class="icon" onclick={() => start('move')} aria-label={`Move ${entry.name}`} title="Move"><FolderInput {...glyph} /></button>
-          <button type="button" class="icon danger" onclick={remove} aria-label={`Delete ${entry.name}`} title="Delete"><Trash {...glyph} /></button>
+          <button type="button" class="icon" onclick={() => start('rename')} aria-label={t('entry.rename-label', { name: entry.name })} title={t('entry.rename')}><Pencil {...glyph} /></button>
+          <button type="button" class="icon" onclick={() => start('move')} aria-label={t('entry.move-label', { name: entry.name })} title={t('entry.move')}><FolderInput {...glyph} /></button>
+          <button type="button" class="icon danger" onclick={remove} aria-label={t('entry.delete-label', { name: entry.name })} title={t('entry.delete')}><Trash {...glyph} /></button>
         {/if}
       </div>
     {:else if editing !== null}
       <form class="inline" onsubmit={onSubmit(save)}>
         <label>
-          {editing === 'rename' ? `New name for ${entry.name}` : `Folder to move ${entry.name} to (empty for your home)`}
+          {editing === 'rename' ? t('entry.new-name', { name: entry.name }) : t('entry.move-to', { name: entry.name })}
           <input bind:value required={editing === 'rename'} />
         </label>
-        <button type="submit">{editing === 'rename' ? 'Rename' : 'Move'}</button>
-        <button type="button" class="secondary" onclick={() => (editing = null)}>Cancel</button>
+        <button type="submit">{editing === 'rename' ? t('entry.rename') : t('entry.move')}</button>
+        <button type="button" class="secondary" onclick={() => (editing = null)}>{t('entry.cancel')}</button>
       </form>
     {/if}
   </td>

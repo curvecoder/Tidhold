@@ -5,6 +5,7 @@
   import { formatSize, parentOf } from '../lib/files'
   import { formatDateTime } from '../lib/forms'
   import { kindOf } from '../lib/kinds'
+  import { t, tn } from '../lib/i18n.svelte'
   import { hrefOf } from '../lib/router'
   import { expiryText } from '../lib/trash'
   import { Task } from '../lib/task.svelte'
@@ -17,7 +18,7 @@
   let restored = $state<RestoredEntry | null>(null)
   const loading = new Task()
 
-  const folderText = (entry: TrashEntry) => (parentOf(entry.path) === '' ? 'Your files' : parentOf(entry.path))
+  const folderText = (entry: TrashEntry) => (parentOf(entry.path) === '' ? t('trash.your-files') : parentOf(entry.path))
 
   async function load() {
     await loading.run(async () => {
@@ -34,15 +35,15 @@
   }
 
   async function deleteForever(entry: TrashEntry) {
-    const what = entry.isFolder ? `the folder ${entry.name} and everything in it` : entry.name
-    if (confirm(`Delete ${what} for good? This cannot be undone.`)) {
+    const what = entry.isFolder ? t('trash.folder-and-contents', { name: entry.name }) : entry.name
+    if (confirm(t('trash.delete-confirm', { what }))) {
       await loading.run(() => api.delete(apiPath('trash', entry.id)))
       await load()
     }
   }
 
   async function empty() {
-    if (confirm('Delete everything in the trash for good? This cannot be undone.')) {
+    if (confirm(t('trash.empty-confirm'))) {
       restored = null
       await loading.run(() => api.delete('/api/trash'))
       await load()
@@ -55,30 +56,29 @@
 </script>
 
 <div class="toolbar">
-  <h2>Trash</h2>
+  <h2>{t('trash.title')}</h2>
   {#if listing !== null && listing.items.length > 0}
-    <button type="button" class="danger" onclick={empty}>Empty trash</button>
+    <button type="button" class="danger" onclick={empty}>{t('trash.empty')}</button>
   {/if}
 </div>
 <ErrorText message={loading.error} />
 
 {#if restored !== null}
   <p class="notice" role="status">
-    Restored to <a href={hrefOf({ name: 'files', path: parentOf(restored.path) })}>{restored.path}</a>
+    {t('trash.restored-to')} <a href={hrefOf({ name: 'files', path: parentOf(restored.path) })}>{restored.path}</a>
   </p>
 {/if}
 
 {#if listing !== null}
   <p class="muted">
-    Deleted files and folders stay here {listing.retentionDays} days, then they are deleted for good. Deleted by someone you share a
-    folder with, they come to your trash.
+    {tn('trash.intro', listing.retentionDays)}
   </p>
   {#if listing.items.length === 0}
-    <p class="muted">The trash is empty.</p>
+    <p class="muted">{t('trash.is-empty')}</p>
   {:else}
-    <table aria-label="Trash">
+    <table aria-label={t('trash.title')}>
       <thead>
-        <tr><th scope="col">Name</th><th scope="col" class="detail">Was in</th><th scope="col" class="detail">Size</th><th scope="col">Deleted</th><th scope="col"></th></tr>
+        <tr><th scope="col">{t('trash.column.name')}</th><th scope="col" class="detail">{t('trash.column.was-in')}</th><th scope="col" class="detail">{t('trash.column.size')}</th><th scope="col">{t('trash.column.deleted')}</th><th scope="col"></th></tr>
       </thead>
       <tbody>
         {#each listing.items as entry (entry.id)}
@@ -90,13 +90,13 @@
             <td class="detail">{folderText(entry)}</td>
             <td class="detail figure">{formatSize(entry.size)}</td>
             <td>
-              {formatDateTime(entry.deletedAt)} by {entry.deletedBy}
+              {t('trash.deleted-by', { date: formatDateTime(entry.deletedAt), name: entry.deletedBy })}
               <span class="expiry">{expiryText(entry.expiresAt, new Date())}</span>
             </td>
             <td>
               <div class="actions">
-                <button type="button" class="secondary" onclick={() => restore(entry)} aria-label={`Restore ${entry.name}`}>Restore</button>
-                <button type="button" class="danger" onclick={() => deleteForever(entry)} aria-label={`Delete ${entry.name} for good`}>Delete for good</button>
+                <button type="button" class="secondary" onclick={() => restore(entry)} aria-label={t('trash.restore-label', { name: entry.name })}>{t('trash.restore')}</button>
+                <button type="button" class="danger" onclick={() => deleteForever(entry)} aria-label={t('trash.delete-label', { name: entry.name })}>{t('trash.delete')}</button>
               </div>
             </td>
           </tr>

@@ -52,6 +52,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new TrashItemConfiguration());
         builder.ApplyConfiguration(new DeletedAccountConfiguration());
         builder.ApplyConfiguration(new ServerSettingConfiguration());
+        builder.Entity<TidholdUser>().Property(user => user.Language).HasMaxLength(LanguageTag.MaximumLength);
         builder.Entity<UserGroup>(group =>
         {
             group.ToTable("Groups");

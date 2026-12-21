@@ -6,6 +6,8 @@ export interface AccountProfile {
   displayName: string
   isAdministrator: boolean
   secondFactorUsed: boolean
+  /** Interface language chosen by the user, or null to follow the browser. */
+  language: string | null
 }
 
 export interface SignInState {

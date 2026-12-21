@@ -3,6 +3,7 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { DirectoryResult, GrantSummary, ShareSummary } from '../lib/contracts'
   import { onSubmit } from '../lib/forms'
+  import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
 
@@ -18,9 +19,9 @@
   const task = new Task()
 
   const rights: { value: GrantSummary['right']; label: string }[] = [
-    { value: 'read', label: 'Can view' },
-    { value: 'write', label: 'Can edit' },
-    { value: 'manage', label: 'Can edit and share' },
+    { value: 'read', label: 'share-panel.right.read' },
+    { value: 'write', label: 'share-panel.right.write' },
+    { value: 'manage', label: 'share-panel.right.manage' },
   ]
 
   async function load(id: string) {
@@ -78,7 +79,7 @@
 
   async function stopSharing() {
     const current = share
-    if (current !== null && confirm(`Stop sharing ${current.name}? Everyone loses access; the files stay in your home.`)) {
+    if (current !== null && confirm(t('share-panel.stop-confirm', { name: current.name }))) {
       if (await task.run(() => api.delete(apiPath('shares', current.id)))) {
         onClose()
       }
@@ -86,26 +87,26 @@
   }
 </script>
 
-<section class="card" aria-label="Sharing">
-  <h3>Sharing {share?.name ?? ''}</h3>
+<section class="card" aria-label={t('share-panel.label')}>
+  <h3>{t('share-panel.title', { name: share?.name ?? '' })}</h3>
   <ErrorText message={task.error} />
   {#if share !== null}
     {#if share.grants.length === 0}
-      <p class="muted">Nobody else has access yet.</p>
+      <p class="muted">{t('share-panel.nobody')}</p>
     {:else}
-      <table aria-label="People with access">
+      <table aria-label={t('share-panel.people')}>
         <tbody>
           {#each share.grants as grant (`${grant.kind}:${grant.id}`)}
             <tr>
-              <td>{grant.name}{grant.kind === 'group' ? ' (group)' : ''}</td>
+              <td>{grant.kind === 'group' ? t('share-panel.group-name', { name: grant.name }) : grant.name}</td>
               <td>
-                <select aria-label={`Right of ${grant.name}`} value={grant.right} onchange={(event) => change(grant, event.currentTarget.value as GrantSummary['right'])}>
+                <select aria-label={t('share-panel.right-of', { name: grant.name })} value={grant.right} onchange={(event) => change(grant, event.currentTarget.value as GrantSummary['right'])}>
                   {#each rights as option (option.value)}
-                    <option value={option.value}>{option.label}</option>
+                    <option value={option.value}>{t(option.label)}</option>
                   {/each}
                 </select>
               </td>
-              <td><button type="button" class="secondary" onclick={() => revoke(grant)} aria-label={`Remove ${grant.name}`}>Remove</button></td>
+              <td><button type="button" class="secondary" onclick={() => revoke(grant)} aria-label={t('share-panel.remove-label', { name: grant.name })}>{t('share-panel.remove')}</button></td>
             </tr>
           {/each}
         </tbody>
@@ -114,45 +115,45 @@
 
     <form class="inline" onsubmit={onSubmit(search)}>
       <label>
-        Find a person or a group
+        {t('share-panel.find')}
         <input bind:value={query} required />
       </label>
-      <button type="submit" class="secondary" disabled={task.busy}>Search</button>
+      <button type="submit" class="secondary" disabled={task.busy}>{t('share-panel.search')}</button>
     </form>
     {#if found !== null}
       {#if found.users.length + found.groups.length === 0}
-        <p class="muted">Nobody matches.</p>
+        <p class="muted">{t('share-panel.no-match')}</p>
       {:else}
         <form class="inline" onsubmit={onSubmit(give)}>
           <label>
-            Give access to
+            {t('share-panel.give-access-to')}
             <select bind:value={chosen} required>
-              <option value="" disabled>Choose…</option>
+              <option value="" disabled>{t('share-panel.choose')}</option>
               {#each found.users as user (user.id)}
                 <option value={`user:${user.id}`}>{user.displayName}</option>
               {/each}
               {#each found.groups as group (group.id)}
-                <option value={`group:${group.id}`}>{group.name} (group)</option>
+                <option value={`group:${group.id}`}>{t('share-panel.group-name', { name: group.name })}</option>
               {/each}
             </select>
           </label>
           <label>
-            Right to give
+            {t('share-panel.right-to-give')}
             <select bind:value={right}>
               {#each rights as option (option.value)}
-                <option value={option.value}>{option.label}</option>
+                <option value={option.value}>{t(option.label)}</option>
               {/each}
             </select>
           </label>
-          <button type="submit" disabled={task.busy}>Give access</button>
+          <button type="submit" disabled={task.busy}>{t('share-panel.give-access')}</button>
         </form>
       {/if}
     {/if}
   {/if}
   <div class="actions">
     {#if isOwner && share !== null}
-      <button type="button" class="danger" onclick={stopSharing}>Stop sharing</button>
+      <button type="button" class="danger" onclick={stopSharing}>{t('share-panel.stop')}</button>
     {/if}
-    <button type="button" class="secondary" onclick={onClose}>Close</button>
+    <button type="button" class="secondary" onclick={onClose}>{t('share-panel.close')}</button>
   </div>
 </section>

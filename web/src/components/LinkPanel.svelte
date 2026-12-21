@@ -3,6 +3,7 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { LinkCreated, LinkLimits, LinkSummary } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
+  import { t } from '../lib/i18n.svelte'
   import { downloadsText, expiryAfterDays, publicLinkUrl } from '../lib/links'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
@@ -32,7 +33,7 @@
   })
 
   async function revoke(link: LinkSummary) {
-    if (confirm(`Revoke the public link to ${name}? It stops working at once.`)) {
+    if (confirm(t('link-panel.revoke-confirm', { name }))) {
       await task.run(async () => {
         await api.delete(apiPath('links', link.id))
         await loadExisting()
@@ -62,53 +63,58 @@
   }
 </script>
 
-<section class="card" aria-label="Public link">
-  <h3>Public link to {name}</h3>
+<section class="card" aria-label={t('link-panel.label')}>
+  <h3>{t('link-panel.title', { name })}</h3>
   <ErrorText message={task.error} />
   {#if created !== null}
-    <p>Copy the link now: it is shown only once. It works until {formatDateTime(created.expiresAt)}.</p>
+    <p>{t('link-panel.copy-now', { date: formatDateTime(created.expiresAt) })}</p>
     <div class="inline">
       <label>
-        Link
+        {t('link-panel.link')}
         <input readonly value={created.url} onfocus={(event) => event.currentTarget.select()} />
       </label>
-      <button type="button" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+      <button type="button" onclick={copy}>{copied ? t('link-panel.copied') : t('link-panel.copy')}</button>
     </div>
   {:else if limits !== null}
     <p class="muted">
-      Anyone with the link can download {isFolder ? 'this folder and every file added to it later' : 'this file'}, without an account.
+      {isFolder ? t('link-panel.anyone-folder') : t('link-panel.anyone-file')}
     </p>
     <form onsubmit={onSubmit(create)}>
       <label>
-        Expires in (days)
+        {t('link-panel.expires-in')}
         <input type="number" bind:value={days} min="1" max={limits.maximumDays} required />
       </label>
       <label>
-        Password (optional)
+        {t('link-panel.password')}
         <input type="password" bind:value={password} minlength={limits.passwordMinimumLength} maxlength={limits.passwordMaximumLength} autocomplete="new-password" />
       </label>
       <label>
-        Download limit (optional)
+        {t('link-panel.download-limit')}
         <input type="number" bind:value={downloadLimit} min="1" max={limits.maximumDownloadLimit} />
       </label>
-      <button type="submit" disabled={task.busy}>Create link</button>
+      <button type="submit" disabled={task.busy}>{t('link-panel.create')}</button>
     </form>
   {/if}
-  <h4>Links to {name}</h4>
+  <h4>{t('link-panel.links-to', { name })}</h4>
   {#if existing.length === 0}
-    <p class="muted">No public link to this {isFolder ? 'folder' : 'file'} works now.</p>
+    <p class="muted">{isFolder ? t('link-panel.none-folder') : t('link-panel.none-file')}</p>
   {:else}
     <ul class="links">
       {#each existing as link (link.id)}
         <li>
-          <span>Expires {formatDateTime(link.expiresAt)} · downloads {downloadsText(link.downloads, link.downloadLimit)}{link.hasPassword ? ' · password' : ''}</span>
-          <button type="button" class="danger" onclick={() => revoke(link)} aria-label={`Revoke the link that expires ${formatDateTime(link.expiresAt)}`}>Revoke</button>
+          <span>
+            {t(link.hasPassword ? 'link-panel.summary-password' : 'link-panel.summary', {
+              date: formatDateTime(link.expiresAt),
+              downloads: downloadsText(link.downloads, link.downloadLimit),
+            })}
+          </span>
+          <button type="button" class="danger" onclick={() => revoke(link)} aria-label={t('link-panel.revoke-label', { date: formatDateTime(link.expiresAt) })}>{t('link-panel.revoke')}</button>
         </li>
       {/each}
     </ul>
   {/if}
   <div class="actions">
-    <button type="button" class="secondary" onclick={onClose}>Close</button>
+    <button type="button" class="secondary" onclick={onClose}>{t('link-panel.close')}</button>
   </div>
 </section>
 

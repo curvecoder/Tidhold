@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ApiClient } from '../lib/api'
+  import { t } from '../lib/i18n.svelte'
   import BlockListPanel from '../components/BlockListPanel.svelte'
   import DiagnosticsPanel from '../components/DiagnosticsPanel.svelte'
   import GroupsPanel from '../components/GroupsPanel.svelte'
@@ -10,22 +11,22 @@
   let { api }: { api: ApiClient } = $props()
 
   const tabs = [
-    { id: 'users', label: 'Users' },
-    { id: 'groups', label: 'Groups' },
-    { id: 'storage', label: 'Storage' },
-    { id: 'blocked', label: 'Blocked networks' },
-    { id: 'settings', label: 'Settings' },
-    { id: 'diagnostics', label: 'Diagnostics' },
+    { id: 'users', label: 'admin.tab.users' },
+    { id: 'groups', label: 'admin.tab.groups' },
+    { id: 'storage', label: 'admin.tab.storage' },
+    { id: 'blocked', label: 'admin.tab.blocked' },
+    { id: 'settings', label: 'admin.tab.settings' },
+    { id: 'diagnostics', label: 'admin.tab.diagnostics' },
   ] as const
 
   let tab = $state<(typeof tabs)[number]['id']>('users')
 </script>
 
-<h2>Administration</h2>
+<h2>{t('admin.title')}</h2>
 <div class="tabs" role="tablist">
   {#each tabs as entry (entry.id)}
     <button type="button" role="tab" aria-selected={tab === entry.id} onclick={() => (tab = entry.id)}>
-      {entry.label}
+      {t(entry.label)}
     </button>
   {/each}
 </div>

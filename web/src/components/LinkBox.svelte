@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatDateTime } from '../lib/forms'
+  import { t } from '../lib/i18n.svelte'
 
   let { label, url, expiresAt }: { label: string; url: string; expiresAt: string } = $props()
   let copied = $state(false)
@@ -16,8 +17,8 @@
     <input readonly value={url} />
   </label>
   <div class="actions">
-    <button type="button" class="secondary" onclick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
-    <span class="muted">Valid until {formatDateTime(expiresAt)}. Send it to the person by a channel you trust.</span>
+    <button type="button" class="secondary" onclick={copy}>{copied ? t('link-box.copied') : t('link-box.copy')}</button>
+    <span class="muted">{t('link-box.valid-until', { date: formatDateTime(expiresAt) })}</span>
   </div>
 </div>
 

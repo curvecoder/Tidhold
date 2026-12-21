@@ -143,3 +143,8 @@
   wait for **Restart the server** (exit code `Settings:RestartExitCode`). `Settings:IgnoreStored` sets stored values
   aside. The rate limiter now runs after authentication and counts signed-in requests per account, with an optional
   own limit per user (`TidholdUser.RequestLimit`).
+- T18 (ADR 0025): `web/src/locales/<tag>.json` per language (en, fr, about 465 keys), `t()` and `tn()` in
+  `lib/i18n.svelte.ts`, plurals by `Intl.PluralRules`; the account's choice (`TidholdUser.Language`, `PUT
+  /api/account/language`), else the browser's, else English. The parity test fails on a missing key, an empty text,
+  different placeholders or a key the interface asks for that no file has. E2E contexts run in `en-US`
+  (`fixture.NewContextAsync`). Server messages stay in English. Guide `docs/translating.md`.

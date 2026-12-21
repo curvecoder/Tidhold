@@ -22,7 +22,7 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
     public async Task Invitation_WhenTheUserChoosesAPassword_LetsThemSignIn()
     {
         var password = $"Ana-{Guid.NewGuid():N}";
-        await using var context = await fixture.Browser.NewContextAsync();
+        await using var context = await fixture.NewContextAsync();
         var page = await context.NewPageAsync();
 
         await fixture.InviteAndChoosePasswordAsync(page, "ana", "Ana", password);
@@ -36,7 +36,7 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
     public async Task Authenticator_WhenTurnedOn_AsksForItsCodeAtSignIn()
     {
         var password = $"Ben-{Guid.NewGuid():N}";
-        await using var context = await fixture.Browser.NewContextAsync();
+        await using var context = await fixture.NewContextAsync();
         var page = await context.NewPageAsync();
         await fixture.InviteAndChoosePasswordAsync(page, "ben", "Ben", password);
         await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("ben", password);
@@ -84,7 +84,7 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
     public async Task SignIn_WhenThePasswordIsWrong_ShowsTheFailure()
     {
         await fixture.GetAdministratorPageAsync();
-        await using var context = await fixture.Browser.NewContextAsync();
+        await using var context = await fixture.NewContextAsync();
         var page = await context.NewPageAsync();
 
         var signIn = await SignInPage.OpenAsync(page, fixture.BaseAddress);
@@ -96,7 +96,7 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
     [Fact]
     public async Task Link_WhenTheTokenIsUnknown_SaysTheLinkIsNotValid()
     {
-        await using var context = await fixture.Browser.NewContextAsync();
+        await using var context = await fixture.NewContextAsync();
         var page = await context.NewPageAsync();
 
         await page.GotoAsync(new Uri(fixture.BaseAddress, "#/link/unknown-token").ToString());

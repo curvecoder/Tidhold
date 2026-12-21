@@ -2,6 +2,7 @@
   import type { ApiClient } from '../lib/api'
   import type { SignInResponse } from '../lib/contracts'
   import { onSubmit } from '../lib/forms'
+  import { t } from '../lib/i18n.svelte'
   import { getPasskeyCredential, passkeysSupported } from '../lib/passkeys'
   import { Task } from '../lib/task.svelte'
   import ErrorText from '../components/ErrorText.svelte'
@@ -62,34 +63,34 @@
 </script>
 
 <section class="card">
-  <h2>Sign in</h2>
+  <h2>{t('sign-in.title')}</h2>
   {#if step === 'password'}
     <form onsubmit={onSubmit(signInWithPassword)}>
-      <label>User name <input bind:value={userName} required autocomplete="username webauthn" /></label>
-      <label>Password <input type="password" bind:value={password} required autocomplete="current-password" /></label>
-      <label class="check"><input type="checkbox" bind:checked={rememberMe} /> Keep me signed in on this device</label>
+      <label>{t('sign-in.user-name')} <input bind:value={userName} required autocomplete="username webauthn" /></label>
+      <label>{t('sign-in.password')} <input type="password" bind:value={password} required autocomplete="current-password" /></label>
+      <label class="check"><input type="checkbox" bind:checked={rememberMe} /> {t('sign-in.keep')}</label>
       <ErrorText message={task.error} />
       <div class="actions">
-        <button disabled={task.busy}>Sign in</button>
+        <button disabled={task.busy}>{t('sign-in.submit')}</button>
         {#if passkeysSupported()}
-          <button type="button" class="secondary" disabled={task.busy} onclick={signInWithPasskey}>Sign in with a passkey</button>
+          <button type="button" class="secondary" disabled={task.busy} onclick={signInWithPasskey}>{t('sign-in.passkey')}</button>
         {/if}
       </div>
     </form>
   {:else}
     <form onsubmit={onSubmit(signInWithCode)}>
       {#if step === 'second-factor'}
-        <label>Code from your authenticator app <input bind:value={code} required inputmode="numeric" autocomplete="one-time-code" /></label>
+        <label>{t('sign-in.authenticator-code')} <input bind:value={code} required inputmode="numeric" autocomplete="one-time-code" /></label>
       {:else}
-        <label>Recovery code <input bind:value={code} required autocomplete="off" /></label>
+        <label>{t('sign-in.recovery-code')} <input bind:value={code} required autocomplete="off" /></label>
       {/if}
       <ErrorText message={task.error} />
       <div class="actions">
-        <button disabled={task.busy}>Continue</button>
+        <button disabled={task.busy}>{t('sign-in.continue')}</button>
         {#if step === 'second-factor'}
-          <button type="button" class="secondary" onclick={() => (step = 'recovery-code')}>Use a recovery code</button>
+          <button type="button" class="secondary" onclick={() => (step = 'recovery-code')}>{t('sign-in.use-recovery')}</button>
         {/if}
-        <button type="button" class="secondary" onclick={restart}>Start again</button>
+        <button type="button" class="secondary" onclick={restart}>{t('sign-in.start-again')}</button>
       </div>
     </form>
   {/if}

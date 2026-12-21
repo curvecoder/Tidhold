@@ -19,4 +19,7 @@ internal sealed class TidholdUser : IdentityUser<Guid>
 
     /// <summary>Requests per window set by an administrator: null follows <c>Tidhold:RateLimiting:PermitLimit</c> (ADR 0024).</summary>
     public int? RequestLimit { get; set; }
+
+    /// <summary>Interface language chosen by the user, such as <c>fr</c>: null follows the browser (ADR 0025).</summary>
+    public string? Language { get; set; }
 }

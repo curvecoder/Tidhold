@@ -13,12 +13,40 @@ internal static class AccountEndpoints
         account.MapGet(string.Empty, GetProfileAsync);
         account.MapPost("/password", ChangePasswordAsync);
         account.MapPost("/sign-out-everywhere", SignOutEverywhereAsync);
+        account.MapPut("/language", SetLanguageAsync);
 
         return api;
     }
 
     private static async Task<Results<Ok<AccountProfile>, UnauthorizedHttpResult>> GetProfileAsync(HttpContext context, AccountProfileReader profiles) =>
         await profiles.ReadAsync(context.User).ConfigureAwait(false) is { } profile ? TypedResults.Ok(profile) : TypedResults.Unauthorized();
+
+    private static async Task<IResult> SetLanguageAsync(HttpContext context, LanguageRequest request, UserManager<TidholdUser> users)
+    {
+        string? language = null;
+        if (!string.IsNullOrEmpty(request.Language))
+        {
+            if (!LanguageTag.TryParse(request.Language, out var tag))
+            {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal)
+                {
+                    ["language"] = ["A language tag such as en, fr or pt-BR is expected."],
+                });
+            }
+
+            language = tag.Value;
+        }
+
+        var user = await users.GetUserAsync(context.User).ConfigureAwait(false);
+        if (user is null)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        user.Language = language;
+        var updated = await users.UpdateAsync(user).ConfigureAwait(false);
+        return updated.Succeeded ? TypedResults.NoContent() : TypedResults.ValidationProblem(IdentityErrors.ToDictionary(updated));
+    }
 
     private static async Task<IResult> ChangePasswordAsync(
         HttpContext context,

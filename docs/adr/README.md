@@ -26,3 +26,4 @@
 | [0022](0022-secrets-at-rest.md) | Second-factor secrets encrypted in the database, files left to disk encryption | accepted | 2026-12-21 |
 | [0023](0023-diagnostics-and-notifications.md) | Diagnostics page and alerts by ntfy or e-mail, checked inside the server | accepted | 2026-12-21 |
 | [0024](0024-settings-from-the-administration.md) | Settings edited from the administration, stored in the database, locked where they open the server | accepted | 2026-12-21 |
+| [0025](0025-interface-languages.md) | Interface languages in one JSON file per language, chosen per account | accepted | 2026-12-21 |
