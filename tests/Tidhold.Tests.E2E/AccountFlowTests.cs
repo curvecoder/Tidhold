@@ -46,6 +46,20 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
     }
 
     [Fact]
+    public async Task HidePresence_WhenTicked_StaysHiddenAfterReloading()
+    {
+        var (context, page) = await fixture.SignInNewUserAsync($"pres{Guid.NewGuid():N}"[..12]);
+        await using var _ = context;
+        var account = await AccountPage.OpenAsync(page, fixture.BaseAddress);
+
+        await account.HidePresence.CheckAsync();
+        await Expect(account.HidePresence).ToBeEnabledAsync();
+        await page.ReloadAsync();
+
+        await Expect(account.HidePresence).ToBeCheckedAsync();
+    }
+
+    [Fact]
     public async Task Invitation_WhenTheUserChoosesAPassword_LetsThemSignIn()
     {
         var password = $"Ana-{Guid.NewGuid():N}";

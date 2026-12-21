@@ -1,16 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Chat, type ChatApi, type EventStream } from './chat.svelte'
-import type { ChatMessage, ConversationSummary } from './contracts'
+import { Chat, filterPeople, noticeOf, type ChatApi, type EventStream } from './chat.svelte'
+import type { ChatMessage, ChatPerson, ConversationSummary, LeftConversation } from './contracts'
 
 const ana = '11111111-1111-1111-1111-111111111111'
 const team = '22222222-2222-2222-2222-222222222222'
 
 function message(id: number, conversationId: string, text: string, mine = false): ChatMessage {
-  return { id, conversationId, authorName: mine ? 'me' : 'ana', text, sentAt: '2026-12-21T10:00:00Z', mine }
+  return { id, conversationId, authorName: mine ? 'me' : 'ana', text, sentAt: '2026-12-21T10:00:00Z', mine, kind: 'text', subjectName: null, aboutMe: false }
+}
+
+function notice(id: number, conversationId: string, kind: ChatMessage['kind'], fields: Partial<ChatMessage> = {}): ChatMessage {
+  return { ...message(id, conversationId, ''), kind, ...fields }
 }
 
 function summary(id: string, unread: number, last?: ChatMessage): ConversationSummary {
-  return { id, title: null, members: [{ id: 'u', displayName: 'ana' }], lastMessage: last ?? null, unread }
+  return { id, title: null, members: [{ id: 'u', displayName: 'ana', presence: null }], lastMessage: last ?? null, unread, isGroup: true, isCreator: false }
 }
 
 class FakeStream implements EventStream {
@@ -31,12 +35,20 @@ class FakeStream implements EventStream {
   }
 }
 
-function scriptedApi(conversations: ConversationSummary[], pages: Record<string, { messages: ChatMessage[]; hasMore: boolean }> = {}) {
+function scriptedApi(
+  conversations: ConversationSummary[],
+  pages: Record<string, { messages: ChatMessage[]; hasMore: boolean }> = {},
+  left: LeftConversation[] = [],
+) {
   const posted: string[] = []
   const api: ChatApi = {
     get: vi.fn((path: string) => {
       if (path === '/api/chat/conversations') {
         return Promise.resolve(conversations)
+      }
+
+      if (path === '/api/chat/conversations/left') {
+        return Promise.resolve(left)
       }
 
       const page = Object.entries(pages).find(([prefix]) => path.startsWith(prefix))
@@ -235,6 +247,118 @@ describe('conversationName', () => {
   it('conversationName_WhenItHasATitle_ReturnsTheTitleElseTheMembers', async () => {
     const { conversationName } = await import('./chat.svelte')
     expect(conversationName({ ...summary(ana, 0), title: 'Family' })).toBe('Family')
-    expect(conversationName({ ...summary(ana, 0), members: [{ id: 'a', displayName: 'Bob' }, { id: 'b', displayName: 'Ana' }] })).toBe('Bob, Ana')
+    expect(conversationName({ ...summary(ana, 0), members: [{ id: 'a', displayName: 'Bob', presence: null }, { id: 'b', displayName: 'Ana', presence: 'online' }] })).toBe('Bob, Ana')
+  })
+})
+
+describe('Chat in a group conversation', () => {
+  it('leave_WhenTheReaderLeaves_TakesTheConversationOffTheListAndReadsTheLeftOnes', async () => {
+    const left: LeftConversation = { id: ana, title: 'Trip', members: [], leftAt: '2026-12-21T10:00:00Z' }
+    const { api, posted } = scriptedApi([summary(ana, 0), summary(team, 0)], {}, [left])
+    const chat = new Chat(api, () => new FakeStream())
+    await chat.start()
+    await chat.open(ana)
+
+    await chat.leave(ana)
+
+    expect(posted).toContain(`/api/chat/conversations/${ana}/leave`)
+    expect(chat.openId).toBeUndefined()
+    expect(chat.conversations.map((conversation) => conversation.id)).toEqual([team])
+    expect(chat.left.map((conversation) => conversation.id)).toEqual([ana])
+  })
+
+  it('rejoin_WhenTheReaderComesBack_ReadsBothListsAgain', async () => {
+    const { api, posted } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => new FakeStream())
+    chat.left = [{ id: ana, title: 'Trip', members: [], leftAt: null }]
+
+    await chat.rejoin(ana)
+
+    expect(posted).toContain(`/api/chat/conversations/${ana}/rejoin`)
+    expect(chat.left).toEqual([])
+    expect(chat.conversations.map((conversation) => conversation.id)).toEqual([ana])
+  })
+
+  it('remove_WhenTheCreatorRemovesSomeone_AsksTheServerForThatMember', async () => {
+    const { api, posted } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => new FakeStream())
+
+    await chat.remove(ana, 'bob-id')
+
+    expect(posted).toContain(`/api/chat/conversations/${ana}/members/bob-id/remove`)
+  })
+
+  it('invite_WhenPeopleAndGroupsAreChosen_SendsThemAndReadsTheListAgain', async () => {
+    const { api } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => new FakeStream())
+
+    await chat.invite(ana, { userIds: ['bob-id'], groupIds: ['family-id'] })
+
+    expect(vi.mocked(api.post)).toHaveBeenCalledWith(`/api/chat/conversations/${ana}/members`, { userIds: ['bob-id'], groupIds: ['family-id'] })
+    expect(chat.conversations.map((conversation) => conversation.id)).toEqual([ana])
+  })
+
+  it('stream_WhenANoticeSaysTheReaderWasRemoved_TakesTheConversationOffAndClosesIt', async () => {
+    const stream = new FakeStream()
+    const { api } = scriptedApi([summary(ana, 0), summary(team, 0)])
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    await chat.open(ana)
+
+    stream.emit('message', JSON.stringify(notice(8, ana, 'removed', { subjectName: 'me', aboutMe: true })))
+
+    expect(chat.openId).toBeUndefined()
+    expect(chat.conversations.map((conversation) => conversation.id)).toEqual([team])
+  })
+
+  it('stream_WhenANoticeChangesTheMembersOfAKnownConversation_ShowsItAndReadsTheListAgain', async () => {
+    const stream = new FakeStream()
+    const { api } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    await chat.open(ana)
+
+    stream.emit('message', JSON.stringify(notice(9, ana, 'invited', { subjectName: 'cleo' })))
+    await Promise.resolve()
+
+    expect(chat.messages.map((entry) => entry.kind)).toEqual(['invited'])
+    expect(vi.mocked(api.get).mock.calls.filter(([path]) => path === '/api/chat/conversations')).toHaveLength(2)
+  })
+})
+
+describe('noticeOf', () => {
+  it.each([
+    ['left', 'chat.notice.left', { name: 'ana' }],
+    ['rejoined', 'chat.notice.rejoined', { name: 'ana' }],
+    ['removed', 'chat.notice.removed', { name: 'ana', subject: 'bob' }],
+    ['invited', 'chat.notice.invited', { name: 'ana', subject: 'bob' }],
+  ] as const)('noticeOf_WhenTheKindIs%s_NamesThePeopleInvolved', (kind, key, values) => {
+    expect(noticeOf(notice(1, ana, kind, { subjectName: 'bob' }))).toEqual({ key, values })
+  })
+
+  it('noticeOf_WhenAnAccountWasDeleted_LeavesItsNameEmptyForTheScreenToFill', () => {
+    expect(noticeOf(notice(1, ana, 'removed', { authorName: null, subjectName: null }))).toEqual({ key: 'chat.notice.removed', values: { name: null, subject: null } })
+  })
+
+  it('noticeOf_WhenTheMessageIsWritten_ReturnsNothing', () => {
+    expect(noticeOf(message(1, ana, 'hello'))).toBeUndefined()
+  })
+})
+
+describe('filterPeople', () => {
+  const people: ChatPerson[] = [
+    { id: '1', displayName: 'Paul Martin', presence: 'online' },
+    { id: '2', displayName: 'Léa Martin', presence: null },
+    { id: '3', displayName: 'Hélène Durand', presence: 'away' },
+  ]
+
+  it('filterPeople_WhenTheTextIsInTheName_KeepsThoseWhateverTheCaseAndAccents', () => {
+    expect(filterPeople(people, 'lea').map((person) => person.id)).toEqual(['2'])
+    expect(filterPeople(people, 'MARTIN').map((person) => person.id)).toEqual(['1', '2'])
+    expect(filterPeople(people, 'helene').map((person) => person.id)).toEqual(['3'])
+  })
+
+  it('filterPeople_WhenTheTextIsEmpty_KeepsEveryone', () => {
+    expect(filterPeople(people, '  ')).toHaveLength(3)
   })
 })

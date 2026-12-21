@@ -291,6 +291,11 @@ Le module de discussion permet aux comptes d'échanger entre eux et avec leurs g
 | `Tidhold:Chat:RetentionDays` | `0` | Jours pendant lesquels un message est gardé avant que le serveur le supprime, entre 0 et 3650. 0 garde tous les messages. Personne d'autre ne peut supprimer un message, pas même son auteur. Les discussions restent quand leur dernier message part (ADR 0036). |
 | `Tidhold:Chat:RetentionBatchSize` | `1000` | Nombre maximal de messages supprimés par instruction, entre 1 et 100000, pour qu'un long arriéré ne bloque jamais la base longtemps. |
 | `Tidhold:Chat:RetentionInterval` | `01:00:00` | Temps entre deux passages qui suppriment les messages expirés. Au moins une minute. Lu au démarrage. |
+| `Tidhold:Chat:Directory` | `Everyone` | Les personnes à qui l'on peut écrire ou que l'on peut inviter (ADR 0038). Avec `Everyone`, tous les comptes actifs sont proposés. Avec `SharedGroups`, seulement ceux qui partagent au moins un groupe avec la personne. Un compte désactivé ou supprimé n'apparaît jamais, et la présence n'est montrée qu'aux personnes de cette liste. Réglage sensible, car `Everyone` fait connaître le nom de chaque compte à tous les autres. |
+| `Tidhold:Chat:MaximumListedPeople` | `500` | Nombre maximal de personnes proposées pour une nouvelle discussion, par ordre alphabétique. Au moins 1. |
+| `Tidhold:Chat:PresenceOnlineWindow` | `00:02:00` | Une personne apparaît en ligne si l'une de ses pages s'est signalée dans ce délai. Doit être positif. |
+| `Tidhold:Chat:PresenceAwayWindow` | `00:15:00` | Passé le délai précédent, une personne apparaît absente si l'une de ses pages s'est signalée dans ce délai, et hors ligne ensuite. Doit dépasser `PresenceOnlineWindow`. |
+| `Tidhold:Chat:PresenceHeartbeatInterval` | `00:01:00` | Intervalle entre deux signaux envoyés par une page visible pour indiquer que son compte est présent. Doit être positif et plus court que `PresenceOnlineWindow`, pour qu'une page ouverte n'apparaisse jamais absente. |
 
 ## WebDAV
 
@@ -380,7 +385,7 @@ de données et l'emporte sur ce fichier et sur les variables d'environnement. Ch
 - **Sensible.** Assouplir le réglage affaiblit une protection : longueur des mots de passe, durée des sessions,
   protection des connexions, limites de requêtes, blocage des mots de passe de liens publics, tailles maximales et
   délais des vignettes et des aperçus, limites de la liste de blocage et du journal de sécurité, recherche de
-  personnes, taille des requêtes et seuils d'alerte. Sont aussi sensibles les réglages qui fixent la durée de
+  personnes, personnes proposées dans la discussion (`Chat:Directory`), taille des requêtes et seuils d'alerte. Sont aussi sensibles les réglages qui fixent la durée de
   conservation de la corbeille, des versions, des messages et de l'activité (`Trash:RetentionDays`,
   `Versions:RetentionDays`, `Versions:MaximumPerFile`, `Versions:Enabled`, `Chat:RetentionDays`,
   `Activity:RetentionDays`) : les raccourcir efface les données de tous les utilisateurs au nettoyage suivant. L'écran des réglages le signale par un cadenas. Pour le changer ou

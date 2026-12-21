@@ -347,13 +347,29 @@ export interface ChannelResult {
   error: string | null
 }
 
-/** Another account of a conversation. */
+/** Whether a person is there, or null when they hide it or are outside the reader's directory (ADR 0038). */
+export type Presence = 'online' | 'away' | 'offline' | null
+
+/** Another account, as the reader may see it. */
 export interface ChatPerson {
   id: string
   displayName: string
+  presence: Presence
 }
 
-/** A message as the reader sees it. AuthorName is null once the author's account is deleted. */
+/** The people the reader may write to, and the groups the reader is in. */
+export interface ChatDirectory {
+  people: ChatPerson[]
+  groups: MemberGroup[]
+}
+
+/** A written message, or a notice of a change of members that the interface words in the reader's language. */
+export type ChatMessageKind = 'text' | 'left' | 'rejoined' | 'removed' | 'invited'
+
+/**
+ * A message as the reader sees it. AuthorName is null once the author's account is deleted. For a notice, the author is
+ * the person who acted and the subject the person removed or invited.
+ */
 export interface ChatMessage {
   id: number
   conversationId: string
@@ -361,6 +377,10 @@ export interface ChatMessage {
   text: string
   sentAt: string
   mine: boolean
+  kind: ChatMessageKind
+  subjectName: string | null
+  /** True when the reader is the person the notice is about. */
+  aboutMe: boolean
 }
 
 /** A conversation in the reader's list. */
@@ -370,6 +390,18 @@ export interface ConversationSummary {
   members: ChatPerson[]
   lastMessage: ChatMessage | null
   unread: number
+  /** False for a conversation between two people, which can only be hidden. */
+  isGroup: boolean
+  /** True when the reader started it, and so may remove members. */
+  isCreator: boolean
+}
+
+/** A group conversation the reader left and may come back to. */
+export interface LeftConversation {
+  id: string
+  title: string | null
+  members: ChatPerson[]
+  leftAt: string | null
 }
 
 /** A page of messages, oldest first. */

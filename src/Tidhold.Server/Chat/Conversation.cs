@@ -8,8 +8,14 @@ internal sealed class Conversation
     /// <summary>Name given at creation, and null for a conversation between two people, named after the other one.</summary>
     public string? Title { get; set; }
 
-    /// <summary>The two account ids of a conversation between two people, smaller first, so that there is only one.</summary>
+    /// <summary>
+    /// The two account ids of a conversation between two people, smaller first, so that there is only one. Null for a group
+    /// conversation, the only kind members leave, come back to, are removed from or invited to (ADR 0038).
+    /// </summary>
     public string? DirectKey { get; set; }
+
+    /// <summary>The account that started it, the only one that removes members. Null for a conversation started before creators were recorded, and once that account is deleted.</summary>
+    public Guid? CreatorId { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
 

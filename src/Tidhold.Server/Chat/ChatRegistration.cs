@@ -36,10 +36,21 @@ internal static class ChatRegistration
             .Validate(
                 options => options.RetentionInterval >= ChatOptions.MinimumRetentionInterval,
                 $"The setting {section}:RetentionInterval must be at least {ChatOptions.MinimumRetentionInterval}.")
+            .Validate(options => Enum.IsDefined(options.Directory), $"The setting {section}:Directory must be Everyone or SharedGroups.")
+            .Validate(options => options.MaximumListedPeople >= 1, $"The setting {section}:MaximumListedPeople must be at least 1.")
+            .Validate(options => options.PresenceOnlineWindow > TimeSpan.Zero, $"The setting {section}:PresenceOnlineWindow must be greater than zero.")
+            .Validate(options => options.PresenceAwayWindow > options.PresenceOnlineWindow, $"The setting {section}:PresenceAwayWindow must be longer than PresenceOnlineWindow.")
+            .Validate(
+                options => options.PresenceHeartbeatInterval > TimeSpan.Zero && options.PresenceHeartbeatInterval < options.PresenceOnlineWindow,
+                $"The setting {section}:PresenceHeartbeatInterval must be greater than zero and shorter than PresenceOnlineWindow.")
             .ValidateOnStart();
         services.AddSingleton<ChatEvents>();
         services.AddSingleton<ChatSessionCheck>();
+        services.AddSingleton<ChatPresence>();
         services.AddScoped<ChatService>();
+        services.AddScoped<ChatDirectory>();
+        services.AddScoped<ChatMessageWriter>();
+        services.AddScoped<ChatMembershipService>();
         services.AddScoped<ChatRetention>();
         services.AddHostedService<ChatRetentionWorker>();
         return services;

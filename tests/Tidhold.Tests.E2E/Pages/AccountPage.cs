@@ -67,6 +67,9 @@ public sealed class AccountPage(IPage page) : BasePage(page)
         await Assertions.Expect(row).ToHaveCountAsync(0);
     }
 
+    /// <summary>The box that hides the account's presence in the chat from everyone (ADR 0038).</summary>
+    public ILocator HidePresence => Section("Presence in the chat").GetByRole(AriaRole.Checkbox, new LocatorGetByRoleOptions { Name = "Hide my presence" });
+
     private ILocator Section(string heading) =>
         Page.Locator("section").Filter(new LocatorFilterOptions { Has = Page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = heading }) });
 }

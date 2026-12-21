@@ -8,6 +8,7 @@
   import AppPasswordsSection from '../components/AppPasswordsSection.svelte'
   import AuthenticatorSection from '../components/AuthenticatorSection.svelte'
   import NotificationsSection from '../components/NotificationsSection.svelte'
+  import PresenceSection from '../components/PresenceSection.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import InstallSection from '../components/InstallSection.svelte'
   import type { InstallPrompt } from '../lib/install.svelte'
@@ -18,9 +19,10 @@
     api,
     user,
     davOn = false,
+    chatOn = false,
     install,
     onSessionChanged,
-  }: { api: ApiClient; user: AccountProfile; davOn?: boolean; install: InstallPrompt; onSessionChanged: () => Promise<void> } = $props()
+  }: { api: ApiClient; user: AccountProfile; davOn?: boolean; chatOn?: boolean; install: InstallPrompt; onSessionChanged: () => Promise<void> } = $props()
 
   let security = $state<AccountSecurity | null>(null)
   let groups = $state<MemberGroup[]>([])
@@ -102,6 +104,9 @@
 <ErrorText message={loading.error} />
 <InstallSection {install} />
 <NotificationsSection {api} />
+{#if chatOn}
+  <PresenceSection {api} />
+{/if}
 <PasswordSection {api} {onSessionChanged} />
 {#if security}
   <PasskeySection {api} {security} onChanged={securityChanged} />

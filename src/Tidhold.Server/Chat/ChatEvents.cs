@@ -33,8 +33,8 @@ internal sealed class ChatEvents(IOptions<ChatOptions> options)
         return subscription;
     }
 
-    /// <summary>Sends a message to every open stream of the members, each seeing whether they wrote it.</summary>
-    public void Publish(IEnumerable<Guid> members, ChatMessageView message, Guid authorId)
+    /// <summary>Sends a message to every open stream of the members, each seeing whether they wrote it or it is about them.</summary>
+    public void Publish(IEnumerable<Guid> members, ChatMessageView message, Guid authorId, Guid? subjectId)
     {
         foreach (var member in members)
         {
@@ -43,7 +43,7 @@ internal sealed class ChatEvents(IOptions<ChatOptions> options)
                 continue;
             }
 
-            var view = message with { Mine = member == authorId };
+            var view = message with { Mine = member == authorId, AboutMe = member == subjectId };
             foreach (var subscription in streams.Keys)
             {
                 subscription.Writer.TryWrite(view);

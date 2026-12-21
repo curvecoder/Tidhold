@@ -6,7 +6,8 @@ using Tidhold.Server.Data;
 namespace Tidhold.Server.Chat;
 
 /// <summary>Conversations and messages of the signed-in account. A conversation it is not in does not exist for it.</summary>
-internal sealed class ChatService(TidholdDbContext database, ChatEvents events, IOptions<ChatOptions> options, TimeProvider time)
+internal sealed class ChatService(
+    TidholdDbContext database, ChatDirectory directory, ChatMessageWriter writer, ChatPresence presence, IOptions<ChatOptions> options, TimeProvider time)
 {
     public Task<List<ConversationSummary>> ListAsync(Guid caller, CancellationToken cancellationToken) =>
         SummariesAsync(caller, null, cancellationToken);
@@ -17,10 +18,10 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
         var title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
         if (title?.Length > limits.TitleMaximumLength)
         {
-            return Invalid("title", $"The name has at most {limits.TitleMaximumLength} characters.");
+            return ChatDirectory.Invalid("title", $"The name has at most {limits.TitleMaximumLength} characters.");
         }
 
-        var (others, refusal) = await OtherMembersAsync(caller, request, cancellationToken).ConfigureAwait(false);
+        var (others, _, refusal) = await directory.ResolveAsync(caller, request.UserIds, request.GroupIds, cancellationToken).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;
@@ -28,7 +29,7 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
 
         if (others.Count + 1 > limits.MaximumMembers)
         {
-            return Invalid("userIds", $"A conversation has at most {limits.MaximumMembers} people.");
+            return ChatDirectory.Invalid("userIds", $"A conversation has at most {limits.MaximumMembers} people.");
         }
 
         var direct = title is null && (request.GroupIds ?? []).Count == 0 && others.Count == 1 ? DirectKeyOf(caller, others[0]) : null;
@@ -37,7 +38,7 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
             return TypedResults.Ok(existing);
         }
 
-        var conversation = new Conversation { Id = Guid.NewGuid(), Title = title, DirectKey = direct, CreatedAt = time.GetUtcNow() };
+        var conversation = new Conversation { Id = Guid.NewGuid(), Title = title, DirectKey = direct, CreatorId = caller, CreatedAt = time.GetUtcNow() };
         conversation.Members.AddRange(others.Append(caller).Select(id => new ConversationMember { ConversationId = conversation.Id, UserId = id }));
         database.Conversations.Add(conversation);
         try
@@ -80,38 +81,19 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
         var text = request.Text?.Trim() ?? string.Empty;
         if (text.Length == 0 || text.Length > limits.MessageMaximumLength)
         {
-            return Invalid("text", $"A message has between 1 and {limits.MessageMaximumLength} characters.");
+            return ChatDirectory.Invalid("text", $"A message has between 1 and {limits.MessageMaximumLength} characters.");
         }
 
         var conversation = await database.Conversations.Include(entity => entity.Members)
-            .FirstOrDefaultAsync(entity => entity.Id == conversationId && entity.Members.Any(member => member.UserId == caller), cancellationToken)
+            .FirstOrDefaultAsync(entity => entity.Id == conversationId && entity.Members.Any(member => member.UserId == caller && member.State == ConversationMemberState.Active), cancellationToken)
             .ConfigureAwait(false);
         if (conversation is null)
         {
             return TypedResults.NotFound();
         }
 
-        // The message id is known only once saved. The conversation and the author's reading point follow it in the same
-        // transaction, so the list never orders by a message that does not exist.
-        var transaction = await database.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        await using (transaction.ConfigureAwait(false))
-        {
-            var message = new ChatMessage { ConversationId = conversationId, AuthorId = caller, Text = text, SentAt = time.GetUtcNow() };
-            database.ChatMessages.Add(message);
-            await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            conversation.LastMessageId = message.Id;
-            conversation.Members.First(member => member.UserId == caller).LastReadMessageId = message.Id;
-
-            // A conversation someone hid comes back with the next message, as it would in any messaging application.
-            conversation.Members.ForEach(member => member.IsHidden = false);
-            await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-
-            var author = await database.Users.AsNoTracking().Where(user => user.Id == caller).Select(user => user.DisplayName).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-            var view = new ChatMessageView(message.Id, conversationId, author, text, message.SentAt, Mine: true);
-            events.Publish(conversation.Members.Select(member => member.UserId), view, caller);
-            return TypedResults.Created($"/api/chat/conversations/{conversationId}/messages/{message.Id}", view);
-        }
+        var view = await writer.PostAsync(conversation, caller, ChatMessageKind.Text, text, subjectId: null, cancellationToken).ConfigureAwait(false);
+        return TypedResults.Created($"/api/chat/conversations/{conversationId}/messages/{view.Id}", view);
     }
 
     public async Task<Results<NoContent, NotFound>> MarkReadAsync(Guid caller, Guid conversationId, CancellationToken cancellationToken)
@@ -123,7 +105,7 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
             .ConfigureAwait(false);
         var updated = last is { } id
             ? await database.ConversationMembers
-                .Where(member => member.ConversationId == conversationId && member.UserId == caller)
+                .Where(member => member.ConversationId == conversationId && member.UserId == caller && member.State == ConversationMemberState.Active)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(member => member.LastReadMessageId, id), cancellationToken)
                 .ConfigureAwait(false)
             : 0;
@@ -140,7 +122,7 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
             .ConfigureAwait(false);
         var updated = last is { } id
             ? await database.ConversationMembers
-                .Where(member => member.ConversationId == conversationId && member.UserId == caller)
+                .Where(member => member.ConversationId == conversationId && member.UserId == caller && member.State == ConversationMemberState.Active)
                 .ExecuteUpdateAsync(
                     setters => setters.SetProperty(member => member.IsHidden, true).SetProperty(member => member.LastReadMessageId, id),
                     cancellationToken)
@@ -149,58 +131,8 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
         return updated == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
-    // The other accounts a new conversation holds: the people named, and the active members of the caller's groups named.
-    private async Task<(List<Guid> Others, IResult? Refusal)> OtherMembersAsync(Guid caller, CreateConversationRequest request, CancellationToken cancellationToken)
-    {
-        var userIds = (request.UserIds ?? []).Where(id => id != caller).Distinct().ToList();
-        var groupIds = (request.GroupIds ?? []).Distinct().ToList();
-
-        // Checked before the database is asked, so that a long list costs nothing.
-        if (userIds.Count + 1 > options.Value.MaximumMembers || groupIds.Count > options.Value.MaximumMembers)
-        {
-            return ([], Invalid("userIds", $"A conversation has at most {options.Value.MaximumMembers} people."));
-        }
-        var activeUsers = await database.Users.AsNoTracking()
-            .Where(user => userIds.Contains(user.Id) && !user.IsDisabled)
-            .Select(user => user.Id)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-        if (activeUsers.Count != userIds.Count)
-        {
-            return ([], Invalid("userIds", "Some of these people cannot be found."));
-        }
-
-        // As in the directory search, a group counts only for its members (ADR 0009).
-        var groups = await database.Groups.AsNoTracking()
-            .Where(group => groupIds.Contains(group.Id) && group.Members.Any(member => member.UserId == caller))
-            .Select(group => group.Members.Select(member => member.UserId))
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-        if (groups.Count != groupIds.Count)
-        {
-            return ([], Invalid("groupIds", "Some of these groups cannot be found."));
-        }
-
-        var fromGroups = groups.SelectMany(ids => ids).Where(id => id != caller).Distinct().ToList();
-        var activeFromGroups = await database.Users.AsNoTracking()
-            .Where(user => fromGroups.Contains(user.Id) && !user.IsDisabled)
-            .Select(user => user.Id)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-        var others = activeUsers.Concat(activeFromGroups).Distinct().ToList();
-        if (others.Count == 0)
-        {
-            return ([], Invalid("userIds", "Choose at least one other person."));
-        }
-
-        return (others, null);
-    }
-
     private static string DirectKeyOf(Guid first, Guid second) =>
         first.CompareTo(second) < 0 ? $"{first:N}:{second:N}" : $"{second:N}:{first:N}";
-
-    private static ValidationProblem Invalid(string field, string message) =>
-        TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { [field] = [message] });
 
     // A conversation between two people is unique: asking for it again opens the same one, and shows it again to a member who
     // hid it.
@@ -230,7 +162,8 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
     }
 
     private Task<bool> IsMemberAsync(Guid caller, Guid conversationId, CancellationToken cancellationToken) =>
-        database.ConversationMembers.AnyAsync(member => member.ConversationId == conversationId && member.UserId == caller, cancellationToken);
+        database.ConversationMembers.AnyAsync(
+            member => member.ConversationId == conversationId && member.UserId == caller && member.State == ConversationMemberState.Active, cancellationToken);
 
     private IQueryable<ChatMessageView> MessageViews(Guid caller, IQueryable<ChatMessage> messages) =>
         messages.Select(message => new ChatMessageView(
@@ -239,12 +172,36 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
             database.Users.Where(user => user.Id == message.AuthorId).Select(user => user.DisplayName).FirstOrDefault(),
             message.Text,
             message.SentAt,
-            message.AuthorId == caller));
+            message.AuthorId == caller,
+            ChatMessageKindName.Of(message.Kind),
+            database.Users.Where(user => user.Id == message.SubjectId).Select(user => user.DisplayName).FirstOrDefault(),
+            message.SubjectId == caller));
+
+    /// <summary>The conversation <paramref name="conversationId"/> as the caller lists it, or null when the caller is not an active member.</summary>
+    public async Task<ConversationSummary?> SummaryAsync(Guid caller, Guid conversationId, CancellationToken cancellationToken) =>
+        (await SummariesAsync(caller, conversationId, cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+
+    /// <summary>The other active members of conversations, each with the presence the caller may see.</summary>
+    public async Task<Dictionary<Guid, List<ChatPerson>>> MembersAsync(Guid caller, IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken)
+    {
+        var rows = await database.ConversationMembers.AsNoTracking()
+            .Where(member => conversationIds.Contains(member.ConversationId) && member.UserId != caller && member.State == ConversationMemberState.Active)
+            .Join(database.Users, member => member.UserId, user => user.Id, (member, user) => new { member.ConversationId, user.Id, user.DisplayName, user.HidesPresence })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var reachable = await directory.ReachableAsync(caller, [.. rows.Select(row => row.Id).Distinct()], cancellationToken).ConfigureAwait(false);
+        return conversationIds.ToDictionary(
+            id => id,
+            id => rows.Where(row => row.ConversationId == id)
+                .Select(row => new ChatPerson(row.Id, row.DisplayName, reachable.Contains(row.Id) ? presence.Of(row.Id, row.HidesPresence) : null))
+                .OrderBy(member => member.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+                .ToList());
+    }
 
     private async Task<List<ConversationSummary>> SummariesAsync(Guid caller, Guid? only, CancellationToken cancellationToken)
     {
         var rows = await database.ConversationMembers.AsNoTracking()
-            .Where(member => member.UserId == caller && (only == null ? !member.IsHidden : member.ConversationId == only))
+            .Where(member => member.UserId == caller && member.State == ConversationMemberState.Active && (only == null ? !member.IsHidden : member.ConversationId == only))
             .Join(database.Conversations, member => member.ConversationId, conversation => conversation.Id, (member, conversation) => new { member, conversation })
             .OrderByDescending(row => row.conversation.LastMessageId)
             .ThenByDescending(row => row.conversation.CreatedAt)
@@ -254,26 +211,21 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
                 row.conversation.Id,
                 row.conversation.Title,
                 row.conversation.LastMessageId,
-                Members = database.ConversationMembers
-                    .Where(other => other.ConversationId == row.conversation.Id && other.UserId != caller)
-                    .Join(database.Users, other => other.UserId, user => user.Id, (other, user) => new ChatPerson(user.Id, user.DisplayName))
-                    .ToList(),
+                IsGroup = row.conversation.DirectKey == null,
+                IsCreator = row.conversation.CreatorId == caller,
                 Unread = database.ChatMessages.Count(message =>
                     message.ConversationId == row.conversation.Id && message.Id > row.member.LastReadMessageId && message.AuthorId != caller),
             })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        var members = await MembersAsync(caller, [.. rows.Select(row => row.Id)], cancellationToken).ConfigureAwait(false);
         var lastIds = rows.Select(row => row.LastMessageId).Where(id => id > 0).ToList();
         var lastMessages = await MessageViews(caller, database.ChatMessages.Where(message => lastIds.Contains(message.Id)))
             .ToDictionaryAsync(message => message.Id, cancellationToken)
             .ConfigureAwait(false);
 
         return [.. rows.Select(row => new ConversationSummary(
-            row.Id,
-            row.Title,
-            [.. row.Members.OrderBy(member => member.DisplayName, StringComparer.CurrentCultureIgnoreCase)],
-            lastMessages.GetValueOrDefault(row.LastMessageId),
-            row.Unread))];
+            row.Id, row.Title, members[row.Id], lastMessages.GetValueOrDefault(row.LastMessageId), row.Unread, row.IsGroup, row.IsCreator))];
     }
 }

@@ -11,11 +11,12 @@ Ouvrez la page avec votre nom en haut à droite de l'écran.
 | <kbd>1</kbd> | **Langue** | La langue de l'interface sur tous vos appareils. **Langue du navigateur** suit le navigateur. |
 | <kbd>2</kbd> | **Stockage** | L'espace que vous utilisez, corbeille comprise, et votre limite si vous en avez une. |
 | <kbd>3</kbd> | **Notifications** | Recevoir un résumé de votre [activité](12-activity.fr.md) par e-mail ou avec l'application ntfy. |
-| <kbd>4</kbd> | **Mot de passe** | Change votre mot de passe. Vos autres appareils sont déconnectés. |
-| <kbd>5</kbd> | **Se déconnecter partout** | Termine toutes les sessions, y compris celle-ci. |
-| <kbd>6</kbd> | **Clés d'accès** | Ajoute ou retire une passkey. |
-| <kbd>7</kbd> | **Application d'authentification** | Active un code venant d'une application de votre téléphone après votre mot de passe. |
-| <kbd>8</kbd> | **Mots de passe d'application** | Crée un mot de passe pour une application WebDAV sur un ordinateur ou un téléphone. |
+| <kbd>4</kbd> | **Présence dans la discussion** | Cache à tout le monde si vous êtes en ligne. Voir [Présence](#présence). |
+| <kbd>5</kbd> | **Mot de passe** | Change votre mot de passe. Vos autres appareils sont déconnectés. |
+| <kbd>6</kbd> | **Se déconnecter partout** | Termine toutes les sessions, y compris celle-ci. |
+| <kbd>7</kbd> | **Clés d'accès** | Ajoute ou retire une passkey. |
+| <kbd>8</kbd> | **Application d'authentification** | Active un code venant d'une application de votre téléphone après votre mot de passe. |
+| <kbd>9</kbd> | **Mots de passe d'application** | Crée un mot de passe pour une application WebDAV sur un ordinateur ou un téléphone. |
 
 ## Protéger votre compte
 
@@ -36,6 +37,12 @@ Tapez une adresse e-mail ou un sujet ntfy, puis sélectionnez **Enregistrer**. U
 Tapez-le pour confirmer l'adresse. Tant que ce n'est pas fait, rien d'autre n'y est envoyé. Quiconque connaît un sujet
 ntfy peut lire vos résumés, donc utilisez un sujet difficile à deviner, ou sélectionnez **Générer**. Laissez un champ
 vide pour arrêter. Quand le serveur ne peut pas envoyer d'e-mails ou de messages ntfy, la section l'indique.
+
+## Présence
+
+Dans la [discussion](13-chat.fr.md), les personnes qui peuvent vous écrire voient si vous êtes en ligne, absent ou hors
+ligne. Cochez **Masquer ma présence** pour n'afficher aucun état, à personne. Le choix est enregistré aussitôt, et vous
+voyez toujours la présence des autres. Cette section n'apparaît que si la discussion est activée.
 
 ## Mots de passe d'application
 

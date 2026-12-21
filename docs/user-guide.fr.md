@@ -73,8 +73,10 @@ Ce parcours court prend une dizaine de minutes. Il vous faut le lien d'invitatio
   aussitôt.
 - **Savoir quand quelqu'un ajoute des fichiers :** ouvrez **Activité**, ou demandez des résumés par e-mail ou ntfy sur
   la page de votre compte. Voir [Activité](screens/12-activity.fr.md).
-- **Discuter avec la famille :** ouvrez **Discussion** et sélectionnez **Nouvelle discussion**. Voir
-  [Discussion](screens/13-chat.fr.md).
+- **Discuter avec la famille :** ouvrez **Discussion**, sélectionnez **Nouvelle discussion** et cochez les personnes à
+  qui écrire. Voir [Discussion](screens/13-chat.fr.md).
+- **Ajouter quelqu'un à une discussion de groupe, ou la quitter :** utilisez **Inviter** ou **Quitter** au-dessus des
+  messages. Une discussion quittée reste sous **Discussions quittées**, avec un bouton **Revenir**.
 
 ### Compte
 
@@ -85,6 +87,7 @@ Ce parcours court prend une dizaine de minutes. Il vous faut le lien d'invitatio
 - **Déconnecter un téléphone perdu :** sélectionnez **Se déconnecter partout** sur la page de votre compte, et
   **Révoquer** son mot de passe d'application s'il en avait un.
 - **Mot de passe oublié :** demandez un lien de réinitialisation à un administrateur.
+- **Ne pas montrer que vous êtes en ligne :** cochez **Masquer ma présence** sur la page de votre compte.
 
 ### Administration
 
@@ -102,6 +105,8 @@ application d'authentification.
   [Administration : stockage](screens/19-storage.fr.md).
 - **Bloquer une adresse :** **Administration** > **Réseaux bloqués**. Voir
   [Administration : réseaux bloqués](screens/20-blocked-networks.fr.md).
+- **Choisir qui apparaît dans la discussion :** dans **Administration** > **Réglages**, mettez
+  `Tidhold:Chat:Directory` à `Everyone` (tous les comptes) ou à `SharedGroups` (les personnes d'un même groupe).
 - **Changer un réglage :** **Administration** > **Réglages**. Voir
   [Administration : réglages](screens/21-settings.fr.md) et la
   [référence de la configuration](configuration.fr.md).

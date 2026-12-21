@@ -291,6 +291,11 @@ The chat module lets accounts talk to each other and to their groups (ADR 0026).
 | `Tidhold:Chat:RetentionDays` | `0` | Days a message is kept before the server deletes it, between 0 and 3650. 0 keeps every message. Nobody else can delete a message, not even its author. Conversations stay when their last message goes (ADR 0036). |
 | `Tidhold:Chat:RetentionBatchSize` | `1000` | Most messages deleted in one statement, between 1 and 100000, so that a long backlog never holds the database for long. |
 | `Tidhold:Chat:RetentionInterval` | `01:00:00` | Time between two passes that delete the expired messages. At least one minute. Read at start. |
+| `Tidhold:Chat:Directory` | `Everyone` | Who a person can start a conversation with or invite (ADR 0038). `Everyone` lists every active account. `SharedGroups` lists only the people who share at least one group with them. Disabled and deleted accounts never appear. Presence is shown only to the people listed. Sensitive, since `Everyone` makes every name visible to every account. |
+| `Tidhold:Chat:MaximumListedPeople` | `500` | Most people the list of a new conversation shows, in alphabetical order. At least 1. |
+| `Tidhold:Chat:PresenceOnlineWindow` | `00:02:00` | A person shows as online when a page of theirs reported in within this time. Must be positive. |
+| `Tidhold:Chat:PresenceAwayWindow` | `00:15:00` | A person shows as away, past the online window, when a page of theirs reported in within this time, and offline after it. Must be longer than `PresenceOnlineWindow`. |
+| `Tidhold:Chat:PresenceHeartbeatInterval` | `00:01:00` | Time between two reports from a visible page, which marks its account as present. Must be positive and shorter than `PresenceOnlineWindow`, so that an open page never shows as away. |
 
 ## WebDAV
 
@@ -378,8 +383,8 @@ over this file and over environment variables. Each setting has one of three lev
   - how this screen works: this section.
 - **Sensitive.** The setting weakens a protection when it is loosened: password lengths, session lifetimes, sign-in
   protection, rate limits, the lockout of public link passwords, the size limits and timeouts of thumbnails and
-  previews, the block list limits, the security log limits, the search for people, request size limits and the
-  alert thresholds. Also the settings that decide how long trash, versions, messages and activity are kept
+  previews, the block list limits, the security log limits, the search for people, the people listed in the chat
+  (`Chat:Directory`), request size limits and the alert thresholds. Also the settings that decide how long trash, versions, messages and activity are kept
   (`Trash:RetentionDays`, `Versions:RetentionDays`, `Versions:MaximumPerFile`, `Versions:Enabled`, `Chat:RetentionDays`,
   `Activity:RetentionDays`), since shortening one deletes the data of every user at the next purge. The settings screen marks it with a lock. Changing or resetting it asks the administrator for their
   password again, with the code of their authenticator app, or with a passkey when the account has no authenticator

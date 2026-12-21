@@ -19,8 +19,8 @@ public sealed class ChatTests
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
 
-        var created = await CreateAsync(ana, users: [bob.UserId]);
-        var listed = await ListAsync(bob);
+        var created = await ana.CreateConversationAsync(users: [bob.UserId]);
+        var listed = await bob.ConversationsAsync();
 
         listed.Should().ContainSingle();
         listed[0].GetProperty("id").GetGuid().Should().Be(created);
@@ -34,8 +34,8 @@ public sealed class ChatTests
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
 
-        var first = await CreateAsync(ana, users: [bob.UserId]);
-        var second = await CreateAsync(bob, users: [ana.UserId]);
+        var first = await ana.CreateConversationAsync(users: [bob.UserId]);
+        var second = await bob.CreateConversationAsync(users: [ana.UserId]);
 
         second.Should().Be(first);
     }
@@ -50,8 +50,8 @@ public sealed class ChatTests
         await factory.DisableAsync(gone);
         var family = await factory.CreateGroupAsync("Family", ana.UserId, bob, gone);
 
-        await CreateAsync(ana, groups: [family], title: "Family");
-        var listed = await ListAsync(ana);
+        await ana.CreateConversationAsync(groups: [family], title: "Family");
+        var listed = await ana.ConversationsAsync();
 
         listed[0].GetProperty("title").GetString().Should().Be("Family");
         listed[0].GetProperty("members").EnumerateArray().Select(member => member.GetProperty("displayName").GetString()).Should().Equal("bob");
@@ -104,13 +104,13 @@ public sealed class ChatTests
         using var factory = new TidholdServerFactory();
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
-        var conversation = await CreateAsync(ana, users: [bob.UserId]);
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId]);
 
-        await SendAsync(ana, conversation, "  Dinner at eight?  ");
-        var unread = (await ListAsync(bob))[0].GetProperty("unread").GetInt32();
-        var messages = await MessagesAsync(bob, conversation);
+        await ana.SendMessageAsync(conversation, "  Dinner at eight?  ");
+        var unread = (await bob.ConversationsAsync())[0].GetProperty("unread").GetInt32();
+        var messages = await bob.MessagesAsync(conversation);
         using var read = await bob.Api.PostAsync($"/api/chat/conversations/{conversation}/read", null, Token);
-        var after = (await ListAsync(bob))[0].GetProperty("unread").GetInt32();
+        var after = (await bob.ConversationsAsync())[0].GetProperty("unread").GetInt32();
 
         unread.Should().Be(1);
         messages.GetProperty("messages")[0].GetProperty("text").GetString().Should().Be("Dinner at eight?");
@@ -118,7 +118,7 @@ public sealed class ChatTests
         messages.GetProperty("messages")[0].GetProperty("mine").GetBoolean().Should().BeFalse();
         read.StatusCode.Should().Be(HttpStatusCode.NoContent);
         after.Should().Be(0);
-        (await ListAsync(ana))[0].GetProperty("unread").GetInt32().Should().Be(0);
+        (await ana.ConversationsAsync())[0].GetProperty("unread").GetInt32().Should().Be(0);
     }
 
     [Fact]
@@ -128,14 +128,14 @@ public sealed class ChatTests
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         using var eve = await ShareTestSession.SignInAsync(factory, "eve");
-        var conversation = await CreateAsync(ana, users: [bob.UserId]);
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId]);
 
         using var post = await eve.Api.PostAsync($"/api/chat/conversations/{conversation}/messages", new { text = "hi" }, Token);
         using var get = await eve.Api.Client.GetAsync(new Uri($"/api/chat/conversations/{conversation}/messages", UriKind.Relative), Token);
 
         post.StatusCode.Should().Be(HttpStatusCode.NotFound);
         get.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await ListAsync(eve)).Should().BeEmpty();
+        (await eve.ConversationsAsync()).Should().BeEmpty();
     }
 
     [Theory]
@@ -147,7 +147,7 @@ public sealed class ChatTests
         using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Chat:MessageMaximumLength"] = "10" });
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         var bob = await factory.CreateUserAsync("bob");
-        var conversation = await CreateAsync(ana, users: [bob]);
+        var conversation = await ana.CreateConversationAsync(users: [bob]);
 
         using var response = await ana.Api.PostAsync($"/api/chat/conversations/{conversation}/messages", new { text }, Token);
 
@@ -160,19 +160,19 @@ public sealed class ChatTests
         using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Chat:PageSize"] = "2" });
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         var bob = await factory.CreateUserAsync("bob");
-        var conversation = await CreateAsync(ana, users: [bob]);
+        var conversation = await ana.CreateConversationAsync(users: [bob]);
         foreach (var text in new[] { "one", "two", "three" })
         {
-            await SendAsync(ana, conversation, text);
+            await ana.SendMessageAsync(conversation, text);
         }
 
-        var latest = await MessagesAsync(ana, conversation);
+        var latest = await ana.MessagesAsync(conversation);
         var oldest = latest.GetProperty("messages")[0].GetProperty("id").GetInt64();
-        var older = await MessagesAsync(ana, conversation, oldest);
+        var older = await ana.MessagesAsync(conversation, oldest);
 
-        Texts(latest).Should().Equal("two", "three");
+        ChatRequests.Texts(latest).Should().Equal("two", "three");
         latest.GetProperty("hasMore").GetBoolean().Should().BeTrue();
-        Texts(older).Should().Equal("one");
+        ChatRequests.Texts(older).Should().Equal("one");
         older.GetProperty("hasMore").GetBoolean().Should().BeFalse();
     }
 
@@ -182,21 +182,21 @@ public sealed class ChatTests
         using var factory = new TidholdServerFactory();
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
-        var conversation = await CreateAsync(ana, users: [bob.UserId]);
-        await SendAsync(bob, conversation, "first");
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId]);
+        await bob.SendMessageAsync(conversation, "first");
 
         using var hidden = await ana.Api.PostAsync($"/api/chat/conversations/{conversation}/hide", null, Token);
-        var anaList = await ListAsync(ana);
-        var bobList = await ListAsync(bob);
-        await SendAsync(bob, conversation, "second");
-        var anaListAfter = await ListAsync(ana);
+        var anaList = await ana.ConversationsAsync();
+        var bobList = await bob.ConversationsAsync();
+        await bob.SendMessageAsync(conversation, "second");
+        var anaListAfter = await ana.ConversationsAsync();
 
         hidden.StatusCode.Should().Be(HttpStatusCode.NoContent);
         anaList.Should().BeEmpty();
         bobList.Should().ContainSingle();
         anaListAfter.Should().ContainSingle();
         anaListAfter[0].GetProperty("unread").GetInt32().Should().Be(1, "hiding marks the earlier messages as read");
-        Texts(await MessagesAsync(ana, conversation)).Should().Equal("first", "second");
+        ChatRequests.Texts(await ana.MessagesAsync(conversation)).Should().Equal("first", "second");
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class ChatTests
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         using var eve = await ShareTestSession.SignInAsync(factory, "eve");
-        var conversation = await CreateAsync(ana, users: [bob.UserId]);
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId]);
 
         using var hidden = await eve.Api.PostAsync($"/api/chat/conversations/{conversation}/hide", null, Token);
 
@@ -219,13 +219,13 @@ public sealed class ChatTests
         using var factory = new TidholdServerFactory();
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
-        var conversation = await CreateAsync(ana, users: [bob.UserId]);
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId]);
         (await ana.Api.PostAsync($"/api/chat/conversations/{conversation}/hide", null, Token)).Dispose();
 
-        var again = await CreateAsync(ana, users: [bob.UserId]);
+        var again = await ana.CreateConversationAsync(users: [bob.UserId]);
 
         again.Should().Be(conversation);
-        (await ListAsync(ana)).Should().ContainSingle();
+        (await ana.ConversationsAsync()).Should().ContainSingle();
     }
 
     [Fact]
@@ -234,12 +234,12 @@ public sealed class ChatTests
         using var factory = new TidholdServerFactory();
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
-        var conversation = await CreateAsync(ana, users: [bob.UserId]);
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId]);
 
         using var left = await ana.Api.DeleteAsync($"/api/chat/conversations/{conversation}/membership", Token);
 
         left.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
-        (await ListAsync(ana)).Should().ContainSingle();
+        (await ana.ConversationsAsync()).Should().ContainSingle();
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public sealed class ChatTests
         using (var bobSession = await ApiSession.StartAsync(factory, Token))
         {
             (await bobSession.SignInAsync("bob", AccountSeeder.Password, Token)).Dispose();
-            var conversation = await CreateAsync(ana, users: [bob]);
+            var conversation = await ana.CreateConversationAsync(users: [bob]);
             using var sent = await bobSession.PostAsync($"/api/chat/conversations/{conversation}/messages", new { text = "bye" }, Token);
             sent.StatusCode.Should().Be(HttpStatusCode.Created);
         }
@@ -262,8 +262,8 @@ public sealed class ChatTests
             (await users.DeleteAsync(await factory.FindUserAsync("bob"))).Succeeded.Should().BeTrue();
         }
 
-        var listed = await ListAsync(ana);
-        var message = (await MessagesAsync(ana, listed[0].GetProperty("id").GetGuid())).GetProperty("messages")[0];
+        var listed = await ana.ConversationsAsync();
+        var message = (await ana.MessagesAsync(listed[0].GetProperty("id").GetGuid())).GetProperty("messages")[0];
 
         listed[0].GetProperty("members").EnumerateArray().Should().BeEmpty();
         message.GetProperty("text").GetString().Should().Be("bye");
@@ -276,14 +276,14 @@ public sealed class ChatTests
         using var factory = new TidholdServerFactory();
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
-        var conversation = await CreateAsync(ana, users: [bob.UserId]);
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId]);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
 
         using var stream = await bob.Api.Client.GetAsync(new Uri("/api/chat/events", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         using var reader = new StreamReader(await stream.Content.ReadAsStreamAsync(timeout.Token));
-        await SendAsync(ana, conversation, "Are you there?");
-        var data = await ReadEventAsync(reader, "message", timeout.Token);
+        await ana.SendMessageAsync(conversation, "Are you there?");
+        var data = await ChatRequests.ReadEventAsync(reader, "message", timeout.Token);
 
         stream.Content.Headers.ContentType.Should().NotBeNull();
         stream.Content.Headers.ContentType.MediaType.Should().Be("text/event-stream");
@@ -302,7 +302,7 @@ public sealed class ChatTests
         });
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
-        var conversation = await CreateAsync(ana, users: [bob.UserId]);
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId]);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         using var stream = await bob.Api.Client.GetAsync(new Uri("/api/chat/events", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, timeout.Token);
@@ -310,7 +310,7 @@ public sealed class ChatTests
         await reader.ReadLineAsync(timeout.Token);
 
         await factory.DisableAsync(bob.UserId);
-        await SendAsync(ana, conversation, "secret plans");
+        await ana.SendMessageAsync(conversation, "secret plans");
         var rest = await reader.ReadToEndAsync(timeout.Token);
 
         rest.Should().NotContain("secret plans");
@@ -325,12 +325,12 @@ public sealed class ChatTests
         var ids = new List<Guid>();
         foreach (var title in new[] { "one", "two", "three" })
         {
-            var id = await CreateAsync(ana, users: [bob], title: title);
-            await SendAsync(ana, id, title);
+            var id = await ana.CreateConversationAsync(users: [bob], title: title);
+            await ana.SendMessageAsync(id, title);
             ids.Add(id);
         }
 
-        var listed = await ListAsync(ana);
+        var listed = await ana.ConversationsAsync();
 
         listed.Select(entry => entry.GetProperty("title").GetString()).Should().Equal("three", "two");
     }
@@ -371,46 +371,5 @@ public sealed class ChatTests
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         state.GetProperty("modules").EnumerateArray().Select(module => module.GetString()).Should().NotContain("chat");
-    }
-
-    private static async Task<Guid> CreateAsync(ShareTestSession session, Guid[]? users = null, Guid[]? groups = null, string? title = null)
-    {
-        using var response = await session.Api.PostAsync("/api/chat/conversations", new { title, userIds = users ?? [], groupIds = groups ?? [] }, Token);
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.Created, HttpStatusCode.OK);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Token));
-        return json.RootElement.GetProperty("id").GetGuid();
-    }
-
-    private static async Task SendAsync(ShareTestSession session, Guid conversation, string text)
-    {
-        using var response = await session.Api.PostAsync($"/api/chat/conversations/{conversation}/messages", new { text }, Token);
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-    }
-
-    private static async Task<JsonElement[]> ListAsync(ShareTestSession session) =>
-        [.. (await session.GetJsonAsync("/api/chat/conversations")).EnumerateArray()];
-
-    private static Task<JsonElement> MessagesAsync(ShareTestSession session, Guid conversation, long? before = null) =>
-        session.GetJsonAsync($"/api/chat/conversations/{conversation}/messages{(before is { } id ? $"?before={id}" : string.Empty)}");
-
-    private static string?[] Texts(JsonElement page) => [.. page.GetProperty("messages").EnumerateArray().Select(message => message.GetProperty("text").GetString())];
-
-    private static async Task<JsonElement> ReadEventAsync(StreamReader reader, string name, CancellationToken cancellationToken)
-    {
-        var current = string.Empty;
-        while (await reader.ReadLineAsync(cancellationToken) is { } line)
-        {
-            if (line.StartsWith("event: ", StringComparison.Ordinal))
-            {
-                current = line["event: ".Length..];
-            }
-            else if (line.StartsWith("data: ", StringComparison.Ordinal) && string.Equals(current, name, StringComparison.Ordinal))
-            {
-                using var json = JsonDocument.Parse(line["data: ".Length..]);
-                return json.RootElement.Clone();
-            }
-        }
-
-        throw new InvalidOperationException($"The stream ended before a {name} event.");
     }
 }

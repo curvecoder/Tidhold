@@ -67,4 +67,32 @@ internal sealed class ChatOptions
     /// <summary>Time between two passes that delete the messages older than <see cref="RetentionDays"/>.</summary>
     [ReadAtStart]
     public TimeSpan RetentionInterval { get; init; } = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Who each account may write to: every active account, or only the people sharing at least one group with it. The same
+    /// rule decides whose presence an account sees (ADR 0038).
+    /// </summary>
+    public ChatDirectoryScope Directory { get; init; } = ChatDirectoryScope.Everyone;
+
+    /// <summary>Most people listed to choose from, in the order of their names.</summary>
+    public int MaximumListedPeople { get; init; } = 500;
+
+    /// <summary>Time since the last sign of life of a page within which its account shows as online.</summary>
+    public TimeSpan PresenceOnlineWindow { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>Time since the last sign of life within which an account shows as away. Older, it shows as offline.</summary>
+    public TimeSpan PresenceAwayWindow { get; init; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>Time between two signs of life of a visible page, shorter than <see cref="PresenceOnlineWindow"/>.</summary>
+    public TimeSpan PresenceHeartbeatInterval { get; init; } = TimeSpan.FromMinutes(1);
+}
+
+/// <summary>Who the chat lists to an account as people it may write to (ADR 0038).</summary>
+internal enum ChatDirectoryScope
+{
+    /// <summary>Every active account of the instance.</summary>
+    Everyone,
+
+    /// <summary>The active accounts sharing at least one group with the caller.</summary>
+    SharedGroups,
 }

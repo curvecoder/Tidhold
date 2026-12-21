@@ -65,9 +65,9 @@ internal sealed class SettingsCatalog
     /// <summary>
     /// Settings that weaken a protection when they are raised or lowered: sign-in and link lockouts, password lengths, session
     /// and link lifetimes, request limits, the block list, the security log, the limits that bound a hostile file in the
-    /// thumbnail and conversion processes, the directory search that could list every account, and the alerts. Also the
-    /// settings that decide how long users' trash, versions, messages and activity are kept: shortening them deletes that data
-    /// at the next purge. A stolen session alone cannot change them (ADR 0037).
+    /// thumbnail and conversion processes, the directory search and the chat directory that could list every account, and the
+    /// alerts. Also the settings that decide how long users' trash, versions, messages and activity are kept: shortening them
+    /// deletes that data at the next purge. A stolen session alone cannot change them (ADR 0037).
     /// </summary>
     private static readonly FrozenSet<string> SensitiveKeys = new[]
     {
@@ -78,7 +78,7 @@ internal sealed class SettingsCatalog
         "Tidhold:Activity:RetentionDays", "Tidhold:Chat:RetentionDays", "Tidhold:Trash:RetentionDays",
         "Tidhold:Versions:Enabled", "Tidhold:Versions:MaximumPerFile", "Tidhold:Versions:RetentionDays",
         "Tidhold:BlockList:MaximumEntries", "Tidhold:BlockList:MaximumDuration",
-        "Tidhold:Chat:RequestBodyLimit",
+        "Tidhold:Chat:RequestBodyLimit", "Tidhold:Chat:Directory",
         "Tidhold:Notifications:CheckInterval", "Tidhold:Notifications:RepeatInterval", "Tidhold:Notifications:ErrorThreshold", "Tidhold:Notifications:ErrorWindow",
         "Tidhold:Previews:ConversionTimeout", "Tidhold:Previews:MaximumConcurrentConversions", "Tidhold:Previews:MaximumWaiting",
         "Tidhold:Previews:SourceMaximumBytes", "Tidhold:Previews:OutputMaximumBytes", "Tidhold:Previews:CacheMaximumBytes",

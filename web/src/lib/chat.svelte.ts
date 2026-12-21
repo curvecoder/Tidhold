@@ -1,4 +1,4 @@
-import type { ChatMessage, ConversationSummary, MessagePage } from './contracts'
+import type { ChatDirectory, ChatMessage, ChatPerson, ConversationSummary, LeftConversation, MessagePage } from './contracts'
 
 /** Address of the stream of new messages (ADR 0026). */
 export const chatEventsUrl = '/api/chat/events'
@@ -30,6 +30,37 @@ export function conversationName(conversation: ConversationSummary): string {
   return conversation.title ?? conversation.members.map((member) => member.displayName).join(', ')
 }
 
+/** A notice as the screen words it: the translation key and the names it holds, null for a deleted account. */
+export interface Notice {
+  key: string
+  values: Record<string, string | null>
+}
+
+/** How the screen words a notice of a change of members, or undefined for a written message (ADR 0038). */
+export function noticeOf(message: ChatMessage): Notice | undefined {
+  switch (message.kind) {
+    case 'left':
+      return { key: 'chat.notice.left', values: { name: message.authorName } }
+    case 'rejoined':
+      return { key: 'chat.notice.rejoined', values: { name: message.authorName } }
+    case 'removed':
+      return { key: 'chat.notice.removed', values: { name: message.authorName, subject: message.subjectName } }
+    case 'invited':
+      return { key: 'chat.notice.invited', values: { name: message.authorName, subject: message.subjectName } }
+    default:
+      return undefined
+  }
+}
+
+// Léa and Lea, or HÉLÈNE and helene, are the same name to someone typing in a filter.
+const comparable = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase()
+
+/** The people whose name holds the text, whatever its case and accents. */
+export function filterPeople(people: ChatPerson[], text: string): ChatPerson[] {
+  const wanted = comparable(text.trim())
+  return wanted === '' ? people : people.filter((person) => comparable(person.displayName).includes(wanted))
+}
+
 const conversationsPath = '/api/chat/conversations'
 
 function messagesPath(id: string): string {
@@ -48,6 +79,10 @@ export class Chat {
   /** True while the stream of new messages is refused and waits to be opened again. */
   streamError = $state(false)
   openId = $state<string | undefined>(undefined)
+  /** Group conversations the account left and may come back to. */
+  left = $state<LeftConversation[]>([])
+  /** The people the account may write to, read when a list of them is shown. */
+  directory = $state<ChatDirectory | null>(null)
   readonly unread = $derived(this.conversations.reduce((total, conversation) => total + conversation.unread, 0))
 
   #stream: EventStream | undefined
@@ -73,6 +108,8 @@ export class Chat {
     this.messages = []
     this.openId = undefined
     this.hasMore = false
+    this.left = []
+    this.directory = null
   }
 
   #open() {
@@ -157,9 +194,41 @@ export class Chat {
     return created
   }
 
-  /** Takes the conversation off the list until its next message. The account stays in it (ADR 0036). */
-  async hide(id: string): Promise<void> {
-    await this.api.post(`${conversationsPath}/${id}/hide`)
+  async loadLeft(): Promise<void> {
+    this.left = await this.api.get<LeftConversation[]>(`${conversationsPath}/left`)
+  }
+
+  /** Reads the people the account may write to, with their presence. */
+  async loadDirectory(): Promise<void> {
+    this.directory = await this.api.get<ChatDirectory>('/api/chat/people')
+  }
+
+  /** Leaves a group conversation. The others read a notice, and the account may come back from the left ones. */
+  async leave(id: string): Promise<void> {
+    await this.api.post(`${conversationsPath}/${id}/leave`)
+    this.#drop(id)
+    await this.loadLeft()
+  }
+
+  async rejoin(id: string): Promise<void> {
+    await this.api.post(`${conversationsPath}/${id}/rejoin`)
+    this.left = this.left.filter((conversation) => conversation.id !== id)
+    await this.reload()
+  }
+
+  /** Removes a member. Only the creator may, and the person removed comes back only when invited again. */
+  async remove(id: string, userId: string): Promise<void> {
+    await this.api.post(`${conversationsPath}/${id}/members/${userId}/remove`)
+    await this.reload()
+  }
+
+  /** Brings people, and the members of groups, into a group conversation. */
+  async invite(id: string, request: { userIds: string[]; groupIds: string[] }): Promise<void> {
+    await this.api.post(`${conversationsPath}/${id}/members`, request)
+    await this.reload()
+  }
+
+  #drop(id: string) {
     if (this.openId === id) {
       this.close()
     }
@@ -167,7 +236,23 @@ export class Chat {
     this.conversations = this.conversations.filter((conversation) => conversation.id !== id)
   }
 
+  /** Takes the conversation off the list until its next message. The account stays in it (ADR 0036). */
+  async hide(id: string): Promise<void> {
+    await this.api.post(`${conversationsPath}/${id}/hide`)
+    this.#drop(id)
+  }
+
   #receive(message: ChatMessage) {
+    // The account left from another page, or the creator removed it: the conversation is no longer its own.
+    if ((message.kind === 'left' && message.mine) || (message.kind === 'removed' && message.aboutMe)) {
+      this.#drop(message.conversationId)
+      if (message.mine) {
+        void this.loadLeft()
+      }
+
+      return
+    }
+
     const known = this.conversations.find((conversation) => conversation.id === message.conversationId)
     if (known === undefined) {
       // A conversation someone else just started, or one this account hid: the list does not have it.
@@ -185,6 +270,11 @@ export class Chat {
     this.conversations = [updated, ...this.conversations.filter((conversation) => conversation.id !== known.id)]
     if (isOpen && !message.mine) {
       void this.api.post(`${conversationsPath}/${message.conversationId}/read`)
+    }
+
+    // Someone came or went: the members shown come from the server.
+    if (message.kind !== 'text') {
+      void this.reload()
     }
   }
 

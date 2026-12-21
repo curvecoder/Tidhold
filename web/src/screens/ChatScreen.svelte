@@ -1,32 +1,42 @@
 <script lang="ts">
-  import { tick } from 'svelte'
-  import type { ApiClient } from '../lib/api'
-  import { conversationName, type Chat } from '../lib/chat.svelte'
-  import type { DirectoryResult } from '../lib/contracts'
+  import { onMount, tick } from 'svelte'
+  import { conversationName, noticeOf, type Chat } from '../lib/chat.svelte'
+  import type { ChatMessage, ChatPerson } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { t, tn } from '../lib/i18n.svelte'
   import { hrefOf } from '../lib/router'
   import { Task } from '../lib/task.svelte'
+  import ConfirmDialog from '../components/ConfirmDialog.svelte'
   import ErrorText from '../components/ErrorText.svelte'
+  import PeoplePicker from '../components/PeoplePicker.svelte'
+  import PresenceLabel from '../components/PresenceLabel.svelte'
   import MessageCircle from '@lucide/svelte/icons/message-circle'
   import Plus from '@lucide/svelte/icons/plus'
+  import UserMinus from '@lucide/svelte/icons/user-minus'
+  import UserPlus from '@lucide/svelte/icons/user-plus'
 
-  let { api, chat, conversation, error = '' }: { api: ApiClient; chat: Chat; conversation?: string; error?: string } = $props()
+  let { chat, conversation, error = '' }: { chat: Chat; conversation?: string; error?: string } = $props()
 
   const task = new Task()
   let creating = $state(false)
-  let query = $state('')
+  let inviting = $state(false)
   let title = $state('')
-  let found = $state<DirectoryResult | null>(null)
   let chosenUsers = $state<string[]>([])
   let chosenGroups = $state<string[]>([])
   let draft = $state('')
   let thread = $state<HTMLOListElement | undefined>()
+  /** The question asked before leaving or removing someone, or null. */
+  let confirming = $state<{ action: 'leave' } | { action: 'remove'; person: ChatPerson } | null>(null)
 
   const current = $derived(chat.conversations.find((entry) => entry.id === conversation))
 
+  onMount(() => {
+    void task.run(() => chat.loadLeft())
+  })
+
   $effect(() => {
     const id = conversation
+    inviting = false
     if (id === undefined) {
       chat.close()
       return
@@ -49,23 +59,50 @@
     }
   })
 
-  async function search() {
-    await task.run(async () => {
-      found = await api.get<DirectoryResult>(`/api/directory?query=${encodeURIComponent(query.trim())}`)
-    })
+  function resetChoice() {
+    title = ''
+    chosenUsers = []
+    chosenGroups = []
+  }
+
+  // The list is read each time it opens, so that the presence shown is the current one.
+  async function toggleCreating() {
+    creating = !creating
+    inviting = false
+    resetChoice()
+    if (creating) {
+      await task.run(() => chat.loadDirectory())
+    }
+  }
+
+  async function toggleInviting() {
+    inviting = !inviting
+    creating = false
+    resetChoice()
+    if (inviting) {
+      await task.run(() => chat.loadDirectory())
+    }
   }
 
   async function start() {
     await task.run(async () => {
       const created = await chat.create({ title: title.trim() === '' ? undefined : title.trim(), userIds: chosenUsers, groupIds: chosenGroups })
       creating = false
-      found = null
-      query = ''
-      title = ''
-      chosenUsers = []
-      chosenGroups = []
+      resetChoice()
       location.hash = hrefOf({ name: 'chat', conversation: created.id })
     })
+  }
+
+  async function invite() {
+    const id = conversation
+    if (id === undefined) {
+      return
+    }
+
+    if (await task.run(() => chat.invite(id, { userIds: chosenUsers, groupIds: chosenGroups }))) {
+      inviting = false
+      resetChoice()
+    }
   }
 
   async function send() {
@@ -93,13 +130,46 @@
       location.hash = hrefOf({ name: 'chat' })
     }
   }
+
+  async function confirmed() {
+    const id = conversation
+    const question = confirming
+    if (id === undefined || question === null) {
+      return
+    }
+
+    const done = await task.run(() => (question.action === 'leave' ? chat.leave(id) : chat.remove(id, question.person.id)))
+    confirming = null
+    if (done && question.action === 'leave') {
+      location.hash = hrefOf({ name: 'chat' })
+    }
+  }
+
+  async function rejoin(id: string) {
+    if (await task.run(() => chat.rejoin(id))) {
+      location.hash = hrefOf({ name: 'chat', conversation: id })
+    }
+  }
+
+  /** A notice in the reader's language, a deleted account standing in for a name that no longer exists. */
+  function noticeText(message: ChatMessage): string {
+    const notice = noticeOf(message)
+    if (notice === undefined) {
+      return message.text
+    }
+
+    const values = Object.fromEntries(Object.entries(notice.values).map(([name, value]) => [name, value ?? t('chat.deleted-account')]))
+    return t(notice.key, values)
+  }
+
+  const currentName = $derived(current === undefined ? '' : conversationName(current) || t('chat.nobody-left'))
 </script>
 
 <div class="chat" class:reading={conversation !== undefined}>
   <section class="list" aria-label={t('chat.conversations')}>
     <div class="toolbar">
       <h2>{t('chat.title')}</h2>
-      <button type="button" class="secondary" onclick={() => (creating = !creating)} aria-expanded={creating}>
+      <button type="button" class="secondary" onclick={toggleCreating} aria-expanded={creating}>
         <Plus size={16} strokeWidth={1.75} aria-hidden="true" />{t('chat.new')}
       </button>
     </div>
@@ -107,37 +177,16 @@
     <ErrorText message={error} />
     <ErrorText message={chat.streamError ? t('chat.stream-refused') : ''} />
     {#if creating}
-      <div class="card new">
-        <form class="inline" onsubmit={onSubmit(search)}>
+      <form class="card new" aria-label={t('chat.new')} onsubmit={onSubmit(start)}>
+        {#if chat.directory !== null}
+          <PeoplePicker directory={chat.directory} bind:users={chosenUsers} bind:groups={chosenGroups} />
           <label>
-            {t('chat.find')}
-            <input bind:value={query} required />
+            {t('chat.name')}
+            <input bind:value={title} placeholder={t('chat.name-hint')} />
           </label>
-          <button type="submit" class="secondary" disabled={task.busy}>{t('chat.search')}</button>
-        </form>
-        {#if found !== null}
-          {#if found.users.length + found.groups.length === 0}
-            <p class="muted">{t('chat.no-match')}</p>
-          {:else}
-            <form onsubmit={onSubmit(start)}>
-              <fieldset>
-                <legend>{t('chat.people')}</legend>
-                {#each found.users as user (user.id)}
-                  <label class="check"><input type="checkbox" value={user.id} bind:group={chosenUsers} />{user.displayName}</label>
-                {/each}
-                {#each found.groups as group (group.id)}
-                  <label class="check"><input type="checkbox" value={group.id} bind:group={chosenGroups} />{t('chat.group-name', { name: group.name })}</label>
-                {/each}
-              </fieldset>
-              <label>
-                {t('chat.name')}
-                <input bind:value={title} placeholder={t('chat.name-hint')} />
-              </label>
-              <button type="submit" disabled={task.busy || chosenUsers.length + chosenGroups.length === 0}>{t('chat.start')}</button>
-            </form>
-          {/if}
+          <button type="submit" disabled={task.busy || chosenUsers.length + chosenGroups.length === 0}>{t('chat.start')}</button>
         {/if}
-      </div>
+      </form>
     {/if}
 
     {#if chat.conversations.length === 0}
@@ -149,33 +198,87 @@
             <a href={hrefOf({ name: 'chat', conversation: entry.id })} aria-current={entry.id === conversation ? 'page' : undefined}>
               <span class="who">{conversationName(entry) || t('chat.nobody-left')}</span>
               {#if entry.unread > 0}<span class="badge" aria-label={tn('chat.unread', entry.unread)}>{entry.unread}</span>{/if}
-              {#if entry.lastMessage !== null}<span class="preview">{entry.lastMessage.text}</span>{/if}
+              {#if entry.lastMessage !== null}<span class="preview">{noticeText(entry.lastMessage)}</span>{/if}
             </a>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if chat.left.length > 0}
+      <h3 class="left-title">{t('chat.left-title')}</h3>
+      <ul aria-label={t('chat.left-title')}>
+        {#each chat.left as entry (entry.id)}
+          {@const name = entry.title ?? entry.members.map((member) => member.displayName).join(', ')}
+          <li class="left">
+            <span class="who">{name || t('chat.nobody-left')}</span>
+            <button type="button" class="secondary" aria-label={t('chat.rejoin-label', { name: name || t('chat.nobody-left') })} onclick={() => rejoin(entry.id)} disabled={task.busy}>
+              {t('chat.rejoin')}
+            </button>
           </li>
         {/each}
       </ul>
     {/if}
   </section>
 
-  <section class="thread" aria-label={current === undefined ? t('chat.title') : conversationName(current)}>
+  <section class="thread" aria-label={current === undefined ? t('chat.title') : currentName}>
     {#if conversation === undefined}
       <p class="empty muted"><MessageCircle size={18} strokeWidth={1.75} aria-hidden="true" />{t('chat.pick')}</p>
     {:else}
       <div class="toolbar">
         <a class="back" href={hrefOf({ name: 'chat' })}>{t('chat.back')}</a>
-        <h3>{current === undefined ? '' : conversationName(current) || t('chat.nobody-left')}</h3>
+        <h3>{currentName}</h3>
+        {#if current?.isGroup}
+          <button type="button" class="secondary" onclick={toggleInviting} aria-expanded={inviting}>
+            <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />{t('chat.invite')}
+          </button>
+        {/if}
         <button type="button" class="secondary" title={t('chat.hide-detail')} onclick={hide}>{t('chat.hide')}</button>
+        {#if current?.isGroup}
+          <button type="button" class="danger" onclick={() => (confirming = { action: 'leave' })}>{t('chat.leave')}</button>
+        {/if}
       </div>
+      {#if current !== undefined && current.members.length > 0}
+        <ul class="members" aria-label={t('chat.members')}>
+          {#each current.members as member (member.id)}
+            <li>
+              <span>{member.displayName}</span>
+              <PresenceLabel presence={member.presence} />
+              {#if current.isCreator}
+                <button
+                  type="button"
+                  class="icon danger"
+                  aria-label={t('chat.remove-label', { name: member.displayName })}
+                  title={t('chat.remove-label', { name: member.displayName })}
+                  onclick={() => (confirming = { action: 'remove', person: member })}
+                >
+                  <UserMinus size={16} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if inviting && chat.directory !== null && current !== undefined}
+        <form class="card new" aria-label={t('chat.invite')} onsubmit={onSubmit(invite)}>
+          <PeoplePicker directory={chat.directory} exclude={current.members.map((member) => member.id)} bind:users={chosenUsers} bind:groups={chosenGroups} />
+          <button type="submit" disabled={task.busy || chosenUsers.length + chosenGroups.length === 0}>{t('chat.invite-send')}</button>
+        </form>
+      {/if}
       <ErrorText message={task.error} />
       <ol bind:this={thread} aria-label={t('chat.messages')}>
         {#if chat.hasMore}
           <li class="earlier"><button type="button" class="secondary" onclick={() => task.run(() => chat.loadEarlier())}>{t('chat.earlier')}</button></li>
         {/if}
         {#each chat.messages as message (message.id)}
-          <li class:mine={message.mine}>
-            <span class="meta">{message.mine ? t('chat.you') : (message.authorName ?? t('chat.deleted-account'))} · {formatDateTime(message.sentAt)}</span>
-            <p>{message.text}</p>
-          </li>
+          {#if message.kind === 'text'}
+            <li class:mine={message.mine}>
+              <span class="meta">{message.mine ? t('chat.you') : (message.authorName ?? t('chat.deleted-account'))} · {formatDateTime(message.sentAt)}</span>
+              <p>{message.text}</p>
+            </li>
+          {:else}
+            <li class="notice">{noticeText(message)} · <span class="meta">{formatDateTime(message.sentAt)}</span></li>
+          {/if}
         {/each}
       </ol>
       <form class="composer" onsubmit={onSubmit(send)}>
@@ -185,6 +288,30 @@
     {/if}
   </section>
 </div>
+
+{#if confirming !== null && current !== undefined}
+  {#if confirming.action === 'leave'}
+    <ConfirmDialog
+      title={t('chat.leave-title')}
+      message={t('chat.leave-message')}
+      confirmLabel={t('chat.leave')}
+      danger
+      busy={task.busy}
+      onConfirm={confirmed}
+      onCancel={() => (confirming = null)}
+    />
+  {:else}
+    <ConfirmDialog
+      title={t('chat.remove-title', { name: confirming.person.displayName })}
+      message={t('chat.remove-message', { name: confirming.person.displayName })}
+      confirmLabel={t('chat.remove')}
+      danger
+      busy={task.busy}
+      onConfirm={confirmed}
+      onCancel={() => (confirming = null)}
+    />
+  {/if}
+{/if}
 
 <style>
   .chat {
@@ -213,19 +340,41 @@
     margin-bottom: 12px;
   }
 
-  fieldset {
-    display: grid;
-    gap: 4px;
-    margin: 0 0 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-    padding: 8px 12px;
+  .members {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 0;
+    padding: 0;
+    color: var(--text);
+    font-size: 13px;
+    list-style: none;
   }
 
-  .check {
+  .members li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .members button {
+    min-width: 28px;
+    min-height: 28px;
+  }
+
+  .left-title {
+    margin: 20px 0 8px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  ul li.left {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
+    padding: 4px 12px;
   }
 
   ul {
@@ -322,6 +471,17 @@
   ol li.earlier {
     justify-self: center;
     background: none;
+  }
+
+  ol li.notice {
+    justify-self: center;
+    max-width: 100%;
+    padding: 2px 12px;
+    background: none;
+    color: var(--muted);
+    font-size: 13px;
+    font-style: italic;
+    text-align: center;
   }
 
   .meta {

@@ -2,6 +2,7 @@ using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Accounts;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 
@@ -26,6 +27,15 @@ internal static class ChatEndpoints
         chat.MapPost("/conversations/{id:guid}/messages", SendAsync).WithMetadata(bodyLimit);
         chat.MapPost("/conversations/{id:guid}/read", MarkReadAsync);
         chat.MapPost("/conversations/{id:guid}/hide", HideAsync);
+        chat.MapGet("/conversations/left", LeftAsync);
+        chat.MapPost("/conversations/{id:guid}/leave", LeaveAsync);
+        chat.MapPost("/conversations/{id:guid}/rejoin", RejoinAsync);
+        chat.MapPost("/conversations/{id:guid}/members", InviteAsync).WithMetadata(bodyLimit);
+        chat.MapPost("/conversations/{id:guid}/members/{userId:guid}/remove", RemoveAsync);
+        chat.MapGet("/people", PeopleAsync);
+        chat.MapPost("/heartbeat", Heartbeat);
+        chat.MapGet("/presence", PresencePreferenceAsync);
+        chat.MapPut("/presence", SetPresencePreferenceAsync);
         chat.MapGet("/events", Events);
         return endpoints;
     }
@@ -59,6 +69,67 @@ internal static class ChatEndpoints
         ShareEndpoints.CallerOf(context, users) is { } caller
             ? await chat.HideAsync(caller, id, context.RequestAborted).ConfigureAwait(false)
             : TypedResults.Unauthorized();
+
+    private static async Task<IResult> LeftAsync(HttpContext context, UserManager<TidholdUser> users, ChatMembershipService membership) =>
+        ShareEndpoints.CallerOf(context, users) is { } caller
+            ? TypedResults.Ok(await membership.LeftAsync(caller, context.RequestAborted).ConfigureAwait(false))
+            : TypedResults.Unauthorized();
+
+    private static async Task<IResult> LeaveAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, ChatMembershipService membership) =>
+        ShareEndpoints.CallerOf(context, users) is { } caller
+            ? await membership.LeaveAsync(caller, id, context.RequestAborted).ConfigureAwait(false)
+            : TypedResults.Unauthorized();
+
+    private static async Task<IResult> RejoinAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, ChatMembershipService membership) =>
+        ShareEndpoints.CallerOf(context, users) is { } caller
+            ? await membership.RejoinAsync(caller, id, context.RequestAborted).ConfigureAwait(false)
+            : TypedResults.Unauthorized();
+
+    private static async Task<IResult> InviteAsync(HttpContext context, Guid id, InviteRequest request, UserManager<TidholdUser> users, ChatMembershipService membership) =>
+        ShareEndpoints.CallerOf(context, users) is { } caller
+            ? await membership.InviteAsync(caller, id, request, context.RequestAborted).ConfigureAwait(false)
+            : TypedResults.Unauthorized();
+
+    private static async Task<IResult> RemoveAsync(HttpContext context, Guid id, Guid userId, UserManager<TidholdUser> users, ChatMembershipService membership) =>
+        ShareEndpoints.CallerOf(context, users) is { } caller
+            ? await membership.RemoveAsync(caller, id, userId, context.RequestAborted).ConfigureAwait(false)
+            : TypedResults.Unauthorized();
+
+    private static async Task<IResult> PeopleAsync(HttpContext context, UserManager<TidholdUser> users, ChatDirectory directory) =>
+        ShareEndpoints.CallerOf(context, users) is { } caller
+            ? TypedResults.Ok(await directory.ListAsync(caller, context.RequestAborted).ConfigureAwait(false))
+            : TypedResults.Unauthorized();
+
+    // A visible page sends this while it stays open. The answer tells it when to send the next one, so the interval is a
+    // setting of the server and never a number written in the interface.
+    private static IResult Heartbeat(HttpContext context, UserManager<TidholdUser> users, ChatPresence presence, IOptions<ChatOptions> options)
+    {
+        if (ShareEndpoints.CallerOf(context, users) is not { } caller)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        presence.Seen(caller);
+        return TypedResults.Ok(new HeartbeatAnswer((int)Math.Ceiling(options.Value.PresenceHeartbeatInterval.TotalSeconds)));
+    }
+
+    private static async Task<IResult> PresencePreferenceAsync(HttpContext context, UserManager<TidholdUser> users)
+    {
+        var user = await users.GetUserAsync(context.User).ConfigureAwait(false);
+        return user is null ? TypedResults.Unauthorized() : TypedResults.Ok(new PresencePreference(user.HidesPresence));
+    }
+
+    private static async Task<IResult> SetPresencePreferenceAsync(HttpContext context, PresencePreference request, UserManager<TidholdUser> users)
+    {
+        if (await users.GetUserAsync(context.User).ConfigureAwait(false) is not { } user)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        user.HidesPresence = request.Hidden;
+        var saved = await users.UpdateAsync(user).ConfigureAwait(false);
+        return saved.Succeeded ? TypedResults.NoContent() : TypedResults.ValidationProblem(IdentityErrors.ToDictionary(saved));
+    }
 
     private static IResult Events(
         HttpContext context, UserManager<TidholdUser> users, ChatEvents events, ChatSessionCheck session, IOptions<ChatOptions> options, TimeProvider time)

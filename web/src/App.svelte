@@ -7,6 +7,7 @@
   import { InstallPrompt } from './lib/install.svelte'
   import { clearOwnCaches } from './lib/shell'
   import { Chat } from './lib/chat.svelte'
+  import { PresenceHeartbeat } from './lib/presence'
   import ChatScreen from './screens/ChatScreen.svelte'
   import MessageCircle from '@lucide/svelte/icons/message-circle'
   import UploadPanel from './components/UploadPanel.svelte'
@@ -95,6 +96,7 @@
 
   // Kept by the application too, so the number of unread messages shows on every page.
   const chat = new Chat(api, (url) => new EventSource(url))
+  const heartbeat = new PresenceHeartbeat(api)
   let chatError = $state('')
   const chatOn = $derived(session?.user != null && (session.modules ?? []).includes('chat'))
   const davOn = $derived((session?.modules ?? []).includes('dav'))
@@ -108,7 +110,11 @@
 
     chatError = ''
     chat.start().catch((error: unknown) => (chatError = describeError(error)))
-    return () => chat.stop()
+    heartbeat.start()
+    return () => {
+      heartbeat.stop()
+      chat.stop()
+    }
   })
 
   // The badge of the activity item: read at sign-in, then every few minutes while the tab stays open.
@@ -256,7 +262,7 @@
   {#if loadError || session === null || route.name === 'link' || !session.user}
     <!-- Shown above. -->
   {:else if route.name === 'account'}
-    <AccountScreen {api} user={session.user} {davOn} {install} onSessionChanged={refresh} />
+    <AccountScreen {api} user={session.user} {davOn} {chatOn} {install} onSessionChanged={refresh} />
   {:else if route.name === 'admin' && !session.user.isAdministrator}
     <p>{t('app.admin.only')}</p>
   {:else if route.name === 'admin' && !session.user.secondFactorUsed}
@@ -276,7 +282,7 @@
   {:else if route.name === 'search'}
     <SearchScreen {api} query={route.query} />
   {:else if route.name === 'chat' && chatOn}
-    <ChatScreen {api} {chat} conversation={route.conversation} error={chatError} />
+    <ChatScreen {chat} conversation={route.conversation} error={chatError} />
   {:else if route.name === 'not-found'}
     <p>{t('app.not-found')} <a href="#/">{t('app.back-to-files')}</a></p>
   {:else}

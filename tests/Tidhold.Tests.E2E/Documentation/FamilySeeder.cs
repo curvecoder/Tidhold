@@ -23,6 +23,7 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
     public const string ShoppingList = "Liste de courses.txt";
     public const string Group = "Famille Martin";
     public const string Music = "Musique";
+    public const string GroupConversation = "Vacances d'été";
 
     /// <summary>The songs of the holidays, with their length in seconds: a few minutes each, as real songs.</summary>
     public static readonly (string Name, int Seconds)[] Songs = [("Route des vacances.wav", 154), ("Feu de camp.wav", 187), ("Soirée sur la plage.wav", 203)];
@@ -221,11 +222,7 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
     private async Task ChatAsync(IPage claire, IPage paul)
     {
         var chat = await ChatPage.OpenAsync(claire, fixture.BaseAddress);
-        await claire.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "New conversation", Exact = true }).ClickAsync();
-        await claire.GetByLabel("Find people or groups").FillAsync("paul");
-        await claire.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Search", Exact = true }).ClickAsync();
-        await claire.GetByRole(AriaRole.Checkbox, new PageGetByRoleOptions { Name = "Paul Martin", Exact = true }).CheckAsync();
-        await claire.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Start", Exact = true }).ClickAsync();
+        await chat.StartWithAsync(["Paul Martin"]);
         await chat.SendAsync("Les photos de la plage sont dans Vacances.");
 
         var reply = await ChatPage.OpenAsync(paul, fixture.BaseAddress);
@@ -233,5 +230,14 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
         await reply.SendAsync("Merci ! J'ajoute les miennes ce soir.");
         await chat.SendAsync("Pense aussi au devis de l'assurance, il est dans Papiers.");
         await Expect(chat.Messages.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(3);
+
+        // A group conversation that Léa joins later, so that the screen shows its members and the notice of her arrival.
+        await chat.StartWithAsync(["Paul Martin"], GroupConversation);
+        await chat.SendAsync("On part le 12 juillet ? Je réserve la location cette semaine.");
+        await reply.OpenConversationAsync(GroupConversation);
+        await reply.SendAsync("Le 12 me va. J'invite Léa, elle voulait venir.");
+        await reply.InviteAsync("Léa Martin");
+        await chat.SendAsync("Parfait, je lui envoie les photos de la maison.");
+        await Expect(chat.Messages.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(4);
     }
 }

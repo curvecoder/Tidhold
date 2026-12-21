@@ -60,7 +60,10 @@ This short walk-through takes about ten minutes. You need the invitation link an
 - **Stop a link:** select **Revoke** on the **Shared** screen or in the link panel. It stops at once.
 - **Know when someone adds files:** open **Activity**, or ask for summaries by e-mail or ntfy on your account page. See
   [Activity](screens/12-activity.md).
-- **Talk with the family:** open **Chat** and select **New conversation**. See [Chat](screens/13-chat.md).
+- **Talk with the family:** open **Chat**, select **New conversation** and tick the people to write to. See
+  [Chat](screens/13-chat.md).
+- **Add someone to a group conversation, or leave it:** select **Invite** or **Leave** above its messages. A
+  conversation you left waits under **Left conversations**, with **Come back**.
 
 ### Account
 
@@ -69,6 +72,7 @@ This short walk-through takes about ten minutes. You need the invitation link an
 - **Sign out a lost phone:** select **Sign out everywhere** on your account page, and **Revoke** its app password if it
   had one.
 - **Forgot your password:** ask an administrator for a reset link.
+- **Hide whether you are online:** tick **Hide my presence** on your account page.
 
 ### Administration
 
@@ -83,6 +87,8 @@ These tasks are for administrators. The administration needs a session opened wi
   [Administration: storage](screens/19-storage.md).
 - **Block an address:** **Administration** > **Blocked networks**. See
   [Administration: blocked networks](screens/20-blocked-networks.md).
+- **Choose who appears in the chat:** set `Tidhold:Chat:Directory` to `Everyone` or `SharedGroups` under
+  **Administration** > **Settings**.
 - **Change a setting:** **Administration** > **Settings**. See [Administration: settings](screens/21-settings.md) and the
   [configuration reference](configuration.md).
 - **Check the server:** **Administration** > **Diagnostics**. See

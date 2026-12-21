@@ -316,7 +316,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         await camera.CaptureAsync(page, "account",
         [
             page.Locator("label.language"), page.GetByText(texts.T("account.storage")),
-            Heading(page, texts.T("notifications.title")), Heading(page, texts.T("password.title")),
+            Heading(page, texts.T("notifications.title")), Heading(page, texts.T("presence.title")), Heading(page, texts.T("password.title")),
             Button(page, texts.T("password.sign-out-everywhere")), Heading(page, texts.T("passkeys.title")),
             Heading(page, texts.T("authenticator.title")), Heading(page, texts.T("app-passwords.title")),
         ], fullPage: true);
@@ -338,18 +338,26 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
             [activity, feed.GetByRole(AriaRole.Listitem).First.Locator("span.sentence"), feed.Locator("time").First]);
     }
 
+    // The group conversation with its members and the notice of Léa's arrival, beside the list of people a new
+    // conversation offers, with their presence.
     private async Task CaptureChatAsync(IPage page, ScreenTexts texts, ScreenCamera camera)
     {
         await OpenAsync(page, "#/chat", Heading(page, texts.T("chat.title")));
-        await page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = texts.T("chat.conversations") }).GetByRole(AriaRole.Link).First.ClickAsync();
+        var conversations = page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = texts.T("chat.conversations") });
+        await conversations.GetByRole(AriaRole.Link).Filter(new LocatorFilterOptions { HasText = FamilySeeder.GroupConversation }).ClickAsync();
         var messages = page.GetByRole(AriaRole.List, new PageGetByRoleOptions { Name = texts.T("chat.messages") });
-        await Expect(messages.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(3);
+        await Expect(messages.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(4);
+        await Button(page, texts.T("chat.new")).ClickAsync();
+        var picker = page.GetByRole(AriaRole.Form, new PageGetByRoleOptions { Name = texts.T("chat.new") });
+        await Expect(picker.GetByText(texts.T("chat.presence.online")).First).ToBeVisibleAsync();
+        var members = page.GetByRole(AriaRole.List, new PageGetByRoleOptions { Name = texts.T("chat.members") });
         await camera.CaptureAsync(page, "chat",
         [
-            Button(page, texts.T("chat.new")),
-            page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = texts.T("chat.conversations") }).GetByRole(AriaRole.Listitem).First,
-            messages, page.GetByRole(AriaRole.Textbox, new PageGetByRoleOptions { Name = texts.T("chat.message") }),
-            Button(page, texts.T("chat.send")), Button(page, texts.T("chat.hide")),
+            Button(page, texts.T("chat.new")), picker.GetByRole(AriaRole.Group).First,
+            conversations.GetByRole(AriaRole.Link).Filter(new LocatorFilterOptions { HasText = FamilySeeder.GroupConversation }),
+            members, Button(page, texts.T("chat.invite")), Button(page, texts.T("chat.hide")), Button(page, texts.T("chat.leave")),
+            messages.Locator("li.notice"), page.GetByRole(AriaRole.Textbox, new PageGetByRoleOptions { Name = texts.T("chat.message") }),
+            Button(page, texts.T("chat.send")),
         ]);
     }
 

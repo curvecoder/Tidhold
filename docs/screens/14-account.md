@@ -11,11 +11,12 @@ Open the page with your name at the top right of the screen.
 | <kbd>1</kbd> | **Language** | The language of the interface on every device. **Browser language** follows the browser. |
 | <kbd>2</kbd> | **Storage** | The space you use, trash included, and your limit if you have one. |
 | <kbd>3</kbd> | **Notifications** | Receive a summary of your [activity](12-activity.md) by e-mail or with the ntfy app. |
-| <kbd>4</kbd> | **Password** | Changes your password. Your other devices are signed out. |
-| <kbd>5</kbd> | **Sign out everywhere** | Ends every session, this one included. |
-| <kbd>6</kbd> | **Passkeys** | Adds or removes a passkey. |
-| <kbd>7</kbd> | **Authenticator app** | Turns on a code from an app on your phone after your password. |
-| <kbd>8</kbd> | **App passwords** | Makes a password for a WebDAV app on a computer or a phone. |
+| <kbd>4</kbd> | **Presence in the chat** | Hides from everyone whether you are online. See [Presence](#presence). |
+| <kbd>5</kbd> | **Password** | Changes your password. Your other devices are signed out. |
+| <kbd>6</kbd> | **Sign out everywhere** | Ends every session, this one included. |
+| <kbd>7</kbd> | **Passkeys** | Adds or removes a passkey. |
+| <kbd>8</kbd> | **Authenticator app** | Turns on a code from an app on your phone after your password. |
+| <kbd>9</kbd> | **App passwords** | Makes a password for a WebDAV app on a computer or a phone. |
 
 ## Protect your account
 
@@ -34,6 +35,12 @@ Type an e-mail address or an ntfy topic, then select **Save**. An e-mail address
 confirm the address. Until then, nothing else is sent to it. Anyone who knows an ntfy topic can read your summaries, so
 use a topic that is hard to guess, or select **Generate**. Leave a field empty to stop. When the server cannot send
 e-mail or ntfy messages, the section says so.
+
+## Presence
+
+In the [chat](13-chat.md), the people who can write to you see whether you are online, away or offline. Tick **Hide my
+presence** to show no state at all, to everyone. It is saved at once, and you still see the presence of the others. The
+section shows only while the chat is on.
 
 ## App passwords
 

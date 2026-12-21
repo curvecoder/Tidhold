@@ -31,7 +31,7 @@ expects to be the administrator's choice.
   takes it off that member's list and marks it read. The membership stays, so messages still reach the member, and the
   next message clears the flag for every member. Asking again for a conversation with the same single person also shows
   it again. The route that removed a membership is gone. Leaving, coming back, removing someone and inviting people in a
-  group conversation come with T34.
+  group conversation come with T34 (ADR 0038).
 - **No deletion by members**: no route deletes a message or a conversation, for its author or anyone else.
 - **Retention**: `Tidhold:Chat:RetentionDays`, 0 by default, keeps every message. Above 0, a background pass every
   `RetentionInterval` deletes the messages older than that, `RetentionBatchSize` at a time. The setting is editable from
@@ -56,7 +56,7 @@ expects to be the administrator's choice.
 - **Pros**: closer to group messaging applications.
 - **Cons**: in a conversation between two people, the one who stays writes to nobody.
 - **Why not**: hiding covers the wish for a tidier list. Leaving, with a notice and a way back, belongs to group
-  conversations and comes with T34.
+  conversations and comes with T34 (ADR 0038).
 
 ### Delete a conversation once its last message expires
 - **Pros**: the list holds only conversations with content.

@@ -128,6 +128,9 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseSetting("Tidhold:Storage:DataDirectory", DataDirectory);
+            // The tests drive one account from several pages far faster than a person, and the documentation run reloads
+            // its pages dozens of times a minute: the request limit of a real instance would refuse them part way.
+            builder.UseSetting("Tidhold:RateLimiting:PermitLimit", "3000");
         }
 
         public override async ValueTask DisposeAsync()
