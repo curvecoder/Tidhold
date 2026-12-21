@@ -87,22 +87,13 @@ public sealed class SettingLevelsTests
     [InlineData("Tidhold:Previews:SourceMaximumBytes")]
     [InlineData("Tidhold:Previews:ConversionTimeout")]
     [InlineData("Tidhold:Notifications:ErrorThreshold")]
-    public void Find_WhenTheSettingWeakensAProtection_IsSensitive(string key)
-    {
-        var setting = Catalog.Find(key);
-
-        setting.Should().NotBeNull();
-        setting.Level.Should().Be(SettingLevel.Sensitive);
-    }
-
-    [Theory]
     [InlineData("Tidhold:Trash:RetentionDays")]
     [InlineData("Tidhold:Versions:RetentionDays")]
     [InlineData("Tidhold:Versions:MaximumPerFile")]
     [InlineData("Tidhold:Versions:Enabled")]
     [InlineData("Tidhold:Chat:RetentionDays")]
     [InlineData("Tidhold:Activity:RetentionDays")]
-    public void Find_WhenTheSettingDecidesHowLongUserDataIsKept_IsSensitive(string key)
+    public void Find_WhenTheSettingWeakensAProtection_IsSensitive(string key)
     {
         var setting = Catalog.Find(key);
 

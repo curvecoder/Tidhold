@@ -2,6 +2,7 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { FileEntry, FolderListing, PreviewCapabilities } from '../lib/contracts'
   import type { Uploads } from '../lib/uploads.svelte'
+  import { folderTracks, type Player, type TrackSource } from '../lib/player.svelte'
   import { archiveUrl, breadcrumbs, canWrite, contentUrl, joinPath, listUrl, spaceQuery } from '../lib/files'
   import { treeFromEntries, treeFromInput, type DroppedEntry } from '../lib/folders'
   import { onSubmit } from '../lib/forms'
@@ -28,7 +29,7 @@
   import SharePanel from '../components/SharePanel.svelte'
   import VersionsPanel from '../components/VersionsPanel.svelte'
 
-  let { api, uploads, path, share }: { api: ApiClient; uploads: Uploads; path: string; share?: string } = $props()
+  let { api, uploads, player, path, share }: { api: ApiClient; uploads: Uploads; player: Player; path: string; share?: string } = $props()
 
   let listing = $state<FolderListing | null>(null)
   let folderName = $state('')
@@ -39,21 +40,34 @@
   let capabilities = $state<PreviewCapabilities>({ thumbnailExtensions: [], previewExtensions: [], mediaTypes: {} })
   let view = $state<FilesView>(readView(localStorage.getItem(viewStorageKey)))
   let viewing = $state<number | null>(null)
-  // Photos, videos and music of the folder, in its order: the viewer moves through them only.
+  // Photos and videos of the folder, in its order: the viewer moves through them only. Music goes to the player bar.
   const media = $derived<MediaItem[]>(
     (listing?.entries ?? []).flatMap((entry) => {
       const kind = entry.isFolder ? null : mediaKind(entry.name, capabilities.mediaTypes)
-      return kind === null ? [] : [{ name: entry.name, path: joinPath(path, entry.name), kind }]
+      return kind === null || kind === 'audio' ? [] : [{ name: entry.name, path: joinPath(path, entry.name), kind }]
     }),
   )
+  // The songs of the folder, named after it on the lock screen and in the player bar.
+  const album = $derived(breadcrumbs(path).at(-1)?.name ?? (share === undefined ? t('files.home') : t('files.top')))
+  const tracks = $derived<TrackSource[]>(folderTracks(listing?.entries ?? [], path, album, capabilities.mediaTypes, share))
+
+  function trackOf(entry: FileEntry): number {
+    return entry.isFolder ? -1 : tracks.findIndex((track) => track.name === entry.name)
+  }
 
   function choose(next: FilesView) {
     view = next
     localStorage.setItem(viewStorageKey, next)
   }
 
+  // A photo or a video opens in the viewer. A song starts in the player bar, which stays while the user moves on.
   function opener(entry: FileEntry): (() => void) | undefined {
-    const index = media.findIndex((item) => item.name === entry.name)
+    const track = trackOf(entry)
+    if (track >= 0) {
+      return () => player.play(tracks[track])
+    }
+
+    const index = entry.isFolder ? -1 : media.findIndex((item) => item.name === entry.name)
     return index < 0 ? undefined : () => (viewing = index)
   }
   const loading = new Task()
@@ -286,6 +300,8 @@
             hasThumbnail={!entry.isFolder && hasExtension(entry.name, capabilities.thumbnailExtensions)}
             hasPreview={!entry.isFolder && hasExtension(entry.name, capabilities.previewExtensions)}
             onOpen={opener(entry)}
+            onPlayFolder={trackOf(entry) >= 0 ? () => player.playFolder(tracks, trackOf(entry)) : undefined}
+            onEnqueue={trackOf(entry) >= 0 ? () => player.enqueue(tracks[trackOf(entry)]) : undefined}
             onShare={listing.access === 'owner' && share === undefined ? () => (sharing = joinPath(path, entry.name)) : undefined}
             onVersions={() => (versioning = { path: joinPath(path, entry.name), name: entry.name })}
             onLink={listing.access === 'owner' && share === undefined

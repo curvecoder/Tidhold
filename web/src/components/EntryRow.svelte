@@ -11,6 +11,8 @@
   import FolderDown from '@lucide/svelte/icons/folder-down'
   import FolderInput from '@lucide/svelte/icons/folder-input'
   import History from '@lucide/svelte/icons/history'
+  import ListMusic from '@lucide/svelte/icons/list-music'
+  import ListPlus from '@lucide/svelte/icons/list-plus'
   import Link from '@lucide/svelte/icons/link'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Trash from '@lucide/svelte/icons/trash-2'
@@ -30,6 +32,8 @@
     hasThumbnail = false,
     hasPreview = false,
     onOpen,
+    onPlayFolder,
+    onEnqueue,
   }: {
     folder: string
     entry: FileEntry
@@ -41,8 +45,12 @@
     onVersions?: () => void
     hasThumbnail?: boolean
     hasPreview?: boolean
-    /** Opens the file in the viewer instead of downloading it. */
+    /** Opens the file in the viewer, or plays a song in the player bar, instead of downloading it. */
     onOpen?: () => void
+    /** Plays the songs of the folder, from this one. */
+    onPlayFolder?: () => void
+    /** Adds the song at the end of the player's queue. */
+    onEnqueue?: () => void
   } = $props()
 
   function open(event: MouseEvent) {
@@ -115,8 +123,14 @@
   <td class="detail size figure">{entry.size === null ? '' : formatSize(entry.size)}</td>
   <td class="detail figure">{formatDateTime(entry.modifiedAt)}</td>
   <td class="row-actions">
-    {#if editing === null && (canWrite || hasPreview || entry.isFolder || onVersions !== undefined)}
+    {#if editing === null && (canWrite || hasPreview || entry.isFolder || onVersions !== undefined || onEnqueue !== undefined)}
       <div class="actions">
+        {#if onPlayFolder !== undefined}
+          <button type="button" class="icon" onclick={onPlayFolder} aria-label={t('entry.play-folder-label', { name: entry.name })} title={t('entry.play-folder')}><ListMusic {...glyph} /></button>
+        {/if}
+        {#if onEnqueue !== undefined}
+          <button type="button" class="icon" onclick={onEnqueue} aria-label={t('entry.enqueue-label', { name: entry.name })} title={t('entry.enqueue')}><ListPlus {...glyph} /></button>
+        {/if}
         {#if entry.isFolder}
           <a class="button icon" href={archiveUrl(path, share)} download aria-label={t('entry.download-zip-label', { name: entry.name })} title={t('entry.download-zip')}><FolderDown {...glyph} /></a>
         {/if}

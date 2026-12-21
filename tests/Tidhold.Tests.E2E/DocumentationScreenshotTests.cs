@@ -20,7 +20,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
 
     private static readonly string[] Screens =
     [
-        "sign-in", "files", "gallery", "viewer", "uploads", "share-panel", "link-panel", "drop-link-panel", "public-link-page",
+        "sign-in", "files", "gallery", "viewer", "player", "uploads", "share-panel", "link-panel", "drop-link-panel", "public-link-page",
         "drop-link-page", "shared", "trash", "versions", "search", "activity", "chat", "account", "phone-files", "phone-account",
         "admin-users", "user-details", "groups", "storage", "blocked-networks", "settings", "diagnostics",
     ];
@@ -132,6 +132,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         ]);
 
         await CaptureGalleryAsync(page, texts, camera);
+        await CapturePlayerAsync(page, texts, camera);
         await CaptureUploadsAsync(page, texts, camera);
         await CaptureVersionsAsync(page, texts, camera);
     }
@@ -162,6 +163,37 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         ]);
         await viewer.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("viewer.close") }).ClickAsync();
         await Button(page, texts.T("files.view-list")).ClickAsync();
+    }
+
+    // The music is paused at a set time, so that the bar shows the same position in every capture.
+    private async Task CapturePlayerAsync(IPage page, ScreenTexts texts, ScreenCamera camera)
+    {
+        var (first, _) = FamilySeeder.Songs[0];
+        await OpenAsync(page, $"#/files/{Uri.EscapeDataString(FamilySeeder.Holidays)}/{FamilySeeder.Music}", Table(page, texts.T("files.table")));
+        await Button(page, texts.T("entry.play-folder-label", ("name", first))).ClickAsync();
+        var player = new MusicPlayer(page);
+        await player.WaitUntilPlayingAsync(first);
+        var bar = Region(page, texts.T("player.label"));
+        await bar.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("player.pause"), Exact = true }).ClickAsync();
+        await page.EvaluateAsync("() => { document.querySelector('[data-testid=player-audio]').currentTime = 63 }");
+        await Expect(bar).ToContainTextAsync("1:03");
+        await bar.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("player.queue"), Exact = true }).ClickAsync();
+        var queue = Region(page, texts.T("player.queue"));
+        var row = Row(Table(page, texts.T("files.table")), first);
+        await camera.CaptureAsync(page, "player",
+        [
+            row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("entry.play-folder-label", ("name", first)) }),
+            row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("entry.enqueue-label", ("name", first)) }),
+            queue.Locator("li[aria-current=true]"),
+            queue.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("player.queue-clear"), Exact = true }),
+            bar.Locator("div.controls"),
+            bar.Locator("p.track"),
+            bar.GetByRole(AriaRole.Slider, new LocatorGetByRoleOptions { Name = texts.T("player.seek") }),
+            bar.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("player.queue"), Exact = true }),
+            bar.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("player.stop"), Exact = true }),
+        ]);
+        await bar.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("player.stop"), Exact = true }).ClickAsync();
+        await Expect(bar).ToHaveCountAsync(0);
     }
 
     private async Task CaptureUploadsAsync(IPage page, ScreenTexts texts, ScreenCamera camera)

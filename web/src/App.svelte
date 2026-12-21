@@ -10,6 +10,8 @@
   import ChatScreen from './screens/ChatScreen.svelte'
   import MessageCircle from '@lucide/svelte/icons/message-circle'
   import UploadPanel from './components/UploadPanel.svelte'
+  import PlayerBar from './components/PlayerBar.svelte'
+  import { Player } from './lib/player.svelte'
   import { hrefOf, parseRoute, type Route } from './lib/router'
   import { languages, pickLanguage, t, tn, useLanguage } from './lib/i18n.svelte'
   import AccountScreen from './screens/AccountScreen.svelte'
@@ -62,6 +64,25 @@
 
   // Kept by the application, not by a screen, so uploads go on and stay visible on every page.
   const uploads = new Uploads(api)
+
+  // Kept by the application too, so the music goes on while the user moves between pages. The audio element sits in the
+  // page, outside every screen, and the lock screen of a phone drives it when the browser has the Media Session API.
+  const audio = document.createElement('audio')
+  audio.preload = 'metadata'
+  audio.dataset.testid = 'player-audio'
+  const player = new Player(
+    audio,
+    'mediaSession' in navigator && typeof MediaMetadata === 'function'
+      ? { mediaSession: navigator.mediaSession, createMetadata: (init) => new MediaMetadata(init) }
+      : undefined,
+  )
+
+  // The music of one account never plays on for the next: it stops on sign-out and whenever someone else signs in.
+  const playerAccount = $derived(session?.user?.userName)
+  $effect(() => {
+    void playerAccount
+    return () => player.stop()
+  })
 
   // Kept by the application: the browser offers the installation once, early, whatever screen is open.
   const install = new InstallPrompt({
@@ -145,6 +166,7 @@
   }
 
   async function signOut() {
+    player.stop()
     uploads.cancelAll()
     uploads.clearFinished()
     clearOwnCaches(window.caches).catch((error: unknown) => console.warn('The offline copy of the app could not be cleared.', error))
@@ -159,6 +181,7 @@
   onMount(() => {
     const followHash = () => (route = parseRoute(location.hash))
     window.addEventListener('hashchange', followHash)
+    document.body.append(audio)
     const stopInstall = install.start()
     void refresh()
 
@@ -175,6 +198,8 @@
       window.removeEventListener('hashchange', followHash)
       stopInstall()
       controller.abort()
+      player.stop()
+      audio.remove()
     }
   })
 </script>
@@ -255,13 +280,17 @@
   {:else if route.name === 'not-found'}
     <p>{t('app.not-found')} <a href="#/">{t('app.back-to-files')}</a></p>
   {:else}
-    <FilesScreen {api} {uploads} path={route.name === 'files' ? route.path : ''} share={route.name === 'files' ? route.share : undefined} />
+    <FilesScreen {api} {uploads} {player} path={route.name === 'files' ? route.path : ''} share={route.name === 'files' ? route.share : undefined} />
   {/if}
 </main>
 
 <footer>
   <p role="status" data-testid="server-readiness" data-state={readiness} class="readiness"><span class="dot" aria-hidden="true"></span>{t(labels[readiness])}</p>
 </footer>
+
+{#if session?.user}
+  <PlayerBar {player} />
+{/if}
 
 <style>
   header {

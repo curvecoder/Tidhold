@@ -74,12 +74,10 @@
     {#key item.path}
       {#if item.kind === 'image'}
         <img src={mediaUrl(item.path, share)} alt={item.name} draggable="false" />
-      {:else if item.kind === 'video'}
-        <!-- Family videos have no captions to offer. -->
+      {:else}
+        <!-- Family videos have no captions to offer. Songs never come here: they play in the player bar. -->
         <!-- svelte-ignore a11y_media_has_caption -->
         <video src={mediaUrl(item.path, share)} controls preload="metadata"></video>
-      {:else}
-        <audio src={mediaUrl(item.path, share)} controls preload="metadata"></audio>
       {/if}
     {/key}
   </div>
@@ -149,10 +147,6 @@
     object-fit: contain;
     border-radius: 4px;
     user-select: none;
-  }
-
-  audio {
-    width: min(480px, 100%);
   }
 
   .step {

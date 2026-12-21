@@ -139,17 +139,19 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
     {
         var files = await OpenOwnFolderAsync();
         await files.UploadAsync("a.jpg", [1]);
-        await files.UploadAsync("b.mp3", [2]);
-        await files.UploadAsync("notes.txt", [3]);
+        await files.UploadAsync("b.mp4", [2]);
+        await files.UploadAsync("c.mp3", [3]);
+        await files.UploadAsync("notes.txt", [4]);
 
         await files.ShowGalleryAsync();
         await files.Gallery.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "a.jpg" }).ClickAsync();
 
+        // Music plays in the player bar, so the viewer moves through the photo and the video only.
         await Expect(files.Viewer).ToHaveAccessibleNameAsync("Viewer: a.jpg");
         await Expect(files.Viewer).ToContainTextAsync("1 of 2");
         await files.Viewer.PressAsync("ArrowRight");
-        await Expect(files.Viewer).ToHaveAccessibleNameAsync("Viewer: b.mp3");
-        await Expect(files.Viewer.Locator("audio")).ToHaveCountAsync(1);
+        await Expect(files.Viewer).ToHaveAccessibleNameAsync("Viewer: b.mp4");
+        await Expect(files.Viewer.Locator("video")).ToHaveCountAsync(1);
         await files.Viewer.PressAsync("Escape");
         await Expect(files.Viewer).ToHaveCountAsync(0);
         await files.Page.ReloadAsync();

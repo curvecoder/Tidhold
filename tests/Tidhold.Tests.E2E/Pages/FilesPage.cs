@@ -73,7 +73,7 @@ public sealed class FilesPage(IPage page) : BasePage(page)
         return await File.ReadAllBytesAsync(path);
     }
 
-    /// <summary>The viewer that shows photos, videos and music in place.</summary>
+    /// <summary>The viewer that shows photos and videos in place. Music plays in the player bar.</summary>
     public ILocator Viewer => Page.GetByRole(AriaRole.Dialog);
 
     public ILocator Gallery => Page.GetByRole(AriaRole.List, new PageGetByRoleOptions { Name = "Files as thumbnails" });
@@ -82,7 +82,7 @@ public sealed class FilesPage(IPage page) : BasePage(page)
 
     public Task ShowListAsync() => Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "List", Exact = true }).ClickAsync();
 
-    /// <summary>Opens a photo, a video or a song in the viewer and downloads it from there.</summary>
+    /// <summary>Opens a photo or a video in the viewer and downloads it from there.</summary>
     public async Task<byte[]> DownloadFromViewerAsync(string name)
     {
         await FileLink(name).ClickAsync();
@@ -159,6 +159,13 @@ public sealed class FilesPage(IPage page) : BasePage(page)
         await Assertions.Expect(panel).ToBeVisibleAsync();
         return panel;
     }
+
+    /// <summary>Plays the songs of the folder from the named one, in the player bar.</summary>
+    public Task PlayFolderFromAsync(string name) =>
+        Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Play the folder from {name}", Exact = true }).ClickAsync();
+
+    public Task EnqueueAsync(string name) =>
+        Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Add {name} to the queue", Exact = true }).ClickAsync();
 
     public Task DeleteAsync(string name) =>
         Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Delete {name}", Exact = true }).ClickAsync();

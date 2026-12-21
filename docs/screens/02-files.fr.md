@@ -12,7 +12,7 @@
 | <kbd>4</kbd> | **Envoyer un dossier** | Envoie un dossier entier avec ses sous-dossiers. |
 | <kbd>5</kbd> | **Télécharger ce dossier** | Télécharge ce dossier sous forme d'archive `.zip`. |
 | <kbd>6</kbd> | **Galerie** | Affiche le dossier en miniatures. **Liste** revient à cet affichage. Voir [Galerie et visionneuse](03-gallery-and-viewer.fr.md). |
-| <kbd>7</kbd> | Un nom de dossier | Ouvre le dossier. Sélectionner un nom de fichier le télécharge, ou ouvre la visionneuse pour les photos, les vidéos et la musique. |
+| <kbd>7</kbd> | Un nom de dossier | Ouvre le dossier. Sélectionner un nom de fichier le télécharge, ouvre la visionneuse pour une photo ou une vidéo, ou joue le morceau dans le [lecteur de musique](03-gallery-and-viewer.fr.md#lecteur-de-musique). |
 | <kbd>8</kbd> | Actions d'une ligne | Boutons pour un fichier ou un dossier, décrits plus bas. Placez le pointeur sur un bouton pour voir son nom. |
 | <kbd>9</kbd> | **Rechercher** | Trouve des fichiers et des dossiers par leur nom. Voir [Recherche](07-search.fr.md). |
 
@@ -20,6 +20,8 @@
 
 | Bouton | Affiché pour | Rôle |
 |---|---|---|
+| **Écouter le dossier à partir d'ici** | Fichiers de musique | Joue les morceaux du dossier en commençant par celui-ci. Voir [Lecteur de musique](03-gallery-and-viewer.fr.md#lecteur-de-musique). |
+| **Ajouter à la file d'attente** | Fichiers de musique | Ajoute le morceau à la fin de la file d'attente du lecteur. |
 | **Télécharger en .zip** | Dossiers | Télécharge le dossier sous forme d'archive `.zip`. |
 | **Aperçu** | Documents Office, quand le serveur fait des aperçus | Ouvre une vue PDF du document dans un nouvel onglet. |
 | **Versions** | Fichiers | Liste les contenus antérieurs du fichier. Voir [Versions](05-versions.fr.md). |

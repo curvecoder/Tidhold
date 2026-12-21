@@ -22,6 +22,10 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
     public const string Party = "Photos de la fête";
     public const string ShoppingList = "Liste de courses.txt";
     public const string Group = "Famille Martin";
+    public const string Music = "Musique";
+
+    /// <summary>The songs of the holidays, with their length in seconds: a few minutes each, as real songs.</summary>
+    public static readonly (string Name, int Seconds)[] Songs = [("Route des vacances.wav", 154), ("Feu de camp.wav", 187), ("Soirée sur la plage.wav", 203)];
 
     private static readonly string[] PhotoNames = ["Plage.jpg", "Montagne.jpg", "Coucher de soleil.jpg", "Anniversaire de Léa.jpg", "Jardin.jpg", "Marché.jpg"];
 
@@ -136,6 +140,14 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
 
         await files.UploadAsync("Flou.jpg", Photo(40));
         await files.DeleteAsync("Flou.jpg");
+
+        files = await FilesPage.OpenAsync(page, fixture.BaseAddress, Holidays);
+        await files.CreateFolderAsync(Music);
+        await files.OpenFolderAsync(Music);
+        for (var index = 0; index < Songs.Length; index++)
+        {
+            await files.UploadAsync(Songs[index].Name, Tone.Wav(Songs[index].Seconds, frequency: 330 + (110 * index)));
+        }
 
         files = await FilesPage.OpenAsync(page, fixture.BaseAddress, Papers);
         await files.UploadAsync("Assurance habitation.pdf", Encoding.ASCII.GetBytes("%PDF-1.4 assurance"));

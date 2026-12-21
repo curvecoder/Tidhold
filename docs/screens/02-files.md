@@ -12,7 +12,7 @@
 | <kbd>4</kbd> | **Upload a folder** | Sends a whole folder with its subfolders. |
 | <kbd>5</kbd> | **Download this folder** | Downloads this folder as a `.zip` archive. |
 | <kbd>6</kbd> | **Gallery** | Shows the folder as thumbnails. **List** comes back to this view. See [Gallery and viewer](03-gallery-and-viewer.md). |
-| <kbd>7</kbd> | A folder name | Opens the folder. Selecting a file name downloads the file, or opens the viewer for photos, videos and music. |
+| <kbd>7</kbd> | A folder name | Opens the folder. Selecting a file name downloads the file, opens the viewer for a photo or a video, or plays a song in the [music player](03-gallery-and-viewer.md#music-player). |
 | <kbd>8</kbd> | Actions of a row | Buttons for one file or folder, described below. Hold the pointer over a button to see its name. |
 | <kbd>9</kbd> | **Search** | Finds files and folders by name. See [Search](07-search.md). |
 
@@ -20,6 +20,8 @@
 
 | Button | Shown for | What it does |
 |---|---|---|
+| **Play the folder from here** | Music files | Plays the songs of the folder, starting with this one. See [Music player](03-gallery-and-viewer.md#music-player). |
+| **Add to the queue** | Music files | Adds the song at the end of the music player's queue. |
 | **Download as .zip** | Folders | Downloads the folder as a `.zip` archive. |
 | **Preview** | Office documents, when the server makes previews | Opens a PDF view of the document in a new tab. |
 | **Versions** | Files | Lists the earlier contents of the file. See [Versions](05-versions.md). |

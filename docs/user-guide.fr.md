@@ -46,6 +46,8 @@ Ce parcours court prend une dizaine de minutes. Il vous faut le lien d'invitatio
   photothèque. Voir [Téléphone et application installable](screens/15-phone-app.fr.md).
 - **Sauvegarder seul les photos d'un téléphone :** utilisez une application WebDAV et un mot de passe d'application,
   comme décrit dans [Sauvegarder les photos d'un téléphone](guides/photo-backup.fr.md).
+- **Écouter de la musique :** sélectionnez un fichier de musique, ou **Écouter le dossier à partir d'ici** sur sa ligne.
+  La musique continue quand vous changez de page. Voir [Lecteur de musique](screens/03-gallery-and-viewer.fr.md#lecteur-de-musique).
 - **Télécharger un dossier entier :** sélectionnez **Télécharger ce dossier** à l'intérieur du dossier, ou
   **Télécharger en .zip** sur sa ligne.
 - **Retrouver un fichier :** tapez une partie de son nom dans **Rechercher** en haut de l'écran. Voir
@@ -112,7 +114,7 @@ application d'authentification.
 |---|---|
 | [Connexion](screens/01-sign-in.fr.md) | Ouvrir une session, premier mot de passe, seconde étape. |
 | [Fichiers](screens/02-files.fr.md) | Parcourir, créer, envoyer, renommer, déplacer et supprimer. |
-| [Galerie et visionneuse](screens/03-gallery-and-viewer.fr.md) | Miniatures, photos, vidéos et musique. |
+| [Galerie et visionneuse](screens/03-gallery-and-viewer.fr.md) | Miniatures, photos, vidéos et lecteur de musique. |
 | [Envois](screens/04-uploads.fr.md) | Suivre les fichiers en cours d'envoi, remplacer un fichier. |
 | [Versions](screens/05-versions.fr.md) | Contenus antérieurs d'un fichier. |
 | [Corbeille](screens/06-trash.fr.md) | Restaurer ou supprimer définitivement. |
