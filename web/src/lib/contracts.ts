@@ -276,6 +276,23 @@ export interface TrashEntry {
   expiresAt: string
 }
 
+/** A file or folder whose name holds the searched text, in the home (share null) or in a folder shared with the user. */
+export interface SearchResult {
+  share: string | null
+  shareName: string | null
+  ownerName: string | null
+  path: string
+  name: string
+  isFolder: boolean
+  size: number | null
+  modifiedAt: string
+}
+
+export interface SearchAnswer {
+  results: SearchResult[]
+  truncated: boolean
+}
+
 export interface TrashListing {
   retentionDays: number
   items: TrashEntry[]

@@ -15,6 +15,8 @@
   import FilesScreen from './screens/FilesScreen.svelte'
   import SharedScreen from './screens/SharedScreen.svelte'
   import TrashScreen from './screens/TrashScreen.svelte'
+  import SearchScreen from './screens/SearchScreen.svelte'
+  import Search from '@lucide/svelte/icons/search'
   import LinkScreen from './screens/LinkScreen.svelte'
   import SetupScreen from './screens/SetupScreen.svelte'
   import SignInScreen from './screens/SignInScreen.svelte'
@@ -41,6 +43,16 @@
   const section = $derived(
     route.name === 'account' ? 'account' : route.name === 'admin' ? 'admin' : route.name === 'chat' ? 'chat' : route.name === 'trash' ? 'trash' : route.name === 'shared' || (route.name === 'files' && route.share !== undefined) ? 'shared' : 'files',
   )
+
+  let searchText = $state('')
+
+  function searchFor(event: SubmitEvent) {
+    event.preventDefault()
+    const query = searchText.trim()
+    if (query !== '') {
+      window.location.hash = hrefOf({ name: 'search', query })
+    }
+  }
 
   // Kept by the application, not by a screen, so uploads go on and stay visible on every page.
   const uploads = new Uploads(api)
@@ -144,6 +156,10 @@
         <a href="#/admin" aria-current={section === 'admin' ? 'page' : undefined}><Shield size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.administration')}</a>
       {/if}
     </nav>
+    <form class="search" role="search" onsubmit={searchFor}>
+      <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+      <input type="search" name="q" bind:value={searchText} placeholder={t('search.placeholder')} aria-label={t('search.label')} maxlength="255" />
+    </form>
     <div class="who">
       <a href="#/account" aria-current={section === 'account' ? 'page' : undefined}><User size={16} strokeWidth={1.75} aria-hidden="true" />{session.user.displayName}</a>
       <button type="button" class="icon" onclick={signOut} aria-label={t('app.sign-out')} title={t('app.sign-out')}><LogOut size={16} strokeWidth={1.75} aria-hidden="true" /></button>
@@ -184,6 +200,8 @@
     <SharedScreen {api} />
   {:else if route.name === 'trash'}
     <TrashScreen {api} />
+  {:else if route.name === 'search'}
+    <SearchScreen {api} query={route.query} />
   {:else if route.name === 'chat' && chatOn}
     <ChatScreen {api} {chat} conversation={route.conversation} error={chatError} />
   {:else if route.name === 'not-found'}
@@ -242,8 +260,46 @@
     gap: 4px;
   }
 
-  .who {
+  .search {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     margin-left: auto;
+    padding-left: 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    background: var(--background);
+    color: var(--muted);
+  }
+
+  .search:focus-within {
+    border-color: var(--accent);
+  }
+
+  .search input {
+    width: 14rem;
+    min-height: 32px;
+    padding: 0 12px 0 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .search input:focus {
+    outline: none;
+  }
+
+  @media (max-width: 40rem) {
+    .search {
+      order: 3;
+      width: 100%;
+      margin-left: 0;
+    }
+
+    .search input {
+      flex: 1;
+      width: auto;
+    }
   }
 
   nav a,

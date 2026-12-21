@@ -32,6 +32,6 @@
 | T21 | WebDAV: mount the files on a computer or a phone app, with app passwords instead of the account password | done: home only, locks not enforced (ADR 0027) |
 | T22 | File versions: a replaced file keeps its previous versions for a set time, listed and restored from the file panel; versions count in the quota | done (ADR 0028) |
 | T23 | WebDAV on shared folders, and locks enforced (a file locked by one device cannot be written by another until unlocked or expired) | done (ADR 0029) |
-| T24 | Search by name in the home and the shares, from the top bar | |
+| T24 | Search by name in the home and the shares, from the top bar | done (ADR 0030) |
 | T25 | Server messages and e-mails in the account's language (English and French), with the same translation files as the interface | |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

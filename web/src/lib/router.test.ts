@@ -28,6 +28,20 @@ describe('parseRoute', () => {
   )
 })
 
+describe('search routes', () => {
+  it('parseRoute_WhenTheHashNamesASearch_ReturnsItsText', () => {
+    expect(parseRoute('#/search/rapport%20annuel')).toEqual({ name: 'search', query: 'rapport annuel' })
+  })
+
+  it('hrefOf_WhenTheRouteIsASearch_EscapesItsText', () => {
+    expect(hrefOf({ name: 'search', query: 'a/b c' })).toBe('#/search/a%2Fb%20c')
+  })
+
+  it('parseRoute_WhenTheSearchTextIsMalformed_ReturnsNotFound', () => {
+    expect(parseRoute('#/search/%E0%A4%A').name).toBe('not-found')
+  })
+})
+
 describe('chat routes', () => {
   it('parseRoute_WhenTheHashNamesAConversation_ReturnsItsId', () => {
     expect(parseRoute('#/chat/0f8fad5b-d9cb-469f-a165-70867728950e')).toEqual({ name: 'chat', conversation: '0f8fad5b-d9cb-469f-a165-70867728950e' })

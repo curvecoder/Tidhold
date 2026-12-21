@@ -31,3 +31,4 @@
 | [0027](0027-webdav-with-app-passwords.md) | WebDAV access to the home, signed in with app passwords | accepted | 2026-12-21 |
 | [0028](0028-file-versions.md) | Earlier versions of a replaced file, kept in the trash folders | accepted | 2026-12-21 |
 | [0029](0029-webdav-shares-and-locks.md) | WebDAV on shared folders, and locks that hold | accepted | 2026-12-21 |
+| [0030](0030-search-by-name.md) | Search by name, reading the disk at each search | accepted | 2026-12-21 |
