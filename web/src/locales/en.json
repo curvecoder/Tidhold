@@ -506,5 +506,22 @@
   "app-passwords.created": "App password for {name}. Copy it now: it is not shown again.",
   "app-passwords.name": "Name",
   "app-passwords.name-example": "Laptop, phone…",
-  "app-passwords.create": "Create an app password"
+  "app-passwords.create": "Create an app password",
+  "entry.versions": "Versions",
+  "entry.versions-label": "Earlier versions of {name}",
+  "versions.label": "Versions",
+  "versions.title": "Earlier versions of {name}",
+  "versions.none": "No earlier version of this file is kept.",
+  "versions.off": "No earlier version of this file is kept: the administrator switched versions off.",
+  "versions.kept-for": "A version is kept for {days} days after the file is replaced.",
+  "versions.summary": "Replaced {date} by {user} · {size}",
+  "versions.download": "Download",
+  "versions.download-label": "Download the version replaced {date}",
+  "versions.restore": "Restore",
+  "versions.restore-label": "Restore the version replaced {date}",
+  "versions.restore-confirm": "Restore the version of {name} replaced {date}? The current content is kept as a version.",
+  "versions.delete": "Delete",
+  "versions.delete-label": "Delete the version replaced {date}",
+  "versions.delete-confirm": "Delete the version of {name} replaced {date}? It cannot be restored afterwards.",
+  "versions.close": "Close"
 }

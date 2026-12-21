@@ -90,9 +90,19 @@ A deleted file or folder goes to its owner's trash, in a `trash` folder of the s
 | `Tidhold:Trash:MaximumListedItems` | `1000` | Most entries the trash lists, newest first, between 1 and 100000. Emptying the trash deletes all of them, in batches of this size. |
 | `Tidhold:Trash:PurgeBatchSize` | `500` | Expired entries a pass of the purge reads from the database at a time, between 1 and 100000. |
 
+## Versions
+
+When a file is replaced, by an upload with **Replace**, by WebDAV or by restoring a version, its previous content is kept as a version in the trash folder of its storage location (ADR 0028). The file panel lists the versions, downloads, restores or deletes them; a restore keeps the current content as a version too. Versions follow a file that is moved or renamed, are deleted with it, count in the storage of the file's owner, and are deleted by the same purge as the trash. A version that would not fit in the owner's quota is not kept: the file is replaced without one.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Versions:Enabled` | `true` | Whether replacing a file keeps its previous content. Versions already kept stay until they expire. |
+| `Tidhold:Versions:RetentionDays` | `30` | Days a version is kept, between 1 and 3650. |
+| `Tidhold:Versions:MaximumPerFile` | `10` | Most versions kept for one file, between 1 and 1000; the oldest goes when a new one is kept. |
+
 ## Quotas
 
-An administrator can limit the storage of each account (ADR 0021). The usage of an account is its home plus its trash; files uploaded into a share count against the share's owner. An upload that would go over the limit is refused with `507`. The administration sets a limit per account, which replaces the default: a number of bytes, or 0 for no limit.
+An administrator can limit the storage of each account (ADR 0021). The usage of an account is its home plus its trash and the versions of its files; files uploaded into a share count against the share's owner. An upload that would go over the limit is refused with `507`. The administration sets a limit per account, which replaces the default: a number of bytes, or 0 for no limit.
 
 | Setting | Default | Description |
 |---------|---------|-------------|

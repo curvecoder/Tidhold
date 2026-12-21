@@ -506,5 +506,22 @@
   "app-passwords.created": "Mot de passe d'application pour {name}. Copiez-le maintenant : il ne sera plus affiché.",
   "app-passwords.name": "Nom",
   "app-passwords.name-example": "Ordinateur portable, téléphone…",
-  "app-passwords.create": "Créer un mot de passe d'application"
+  "app-passwords.create": "Créer un mot de passe d'application",
+  "entry.versions": "Versions",
+  "entry.versions-label": "Versions précédentes de {name}",
+  "versions.label": "Versions",
+  "versions.title": "Versions précédentes de {name}",
+  "versions.none": "Aucune version précédente de ce fichier n'est gardée.",
+  "versions.off": "Aucune version précédente de ce fichier n'est gardée : l'administrateur a désactivé les versions.",
+  "versions.kept-for": "Une version est gardée {days} jours après le remplacement du fichier.",
+  "versions.summary": "Remplacée le {date} par {user} · {size}",
+  "versions.download": "Télécharger",
+  "versions.download-label": "Télécharger la version remplacée le {date}",
+  "versions.restore": "Restaurer",
+  "versions.restore-label": "Restaurer la version remplacée le {date}",
+  "versions.restore-confirm": "Restaurer la version de {name} remplacée le {date} ? Le contenu actuel est gardé comme version.",
+  "versions.delete": "Supprimer",
+  "versions.delete-label": "Supprimer la version remplacée le {date}",
+  "versions.delete-confirm": "Supprimer la version de {name} remplacée le {date} ? Elle ne pourra plus être restaurée.",
+  "versions.close": "Fermer"
 }

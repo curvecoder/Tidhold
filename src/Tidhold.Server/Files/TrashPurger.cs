@@ -9,7 +9,9 @@ namespace Tidhold.Server.Files;
 internal sealed partial class TrashPurger(
     TidholdDbContext database,
     TrashStore trash,
+    FileVersionStore versions,
     IOptions<TrashOptions> options,
+    IOptions<VersionsOptions> versionOptions,
     TimeProvider clock,
     ILogger<TrashPurger> logger)
 {
@@ -39,6 +41,36 @@ internal sealed partial class TrashPurger(
 
             if (batch.Count < settings.PurgeBatchSize)
             {
+                break;
+            }
+        }
+
+        await PurgeExpiredVersionsAsync(locations, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Versions are kept in the trash folders and expire the same way, on their own retention (ADR 0028).
+    private async Task PurgeExpiredVersionsAsync(List<Guid> locations, CancellationToken cancellationToken)
+    {
+        var expiry = clock.GetUtcNow().AddDays(-versionOptions.Value.RetentionDays);
+        var batchSize = options.Value.PurgeBatchSize;
+        var failed = 0;
+        while (true)
+        {
+            var batch = await database.FileVersions.AsNoTracking()
+                .Where(version => version.ReplacedAt < expiry && locations.Contains(version.LocationId))
+                .OrderBy(version => version.ReplacedAt)
+                .ThenBy(version => version.Id)
+                .Skip(failed)
+                .Take(batchSize)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var version in batch)
+            {
+                failed += await DeleteExpiredAsync(version, cancellationToken).ConfigureAwait(false) ? 0 : 1;
+            }
+
+            if (batch.Count < batchSize)
+            {
                 return;
             }
         }
@@ -51,7 +83,8 @@ internal sealed partial class TrashPurger(
     /// </summary>
     public async Task RemoveLeftoversAsync(CancellationToken cancellationToken)
     {
-        var known = await IdsAsync(database.TrashItems.Select(item => item.Id), cancellationToken).ConfigureAwait(false);
+        // Versions of files have their folders next to the trash entries, and are kept as well.
+        var known = await IdsAsync(database.TrashItems.Select(item => item.Id).Union(database.FileVersions.Select(version => version.Id)), cancellationToken).ConfigureAwait(false);
         var owners = await IdsAsync(database.Users.Select(user => user.Id), cancellationToken).ConfigureAwait(false);
         foreach (var root in (await AvailableLocationsAsync(cancellationToken).ConfigureAwait(false)).Values)
         {
@@ -116,6 +149,33 @@ internal sealed partial class TrashPurger(
             return false;
         }
     }
+
+    private async Task<bool> DeleteExpiredAsync(FileVersion version, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // A disk gone in the meantime keeps the version, and counts it as failed so the next batch moves past it.
+            if (!await versions.DeleteAsync(version, cancellationToken).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            LogVersionExpired(version.Id, version.Path);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A file held open, a permission the server lacks or a link on the way: the version stays and the next pass tries again.
+            LogVersionNotDeleted(exception, version.Id, version.Path);
+            return false;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Version {Id} of {Path} expired and was deleted.")]
+    private partial void LogVersionExpired(Guid id, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Version {Id} of {Path} expired but could not be deleted; the next pass tries again.")]
+    private partial void LogVersionNotDeleted(Exception exception, Guid id, string path);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Trash entry {Id} ({Path}) expired and was deleted.")]
     private partial void LogExpiredDeleted(Guid id, string path);

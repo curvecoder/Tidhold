@@ -4,7 +4,7 @@ using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Files;
 
-/// <summary>Storage limit of each account and what it uses, the home and the trash together (ADR 0021).</summary>
+/// <summary>Storage limit of each account and what it uses: the home, the trash and the versions of files together (ADRs 0021, 0028).</summary>
 internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsageCache cache, TimeProvider timeProvider, IOptions<QuotaOptions> options)
 {
     /// <summary>
@@ -65,8 +65,9 @@ internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsag
                 .ConfigureAwait(false);
             var homeBytes = home is null ? 0 : FolderSize.Measure(Path.Combine(home.RootPath, home.Folder), cancellationToken);
             var trashBytes = await database.TrashItems.Where(item => item.OwnerId == userId).SumAsync(item => item.Size, cancellationToken).ConfigureAwait(false);
-            cache.Set(userId, homeBytes + trashBytes, started);
-            return homeBytes + trashBytes;
+            var versionBytes = await database.FileVersions.Where(version => version.OwnerId == userId).SumAsync(version => version.Size, cancellationToken).ConfigureAwait(false);
+            cache.Set(userId, homeBytes + trashBytes + versionBytes, started);
+            return homeBytes + trashBytes + versionBytes;
         }
         finally
         {

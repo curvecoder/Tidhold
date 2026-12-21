@@ -283,7 +283,7 @@ internal sealed partial class TrashStore(
     private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 
     // A link planted at trash/ or trash/<owner> would send deleted files, and later a delete for good, to another place of the disk.
-    private static void RefuseLinks(string locationRoot, string folder)
+    internal static void RefuseLinks(string locationRoot, string folder)
     {
         if (FileAccessPolicy.HasLinkBelow(locationRoot, folder))
         {

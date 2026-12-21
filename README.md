@@ -11,6 +11,7 @@ Tidhold is a self-hosted file cloud that stays light in memory: files, shares be
 - Security first: real client address behind the proxy, a security log ready for fail2ban or CrowdSec, rate limits, passkeys and two-factor sign-in, scripted security tests.
 - Updates install side by side and roll back in one step.
 - A chat between accounts and groups, which the administrator can switch off; messages arrive live, without a client library.
+- Earlier versions of a replaced file, kept for a set time and restored from the file panel.
 - WebDAV, to mount your files on a computer or in a phone app, with app passwords that open the files only and can be revoked one by one.
 
 The reasons for each choice are in [the architecture decision records](docs/adr/README.md).

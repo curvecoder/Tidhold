@@ -90,9 +90,19 @@ Un fichier ou un dossier supprimé va dans la corbeille de son propriétaire, da
 | `Tidhold:Trash:MaximumListedItems` | `1000` | Nombre maximal d'éléments listés par la corbeille, du plus récent au plus ancien, entre 1 et 100000. Vider la corbeille les supprime tous, par lots de cette taille. |
 | `Tidhold:Trash:PurgeBatchSize` | `500` | Nombre d'éléments expirés qu'un passage de la purge lit dans la base à la fois, entre 1 et 100000. |
 
+## Versions
+
+Quand un fichier est remplacé, par un envoi avec **Replace**, par WebDAV ou par la restauration d'une version, son contenu précédent est gardé comme version dans le dossier de la corbeille de son emplacement de stockage (ADR 0028). Le panneau du fichier liste les versions, les télécharge, les restaure ou les supprime ; une restauration garde aussi le contenu actuel comme version. Les versions suivent un fichier déplacé ou renommé, sont supprimées avec lui, comptent dans l'espace du propriétaire du fichier et sont supprimées par la même purge que la corbeille. Une version qui ne tiendrait pas dans le quota du propriétaire n'est pas gardée : le fichier est remplacé sans version.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Versions:Enabled` | `true` | Indique si le remplacement d'un fichier garde son contenu précédent. Les versions déjà gardées restent jusqu'à leur expiration. |
+| `Tidhold:Versions:RetentionDays` | `30` | Nombre de jours pendant lesquels une version est gardée, entre 1 et 3650. |
+| `Tidhold:Versions:MaximumPerFile` | `10` | Nombre maximal de versions gardées pour un fichier, entre 1 et 1000 ; la plus ancienne part quand une nouvelle est gardée. |
+
 ## Quotas
 
-Un administrateur peut limiter l'espace de chaque compte (ADR 0021). L'espace utilisé par un compte comprend son dossier personnel et sa corbeille ; les fichiers envoyés dans un partage comptent pour le propriétaire du partage. Un envoi qui dépasserait la limite est refusé avec `507`. L'administration fixe une limite par compte, qui remplace celle par défaut : un nombre d'octets, ou 0 pour aucune limite.
+Un administrateur peut limiter l'espace de chaque compte (ADR 0021). L'espace utilisé par un compte comprend son dossier personnel, sa corbeille et les versions de ses fichiers ; les fichiers envoyés dans un partage comptent pour le propriétaire du partage. Un envoi qui dépasserait la limite est refusé avec `507`. L'administration fixe une limite par compte, qui remplace celle par défaut : un nombre d'octets, ou 0 pour aucune limite.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|

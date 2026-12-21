@@ -250,6 +250,21 @@ export interface HomeMoveList {
   moves: HomeMoveSummary[]
 }
 
+export interface FileVersion {
+  id: string
+  size: number
+  modifiedAt: string
+  replacedBy: string
+  replacedAt: string
+  expiresAt: string
+}
+
+export interface FileVersionListing {
+  enabled: boolean
+  retentionDays: number
+  versions: FileVersion[]
+}
+
 export interface TrashEntry {
   id: string
   name: string

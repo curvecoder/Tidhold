@@ -10,6 +10,7 @@
   import Eye from '@lucide/svelte/icons/eye'
   import FolderDown from '@lucide/svelte/icons/folder-down'
   import FolderInput from '@lucide/svelte/icons/folder-input'
+  import History from '@lucide/svelte/icons/history'
   import Link from '@lucide/svelte/icons/link'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Trash from '@lucide/svelte/icons/trash-2'
@@ -25,6 +26,7 @@
     onChange,
     onShare,
     onLink,
+    onVersions,
     hasThumbnail = false,
     hasPreview = false,
   }: {
@@ -35,6 +37,7 @@
     onChange: (change: Change) => Promise<boolean>
     onShare?: () => void
     onLink?: () => void
+    onVersions?: () => void
     hasThumbnail?: boolean
     hasPreview?: boolean
   } = $props()
@@ -102,13 +105,16 @@
   <td class="detail size figure">{entry.size === null ? '' : formatSize(entry.size)}</td>
   <td class="detail figure">{formatDateTime(entry.modifiedAt)}</td>
   <td class="row-actions">
-    {#if editing === null && (canWrite || hasPreview || entry.isFolder)}
+    {#if editing === null && (canWrite || hasPreview || entry.isFolder || onVersions !== undefined)}
       <div class="actions">
         {#if entry.isFolder}
           <a class="button icon" href={archiveUrl(path, share)} download aria-label={t('entry.download-zip-label', { name: entry.name })} title={t('entry.download-zip')}><FolderDown {...glyph} /></a>
         {/if}
         {#if hasPreview}
           <a class="button icon" href={previewUrl(path, share)} target="_blank" rel="noopener" aria-label={t('entry.preview-label', { name: entry.name })} title={t('entry.preview')}><Eye {...glyph} /></a>
+        {/if}
+        {#if onVersions !== undefined && !entry.isFolder}
+          <button type="button" class="icon" onclick={onVersions} aria-label={t('entry.versions-label', { name: entry.name })} title={t('entry.versions')}><History {...glyph} /></button>
         {/if}
         {#if canWrite}
           {#if onShare !== undefined && entry.isFolder}
