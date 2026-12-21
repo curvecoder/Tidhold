@@ -105,6 +105,7 @@ internal static class FilesRegistration
             .Validate(options => options.MaximumListedMoves is >= 1 and <= 1000, $"The setting {moves}:MaximumListedMoves must be between 1 and 1000.")
             .ValidateOnStart();
         services.AddSingleton<HomeMoveCopier>();
+        services.AddSingleton<IFolderCopier>(provider => provider.GetRequiredService<HomeMoveCopier>());
         services.AddSingleton<HomeMoveQueue>();
         services.AddSingleton<HomeWriteLeases>();
         services.AddScoped<HomeMoveExecutor>();

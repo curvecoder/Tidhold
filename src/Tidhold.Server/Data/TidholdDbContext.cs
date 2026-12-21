@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Chat;
+using Tidhold.Server.Dav;
 using Tidhold.Server.Settings;
 
 namespace Tidhold.Server.Data;
@@ -44,8 +45,19 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
+    public DbSet<AppPassword> AppPasswords => Set<AppPassword>();
+
     /// <summary>Settings changed in the administration (ADR 0024).</summary>
     public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
+
+    // The optional modules (ADR 0002) keep their tables, even when switched off, so that switching one on again finds its data.
+    private static void ApplyModuleConfigurations(ModelBuilder builder)
+    {
+        builder.ApplyConfiguration(new ConversationConfiguration());
+        builder.ApplyConfiguration(new ConversationMemberConfiguration());
+        builder.ApplyConfiguration(new ChatMessageConfiguration());
+        builder.ApplyConfiguration(new AppPasswordConfiguration());
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -59,9 +71,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new TrashItemConfiguration());
         builder.ApplyConfiguration(new DeletedAccountConfiguration());
         builder.ApplyConfiguration(new ServerSettingConfiguration());
-        builder.ApplyConfiguration(new ConversationConfiguration());
-        builder.ApplyConfiguration(new ConversationMemberConfiguration());
-        builder.ApplyConfiguration(new ChatMessageConfiguration());
+        ApplyModuleConfigurations(builder);
         builder.Entity<TidholdUser>().Property(user => user.Language).HasMaxLength(LanguageTag.MaximumLength);
         builder.Entity<UserGroup>(group =>
         {

@@ -5,12 +5,18 @@
   import { usageText } from '../lib/quotas'
   import { languages, t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
+  import AppPasswordsSection from '../components/AppPasswordsSection.svelte'
   import AuthenticatorSection from '../components/AuthenticatorSection.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import PasskeySection from '../components/PasskeySection.svelte'
   import PasswordSection from '../components/PasswordSection.svelte'
 
-  let { api, user, onSessionChanged }: { api: ApiClient; user: AccountProfile; onSessionChanged: () => Promise<void> } = $props()
+  let {
+    api,
+    user,
+    davOn = false,
+    onSessionChanged,
+  }: { api: ApiClient; user: AccountProfile; davOn?: boolean; onSessionChanged: () => Promise<void> } = $props()
 
   let security = $state<AccountSecurity | null>(null)
   let groups = $state<MemberGroup[]>([])
@@ -94,4 +100,7 @@
 {#if security}
   <PasskeySection {api} {security} onChanged={securityChanged} />
   <AuthenticatorSection {api} {security} onChanged={securityChanged} />
+{/if}
+{#if davOn}
+  <AppPasswordsSection {api} userName={user.userName} />
 {/if}

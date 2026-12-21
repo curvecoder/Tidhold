@@ -493,5 +493,18 @@
   "chat.unread.one": "{count} non lu",
   "chat.unread.other": "{count} non lus",
   "app.nav.chat-unread.one": "Discussion, {count} non lu",
-  "app.nav.chat-unread.other": "Discussion, {count} non lus"
+  "app.nav.chat-unread.other": "Discussion, {count} non lus",
+  "app-passwords.title": "Mots de passe d'application",
+  "app-passwords.explanation": "Connectez un ordinateur ou une application de téléphone à vos fichiers par WebDAV. Donnez-lui l'adresse et le nom d'utilisateur ci-dessous, et un mot de passe d'application créé ici : jamais le mot de passe de votre compte. Un mot de passe d'application n'ouvre que vos fichiers, jusqu'à ce que vous le révoquiez.",
+  "app-passwords.address": "Adresse",
+  "app-passwords.user-name": "Nom d'utilisateur",
+  "app-passwords.none": "Aucun mot de passe d'application pour l'instant.",
+  "app-passwords.never-used": "Créé le {date}, jamais utilisé",
+  "app-passwords.last-used": "Dernière utilisation le {date}",
+  "app-passwords.revoke": "Révoquer",
+  "app-passwords.revoke-confirm": "Révoquer le mot de passe d'application {name} ? Les appareils qui l'utilisent perdent l'accès.",
+  "app-passwords.created": "Mot de passe d'application pour {name}. Copiez-le maintenant : il ne sera plus affiché.",
+  "app-passwords.name": "Nom",
+  "app-passwords.name-example": "Ordinateur portable, téléphone…",
+  "app-passwords.create": "Créer un mot de passe d'application"
 }

@@ -332,3 +332,16 @@ export interface MessagePage {
   messages: ChatMessage[]
   hasMore: boolean
 }
+
+/** An app password as listed: never the password itself (ADR 0027). */
+export interface AppPassword {
+  id: string
+  name: string
+  createdAt: string
+  lastUsedAt: string | null
+}
+
+/** A new app password, with the password shown this once. */
+export interface CreatedAppPassword extends AppPassword {
+  password: string
+}

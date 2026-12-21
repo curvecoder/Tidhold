@@ -1,0 +1,87 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using Tidhold.Server.Accounts;
+using Tidhold.Server.Data;
+
+namespace Tidhold.Server.Dav;
+
+/// <summary>The app passwords of the signed-in account, from the Account page (ADR 0027).</summary>
+internal static class AppPasswordEndpoints
+{
+    public static IEndpointRouteBuilder MapAppPasswordEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var passwords = endpoints.MapGroup("/api/account/app-passwords")
+            .RequireAuthorization()
+            .WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider));
+        passwords.MapGet(string.Empty, ListAsync);
+        passwords.MapPost(string.Empty, CreateAsync);
+        passwords.MapDelete("/{id:guid}", RevokeAsync);
+        return endpoints;
+    }
+
+    private static async Task<IResult> ListAsync(HttpContext context, UserManager<TidholdUser> users, AppPasswordStore store)
+    {
+        if (!Guid.TryParse(users.GetUserId(context.User), out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var listed = await store.ListAsync(userId, context.RequestAborted).ConfigureAwait(false);
+        return TypedResults.Ok(listed.OrderByDescending(password => password.CreatedAt).ToList());
+    }
+
+    private static async Task<IResult> CreateAsync(
+        HttpContext context,
+        CreateAppPasswordRequest request,
+        SecondFactorChangeGuard guard,
+        AccountInputLimits limits,
+        AppPasswordStore store,
+        IOptions<DavOptions> options)
+    {
+        var name = request.Name.Trim();
+        if (name.Length == 0 || name.Length > options.Value.NameMaximumLength)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["name"] = [$"Give a name of 1 to {options.Value.NameMaximumLength} characters."],
+            });
+        }
+
+        if (limits.Check(new CurrentPasswordRequest(request.CurrentPassword)) is { } tooLong)
+        {
+            return TypedResults.ValidationProblem(tooLong);
+        }
+
+        // The password is asked again, and a session opened with two factors when the account has them: an app password
+        // lasts until it is revoked, so a stolen session alone must not be able to make one.
+        var (user, refusal) = await guard.AuthorizeAsync(context, request.CurrentPassword).ConfigureAwait(false);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        if (await store.CountAsync(user.Id, context.RequestAborted).ConfigureAwait(false) >= options.Value.MaximumAppPasswords)
+        {
+            return TypedResults.Problem(
+                $"An account holds at most {options.Value.MaximumAppPasswords} app passwords; revoke one first.",
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Too many app passwords.");
+        }
+
+        var created = await store.CreateAsync(user.Id, name, context.RequestAborted).ConfigureAwait(false);
+        context.Response.Headers.CacheControl = "no-store";
+        return TypedResults.Created($"/api/account/app-passwords/{created.Id}", created);
+    }
+
+    private static async Task<IResult> RevokeAsync(Guid id, HttpContext context, UserManager<TidholdUser> users, AppPasswordStore store)
+    {
+        if (!Guid.TryParse(users.GetUserId(context.User), out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        return await store.RevokeAsync(userId, id, context.RequestAborted).ConfigureAwait(false)
+            ? TypedResults.NoContent()
+            : TypedResults.NotFound();
+    }
+}

@@ -31,6 +31,7 @@ internal static class SecurityEventFormatter
         SecurityEventKind.PublicLinkNotFound => "public-link-not-found",
         SecurityEventKind.PublicLinkPasswordFailed => "public-link-password-failed",
         SecurityEventKind.AddressBlocked => "address-blocked",
+        SecurityEventKind.AppPasswordFailed => "app-password-failed",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Every security event kind needs a name in the log format."),
     };
 

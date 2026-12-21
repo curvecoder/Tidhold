@@ -23,6 +23,7 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
   | `passkey-failed` | Passkey sign-in with an unknown, removed or invalid passkey. |
   | `link-token-rejected` | Invitation or password reset link with an unknown, used or expired token. |
   | `public-link-password-failed` | Wrong password on a public link. |
+  | `app-password-failed` | Wrong user name or app password on WebDAV (`/dav/`). |
 
   The log also records `public-link-not-found` (a public link with an unknown, expired or revoked token). The ready-made
   filter leaves it out on purpose: a token cannot be guessed, and any web page or mail can make a visitor's browser request

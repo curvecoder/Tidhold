@@ -356,6 +356,24 @@ public sealed class FileTransferTests
         Directory.EnumerateFiles(uploads).Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task RemoveLeftovers_WhenAFolderCopyWasInterrupted_DeletesItsPartialFolders()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await SignInAsync(factory, "ana");
+        await ListAsync(ana, string.Empty);
+        var uploads = Directory.CreateDirectory(Path.Combine(factory.DataDirectory, "files", ".uploads")).FullName;
+        Directory.CreateDirectory(Path.Combine(uploads, "copy.part", "Photos"));
+        Directory.CreateDirectory(Path.Combine(uploads, "copy.part.parts"));
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<UploadLeftoverCleaner>().RemoveLeftoversAsync(Token);
+        }
+
+        Directory.EnumerateFileSystemEntries(uploads).Should().BeEmpty();
+    }
+
     private static Uri ContentUri(string path, bool overwrite = false) =>
         new($"/api/files/content?path={Uri.EscapeDataString(path)}{(overwrite ? "&overwrite=true" : string.Empty)}", UriKind.Relative);
 

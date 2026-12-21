@@ -45,6 +45,28 @@ public sealed class AccountPage(IPage page) : BasePage(page)
         await section.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Turn on" }).ClickAsync();
     }
 
+    public ILocator AppPasswords => Section("App passwords");
+
+    public ILocator NewAppPassword => Page.GetByTestId("new-app-password");
+
+    /// <summary>Creates an app password and returns it as shown, the one time it is.</summary>
+    public async Task<string> CreateAppPasswordAsync(string name, string currentPassword)
+    {
+        var section = AppPasswords;
+        await section.GetByLabel("Name", new LocatorGetByLabelOptions { Exact = true }).FillAsync(name);
+        await section.GetByLabel("Current password").FillAsync(currentPassword);
+        await section.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Create an app password" }).ClickAsync();
+        await Assertions.Expect(NewAppPassword).ToBeVisibleAsync();
+        return await NewAppPassword.InnerTextAsync();
+    }
+
+    public async Task RevokeAppPasswordAsync(string name)
+    {
+        var row = AppPasswords.GetByRole(AriaRole.Listitem).Filter(new LocatorFilterOptions { HasText = name });
+        await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Revoke" }).ClickAsync();
+        await Assertions.Expect(row).ToHaveCountAsync(0);
+    }
+
     private ILocator Section(string heading) =>
         Page.Locator("section").Filter(new LocatorFilterOptions { Has = Page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = heading }) });
 }

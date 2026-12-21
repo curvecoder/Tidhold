@@ -49,6 +49,7 @@
   const chat = new Chat(api, (url) => new EventSource(url))
   let chatError = $state('')
   const chatOn = $derived(session?.user != null && (session.modules ?? []).includes('chat'))
+  const davOn = $derived((session?.modules ?? []).includes('dav'))
   const chatAccount = $derived(chatOn ? session?.user?.userName : undefined)
 
   // One stream per signed-in account: it restarts when someone else signs in, and stops on sign-out.
@@ -168,7 +169,7 @@
   {#if loadError || session === null || route.name === 'link' || !session.user}
     <!-- Shown above. -->
   {:else if route.name === 'account'}
-    <AccountScreen {api} user={session.user} onSessionChanged={refresh} />
+    <AccountScreen {api} user={session.user} {davOn} onSessionChanged={refresh} />
   {:else if route.name === 'admin' && !session.user.isAdministrator}
     <p>{t('app.admin.only')}</p>
   {:else if route.name === 'admin' && !session.user.secondFactorUsed}

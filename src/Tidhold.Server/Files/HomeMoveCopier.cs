@@ -9,7 +9,7 @@ namespace Tidhold.Server.Files;
 /// listed again and what changed meanwhile is copied again, since a write that started before the home became read-only
 /// may still finish; the copy gives up after <see cref="HomeMovesOptions.MaximumPasses"/> passes.
 /// </summary>
-internal sealed class HomeMoveCopier(IOptions<HomeMovesOptions> options)
+internal sealed class HomeMoveCopier(IOptions<HomeMovesOptions> options) : IFolderCopier
 {
     /// <summary>
     /// Suffix of the folder beside the staging folder where each file is written before it is checked: outside the copied

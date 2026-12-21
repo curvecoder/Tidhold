@@ -154,3 +154,10 @@
   (`/api/chat/events`, `ChatEvents` in memory, one bounded channel per open page, keep-alive and lifetime settings,
   `X-Accel-Buffering: no`). Messages of a deleted account stay without author. Interface: `Chat` store kept by the
   app (unread badge in the menu), `ChatScreen` at `#/chat` and `#/chat/{id}`, E2E with two browsers.
+- T21 (ADR 0027): WebDAV on `/dav/` over the home of the account, mapped only when `Tidhold:Dav:Enabled`. Sign-in by
+  HTTP Basic with an app password (`AppPasswordAuthenticationHandler`, scheme `AppPassword`); `UseTidholdDavSignIn`
+  replaces the principal of every `/dav` request, so a session cookie never opens it, and an app password opens nothing
+  else. App passwords: 160 random bits shown once, stored as SHA-256, made on the Account page with the current password
+  (and a two-factor session when the account has factors), cascade-deleted with the account. Wrong ones count against
+  the address and log `app-password-failed`. Every method reuses the interface's file code (quota, upload slots,
+  trash); COPY stages in `.uploads`, whose partial folders are cleaned at start. Locks are handed out, not enforced.
