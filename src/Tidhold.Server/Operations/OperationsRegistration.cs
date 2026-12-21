@@ -32,6 +32,7 @@ internal static class OperationsRegistration
             .ValidateOnStart();
         services.AddHttpClient(NtfyChannel.HttpClientName);
         services.AddSingleton<INotificationChannel, NtfyChannel>();
+        services.AddSingleton<IMailSubmitter, SmtpSubmitter>();
         services.AddSingleton<INotificationChannel, EmailChannel>();
         services.AddSingleton<AlertDispatcher>();
         services.AddSingleton<ErrorCounter>();

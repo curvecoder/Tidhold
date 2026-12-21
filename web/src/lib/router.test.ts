@@ -11,6 +11,7 @@ describe('parseRoute', () => {
     ['#/admin', 'admin'],
     ['#/trash', 'trash'],
     ['#/chat', 'chat'],
+    ['#/activity', 'activity'],
     ['#/elsewhere', 'not-found'],
   ])('parseRoute_WhenTheHashIs%s_Returns%s', (hash, name) => {
     expect(parseRoute(hash).name).toBe(name)

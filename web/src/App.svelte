@@ -15,6 +15,10 @@
   import FilesScreen from './screens/FilesScreen.svelte'
   import SharedScreen from './screens/SharedScreen.svelte'
   import TrashScreen from './screens/TrashScreen.svelte'
+  import ActivityScreen from './screens/ActivityScreen.svelte'
+  import { activityRefreshMilliseconds } from './lib/activity'
+  import type { ActivityFeed } from './lib/contracts'
+  import Bell from '@lucide/svelte/icons/bell'
   import SearchScreen from './screens/SearchScreen.svelte'
   import Search from '@lucide/svelte/icons/search'
   import LinkScreen from './screens/LinkScreen.svelte'
@@ -41,7 +45,7 @@
   let session = $state<SignInState | null>(null)
   let loadError = $state('')
   const section = $derived(
-    route.name === 'account' ? 'account' : route.name === 'admin' ? 'admin' : route.name === 'chat' ? 'chat' : route.name === 'trash' ? 'trash' : route.name === 'shared' || (route.name === 'files' && route.share !== undefined) ? 'shared' : 'files',
+    route.name === 'account' ? 'account' : route.name === 'admin' ? 'admin' : route.name === 'chat' ? 'chat' : route.name === 'trash' ? 'trash' : route.name === 'activity' ? 'activity' : route.name === 'shared' || (route.name === 'files' && route.share !== undefined) ? 'shared' : 'files',
   )
 
   let searchText = $state('')
@@ -73,6 +77,30 @@
     chatError = ''
     chat.start().catch((error: unknown) => (chatError = describeError(error)))
     return () => chat.stop()
+  })
+
+  // The badge of the activity item: read at sign-in, then every few minutes while the tab stays open.
+  let activityUnread = $state(0)
+  const activityAccount = $derived(session?.user?.userName)
+
+  async function refreshActivity() {
+    try {
+      activityUnread = (await api.get<ActivityFeed>('/api/activity')).unread
+    } catch (error) {
+      // A missed count only leaves the badge as it was. The next refresh reads it again, and the screen shows any error.
+      console.warn('The activity count could not be read.', error)
+    }
+  }
+
+  $effect(() => {
+    if (activityAccount === undefined) {
+      activityUnread = 0
+      return
+    }
+
+    void refreshActivity()
+    const timer = window.setInterval(() => void refreshActivity(), activityRefreshMilliseconds)
+    return () => window.clearInterval(timer)
   })
 
   // Closing or reloading the tab would stop the uploads that are left.
@@ -146,6 +174,10 @@
       <a href="#/" aria-current={section === 'files' ? 'page' : undefined}><Folder size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.files')}</a>
       <a href="#/shared" aria-current={section === 'shared' ? 'page' : undefined}><Users size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.shared')}</a>
       <a href="#/trash" aria-current={section === 'trash' ? 'page' : undefined}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.trash')}</a>
+      <a href="#/activity" aria-current={section === 'activity' ? 'page' : undefined} aria-label={activityUnread > 0 ? tn('app.nav.activity-unread', activityUnread) : undefined}>
+        <Bell size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.activity')}
+        {#if activityUnread > 0}<span class="count" aria-hidden="true" data-testid="activity-unread">{activityUnread}</span>{/if}
+      </a>
       {#if chatOn}
         <a href="#/chat" aria-current={section === 'chat' ? 'page' : undefined} aria-label={chat.unread > 0 ? tn('app.nav.chat-unread', chat.unread) : undefined}>
           <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.chat')}
@@ -200,6 +232,8 @@
     <SharedScreen {api} />
   {:else if route.name === 'trash'}
     <TrashScreen {api} />
+  {:else if route.name === 'activity'}
+    <ActivityScreen {api} onRead={() => (activityUnread = 0)} />
   {:else if route.name === 'search'}
     <SearchScreen {api} query={route.query} />
   {:else if route.name === 'chat' && chatOn}

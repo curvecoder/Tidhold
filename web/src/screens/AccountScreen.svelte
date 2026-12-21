@@ -7,6 +7,7 @@
   import { Task } from '../lib/task.svelte'
   import AppPasswordsSection from '../components/AppPasswordsSection.svelte'
   import AuthenticatorSection from '../components/AuthenticatorSection.svelte'
+  import NotificationsSection from '../components/NotificationsSection.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import PasskeySection from '../components/PasskeySection.svelte'
   import PasswordSection from '../components/PasswordSection.svelte'
@@ -96,6 +97,7 @@
 </style>
 
 <ErrorText message={loading.error} />
+<NotificationsSection {api} />
 <PasswordSection {api} {onSessionChanged} />
 {#if security}
   <PasskeySection {api} {security} onChanged={securityChanged} />

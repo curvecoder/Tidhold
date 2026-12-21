@@ -27,13 +27,15 @@ internal sealed class SettingsCatalog
 
     /// <summary>
     /// Single settings that would exempt the API from the request limit, let one IPv6 client spread over many
-    /// partitions, weaken public link passwords and their lockout, or break every public link response.
+    /// partitions, weaken public link passwords and their lockout, break every public link response, or send the users'
+    /// digests, with their folder names, to a server of its choosing.
     /// </summary>
     private static readonly FrozenSet<string> LockedKeys = new[]
     {
         "Tidhold:RateLimiting:ExemptPaths", "Tidhold:RateLimiting:Ipv6PrefixLength", "Tidhold:PublicLinks:PasswordMinimumLength",
         "Tidhold:PublicLinks:PasswordMaximumLength", "Tidhold:PublicLinks:UnlockMaxFailures", "Tidhold:PublicLinks:UnlockLockoutDuration",
         "Tidhold:PublicLinks:UnlockLifetime", "Tidhold:PublicLinks:RobotsTag", "Tidhold:Files:DefaultLocationFolder",
+        "Tidhold:Activity:NtfyServer",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>Paths, folders, files and commands: the server would read, write or run what they name.</summary>

@@ -44,7 +44,8 @@ internal sealed class NtfyChannel(IHttpClientFactory clients, IOptions<NtfyOptio
         }
     }
 
-    private static string HeaderText(string title)
+    /// <summary>The title as one line of printable ASCII, the only text an HTTP header carries safely.</summary>
+    internal static string HeaderText(string title)
     {
         var text = new string([.. title.Normalize(System.Text.NormalizationForm.FormD)
             .Where(character => character is >= ' ' and <= '~' || character is '\r' or '\n')

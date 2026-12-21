@@ -1,0 +1,38 @@
+using System.Globalization;
+using Tidhold.Server.Localization;
+
+namespace Tidhold.Server.Activity;
+
+/// <summary>A digest as it is sent: a title and one line per entry, in the recipient's language.</summary>
+internal sealed record ActivityDigest(string Title, string Body);
+
+/// <summary>
+/// Writes the digests. The sentences are written in English and put in the recipient's language through the <c>server.</c>
+/// keys of the interface's translation files, as the alerts are (ADR 0031).
+/// </summary>
+internal sealed class ActivityDigestWriter(ServerTexts texts)
+{
+    public ActivityDigest Write(IReadOnlyList<ActivityEntry> entries, int total, string? language)
+    {
+        var tag = language ?? ServerTexts.Fallback;
+        var lines = entries.Select(entry => texts.Translate(SentenceOf(entry), tag)).ToList();
+        if (total > entries.Count)
+        {
+            lines.Add(texts.Translate(string.Create(CultureInfo.InvariantCulture, $"{total - entries.Count} more in Tidhold."), tag));
+        }
+
+        return new ActivityDigest(texts.Translate("New activity in Tidhold", tag), string.Join('\n', lines));
+    }
+
+    /// <summary>The English sentence of an entry. Each form matches a <c>server.activity-</c> template of the English file.</summary>
+    public static string SentenceOf(ActivityEntry entry) => entry.Kind switch
+    {
+        ActivityKind.Shared => $"{entry.Actor} shared {entry.Target} with you.",
+        ActivityKind.FilesAdded when entry.Count == 1 => $"{entry.Actor} added a file to {entry.Target}.",
+        ActivityKind.FilesAdded => string.Create(CultureInfo.InvariantCulture, $"{entry.Actor} added {entry.Count} files to {entry.Target}."),
+        ActivityKind.DropReceived when entry.Count == 1 => $"A file was received through the link to {entry.Target}.",
+        ActivityKind.DropReceived => string.Create(CultureInfo.InvariantCulture, $"{entry.Count} files were received through the link to {entry.Target}."),
+        ActivityKind.LinkExpiring => $"The link to {entry.Target} expires soon.",
+        _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "An activity kind without a sentence."),
+    };
+}

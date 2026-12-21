@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Activity;
 using Tidhold.Server.Chat;
 using Tidhold.Server.Dav;
 using Tidhold.Server.Settings;
@@ -49,6 +50,13 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<AppPassword> AppPasswords => Set<AppPassword>();
 
+    /// <summary>Entries of the users' activity feeds (ADR 0034).</summary>
+    public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
+
+    public DbSet<ActivityChannelState> ActivityChannelStates => Set<ActivityChannelState>();
+
+    public DbSet<EmailConfirmation> EmailConfirmations => Set<EmailConfirmation>();
+
     /// <summary>Settings changed in the administration (ADR 0024).</summary>
     public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
 
@@ -74,8 +82,9 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new FileVersionConfiguration());
         builder.ApplyConfiguration(new DeletedAccountConfiguration());
         builder.ApplyConfiguration(new ServerSettingConfiguration());
+        ActivityModel.Configure(builder);
+        builder.ApplyConfiguration(new TidholdUserConfiguration());
         ApplyModuleConfigurations(builder);
-        builder.Entity<TidholdUser>().Property(user => user.Language).HasMaxLength(LanguageTag.MaximumLength);
         builder.Entity<UserGroup>(group =>
         {
             group.ToTable("Groups");

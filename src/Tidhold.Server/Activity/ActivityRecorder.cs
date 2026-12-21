@@ -1,0 +1,142 @@
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Tidhold.Server.Data;
+
+namespace Tidhold.Server.Activity;
+
+/// <summary>Writes the entries of the activity feed where something happens (ADR 0034).</summary>
+internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptions<ActivityOptions> options, TimeProvider clock, ILogger<ActivityRecorder> logger)
+{
+    /// <summary>
+    /// The time an entry may take once the change it tells about is done, to pass to <see cref="RecordShareUploadAsync"/> and
+    /// <see cref="RecordDropAsync"/>. It is not the request's token: a visitor who leaves once their files are in must not
+    /// cancel the entry, and a slow write must not hold up the answer they wait for.
+    /// </summary>
+    public CancellationTokenSource Deadline() => new(options.Value.RecordTimeout, clock);
+
+    /// <summary>
+    /// Adds, without saving, a <see cref="ActivityKind.Shared"/> entry for the user given a new right, or for each member of the
+    /// group but the actor and the owner: the caller saves them with the grant, so a refused grant leaves no entry.
+    /// </summary>
+    public async Task AddSharedAsync(Share share, Guid? actorId, Guid? userId, Guid? groupId, CancellationToken cancellationToken)
+    {
+        List<Guid> recipients = userId is { } user
+            ? [user]
+            : await database.GroupMembers
+                .Where(member => member.GroupId == groupId && member.UserId != actorId && member.UserId != share.OwnerId)
+                .Select(member => member.UserId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+        if (recipients.Count == 0)
+        {
+            return;
+        }
+
+        var actor = await DisplayNameAsync(actorId, cancellationToken).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
+
+        // Named as the grantees see the share: its folder's name, never where it sits in the owner's home.
+        var name = share.Path[(share.Path.LastIndexOf('/') + 1)..];
+
+        // A folder shared, taken back and shared again within the grouping window is still the one piece of news.
+        var since = now - options.Value.GroupingWindow;
+        var told = await database.ActivityEntries
+            .Where(entry => recipients.Contains(entry.RecipientId) && entry.Kind == ActivityKind.Shared && entry.Actor == actor && entry.Target == name
+                && entry.ReadAt == null && entry.DeliveredAt == null && entry.CreatedAt >= since)
+            .Select(entry => entry.RecipientId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        database.ActivityEntries.AddRange(recipients.Except(told).Select(recipient => new ActivityEntry
+        {
+            RecipientId = recipient,
+            Kind = ActivityKind.Shared,
+            Actor = actor,
+            Target = name,
+            Count = 1,
+            CreatedAt = now,
+        }));
+    }
+
+    /// <summary>Tells the owner of a share that someone else added a file to it. The owner's own files are not news to them.</summary>
+    /// <param name="cancellationToken">The <see cref="Deadline"/> of the entry.</param>
+    public async Task RecordShareUploadAsync(Guid shareId, Guid uploaderId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var share = await database.Shares.AsNoTracking()
+                .Where(entry => entry.Id == shareId)
+                .Select(entry => new { entry.OwnerId, entry.Path })
+                .FirstOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (share is null || share.OwnerId == uploaderId)
+            {
+                return;
+            }
+
+            var actor = await DisplayNameAsync(uploaderId, cancellationToken).ConfigureAwait(false);
+            await RecordGroupedAsync(new ActivityEntry { RecipientId = share.OwnerId, Kind = ActivityKind.FilesAdded, Actor = actor, Target = share.Path, Count = 1 }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is DbException or DbUpdateException
+            || (exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
+        {
+            // The file is in place already: a busy or slow database must not turn its upload into a failure. Only the entry is lost.
+            LogNotRecorded(exception, ActivityKind.FilesAdded);
+        }
+    }
+
+    /// <summary>Tells the owner of a drop link that visitors sent files through it.</summary>
+    /// <param name="cancellationToken">The <see cref="Deadline"/> of the entry.</param>
+    public async Task RecordDropAsync(Guid ownerId, string folder, int count, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await RecordGroupedAsync(new ActivityEntry { RecipientId = ownerId, Kind = ActivityKind.DropReceived, Target = folder, Count = count }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is DbException or DbUpdateException
+            || (exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
+        {
+            // The files are in place already and the visitor is told so. Only the entry is lost.
+            LogNotRecorded(exception, ActivityKind.DropReceived);
+        }
+    }
+
+    /// <summary>
+    /// Raises the count of the unread and undelivered entry of the same kind, recipient, actor and target created within the
+    /// grouping window, or adds the entry. An entry already read or sent in a digest is left as it was, so a new one tells
+    /// what came after.
+    /// </summary>
+    private async Task RecordGroupedAsync(ActivityEntry entry, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var since = now - options.Value.GroupingWindow;
+        var open = database.ActivityEntries.Where(existing => existing.RecipientId == entry.RecipientId && existing.Kind == entry.Kind
+            && existing.Actor == entry.Actor && existing.Target == entry.Target && existing.ReadAt == null && existing.DeliveredAt == null);
+        var latest = await open.Where(existing => existing.CreatedAt >= since)
+            .OrderByDescending(existing => existing.Id)
+            .Select(existing => (long?)existing.Id)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // The same filter again in the update: an entry read or delivered meanwhile is not raised, and a new one is added.
+        var count = entry.Count;
+        if (latest is { } id && await open.Where(existing => existing.Id == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(existing => existing.Count, existing => existing.Count + count), cancellationToken)
+            .ConfigureAwait(false) > 0)
+        {
+            return;
+        }
+
+        entry.CreatedAt = now;
+        database.ActivityEntries.Add(entry);
+        await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<string?> DisplayNameAsync(Guid? userId, CancellationToken cancellationToken) =>
+        userId is { } id
+            ? await database.Users.AsNoTracking().Where(user => user.Id == id).Select(user => user.DisplayName).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            : null;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An activity entry ({Kind}) could not be written. The change itself went through.")]
+    private partial void LogNotRecorded(Exception exception, ActivityKind kind);
+}

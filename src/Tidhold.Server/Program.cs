@@ -1,4 +1,5 @@
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Activity;
 using Tidhold.Server.Administration;
 using Tidhold.Server.Blocking;
 using Tidhold.Server.Chat;
@@ -50,6 +51,7 @@ builder.Services.AddTidholdOperations(builder.Configuration);
 builder.Services.AddTidholdSettings(builder.Configuration);
 builder.Services.AddTidholdChat(builder.Configuration);
 builder.Services.AddTidholdDav(builder.Configuration);
+builder.Services.AddTidholdActivity(builder.Configuration);
 builder.Services.AddSingleton<EnabledModules>();
 builder.Services.AddTidholdInterface(builder.Configuration);
 
@@ -91,6 +93,7 @@ app.MapTidholdPublicLinks();
 app.MapTidholdPreviews();
 app.MapTidholdChat();
 app.MapTidholdDav();
+app.MapTidholdActivity();
 
 // An unknown API route answers 404 in problem+json; without it the interface fallback would answer 200 with index.html.
 // Both fallbacks are public: every other endpoint requires a session unless it says otherwise.

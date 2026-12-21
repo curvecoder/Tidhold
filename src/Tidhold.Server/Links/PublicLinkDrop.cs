@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Activity;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Links;
@@ -10,7 +11,8 @@ internal static class PublicLinkDrop
     /// <summary>Bytes the link may still receive.</summary>
     public static long RemainingBytes(PublicLink link) => Math.Max(0, (link.DropLimitBytes ?? 0) - link.DroppedBytes);
 
-    public static async Task<IResult> ReceiveAsync(HttpContext context, string token, PublicLinkVisit visit, PublicLinkUnlock unlock, DropReceiver receiver)
+    public static async Task<IResult> ReceiveAsync(
+        HttpContext context, string token, PublicLinkVisit visit, PublicLinkUnlock unlock, DropReceiver receiver, ActivityRecorder activity)
     {
         var (link, refusal) = await visit.OpenAsync(context, token).ConfigureAwait(false);
         if (link is null || !link.IsDrop)
@@ -38,6 +40,8 @@ internal static class PublicLinkDrop
         var outcome = await receiver.ReceiveAsync(context, link, target).ConfigureAwait(false);
         if (outcome.Names is { } names)
         {
+            using var deadline = activity.Deadline();
+            await activity.RecordDropAsync(link.OwnerId, link.Path, names.Count, deadline.Token).ConfigureAwait(false);
             return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.Received(t, token, names));
         }
 
