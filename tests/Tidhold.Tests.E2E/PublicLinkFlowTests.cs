@@ -14,7 +14,7 @@ public sealed class PublicLinkFlowTests(TidholdE2EFixture fixture) : IClassFixtu
         var files = await FilesPage.OpenAsync(await fixture.GetAdministratorPageAsync(), fixture.BaseAddress);
         await files.UploadAsync(name, [4, 2]);
         var url = await files.CreateLinkAsync(name, password: "long enough secret");
-        await using var context = await fixture.Browser.NewContextAsync();
+        await using var context = await fixture.NewContextAsync();
         var visitor = new PublicLinkPage(await context.NewPageAsync());
 
         await visitor.Page.GotoAsync(url);
@@ -33,7 +33,7 @@ public sealed class PublicLinkFlowTests(TidholdE2EFixture fixture) : IClassFixtu
         var files = await FilesPage.OpenAsync(page, fixture.BaseAddress);
         await files.UploadAsync(name, [1]);
         var url = await files.CreateLinkAsync(name);
-        await using var context = await fixture.Browser.NewContextAsync();
+        await using var context = await fixture.NewContextAsync();
         var visitor = new PublicLinkPage(await context.NewPageAsync());
 
         await (await SharedPage.OpenAsync(page, fixture.BaseAddress)).RevokeLinkAsync(name);
@@ -50,7 +50,7 @@ public sealed class PublicLinkFlowTests(TidholdE2EFixture fixture) : IClassFixtu
         var files = await FilesPage.OpenAsync(page, fixture.BaseAddress);
         await files.UploadAsync(name, [1]);
         var url = await files.CreateLinkAsync(name);
-        await using var context = await fixture.Browser.NewContextAsync();
+        await using var context = await fixture.NewContextAsync();
         var visitor = new PublicLinkPage(await context.NewPageAsync());
 
         var panel = await files.OpenLinkPanelAsync(name);

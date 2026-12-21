@@ -15,6 +15,13 @@ public sealed class AccountPage(IPage page) : BasePage(page)
         return new AccountPage(page);
     }
 
+    /// <summary>Chooses the interface language by its own name, such as "Français", and waits until it shows.</summary>
+    public async Task ChooseLanguageAsync(string name)
+    {
+        await Page.GetByLabel("Language").SelectOptionAsync(new SelectOptionValue { Label = name });
+        await Assertions.Expect(Page.Locator("html")).Not.ToHaveAttributeAsync("lang", "en");
+    }
+
     public async Task AddPasskeyAsync(string name, string currentPassword)
     {
         var section = Section("Passkeys");

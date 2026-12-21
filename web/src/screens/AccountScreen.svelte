@@ -3,6 +3,7 @@
   import type { ApiClient } from '../lib/api'
   import type { AccountProfile, AccountSecurity, MemberGroup, StorageUsage } from '../lib/contracts'
   import { usageText } from '../lib/quotas'
+  import { languages, t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import AuthenticatorSection from '../components/AuthenticatorSection.svelte'
   import ErrorText from '../components/ErrorText.svelte'
@@ -15,6 +16,15 @@
   let groups = $state<MemberGroup[]>([])
   let storage = $state<StorageUsage | null>(null)
   const loading = new Task()
+  const choosing = new Task()
+
+  // An empty choice follows the browser's languages.
+  async function chooseLanguage(event: Event) {
+    const language = (event.currentTarget as HTMLSelectElement).value
+    if (await choosing.run(() => api.put('/api/account/language', { language: language === '' ? null : language }))) {
+      await onSessionChanged()
+    }
+  }
 
   async function load() {
     await loading.run(async () => {
@@ -37,23 +47,40 @@
   })
 </script>
 
-<h2>Your account</h2>
+<h2>{t('account.title')}</h2>
 <section class="card">
   <p><strong>{user.displayName}</strong> <span class="muted">({user.userName})</span></p>
   {#if groups.length > 0}
-    <p>Groups: {groups.map((group) => group.name).join(', ')}</p>
+    <p>{t('account.groups', { names: groups.map((group) => group.name).join(', ') })}</p>
   {:else}
-    <p class="muted">You are not in any group.</p>
+    <p class="muted">{t('account.no-group')}</p>
   {/if}
   {#if storage}
-    <p>Storage: {usageText(storage.usedBytes, storage.limitBytes)}<span class="muted">, trash included</span></p>
+    <p>{t('account.storage')} {usageText(storage.usedBytes, storage.limitBytes)}<span class="muted">{t('account.trash-included')}</span></p>
     {#if storage.limitBytes !== null}
-      <progress max={Math.max(storage.limitBytes, 1)} value={Math.min(storage.usedBytes, storage.limitBytes)} aria-label="Storage used"></progress>
+      <progress max={Math.max(storage.limitBytes, 1)} value={Math.min(storage.usedBytes, storage.limitBytes)} aria-label={t('account.storage-used')}></progress>
     {/if}
   {/if}
+  <label class="language">
+    {t('account.language')}
+    <select value={user.language ?? ''} onchange={chooseLanguage} disabled={choosing.busy}>
+      <option value="">{t('account.language.browser')}</option>
+      {#each languages as language (language.tag)}
+        <option value={language.tag} lang={language.tag}>{language.name}</option>
+      {/each}
+    </select>
+  </label>
+  <ErrorText message={choosing.error} />
 </section>
 
 <style>
+  .language {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
   progress {
     width: 100%;
     max-width: 360px;

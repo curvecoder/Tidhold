@@ -1,5 +1,6 @@
 import type { FileEntry } from './contracts'
 import { contentUrl } from './files'
+import { t } from './i18n.svelte'
 import { browserUploader, type Uploader } from './upload'
 /** Header that carries the anti-forgery token on every request that changes something (ADR 0006). */
 export const antiforgeryHeader = 'X-XSRF-TOKEN'
@@ -20,7 +21,7 @@ export class ApiError extends Error {
     /** Seconds the server asks to wait before trying again, from its Retry-After header. */
     readonly retryAfter?: number,
   ) {
-    super(problem.detail ?? problem.title ?? `The server refused the request (${status}).`)
+    super(problem.detail ?? problem.title ?? t('api.refused', { status }))
     this.name = 'ApiError'
   }
 }
@@ -119,20 +120,21 @@ export function apiPath(...segments: string[]): string {
 
 // Errors the browser raises during a WebAuthn prompt, in the words a user can act on.
 const browserErrors = new Map<string, string>([
-  ['NotAllowedError', 'The passkey request was cancelled or timed out.'],
-  ['InvalidStateError', 'This authenticator already holds a passkey for this account.'],
-  ['AbortError', 'The upload was cancelled.'],
+  ['NotAllowedError', 'api.error.passkey-cancelled'],
+  ['InvalidStateError', 'api.error.passkey-exists'],
+  ['AbortError', 'api.error.upload-cancelled'],
 ])
 
 /** The sentence the interface shows for a failed call. */
 export function describeError(error: unknown): string {
   if (error instanceof DOMException) {
-    return browserErrors.get(error.name) ?? error.message
+    const key = browserErrors.get(error.name)
+    return key === undefined ? error.message : t(key)
   }
 
   // fetch rejects with a TypeError only when no answer came back: the network or the server is down.
   if (error instanceof TypeError || !(error instanceof Error)) {
-    return 'The server cannot be reached. Check your connection and try again.'
+    return t('api.error.unreachable')
   }
 
   if (!(error instanceof ApiError)) {

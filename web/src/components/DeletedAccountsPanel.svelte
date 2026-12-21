@@ -4,6 +4,7 @@
   import type { DeletedAccountListing, DeletedAccountSummary } from '../lib/contracts'
   import { formatSize } from '../lib/files'
   import { formatDateTime } from '../lib/forms'
+  import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
 
@@ -17,7 +18,7 @@
   }
 
   async function remove(account: DeletedAccountSummary) {
-    if (confirm(`Delete the files of ${account.userName} for good? This cannot be undone.`)) {
+    if (confirm(t('deleted-accounts.remove-confirm', { name: account.userName }))) {
       await acting.run(async () => {
         await api.delete(apiPath('admin', 'deleted-accounts', account.id))
         await load()
@@ -32,19 +33,19 @@
 
 {#if accounts.length > 0 || acting.error}
   <section class="card">
-    <h3>Deleted accounts</h3>
-    <p class="muted">Their files are kept in the <code>deleted</code> folder of their storage location until you remove them.</p>
+    <h3>{t('deleted-accounts.title')}</h3>
+    <p class="muted">{t('deleted-accounts.intro-before')} <code>deleted</code> {t('deleted-accounts.intro-after')}</p>
     <ErrorText message={acting.error} />
-    <table aria-label="Deleted accounts">
-      <thead><tr><th>User</th><th>Files kept</th><th class="detail">Deleted</th><th>Actions</th></tr></thead>
+    <table aria-label={t('deleted-accounts.title')}>
+      <thead><tr><th>{t('deleted-accounts.column.user')}</th><th>{t('deleted-accounts.column.files-kept')}</th><th class="detail">{t('deleted-accounts.column.deleted')}</th><th>{t('deleted-accounts.column.actions')}</th></tr></thead>
       <tbody>
         {#each accounts as account (account.id)}
           <tr>
             <td><strong>{account.displayName}</strong><br /><span class="muted">{account.userName}</span></td>
             <td>{formatSize(account.sizeBytes)}{#if account.locationName}<br /><span class="muted">{account.locationName}</span>{/if}</td>
-            <td class="detail">{formatDateTime(account.deletedAt)}<br /><span class="muted">by {account.deletedBy}</span></td>
+            <td class="detail">{formatDateTime(account.deletedAt)}<br /><span class="muted">{t('deleted-accounts.deleted-by', { name: account.deletedBy })}</span></td>
             <td class="actions">
-              <button type="button" class="danger" disabled={acting.busy} onclick={() => remove(account)}>Remove files</button>
+              <button type="button" class="danger" disabled={acting.busy} onclick={() => remove(account)}>{t('deleted-accounts.remove-files')}</button>
             </td>
           </tr>
         {/each}

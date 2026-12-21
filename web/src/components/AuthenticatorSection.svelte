@@ -2,6 +2,7 @@
   import type { ApiClient } from '../lib/api'
   import type { AccountSecurity, AuthenticatorKey, RecoveryCodeList } from '../lib/contracts'
   import { onSubmit } from '../lib/forms'
+  import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
 
@@ -54,45 +55,45 @@
 </script>
 
 <section class="card">
-  <h3>Authenticator app</h3>
+  <h3>{t('authenticator.title')}</h3>
   {#if recoveryCodes.length > 0}
     <div role="status">
-      <p>Keep these recovery codes somewhere safe. Each one signs you in once if you lose your phone; they are shown only now.</p>
-      <ul class="codes" aria-label="Recovery codes">
+      <p>{t('authenticator.recovery-codes-intro')}</p>
+      <ul class="codes" aria-label={t('authenticator.recovery-codes')}>
         {#each recoveryCodes as recoveryCode (recoveryCode)}
           <li><code>{recoveryCode}</code></li>
         {/each}
       </ul>
-      <button type="button" class="secondary" onclick={() => (recoveryCodes = [])}>I saved them</button>
+      <button type="button" class="secondary" onclick={() => (recoveryCodes = [])}>{t('authenticator.saved')}</button>
     </div>
   {/if}
 
   {#if security.twoFactorEnabled}
-    <p>On. Recovery codes left: <strong>{security.recoveryCodesLeft}</strong>.</p>
+    <p>{t('authenticator.on-codes-left')} <strong>{security.recoveryCodesLeft}</strong>.</p>
     <form>
-      <label>Current password <input type="password" bind:value={currentPassword} autocomplete="current-password" /></label>
+      <label>{t('authenticator.current-password')} <input type="password" bind:value={currentPassword} autocomplete="current-password" /></label>
       <ErrorText message={task.error} />
       <div class="actions">
-        <button type="button" class="secondary" disabled={task.busy} onclick={renewCodes}>New recovery codes</button>
-        <button type="button" class="danger" disabled={task.busy} onclick={disable}>Turn off</button>
+        <button type="button" class="secondary" disabled={task.busy} onclick={renewCodes}>{t('authenticator.new-recovery-codes')}</button>
+        <button type="button" class="danger" disabled={task.busy} onclick={disable}>{t('authenticator.turn-off')}</button>
       </div>
     </form>
   {:else if key}
-    <p>Add this key in your authenticator app, or open the link on your phone, then type the code the app shows.</p>
+    <p>{t('authenticator.add-key')}</p>
     <p><code data-testid="authenticator-key">{groupedKey}</code></p>
     {#if key.authenticatorUri.startsWith('otpauth://totp/')}
-      <p><a href={key.authenticatorUri}>Open in an authenticator app</a></p>
+      <p><a href={key.authenticatorUri}>{t('authenticator.open-in-app')}</a></p>
     {/if}
     <form onsubmit={onSubmit(enable)}>
-      <label>Code from the app <input bind:value={code} required inputmode="numeric" autocomplete="one-time-code" /></label>
-      <label>Current password <input type="password" bind:value={currentPassword} autocomplete="current-password" /></label>
+      <label>{t('authenticator.code-from-app')} <input bind:value={code} required inputmode="numeric" autocomplete="one-time-code" /></label>
+      <label>{t('authenticator.current-password')} <input type="password" bind:value={currentPassword} autocomplete="current-password" /></label>
       <ErrorText message={task.error} />
-      <div class="actions"><button disabled={task.busy}>Turn on</button></div>
+      <div class="actions"><button disabled={task.busy}>{t('authenticator.turn-on')}</button></div>
     </form>
   {:else}
-    <p>Off. An authenticator app asks for a code from your phone after your password.</p>
+    <p>{t('authenticator.off')}</p>
     <ErrorText message={task.error} />
-    <button type="button" disabled={task.busy} onclick={requestKey}>Set up an authenticator app</button>
+    <button type="button" disabled={task.busy} onclick={requestKey}>{t('authenticator.set-up')}</button>
   {/if}
 </section>
 

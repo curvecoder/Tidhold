@@ -3,6 +3,7 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { GroupSummary, UserSummary } from '../lib/contracts'
   import { onSubmit } from '../lib/forms'
+  import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
 
@@ -41,7 +42,7 @@
   }
 
   async function remove(group: GroupSummary) {
-    if (confirm(`Delete the group ${group.name}? Its members keep their accounts.`)) {
+    if (confirm(t('groups.delete-confirm', { name: group.name }))) {
       await act(() => api.delete(apiPath('admin', 'groups', group.id)))
     }
   }
@@ -64,51 +65,51 @@
 </script>
 
 <section class="card">
-  <h3>New group</h3>
+  <h3>{t('groups.new-title')}</h3>
   <form class="inline" onsubmit={onSubmit(create)}>
-    <label>Group name <input bind:value={newName} required autocomplete="off" /></label>
-    <button disabled={task.busy}>Create the group</button>
+    <label>{t('groups.name')} <input bind:value={newName} required autocomplete="off" /></label>
+    <button disabled={task.busy}>{t('groups.create')}</button>
   </form>
 </section>
 
 <ErrorText message={task.error} />
 {#each groups as group (group.id)}
-  <section class="card" aria-label={`Group ${group.name}`}>
+  <section class="card" aria-label={t('groups.group-label', { name: group.name })}>
     {#if renaming?.id === group.id}
       <form class="inline" onsubmit={onSubmit(rename)}>
-        <label>New name <input bind:value={renaming.name} required /></label>
-        <button disabled={task.busy}>Save</button>
-        <button type="button" class="secondary" onclick={() => (renaming = null)}>Cancel</button>
+        <label>{t('groups.new-name')} <input bind:value={renaming.name} required /></label>
+        <button disabled={task.busy}>{t('groups.save')}</button>
+        <button type="button" class="secondary" onclick={() => (renaming = null)}>{t('groups.cancel')}</button>
       </form>
     {:else}
       <h3>{group.name}</h3>
       <div class="actions">
-        <button type="button" class="secondary" onclick={() => (renaming = { id: group.id, name: group.name })}>Rename</button>
-        <button type="button" class="danger" disabled={task.busy} onclick={() => remove(group)}>Delete</button>
+        <button type="button" class="secondary" onclick={() => (renaming = { id: group.id, name: group.name })}>{t('groups.rename')}</button>
+        <button type="button" class="danger" disabled={task.busy} onclick={() => remove(group)}>{t('groups.delete')}</button>
       </div>
     {/if}
     <ul>
       {#each group.members as member (member.id)}
         <li>
           {member.displayName} <span class="muted">({member.userName})</span>
-          <button type="button" class="secondary" disabled={task.busy} onclick={() => act(() => api.delete(apiPath('admin', 'groups', group.id, 'members', member.id)))}>Remove</button>
+          <button type="button" class="secondary" disabled={task.busy} onclick={() => act(() => api.delete(apiPath('admin', 'groups', group.id, 'members', member.id)))}>{t('groups.remove')}</button>
         </li>
       {:else}
-        <li class="muted">No members yet.</li>
+        <li class="muted">{t('groups.no-members')}</li>
       {/each}
     </ul>
     {#if candidates(group).length > 0}
       <form class="inline" onsubmit={onSubmit(() => addMember(group))}>
         <label>
-          Add a member
+          {t('groups.add-member')}
           <select bind:value={chosenMember[group.id]} required>
-            <option value="">Choose a user</option>
+            <option value="">{t('groups.choose-user')}</option>
             {#each candidates(group) as user (user.id)}
               <option value={user.id}>{user.displayName} ({user.userName})</option>
             {/each}
           </select>
         </label>
-        <button disabled={task.busy}>Add</button>
+        <button disabled={task.busy}>{t('groups.add')}</button>
       </form>
     {/if}
   </section>

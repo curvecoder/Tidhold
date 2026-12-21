@@ -16,6 +16,6 @@ internal sealed class AccountProfileReader(UserManager<TidholdUser> users)
         }
 
         var isAdministrator = await users.IsInRoleAsync(user, AccountRoles.Administrator).ConfigureAwait(false);
-        return new AccountProfile(user.UserName ?? string.Empty, user.DisplayName, isAdministrator, AccountClaims.HasSecondFactor(principal));
+        return new AccountProfile(user.UserName ?? string.Empty, user.DisplayName, isAdministrator, AccountClaims.HasSecondFactor(principal), user.Language);
     }
 }

@@ -6,6 +6,7 @@
   import { Uploads } from './lib/uploads.svelte'
   import UploadPanel from './components/UploadPanel.svelte'
   import { hrefOf, parseRoute, type Route } from './lib/router'
+  import { languages, pickLanguage, t, useLanguage } from './lib/i18n.svelte'
   import AccountScreen from './screens/AccountScreen.svelte'
   import AdminScreen from './screens/AdminScreen.svelte'
   import FilesScreen from './screens/FilesScreen.svelte'
@@ -23,10 +24,10 @@
   import Users from '@lucide/svelte/icons/users'
 
   const labels: Record<Readiness | 'checking', string> = {
-    checking: 'Checking the server…',
-    ready: 'Server ready',
-    'not-ready': 'Server not ready',
-    unreachable: 'Server unreachable',
+    checking: 'app.readiness.checking',
+    ready: 'app.readiness.ready',
+    'not-ready': 'app.readiness.not-ready',
+    unreachable: 'app.readiness.unreachable',
   }
 
   const api = new ApiClient()
@@ -55,6 +56,7 @@
   async function refresh() {
     try {
       session = await api.state<SignInState>()
+      useLanguage(pickLanguage(session.user?.language, navigator.languages, languages.map((language) => language.tag)))
       loadError = ''
     } catch (error) {
       loadError = describeError(error)
@@ -107,17 +109,17 @@
     <a href="#/"><span class="mark" aria-hidden="true"><Archive size={18} strokeWidth={1.75} /></span>Tidhold</a>
   </h1>
   {#if session?.user}
-    <nav aria-label="Main">
-      <a href="#/" aria-current={section === 'files' ? 'page' : undefined}><Folder size={16} strokeWidth={1.75} aria-hidden="true" />Files</a>
-      <a href="#/shared" aria-current={section === 'shared' ? 'page' : undefined}><Users size={16} strokeWidth={1.75} aria-hidden="true" />Shared</a>
-      <a href="#/trash" aria-current={section === 'trash' ? 'page' : undefined}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />Trash</a>
+    <nav aria-label={t('app.nav.label')}>
+      <a href="#/" aria-current={section === 'files' ? 'page' : undefined}><Folder size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.files')}</a>
+      <a href="#/shared" aria-current={section === 'shared' ? 'page' : undefined}><Users size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.shared')}</a>
+      <a href="#/trash" aria-current={section === 'trash' ? 'page' : undefined}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.trash')}</a>
       {#if session.user.isAdministrator}
-        <a href="#/admin" aria-current={section === 'admin' ? 'page' : undefined}><Shield size={16} strokeWidth={1.75} aria-hidden="true" />Administration</a>
+        <a href="#/admin" aria-current={section === 'admin' ? 'page' : undefined}><Shield size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.administration')}</a>
       {/if}
     </nav>
     <div class="who">
       <a href="#/account" aria-current={section === 'account' ? 'page' : undefined}><User size={16} strokeWidth={1.75} aria-hidden="true" />{session.user.displayName}</a>
-      <button type="button" class="icon" onclick={signOut} aria-label="Sign out" title="Sign out"><LogOut size={16} strokeWidth={1.75} aria-hidden="true" /></button>
+      <button type="button" class="icon" onclick={signOut} aria-label={t('app.sign-out')} title={t('app.sign-out')}><LogOut size={16} strokeWidth={1.75} aria-hidden="true" /></button>
     </div>
   {/if}
 </header>
@@ -125,9 +127,9 @@
 <main>
   {#if loadError}
     <p class="error" role="alert">{loadError}</p>
-    <button type="button" onclick={refresh}>Try again</button>
+    <button type="button" onclick={refresh}>{t('app.try-again')}</button>
   {:else if session === null}
-    <p class="muted">Loading…</p>
+    <p class="muted">{t('app.loading')}</p>
   {:else if route.name === 'link'}
     <div class="narrow"><LinkScreen {api} token={route.token} /></div>
   {:else if session.setupRequired}
@@ -142,12 +144,12 @@
   {:else if route.name === 'account'}
     <AccountScreen {api} user={session.user} onSessionChanged={refresh} />
   {:else if route.name === 'admin' && !session.user.isAdministrator}
-    <p>This page is for administrators.</p>
+    <p>{t('app.admin.only')}</p>
   {:else if route.name === 'admin' && !session.user.secondFactorUsed}
     <section class="card">
-      <h2>Administration</h2>
-      <p>Administration needs a session opened with a second factor. Sign out, then sign in with a passkey or your authenticator app.</p>
-      <p>No second factor yet? Add one on <a href="#/account">your account page</a>.</p>
+      <h2>{t('app.nav.administration')}</h2>
+      <p>{t('app.admin.second-factor')}</p>
+      <p>{t('app.admin.no-second-factor')} <a href="#/account">{t('app.admin.account-page')}</a></p>
     </section>
   {:else if route.name === 'admin'}
     <AdminScreen {api} />
@@ -156,14 +158,14 @@
   {:else if route.name === 'trash'}
     <TrashScreen {api} />
   {:else if route.name === 'not-found'}
-    <p>This page does not exist. <a href="#/">Back to your files</a></p>
+    <p>{t('app.not-found')} <a href="#/">{t('app.back-to-files')}</a></p>
   {:else}
     <FilesScreen {api} {uploads} path={route.name === 'files' ? route.path : ''} share={route.name === 'files' ? route.share : undefined} />
   {/if}
 </main>
 
 <footer>
-  <p role="status" data-testid="server-readiness" data-state={readiness} class="readiness"><span class="dot" aria-hidden="true"></span>{labels[readiness]}</p>
+  <p role="status" data-testid="server-readiness" data-state={readiness} class="readiness"><span class="dot" aria-hidden="true"></span>{t(labels[readiness])}</p>
 </footer>
 
 <style>

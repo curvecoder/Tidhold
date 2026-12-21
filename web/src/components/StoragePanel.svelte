@@ -3,6 +3,7 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { HomeMoveList, HomeMoveSummary, StorageLocationSummary, UserSummary } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
+  import { t } from '../lib/i18n.svelte'
   import { canCancel, isRunning, moveStatus } from '../lib/moves'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
@@ -75,7 +76,7 @@
   async function move() {
     const user = users.find((entry) => entry.id === movedUser)
     const location = locations.find((entry) => entry.id === target)
-    if (!user || !location || !confirm(`Move the files of ${user.userName} to ${location.name}? They stay read-only until the move ends.`)) {
+    if (!user || !location || !confirm(t('storage.move-confirm', { user: user.userName, location: location.name }))) {
       return
     }
 
@@ -102,41 +103,41 @@
 </script>
 
 <section class="card">
-  <h3>Add a storage location</h3>
-  <p class="muted">A folder the server can write to, for example a disk mounted in the container. It must not be inside another location.</p>
+  <h3>{t('storage.add-title')}</h3>
+  <p class="muted">{t('storage.add-intro')}</p>
   <form class="inline" onsubmit={onSubmit(add)}>
-    <label>Location name <input bind:value={name} required autocomplete="off" /></label>
-    <label>Folder on the server <input bind:value={rootPath} required placeholder="/mnt/disk2/tidhold" autocomplete="off" /></label>
-    <button disabled={adding.busy}>Add the location</button>
+    <label>{t('storage.location-name')} <input bind:value={name} required autocomplete="off" /></label>
+    <label>{t('storage.folder-on-server')} <input bind:value={rootPath} required placeholder="/mnt/disk2/tidhold" autocomplete="off" /></label>
+    <button disabled={adding.busy}>{t('storage.add')}</button>
   </form>
   <ErrorText message={adding.error} />
 </section>
 
 <section class="card">
-  <h3>Storage locations</h3>
+  <h3>{t('storage.locations-title')}</h3>
   <ErrorText message={acting.error} />
   <table>
-    <thead><tr><th>Location</th><th>Folder</th><th>Homes</th><th>Actions</th></tr></thead>
+    <thead><tr><th>{t('storage.column.location')}</th><th>{t('storage.column.folder')}</th><th>{t('storage.column.homes')}</th><th>{t('storage.column.actions')}</th></tr></thead>
     <tbody>
       {#each locations as location (location.id)}
         <tr>
           <td>
             <strong>{location.name}</strong>
-            {#if location.isDefault}<br /><span class="muted">Default for new users</span>{/if}
-            {#if !location.available}<br /><span class="error">Cannot be reached</span>{/if}
+            {#if location.isDefault}<br /><span class="muted">{t('storage.default-for-new')}</span>{/if}
+            {#if !location.available}<br /><span class="error">{t('storage.unreachable')}</span>{/if}
           </td>
           <td><code>{location.rootPath}</code></td>
           <td>{location.homeCount}</td>
           <td class="actions">
             {#if !location.isDefault}
               <button type="button" class="secondary" disabled={acting.busy || !location.available}
-                onclick={() => act(`Create the homes of new users in ${location.name}?`, () => api.post(apiPath('admin', 'storage-locations', location.id, 'default')))}>
-                Make default
+                onclick={() => act(t('storage.make-default-confirm', { name: location.name }), () => api.post(apiPath('admin', 'storage-locations', location.id, 'default')))}>
+                {t('storage.make-default')}
               </button>
               {#if location.homeCount === 0}
                 <button type="button" class="danger" disabled={acting.busy}
-                  onclick={() => act(`Remove ${location.name}? Its folder stays on the disk.`, () => api.delete(apiPath('admin', 'storage-locations', location.id)))}>
-                  Remove
+                  onclick={() => act(t('storage.remove-confirm', { name: location.name }), () => api.delete(apiPath('admin', 'storage-locations', location.id)))}>
+                  {t('storage.remove')}
                 </button>
               {/if}
             {/if}
@@ -148,39 +149,39 @@
 </section>
 
 <section class="card">
-  <h3>Move a user's files</h3>
-  <p class="muted">The files are copied and checked, then the user's home switches to the new location. The old folder is kept until you remove it.</p>
+  <h3>{t('storage.move-title')}</h3>
+  <p class="muted">{t('storage.move-intro')}</p>
   <form class="inline" onsubmit={onSubmit(move)}>
     <label>
-      User
+      {t('storage.user')}
       <select bind:value={movedUser} required>
-        <option value="" disabled>Choose a user</option>
+        <option value="" disabled>{t('storage.choose-user')}</option>
         {#each users as user (user.id)}
           <option value={user.id}>{user.displayName} ({user.userName})</option>
         {/each}
       </select>
     </label>
     <label>
-      Move to
+      {t('storage.move-to')}
       <select bind:value={target} required>
-        <option value="" disabled>Choose a location</option>
+        <option value="" disabled>{t('storage.choose-location')}</option>
         {#each locations.filter((location) => location.available) as location (location.id)}
           <option value={location.id}>{location.name}</option>
         {/each}
       </select>
     </label>
-    <button disabled={moving.busy}>Move the files</button>
+    <button disabled={moving.busy}>{t('storage.move-files')}</button>
   </form>
   <ErrorText message={moving.error} />
 </section>
 
 <section class="card">
-  <h3>Moves</h3>
+  <h3>{t('storage.moves-title')}</h3>
   {#if moves.length === 0}
-    <p class="muted">No move was asked for.</p>
+    <p class="muted">{t('storage.no-moves')}</p>
   {:else}
     <table>
-      <thead><tr><th>User</th><th>From</th><th>To</th><th>Status</th><th>Asked</th><th>Actions</th></tr></thead>
+      <thead><tr><th>{t('storage.column.user')}</th><th>{t('storage.column.from')}</th><th>{t('storage.column.to')}</th><th>{t('storage.column.status')}</th><th>{t('storage.column.asked')}</th><th>{t('storage.column.actions')}</th></tr></thead>
       <tbody>
         {#each moves as entry (entry.id)}
           <tr>
@@ -195,14 +196,14 @@
             <td class="actions">
               {#if canCancel(entry)}
                 <button type="button" class="secondary" disabled={acting.busy}
-                  onclick={() => act(`Cancel the move of ${entry.userName}? The copy made so far is removed.`, () => api.post(apiPath('admin', 'home-moves', entry.id, 'cancel')))}>
-                  Cancel
+                  onclick={() => act(t('storage.cancel-confirm', { name: entry.userName ?? '' }), () => api.post(apiPath('admin', 'home-moves', entry.id, 'cancel')))}>
+                  {t('storage.cancel')}
                 </button>
               {/if}
               {#if entry.oldCopyKept}
                 <button type="button" class="danger" disabled={acting.busy}
-                  onclick={() => act(`Delete the old copy of the files of ${entry.userName} in ${entry.sourceLocation}? This cannot be undone.`, () => api.delete(apiPath('admin', 'home-moves', entry.id, 'old-copy')))}>
-                  Delete old copy
+                  onclick={() => act(t('storage.delete-old-confirm', { name: entry.userName ?? '', location: entry.sourceLocation }), () => api.delete(apiPath('admin', 'home-moves', entry.id, 'old-copy')))}>
+                  {t('storage.delete-old')}
                 </button>
               {/if}
             </td>

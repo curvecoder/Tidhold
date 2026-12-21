@@ -3,6 +3,7 @@
   import { ApiError, type ApiClient } from '../lib/api'
   import type { AccountLinkDetails } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
+  import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from '../components/ErrorText.svelte'
 
@@ -37,7 +38,7 @@
 
   async function submit() {
     if (newPassword !== confirmation) {
-      task.error = 'The two passwords differ.'
+      task.error = t('link-screen.mismatch')
       return
     }
 
@@ -50,27 +51,27 @@
 
 <section class="card">
   {#if invalid}
-    <h2>Link not valid</h2>
-    <p>This link is unknown, already used or expired. Ask an administrator for a new one.</p>
+    <h2>{t('link-screen.invalid-title')}</h2>
+    <p>{t('link-screen.invalid')}</p>
   {:else if done}
-    <h2>Password saved</h2>
-    <p>You can now <a href="#/sign-in">sign in</a> with your user name and new password.</p>
+    <h2>{t('link-screen.saved-title')}</h2>
+    <p>{t('link-screen.saved-before')} <a href="#/sign-in">{t('link-screen.saved-link')}</a> {t('link-screen.saved-after')}</p>
   {:else if details}
-    <h2>{details.purpose === 'invitation' ? `Welcome, ${details.displayName}` : 'Choose a new password'}</h2>
+    <h2>{details.purpose === 'invitation' ? t('link-screen.welcome', { name: details.displayName }) : t('link-screen.choose-password')}</h2>
     <p>
-      User name: <strong>{details.userName}</strong>. This link is valid until {formatDateTime(details.expiresAt)} and works once.
+      {t('link-screen.user-name')} <strong>{details.userName}</strong>. {t('link-screen.valid-until', { date: formatDateTime(details.expiresAt) })}
     </p>
     <form onsubmit={onSubmit(submit)}>
       <input type="text" value={details.userName} autocomplete="username" hidden readonly />
-      <label>New password <input type="password" bind:value={newPassword} required autocomplete="new-password" /></label>
-      <label>Repeat the password <input type="password" bind:value={confirmation} required autocomplete="new-password" /></label>
+      <label>{t('link-screen.new-password')} <input type="password" bind:value={newPassword} required autocomplete="new-password" /></label>
+      <label>{t('link-screen.repeat')} <input type="password" bind:value={confirmation} required autocomplete="new-password" /></label>
       <ErrorText message={task.error} />
-      <div class="actions"><button disabled={task.busy}>Save the password</button></div>
+      <div class="actions"><button disabled={task.busy}>{t('link-screen.save')}</button></div>
     </form>
   {:else}
     <ErrorText message={opening.error} />
     {#if !opening.error}
-      <p class="muted">Opening the link…</p>
+      <p class="muted">{t('link-screen.opening')}</p>
     {/if}
   {/if}
 </section>

@@ -5,7 +5,10 @@ internal sealed record SignInState(string AntiforgeryToken, bool SetupRequired, 
 
 /// <summary>Who is signed in, as the interface shows it.</summary>
 /// <param name="SecondFactorUsed">True when this session was opened with two factors: a password and a code, or a passkey.</param>
-internal sealed record AccountProfile(string UserName, string DisplayName, bool IsAdministrator, bool SecondFactorUsed);
+/// <param name="Language">Interface language chosen by the user, or null to follow the browser.</param>
+internal sealed record AccountProfile(string UserName, string DisplayName, bool IsAdministrator, bool SecondFactorUsed, string? Language);
+
+internal sealed record LanguageRequest(string? Language);
 
 internal sealed record SetupRequest(string SetupCode, string UserName, string DisplayName, string Password);
 

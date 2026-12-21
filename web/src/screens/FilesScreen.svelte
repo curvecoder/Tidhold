@@ -5,6 +5,7 @@
   import { archiveUrl, breadcrumbs, canWrite, joinPath, listUrl, spaceQuery } from '../lib/files'
   import { treeFromEntries, treeFromInput, type DroppedEntry } from '../lib/folders'
   import { onSubmit } from '../lib/forms'
+  import { t, tn } from '../lib/i18n.svelte'
   import { hasExtension } from '../lib/previews'
   import { hrefOf } from '../lib/router'
   import { Task } from '../lib/task.svelte'
@@ -124,16 +125,16 @@
 </script>
 
 <!-- The whole screen takes dropped files and folders; the outline shows where they will go. -->
-<div class="drop-area" role="region" aria-label="Folder content" data-dropping={dropping} ondragover={dragOver} ondragleave={() => (dropping = false)} ondrop={drop}>
+<div class="drop-area" role="region" aria-label={t('files.drop-label')} data-dropping={dropping} ondragover={dragOver} ondragleave={() => (dropping = false)} ondrop={drop}>
 <div class="heading">
   <div>
-    <h2>{share === undefined ? 'Your files' : 'Shared folder'}</h2>
-    <nav aria-label="Folder path" class="crumbs">
+    <h2>{share === undefined ? t('files.title') : t('files.shared-title')}</h2>
+    <nav aria-label={t('files.path')} class="crumbs">
       {#if share !== undefined}
-        <a href={hrefOf({ name: 'shared' })}>Shared</a>
+        <a href={hrefOf({ name: 'shared' })}>{t('files.shared')}</a>
         <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
       {/if}
-      <a href={hrefOf({ name: 'files', path: '', share })} aria-current={path === '' ? 'page' : undefined}>{share === undefined ? 'Home' : 'Top'}</a>
+      <a href={hrefOf({ name: 'files', path: '', share })} aria-current={path === '' ? 'page' : undefined}>{share === undefined ? t('files.home') : t('files.top')}</a>
       {#each breadcrumbs(path) as crumb (crumb.path)}
         <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
         <a href={hrefOf({ name: 'files', path: crumb.path, share })} aria-current={crumb.path === path ? 'page' : undefined}>{crumb.name}</a>
@@ -145,30 +146,30 @@
     {#if writable}
       <form class="inline" onsubmit={onSubmit(createFolder)}>
         <label>
-          <span class="visually-hidden">Folder name</span>
-          <input bind:value={folderName} required placeholder="Folder name" />
+          <span class="visually-hidden">{t('files.folder-name')}</span>
+          <input bind:value={folderName} required placeholder={t('files.folder-name')} />
         </label>
-        <button type="submit" class="secondary" disabled={acting.busy}><FolderPlus size={16} strokeWidth={1.75} aria-hidden="true" />Create folder</button>
+        <button type="submit" class="secondary" disabled={acting.busy}><FolderPlus size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.create-folder')}</button>
       </form>
       <label class="button upload">
-        <Upload size={16} strokeWidth={1.75} aria-hidden="true" />Upload files
+        <Upload size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.upload-files')}
         <input class="visually-hidden" type="file" multiple onchange={chooseFiles} />
       </label>
       <label class="button upload secondary">
-        <FolderUp size={16} strokeWidth={1.75} aria-hidden="true" />Upload a folder
+        <FolderUp size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.upload-folder')}
         <input class="visually-hidden" type="file" webkitdirectory onchange={chooseFiles} />
       </label>
     {/if}
     {#if listing !== null}
       <a class="button secondary" href={archiveUrl(path, share)} download>
-        <FolderDown size={16} strokeWidth={1.75} aria-hidden="true" />Download this folder
+        <FolderDown size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.download-folder')}
       </a>
     {/if}
   </div>
 </div>
 
 {#if listing !== null && !writable}
-  <p class="muted">You can view and download in this folder; changes are not allowed.</p>
+  <p class="muted">{t('files.read-only')}</p>
 {/if}
 
 {#if sharing !== null}
@@ -192,16 +193,16 @@
   {#if listing.entries.length === 0}
     <div class="empty">
       <FolderOpen size={28} strokeWidth={1.5} aria-hidden="true" />
-      <p>This folder is empty.</p>
+      <p>{t('files.empty')}</p>
       {#if writable}
-        <p class="muted">Upload files or create a folder to fill it.</p>
+        <p class="muted">{t('files.empty-hint')}</p>
       {/if}
     </div>
   {:else}
     <div class="listing">
-    <table aria-label="Files" class="files">
+    <table aria-label={t('files.table')} class="files">
       <thead>
-        <tr><th scope="col">Name</th><th scope="col" class="detail size">Size</th><th scope="col" class="detail">Modified</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+        <tr><th scope="col">{t('files.column.name')}</th><th scope="col" class="detail size">{t('files.column.size')}</th><th scope="col" class="detail">{t('files.column.modified')}</th><th scope="col"><span class="visually-hidden">{t('files.column.actions')}</span></th></tr>
       </thead>
       <tbody>
         {#each listing.entries as entry (entry.name)}
@@ -223,11 +224,11 @@
     </table>
     </div>
     {#if listing.truncated}
-      <p class="muted">This folder holds more items than one page shows; only the first {listing.entries.length} are listed.</p>
+      <p class="muted">{tn('files.truncated', listing.entries.length)}</p>
     {/if}
   {/if}
 {:else if !loading.error}
-  <p class="muted">Loading…</p>
+  <p class="muted">{t('files.loading')}</p>
 {/if}
 
 </div>

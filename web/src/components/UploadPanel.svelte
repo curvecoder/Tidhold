@@ -1,32 +1,33 @@
 <script lang="ts">
   import { formatSize } from '../lib/files'
+  import { t, tn } from '../lib/i18n.svelte'
   import type { UploadState, Uploads } from '../lib/uploads.svelte'
 
   let { uploads }: { uploads: Uploads } = $props()
 
   const summary = $derived(uploads.summary)
   const labels: Record<UploadState, string> = {
-    waiting: 'Waiting',
-    sending: 'Sending',
-    sent: 'Sent',
-    taken: 'Name taken',
-    failed: 'Failed',
+    waiting: 'upload-panel.state.waiting',
+    sending: 'upload-panel.state.sending',
+    sent: 'upload-panel.state.sent',
+    taken: 'upload-panel.state.taken',
+    failed: 'upload-panel.state.failed',
   }
 </script>
 
 {#if summary.total > 0}
-  <section class="card" aria-label="Uploads">
+  <section class="card" aria-label={t('upload-panel.label')}>
     <div class="head">
-      <h3>Uploads</h3>
+      <h3>{t('upload-panel.title')}</h3>
       <p class="figure" aria-live="polite">
-        {summary.sent} of {summary.total} files sent · {formatSize(summary.loaded)} of {formatSize(summary.bytes)}
-        {#if summary.failed > 0}<span class="error"> · {summary.failed} failed</span>{/if}
-        {#if summary.taken > 0}<span class="error"> · {summary.taken} with a taken name</span>{/if}
+        {tn('upload-panel.summary', summary.total, { sent: summary.sent, total: summary.total, loaded: formatSize(summary.loaded), bytes: formatSize(summary.bytes) })}
+        {#if summary.failed > 0}<span class="error"> {tn('upload-panel.failed', summary.failed)}</span>{/if}
+        {#if summary.taken > 0}<span class="error"> {tn('upload-panel.taken', summary.taken)}</span>{/if}
       </p>
     </div>
-    <progress max={Math.max(summary.bytes, 1)} value={summary.loaded} aria-label="Progress of all uploads"></progress>
+    <progress max={Math.max(summary.bytes, 1)} value={summary.loaded} aria-label={t('upload-panel.progress')}></progress>
     {#if uploads.pausedFor !== null}
-      <p class="muted">The server limits the number of requests: uploads resume in {uploads.pausedFor} s.</p>
+      <p class="muted">{t('upload-panel.paused', { seconds: uploads.pausedFor })}</p>
     {/if}
 
     {#if uploads.visible.length > 0}
@@ -34,15 +35,15 @@
         {#each uploads.visible as upload (upload.id)}
           <li data-state={upload.state}>
             <span class="name">{upload.path}</span>
-            <span class="figure">{formatSize(upload.loaded)} / {formatSize(upload.file.size)} · {labels[upload.state]}</span>
+            <span class="figure">{t('upload-panel.item', { loaded: formatSize(upload.loaded), total: formatSize(upload.file.size), state: t(labels[upload.state]) })}</span>
             {#if upload.message}
               <span class="error">{upload.message}</span>
             {/if}
             {#if upload.state === 'taken'}
-              <button type="button" class="secondary" onclick={() => uploads.replace(upload)} aria-label={`Replace ${upload.file.name}`}>Replace</button>
+              <button type="button" class="secondary" onclick={() => uploads.replace(upload)} aria-label={t('upload-panel.replace-label', { name: upload.file.name })}>{t('upload-panel.replace')}</button>
             {/if}
             {#if upload.state === 'sending'}
-              <button type="button" class="secondary" onclick={() => uploads.cancel(upload)} aria-label={`Cancel ${upload.file.name}`}>Cancel</button>
+              <button type="button" class="secondary" onclick={() => uploads.cancel(upload)} aria-label={t('upload-panel.cancel-label', { name: upload.file.name })}>{t('upload-panel.cancel')}</button>
             {/if}
           </li>
         {/each}
@@ -51,16 +52,16 @@
 
     <div class="actions">
       {#if summary.waiting > 0}
-        <button type="button" class="secondary" onclick={() => uploads.cancelAll()}>Cancel all</button>
+        <button type="button" class="secondary" onclick={() => uploads.cancelAll()}>{t('upload-panel.cancel-all')}</button>
       {/if}
       {#if summary.failed > 0}
-        <button type="button" onclick={() => uploads.retryFailed()}>Retry failed</button>
+        <button type="button" onclick={() => uploads.retryFailed()}>{t('upload-panel.retry-failed')}</button>
       {/if}
       {#if summary.taken > 1}
-        <button type="button" onclick={() => uploads.replaceAll()}>Replace all</button>
+        <button type="button" onclick={() => uploads.replaceAll()}>{t('upload-panel.replace-all')}</button>
       {/if}
       {#if summary.waiting === 0}
-        <button type="button" class="secondary" onclick={() => uploads.clearFinished()}>Clear finished uploads</button>
+        <button type="button" class="secondary" onclick={() => uploads.clearFinished()}>{t('upload-panel.clear-finished')}</button>
       {/if}
     </div>
   </section>
