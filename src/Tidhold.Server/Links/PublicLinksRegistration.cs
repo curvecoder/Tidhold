@@ -23,6 +23,10 @@ internal static class PublicLinksRegistration
             .Validate(options => options.UnlockMaxFailures >= 1, $"The setting {section}:UnlockMaxFailures must be at least 1.")
             .Validate(options => options.UnlockLockoutDuration > TimeSpan.Zero, $"The setting {section}:UnlockLockoutDuration must be greater than zero.")
             .Validate(options => options.TrackedLinks >= 1, $"The setting {section}:TrackedLinks must be at least 1.")
+            .Validate(options => options.MaximumDropMegabytes >= 1, $"The setting {section}:MaximumDropMegabytes must be at least 1.")
+            .Validate(options => options.MaximumDropFiles >= 1, $"The setting {section}:MaximumDropFiles must be at least 1.")
+            .Validate(options => options.MaximumDropFilesPerLink >= options.MaximumDropFiles, $"The setting {section}:MaximumDropFilesPerLink must be at least {section}:MaximumDropFiles.")
+            .Validate(options => options.MaximumConcurrentDropsPerLink >= 1, $"The setting {section}:MaximumConcurrentDropsPerLink must be at least 1.")
             .Validate(options => options.UnlockFormMaximumBytes >= 64, $"The setting {section}:UnlockFormMaximumBytes must be at least 64.")
             .ValidateOnStart();
         services.AddSingleton<IPasswordHasher<PublicLink>, PasswordHasher<PublicLink>>();
@@ -30,6 +34,7 @@ internal static class PublicLinksRegistration
         services.AddSingleton<PublicLinkPasswordGuard>();
         services.AddScoped<PublicLinkReader>();
         services.AddScoped<PublicLinkVisit>();
+        services.AddScoped<DropReceiver>();
         return services;
     }
 
@@ -47,6 +52,9 @@ internal static class PublicLinksRegistration
         endpoints.MapGet("/s/{token}/download", PublicLinkPages.DownloadAsync).AllowAnonymous();
         endpoints.MapGet("/s/{token}/archive", PublicLinkPages.ArchiveAsync).AllowAnonymous();
         endpoints.MapPost("/s/{token}/unlock", PublicLinkPages.UnlockAsync).AllowAnonymous().DisableAntiforgery();
+
+        // Same protection as the password form: no session, so no anti-forgery token, and posts from other sites refused.
+        endpoints.MapPost("/s/{token}/drop", PublicLinkDrop.ReceiveAsync).AllowAnonymous().DisableAntiforgery().WithMetadata(new DropSizeLimit(endpoints.ServiceProvider));
         return endpoints;
     }
 }

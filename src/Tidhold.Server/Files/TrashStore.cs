@@ -217,7 +217,7 @@ internal sealed partial class TrashStore(
         var parentPath = item.Path.Contains('/', StringComparison.Ordinal) ? item.Path[..item.Path.LastIndexOf('/')] : string.Empty;
         for (var number = 1; number <= MaximumNameNumber; number++)
         {
-            var name = number == 1 ? item.Name : Numbered(item.Name, number, item.IsFolder);
+            var name = number == 1 ? item.Name : NumberedName.Of(item.Name, number, item.IsFolder);
             var path = parentPath.Length == 0 ? name : $"{parentPath}/{name}";
             if (RelativePath.Parse(path, rules).Path is null)
             {
@@ -232,14 +232,6 @@ internal sealed partial class TrashStore(
         }
 
         return null;
-    }
-
-    // "report.pdf" becomes "report (2).pdf"; a folder or a name made only of an extension, like ".profile", gets the number at its end.
-    private static string Numbered(string name, int number, bool isFolder)
-    {
-        var extension = isFolder ? string.Empty : Path.GetExtension(name);
-        var stem = name[..^extension.Length];
-        return stem.Length == 0 ? $"{name} ({number})" : $"{stem} ({number}){extension}";
     }
 
     private static bool CreateParent(string parentFullPath)

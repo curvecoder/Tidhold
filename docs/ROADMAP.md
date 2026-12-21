@@ -34,7 +34,7 @@
 | T23 | WebDAV on shared folders, and locks enforced (a file locked by one device cannot be written by another until unlocked or expired) | done (ADR 0029) |
 | T24 | Search by name in the home and the shares, from the top bar | done (ADR 0030) |
 | T25 | Server messages and e-mails in the account's language (English and French), with the same translation files as the interface | done (ADR 0031) |
-| T26 | Public links, continued: drop links (a visitor without an account sends files into a folder without seeing it, with expiry, size limit and optional password) and public link pages in the visitor's language | |
+| T26 | Public links, continued: drop links (a visitor without an account sends files into a folder without seeing it, with expiry, size limit and optional password) and public link pages in the visitor's language | done (ADR 0032) |
 | T27 | Photos and media: gallery view of a folder, full-screen viewer with swipe, video and music played in the browser, also through public links | |
 | T28 | Activity and notifications: feed of what happened in the user's files and shares (shared with you, files added, link about to expire), by e-mail or ntfy when the user wants | |
 | T29 | Installable app (PWA): home-screen icon, full screen, share photos from the phone into Tidhold; guide for automatic photo backup with a WebDAV app | |

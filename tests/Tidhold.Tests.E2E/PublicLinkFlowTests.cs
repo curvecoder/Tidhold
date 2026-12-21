@@ -26,6 +26,29 @@ public sealed class PublicLinkFlowTests(TidholdE2EFixture fixture) : IClassFixtu
     }
 
     [Fact]
+    public async Task CreateDropLink_WhenAVisitorSendsAFile_PutsItInTheFolderWithoutShowingIt()
+    {
+        var folder = $"drop-{Guid.NewGuid():N}"[..13];
+        var files = await FilesPage.OpenAsync(await fixture.GetAdministratorPageAsync(), fixture.BaseAddress);
+        await files.CreateFolderAsync(folder);
+        await files.OpenFolderAsync(folder);
+        await files.UploadAsync("private.txt", [1]);
+        await files.Page.GoBackAsync();
+        var url = await files.CreateLinkAsync(folder, drop: true);
+        await using var context = await fixture.NewContextAsync();
+        var visitor = new PublicLinkPage(await context.NewPageAsync());
+
+        await visitor.Page.GotoAsync(url);
+        await Expect(visitor.Page.GetByText("private.txt")).ToHaveCountAsync(0);
+        await visitor.SendAsync(("photo.jpg", [7, 7]));
+
+        await Expect(visitor.Heading).ToHaveTextAsync("Thank you");
+        await files.Page.ReloadAsync();
+        await files.OpenFolderAsync(folder);
+        await Expect(files.FileLink("photo.jpg")).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task RevokeLink_WhenTheOwnerRevokesIt_StopsTheLinkAtOnce()
     {
         var name = $"notes-{Guid.NewGuid():N}"[..14] + ".txt";

@@ -27,4 +27,16 @@ internal sealed class PublicLink
     public int? DownloadLimit { get; set; }
 
     public int Downloads { get; set; }
+
+    /// <summary>Whether visitors send files into the folder instead of reading it (ADR 0032).</summary>
+    public bool IsDrop { get; set; }
+
+    /// <summary>Bytes a drop link may receive in all, or null on a link to read.</summary>
+    public long? DropLimitBytes { get; set; }
+
+    /// <summary>Bytes received through a drop link so far.</summary>
+    public long DroppedBytes { get; set; }
+
+    /// <summary>Files received through a drop link so far.</summary>
+    public int DroppedFiles { get; set; }
 }

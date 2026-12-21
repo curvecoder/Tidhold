@@ -251,7 +251,7 @@ internal static partial class FileEndpoints
 
     // The free space is read again while the body arrives: a body without length, or several uploads at once, would
     // otherwise pass the first check and fill the disk the database lives on.
-    private static async Task<CopyOutcome> CopyBodyAsync(Stream body, string staged, FilesOptions files, UploadSpace space, CancellationToken cancellationToken)
+    internal static async Task<CopyOutcome> CopyBodyAsync(Stream body, string staged, FilesOptions files, UploadSpace space, CancellationToken cancellationToken)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(files.TransferBufferBytes);
         var target = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0, FileOptions.Asynchronous);
