@@ -124,3 +124,15 @@
 - Interface: Storage column, Storage limit and Delete account in the users panel, Deleted accounts panel, storage line
   on the account page; detail columns fold under the name on phones.
 
+
+## 2026-12-21: lots T15b secrets at rest and T16 operations done
+
+- T15b (ADR 0022): authenticator keys and recovery codes are encrypted with Data Protection (`dp1:` prefix) by a user
+  store subclass; clear values from earlier versions are encrypted at start. Files are left to disk encryption, now
+  described in section 7 of the hardening guide.
+- T16 (ADR 0023): `OperationsMonitor` runs the health checks and an error count every `CheckInterval` and sends alerts by
+  ntfy or e-mail (MailKit), each repeated at most every `RepeatInterval`. `storage-locations` health check, Degraded and
+  outside readiness. `tidholdctl` writes `update-failure.json` beside the database on rollback; the server alerts and
+  deletes it at start. Administration > Diagnostics tab, text report without secrets, test notification. Guide
+  `docs/operations/notifications.md`, including the `IPAddressAllow=` override for public channels.
+- Mandate of 2026-12-21: chain T16, T17, T18, T20, T21 without stopping; local commits only, no push or release.

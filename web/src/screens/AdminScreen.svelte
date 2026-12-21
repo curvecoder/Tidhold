@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ApiClient } from '../lib/api'
   import BlockListPanel from '../components/BlockListPanel.svelte'
+  import DiagnosticsPanel from '../components/DiagnosticsPanel.svelte'
   import GroupsPanel from '../components/GroupsPanel.svelte'
   import StoragePanel from '../components/StoragePanel.svelte'
   import UsersPanel from '../components/UsersPanel.svelte'
@@ -12,6 +13,7 @@
     { id: 'groups', label: 'Groups' },
     { id: 'storage', label: 'Storage' },
     { id: 'blocked', label: 'Blocked networks' },
+    { id: 'diagnostics', label: 'Diagnostics' },
   ] as const
 
   let tab = $state<(typeof tabs)[number]['id']>('users')
@@ -33,8 +35,10 @@
     <GroupsPanel {api} />
   {:else if tab === 'storage'}
     <StoragePanel {api} />
-  {:else}
+  {:else if tab === 'blocked'}
     <BlockListPanel {api} />
+  {:else}
+    <DiagnosticsPanel {api} />
   {/if}
 </div>
 

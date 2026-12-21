@@ -9,6 +9,7 @@ internal sealed class ReleaseDeployer(
     IServiceControl service,
     IServerProbe probe,
     DatabaseRestorer restorer,
+    UpdateFailureRecorder failures,
     TextWriter output,
     IOptions<ReleasesOptions> options)
 {
@@ -44,6 +45,7 @@ internal sealed class ReleaseDeployer(
 
         layout.Point(current, previous);
         await output.WriteLineAsync($"Release {version} does not work; returning to {current}.").ConfigureAwait(false);
+        await failures.RecordAsync(version, current, cancellationToken).ConfigureAwait(false);
         var restored = await SwitchAsync(ServiceAction.Restart, cancellationToken).ConfigureAwait(false);
         return await FailAsync(restored
             ? $"Release {current} is running again. Release {version} stays in {layout.FolderOf(version)} for inspection. If it migrated the database, {current} runs on the migrated schema (ADR 0004); the backup written before the migration is in {options.Value.BackupDirectory}."

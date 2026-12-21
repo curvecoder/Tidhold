@@ -35,6 +35,7 @@ internal static class ControlServices
         services.AddSingleton<DatabaseRestorer>();
         services.AddSingleton<IServiceControl, CommandServiceControl>();
         services.AddSingleton<IServerProbe, HttpServerProbe>();
+        services.AddSingleton<UpdateFailureRecorder>();
         services.AddSingleton<ReleaseDeployer>();
         return services.BuildServiceProvider();
     }

@@ -24,7 +24,7 @@
 | T14 | Trash: a deletion moves files to the owner's trash, restore from the interface, emptied after a retention period (setting) (ADR 0019) | done |
 | T15 | Account deletion (home kept in `deleted`, then removed by an administrator) and storage quota per user (ADR 0020, ADR 0021) | done |
 | T15b | Secrets at rest: authenticator keys encrypted in the database with Data Protection; disk encryption in Proxmox (LUKS or ZFS) documented in the hardening guide instead of encrypting files in Tidhold (ADR 0022) | done |
-| T16 | Operations: diagnostics page with a report export (no secrets), notifications by e-mail or ntfy (disk nearly full, repeated errors, failed update) | |
+| T16 | Operations: diagnostics page with a report export (no secrets), notifications by e-mail or ntfy (disk nearly full, repeated errors, failed update) | done (ADR 0023) |
 | T17 | Settings from the administration: the settings an administrator changes at run time (limits, durations, quotas, retention) edited in the interface, validated and applied without restart where possible, each change in the security log; per-user values where they apply (request limit of signed-in users, quotas); settings that open the server (`Urls`, `KnownProxies`, allowed networks) stay in the file | |
 | T18 | Languages: interface and e-mails in English and French, chosen per user with the browser's language as default; one translation file per language, so a language is added without code, and a test checks every language has every key | |
 | T19 | Folder download as a streamed zip archive, for the owner, shares and public links (moved into 0.3.1) | done |

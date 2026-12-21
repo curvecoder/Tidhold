@@ -9,6 +9,7 @@ using Tidhold.Server.Hosting;
 using Tidhold.Server.Interface;
 using Tidhold.Server.Links;
 using Tidhold.Server.Network;
+using Tidhold.Server.Operations;
 using Tidhold.Server.Previews;
 using Tidhold.Server.Security;
 using Tidhold.Server.Storage;
@@ -40,6 +41,7 @@ builder.Services.AddTidholdSecurityHeaders(builder.Configuration);
 builder.Services.AddTidholdSecurityLog(builder.Configuration);
 builder.Services.AddTidholdRateLimiting(builder.Configuration);
 builder.Services.AddTidholdHealthChecks(builder.Configuration);
+builder.Services.AddTidholdOperations(builder.Configuration);
 builder.Services.AddTidholdInterface(builder.Configuration);
 
 var app = builder.Build();

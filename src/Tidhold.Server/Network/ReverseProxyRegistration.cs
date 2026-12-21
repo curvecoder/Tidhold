@@ -50,8 +50,21 @@ internal static class ReverseProxyRegistration
     }
 
     /// <summary>Applies the trusted forwarded headers, then warns once if an unknown address sends them.</summary>
+    private static readonly string[] OriginalHeaders = ["X-Original-For", "X-Original-Proto", "X-Original-Host", "X-Original-Prefix"];
+
     public static IApplicationBuilder UseTidholdForwardedHeaders(this IApplicationBuilder app)
     {
+        // A client may send X-Original-* itself; they are removed so that only the forwarded headers step sets them, and
+        // their presence keeps meaning that a trusted proxy's headers were applied.
+        app.Use(next => context =>
+        {
+            foreach (var header in OriginalHeaders)
+            {
+                context.Request.Headers.Remove(header);
+            }
+
+            return next(context);
+        });
         app.UseForwardedHeaders();
         var detector = app.ApplicationServices.GetRequiredService<UntrustedForwardingDetector>();
         return app.Use(next => context =>

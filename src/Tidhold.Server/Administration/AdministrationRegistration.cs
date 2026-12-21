@@ -3,6 +3,7 @@ using Tidhold.Server.Accounts;
 using Tidhold.Server.Blocking;
 using Tidhold.Server.Files;
 using Tidhold.Server.Groups;
+using Tidhold.Server.Operations;
 
 namespace Tidhold.Server.Administration;
 
@@ -41,7 +42,8 @@ internal static class AdministrationRegistration
             .MapGroupAdministrationEndpoints()
             .MapBlockListEndpoints()
             .MapStorageLocationEndpoints()
-            .MapHomeMoveEndpoints();
+            .MapHomeMoveEndpoints()
+            .MapOperationsEndpoints();
 
         if (endpoints.ServiceProvider.GetRequiredService<IOptions<ApiDocumentOptions>>().Value.Enabled)
         {

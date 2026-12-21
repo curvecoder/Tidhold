@@ -97,7 +97,7 @@ Un administrateur peut limiter l'espace de chaque compte (ADR 0021). L'espace ut
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Quotas:DefaultBytes` | `0` | Limite en octets des comptes qui n'en ont pas de propre. 0 signifie aucune limite. Ne peut pas être négative. |
-| `Tidhold:Quotas:UsageCacheDuration` | `00:05:00` | Durée pendant laquelle l'espace mesuré d'un compte est réutilisé avant de parcourir à nouveau son dossier personnel. Les envois augmentent la valeur gardée ; avant de refuser un envoi, l'espace est mesuré à nouveau, si bien qu'une valeur périmée ne refuse jamais à tort. Les fichiers ajoutés sur le disque en dehors de Tidhold sont comptés une fois ce délai passé. 0 mesure à chaque envoi. |
+| `Tidhold:Quotas:UsageCacheDuration` | `00:05:00` | Durée pendant laquelle l'espace mesuré d'un compte est réutilisé avant de parcourir à nouveau son dossier personnel. Les envois augmentent la valeur gardée et la suppression définitive d'éléments de la corbeille l'efface, si bien que la vérification suivante mesure à nouveau. Les fichiers ajoutés sur le disque en dehors de Tidhold sont comptés une fois ce délai passé. 0 mesure à chaque envoi. |
 
 ## Déplacement des dossiers personnels
 
@@ -244,6 +244,28 @@ Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque req
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Health:CacheDuration` | `00:00:05` | Durée pendant laquelle une réponse de disponibilité saine est réutilisée, pour qu'une interrogation répétée ne refasse pas le travail sur le disque. `00:00:00` désactive le cache. |
+| `Tidhold:Health:StorageProbeTimeout` | `00:00:10` | Durée maximale d'attente de la réponse d'un emplacement de stockage dans le contrôle `storage-locations`. Un emplacement qui ne répond pas à temps est signalé en Degraded, si bien qu'un disque réseau bloqué ne bloque pas les contrôles. Doit être positive. |
+
+## Notifications
+
+Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux ; sans canal réglé, elles sont seulement écrites dans le journal.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Notifications:CheckInterval` | `00:05:00` | Durée entre deux passages des contrôles de santé et du décompte des erreurs. Doit être positive. |
+| `Tidhold:Notifications:RepeatInterval` | `06:00:00` | Durée avant de renvoyer la même alerte tant que son problème dure. Une alerte dont le problème a cessé est renvoyée aussitôt s'il revient. |
+| `Tidhold:Notifications:ErrorThreshold` | `20` | Nombre d'erreurs journalisées pendant `ErrorWindow` qui déclenche une alerte. 0 désactive cette alerte. |
+| `Tidhold:Notifications:ErrorWindow` | `00:10:00` | Durée sur laquelle les erreurs sont comptées. Doit être positive. |
+| `Tidhold:Notifications:SendTimeout` | `00:00:15` | Durée maximale d'envoi d'une alerte par un canal. Doit être positive. |
+| `Tidhold:Notifications:Ntfy:Url` | vide | Adresse du sujet ntfy, par exemple `https://ntfy.sh/mon-sujet`. Vide désactive ntfy. Doit utiliser https quand `AccessToken` est réglé. |
+| `Tidhold:Notifications:Ntfy:AccessToken` | vide | Jeton d'accès d'un sujet protégé. N'apparaît jamais dans le diagnostic. |
+| `Tidhold:Notifications:Email:Host` | vide | Nom du serveur de messagerie. Vide désactive l'e-mail. |
+| `Tidhold:Notifications:Email:Port` | `587` | Port du serveur de messagerie : 587 pour STARTTLS, 465 pour TLS dès la connexion. |
+| `Tidhold:Notifications:Email:Security` | `StartTls` | `StartTls`, `SslOnConnect` ou `None`. `None` est refusé quand un mot de passe est réglé. |
+| `Tidhold:Notifications:Email:UserName` | vide | Compte sur le serveur de messagerie. Vide envoie sans s'authentifier. |
+| `Tidhold:Notifications:Email:Password` | vide | Mot de passe de ce compte. N'apparaît jamais dans le diagnostic. |
+| `Tidhold:Notifications:Email:From` | vide | Adresse d'expédition des alertes. Obligatoire quand `Host` est réglé. |
+| `Tidhold:Notifications:Email:To` | `[]` | Adresses qui reçoivent les alertes. Au moins une est obligatoire quand `Host` est réglé. |
 
 ## Kestrel
 

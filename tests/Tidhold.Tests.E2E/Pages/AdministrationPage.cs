@@ -6,6 +6,8 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
 {
     public ILocator Users => Page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = "Users", Exact = true });
 
+    public ILocator Checks => Page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = "Checks", Exact = true });
+
     public ILocator DeletedAccounts => Page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = "Deleted accounts", Exact = true });
 
     /// <summary>The row of <paramref name="userName"/> in the users table.</summary>

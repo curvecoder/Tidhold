@@ -248,3 +248,35 @@ export interface TrashListing {
 export interface RestoredEntry {
   path: string
 }
+
+export interface HealthCheckView {
+  name: string
+  status: 'Healthy' | 'Degraded' | 'Unhealthy'
+  description: string | null
+}
+
+export interface UpdateFailure {
+  failedVersion: string
+  runningVersion: string
+  at: string
+}
+
+export interface Diagnostics {
+  version: string
+  startedAt: string
+  runtime: string
+  operatingSystem: string
+  memoryBytes: number
+  dataDirectory: string
+  checks: HealthCheckView[]
+  proxy: { clientAddress: string; scheme: string; forwarding: 'applied' | 'ignored' | 'direct'; knownProxies: number; knownNetworks: number }
+  previews: { thumbnailSandbox: boolean; officePreviews: boolean }
+  channels: string[]
+  recentErrors: number
+  lastUpdateFailure: UpdateFailure | null
+}
+
+export interface ChannelResult {
+  channel: string
+  error: string | null
+}
