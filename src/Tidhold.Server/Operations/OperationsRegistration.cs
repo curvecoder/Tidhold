@@ -13,6 +13,7 @@ internal static class OperationsRegistration
             .Validate(settings => settings.ErrorThreshold >= 0, $"{NotificationOptions.SectionName}:ErrorThreshold cannot be negative.")
             .Validate(settings => settings.ErrorWindow > TimeSpan.Zero, $"{NotificationOptions.SectionName}:ErrorWindow must be positive.")
             .Validate(settings => settings.SendTimeout > TimeSpan.Zero, $"{NotificationOptions.SectionName}:SendTimeout must be positive.")
+            .Validate(settings => Accounts.LanguageTag.TryParse(settings.Language, out _), $"{NotificationOptions.SectionName}:Language must be a language tag such as en or fr.")
             .ValidateOnStart();
         services.AddOptions<NtfyOptions>()
             .Bind(configuration.GetSection(NtfyOptions.SectionName))

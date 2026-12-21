@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Localization;
 
 namespace Tidhold.Server.Operations;
 
@@ -11,6 +12,7 @@ namespace Tidhold.Server.Operations;
 internal sealed partial class AlertDispatcher(
     IEnumerable<INotificationChannel> channels,
     IOptions<NotificationOptions> options,
+    ServerTexts texts,
     TimeProvider clock,
     ILogger<AlertDispatcher> logger)
 {
@@ -50,8 +52,10 @@ internal sealed partial class AlertDispatcher(
     public Task<IReadOnlyList<ChannelResult>> SendTestAsync(CancellationToken cancellationToken) =>
         SendToAllAsync(new Alert("test", "Tidhold test notification", "This message checks that Tidhold can reach you."), cancellationToken);
 
-    private async Task<IReadOnlyList<ChannelResult>> SendToAllAsync(Alert alert, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<ChannelResult>> SendToAllAsync(Alert english, CancellationToken cancellationToken)
     {
+        var language = options.Value.Language;
+        var alert = english with { Title = texts.Translate(english.Title, language), Message = texts.Translate(english.Message, language) };
         var results = new List<ChannelResult>();
         foreach (var channel in _channels.Where(channel => channel.IsConfigured))
         {

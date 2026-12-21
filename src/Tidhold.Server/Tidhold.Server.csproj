@@ -12,6 +12,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The server translates its texts with the interface's files (ADR 0031). -->
+    <Content Include="..\..\web\src\locales\*.json" Link="locales\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Previews\LibreOfficeProfile.xcu" LogicalName="Tidhold.Server.Previews.LibreOfficeProfile.xcu" />
   </ItemGroup>
 

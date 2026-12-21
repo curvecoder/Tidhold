@@ -161,3 +161,21 @@
   (and a two-factor session when the account has factors), cascade-deleted with the account. Wrong ones count against
   the address and log `app-password-failed`. Every method reuses the interface's file code (quota, upload slots,
   trash); COPY stages in `.uploads`, whose partial folders are cleaned at start. Locks are handed out, not enforced.
+
+## 2026-12-21: v0.5.0 prepared, lots T22 to T25 done
+
+- v0.5.0 (T14 to T21) is tagged locally on `440fce0` with archives in `<ARTIFACTS_ROOT>/Tidhold/release-v0.5.0`; not
+  pushed at the maintainer's request. The tag and archives predate T22 to T25: move the tag and rebuild before release.
+- Mandate of 2026-12-21: add T22 to T25 to the roadmap and chain them; local commits only.
+- T22 (ADR 0028): versions of a file kept on overwrite, listed, restored and deleted from the file panel, counted in the
+  quota, pruned by number and age.
+- T23 (ADR 0029): `/dav-shares/` serves the folders shared with the account, named "folder (owner)" with an id suffix
+  on a clash; `FileLockStore` enforces WebDAV locks on every write (423), from WebDAV and the interface alike. A lock
+  below a folder only blocks deleting, moving or overwriting the folder; the owner may break any lock in their home;
+  lowering or taking back a grant, or deleting a share, drops the other accounts' locks.
+- T24 (ADR 0030): `GET /api/files/search?q=` walks the home and incoming shares by name (no links followed), bounded by
+  `Search:MaximumScannedEntries` and `Search:MaximumResults`; search field in the header, `#/search/<text>`.
+- T25 (ADR 0031): the server reads `web/src/locales/*.json` (copied to `locales/` next to it); `server.*` keys hold the
+  English texts as templates. Problem details are translated by `CustomizeProblemDetails` from `Accept-Language`,
+  which the interface sends with the account's language; alerts use `Notifications:Language`.
+  `ServerTextsRulesTests` fails when an error text of the server has no English template (it caught T24's texts).

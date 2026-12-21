@@ -310,6 +310,7 @@ Alerts reach the administrator by ntfy, by e-mail, or both; with no channel set 
 | `Tidhold:Notifications:RepeatInterval` | `06:00:00` | Time before the same alert is sent again while its problem lasts. An alert whose problem ended is sent at once if it comes back. |
 | `Tidhold:Notifications:ErrorThreshold` | `20` | Errors logged within `ErrorWindow` that raise an alert. 0 turns this alert off. |
 | `Tidhold:Notifications:ErrorWindow` | `00:10:00` | Time over which errors are counted. Must be positive. |
+| `Tidhold:Notifications:Language` | `en` | Language of the alerts, a tag such as `en` or `fr`; English when there is no translation file for it (ADR 0031). |
 | `Tidhold:Notifications:SendTimeout` | `00:00:15` | Longest time one channel may take to send an alert. Must be positive. |
 | `Tidhold:Notifications:Ntfy:Url` | empty | Address of the ntfy topic, for example `https://ntfy.sh/my-topic`. Empty turns ntfy off. Must use https when `AccessToken` is set. |
 | `Tidhold:Notifications:Ntfy:AccessToken` | empty | Access token of a protected topic. Never shown in the diagnostics. |

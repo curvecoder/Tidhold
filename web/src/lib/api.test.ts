@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiClient, ApiError, antiforgeryHeader, apiPath, describeError } from './api'
+import { useLanguage } from './i18n.svelte'
 
 function jsonResponse(status: number, body: unknown, contentType = 'application/json'): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': contentType } })
@@ -18,6 +19,18 @@ describe('ApiClient', () => {
 
     const headers = fetcher.mock.calls[1][1]?.headers as Record<string, string>
     expect(headers[antiforgeryHeader]).toBe('token-1')
+  })
+
+  it('get_WhenCalled_AsksForTheLanguageOfTheInterface', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(200, []))
+    const client = new ApiClient(fetcher)
+    useLanguage('fr')
+
+    await client.get('/api/account/groups')
+
+    const headers = fetcher.mock.calls[0][1]?.headers as Record<string, string>
+    useLanguage('en')
+    expect(headers['Accept-Language']).toBe('fr')
   })
 
   it('get_WhenTheRequestIsRead_SendsNoAntiforgeryToken', async () => {
