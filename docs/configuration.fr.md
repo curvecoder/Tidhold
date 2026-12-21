@@ -264,6 +264,20 @@ Le module de discussion permet aux comptes d'échanger entre eux et avec leurs g
 | `Tidhold:Chat:MaximumStreamsPerUser` | `4` | Nombre de flux qu'un compte peut garder ouverts en même temps, un par onglet ou appareil. Un flux de plus est refusé avec `429`, et la page réessaie plus tard. En HTTP/1.1, un navigateur ouvre au plus six connexions vers un site : de nombreux onglets ouverts peuvent toutes les prendre, gardez donc HTTP/2 activé dans le proxy. |
 | `Tidhold:Chat:StreamBufferSize` | `100` | Messages gardés pour un flux qui lit lentement. Les plus anciens sont abandonnés et la page recharge la discussion. |
 
+## WebDAV
+
+WebDAV permet à un ordinateur ou à une application de téléphone de monter les fichiers du dossier personnel du compte comme un lecteur réseau, à l'adresse `https://<votre domaine>/dav/` (ADR 0027). Il se connecte avec un mot de passe d'application créé sur la page Account, jamais avec le mot de passe du compte, et un mot de passe d'application n'ouvre rien d'autre que `/dav/`. Un mauvais mot de passe d'application compte contre l'adresse comme une connexion ratée (voir Protection de la connexion) et est journalisé comme `app-password-failed`, que lit le filtre fail2ban livré. Les éléments supprimés vont dans la corbeille ; les verrous sont accordés mais pas appliqués, si bien que deux clients qui écrivent le même fichier gardent la dernière écriture. Désactivé, le module n'expose aucune route et la page Account masque les mots de passe d'application.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Dav:Enabled` | `true` | Active WebDAV. Un changement s'applique après un redémarrage. |
+| `Tidhold:Dav:MaximumAppPasswords` | `20` | Nombre de mots de passe d'application qu'un compte peut avoir. Au moins 1. |
+| `Tidhold:Dav:NameMaximumLength` | `100` | Nombre maximal de caractères du nom d'un mot de passe d'application, entre 1 et 200. |
+| `Tidhold:Dav:LastUsedUpdateInterval` | `00:05:00` | Fréquence d'écriture de la dernière utilisation d'un mot de passe d'application, pour qu'un client qui envoie de nombreuses requêtes n'écrive pas la base à chaque fois. Pas négative. |
+| `Tidhold:Dav:MaximumListingEntries` | `10000` | Nombre maximal d'éléments renvoyés par la liste d'un dossier. WebDAV n'a pas de pagination : un dossier plus grand ne montre que ses premiers éléments. Au moins 1. |
+| `Tidhold:Dav:LockTimeout` | `01:00:00` | Durée de vie annoncée pour un verrou ; les clients le renouvellent avant la fin. Au moins une seconde. |
+| `Tidhold:Dav:Realm` | `Tidhold` | Nom que le client affiche quand il demande le nom d'utilisateur et le mot de passe d'application. ASCII imprimable, sans guillemets ni barres obliques inverses. |
+
 ## Notifications
 
 Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux ; sans canal réglé, elles sont seulement écrites dans le journal.

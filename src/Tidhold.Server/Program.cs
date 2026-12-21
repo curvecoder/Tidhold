@@ -3,6 +3,7 @@ using Tidhold.Server.Administration;
 using Tidhold.Server.Blocking;
 using Tidhold.Server.Chat;
 using Tidhold.Server.Data;
+using Tidhold.Server.Dav;
 using Tidhold.Server.Files;
 using Tidhold.Server.Groups;
 using Tidhold.Server.Health;
@@ -46,6 +47,7 @@ builder.Services.AddTidholdHealthChecks(builder.Configuration);
 builder.Services.AddTidholdOperations(builder.Configuration);
 builder.Services.AddTidholdSettings(builder.Configuration);
 builder.Services.AddTidholdChat(builder.Configuration);
+builder.Services.AddTidholdDav(builder.Configuration);
 builder.Services.AddSingleton<EnabledModules>();
 builder.Services.AddTidholdInterface(builder.Configuration);
 
@@ -70,6 +72,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseAuthentication();
+app.UseTidholdDavSignIn();
 
 // After authentication, so that signed-in requests count against the account (ADR 0024).
 app.UseRateLimiter();
@@ -85,6 +88,7 @@ app.MapTidholdFiles();
 app.MapTidholdPublicLinks();
 app.MapTidholdPreviews();
 app.MapTidholdChat();
+app.MapTidholdDav();
 
 // An unknown API route answers 404 in problem+json; without it the interface fallback would answer 200 with index.html.
 // Both fallbacks are public: every other endpoint requires a session unless it says otherwise.

@@ -24,8 +24,18 @@ internal sealed partial class UploadLeftoverCleaner(TidholdDbContext database, I
                 File.Delete(leftover);
                 LogLeftoverRemoved(leftover);
             }
+
+            // A WebDAV copy of a folder stages it here, with the copier's own folder of partial files beside it.
+            foreach (var leftover in Directory.EnumerateDirectories(uploads).Where(IsPartialFolder))
+            {
+                FolderTreeRemover.Delete(leftover);
+                LogLeftoverRemoved(leftover);
+            }
         }
     }
+
+    private static bool IsPartialFolder(string path) =>
+        path.EndsWith(".part", StringComparison.Ordinal) || path.EndsWith(".part" + HomeMoveCopier.PartsSuffix, StringComparison.Ordinal);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Removed {Path}, left by an upload that did not finish.")]
     private partial void LogLeftoverRemoved(string path);

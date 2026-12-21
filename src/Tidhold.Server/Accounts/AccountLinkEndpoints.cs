@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Data;
 using Tidhold.Server.Security;
 
@@ -137,6 +138,8 @@ internal static class AccountLinkEndpoints
             var changed = await users.ResetPasswordAsync(user, resetToken, newPassword).ConfigureAwait(false);
             if (changed.Succeeded)
             {
+                // A reset means the password may have leaked: the app passwords made with it end too (ADR 0027).
+                await database.AppPasswords.Where(password => password.UserId == user.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
 

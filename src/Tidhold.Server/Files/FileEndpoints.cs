@@ -10,8 +10,8 @@ namespace Tidhold.Server.Files;
 internal static partial class FileEndpoints
 {
     private const long BytesPerMegabyte = 1024 * 1024;
-    private const string UploadsFolder = ".uploads";
-    private const string PartialFileExtension = ".part";
+    internal const string UploadsFolder = ".uploads";
+    internal const string PartialFileExtension = ".part";
 
     public static async Task<IResult> ListAsync(HttpContext context, string? path, FileRequestResolver resolver, FileNameRules rules, IOptions<FilesOptions> files)
     {

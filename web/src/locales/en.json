@@ -493,5 +493,18 @@
   "chat.unread.one": "{count} unread",
   "chat.unread.other": "{count} unread",
   "app.nav.chat-unread.one": "Chat, {count} unread",
-  "app.nav.chat-unread.other": "Chat, {count} unread"
+  "app.nav.chat-unread.other": "Chat, {count} unread",
+  "app-passwords.title": "App passwords",
+  "app-passwords.explanation": "Connect a computer or a phone app to your files over WebDAV. Give it the address and user name below, and an app password made here: never your account password. An app password opens your files only, until you revoke it.",
+  "app-passwords.address": "Address",
+  "app-passwords.user-name": "User name",
+  "app-passwords.none": "No app password yet.",
+  "app-passwords.never-used": "Made {date}, never used",
+  "app-passwords.last-used": "Last used {date}",
+  "app-passwords.revoke": "Revoke",
+  "app-passwords.revoke-confirm": "Revoke the app password {name}? The devices that use it lose access.",
+  "app-passwords.created": "App password for {name}. Copy it now: it is not shown again.",
+  "app-passwords.name": "Name",
+  "app-passwords.name-example": "Laptop, phone…",
+  "app-passwords.create": "Create an app password"
 }

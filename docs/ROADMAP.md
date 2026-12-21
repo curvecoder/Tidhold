@@ -29,5 +29,5 @@
 | T18 | Languages: interface and e-mails in English and French, chosen per user with the browser's language as default; one translation file per language, so a language is added without code, and a test checks every language has every key | done for the interface (ADR 0025); notification e-mails stay in English |
 | T19 | Folder download as a streamed zip archive, for the owner, shares and public links (moved into 0.3.1) | done |
 | T20 | Chat module: conversations between users and groups, module switched on or off by the administrator (ADR 0002) | done: server-sent events instead of SignalR (ADR 0026) |
-| T21 | WebDAV: mount the files on a computer or a phone app, with app passwords instead of the account password | |
+| T21 | WebDAV: mount the files on a computer or a phone app, with app passwords instead of the account password | done: home only, locks not enforced (ADR 0027) |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

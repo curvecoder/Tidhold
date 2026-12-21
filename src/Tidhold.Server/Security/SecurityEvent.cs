@@ -36,6 +36,9 @@ internal enum SecurityEventKind
 
     /// <summary>Wrong password on a public link.</summary>
     PublicLinkPasswordFailed,
+
+    /// <summary>WebDAV request with a wrong user name or app password, or for a disabled account (ADR 0027).</summary>
+    AppPasswordFailed,
 }
 
 /// <summary>One line of the security log.</summary>

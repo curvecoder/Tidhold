@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Accounts;
@@ -89,7 +90,8 @@ internal static class AccountEndpoints
     private static async Task<Results<NoContent, UnauthorizedHttpResult>> SignOutEverywhereAsync(
         HttpContext context,
         UserManager<TidholdUser> users,
-        SignInManager<TidholdUser> signIn)
+        SignInManager<TidholdUser> signIn,
+        TidholdDbContext database)
     {
         var user = await users.GetUserAsync(context.User).ConfigureAwait(false);
         if (user is null)
@@ -98,6 +100,9 @@ internal static class AccountEndpoints
         }
 
         await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
+
+        // Signing out everywhere is what someone does when they fear an intrusion, so the app passwords end too (ADR 0027).
+        await database.AppPasswords.Where(password => password.UserId == user.Id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
         await signIn.SignOutAsync().ConfigureAwait(false);
         return TypedResults.NoContent();
     }

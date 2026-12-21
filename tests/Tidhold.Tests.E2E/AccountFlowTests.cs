@@ -1,3 +1,7 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using AwesomeAssertions;
 using Microsoft.Playwright;
 using Tidhold.Server.Tests;
 using Tidhold.Tests.E2E.Pages;
@@ -16,6 +20,29 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Users");
 
         await Expect(administration.Users).ToContainTextAsync(TidholdE2EFixture.AdministratorUserName);
+    }
+
+    [Fact]
+    public async Task AppPassword_WhenCreatedThenRevoked_OpensWebDavOnlyUntilRevoked()
+    {
+        var password = $"Dav-{Guid.NewGuid():N}";
+        await using var context = await fixture.NewContextAsync();
+        var page = await context.NewPageAsync();
+        page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
+        await fixture.InviteAndChoosePasswordAsync(page, "davuser", "Dav user", password);
+        await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("davuser", password);
+        await Expect(TidholdE2EFixture.SignedInAs(page, "Dav user")).ToBeVisibleAsync();
+        var account = await AccountPage.OpenAsync(page, fixture.BaseAddress);
+
+        await Expect(account.AppPasswords).ToContainTextAsync($"{fixture.BaseAddress.GetLeftPart(UriPartial.Authority)}/dav/");
+        var appPassword = await account.CreateAppPasswordAsync("Laptop", password);
+        var whileValid = await PropfindAsync("davuser", appPassword);
+        await account.RevokeAppPasswordAsync("Laptop");
+        var afterRevoke = await PropfindAsync("davuser", appPassword);
+
+        whileValid.Should().Be(HttpStatusCode.MultiStatus);
+        afterRevoke.Should().Be(HttpStatusCode.Unauthorized);
+        await Expect(account.NewAppPassword).ToHaveCountAsync(0);
     }
 
     [Fact]
@@ -102,5 +129,15 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         await page.GotoAsync(new Uri(fixture.BaseAddress, "#/link/unknown-token").ToString());
 
         await Expect(new LinkPage(page).Heading).ToHaveTextAsync("Link not valid");
+    }
+
+    private async Task<HttpStatusCode> PropfindAsync(string userName, string appPassword)
+    {
+        using var client = new HttpClient { BaseAddress = fixture.BaseAddress };
+        using var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), "/dav/");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{userName}:{appPassword}")));
+        request.Headers.Add("Depth", "0");
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        return response.StatusCode;
     }
 }

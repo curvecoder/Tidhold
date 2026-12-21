@@ -264,6 +264,20 @@ The chat module lets accounts talk to each other and to their groups (ADR 0026).
 | `Tidhold:Chat:MaximumStreamsPerUser` | `4` | Streams one account may hold open at once, one per open tab or device. A further one is refused with `429`, and the page tries again later. Over HTTP/1.1 a browser opens at most six connections to a site, so many open tabs can hold them all: keep HTTP/2 on in the proxy. |
 | `Tidhold:Chat:StreamBufferSize` | `100` | Messages kept for a stream that reads slowly. Older ones are dropped and the page reloads the conversation. |
 
+## WebDAV
+
+WebDAV lets a computer or a phone app mount the files of the account's home as a network drive, at `https://<your domain>/dav/` (ADR 0027). It signs in with an app password made on the Account page, never with the account password, and an app password opens nothing but `/dav/`. A wrong app password counts against the address like a wrong sign-in (see Sign-in protection) and is logged as `app-password-failed`, which the shipped fail2ban filter reads. Deleted entries go to the trash; locks are handed out but not enforced, so two clients writing the same file keep the last write. Switched off, the module maps no route and the Account page hides app passwords.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Dav:Enabled` | `true` | Whether WebDAV runs. A change applies after a restart. |
+| `Tidhold:Dav:MaximumAppPasswords` | `20` | App passwords one account may hold. At least 1. |
+| `Tidhold:Dav:NameMaximumLength` | `100` | Most characters of the name of an app password, between 1 and 200. |
+| `Tidhold:Dav:LastUsedUpdateInterval` | `00:05:00` | How often the last use of an app password is written, so a client that sends many requests does not write the database each time. Not negative. |
+| `Tidhold:Dav:MaximumListingEntries` | `10000` | Most entries a folder listing returns. WebDAV has no paging, so a larger folder shows its first entries only. At least 1. |
+| `Tidhold:Dav:LockTimeout` | `01:00:00` | Lifetime announced for a lock; clients renew it before it ends. At least one second. |
+| `Tidhold:Dav:Realm` | `Tidhold` | Name the client shows when it asks for the user name and app password. Printable ASCII without quotes or backslashes. |
+
 ## Notifications
 
 Alerts reach the administrator by ntfy, by e-mail, or both; with no channel set they are only written to the journal.

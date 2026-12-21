@@ -42,5 +42,6 @@ proxy instead of the client.
 | Large uploads stop after 60 seconds | `proxy_read_timeout` is missing. |
 | NPM's disk fills up during large uploads | `proxy_request_buffering off` is missing. |
 | Chat messages appear only after a reload, or late | Something between the browser and Tidhold holds the stream of events: check that `proxy_buffering off` is set, and that no other proxy or CDN in front buffers responses. Tidhold also sends `X-Accel-Buffering: no`. |
+| A WebDAV client cannot connect, or every folder looks empty | Something in front of Tidhold refuses the WebDAV methods (`PROPFIND`, `MKCOL`, `MOVE`, `COPY`, `LOCK`) or drops the `Authorization`, `Depth`, `Destination` and `Overwrite` headers. NPM passes them as they are; a CDN or web application firewall in front may not. |
 | Tidhold answers 413 with a JSON problem | The file is larger than `Tidhold:Files:MaximumUploadBytes`. |
 | Tidhold answers 507 | The disk of the storage location has less free space than `Tidhold:Storage:MinimumFreeSpaceMegabytes` would leave. |

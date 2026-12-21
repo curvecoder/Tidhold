@@ -23,6 +23,7 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
   | `passkey-failed` | Connexion par passkey inconnue, supprimée ou invalide. |
   | `link-token-rejected` | Lien d'invitation ou de réinitialisation avec un jeton inconnu, déjà utilisé ou expiré. |
   | `public-link-password-failed` | Mauvais mot de passe sur un lien public. |
+  | `app-password-failed` | Nom d'utilisateur ou mot de passe d'application faux sur WebDAV (`/dav/`). |
 
   Le journal enregistre aussi `public-link-not-found` (lien public avec un jeton inconnu, expiré ou révoqué). Le filtre
   fourni l'écarte volontairement : un jeton ne se devine pas, et n'importe quelle page web ou courriel peut faire demander un
