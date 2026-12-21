@@ -88,6 +88,14 @@ internal static class FilesRegistration
             .Validate(options => options.MaximumListedItems is >= 1 and <= 100000, $"The setting {trash}:MaximumListedItems must be between 1 and 100000.")
             .Validate(options => options.PurgeBatchSize is >= 1 and <= 100000, $"The setting {trash}:PurgeBatchSize must be between 1 and 100000.")
             .ValidateOnStart();
+        const string search = SearchOptions.SectionName;
+        services.AddOptions<SearchOptions>()
+            .Bind(configuration.GetSection(search))
+            .Validate(options => options.MinimumQueryLength is >= 1 and <= 255, $"The setting {search}:MinimumQueryLength must be between 1 and 255.")
+            .Validate(options => options.MaximumQueryLength is >= 1 and <= 255 && options.MaximumQueryLength >= options.MinimumQueryLength, $"The setting {search}:MaximumQueryLength must be between {search}:MinimumQueryLength and 255.")
+            .Validate(options => options.MaximumResults is >= 1 and <= 10000, $"The setting {search}:MaximumResults must be between 1 and 10000.")
+            .Validate(options => options.MaximumScannedEntries is >= 1 and <= 10000000, $"The setting {search}:MaximumScannedEntries must be between 1 and 10000000.")
+            .ValidateOnStart();
         const string versions = VersionsOptions.SectionName;
         services.AddOptions<VersionsOptions>()
             .Bind(configuration.GetSection(versions))
@@ -144,6 +152,7 @@ internal static class FilesRegistration
     {
         var files = endpoints.MapGroup("/api/files").RequireAuthorization();
         files.MapGet("/list", FileEndpoints.ListAsync);
+        files.MapGet("/search", FileSearchEndpoints.SearchAsync);
         files.MapPost("/folders", FileEndpoints.CreateFolderAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider));
         files.MapGet("/content", FileEndpoints.DownloadAsync);
         files.MapGet("/archive", FileEndpoints.ArchiveAsync);

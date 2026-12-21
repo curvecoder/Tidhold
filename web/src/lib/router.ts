@@ -4,6 +4,7 @@ export type Route =
   | { name: 'link'; token: string }
   | { name: 'files'; path: string; share?: string }
   | { name: 'chat'; conversation?: string }
+  | { name: 'search'; query: string }
 
 const simpleRoutes = new Map<string, Route>([
   ['', { name: 'home' }],
@@ -22,6 +23,7 @@ const linkToken = /^link\/([A-Za-z0-9_-]{1,64})$/
 const folder = /^files(?:\/(.*))?$/
 // A share id is a GUID; anything else after shared/ names no share.
 const shareFolder = /^shared\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:\/(.*))?$/
+const searchText = /^search\/(.+)$/
 const conversation = /^chat\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/
 
 export function parseRoute(hash: string): Route {
@@ -34,6 +36,12 @@ export function parseRoute(hash: string): Route {
   const conversationId = conversation.exec(path)?.[1]
   if (conversationId !== undefined) {
     return { name: 'chat', conversation: conversationId }
+  }
+
+  const searched = searchText.exec(path)?.[1]
+  if (searched !== undefined) {
+    const route = parseFolder(searched)
+    return route.name === 'files' ? { name: 'search', query: route.path } : route
   }
 
   const folderPath = folder.exec(path)
@@ -75,6 +83,10 @@ export function hrefOf(route: Route): string {
     }
 
     return route.path === '' ? '#/' : `#/files/${encoded}`
+  }
+
+  if (route.name === 'search') {
+    return `#/search/${encodeURIComponent(route.query)}`
   }
 
   if (route.name === 'chat' && route.conversation !== undefined) {

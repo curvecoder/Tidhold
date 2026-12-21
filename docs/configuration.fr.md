@@ -90,6 +90,17 @@ Un fichier ou un dossier supprimé va dans la corbeille de son propriétaire, da
 | `Tidhold:Trash:MaximumListedItems` | `1000` | Nombre maximal d'éléments listés par la corbeille, du plus récent au plus ancien, entre 1 et 100000. Vider la corbeille les supprime tous, par lots de cette taille. |
 | `Tidhold:Trash:PurgeBatchSize` | `500` | Nombre d'éléments expirés qu'un passage de la purge lit dans la base à la fois, entre 1 et 100000. |
 
+## Recherche
+
+Le champ de recherche de la barre du haut trouve les fichiers et dossiers dont le nom contient le texte, sans tenir compte de la casse, dans l'espace de l'utilisateur et dans les dossiers partagés avec lui (ADR 0030). Les liens ne sont pas suivis. La recherche lit le disque à chaque demande ; les limites empêchent une recherche de l'occuper trop longtemps.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Search:MinimumQueryLength` | `2` | Nombre minimal de caractères recherchés, entre 1 et 255. |
+| `Tidhold:Search:MaximumQueryLength` | `255` | Nombre maximal de caractères recherchés, entre le minimum et 255. |
+| `Tidhold:Search:MaximumResults` | `200` | Nombre maximal de résultats renvoyés, entre 1 et 10000 ; la réponse signale quand il y en avait davantage. |
+| `Tidhold:Search:MaximumScannedEntries` | `200000` | Nombre maximal de fichiers et dossiers lus pour une recherche, entre 1 et 10000000 ; la réponse signale quand la recherche s'est arrêtée avant la fin. |
+
 ## Versions
 
 Quand un fichier est remplacé, par un envoi avec **Replace**, par WebDAV ou par la restauration d'une version, son contenu précédent est gardé comme version dans le dossier de la corbeille de son emplacement de stockage (ADR 0028). Le panneau du fichier liste les versions, les télécharge, les restaure ou les supprime ; une restauration garde aussi le contenu actuel comme version. Les versions suivent un fichier déplacé ou renommé, sont supprimées avec lui, comptent dans l'espace du propriétaire du fichier et sont supprimées par la même purge que la corbeille. Une version qui ne tiendrait pas dans le quota du propriétaire n'est pas gardée : le fichier est remplacé sans version.

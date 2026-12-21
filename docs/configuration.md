@@ -90,6 +90,17 @@ A deleted file or folder goes to its owner's trash, in a `trash` folder of the s
 | `Tidhold:Trash:MaximumListedItems` | `1000` | Most entries the trash lists, newest first, between 1 and 100000. Emptying the trash deletes all of them, in batches of this size. |
 | `Tidhold:Trash:PurgeBatchSize` | `500` | Expired entries a pass of the purge reads from the database at a time, between 1 and 100000. |
 
+## Search
+
+The search field of the top bar finds files and folders whose name holds the text, whatever its case, in the user's home and in the folders shared with them (ADR 0030). Links are not followed. The search reads the disk at each request; the limits keep one search from keeping it busy.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Search:MinimumQueryLength` | `2` | Fewest characters searched, between 1 and 255. |
+| `Tidhold:Search:MaximumQueryLength` | `255` | Most characters searched, between the minimum and 255. |
+| `Tidhold:Search:MaximumResults` | `200` | Most results returned, between 1 and 10000; the answer says when more were found. |
+| `Tidhold:Search:MaximumScannedEntries` | `200000` | Most files and folders read for one search, between 1 and 10000000; the answer says when the search stopped early. |
+
 ## Versions
 
 When a file is replaced, by an upload with **Replace**, by WebDAV or by restoring a version, its previous content is kept as a version in the trash folder of its storage location (ADR 0028). The file panel lists the versions, downloads, restores or deletes them; a restore keeps the current content as a version too. Versions follow a file that is moved or renamed, are deleted with it, count in the storage of the file's owner, and are deleted by the same purge as the trash. A version that would not fit in the owner's quota is not kept: the file is replaced without one.

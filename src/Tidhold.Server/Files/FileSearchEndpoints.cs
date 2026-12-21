@@ -1,0 +1,123 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using Tidhold.Server.Data;
+
+namespace Tidhold.Server.Files;
+
+/// <summary>A file or folder whose name holds the searched text.</summary>
+/// <param name="Share">Share that holds the entry; null for the user's home.</param>
+/// <param name="ShareName">Name of the shared folder, for the results in a share.</param>
+/// <param name="OwnerName">Display name of the account that shared it.</param>
+/// <param name="Path">Path from the top of the home or of the share, with <c>/</c> between names.</param>
+internal sealed record SearchResult(Guid? Share, string? ShareName, string? OwnerName, string Path, string Name, bool IsFolder, long? Size, DateTimeOffset ModifiedAt);
+
+/// <summary>The results, and whether the search stopped before reading everything or found more than it returns.</summary>
+internal sealed record SearchAnswer(IReadOnlyList<SearchResult> Results, bool Truncated);
+
+/// <summary>Search by name in the home and in the folders shared with the user (ADR 0030).</summary>
+internal static class FileSearchEndpoints
+{
+    // Links are not followed: their targets are outside what the user may read (ADR 0008).
+    private static readonly EnumerationOptions WalkOptions = new()
+    {
+        RecurseSubdirectories = true,
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+        ReturnSpecialDirectories = false,
+        MatchType = MatchType.Simple,
+    };
+
+    public static async Task<IResult> SearchAsync(
+        HttpContext context,
+        string? q,
+        UserManager<TidholdUser> users,
+        FileAccessPolicy policy,
+        ShareCatalog catalog,
+        IOptions<SearchOptions> options)
+    {
+        var limits = options.Value;
+        var text = (q ?? string.Empty).Trim();
+        if (text.Length < limits.MinimumQueryLength || text.Length > limits.MaximumQueryLength)
+        {
+            return TypedResults.Problem(
+                $"Search for {limits.MinimumQueryLength} to {limits.MaximumQueryLength} characters.",
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "The search text is not valid.");
+        }
+
+        if (!Guid.TryParse(users.GetUserId(context.User), out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var search = new Search(text, limits, context.RequestAborted);
+        var home = await policy.AuthorizeAsync(userId, FileSpace.Home, RelativePath.Root, SpaceAccess.Read, context.RequestAborted).ConfigureAwait(false);
+        if (home.Grant is { } homeGrant)
+        {
+            search.Walk(homeGrant.FullPath, path => new SearchPlace(null, null, null, path));
+        }
+
+        foreach (var share in await catalog.IncomingAsync(userId, context.RequestAborted).ConfigureAwait(false))
+        {
+            var decision = await policy.AuthorizeAsync(userId, FileSpace.Share(share.Id), RelativePath.Root, SpaceAccess.Read, context.RequestAborted).ConfigureAwait(false);
+            if (decision.Grant is { } grant)
+            {
+                search.Walk(grant.FullPath, path => new SearchPlace(share.Id, share.Name, share.OwnerName, path));
+            }
+        }
+
+        return TypedResults.Ok(new SearchAnswer(search.Results, search.Truncated));
+    }
+
+    private sealed record SearchPlace(Guid? Share, string? ShareName, string? OwnerName, string Path);
+
+    private sealed class Search(string text, SearchOptions limits, CancellationToken cancellationToken)
+    {
+        private int scanned;
+
+        public List<SearchResult> Results { get; } = [];
+
+        public bool Truncated { get; private set; }
+
+        public void Walk(string root, Func<string, SearchPlace> placeOf)
+        {
+            if (Truncated || !Directory.Exists(root))
+            {
+                return;
+            }
+
+            foreach (var entry in new DirectoryInfo(root).EnumerateFileSystemInfos("*", WalkOptions))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++scanned > limits.MaximumScannedEntries)
+                {
+                    Truncated = true;
+                    return;
+                }
+
+                if (!entry.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (Results.Count == limits.MaximumResults)
+                {
+                    Truncated = true;
+                    return;
+                }
+
+                var relative = Path.GetRelativePath(root, entry.FullName).Replace(Path.DirectorySeparatorChar, '/');
+                var place = placeOf(relative);
+                Results.Add(new SearchResult(
+                    place.Share,
+                    place.ShareName,
+                    place.OwnerName,
+                    place.Path,
+                    entry.Name,
+                    entry is DirectoryInfo,
+                    entry is FileInfo file ? file.Length : null,
+                    new DateTimeOffset(entry.LastWriteTimeUtc, TimeSpan.Zero)));
+            }
+        }
+    }
+}

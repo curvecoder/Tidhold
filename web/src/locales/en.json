@@ -524,5 +524,18 @@
   "versions.delete": "Delete",
   "versions.delete-label": "Delete the version replaced {date}",
   "versions.delete-confirm": "Delete the version of {name} replaced {date}? It cannot be restored afterwards.",
-  "versions.close": "Close"
+  "versions.close": "Close",
+  "search.label": "Search your files and shared folders",
+  "search.placeholder": "Search",
+  "search.title": "Results for “{query}”",
+  "search.none": "No file or folder has this text in its name.",
+  "search.count.one": "{count} result.",
+  "search.count.other": "{count} results.",
+  "search.truncated": "The search stopped early: type more of the name to narrow it.",
+  "search.results": "Search results",
+  "search.column.name": "Name",
+  "search.column.in": "In",
+  "search.column.size": "Size",
+  "search.column.modified": "Modified",
+  "search.your-files": "Your files"
 }

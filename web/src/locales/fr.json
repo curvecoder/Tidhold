@@ -524,5 +524,18 @@
   "versions.delete": "Supprimer",
   "versions.delete-label": "Supprimer la version remplacée le {date}",
   "versions.delete-confirm": "Supprimer la version de {name} remplacée le {date} ? Elle ne pourra plus être restaurée.",
-  "versions.close": "Fermer"
+  "versions.close": "Fermer",
+  "search.label": "Chercher dans vos fichiers et les dossiers partagés",
+  "search.placeholder": "Rechercher",
+  "search.title": "Résultats pour « {query} »",
+  "search.none": "Aucun fichier ni dossier ne contient ce texte dans son nom.",
+  "search.count.one": "{count} résultat.",
+  "search.count.other": "{count} résultats.",
+  "search.truncated": "La recherche s’est arrêtée avant la fin : tapez davantage du nom pour la préciser.",
+  "search.results": "Résultats de la recherche",
+  "search.column.name": "Nom",
+  "search.column.in": "Dans",
+  "search.column.size": "Taille",
+  "search.column.modified": "Modifié",
+  "search.your-files": "Vos fichiers"
 }
