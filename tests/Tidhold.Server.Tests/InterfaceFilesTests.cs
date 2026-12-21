@@ -73,6 +73,32 @@ public sealed class InterfaceFilesTests
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Contain("Disallow: /");
     }
 
+    [Fact]
+    public async Task Manifest_WhenAskedWithoutSession_IsServedAsAWebAppManifest()
+    {
+        using var factory = new TidholdServerFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/manifest.webmanifest", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK, "a phone reads the manifest before anyone signs in, to offer the installation");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("application/manifest+json");
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Contain("\"start_url\": \"/\"");
+    }
+
+    [Fact]
+    public async Task ServiceWorker_WhenAskedWithoutSession_IsCheckedOnEveryVisit()
+    {
+        using var factory = new TidholdServerFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/sw.js", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("text/javascript", "a browser registers a worker only from a script type");
+        (response.Headers.CacheControl?.NoCache ?? false).Should().BeTrue("a new release must replace the worker, which names the files of its release");
+    }
+
     private static Uri AssetOf(TidholdServerFactory factory)
     {
         var assets = factory.Services.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider.GetDirectoryContents("assets");

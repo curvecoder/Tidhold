@@ -4,6 +4,8 @@
   import type { SignInState } from './lib/contracts'
   import { fetchReadiness, type Readiness } from './lib/readiness'
   import { Uploads } from './lib/uploads.svelte'
+  import { InstallPrompt } from './lib/install.svelte'
+  import { clearOwnCaches } from './lib/shell'
   import { Chat } from './lib/chat.svelte'
   import ChatScreen from './screens/ChatScreen.svelte'
   import MessageCircle from '@lucide/svelte/icons/message-circle'
@@ -60,6 +62,15 @@
 
   // Kept by the application, not by a screen, so uploads go on and stay visible on every page.
   const uploads = new Uploads(api)
+
+  // Kept by the application: the browser offers the installation once, early, whatever screen is open.
+  const install = new InstallPrompt({
+    userAgent: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints,
+    standalone: window.matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && navigator.standalone === true),
+    addEventListener: (type, listener) => window.addEventListener(type, listener),
+    removeEventListener: (type, listener) => window.removeEventListener(type, listener),
+  })
 
   // Kept by the application too, so the number of unread messages shows on every page.
   const chat = new Chat(api, (url) => new EventSource(url))
@@ -136,6 +147,7 @@
   async function signOut() {
     uploads.cancelAll()
     uploads.clearFinished()
+    clearOwnCaches(window.caches).catch((error: unknown) => console.warn('The offline copy of the app could not be cleared.', error))
     try {
       await api.post('/api/auth/sign-out')
     } finally {
@@ -147,6 +159,7 @@
   onMount(() => {
     const followHash = () => (route = parseRoute(location.hash))
     window.addEventListener('hashchange', followHash)
+    const stopInstall = install.start()
     void refresh()
 
     const controller = new AbortController()
@@ -160,6 +173,7 @@
     )
     return () => {
       window.removeEventListener('hashchange', followHash)
+      stopInstall()
       controller.abort()
     }
   })
@@ -217,7 +231,7 @@
   {#if loadError || session === null || route.name === 'link' || !session.user}
     <!-- Shown above. -->
   {:else if route.name === 'account'}
-    <AccountScreen {api} user={session.user} {davOn} onSessionChanged={refresh} />
+    <AccountScreen {api} user={session.user} {davOn} {install} onSessionChanged={refresh} />
   {:else if route.name === 'admin' && !session.user.isAdministrator}
     <p>{t('app.admin.only')}</p>
   {:else if route.name === 'admin' && !session.user.secondFactorUsed}
