@@ -4,7 +4,7 @@ namespace Tidhold.Ctl;
 internal interface IServerProbe
 {
     /// <summary>Waits for /health/ready, then runs the smoke checks.</summary>
-    /// <returns>The failed checks; empty when the server works.</returns>
+    /// <returns>The failed checks. Empty when the server works.</returns>
     Task<IReadOnlyList<string>> CheckAsync(CancellationToken cancellationToken);
 
     /// <summary>Asks /health/ready once.</summary>

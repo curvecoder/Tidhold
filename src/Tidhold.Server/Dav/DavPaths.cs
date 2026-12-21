@@ -91,7 +91,7 @@ internal static class DavPaths
         return [.. path.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.UnescapeDataString)];
     }
 
-    // The fixed first segment is matched as routing matches it; a share's name exactly.
+    // The fixed first segment is matched as routing matches it. A share's name exactly.
     private static bool SegmentMatches(string expected, string actual, int index) =>
         string.Equals(expected, actual, index == 0 ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 

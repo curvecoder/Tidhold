@@ -100,7 +100,7 @@ public sealed class ReleaseDeployerTests
     [Fact]
     public async Task Update_WhenAnEarlierUpdateToTheVersionFailed_InstallsItAgain()
     {
-        // The failed release stays for inspection; once its cause is fixed, the same update must be able to run again.
+        // The failed release stays for inspection. Once its cause is fixed, the same update must be able to run again.
         using var fixture = new ControlFixture();
         await fixture.InstallAsync("1.0.0", "1.1.0");
         fixture.Probe.BrokenVersions.Add("1.2.0");

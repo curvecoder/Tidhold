@@ -65,7 +65,7 @@ internal static class ScannerReport
         return count == 1 ? place : $"{place} ({count.ToString(CultureInfo.InvariantCulture)} places)";
     }
 
-    // Nuclei and testssl.sh name their severities; testssl.sh WARN means a check could not run, which is reported, not judged.
+    // Nuclei and testssl.sh name their severities. testssl.sh WARN means a check could not run, which is reported, not judged.
     private static Risk NamedRisk(string severity) => severity.ToUpperInvariant() switch
     {
         "LOW" => Risk.Low,

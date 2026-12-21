@@ -23,7 +23,7 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
 
     public IBrowser Browser => _browser ?? throw new InvalidOperationException("The browser is created by InitializeAsync.");
 
-    /// <summary>The server address with the host name "localhost", the name of the certificate; WebAuthn also refuses an IP address.</summary>
+    /// <summary>The server address with the host name "localhost", the name of the certificate. WebAuthn also refuses an IP address.</summary>
     public Uri BaseAddress => new UriBuilder(_factory.ClientOptions.BaseAddress) { Host = "localhost" }.Uri;
 
     public string AdministratorPassword { get; } = $"E2E-{Guid.NewGuid():N}";
@@ -41,7 +41,7 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// The page of the administrator, signed in with a passkey. The first call sets the instance up; a failed setup is reported
+    /// The page of the administrator, signed in with a passkey. The first call sets the instance up. A failed setup is reported
     /// to every later caller as it happened, since the setup code it consumed cannot be used again.
     /// </summary>
     public Task<IPage> GetAdministratorPageAsync() =>
@@ -97,7 +97,7 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         await Assertions.Expect(linkPage.Heading).ToHaveTextAsync("Password saved");
     }
 
-    /// <summary>A new browser context signed in as a new account; the caller disposes the context.</summary>
+    /// <summary>A new browser context signed in as a new account. The caller disposes the context.</summary>
     public async Task<(IBrowserContext Context, IPage Page)> SignInNewUserAsync(string userName)
     {
         var password = $"{userName}-{Guid.NewGuid():N}";

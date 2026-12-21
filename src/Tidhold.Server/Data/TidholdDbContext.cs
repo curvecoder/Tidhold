@@ -115,7 +115,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
             link.Property(entity => entity.Purpose).HasConversion<string>().HasMaxLength(32);
             link.Property(entity => entity.TokenHash).HasMaxLength(32);
 
-            // SQLite cannot compare dates stored as text; stored as numbers, expiry can be filtered in the query.
+            // SQLite cannot compare dates stored as text. Stored as numbers, expiry can be filtered in the query.
             link.Property(entity => entity.CreatedAt).HasConversion(new DateTimeOffsetToBinaryConverter());
             link.Property(entity => entity.ExpiresAt).HasConversion(new DateTimeOffsetToBinaryConverter());
             link.HasOne<TidholdUser>().WithMany().HasForeignKey(entity => entity.UserId).OnDelete(DeleteBehavior.Cascade);

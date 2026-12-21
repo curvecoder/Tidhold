@@ -5,44 +5,44 @@
 - Solution `Tidhold.slnx` (.NET 10): `src/Tidhold.Server`, `tests/Tidhold.Server.Tests`, `tests/Tidhold.Architecture.Tests`, `tests/Tidhold.Tests.E2E`. Tests run on Microsoft.Testing.Platform (`global.json`), xunit v3, coverage with `coverlet.MTP`.
 - Build outputs, test results and coverage go to `<ARTIFACTS_ROOT>/Tidhold` (default `D:\Claude\Temp\Tidhold`).
 - Server: `Tidhold:Storage:DataDirectory` validated at startup, `/health/live` (no check) and `/health/ready` (data directory writable), security headers with a strict CSP, static interface with fallback to `index.html`.
-- Interface: Svelte 5 + TypeScript in `web/`, built into `src/Tidhold.Server/wwwroot` (ignored by Git); shows the server readiness.
+- Interface: Svelte 5 + TypeScript in `web/`, built into `src/Tidhold.Server/wwwroot` (ignored by Git). Shows the server readiness.
 - `verify.ps1`: npm ci, dotnet format, svelte-check, npm audit, interface build, Release build with warnings as errors, vulnerable NuGet packages, Vitest, xUnit and Playwright tests, SonarQube. Last run: Quality Gate PASSED, coverage 98 %.
 
 ## 2026-12-19: lot T1 done
 
 - Every value is a setting (charter Rule 18): settings classes with `SectionName`, defaults in `appsettings.json`, reference in `docs/configuration.md` / `.fr.md`. `ConfigurationRulesTests` fails on a setting missing from either, on a documented setting the server no longer reads, and on a `TimeSpan.From*` or URL literal outside settings classes (checked by injecting one).
-- Forwarded headers trusted only from `Tidhold:ReverseProxy:KnownProxies` / `KnownNetworks`, validated at start; ignored while both are empty.
+- Forwarded headers trusted only from `Tidhold:ReverseProxy:KnownProxies` / `KnownNetworks`, validated at start. Ignored while both are empty.
 - Rate limiting per client address (fixed window, 300 per minute by default, `/health` exempt), `429` with `Retry-After`.
-- Security log `logs/security.log` under the data folder, one line per event, path percent-encoded so no field or line can be forged. fail2ban filter and jail in `deploy/fail2ban/`, tested against the lines the server writes; `docs/operations/fail2ban.md` explains why fail2ban runs on the proxy machine.
-- Start creates the data folder or stops with a message naming it; `/health/ready` reports `Degraded` below `Tidhold:Storage:MinimumFreeSpaceMegabytes`.
-- Errors in problem+json with `traceId`; unknown `/api/*` routes answer 404 instead of `index.html`.
+- Security log `logs/security.log` under the data folder, one line per event, path percent-encoded so no field or line can be forged. fail2ban filter and jail in `deploy/fail2ban/`, tested against the lines the server writes. `docs/operations/fail2ban.md` explains why fail2ban runs on the proxy machine.
+- Start creates the data folder or stops with a message naming it. `/health/ready` reports `Degraded` below `Tidhold:Storage:MinimumFreeSpaceMegabytes`.
+- Errors in problem+json with `traceId`. Unknown `/api/*` routes answer 404 instead of `index.html`.
 - Security headers and HSTS configurable.
 
 ### Security review of T1 (fixed the same day)
 
 - Flaw found while testing: with `KnownProxies` and `KnownNetworks` both empty, ASP.NET Core's forwarded headers step trusts every sender, so any client could choose its address. Tidhold now applies no forwarded header until a proxy is declared, and warns once when an undeclared address sends `X-Forwarded-For`.
 - Security log: one event per client and interval, bounded queue and single background writer (requests never wait for the disk), path length counted after encoding.
-- Health checks are rate limited like any path; the healthy readiness answer is cached (`Tidhold:Health:CacheDuration`).
-- IPv6 clients counted per /64; `ExemptPaths` validated; `ForwardLimit` configurable for a CDN in front of the proxy.
+- Health checks are rate limited like any path. The healthy readiness answer is cached (`Tidhold:Health:CacheDuration`).
+- IPv6 clients counted per /64. `ExemptPaths` validated. `ForwardLimit` configurable for a CDN in front of the proxy.
 - fail2ban docs: `ignoreip`, logrotate, IPv6 limit.
 
 ## 2026-12-19: lots T2a to T2f done
 
 - T2a: SQLite database `tidhold.db` with EF Core migrations applied at start, after a backup of the database (retention configurable).
 - T2b: Identity accounts, first administrator created with a setup code written to the log and `setup-code`, `__Host-` cookie sessions, anti-forgery header on unsafe `/api` requests, progressive lockout per account and per address, a gate that serializes credential checks.
-- T2c: authenticator app (TOTP) with recovery codes, passkeys; sessions opened with two factors carry `amr=mfa`; once an account has a second factor, only a two-factor session may change them.
-- T2d: administration under `/api/admin` (allowed networks, administrator role, two factors required); invitation and reset links (256-bit tokens, hash stored, single use); disable and enable; administrator role; second factor reset.
-- T2e: groups (case-insensitive unique names in Unicode composed form, membership, administration routes, `/api/account/groups`); block list of networks managed by the administrators, kept in memory, checked right after the forwarded headers, with optional duration; the administrator's own address, the loopback and declared proxies cannot be blocked; `address-blocked` event for fail2ban. A malformed request body now answers 400 instead of 500.
-- T2f: Svelte screens for setup, sign-in (password, authenticator code, recovery code, passkey), invitation and reset links, account (password, sessions, authenticator app, recovery codes, passkeys, groups) and administration (users, groups, block list); routes in the URL fragment so link tokens never reach a log, and the link screen removes the token from the history (ADR 0007). Playwright tests run the server in HTTPS with the trusted .NET development certificate and a virtual authenticator.
+- T2c: authenticator app (TOTP) with recovery codes, passkeys. Sessions opened with two factors carry `amr=mfa`. Once an account has a second factor, only a two-factor session may change them.
+- T2d: administration under `/api/admin` (allowed networks, administrator role, two factors required). Invitation and reset links (256-bit tokens, hash stored, single use). Disable and enable. Administrator role. Second factor reset.
+- T2e: groups (case-insensitive unique names in Unicode composed form, membership, administration routes, `/api/account/groups`). Block list of networks managed by the administrators, kept in memory, checked right after the forwarded headers, with optional duration. The administrator's own address, the loopback and declared proxies cannot be blocked. `address-blocked` event for fail2ban. A malformed request body now answers 400 instead of 500.
+- T2f: Svelte screens for setup, sign-in (password, authenticator code, recovery code, passkey), invitation and reset links, account (password, sessions, authenticator app, recovery codes, passkeys, groups) and administration (users, groups, block list). Routes in the URL fragment so link tokens never reach a log, and the link screen removes the token from the history (ADR 0007). Playwright tests run the server in HTTPS with the trusted .NET development certificate and a virtual authenticator.
 - T3: storage locations managed by administrators, user homes created on first use, `RelativePath` and `FileAccessPolicy` as the only way to a path on disk, folder listing and creation, streamed upload through a staging folder and an atomic rename, download as an attachment with ranges (ADR 0008). Guide for Nginx Proxy Manager in `docs/operations/nginx-proxy-manager.md`.
-- T4: move, rename and delete routes, listing bound; Svelte explorer with breadcrumbs, folder creation, uploads queued one after another with progress, cancel and replace, download links, rename, move and delete; Playwright tests of the explorer.
-- T5: shares of a folder with users and groups, rights read, write and manage (ADR 0009); every file route takes a `share` id resolved by the single access point; shares follow their folder on move and delete; directory search to find people; "Shared" screen and sharing panel; Playwright tests of sharing.
-- T6: public links to a file or folder of the owner's home (ADR 0010): 256-bit token stored as a hash and shown once, mandatory expiry, optional password (Identity hasher, per-link unlock cookie) and download limit (no ranges), server-rendered pages without script, failures logged as `public-link-rejected` and counted by the address lock; links follow moves and deletes; "Link" button, link panel and "Public links" list in the interface.
-- T7: thumbnails with libvips (NetVips; loader allow-list, size and pixel limits, one at a time behind a `WorkGate`, WebP cache trimmed in the background) and PDF previews (PDF files checked by signature and shown inline; office documents converted by LibreOffice when `Tidhold:Previews:LibreOfficePath` is set, with a time limit and a private profile); the interface shows thumbnails and a Preview button and fits a phone screen (ADR 0011, `docs/operations/previews.md`). LibreOffice is not installed on the build machine: conversions are tested with a fake `soffice` script.
-- T8: release archives `tidhold-<version>-<runtime>.tar.gz` with `SHA256SUMS.txt` (`scripts/Publish-Server.ps1`, `tools/Tidhold.Packaging`), `tidholdctl` with `update` (also the first installation), `rollback [--restore-database]`, `status` and `prune`, `current-release` and `previous-release` files instead of a link, health and smoke checks with automatic return to the previous release (ADR 0012); `deploy/install.sh`, systemd unit, administrator settings in `/etc/tidhold` named by `TIDHOLD_SETTINGS` and `TIDHOLDCTL_SETTINGS`; guide `docs/operations/installation.md`. Tried in WSL Ubuntu with real archives (install, update, failed update with automatic return, rollback, prune), with a script in place of systemd; `deploy/install.sh` and the systemd unit are not yet tried as root. The trial found that the administrator's settings file was read before `appsettings.json`; fixed with a test on the real web host builder. Security review: the database restore refuses links (root writing into the server's folder), service commands need a full path, a failed restore starts the server again, archive entries other than files and folders are refused, the example settings listen on 127.0.0.1 only.
-- T9: moving a user's home to another storage location (ADR 0013): a `HomeMove` row run by a background worker that wakes only when a move is asked for, one at a time; the home is read-only (423) from the request to the end; copy into `.moves/<id>` of the target with a SHA-256 read-back of each file, then copies of what changed up to `Tidhold:HomeMoves:MaximumPasses`; links stop the move; the target must keep `Tidhold:Storage:MinimumFreeSpaceMegabytes` free; switch by renaming then a transaction, old home kept in `.moved/<id>` until the administrator deletes it; restart starts an interrupted copy again and finishes a move that had switched; cancel before the switch. Security review: an upload authorised before the move could publish into the old folder after the copy (writes now hold a lease the move waits for), a user file named like a temporary copy could be overwritten (temporary files now live outside the copied tree), links were not checked on the home folder itself nor on the folders the move creates and deletes, and a database error during the switch left the home read-only until a restart; all fixed with tests. The interface had no storage screen until now: the new "Storage" tab of the administration lists, adds, makes default and removes locations, starts moves and follows their progress.
-- T10: security test suite (ADR 0014, `docs/operations/security-tests.md`): `scripts/Test-Security.ps1` publishes the server, starts a throwaway instance on the loopback address, seeds it with `tools/Tidhold.SecurityScan` (administrator with an authenticator app, folder, file, share, public link), runs ZAP (API scan from the OpenAPI document, now published under `Tidhold:ApiDocument:Enabled`, plus baseline scans), Nuclei (no interaction server) and, with `-TlsHost`, testssl.sh in Docker, then evaluates the reports against `security/accepted-findings.json` (fails at `-FailOn`, default medium; NOT RUN when no report). First scans found two server errors (a passkey sign-in without its options, an overwrite of a file being read on Windows), missing `Permissions-Policy` and cross-origin headers, and API answers without `Cache-Control: no-store`; all fixed with tests; a second run found two more 500s from creation races (a folder created while a file takes its name, an upload replacing a file while a folder takes its name), now 409, and TLS 1.0 and 1.1 offered by the OS to Kestrel, now limited to 1.2 and 1.3 in the shipped settings. Security review of the suite: storage-location and home-move routes excluded from the active scan (they take any host folder and the instance runs as the developer), the caller's Tidhold, Kestrel and ASP.NET Core variables set aside during the run, session and storage bounds checked after the scans, INCOMPLETE verdict when a scanner writes no report, acceptances limitable to a location, `session.json` deleted, both new refusals logged. An architecture rule now rejects `a?.B.Should()` in tests: it had silently skipped 13 assertions, now real and passing. The session check then showed that ZAP's API scan ignored its exclusion list and renewed the scanner's security stamp (two-factor and passkey routes), so earlier runs had partly tested only the sign-in wall: the excluded routes now live in `security/excluded-routes.json` with their reasons and are removed from the API document ZAP imports; the check moved into the tool (`check` command, tested). Fifth run: no ZAP finding at Medium or above, no Nuclei finding, no server error; the four testssl.sh findings of `-TlsHost local` come from the development certificate and Schannel and are accepted for `host.docker.internal` only.
-- Each lot went through an independent security review; every HIGH and MEDIUM finding was fixed with a test, the rest is recorded in ADR 0006.
+- T4: move, rename and delete routes, listing bound. Svelte explorer with breadcrumbs, folder creation, uploads queued one after another with progress, cancel and replace, download links, rename, move and delete. Playwright tests of the explorer.
+- T5: shares of a folder with users and groups, rights read, write and manage (ADR 0009). Every file route takes a `share` id resolved by the single access point. Shares follow their folder on move and delete. Directory search to find people. "Shared" screen and sharing panel. Playwright tests of sharing.
+- T6: public links to a file or folder of the owner's home (ADR 0010): 256-bit token stored as a hash and shown once, mandatory expiry, optional password (Identity hasher, per-link unlock cookie) and download limit (no ranges), server-rendered pages without script, failures logged as `public-link-rejected` and counted by the address lock. Links follow moves and deletes. "Link" button, link panel and "Public links" list in the interface.
+- T7: thumbnails with libvips (NetVips, loader allow-list, size and pixel limits, one at a time behind a `WorkGate`, WebP cache trimmed in the background) and PDF previews (PDF files checked by signature and shown inline, office documents converted by LibreOffice when `Tidhold:Previews:LibreOfficePath` is set, with a time limit and a private profile). The interface shows thumbnails and a Preview button and fits a phone screen (ADR 0011, `docs/operations/previews.md`). LibreOffice is not installed on the build machine: conversions are tested with a fake `soffice` script.
+- T8: release archives `tidhold-<version>-<runtime>.tar.gz` with `SHA256SUMS.txt` (`scripts/Publish-Server.ps1`, `tools/Tidhold.Packaging`), `tidholdctl` with `update` (also the first installation), `rollback [--restore-database]`, `status` and `prune`, `current-release` and `previous-release` files instead of a link, health and smoke checks with automatic return to the previous release (ADR 0012). `deploy/install.sh`, systemd unit, administrator settings in `/etc/tidhold` named by `TIDHOLD_SETTINGS` and `TIDHOLDCTL_SETTINGS`. Guide `docs/operations/installation.md`. Tried in WSL Ubuntu with real archives (install, update, failed update with automatic return, rollback, prune), with a script in place of systemd. `deploy/install.sh` and the systemd unit are not yet tried as root. The trial found that the administrator's settings file was read before `appsettings.json`. Fixed with a test on the real web host builder. Security review: the database restore refuses links (root writing into the server's folder), service commands need a full path, a failed restore starts the server again, archive entries other than files and folders are refused, the example settings listen on 127.0.0.1 only.
+- T9: moving a user's home to another storage location (ADR 0013): a `HomeMove` row run by a background worker that wakes only when a move is asked for, one at a time. The home is read-only (423) from the request to the end. Copy into `.moves/<id>` of the target with a SHA-256 read-back of each file, then copies of what changed up to `Tidhold:HomeMoves:MaximumPasses`. Links stop the move. The target must keep `Tidhold:Storage:MinimumFreeSpaceMegabytes` free. Switch by renaming then a transaction, old home kept in `.moved/<id>` until the administrator deletes it. Restart starts an interrupted copy again and finishes a move that had switched. Cancel before the switch. Security review: an upload authorised before the move could publish into the old folder after the copy (writes now hold a lease the move waits for), a user file named like a temporary copy could be overwritten (temporary files now live outside the copied tree), links were not checked on the home folder itself nor on the folders the move creates and deletes, and a database error during the switch left the home read-only until a restart. All fixed with tests. The interface had no storage screen until now: the new "Storage" tab of the administration lists, adds, makes default and removes locations, starts moves and follows their progress.
+- T10: security test suite (ADR 0014, `docs/operations/security-tests.md`): `scripts/Test-Security.ps1` publishes the server, starts a throwaway instance on the loopback address, seeds it with `tools/Tidhold.SecurityScan` (administrator with an authenticator app, folder, file, share, public link), runs ZAP (API scan from the OpenAPI document, now published under `Tidhold:ApiDocument:Enabled`, plus baseline scans), Nuclei (no interaction server) and, with `-TlsHost`, testssl.sh in Docker, then evaluates the reports against `security/accepted-findings.json` (fails at `-FailOn`, default medium, NOT RUN when no report). First scans found two server errors (a passkey sign-in without its options, an overwrite of a file being read on Windows), missing `Permissions-Policy` and cross-origin headers, and API answers without `Cache-Control: no-store`. All fixed with tests. A second run found two more 500s from creation races (a folder created while a file takes its name, an upload replacing a file while a folder takes its name), now 409, and TLS 1.0 and 1.1 offered by the OS to Kestrel, now limited to 1.2 and 1.3 in the shipped settings. Security review of the suite: storage-location and home-move routes excluded from the active scan (they take any host folder and the instance runs as the developer), the caller's Tidhold, Kestrel and ASP.NET Core variables set aside during the run, session and storage bounds checked after the scans, INCOMPLETE verdict when a scanner writes no report, acceptances limitable to a location, `session.json` deleted, both new refusals logged. An architecture rule now rejects `a?.B.Should()` in tests: it had silently skipped 13 assertions, now real and passing. The session check then showed that ZAP's API scan ignored its exclusion list and renewed the scanner's security stamp (two-factor and passkey routes), so earlier runs had partly tested only the sign-in wall: the excluded routes now live in `security/excluded-routes.json` with their reasons and are removed from the API document ZAP imports. The check moved into the tool (`check` command, tested). Fifth run: no ZAP finding at Medium or above, no Nuclei finding, no server error. The four testssl.sh findings of `-TlsHost local` come from the development certificate and Schannel and are accepted for `host.docker.internal` only.
+- Each lot went through an independent security review. Every HIGH and MEDIUM finding was fixed with a test, the rest is recorded in ADR 0006.
 - Last `verify.ps1`: Quality Gate PASSED.
 
 - T11: design pass (ADR 0015): graphite neutrals and one ink accent in `web/src/app.css` (light and dark), Lucide icons (`@lucide/svelte`) compiled in, a header with the current section marked, the file list in one card with tiles, photo thumbnails, the extension as a small label and icon actions (names kept in `aria-label`), an empty state, centred cards before sign-in, a quiet tab bar in the administration, and the public link page restyled to match. The greeting heading is gone: the E2E tests now check the account link in the banner, and the phone test names the elements that stick out (it caught a folder field pushing its button past a 375 px screen).
@@ -53,21 +53,21 @@
 
 - v0.2.0 runs on the user's LXC behind Nginx Proxy Manager (`tidhold.example.org`). TLS 96/100 by testssl, passive ZAP clean, CAA record set by the user.
 - `robots.txt` and cache headers for the interface (`Tidhold:Interface:AssetCacheDuration`).
-- Folder upload: a folder button and drops of folders on the files screen create the tree (`POST /api/files/folders` with `keepExisting`) then send the files; "Replace all" for names taken.
-- The public link panel of an entry lists its links and revokes them; the panels are recreated for each entry (one showed the previous entry's link).
+- Folder upload: a folder button and drops of folders on the files screen create the tree (`POST /api/files/folders` with `keepExisting`) then send the files. "Replace all" for names taken.
+- The public link panel of an entry lists its links and revokes them. The panels are recreated for each entry (one showed the previous entry's link).
 - Coloured tiles by file kind (`web/src/lib/kinds.ts`, `KindIcon.svelte`, colours in `app.css`).
 
 ## 2026-12-20: lot T13 hardening done
 
 - Dependency check in `verify.ps1` now reads the JSON report of `dotnet list package --vulnerable` (the text match never
-  fired under a French locale) and runs `npm audit`; Dependabot watches NuGet and npm; `SECURITY.md` in EN and FR.
+  fired under a French locale) and runs `npm audit`. Dependabot watches NuGet and npm. `SECURITY.md` in EN and FR.
 - systemd unit: system calls filtered, outbound addresses denied except local networks, `AF_NETLINK` added (bubblewrap
-  needs it: Office previews could not work under the v0.2.0 unit); `systemd-analyze security` 3.6 to 2.3 on a real
+  needs it: Office previews could not work under the v0.2.0 unit). `systemd-analyze security` 3.6 to 2.3 on a real
   systemd. `get-tidhold.sh` now installs the unit of each release on update, keeping the drop-ins.
 - Thumbnails are made by the server program in `--make-thumbnail` mode, in a bubblewrap sandbox when available
   (ADR 0018). The adversarial review found that a process taken over inside a sandbox could leave a link to the database
-  as its output, which the server then served (also true of the LibreOffice previews). Outputs are now treated as hostile;
-  the attack was reproduced in the systemd container and is closed.
+  as its output, which the server then served (also true of the LibreOffice previews). Outputs are now treated as hostile.
+  The attack was reproduced in the systemd container and is closed.
 - Property tests on paths, passkey ids and blocked ranges (60 000 generated inputs): they found that a Windows server
   accepted device names such as `nul`, fixed.
 - Operator guide `docs/operations/hardening.md`: administration on the LAN, container firewall egress, NPM, sandboxes,
@@ -95,13 +95,13 @@
   `Tidhold:Files:ArchiveCompressionLevel`).
 - Roadmap: T17 settings from the administration (per user where it applies), T18 languages (EN and FR first, one file per
   language), T19 folder download (done in 0.3.1), T20 chat, T21 WebDAV.
-- Repository: `CLAUDE.md` no longer tracked; rulesets protect `main` (no deletion, no force push) and `v*` tags.
+- Repository: `CLAUDE.md` no longer tracked. Rulesets protect `main` (no deletion, no force push) and `v*` tags.
 
 ## 2026-12-20: v0.4.0 released, lot T14 trash done
 
 - v0.4.0 published and running on the user's server: `get-tidhold.sh` now runs the `tidholdctl` of the new release.
 - Trash (ADR 0019): a delete renames the entry into `<location>/trash/<owner>/<item>` and records a `TrashItem` row, so
-  nothing is copied and a failed rename deletes nothing. Entries deleted in a share go to the owner's trash; shares and
+  nothing is copied and a failed rename deletes nothing. Entries deleted in a share go to the owner's trash. Shares and
   links of a deleted entry are removed and not restored. Restore numbers the name when it is taken and copies across
   locations after a home move. `TrashPurgeWorker` deletes expired entries every `PurgeInterval` and cleans leftovers at
   start. A location with trash entries cannot be removed. Settings `Tidhold:Trash:*`.
@@ -111,71 +111,71 @@
 
 - Account deletion (ADR 0020): `AccountDeletionService` blocks writes to the home (blocks are counted), records a
   `DeletedAccount` row and deletes the user in one transaction (shares, links, trash rows, group memberships cascade), then
-  renames the home and the user's trash folder of each location into `<location>/deleted/<record>/home|trash`; removing
+  renames the home and the user's trash folder of each location into `<location>/deleted/<record>/home|trash`. Removing
   the entry finishes renames a stop left undone. Refused on the administrator's own account, during a home move, or when
   the home or part of the trash is on a location that cannot be reached. The administration lists deleted accounts and
-  removes their files for good; a location that holds some cannot be removed.
+  removes their files for good. A location that holds some cannot be removed.
 - Quotas (ADR 0021): `Tidhold:Quotas:DefaultBytes` and a per-account `QuotaBytes` (null default, 0 no limit). Usage is
   the home plus the trash, cached per account for `UsageCacheDuration`, raised by uploads, dropped when trash entries are
-  deleted for good; one measure per account at a time. Uploads reserve their length until they end and answer 507 over
-  the limit, also while a body without length arrives; uploads in a share count against the owner.
-- Security review (opus): no critical or high finding; the 5 medium and 4 of the 5 low are fixed, the link swap by someone
+  deleted for good. One measure per account at a time. Uploads reserve their length until they end and answer 507 over
+  the limit, also while a body without length arrives. Uploads in a share count against the owner.
+- Security review (opus): no critical or high finding. The 5 medium and 4 of the 5 low are fixed, the link swap by someone
   with disk access is accepted in ADR 0020. `GET /api/account/storage`, usage and limit in the administration list.
 - Interface: Storage column, Storage limit and Delete account in the users panel, Deleted accounts panel, storage line
-  on the account page; detail columns fold under the name on phones.
+  on the account page. Detail columns fold under the name on phones.
 
 
 ## 2026-12-21: lots T15b secrets at rest and T16 operations done
 
 - T15b (ADR 0022): authenticator keys and recovery codes are encrypted with Data Protection (`dp1:` prefix) by a user
-  store subclass; clear values from earlier versions are encrypted at start. Files are left to disk encryption, now
+  store subclass. Clear values from earlier versions are encrypted at start. Files are left to disk encryption, now
   described in section 7 of the hardening guide.
 - T16 (ADR 0023): `OperationsMonitor` runs the health checks and an error count every `CheckInterval` and sends alerts by
   ntfy or e-mail (MailKit), each repeated at most every `RepeatInterval`. `storage-locations` health check, Degraded and
-  outside readiness. `tidholdctl` writes `update-failure.json` beside the database on rollback; the server alerts and
+  outside readiness. `tidholdctl` writes `update-failure.json` beside the database on rollback. The server alerts and
   deletes it at start. Administration > Diagnostics tab, text report without secrets, test notification. Guide
   `docs/operations/notifications.md`, including the `IPAddressAllow=` override for public channels.
-- Mandate of 2026-12-21: chain T16, T17, T18, T20, T21 without stopping; local commits only, no push or release.
+- Mandate of 2026-12-21: chain T16, T17, T18, T20, T21 without stopping. Local commits only, no push or release.
 - T17 (ADR 0024): Administration > Settings lists every declared setting (reflection over the classes with a
-  `SectionName`), with default, value and source; values are stored in `ServerSettings` and applied by
+  `SectionName`), with default, value and source. Values are stored in `ServerSettings` and applied by
   `StoredSettingsApplier` (post-configure), secrets encrypted with Data Protection. `SettingsCatalog` locks the sections
-  and names that open the server or name paths and commands. Classes marked `[AppliesAtOnce]` follow the monitor; others
+  and names that open the server or name paths and commands. Classes marked `[AppliesAtOnce]` follow the monitor. Others
   wait for **Restart the server** (exit code `Settings:RestartExitCode`). `Settings:IgnoreStored` sets stored values
   aside. The rate limiter now runs after authentication and counts signed-in requests per account, with an optional
   own limit per user (`TidholdUser.RequestLimit`).
 - T18 (ADR 0025): `web/src/locales/<tag>.json` per language (en, fr, about 465 keys), `t()` and `tn()` in
-  `lib/i18n.svelte.ts`, plurals by `Intl.PluralRules`; the account's choice (`TidholdUser.Language`, `PUT
+  `lib/i18n.svelte.ts`, plurals by `Intl.PluralRules`. The account's choice (`TidholdUser.Language`, `PUT
   /api/account/language`), else the browser's, else English. The parity test fails on a missing key, an empty text,
   different placeholders or a key the interface asks for that no file has. E2E contexts run in `en-US`
   (`fixture.NewContextAsync`). Server messages stay in English. Guide `docs/translating.md`.
 - T20 (ADR 0026): chat module under `/api/chat`, mapped only when `Tidhold:Chat:Enabled` (the sign-in state lists
-  `modules`). Conversations with members; a two-person conversation is unique (`DirectKey`); groups add their active
+  `modules`). Conversations with members. A two-person conversation is unique (`DirectKey`). Groups add their active
   members at creation and only for their members. New messages go to the pages through server-sent events
   (`/api/chat/events`, `ChatEvents` in memory, one bounded channel per open page, keep-alive and lifetime settings,
   `X-Accel-Buffering: no`). Messages of a deleted account stay without author. Interface: `Chat` store kept by the
   app (unread badge in the menu), `ChatScreen` at `#/chat` and `#/chat/{id}`, E2E with two browsers.
 - T21 (ADR 0027): WebDAV on `/dav/` over the home of the account, mapped only when `Tidhold:Dav:Enabled`. Sign-in by
-  HTTP Basic with an app password (`AppPasswordAuthenticationHandler`, scheme `AppPassword`); `UseTidholdDavSignIn`
+  HTTP Basic with an app password (`AppPasswordAuthenticationHandler`, scheme `AppPassword`). `UseTidholdDavSignIn`
   replaces the principal of every `/dav` request, so a session cookie never opens it, and an app password opens nothing
   else. App passwords: 160 random bits shown once, stored as SHA-256, made on the Account page with the current password
   (and a two-factor session when the account has factors), cascade-deleted with the account. Wrong ones count against
   the address and log `app-password-failed`. Every method reuses the interface's file code (quota, upload slots,
-  trash); COPY stages in `.uploads`, whose partial folders are cleaned at start. Locks are handed out, not enforced.
+  trash). COPY stages in `.uploads`, whose partial folders are cleaned at start. Locks are handed out, not enforced.
 
 ## 2026-12-21: v0.5.0 prepared, lots T22 to T25 done
 
-- v0.5.0 (T14 to T21) is tagged locally on `440fce0` with archives in `<ARTIFACTS_ROOT>/Tidhold/release-v0.5.0`; not
+- v0.5.0 (T14 to T21) is tagged locally on `440fce0` with archives in `<ARTIFACTS_ROOT>/Tidhold/release-v0.5.0`. Not
   pushed at the maintainer's request. The tag and archives predate T22 to T25: move the tag and rebuild before release.
-- Mandate of 2026-12-21: add T22 to T25 to the roadmap and chain them; local commits only.
+- Mandate of 2026-12-21: add T22 to T25 to the roadmap and chain them. Local commits only.
 - T22 (ADR 0028): versions of a file kept on overwrite, listed, restored and deleted from the file panel, counted in the
   quota, pruned by number and age.
 - T23 (ADR 0029): `/dav-shares/` serves the folders shared with the account, named "folder (owner)" with an id suffix
-  on a clash; `FileLockStore` enforces WebDAV locks on every write (423), from WebDAV and the interface alike. A lock
-  below a folder only blocks deleting, moving or overwriting the folder; the owner may break any lock in their home;
-  lowering or taking back a grant, or deleting a share, drops the other accounts' locks.
+  on a clash. `FileLockStore` enforces WebDAV locks on every write (423), from WebDAV and the interface alike. A lock
+  below a folder only blocks deleting, moving or overwriting the folder. The owner may break any lock in their home.
+  Lowering or taking back a grant, or deleting a share, drops the other accounts' locks.
 - T24 (ADR 0030): `GET /api/files/search?q=` walks the home and incoming shares by name (no links followed), bounded by
-  `Search:MaximumScannedEntries` and `Search:MaximumResults`; search field in the header, `#/search/<text>`.
-- T25 (ADR 0031): the server reads `web/src/locales/*.json` (copied to `locales/` next to it); `server.*` keys hold the
+  `Search:MaximumScannedEntries` and `Search:MaximumResults`. Search field in the header, `#/search/<text>`.
+- T25 (ADR 0031): the server reads `web/src/locales/*.json` (copied to `locales/` next to it). `server.*` keys hold the
   English texts as templates. Problem details are translated by `CustomizeProblemDetails` from `Accept-Language`,
-  which the interface sends with the account's language; alerts use `Notifications:Language`.
+  which the interface sends with the account's language. Alerts use `Notifications:Language`.
   `ServerTextsRulesTests` fails when an error text of the server has no English template (it caught T24's texts).

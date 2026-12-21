@@ -58,7 +58,7 @@ internal static class ThumbnailWorker
             return Failed;
         }
 
-        // Loaders libvips marks unsafe (ImageMagick, PDF, SVG and others) are refused whatever the allow-list says; the
+        // Loaders libvips marks unsafe (ImageMagick, PDF, SVG and others) are refused whatever the allow-list says. The
         // operation cache would keep a decoded image for nothing, since the process makes one thumbnail.
         NetVips.NetVips.BlockUntrusted = true;
         Cache.Max = 0;

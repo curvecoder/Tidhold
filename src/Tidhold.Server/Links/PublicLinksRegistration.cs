@@ -45,7 +45,7 @@ internal static class PublicLinksRegistration
         endpoints.MapPost("/api/links", PublicLinkEndpoints.CreateAsync).RequireAuthorization().WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider));
         endpoints.MapDelete("/api/links/{id:guid}", PublicLinkEndpoints.RevokeAsync).RequireAuthorization();
 
-        // Visitors have no account; these routes are public by design and protected by the token, the password and the
+        // Visitors have no account. These routes are public by design and protected by the token, the password and the
         // password locks. The password form needs no anti-forgery token: there is no session to ride on. It refuses posts
         // from other sites instead, which could otherwise make a visitor's address fail passwords and get it locked.
         endpoints.MapGet("/s/{token}", PublicLinkPages.ShowAsync).AllowAnonymous();

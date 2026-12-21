@@ -34,7 +34,7 @@ internal sealed class PreviewCache(IOptions<PreviewsOptions> options, IOptions<S
     }
 
     /// <summary>
-    /// True when the cache file exists; its time is then set to now, so that trims delete the files least recently used
+    /// True when the cache file exists. Its time is then set to now, so that trims delete the files least recently used
     /// and seldom one being sent.
     /// </summary>
     public bool TryTouch(string path)
@@ -51,7 +51,7 @@ internal sealed class PreviewCache(IOptions<PreviewsOptions> options, IOptions<S
         }
     }
 
-    /// <summary>Deletes the oldest files until the folder holds at most <paramref name="maximumBytes"/>; returns the files deleted.</summary>
+    /// <summary>Deletes the oldest files until the folder holds at most <paramref name="maximumBytes"/>. Returns the files deleted.</summary>
     public static int Trim(DirectoryInfo directory, long maximumBytes)
     {
         if (!directory.Exists)
@@ -73,7 +73,7 @@ internal sealed class PreviewCache(IOptions<PreviewsOptions> options, IOptions<S
             }
             catch (IOException)
             {
-                // A file being sent cannot be deleted on Windows; it stays until the next trim, and the cache is only over
+                // A file being sent cannot be deleted on Windows. It stays until the next trim, and the cache is only over
                 // its size until then.
             }
         }

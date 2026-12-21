@@ -33,7 +33,7 @@ internal sealed class RelativePath : IEquatable<RelativePath>
     /// <summary>The names from the root down, in composed Unicode form.</summary>
     public IReadOnlyList<string> Segments => _segments;
 
-    /// <summary>The path with <c>/</c> between names and no slash at either end; empty for the root.</summary>
+    /// <summary>The path with <c>/</c> between names and no slash at either end. Empty for the root.</summary>
     public string Value { get; }
 
     public bool IsRoot => _segments.Length == 0;
@@ -41,11 +41,11 @@ internal sealed class RelativePath : IEquatable<RelativePath>
     /// <summary>The last name, empty for the root.</summary>
     public string Name => IsRoot ? string.Empty : _segments[^1];
 
-    /// <summary>The folder that holds this path; the root is its own parent.</summary>
+    /// <summary>The folder that holds this path. The root is its own parent.</summary>
     public RelativePath Parent => _segments.Length <= 1 ? Root : new RelativePath(_segments[..^1]);
 
     /// <summary>Reads a path sent by a client.</summary>
-    /// <param name="text">Names separated by <c>/</c>; empty, null or <c>/</c> mean the root.</param>
+    /// <param name="text">Names separated by <c>/</c>. Empty, null or <c>/</c> mean the root.</param>
     /// <param name="rules">What names may contain on this server.</param>
     /// <returns>The path, or an error that says why the text was refused.</returns>
     public static (RelativePath? Path, string? Error) Parse(string? text, FileNameRules rules)

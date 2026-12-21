@@ -27,7 +27,7 @@ internal static class BlockedRange
     public static bool Overlaps(IPNetwork first, IPNetwork second) => first.Contains(second.BaseAddress) || second.Contains(first.BaseAddress);
 
     // Clients are compared in IPv4 form, so a network typed in the IPv4-mapped IPv6 form would never match. It is stored in
-    // IPv4 form instead; a mapped prefix shorter than 96 bits reaches outside the mapped range and is refused.
+    // IPv4 form instead. A mapped prefix shorter than 96 bits reaches outside the mapped range and is refused.
     private static IPNetwork? Unmap(IPNetwork network)
     {
         const int MappedPrefixLength = 96;

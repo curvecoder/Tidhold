@@ -1,7 +1,7 @@
 namespace Tidhold.Server.Operations;
 
 /// <summary>
-/// What tidholdctl leaves beside the database when an update did not start and it returned to the previous release; the
+/// What tidholdctl leaves beside the database when an update did not start and it returned to the previous release. The
 /// server reads it at start, sends an alert and deletes it (ADR 0023).
 /// </summary>
 internal sealed record UpdateFailureReport(string? FailedVersion, string? RunningVersion, DateTimeOffset At)
@@ -9,7 +9,7 @@ internal sealed record UpdateFailureReport(string? FailedVersion, string? Runnin
     /// <summary>File name shared with tidholdctl (<c>UpdateFailureRecorder</c>), which writes it in the folder of the database.</summary>
     public const string FileName = "update-failure.json";
 
-    /// <summary>Largest report read; tidholdctl writes about a hundred bytes.</summary>
+    /// <summary>Largest report read. tidholdctl writes about a hundred bytes.</summary>
     public const long MaximumBytes = 4096;
 
     /// <summary>

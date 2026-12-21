@@ -15,23 +15,23 @@ read while the owner is away, thumbnails, previews and archives, so any key it u
 ## Decision
 
 The Identity user store encrypts the authenticator key and the recovery codes with ASP.NET Core Data Protection before
-writing them, and decrypts them when reading. Encrypted values carry a `dp1:` prefix; at start, values an earlier version
+writing them, and decrypts them when reading. Encrypted values carry a `dp1:` prefix. At start, values an earlier version
 wrote in clear are encrypted. The Data Protection keys stay in the data folder outside the database (ADR 0016). Files and
-the rest of the database are not encrypted by Tidhold; the hardening guide shows how to encrypt the disk under Proxmox
+the rest of the database are not encrypted by Tidhold. The hardening guide shows how to encrypt the disk under Proxmox
 (LUKS or ZFS native encryption), which covers files, database, keys and logs at once.
 
 ## Alternatives Considered
 
 ### Encrypt each user's files with a key of their own
 - **Pros**: a file copied alone from the disk is unreadable.
-- **Cons**: the keys live on the server for links, shares and previews, so whoever takes the server takes them; a lost key
-  loses the files; slower transfers, no range requests without block encryption, larger files.
+- **Cons**: the keys live on the server for links, shares and previews, so whoever takes the server takes them. A lost key
+  loses the files. Slower transfers, no range requests without block encryption, larger files.
 - **Why not**: it protects against the same theft as disk encryption, at a much higher cost and risk.
 
 ### Encrypt the whole database (SQLite3MC)
 - **Pros**: nothing readable in a copy of the database file.
-- **Cons**: the key sits beside the database on a server; changes the file format, the backups and the tools that open it.
-- **Why not**: Cadran keeps its key in the Windows account; a server has no such place. Encrypting the secrets that matter
+- **Cons**: the key sits beside the database on a server. Changes the file format, the backups and the tools that open it.
+- **Why not**: Cadran keeps its key in the Windows account. A server has no such place. Encrypting the secrets that matter
   gives the useful part.
 
 ## Consequences
@@ -41,7 +41,7 @@ the rest of the database are not encrypted by Tidhold; the hardening guide shows
 - Disk encryption covers what the server cannot protect on its own, without code in Tidhold.
 
 ### Negative
-- Losing the Data Protection keys makes the authenticator apps unusable; users sign in with a recovery code and set it up
+- Losing the Data Protection keys makes the authenticator apps unusable. Users sign in with a recovery code and set it up
   again. The keys are in the data folder, which the backups already copy.
 
 ### Risks

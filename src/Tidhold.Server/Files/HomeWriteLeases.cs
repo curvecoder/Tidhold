@@ -50,7 +50,7 @@ internal sealed class HomeWriteLeases
         }
     }
 
-    /// <summary>Ends one block of the home of <paramref name="ownerId"/>; writes run again once every block ended.</summary>
+    /// <summary>Ends one block of the home of <paramref name="ownerId"/>. Writes run again once every block ended.</summary>
     public void Unblock(Guid ownerId)
     {
         lock (_gate)

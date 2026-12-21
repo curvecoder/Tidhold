@@ -4,7 +4,7 @@ namespace Tidhold.Ctl;
 
 /// <summary>
 /// Finds where the server answers on this machine: the first address of Urls in the server's settings file, else
-/// ServerAddress. Reading Urls keeps one place for the address; a second copy in tidholdctl.json was forgotten when the
+/// ServerAddress. Reading Urls keeps one place for the address. A second copy in tidholdctl.json was forgotten when the
 /// server moved off loopback, and every update then failed its checks against an address nobody listened on.
 /// </summary>
 internal static class ServerAddressResolver
@@ -29,7 +29,7 @@ internal static class ServerAddressResolver
         return address;
     }
 
-    // A server listening on every address is reached through loopback; "*" and "+" are Kestrel's names for that.
+    // A server listening on every address is reached through loopback. "*" and "+" are Kestrel's names for that.
     private static string ReplaceEveryAddressHost(string url)
     {
         foreach (var (host, loopback) in new[] { ("//0.0.0.0", "//127.0.0.1"), ("//*", "//127.0.0.1"), ("//+", "//127.0.0.1"), ("//[::]", "//[::1]") })

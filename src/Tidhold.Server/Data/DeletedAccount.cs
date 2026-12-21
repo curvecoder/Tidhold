@@ -8,14 +8,14 @@ internal sealed class DeletedAccount
 {
     public Guid Id { get; init; }
 
-    /// <summary>Id the account had; the folders of the locations were named after it.</summary>
+    /// <summary>Id the account had. The folders of the locations were named after it.</summary>
     public Guid UserId { get; init; }
 
     public required string UserName { get; init; }
 
     public required string DisplayName { get; init; }
 
-    /// <summary>Location of the home set aside; null for an account that never stored a file.</summary>
+    /// <summary>Location of the home set aside, and null for an account that never stored a file.</summary>
     public Guid? LocationId { get; init; }
 
     /// <summary>Bytes set aside, home and trash together, links inside not counted.</summary>

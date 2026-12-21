@@ -8,7 +8,7 @@ internal static class ChatRegistration
     /// <summary>Name of the module in the sign-in state.</summary>
     public const string ModuleName = "chat";
 
-    // \uXXXX is the longest form of one character in JSON; the rest of the body is a field name and braces.
+    // \uXXXX is the longest form of one character in JSON. The rest of the body is a field name and braces.
     private const int JsonBytesPerCharacter = 6;
     private const int RequestOverheadBytes = 1024;
 
@@ -36,7 +36,7 @@ internal static class ChatRegistration
         return services;
     }
 
-    /// <summary>Maps the routes when the module is switched on; switched off, it exposes nothing (ADR 0002).</summary>
+    /// <summary>Maps the routes when the module is switched on. Switched off, it exposes nothing (ADR 0002).</summary>
     public static IEndpointRouteBuilder MapTidholdChat(this IEndpointRouteBuilder endpoints)
     {
         if (!endpoints.ServiceProvider.GetRequiredService<IOptions<ChatOptions>>().Value.Enabled)

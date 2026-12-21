@@ -58,11 +58,11 @@ internal static partial class TrashEndpoints
     private static async Task<IResult> RestoreAsync(
         HttpContext context, Guid id, UserManager<TidholdUser> users, TrashStore trash, FileRequestResolver resolver, ILoggerFactory loggers)
     {
-        // An entry goes back to its owner's home only, the place it was deleted from; a share named in the address would send it elsewhere.
+        // An entry goes back to its owner's home only, the place it was deleted from. A share named in the address would send it elsewhere.
         if (context.Request.Query.ContainsKey("share"))
         {
             return TypedResults.Problem(
-                "A trash entry goes back to its owner's files; remove the share parameter.", statusCode: StatusCodes.Status400BadRequest, title: "The share parameter is not accepted here.");
+                "A trash entry goes back to its owner's files. Remove the share parameter.", statusCode: StatusCodes.Status400BadRequest, title: "The share parameter is not accepted here.");
         }
 
         if (await FindAsync(context, id, users, trash).ConfigureAwait(false) is not { } item)
@@ -85,7 +85,7 @@ internal static partial class TrashEndpoints
             {
                 { Path: { } path } => TypedResults.Ok(new RestoredEntry(path)),
                 { Failure: TrashRestoreFailure.FilesGone } => TypedResults.Problem(
-                    "Its files are no longer on the disk; it was removed from the trash.", statusCode: StatusCodes.Status404NotFound, title: "This item cannot be restored."),
+                    "Its files are no longer on the disk. It was removed from the trash.", statusCode: StatusCodes.Status404NotFound, title: "This item cannot be restored."),
                 { Failure: TrashRestoreFailure.ParentIsAFile } => Conflict("A file now has the name of a folder of its path: rename that file, then restore again."),
                 { Failure: TrashRestoreFailure.NameUnavailable } => Conflict("No free name is left for it in its folder: rename or move the entries there, then restore again."),
                 _ => Unavailable(),
@@ -94,7 +94,7 @@ internal static partial class TrashEndpoints
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or HomeMoveException)
         {
             loggers.CreateLogger(LogCategory).LogWarning(exception, "Restoring trash entry {Id} failed", item.Id);
-            return Conflict("The file system refused the restore; the item stays in the trash. A file may be open in another program.");
+            return Conflict("The file system refused the restore. The item stays in the trash. A file may be open in another program.");
         }
     }
 
@@ -143,7 +143,7 @@ internal static partial class TrashEndpoints
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 loggers.CreateLogger(LogCategory).LogWarning(exception, "Deleting trash entry {Id} failed", item.Id);
-                return Conflict("A file could not be deleted; the item stays in the trash. A file may be open in another program.");
+                return Conflict("A file could not be deleted. The item stays in the trash. A file may be open in another program.");
             }
         }
 
@@ -160,7 +160,7 @@ internal static partial class TrashEndpoints
 
     private static IResult Unavailable() =>
         TypedResults.Problem(
-            "The disk that holds this item cannot be reached; the administrator has been told by the health checks.",
+            "The disk that holds this item cannot be reached. The administrator has been told by the health checks.",
             statusCode: StatusCodes.Status503ServiceUnavailable,
             title: "This item is unavailable.");
 

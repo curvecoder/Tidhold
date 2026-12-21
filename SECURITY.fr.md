@@ -16,7 +16,7 @@ Merci d'indiquer :
 - ce qu'un attaquant peut faire, et ce dont il a besoin au préalable (un compte, un lien public, un accès au réseau local) ;
 - les étapes ou une requête qui le montrent.
 
-Tidhold est maintenu par une seule personne, sur son temps libre. Les signalements sont lus dans la semaine ; le correctif arrive dans une nouvelle version, et l'avis de sécurité est publié avec elle, en vous citant sauf si vous préférez le contraire.
+Tidhold est maintenu par une seule personne, sur son temps libre. Les signalements sont lus dans la semaine. Le correctif arrive dans une nouvelle version, et l'avis de sécurité est publié avec elle, en vous citant sauf si vous préférez le contraire.
 
 ## Périmètre
 

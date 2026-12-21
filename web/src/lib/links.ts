@@ -2,7 +2,7 @@ import { formatSize } from './files'
 import type { LinkSummary } from './contracts'
 import { t } from './i18n.svelte'
 
-/** Address a visitor opens; built from the interface's own origin, since the server does not know its public address (ADR 0010). */
+/** Address a visitor opens. Built from the interface's own origin, since the server does not know its public address (ADR 0010). */
 export function publicLinkUrl(origin: string, token: string): string {
   return `${origin}/s/${encodeURIComponent(token)}`
 }

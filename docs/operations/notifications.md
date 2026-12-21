@@ -7,7 +7,7 @@
 - the version, start time, memory used, runtime and data folder;
 - each health check: `database`, `data-directory`, `free-space` and `storage-locations` (an unreachable or nearly full
   storage location shows as Degraded);
-- how requests reach the server: `the proxy is trusted` means the client address is the real one; `a proxy sends
+- how requests reach the server: `the proxy is trusted` means the client address is the real one. `a proxy sends
   X-Forwarded-For but is not trusted` means `Tidhold:ReverseProxy:KnownProxies` is missing the proxy's address;
 - whether thumbnails run in the sandbox and Office previews are on;
 - the errors logged recently and the last failed update.
@@ -53,7 +53,7 @@ while its problem lasts. Every setting is in [the configuration reference](../co
 }
 ```
 
-`Security` is `StartTls` by default (port 587); use `SslOnConnect` for port 465. `None` is refused when a password is set.
+`Security` is `StartTls` by default (port 587). Use `SslOnConnect` for port 465. `None` is refused when a password is set.
 
 ### Let the service reach the channel
 

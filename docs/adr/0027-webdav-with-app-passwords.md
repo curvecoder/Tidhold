@@ -7,7 +7,7 @@
 ## Context
 
 The roadmap plans to mount the files on a computer (Windows Explorer, macOS Finder, Linux file managers) and in phone
-apps. These clients speak WebDAV with HTTP Basic authentication on every request; they cannot follow the sign-in page,
+apps. These clients speak WebDAV with HTTP Basic authentication on every request. They cannot follow the sign-in page,
 the anti-forgery token or a second factor. The account password must not be typed into them: it would be stored in
 clear by the client and would open the whole account, administration included.
 
@@ -46,7 +46,7 @@ account.
 
 ### A WebDAV library (NWebDav, WebDav.Server)
 - **Pros**: more of the protocol.
-- **Cons**: its own file access, bypassing the quota, trash, leases and path rules; another dependency to watch.
+- **Cons**: its own file access, bypassing the quota, trash, leases and path rules. Another dependency to watch.
 - **Why not**: the protocol subset the clients use is small, and the file rules must stay in one place.
 
 ## Consequences
@@ -56,9 +56,9 @@ account.
 - A leaked app password is revoked alone and never opens the administration.
 
 ### Negative
-- Shared folders are not under `/dav/` yet; only the home is.
+- Shared folders are not under `/dav/` yet. Only the home is.
 - Locks are not enforced: two clients writing the same file at once keep the last write, as in the interface. ADR 0029 enforces them and serves shared folders.
-- Properties set by PROPPATCH are not kept; clients only use them for file times.
+- Properties set by PROPPATCH are not kept. Clients only use them for file times.
 
 ### Risks
 - Browsers cache Basic credentials: a page elsewhere could make the browser send them. Writes need methods (PUT, DELETE,

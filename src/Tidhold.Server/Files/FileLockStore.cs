@@ -43,7 +43,7 @@ internal enum FileUnlockResult
 
 /// <summary>
 /// The locks WebDAV clients hold, kept in memory: a restart drops them and clients take them again before they write.
-/// A write is refused while another client's lock covers the entry; the holder writes by sending the token (ADR 0029).
+/// A write is refused while another client's lock covers the entry. The holder writes by sending the token (ADR 0029).
 /// </summary>
 internal sealed class FileLockStore(TimeProvider clock)
 {
@@ -102,7 +102,7 @@ internal sealed class FileLockStore(TimeProvider clock)
         }
     }
 
-    /// <summary>Renews a lock of the account that covers the entry and whose token the request sends; null when there is none.</summary>
+    /// <summary>Renews a lock of the account that covers the entry and whose token the request sends, and null when there is none.</summary>
     public FileLock? Refresh(Guid holderId, Guid ownerId, string path, IReadOnlySet<string> tokens, TimeSpan lifetime)
     {
         lock (sync)

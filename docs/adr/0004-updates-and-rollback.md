@@ -11,9 +11,9 @@ Updating Nextcloud and diagnosing a failed update is long and uncertain. Tidhold
 ## Decision
 
 - A release is a self-contained archive with checksums. On the server: `releases/<version>/`, a `current` link to the active one, and `data/` outside every release.
-- An update downloads and verifies the archive, backs up the database, switches `current` and restarts. It then waits for `/health/ready` and runs smoke checks; on failure it switches back automatically.
+- An update downloads and verifies the archive, backs up the database, switches `current` and restarts. It then waits for `/health/ready` and runs smoke checks. On failure it switches back automatically.
 - Startup validates configuration and environment (data folder writable, free space, schema version, external tools) and refuses to start with a message that names the problem.
-- Database migrations follow expand then contract, so version N-1 runs on the schema of version N; a backup is taken before each migration.
+- Database migrations follow expand then contract, so version N-1 runs on the schema of version N. A backup is taken before each migration.
 - `/health/live` and `/health/ready` are public, contain no secret, and can be used by monitoring tools.
 
 ## Alternatives Considered

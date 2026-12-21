@@ -38,7 +38,7 @@ internal static class DavRegistration
 
     /// <summary>
     /// Signs <c>/dav/</c> requests in with their app password alone, before the rate limiter so that they count against
-    /// their account; a session cookie sent along is dropped, so it never opens WebDAV.
+    /// their account. A session cookie sent along is dropped, so it never opens WebDAV.
     /// </summary>
     public static IApplicationBuilder UseTidholdDavSignIn(this IApplicationBuilder app)
     {
@@ -59,7 +59,7 @@ internal static class DavRegistration
         });
     }
 
-    /// <summary>Maps the routes when the module is switched on; switched off, it exposes nothing (ADR 0002).</summary>
+    /// <summary>Maps the routes when the module is switched on. Switched off, it exposes nothing (ADR 0002).</summary>
     public static IEndpointRouteBuilder MapTidholdDav(this IEndpointRouteBuilder endpoints)
     {
         if (!endpoints.ServiceProvider.GetRequiredService<IOptions<DavOptions>>().Value.Enabled)

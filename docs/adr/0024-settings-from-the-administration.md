@@ -28,7 +28,7 @@ stolen administrator session keep its session after revocation, switch off brute
 to LibreOffice, or send the stored ntfy token and SMTP password to its own server. Each value is checked with the same validation as at start
 before it is saved. Secrets (`AccessToken`, `Password`) are stored encrypted with Data Protection and never sent back.
 
-Rate limits, quotas, trash retention, public link lifetimes and notifications apply at once; other settings say "applies
+Rate limits, quotas, trash retention, public link lifetimes and notifications apply at once. Other settings say "applies
 after restart", and a Restart button stops the server with exit code 75 so that systemd (`Restart=on-failure`) starts it
 again. The request limit can be set per user: authenticated requests are counted per account with the account's own
 limit, or the global one, and anonymous requests per address. The limiter therefore runs after authentication.
@@ -49,13 +49,13 @@ limit, or the global one, and anonymous requests per address. The limiter theref
 
 ### A fixed catalogue of a few editable settings
 - **Pros**: each one tested by hand.
-- **Cons**: every new setting needs code in two places; Rule 18 asks that all of them be reachable.
+- **Cons**: every new setting needs code in two places. Rule 18 asks that all of them be reachable.
 - **Why not**: reflection over the declared settings, with a locked list, keeps the two in step.
 
 ## Consequences
 
 ### Positive
-- No shell access is needed for day-to-day tuning; the source of each value is visible.
+- No shell access is needed for day-to-day tuning. The source of each value is visible.
 - A wrong value is refused with the message of the start validation.
 
 ### Negative

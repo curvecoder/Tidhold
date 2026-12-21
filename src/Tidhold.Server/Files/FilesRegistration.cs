@@ -71,14 +71,14 @@ internal static class FilesRegistration
             .Bind(configuration.GetSection(quotas))
             .Validate(
                 options => options.DefaultBytes is >= 0 and <= StorageQuotaService.MaximumBytes,
-                $"The setting {quotas}:DefaultBytes must be between 0 and {StorageQuotaService.MaximumBytes}; 0 means no limit.")
+                $"The setting {quotas}:DefaultBytes must be between 0 and {StorageQuotaService.MaximumBytes}, and 0 means no limit.")
             .Validate(options => options.UsageCacheDuration >= TimeSpan.Zero, $"The setting {quotas}:UsageCacheDuration cannot be negative.")
             .ValidateOnStart();
         services.AddSingleton<StorageUsageCache>();
         return services.AddScoped<StorageQuotaService>();
     }
 
-    /// <summary>The trash and its purge (ADR 0019); the worker needs the migrated database.</summary>
+    /// <summary>The trash and its purge (ADR 0019). The worker needs the migrated database.</summary>
     private static IServiceCollection AddTrash(this IServiceCollection services, IConfiguration configuration)
     {
         const string trash = TrashOptions.SectionName;
@@ -111,7 +111,7 @@ internal static class FilesRegistration
         return services.AddHostedService<TrashPurgeWorker>();
     }
 
-    /// <summary>Moves of homes between storage locations (ADR 0013); the worker needs the migrated database.</summary>
+    /// <summary>Moves of homes between storage locations (ADR 0013). The worker needs the migrated database.</summary>
     private static IServiceCollection AddHomeMoves(this IServiceCollection services, IConfiguration configuration)
     {
         const string moves = HomeMovesOptions.SectionName;

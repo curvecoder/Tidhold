@@ -86,7 +86,7 @@ internal sealed class ApiSession : IDisposable
             request.Content = JsonContent.Create(body);
         }
 
-        // Browsers send the page origin with every request that changes state; passkey checks compare it with the credential.
+        // Browsers send the page origin with every request that changes state. Passkey checks compare it with the credential.
         request.Headers.Add("Origin", "https://localhost");
         if (antiforgeryToken is not null)
         {

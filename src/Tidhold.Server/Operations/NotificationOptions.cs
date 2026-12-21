@@ -16,7 +16,7 @@ internal sealed class NotificationOptions
     /// <summary>Time before the same alert is sent again while its problem lasts.</summary>
     public TimeSpan RepeatInterval { get; init; } = TimeSpan.FromHours(6);
 
-    /// <summary>Errors logged within <see cref="ErrorWindow"/> that raise an alert; 0 turns this alert off.</summary>
+    /// <summary>Errors logged within <see cref="ErrorWindow"/> that raise an alert, and 0 turns this alert off.</summary>
     public int ErrorThreshold { get; init; } = 20;
 
     /// <summary>Time over which errors are counted.</summary>
@@ -35,10 +35,10 @@ internal sealed class NtfyOptions
 {
     public const string SectionName = NotificationOptions.SectionName + ":Ntfy";
 
-    /// <summary>Address of the topic, for example <c>https://ntfy.sh/my-topic</c>; empty turns the channel off.</summary>
+    /// <summary>Address of the topic, for example <c>https://ntfy.sh/my-topic</c>. Empty turns the channel off.</summary>
     public string Url { get; init; } = string.Empty;
 
-    /// <summary>Access token of a protected topic; empty sends without one.</summary>
+    /// <summary>Access token of a protected topic. Empty sends without one.</summary>
     public string AccessToken { get; init; } = string.Empty;
 }
 
@@ -48,7 +48,7 @@ internal sealed class EmailOptions
 {
     public const string SectionName = NotificationOptions.SectionName + ":Email";
 
-    /// <summary>Name of the mail server; empty turns the channel off.</summary>
+    /// <summary>Name of the mail server. Empty turns the channel off.</summary>
     public string Host { get; init; } = string.Empty;
 
     /// <summary>Port of the mail server: 587 for STARTTLS, 465 for TLS from the start.</summary>
@@ -57,7 +57,7 @@ internal sealed class EmailOptions
     /// <summary>How the connection is encrypted: <c>StartTls</c>, <c>SslOnConnect</c> or <c>None</c> (only without a password).</summary>
     public SecureSocketOptions Security { get; init; } = SecureSocketOptions.StartTls;
 
-    /// <summary>Account on the mail server; empty sends without signing in.</summary>
+    /// <summary>Account on the mail server. Empty sends without signing in.</summary>
     public string UserName { get; init; } = string.Empty;
 
     /// <summary>Password of that account.</summary>

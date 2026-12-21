@@ -22,7 +22,7 @@ const simpleRoutes = new Map<string, Route>([
 const linkToken = /^link\/([A-Za-z0-9_-]{1,64})$/
 
 const folder = /^files(?:\/(.*))?$/
-// A share id is a GUID; anything else after shared/ names no share.
+// A share id is a GUID. Anything else after shared/ names no share.
 const shareFolder = /^shared\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:\/(.*))?$/
 const searchText = /^search\/(.+)$/
 const conversation = /^chat\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/

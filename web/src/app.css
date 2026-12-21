@@ -1,6 +1,6 @@
 /*
  * Tidhold's look (ADR 0015): quiet graphite neutrals, one ink accent, and the content (photo thumbnails, file labels)
- * carrying what colour there is. Every size sits on a 4px grid; radii nest (controls 8, cards 12).
+ * carrying what colour there is. Every size sits on a 4px grid. Radii nest (controls 8, cards 12).
  */
 :root {
   color-scheme: light dark;
@@ -322,7 +322,7 @@ code {
 
 /*
  * File kinds: each has its own hue so a folder of mixed files reads at a glance. The tile takes a soft tint of the hue and the
- * icon the full hue; the dark values are lighter so they keep their contrast on the dark surfaces.
+ * icon the full hue. The dark values are lighter so they keep their contrast on the dark surfaces.
  */
 .tile.kind {
   --kind: var(--secondary);

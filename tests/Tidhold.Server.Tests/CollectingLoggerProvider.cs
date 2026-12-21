@@ -14,7 +14,7 @@ internal sealed class CollectingLoggerProvider : ILoggerProvider
 
     public void Dispose()
     {
-        // The entries stay readable after the host has stopped; there is nothing to release.
+        // The entries stay readable after the host has stopped. There is nothing to release.
     }
 
     private sealed class CollectingLogger(ConcurrentQueue<(LogLevel Level, string Message)> entries) : ILogger

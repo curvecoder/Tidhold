@@ -3,7 +3,7 @@ using System.Globalization;
 
 namespace Tidhold.Server.Settings;
 
-/// <summary>Text form of setting values, the same as in the JSON settings files; lists hold one entry per line.</summary>
+/// <summary>Text form of setting values, the same as in the JSON settings files. Lists hold one entry per line.</summary>
 internal static class SettingValueFormat
 {
     public static bool IsSupported(Type type) =>

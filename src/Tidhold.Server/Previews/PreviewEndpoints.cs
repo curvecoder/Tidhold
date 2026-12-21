@@ -45,7 +45,7 @@ internal static class PreviewEndpoints
         // Shown by the browser's own PDF viewer. Only content that starts like a PDF gets here, sent as application/pdf with
         // nosniff (security headers), so that no stored file can be shown as HTML in the application's origin.
         context.Response.Headers.CacheControl = "private, no-cache";
-        // The embedder policy guards pages that run scripts; whether a browser's built-in PDF viewer still loads under it
+        // The embedder policy guards pages that run scripts. Whether a browser's built-in PDF viewer still loads under it
         // varies, and the PDF runs none of Tidhold's scripts.
         context.Response.Headers.Remove("Cross-Origin-Embedder-Policy");
         context.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("inline")
@@ -80,7 +80,7 @@ internal static class PreviewEndpoints
         }
 
         context.Response.Headers.RetryAfter = ((long)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-        return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The server is busy; try again in a moment.");
+        return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The server is busy. Try again in a moment.");
     }
 
     private static DateTimeOffset LastModified(FileInfo source) => new(source.LastWriteTimeUtc, TimeSpan.Zero);

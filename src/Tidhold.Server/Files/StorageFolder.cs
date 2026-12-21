@@ -55,7 +55,7 @@ internal static class StorageFolder
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The administrator gets the reason in the answer; nothing else depends on this folder yet.
+            // The administrator gets the reason in the answer. Nothing else depends on this folder yet.
             return $"The server cannot write in {root}: {exception.Message}";
         }
     }
@@ -72,7 +72,7 @@ internal static class StorageFolder
     private static bool IsDiskRoot(string root) =>
         string.Equals(WithFinalSeparator(root), WithFinalSeparator(Path.GetPathRoot(root) ?? string.Empty), StringComparison.OrdinalIgnoreCase);
 
-    // The root of a disk keeps its separator when trimmed ("/" or "C:\"); others get one, so "/data" never matches "/data2".
+    // The root of a disk keeps its separator when trimmed ("/" or "C:\"). Others get one, so "/data" never matches "/data2".
     private static string WithFinalSeparator(string folder)
     {
         var full = Path.GetFullPath(folder);

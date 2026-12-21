@@ -20,10 +20,10 @@ internal sealed record FolderListing(string Path, IReadOnlyList<FileEntry> Entri
 
 /// <summary>A file or folder to move or rename.</summary>
 /// <param name="From">Current path.</param>
-/// <param name="To">New path; its parent folder must exist.</param>
+/// <param name="To">New path. Its parent folder must exist.</param>
 internal sealed record MoveRequest(string? From, string? To);
 
 /// <summary>A folder to create.</summary>
-/// <param name="Path">Path of the new folder; its parent must exist.</param>
-/// <summary>A folder to create; <paramref name="KeepExisting"/> answers 200 for a folder already there, as a folder upload needs.</summary>
+/// <param name="Path">Path of the new folder. Its parent must exist.</param>
+/// <summary>A folder to create. <paramref name="KeepExisting"/> answers 200 for a folder already there, as a folder upload needs.</summary>
 internal sealed record FolderRequest(string? Path, bool KeepExisting = false);

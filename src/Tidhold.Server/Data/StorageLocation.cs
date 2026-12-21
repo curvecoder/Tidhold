@@ -10,7 +10,7 @@ internal sealed class StorageLocation
     /// <summary>Absolute path of the folder on the server, in full form.</summary>
     public required string RootPath { get; init; }
 
-    /// <summary>Whether new homes are created here; exactly one location is the default.</summary>
+    /// <summary>Whether new homes are created here. Exactly one location is the default.</summary>
     public bool IsDefault { get; set; }
 
     public DateTimeOffset CreatedAt { get; init; }

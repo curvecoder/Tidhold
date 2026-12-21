@@ -68,7 +68,7 @@ public sealed class Fail2BanFilterTests
             .Single(line => line.StartsWith("failregex", StringComparison.Ordinal));
         var pattern = failRegexLine[(failRegexLine.IndexOf('=', StringComparison.Ordinal) + 1)..].Trim();
 
-        // fail2ban replaces <HOST> with its own address pattern; an address-shaped group stands in for it here.
+        // fail2ban replaces <HOST> with its own address pattern. An address-shaped group stands in for it here.
         return new Regex(
             pattern.Replace("<HOST>", @"(?<host>[0-9A-Fa-f.:]+)", StringComparison.Ordinal),
             RegexOptions.ExplicitCapture,

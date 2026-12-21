@@ -91,7 +91,7 @@ internal static class PublicLinkPageRenderer
         return Page(t, title, body.ToString());
     }
 
-    // A photo shows its thumbnail; a file the browser plays opens in place, with its download beside it.
+    // A photo shows its thumbnail. A file the browser plays opens in place, with its download beside it.
     private static string Entry(LinkPageText t, string token, FileEntry entry, string entryPath, LinkFileKinds kinds)
     {
         if (entry.IsFolder)

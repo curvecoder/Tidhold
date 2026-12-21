@@ -56,13 +56,13 @@ handoff/
 node_modules/
 web/.svelte-kit/
 web/coverage/
-# Built by `npm run build` from web/ before the .NET build; regenerated on every build
+# Built by `npm run build` from web/ before the .NET build. Regenerated on every build
 src/Tidhold.Server/wwwroot/
 
 # The launcher scripts of a release are sources, not build output.
 !deploy/bin/
 
-# Release signing keys stay with the maintainer (ADR 0017); only deploy/release-signing.pub is tracked.
+# Release signing keys stay with the maintainer (ADR 0017). Only deploy/release-signing.pub is tracked.
 *.pem
 *.key
 

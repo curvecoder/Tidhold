@@ -6,7 +6,7 @@ using Tidhold.Server.Data;
 namespace Tidhold.Server.Files;
 
 /// <summary>
-/// Giving and taking back rights on a share (ADR 0009). The owner changes any right; a manager changes the rights below manage
+/// Giving and taking back rights on a share (ADR 0009). The owner changes any right. A manager changes the rights below manage
 /// and gives rights up to manage, but never to themselves, so that leaving a group still takes their access away.
 /// </summary>
 internal static class ShareGrantEndpoints
@@ -113,7 +113,7 @@ internal static class ShareGrantEndpoints
         {
             // Either the owner deleted the share meanwhile (its foreign key fails) or someone gave the same right at once.
             return await database.Shares.AnyAsync(share => share.Id == shareId, cancellationToken).ConfigureAwait(false)
-                ? TypedResults.Problem("Someone changed this share at the same moment; reload it and try again.", statusCode: StatusCodes.Status409Conflict, title: "The share changed meanwhile.")
+                ? TypedResults.Problem("Someone changed this share at the same moment. Reload it and try again.", statusCode: StatusCodes.Status409Conflict, title: "The share changed meanwhile.")
                 : NotFound("This share cannot be opened.");
         }
         catch (DbUpdateConcurrencyException)
@@ -131,10 +131,10 @@ internal static class ShareGrantEndpoints
             case "user" when request.Id == ownerId:
                 return (null, null, Invalid("The owner of a share holds every right on it already."));
             case "user" when request.Id == callerId:
-                return (null, null, Invalid("You cannot change your own right; ask the owner."));
+                return (null, null, Invalid("You cannot change your own right. Ask the owner."));
             case "user":
-                // A disabled account is answered like an active one, so that this route cannot tell which accounts are disabled;
-                // a disabled account cannot sign in, so its grant gives nothing.
+                // A disabled account is answered like an active one, so that this route cannot tell which accounts are disabled.
+                // A disabled account cannot sign in, so its grant gives nothing.
                 var exists = await database.Users.AnyAsync(user => user.Id == request.Id, cancellationToken).ConfigureAwait(false);
                 return exists ? (request.Id, null, null) : (null, null, NotFound("This account does not exist."));
             case "group":

@@ -63,7 +63,7 @@ function Wait-Ready ($url, $process, $logFile) {
     while ((Get-Date) -lt $deadline) {
         if ($process.HasExited) {
             Get-Content $logFile -Tail 30 -ErrorAction SilentlyContinue | Write-Host
-            throw "The test instance stopped while starting (exit code $($process.ExitCode)); its output is in $logFile."
+            throw "The test instance stopped while starting (exit code $($process.ExitCode)). Its output is in $logFile."
         }
         try {
             $response = Invoke-WebRequest -Uri "$url/health/ready" -UseBasicParsing -TimeoutSec 5
@@ -75,7 +75,7 @@ function Wait-Ready ($url, $process, $logFile) {
         }
         Start-Sleep -Seconds 1
     }
-    throw "The test instance did not answer $url/health/ready within $StartTimeoutSeconds seconds; its output is in $logFile."
+    throw "The test instance did not answer $url/health/ready within $StartTimeoutSeconds seconds. Its output is in $logFile."
 }
 
 # ZAP reads its options from one string split on spaces, so no value may hold a space.
@@ -96,7 +96,7 @@ function Get-ZapOptions ($session) {
         "-config replacer.full_list(1).replacement=$($session.antiforgeryToken)",
         "-config scanner.maxScanDurationInMins=$ZapMaxScanMinutes"
     )
-    # The same routes are left out of the API document by the seeding; this list also keeps the baseline spiders off them.
+    # The same routes are left out of the API document by the seeding. This list also keeps the baseline spiders off them.
     $excluded = @((Get-Content $excludedRoutesFile -Raw | ConvertFrom-Json).excluded | ForEach-Object { ".*" + [regex]::Escape($_.route).Replace('\{id}', '[^/]+') + ".*" })
     for ($index = 0; $index -lt $excluded.Count; $index++) {
         $options += "-config globalexcludeurl.url_list.url($index).regex=$($excluded[$index])"
@@ -108,7 +108,7 @@ function Get-ZapOptions ($session) {
 
 function Invoke-Zap ($script, $arguments) {
     docker run --rm -v "${ReportDirectory}:/zap/wrk:rw" $ZapImage $script @arguments
-    # 0: no alert, 1: an alert set to fail, 2: warnings; the evaluation judges them. 3 and more: ZAP itself failed.
+    # 0: no alert, 1: an alert set to fail, 2: warnings. The evaluation judges them. 3 and more: ZAP itself failed.
     if ($LASTEXITCODE -gt 2) {
         throw "ZAP ($script) failed (exit code: $LASTEXITCODE)."
     }
@@ -153,7 +153,7 @@ try {
         Tidhold__Storage__DataDirectory = $dataDirectory
         Tidhold__Security__LogFile = (Join-Path $ReportDirectory "security.log")
         Tidhold__ApiDocument__Enabled = "true"
-        # Raised so that the scanners are not locked out; integration tests cover the limits themselves.
+        # Raised so that the scanners are not locked out. Integration tests cover the limits themselves.
         Tidhold__RateLimiting__PermitLimit = "1000000"
         Tidhold__SignInProtection__AccountMaxFailures = "1000000"
         Tidhold__SignInProtection__AddressMaxFailures = "1000000"
@@ -195,7 +195,7 @@ try {
         Write-Host "Skipped (-SkipNuclei)." -ForegroundColor Yellow
     }
     else {
-        # -ni: no interaction server, so nothing leaves the machine; templates are kept in a volume between runs.
+        # -ni: no interaction server, so nothing leaves the machine. Templates are kept in a volume between runs.
         docker run --rm -v "${NucleiVolume}:/root" -v "${ReportDirectory}:/out" $NucleiImage `
             -u "$target/" -u "$target$($session.publicLinkPath)" -etags dos -ni -silent -jle /out/nuclei.jsonl
         Assert-LastExitCode "Nuclei failed."
@@ -207,7 +207,7 @@ try {
         # "local" tests the throwaway instance itself, which checks the plumbing and Kestrel's own TLS defaults.
         $tlsTarget = if ($TlsHost -eq "local") { "host.docker.internal:$port" } else { $TlsHost }
         docker run --rm -v "${ReportDirectory}:/out" $TestsslImage --quiet --color 0 --warnings off --jsonfile /out/testssl.json $tlsTarget
-        # testssl.sh exits with the number of findings it rated; only a failure to run is an error here.
+        # testssl.sh exits with the number of findings it rated. Only a failure to run is an error here.
         if ($LASTEXITCODE -ge 245) {
             throw "testssl.sh failed (exit code: $LASTEXITCODE)."
         }
@@ -233,7 +233,7 @@ finally {
     if ($dataDirectory -and (Test-Path $dataDirectory)) {
         Remove-Item $dataDirectory -Recurse -Force
     }
-    # The report folder is kept; the scanner's session cookie and anti-forgery token are not, although they died with the instance.
+    # The report folder is kept. The scanner's session cookie and anti-forgery token are not, although they died with the instance.
     if ($sessionFile -and (Test-Path $sessionFile)) {
         Remove-Item $sessionFile
     }

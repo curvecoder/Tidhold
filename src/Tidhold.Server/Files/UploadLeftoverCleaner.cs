@@ -8,7 +8,7 @@ internal sealed partial class UploadLeftoverCleaner(TidholdDbContext database, I
 {
     private const string UploadsFolder = ".uploads";
 
-    /// <summary>Deletes every partial file; call it only while no upload runs, at start.</summary>
+    /// <summary>Deletes every partial file. Call it only while no upload runs, at start.</summary>
     public async Task RemoveLeftoversAsync(CancellationToken cancellationToken)
     {
         var locations = await database.StorageLocations.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);

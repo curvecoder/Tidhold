@@ -63,7 +63,7 @@ internal static class StorageLocationEndpoints
 
         await catalog.GetDefaultAsync(context.RequestAborted).ConfigureAwait(false);
         var existing = await database.StorageLocations.AsNoTracking().Select(location => location.RootPath).ToListAsync(context.RequestAborted).ConfigureAwait(false);
-        // The preview cache holds thumbnails and PDF of every user's files; read by key so that this module does not depend
+        // The preview cache holds thumbnails and PDF of every user's files. Read by key so that this module does not depend
         // on the previews module. Its default place is inside the data directory, already protected.
         string?[] application =
         [

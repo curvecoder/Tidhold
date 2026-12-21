@@ -13,7 +13,7 @@ download, not a forged release. Tidhold will run on machines of other people, wh
 ## Decision
 
 - The maintainer holds one ECDSA P-256 key pair. The private key stays on the maintainer's machine
-  (`~/.tidhold/release-signing.pem` or `TIDHOLD_SIGNING_KEY`), outside the repository; `*.pem` is ignored by Git.
+  (`~/.tidhold/release-signing.pem` or `TIDHOLD_SIGNING_KEY`), outside the repository. `*.pem` is ignored by Git.
   The public key is tracked as `deploy/release-signing.pub` and ships in every archive.
 - `scripts/Publish-Server.ps1` signs `SHA256SUMS.txt` into `SHA256SUMS.txt.sig` (Base64 of a DER
   signature over SHA-256, the form `openssl dgst -verify` reads),
@@ -32,7 +32,7 @@ download, not a forged release. Tidhold will run on machines of other people, wh
   to `/dev/zero` cannot fill the disk as root.
 - `tidholdctl update` refuses a release older than the running one unless `--allow-downgrade` is given: after
   `prune`, an old signed release would otherwise install again with the flaws its successors fixed.
-- The trusted key file must hold one PEM `PUBLIC KEY` block on the P-256 curve; a private key or another kind of key
+- The trusted key file must hold one PEM `PUBLIC KEY` block on the P-256 curve. A private key or another kind of key
   is refused with a message that names the setting.
 - .NET's own ECDSA is used: no dependency, the same code on Windows, where releases are built, and Linux.
 
@@ -45,7 +45,7 @@ download, not a forged release. Tidhold will run on machines of other people, wh
 
 ### minisign or signify
 - **Pros**: small, Ed25519, simple format.
-- **Cons**: a native tool to ship or a library to add; .NET has no Ed25519 of its own.
+- **Cons**: a native tool to ship or a library to add. .NET has no Ed25519 of its own.
 - **Why not**: ECDSA P-256 gives the same guarantee with the platform's code.
 
 ### Sigstore (cosign keyless)

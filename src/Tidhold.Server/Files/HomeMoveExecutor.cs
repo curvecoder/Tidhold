@@ -87,7 +87,7 @@ internal sealed partial class HomeMoveExecutor(
             }
             catch (OperationCanceledException) when (!stopping.IsCancellationRequested)
             {
-                // Cancelled by an administrator, whose request already saved the state; only the partial copy is left to remove.
+                // Cancelled by an administrator, whose request already saved the state. Only the partial copy is left to remove.
                 DeleteStaging(staging);
                 return;
             }
@@ -137,7 +137,7 @@ internal sealed partial class HomeMoveExecutor(
         var home = HomePathOf(move, source);
         if (FileAccessPolicy.HasLinkBelow(source.RootPath, home) || FileAccessPolicy.HasLinkBelow(target.RootPath, final) || FileAccessPolicy.HasLinkBelow(target.RootPath, staging))
         {
-            throw new HomeMoveException("A folder on the way to the home or to its new place is a link; Tidhold never creates one. Remove it on the server, then try again.");
+            throw new HomeMoveException("A folder on the way to the home or to its new place is a link. Tidhold never creates one. Remove it on the server, then try again.");
         }
 
         // An empty folder is what a request that opened the home before an earlier move left behind: it holds nothing to lose.
@@ -149,7 +149,7 @@ internal sealed partial class HomeMoveExecutor(
         if (Directory.Exists(final))
         {
             throw new HomeMoveException(
-                $"The folder {Path.GetRelativePath(target.RootPath, final)} already exists in {target.Name}; rename or remove it, then try again.");
+                $"The folder {Path.GetRelativePath(target.RootPath, final)} already exists in {target.Name}. Rename or remove it, then try again.");
         }
 
         Directory.CreateDirectory(home);
@@ -158,7 +158,7 @@ internal sealed partial class HomeMoveExecutor(
         if (freeSpace.GetAvailableBytes(target.RootPath) is { } available && available - margin < total)
         {
             throw new HomeMoveException(
-                $"The target location has {available} bytes of free space; the home needs {total}, and {margin} must stay free: free some space, then try again.");
+                $"The target location has {available} bytes of free space. The home needs {total}, and {margin} must stay free: free some space, then try again.");
         }
 
         await database.HomeMoves.Where(entry => entry.Id == move.Id)
@@ -174,7 +174,7 @@ internal sealed partial class HomeMoveExecutor(
         }
         finally
         {
-            // Disposing the timer ends the saver's loop; the state saved next includes the final count.
+            // Disposing the timer ends the saver's loop. The state saved next includes the final count.
             timer.Dispose();
             await saver.ConfigureAwait(false);
         }
@@ -194,7 +194,7 @@ internal sealed partial class HomeMoveExecutor(
             }
             catch (DbException exception)
             {
-                // Progress is only shown to the administrator; a busy database must not stop the copy, the next tick saves it.
+                // Progress is only shown to the administrator. A busy database must not stop the copy, the next tick saves it.
                 LogProgressNotSaved(exception, moveId);
             }
         }
@@ -208,7 +208,7 @@ internal sealed partial class HomeMoveExecutor(
         Directory.CreateDirectory(Path.GetDirectoryName(final) ?? target.RootPath);
         if (FileAccessPolicy.HasLinkBelow(target.RootPath, final))
         {
-            throw new HomeMoveException("A folder on the way to the new place of the home became a link; remove it on the server, then try again.");
+            throw new HomeMoveException("A folder on the way to the new place of the home became a link. Remove it on the server, then try again.");
         }
 
         Directory.Move(staging, final);
@@ -218,9 +218,9 @@ internal sealed partial class HomeMoveExecutor(
         }
         catch (Exception exception) when (exception is DbException or DbUpdateException)
         {
-            // The home still points at the old folder, which is intact; the copy goes back to staging and is removed.
+            // The home still points at the old folder, which is intact. The copy goes back to staging and is removed.
             Directory.Move(final, staging);
-            throw new HomeMoveException($"The database could not record the new place of the home ({exception.Message}); try again.", exception);
+            throw new HomeMoveException($"The database could not record the new place of the home ({exception.Message}). Try again.", exception);
         }
     }
 
@@ -253,7 +253,7 @@ internal sealed partial class HomeMoveExecutor(
     }
 
     // A stop between the rename of the copy and the commit leaves the copy in its final place while the home still points at
-    // the old folder; the copy is removed so that the move can start again.
+    // the old folder. The copy is removed so that the move can start again.
     private async Task RemoveUnrecordedSwitchAsync(HomeMove move, StorageLocation target, CancellationToken cancellationToken)
     {
         var final = FinalPathOf(move, target);
@@ -281,7 +281,7 @@ internal sealed partial class HomeMoveExecutor(
             Directory.CreateDirectory(Path.GetDirectoryName(aside) ?? source.RootPath);
             if (FileAccessPolicy.HasLinkBelow(source.RootPath, aside))
             {
-                error = $"The home was moved, but {SetAsideFolder} in {source.Name} is a link: its old folder {shown} was left in place; remove it on the server.";
+                error = $"The home was moved, but {SetAsideFolder} in {source.Name} is a link: its old folder {shown} was left in place. Remove it on the server.";
             }
             else if (Directory.Exists(home))
             {
@@ -296,7 +296,7 @@ internal sealed partial class HomeMoveExecutor(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            error = $"The home was moved, but its old folder {shown} in {source.Name} could not be set aside; remove it on the server.";
+            error = $"The home was moved, but its old folder {shown} in {source.Name} could not be set aside. Remove it on the server.";
             LogSetAsideFailed(exception, move.Id, home);
         }
 
@@ -331,7 +331,7 @@ internal sealed partial class HomeMoveExecutor(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The partial copy only takes space in a folder no user can reach; the next attempt of this move empties it first.
+            // The partial copy only takes space in a folder no user can reach. The next attempt of this move empties it first.
             LogStagingNotRemoved(exception, staging);
         }
     }

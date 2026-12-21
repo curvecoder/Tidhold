@@ -25,7 +25,7 @@ internal sealed class ChatOptions
     public int PageSize { get; init; } = 50;
 
     /// <summary>
-    /// Time after which the server closes a stream of events; the interface opens a new one at once, which checks the session
+    /// Time after which the server closes a stream of events. The interface opens a new one at once, which checks the session
     /// again, so a revoked session stops receiving messages within this time.
     /// </summary>
     public TimeSpan StreamLifetime { get; init; } = TimeSpan.FromMinutes(15);
@@ -46,6 +46,6 @@ internal sealed class ChatOptions
     [ReadAtStart]
     public long RequestBodyLimit { get; init; } = 32 * 1024;
 
-    /// <summary>Events kept for a stream that reads slowly; older ones are dropped and the interface reloads the conversation.</summary>
+    /// <summary>Events kept for a stream that reads slowly. Older ones are dropped and the interface reloads the conversation.</summary>
     public int StreamBufferSize { get; init; } = 100;
 }

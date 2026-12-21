@@ -55,7 +55,7 @@ internal static partial class FileEndpoints
             return FolderNotFound();
         }
 
-        // A share still naming this path belongs to a folder that is gone; the new folder must not inherit its grants.
+        // A share still naming this path belongs to a folder that is gone. The new folder must not inherit its grants.
         await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
         DirectoryInfo created;
         try
@@ -64,7 +64,7 @@ internal static partial class FileEndpoints
         }
         catch (IOException) when (File.Exists(grant.FullPath))
         {
-            // An upload took the name between the checks and the creation; this request is refused like a taken name.
+            // An upload took the name between the checks and the creation. This request is refused like a taken name.
             return Conflict("A file or folder with this name exists already.");
         }
 
@@ -115,8 +115,8 @@ internal static partial class FileEndpoints
     }
 
     /// <summary>
-    /// The root of a home is a folder named after an internal identifier, so its archive takes the name from the settings;
-    /// the root of a share and any subfolder have their real name.
+    /// The root of a home is a folder named after an internal identifier, so its archive takes the name from the settings.
+    /// The root of a share and any subfolder have their real name.
     /// </summary>
     private static string ArchiveName(HttpContext context, DirectoryInfo folder, RelativePath relative, FilesOptions files)
     {
@@ -151,7 +151,7 @@ internal static partial class FileEndpoints
         if (slot is null)
         {
             return TypedResults.Problem(
-                $"You already send {files.Value.MaximumConcurrentUploadsPerUser} files; wait for one to finish.",
+                $"You already send {files.Value.MaximumConcurrentUploadsPerUser} files. Wait for one to finish.",
                 statusCode: StatusCodes.Status429TooManyRequests,
                 title: "Too many uploads at once.");
         }
@@ -214,7 +214,7 @@ internal static partial class FileEndpoints
         }
         finally
         {
-            // Gone already once published; otherwise the partial file of a refused, failed or aborted upload goes now.
+            // Gone already once published. Otherwise the partial file of a refused, failed or aborted upload goes now.
             File.Delete(staged);
         }
     }
@@ -297,13 +297,13 @@ internal static partial class FileEndpoints
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The replace of {Path} failed and its previous content could not be put back; it stays as a version.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The replace of {Path} failed and its previous content could not be put back. It stays as a version.")]
     private static partial void LogReturnFailed(ILogger logger, Exception exception, string path);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "An upload could not replace {Path}: the file is in use or the server may not write it.")]
     private static partial void LogReplaceRefused(ILogger logger, Exception exception, string path);
 
-    // The file being replaced becomes a version first; if the new content then cannot take its place, the version goes back.
+    // The file being replaced becomes a version first. If the new content then cannot take its place, the version goes back.
     private static async Task<(IResult Result, bool Kept)> PublishVersionedAsync(HttpContext context, string staged, UploadTarget target, ILogger logger)
     {
         var (grant, relative, overwrite, versions) = target;
@@ -318,10 +318,10 @@ internal static partial class FileEndpoints
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // Windows refuses to move a file another request is reading; a read-only file or a denied permission gives the same
+            // Windows refuses to move a file another request is reading. A read-only file or a denied permission gives the same
             // error and would repeat: the log tells them apart. The file is still in place.
             LogReplaceRefused(logger, exception, relative.Value);
-            return (Conflict("The file is being read; try again in a moment."), false);
+            return (Conflict("The file is being read. Try again in a moment."), false);
         }
 
         var result = Publish(staged, grant, relative, overwrite, logger);
@@ -359,7 +359,7 @@ internal static partial class FileEndpoints
         catch (Exception exception) when ((exception is IOException && (File.Exists(grant.FullPath) || Directory.Exists(grant.FullPath)))
             || (exception is UnauthorizedAccessException && Directory.Exists(grant.FullPath)))
         {
-            // Another upload or a new folder took the name between the checks and the rename; this upload is refused. Windows
+            // Another upload or a new folder took the name between the checks and the rename. This upload is refused. Windows
             // reports a folder in the way as a denied access when replacing, and as an existing name otherwise.
             return Conflict("A file or folder with this name was created meanwhile.");
         }
@@ -370,10 +370,10 @@ internal static partial class FileEndpoints
         }
         catch (UnauthorizedAccessException exception) when (OperatingSystem.IsWindows() && overwrite && File.Exists(grant.FullPath))
         {
-            // Windows refuses to replace a file another request is reading (a download, a thumbnail); Linux allows it. The same
+            // Windows refuses to replace a file another request is reading (a download, a thumbnail). Linux allows it. The same
             // error comes from a read-only file or a denied permission, which would then repeat: the log tells them apart.
             LogReplaceRefused(logger, exception, relative.Value);
-            return Conflict("The file is being read; try again in a moment.");
+            return Conflict("The file is being read. Try again in a moment.");
         }
 
         return TypedResults.Created($"/api/files/content?path={Uri.EscapeDataString(relative.Value)}", FileEntry.Of(new FileInfo(grant.FullPath)));
@@ -381,7 +381,7 @@ internal static partial class FileEndpoints
 
     private static IResult DiskFull() =>
         TypedResults.Problem(
-            "The disk that holds your files is almost full; the administrator must free space first.",
+            "The disk that holds your files is almost full. The administrator must free space first.",
             statusCode: StatusCodes.Status507InsufficientStorage,
             title: "Not enough space.");
 
@@ -417,7 +417,7 @@ internal enum CopyOutcome
 /// <param name="QuotaBytes">Bytes the quota of the space's owner still allows for this upload.</param>
 internal sealed record UploadSpace(IFreeSpaceReader Reader, string Folder, long MinimumBytes, long QuotaBytes)
 {
-    /// <summary>Whether <paramref name="bytes"/> more can be written; true when the system cannot tell the free space.</summary>
+    /// <summary>Whether <paramref name="bytes"/> more can be written, and true when the system cannot tell the free space.</summary>
     public bool Allows(long bytes) => Reader.GetAvailableBytes(Folder) is not { } available || available - bytes >= MinimumBytes;
 }
 

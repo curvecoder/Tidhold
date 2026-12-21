@@ -52,7 +52,7 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
         }
     }
 
-    // An account may hold many versions: on Linux, whose names compare exactly, the database picks them; Windows compares in memory.
+    // An account may hold many versions: on Linux, whose names compare exactly, the database picks them. Windows compares in memory.
     private async Task<List<FileVersion>> VersionsAtOrBelowAsync(Guid ownerId, string path, CancellationToken cancellationToken)
     {
         var owned = database.FileVersions.Where(version => version.OwnerId == ownerId);
@@ -66,7 +66,7 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
         return [.. found.Where(version => IsAtOrBelow(version.Path, path))];
     }
 
-    // A user owns few shares and links; comparing in memory keeps the file system's rule in one place instead of in SQL collations.
+    // A user owns few shares and links. Comparing in memory keeps the file system's rule in one place instead of in SQL collations.
     private async Task<List<Share>> SharesAtOrBelowAsync(Guid ownerId, string path, CancellationToken cancellationToken)
     {
         var owned = await database.Shares.Where(share => share.OwnerId == ownerId).ToListAsync(cancellationToken).ConfigureAwait(false);

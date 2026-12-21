@@ -9,7 +9,7 @@ internal static class FolderTreeRemover
     public static void Delete(string folder)
     {
         // A recursive delete removes a link without following it on Linux, but Windows refuses a junction inside the tree
-        // ("access denied"); removing each link on its own first works on both, and never touches what a link points at.
+        // ("access denied"). Removing each link on its own first works on both, and never touches what a link points at.
         foreach (var link in LinksBelow(new DirectoryInfo(folder)).ToList())
         {
             link.Delete();

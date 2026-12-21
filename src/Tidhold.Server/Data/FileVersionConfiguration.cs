@@ -19,7 +19,7 @@ internal sealed class FileVersionConfiguration : IEntityTypeConfiguration<FileVe
         builder.HasIndex(version => version.ReplacedAt);
         builder.HasOne<TidholdUser>().WithMany().HasForeignKey(version => version.OwnerId).OnDelete(DeleteBehavior.Cascade);
 
-        // The removal of a location checks for versions first; the database refuses it as a last guard.
+        // The removal of a location checks for versions first. The database refuses it as a last guard.
         builder.HasOne<StorageLocation>().WithMany().HasForeignKey(version => version.LocationId).OnDelete(DeleteBehavior.Restrict);
     }
 }

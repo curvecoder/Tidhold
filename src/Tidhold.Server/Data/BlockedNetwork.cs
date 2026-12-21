@@ -1,11 +1,11 @@
 namespace Tidhold.Server.Data;
 
-/// <summary>A network an administrator refused; its requests are answered 403 before any other processing (ADR 0006).</summary>
+/// <summary>A network an administrator refused. Its requests are answered 403 before any other processing (ADR 0006).</summary>
 internal sealed class BlockedNetwork
 {
     public Guid Id { get; init; }
 
-    /// <summary>Network in CIDR form; a single address is stored with its full prefix.</summary>
+    /// <summary>Network in CIDR form. A single address is stored with its full prefix.</summary>
     public required string Network { get; init; }
 
     public string Reason { get; init; } = string.Empty;

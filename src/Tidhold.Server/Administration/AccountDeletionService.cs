@@ -130,7 +130,7 @@ internal sealed partial class AccountDeletionService(
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 LogRemovalFailed(exception, account.UserName, location.RootPath);
-                return Conflict("Some files of this account could not be removed: the server log names them; try again later.");
+                return Conflict("Some files of this account could not be removed: the server log names them. Try again later.");
             }
         }
 
@@ -219,7 +219,7 @@ internal sealed partial class AccountDeletionService(
 
     private static string InLocation(string root, string folder) => Path.Combine([root, .. folder.Split('/')]);
 
-    /// <summary>Moves the account's home and trash of <paramref name="location"/> under its record; what is already moved stays.</summary>
+    /// <summary>Moves the account's home and trash of <paramref name="location"/> under its record. What is already moved stays.</summary>
     private static void SetAside(DeletedAccount account, StorageLocation location)
     {
         if (account.LocationId == location.Id)
@@ -271,15 +271,15 @@ internal sealed partial class AccountDeletionService(
 
     private static ProblemHttpResult Conflict(string detail) => TypedResults.Problem(detail, statusCode: StatusCodes.Status409Conflict);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "The account {UserName} was deleted; its files are kept as {Record}.")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "The account {UserName} was deleted. Its files are kept as {Record}.")]
     private partial void LogDeleted(string? userName, Guid record);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The files of the deleted account {UserName} could not be set aside in {Location}; they stay in place until an administrator removes them.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The files of the deleted account {UserName} could not be set aside in {Location}. They stay in place until an administrator removes them.")]
     private partial void LogSetAsideFailed(Exception exception, string userName, string location);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The files of the deleted account {UserName} could not be removed from {Folder}.")]
     private partial void LogRemovalFailed(Exception exception, string userName, string folder);
 
-    /// <summary>A link lies on the way to the files of a deleted account; an operator has to look at it.</summary>
+    /// <summary>A link lies on the way to the files of a deleted account. An operator has to look at it.</summary>
     private sealed class LinkOnTheWayException(string folder) : IOException($"A link is on the way to {folder}.");
 }

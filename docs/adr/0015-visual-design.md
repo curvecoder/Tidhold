@@ -15,11 +15,11 @@ product no face. The content Security Policy forbids external resources, so no w
 
 One look, described by tokens at the top of `web/src/app.css` and repeated in `web/public/public-link.css`:
 
-- **Character**: calm, orderly, sturdy; the world is a well-kept storeroom with labelled boxes.
+- **Character**: calm, orderly, sturdy. The world is a well-kept storeroom with labelled boxes.
 - **Colour**: graphite neutrals for every surface and text role (primary, secondary, muted), one ink accent
   (`#1d6175` light, `#86c5d6` dark) for the primary action, the current page and folders, a toned-down red for danger
   only. Light and dark follow the system through `light-dark()`.
-- **Where colour lives**: in the content. Photo thumbnails carry it; the chrome stays quiet.
+- **Where colour lives**: in the content. Photo thumbnails carry it. The chrome stays quiet.
 - **Signature detail**: a file's extension shown as a small mono label next to its name, like the tag on a box.
 - **Type**: the system font, sizes on a short scale (13, 14, 15, 16, 20), weights 400 to 600, tabular figures, sizes
   and dates in mono.
@@ -27,14 +27,14 @@ One look, described by tokens at the top of `web/src/app.css` and repeated in `w
   role. Row actions are icon buttons whose name stays in `aria-label` and `title`, so assistive technology and the
   tests read the same names as before.
 - **Spacing and shape**: a 4 px grid, controls 36 px high (44 px on phones), radii 8 for controls and 12 for cards.
-- **Layout**: a header with the product mark, the sections and the account; the file list in one card; the screens
+- **Layout**: a header with the product mark, the sections and the account. The file list in one card. The screens
   before an account is open (sign-in, setup, account link) and the public link page as one centred card.
 
 ## Alternatives Considered
 
 ### A CSS framework (Tailwind, Pico)
 - **Pros**: ready-made scale and components.
-- **Cons**: a build step or a large stylesheet for a dozen screens; Pico's look is generic.
+- **Cons**: a build step or a large stylesheet for a dozen screens. Pico's look is generic.
 - **Why not**: the hand-written stylesheet is under 12 KB and every value is chosen.
 
 ### Icons as inline SVG copied by hand
@@ -50,7 +50,7 @@ One look, described by tokens at the top of `web/src/app.css` and repeated in `w
 ## Consequences
 
 ### Positive
-- The file list reads as one block; actions no longer compete with the names.
+- The file list reads as one block. Actions no longer compete with the names.
 - The public link page, the first thing a visitor sees, matches the application.
 
 ### Negative

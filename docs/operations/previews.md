@@ -6,7 +6,7 @@ setup. Office documents (Word, Excel, PowerPoint, OpenDocument) need LibreOffice
 ## Thumbnails
 
 Thumbnails are made by libvips, shipped with Tidhold. They are WebP images of at most 256 pixels, kept in the cache
-folder (`cache/thumbnails` in the data directory by default). The cache can be deleted at any time; thumbnails are made
+folder (`cache/thumbnails` in the data directory by default). The cache can be deleted at any time. Thumbnails are made
 again when they are next asked for.
 
 Photos taken in HEIC on an iPhone have no thumbnail: the bundled libvips does not decode HEVC. JPEG, PNG, WebP, GIF, TIFF
@@ -30,10 +30,10 @@ start, unsupported file).
 The gallery view and the viewer show photos and play videos and music in the browser (ADR 0033). Which files they
 open is set by `Tidhold:MediaTypes`, extension by extension, with the content type each is sent with. Only image, video
 and audio types are accepted, never SVG. The browser plays what it can: most browsers play MP4 (H.264) and WebM, but
-not HEIC photos or some MOV videos; those still download from the viewer.
+not HEIC photos or some MOV videos. Those still download from the viewer.
 
 Through a public link, the same files open in the browser and show a thumbnail, unless the link has a download limit:
-such a link only offers downloads. A thumbnail that failed is not tried again until the file changes; deleting the cache
+such a link only offers downloads. A thumbnail that failed is not tried again until the file changes. Deleting the cache
 folder tries every one again.
 
 ## Turn on office document previews
@@ -52,7 +52,7 @@ folder tries every one again.
 
 3. Restart Tidhold. If the path names no file, Tidhold does not start and names the setting.
 
-Each conversion costs 100 to 200 MB of memory while it runs; conversions run one at a time by default
+Each conversion costs 100 to 200 MB of memory while it runs. Conversions run one at a time by default
 (`MaximumConcurrentConversions`). A container with 1 GB of memory is enough.
 
 ## Isolate LibreOffice
@@ -77,7 +77,7 @@ then set `"LibreOfficePath": "/usr/local/bin/tidhold-soffice"` and open the prev
 unprivileged LXC container, if bubblewrap reports that it cannot create a namespace, turn on the container option
 `nesting=1` in Proxmox.
 
-As a second layer, forbid new outbound connections to the user Tidhold runs as; Tidhold itself opens none. With nftables,
+As a second layer, forbid new outbound connections to the user Tidhold runs as. Tidhold itself opens none. With nftables,
 for a user named `tidhold`:
 
 ```bash
@@ -87,7 +87,7 @@ nft add rule inet tidhold output meta skuid tidhold ct state new oif != lo drop
 ```
 
 Only new connections are dropped: answers to the proxy still leave, since they belong to connections the proxy opened.
-This rule leaves the server's own loopback open; the sandbox above closes it for LibreOffice.
+This rule leaves the server's own loopback open. The sandbox above closes it for LibreOffice.
 
 ## Keep libvips and LibreOffice up to date
 

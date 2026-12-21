@@ -5,7 +5,7 @@ using Tidhold.Server.Data;
 namespace Tidhold.Server.Files;
 
 /// <summary>A file or folder whose name holds the searched text.</summary>
-/// <param name="Share">Share that holds the entry; null for the user's home.</param>
+/// <param name="Share">Share that holds the entry, and null for the user's home.</param>
 /// <param name="ShareName">Name of the shared folder, for the results in a share.</param>
 /// <param name="OwnerName">Display name of the account that shared it.</param>
 /// <param name="Path">Path from the top of the home or of the share, with <c>/</c> between names.</param>

@@ -30,7 +30,7 @@
 
   onMount(() => {
     void task.run(async () => {
-      // Opening the panel on a folder of the home shares it; the same folder shared twice keeps one share.
+      // Opening the panel on a folder of the home shares it. The same folder shared twice keeps one share.
       const id = 'shareId' in target ? target.shareId : (await api.post<{ id: string }>('/api/shares', { path: target.path })).id
       await load(id)
     })

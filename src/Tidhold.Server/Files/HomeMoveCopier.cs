@@ -7,7 +7,7 @@ namespace Tidhold.Server.Files;
 /// <summary>
 /// Copies a home to a staging folder on another disk and checks each file (ADR 0013). After a full copy, the source is
 /// listed again and what changed meanwhile is copied again, since a write that started before the home became read-only
-/// may still finish; the copy gives up after <see cref="HomeMovesOptions.MaximumPasses"/> passes.
+/// may still finish. The copy gives up after <see cref="HomeMovesOptions.MaximumPasses"/> passes.
 /// </summary>
 internal sealed class HomeMoveCopier(IOptions<HomeMovesOptions> options) : IFolderCopier
 {
@@ -17,7 +17,7 @@ internal sealed class HomeMoveCopier(IOptions<HomeMovesOptions> options) : IFold
     /// </summary>
     public const string PartsSuffix = ".parts";
 
-    /// <summary>Total size of the files of the home; fails on a link or an entry the server cannot read.</summary>
+    /// <summary>Total size of the files of the home. Fails on a link or an entry the server cannot read.</summary>
     public static Task<long> MeasureAsync(string source, CancellationToken cancellationToken) =>
         Task.FromResult(HomeSnapshot.Read(source, cancellationToken).Files.Values.Sum(file => file.Length));
 
@@ -54,7 +54,7 @@ internal sealed class HomeMoveCopier(IOptions<HomeMovesOptions> options) : IFold
 
             if (pass > options.Value.MaximumPasses)
             {
-                throw new HomeMoveException($"The home kept changing during {options.Value.MaximumPasses} copies (for example {changed.Concat(removed).First()}); try again when it is not in use.");
+                throw new HomeMoveException($"The home kept changing during {options.Value.MaximumPasses} copies (for example {changed.Concat(removed).First()}). Try again when it is not in use.");
             }
 
             foreach (var folder in snapshot.Folders)
@@ -115,13 +115,13 @@ internal sealed class HomeMoveCopier(IOptions<HomeMovesOptions> options) : IFold
                 // file outside the home and give it to this user.
                 if (FileAccessPolicy.HasLinkBelow(source, from))
                 {
-                    throw new HomeMoveException($"{name} became a link during the move; Tidhold never creates one. Remove it on the server, then try again.");
+                    throw new HomeMoveException($"{name} became a link during the move. Tidhold never creates one. Remove it on the server, then try again.");
                 }
 
                 var output = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize, FileOptions.Asynchronous);
                 await using (output.ConfigureAwait(false))
                 {
-                    // Only the length seen at opening is copied: a file still growing would otherwise never end; the next pass
+                    // Only the length seen at opening is copied: a file still growing would otherwise never end. The next pass
                     // sees the new length and copies the file again.
                     var remaining = input.Length;
                     int read;
@@ -147,7 +147,7 @@ internal sealed class HomeMoveCopier(IOptions<HomeMovesOptions> options) : IFold
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            // Removed by a write that was already running; the next pass lists the source again and drops it from the copy.
+            // Removed by a write that was already running. The next pass lists the source again and drops it from the copy.
             File.Delete(part);
             return false;
         }
@@ -183,7 +183,7 @@ internal sealed record HomeSnapshot(IReadOnlyList<string> Folders, IReadOnlyDict
         var home = new DirectoryInfo(root);
         if (home.LinkTarget is not null || home.Attributes.HasFlag(FileAttributes.ReparsePoint))
         {
-            throw new HomeMoveException("The folder of the home is a link; Tidhold never creates one. Remove it on the server, then try again.");
+            throw new HomeMoveException("The folder of the home is a link. Tidhold never creates one. Remove it on the server, then try again.");
         }
 
         var pending = new Stack<DirectoryInfo>([home]);
@@ -195,7 +195,7 @@ internal sealed record HomeSnapshot(IReadOnlyList<string> Folders, IReadOnlyDict
                 var name = Path.GetRelativePath(root, entry.FullName).Replace(Path.DirectorySeparatorChar, '/');
                 if (entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 {
-                    throw new HomeMoveException($"{name} is a link; Tidhold never creates one. Remove it on the server, then try again.");
+                    throw new HomeMoveException($"{name} is a link. Tidhold never creates one. Remove it on the server, then try again.");
                 }
 
                 if (entry is DirectoryInfo child)

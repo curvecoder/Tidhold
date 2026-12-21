@@ -89,7 +89,7 @@ internal sealed class SettingsCatalog
         }
         catch (MissingMethodException)
         {
-            // A settings class without a constructor taking nothing has no defaults to show; its values still come from the files.
+            // A settings class without a constructor taking nothing has no defaults to show. Its values still come from the files.
             return null;
         }
     }

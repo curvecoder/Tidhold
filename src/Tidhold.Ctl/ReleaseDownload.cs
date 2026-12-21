@@ -20,11 +20,11 @@ internal sealed class ReleaseDownload : IDisposable
         Archive = archive;
     }
 
-    /// <summary>The copied archive; the checksum and signature files sit beside it.</summary>
+    /// <summary>The copied archive. The checksum and signature files sit beside it.</summary>
     public string Archive { get; }
 
     /// <summary>Copies the archive and the files beside it that the checks read into a folder only root can open.</summary>
-    /// <remarks>A missing archive or side file is left out; the checks then report it by its name.</remarks>
+    /// <remarks>A missing archive or side file is left out. The checks then report it by its name.</remarks>
     public static async Task<ReleaseDownload> CopyAsync(string archive, ReleaseLayout layout, long maximumArchiveSize, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(layout.ReleasesDirectory);
@@ -83,7 +83,7 @@ internal sealed class ReleaseDownload : IDisposable
             var writer = new FileStream(to, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 81920, useAsync: true);
             await using (writer.ConfigureAwait(false))
             {
-                // The length was checked before opening; reading one byte more than the limit proves it did not grow since.
+                // The length was checked before opening. Reading one byte more than the limit proves it did not grow since.
                 var buffer = new byte[81920];
                 long copied = 0;
                 int read;

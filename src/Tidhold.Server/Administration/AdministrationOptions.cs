@@ -5,6 +5,6 @@ internal sealed class AdministrationOptions
 {
     public const string SectionName = "Tidhold:Administration";
 
-    /// <summary>Networks, in CIDR form, administration answers from; empty allows every network.</summary>
+    /// <summary>Networks, in CIDR form, administration answers from. Empty allows every network.</summary>
     public IReadOnlyList<string> AllowedNetworks { get; init; } = [];
 }

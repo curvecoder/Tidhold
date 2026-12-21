@@ -30,12 +30,12 @@ public sealed class FileOrganizationFailureTests
             body = await response.Content.ReadAsStringAsync(Token);
         }
 
-        // Linux lets a folder holding an open file be renamed to the trash; Windows refuses, and that refusal is what this test is about.
+        // Linux lets a folder holding an open file be renamed to the trash. Windows refuses, and that refusal is what this test is about.
         // The move to the trash is one rename, so a refusal leaves the folder as it was and no trash entry behind (ADR 0019).
         if (OperatingSystem.IsWindows())
         {
             status.Should().Be(HttpStatusCode.Conflict);
-            body.Should().Contain("nothing was deleted");
+            body.Should().Contain("Nothing was deleted");
             File.Exists(Path.Combine(home, "Busy", "a.txt")).Should().BeTrue();
             using var trash = await ana.Client.GetAsync(new Uri("/api/trash", UriKind.Relative), Token);
             (await trash.Content.ReadAsStringAsync(Token)).Should().Contain("\"items\":[]");
@@ -76,7 +76,7 @@ public sealed class FileOrganizationFailureTests
 
         using var response = await ana.PostAsync("/api/files/move", new { from = "photos", to = "PHOTOS/inner" }, Token);
 
-        // Windows sees "PHOTOS" as the folder itself; Linux sees a folder that does not exist.
+        // Windows sees "PHOTOS" as the folder itself. Linux sees a folder that does not exist.
         response.StatusCode.Should().Be(OperatingSystem.IsWindows() ? HttpStatusCode.Conflict : HttpStatusCode.NotFound);
     }
 

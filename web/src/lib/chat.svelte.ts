@@ -39,7 +39,7 @@ function messagesPath(id: string): string {
 
 /**
  * Conversations of the signed-in account, kept by the application so that the unread count stays right on every page.
- * New messages come from one stream of server-sent events; the browser opens it again when the server closes it.
+ * New messages come from one stream of server-sent events. The browser opens it again when the server closes it.
  */
 export class Chat {
   conversations = $state<ConversationSummary[]>([])
@@ -198,7 +198,7 @@ export class Chat {
     await this.api.post(`${conversationsPath}/${id}/read`)
   }
 
-  // The first open follows start(), which already read the list; a later one follows a gap in which messages may have
+  // The first open follows start(), which already read the list. A later one follows a gap in which messages may have
   // been missed.
   async #reconnected() {
     if (!this.#connected) {

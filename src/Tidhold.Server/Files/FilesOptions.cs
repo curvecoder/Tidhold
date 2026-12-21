@@ -26,13 +26,13 @@ internal sealed class FilesOptions
     /// <summary>While an upload arrives, the free space is checked again after each such number of bytes.</summary>
     public long FreeSpaceCheckBytes { get; init; } = 64L * 1024 * 1024;
 
-    /// <summary>Uploads one user may run at the same time; more are refused with 429.</summary>
+    /// <summary>Uploads one user may run at the same time. More are refused with 429.</summary>
     public int MaximumConcurrentUploadsPerUser { get; init; } = 4;
 
-    /// <summary>Most entries one folder listing returns; the rest is left out and the listing says so.</summary>
+    /// <summary>Most entries one folder listing returns. The rest is left out and the listing says so.</summary>
     public int MaximumListingEntries { get; init; } = 10000;
 
-    /// <summary>Name of the archive of a whole home, without the <c>.zip</c> extension; other archives take the folder's name.</summary>
+    /// <summary>Name of the archive of a whole home, without the <c>.zip</c> extension. Other archives take the folder's name.</summary>
     public string HomeArchiveName { get; init; } = "Files";
 
     /// <summary>

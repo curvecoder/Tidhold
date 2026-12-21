@@ -6,7 +6,7 @@ namespace Tidhold.Server.Files;
 /// <summary>Moving, renaming and deleting files and folders in the signed-in user's home.</summary>
 internal static class FileOrganizationEndpoints
 {
-    // Category of the log lines; a static class cannot be the type argument of ILogger<T>.
+    // Category of the log lines. A static class cannot be the type argument of ILogger<T>.
     private const string LogCategory = "Tidhold.Server.Files.FileOrganization";
 
     public static async Task<IResult> MoveAsync(HttpContext context, MoveRequest request, FileRequestResolver resolver, HomePathFollower follower, ILoggerFactory loggers)
@@ -41,7 +41,7 @@ internal static class FileOrganizationEndpoints
             return refusal;
         }
 
-        // Shares and links still naming the free target path belong to an entry that is gone; the moved entry must not inherit them.
+        // Shares and links still naming the free target path belong to an entry that is gone. The moved entry must not inherit them.
         await follower.ForgetAsync(target.OwnerId, target.HomePathOf(targetPath), context.RequestAborted).ConfigureAwait(false);
         var failure = MoveOnDisk(source.FullPath, target.FullPath, isFolder, loggers.CreateLogger(LogCategory));
         if (failure is not null)
@@ -84,10 +84,10 @@ internal static class FileOrganizationEndpoints
         {
             // The move to the trash is one rename, so nothing was deleted.
             loggers.CreateLogger(LogCategory).LogWarning(exception, "Moving {Path} to the trash failed", relative);
-            return Conflict("The file system refused the delete; nothing was deleted. A file may be open in another program.");
+            return Conflict("The file system refused the delete. Nothing was deleted. A file may be open in another program.");
         }
 
-        // After the move, so that a refused delete keeps its shares and links; a restore does not bring them back (ADR 0019).
+        // After the move, so that a refused delete keeps its shares and links. A restore does not bring them back (ADR 0019).
         await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
         return TypedResults.NoContent();
     }
@@ -109,14 +109,14 @@ internal static class FileOrganizationEndpoints
         }
         catch (IOException) when (Exists(target) && Exists(source))
         {
-            // Another request took the name between the check and the move; nothing was moved.
+            // Another request took the name between the check and the move. Nothing was moved.
             return Conflict("A file or folder with this name was created meanwhile.");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // A file held open or a permission the server lacks; a move is one rename, so nothing was moved.
+            // A file held open or a permission the server lacks. A move is one rename, so nothing was moved.
             logger.LogWarning(exception, "Moving {Source} to {Target} failed", source, target);
-            return Conflict("The file system refused the move. A file may be open in another program; try again later.");
+            return Conflict("The file system refused the move. A file may be open in another program. Try again later.");
         }
     }
 

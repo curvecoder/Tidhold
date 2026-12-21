@@ -7,7 +7,7 @@ internal sealed class UploadSlots
 {
     private readonly ConcurrentDictionary<Guid, int> _running = new();
 
-    /// <summary>Takes a slot for <paramref name="userId"/>; dispose the result to give it back.</summary>
+    /// <summary>Takes a slot for <paramref name="userId"/>. Dispose the result to give it back.</summary>
     /// <returns>The slot, or null when the user already runs <paramref name="maximum"/> uploads.</returns>
     public IDisposable? TryTake(Guid userId, int maximum)
     {

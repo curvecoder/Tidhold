@@ -12,7 +12,7 @@ internal sealed class StorageLocationCatalog(
     IOptions<StorageOptions> storage,
     TimeProvider timeProvider)
 {
-    /// <summary>Whether the folder of a location can be reached now; a removed disk or a lost network share cannot.</summary>
+    /// <summary>Whether the folder of a location can be reached now. A removed disk or a lost network share cannot.</summary>
     public static bool IsAvailable(StorageLocation location) => Directory.Exists(location.RootPath);
 
     /// <summary>The location where new homes go, created with its folder when no location exists yet.</summary>
@@ -42,7 +42,7 @@ internal sealed class StorageLocationCatalog(
         }
         catch (DbUpdateException exception) when (ConstraintViolation.IsUniqueViolation(exception))
         {
-            // Two first requests raced to create the default location; the other one won, so its row is the default.
+            // Two first requests raced to create the default location. The other one won, so its row is the default.
             database.Entry(created).State = EntityState.Detached;
             return await database.StorageLocations.FirstAsync(location => location.IsDefault, cancellationToken).ConfigureAwait(false);
         }

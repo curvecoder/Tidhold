@@ -14,7 +14,7 @@ internal sealed class SharesOptions
     /// <summary>Longest text a directory search accepts.</summary>
     public int DirectoryQueryMaximumLength { get; init; } = 64;
 
-    /// <summary>Directory searches one user may run per <see cref="DirectorySearchWindow"/>; more are refused with 429.</summary>
+    /// <summary>Directory searches one user may run per <see cref="DirectorySearchWindow"/>. More are refused with 429.</summary>
     public int DirectorySearchLimit { get; init; } = 30;
 
     /// <summary>Window over which <see cref="DirectorySearchLimit"/> is counted.</summary>

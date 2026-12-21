@@ -21,7 +21,7 @@
   const moving = new Task()
   const acting = new Task()
   let refresh: ReturnType<typeof setTimeout> | undefined
-  // Loads overlap (the first one, an action's reload, the progress refresh); only the latest one may show its result,
+  // Loads overlap (the first one, an action's reload, the progress refresh). Only the latest one may show its result,
   // or a slow early answer would bring back a list from before the action.
   let latestLoad = 0
 
@@ -40,7 +40,7 @@
     await loadMoves()
   }
 
-  // Read again while a move runs, as often as the server saves its progress; stops once every move has ended.
+  // Read again while a move runs, as often as the server saves its progress. Stops once every move has ended.
   async function loadMoves() {
     clearTimeout(refresh)
     const current = ++latestLoad

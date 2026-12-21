@@ -3,7 +3,7 @@ namespace Tidhold.Server.Files;
 /// <summary>Measures the bytes a folder holds without following the links inside it.</summary>
 internal static class FolderSize
 {
-    /// <summary>Sum of the file lengths below <paramref name="folder"/>; 0 when it does not exist.</summary>
+    /// <summary>Sum of the file lengths below <paramref name="folder"/>, and 0 when it does not exist.</summary>
     public static long Measure(string folder, CancellationToken cancellationToken = default)
     {
         if (!Directory.Exists(folder))

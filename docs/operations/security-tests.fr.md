@@ -7,7 +7,7 @@ la connexion, des en-têtes ou des pages publiques. La décision est consignée 
 ## Ce qu'il fait
 
 1. Publie le serveur et le démarre sur `https://localhost:<port libre>` avec un dossier de données sous
-   `<ARTIFACTS_ROOT>/Tidhold`. L'instance n'écoute que sur l'adresse de bouclage ; les conteneurs Docker l'atteignent par
+   `<ARTIFACTS_ROOT>/Tidhold`. L'instance n'écoute que sur l'adresse de bouclage. Les conteneurs Docker l'atteignent par
    `host.docker.internal`. Les variables de votre shell qui la reconfigureraient (`TIDHOLD_SETTINGS`, `Tidhold__*`,
    `Kestrel__*`, `ASPNETCORE_*`) sont mises de côté pendant l'exécution puis rétablies.
 2. L'alimente : un administrateur nommé `scanner` avec une application d'authentification, connecté avec deux facteurs, un
@@ -35,7 +35,7 @@ la connexion, des en-têtes ou des pages publiques. La décision est consignée 
 6. Évalue les rapports : l'exécution échoue quand un constat de risque égal ou supérieur à `-FailOn` ne figure pas dans
    `security/accepted-findings.json`.
 
-L'instance relève la limite de débit et le verrouillage de connexion pour que les scanners ne soient pas bloqués ; les
+L'instance relève la limite de débit et le verrouillage de connexion pour que les scanners ne soient pas bloqués. Les
 tests d'intégration vérifient ces protections.
 
 ## Prérequis
@@ -62,17 +62,17 @@ Avec le contrôle TLS de votre propre déploiement :
 ```
 
 Ne donnez à `-TlsHost` qu'un hôte qui vous appartient : testssl.sh lui envoie de nombreuses négociations TLS.
-`-TlsHost local` teste l'instance jetable elle-même, ce qui vérifie le script et les réglages TLS par défaut de Kestrel ;
-derrière Nginx Proxy Manager, c'est le frontal que les visiteurs atteignent.
+`-TlsHost local` teste l'instance jetable elle-même, ce qui vérifie le script et les réglages TLS par défaut de Kestrel.
+Derrière Nginx Proxy Manager, c'est le frontal que les visiteurs atteignent.
 
 | Paramètre | Défaut | Effet |
 |-----------|--------|-------|
 | `-FailOn` | `medium` | Risque le plus bas qui fait échouer l'exécution s'il n'est pas accepté : `info`, `low`, `medium`, `high` ou `critical`. |
-| `-TlsHost` | vide | Hôte, avec un `:port` facultatif, testé par testssl.sh. Vide saute testssl.sh ; `local` teste l'instance jetable. |
+| `-TlsHost` | vide | Hôte, avec un `:port` facultatif, testé par testssl.sh. Vide saute testssl.sh. `local` teste l'instance jetable. |
 | `-ReportDirectory` | `<ARTIFACTS_ROOT>/Tidhold/security/<date-heure>` | Dossier des rapports. |
 | `-StartTimeoutSeconds` | `90` | Délai accordé à l'instance pour répondre à `/health/ready`. |
 | `-RequestTimeoutSeconds` | `100` | Délai accordé à chaque requête de l'alimentation. |
-| `-ZapMaxScanMinutes` | `30` | Durée maximale de l'analyse active ; ZAP cesse d'attaquer au-delà. |
+| `-ZapMaxScanMinutes` | `30` | Durée maximale de l'analyse active. ZAP cesse d'attaquer au-delà. |
 | `-ZapImage` | `zaproxy/zap-stable` | Image de ZAP. |
 | `-NucleiImage` | `projectdiscovery/nuclei` | Image de Nuclei. |
 | `-TestsslImage` | `ghcr.io/testssl/testssl.sh:3.2` | Image de testssl.sh. |
@@ -105,7 +105,7 @@ ajoutez-le à `security/accepted-findings.json` avec la raison, et relisez-le da
 }
 ```
 
-`tool` vaut `zap`, `nuclei` ou `testssl` ; `id` est l'identifiant du plugin ZAP, du modèle Nuclei ou du contrôle
+`tool` vaut `zap`, `nuclei` ou `testssl`. `id` est l'identifiant du plugin ZAP, du modèle Nuclei ou du contrôle
 testssl.sh, tel qu'affiché dans le résumé. Un champ `where` facultatif limite l'acceptation aux constats dont
 l'emplacement le contient. Utilisez-le pour ce qui ne concerne que l'instance jetable, comme son certificat de
 développement (`"where": "host.docker.internal"`), pour que le même constat sur votre vrai frontal fasse toujours échouer

@@ -9,7 +9,7 @@ internal static class RandomToken
     // 256 bits: ADRs 0005 and 0006 require at least 128, and a longer link costs nothing.
     private const int TokenBytes = 32;
 
-    /// <summary>Longest text accepted as a token; the base64url form of 32 bytes is 43 characters.</summary>
+    /// <summary>Longest text accepted as a token. The base64url form of 32 bytes is 43 characters.</summary>
     public const int MaximumLength = 64;
 
     public static (string Token, byte[] Hash) Create()

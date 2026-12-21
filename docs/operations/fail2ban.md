@@ -62,7 +62,7 @@ Behind Nginx Proxy Manager, Tidhold sees every request coming from the proxy. De
 
 `KnownNetworks` takes CIDR ranges, such as the Docker network of the proxy (`172.18.0.0/16`). Headers sent from any other address are ignored. Tidhold refuses to start if a value is not an address or a CIDR range.
 
-In Nginx Proxy Manager, enable "Websockets Support" on the host; NPM already sends `X-Forwarded-For` and `X-Forwarded-Proto`.
+In Nginx Proxy Manager, enable "Websockets Support" on the host. NPM already sends `X-Forwarded-For` and `X-Forwarded-Proto`.
 
 ## Where fail2ban must run
 

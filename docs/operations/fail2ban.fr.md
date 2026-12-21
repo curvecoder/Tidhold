@@ -27,7 +27,7 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
 
   Le journal enregistre aussi `public-link-not-found` (lien public avec un jeton inconnu, expiré ou révoqué). Le filtre
   fourni l'écarte volontairement : un jeton ne se devine pas, et n'importe quelle page web ou courriel peut faire demander un
-  lien mort au navigateur d'un visiteur ; bannir sur cet événement permettrait à n'importe qui de faire bannir un visiteur,
+  lien mort au navigateur d'un visiteur. Bannir sur cet événement permettrait à n'importe qui de faire bannir un visiteur,
   ou le propriétaire.
   | `address-blocked` | Requête d'un réseau inscrit sur la liste de blocage gérée par les administrateurs. |
 
@@ -63,7 +63,7 @@ Derrière Nginx Proxy Manager, Tidhold voit toutes les requêtes venir du proxy.
 
 `KnownNetworks` accepte des plages CIDR, comme le réseau Docker du proxy (`172.18.0.0/16`). Les en-têtes envoyés depuis toute autre adresse sont ignorés. Tidhold refuse de démarrer si une valeur n'est ni une adresse ni une plage CIDR.
 
-Dans Nginx Proxy Manager, cochez « Websockets Support » sur l'hôte ; NPM envoie déjà `X-Forwarded-For` et `X-Forwarded-Proto`.
+Dans Nginx Proxy Manager, cochez « Websockets Support » sur l'hôte. NPM envoie déjà `X-Forwarded-For` et `X-Forwarded-Proto`.
 
 ## Où fail2ban doit tourner
 

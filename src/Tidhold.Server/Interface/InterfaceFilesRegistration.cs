@@ -21,7 +21,7 @@ internal static class InterfaceFilesRegistration
         return services;
     }
 
-    /// <summary>The interface files are public; served before authorization, which otherwise applies the session requirement to them too.</summary>
+    /// <summary>The interface files are public. Served before authorization, which otherwise applies the session requirement to them too.</summary>
     public static IApplicationBuilder UseTidholdInterfaceFiles(this WebApplication app)
     {
         app.UseDefaultFiles();

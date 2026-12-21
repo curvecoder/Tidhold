@@ -42,6 +42,6 @@ verrouillages et fail2ban viseraient alors le proxy au lieu du client.
 | Les gros envois s'arrêtent au bout de 60 secondes | `proxy_read_timeout` manque. |
 | Le disque de NPM se remplit pendant les gros envois | `proxy_request_buffering off` manque. |
 | Les messages de la discussion n'apparaissent qu'après un rechargement, ou en retard | Un intermédiaire retient le flux d'événements entre le navigateur et Tidhold : vérifiez que `proxy_buffering off` est présent, et qu'aucun autre proxy ou CDN placé devant ne met les réponses en mémoire tampon. Tidhold envoie aussi `X-Accel-Buffering: no`. |
-| Un client WebDAV ne se connecte pas, ou chaque dossier semble vide | Un intermédiaire placé devant Tidhold refuse les méthodes WebDAV (`PROPFIND`, `MKCOL`, `MOVE`, `COPY`, `LOCK`) ou retire les en-têtes `Authorization`, `Depth`, `Destination` et `Overwrite`. NPM les transmet tels quels ; un CDN ou un pare-feu applicatif placé devant peut ne pas le faire. |
+| Un client WebDAV ne se connecte pas, ou chaque dossier semble vide | Un intermédiaire placé devant Tidhold refuse les méthodes WebDAV (`PROPFIND`, `MKCOL`, `MOVE`, `COPY`, `LOCK`) ou retire les en-têtes `Authorization`, `Depth`, `Destination` et `Overwrite`. NPM les transmet tels quels. Un CDN ou un pare-feu applicatif placé devant peut ne pas le faire. |
 | Tidhold répond 413 avec un problème JSON | Le fichier dépasse `Tidhold:Files:MaximumUploadBytes`. |
 | Tidhold répond 507 | Le disque de l'emplacement de stockage aurait moins d'espace libre que `Tidhold:Storage:MinimumFreeSpaceMegabytes`. |

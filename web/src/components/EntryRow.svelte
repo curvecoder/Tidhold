@@ -53,7 +53,7 @@
   }
 
   const glyph = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
-  // Only short extensions make a label; a long tail after a dot is part of the name, not a type.
+  // Only short extensions make a label. A long tail after a dot is part of the name, not a type.
   const extension = $derived.by(() => {
     const dot = entry.name.lastIndexOf('.')
     const tail = dot > 0 ? entry.name.slice(dot + 1).toLowerCase() : ''
@@ -98,7 +98,7 @@
       {:else}
         <a href={contentUrl(path, share)} download={onOpen === undefined ? entry.name : undefined} onclick={open}>
           {#if hasThumbnail && !thumbnailFailed}
-            <!-- The server answers 415 or 503 when it has no thumbnail; the plain tile stays then. -->
+            <!-- The server answers 415 or 503 when it has no thumbnail. The plain tile stays then. -->
             <img class="thumbnail tile" src={thumbnailUrl(path, share)} alt="" loading="lazy" onerror={() => (thumbnailFailed = true)} />
           {:else}
             <KindIcon kind={kindOf(entry.name, false)} />
@@ -179,7 +179,7 @@
     text-decoration: underline;
   }
 
-  /* KindIcon draws the tile too; it is a child component, so the rule reaches it through :global. */
+  /* KindIcon draws the tile too. It is a child component, so the rule reaches it through :global. */
   .entry :global(.tile) {
     display: inline-grid;
     place-items: center;

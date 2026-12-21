@@ -7,7 +7,7 @@ pages. The decision is recorded in ADR 0014.
 ## What it does
 
 1. Publishes the server and starts it on `https://localhost:<free port>` with a data folder under
-   `<ARTIFACTS_ROOT>/Tidhold`. The instance listens on the loopback address only; Docker containers reach it through
+   `<ARTIFACTS_ROOT>/Tidhold`. The instance listens on the loopback address only. Docker containers reach it through
    `host.docker.internal`. Variables of your shell that would reconfigure it (`TIDHOLD_SETTINGS`, `Tidhold__*`,
    `Kestrel__*`, `ASPNETCORE_*`) are set aside for the run and restored afterwards.
 2. Seeds it: an administrator named `scanner` with an authenticator app, signed in with two factors, a `Documents` folder,
@@ -30,7 +30,7 @@ pages. The decision is recorded in ADR 0014.
 6. Evaluates the reports: the run fails when a finding at or above `-FailOn` is not listed in
    `security/accepted-findings.json`.
 
-The instance raises the rate limit and the sign-in lockout so that the scanners are not locked out; the integration tests
+The instance raises the rate limit and the sign-in lockout so that the scanners are not locked out. The integration tests
 check those protections.
 
 ## Prerequisites
@@ -57,17 +57,17 @@ With the TLS check of your own deployment:
 ```
 
 Only give `-TlsHost` a host you own: testssl.sh sends many TLS handshakes to it. `-TlsHost local` tests the throwaway
-instance itself, which checks the script and Kestrel's own TLS defaults; behind Nginx Proxy Manager, the front is what
+instance itself, which checks the script and Kestrel's own TLS defaults. Behind Nginx Proxy Manager, the front is what
 visitors reach.
 
 | Parameter | Default | Effect |
 |-----------|---------|--------|
 | `-FailOn` | `medium` | Lowest risk that fails the run when not accepted: `info`, `low`, `medium`, `high` or `critical`. |
-| `-TlsHost` | empty | Host, with an optional `:port`, tested by testssl.sh. Empty skips testssl.sh; `local` tests the throwaway instance. |
+| `-TlsHost` | empty | Host, with an optional `:port`, tested by testssl.sh. Empty skips testssl.sh. `local` tests the throwaway instance. |
 | `-ReportDirectory` | `<ARTIFACTS_ROOT>/Tidhold/security/<date-time>` | Folder of the reports. |
 | `-StartTimeoutSeconds` | `90` | Time allowed for the instance to answer `/health/ready`. |
 | `-RequestTimeoutSeconds` | `100` | Time allowed for each request of the seeding. |
-| `-ZapMaxScanMinutes` | `30` | Longest active scan; ZAP stops attacking after it. |
+| `-ZapMaxScanMinutes` | `30` | Longest active scan. ZAP stops attacking after it. |
 | `-ZapImage` | `zaproxy/zap-stable` | ZAP image. |
 | `-NucleiImage` | `projectdiscovery/nuclei` | Nuclei image. |
 | `-TestsslImage` | `ghcr.io/testssl/testssl.sh:3.2` | testssl.sh image. |
@@ -99,7 +99,7 @@ When a finding is not a flaw in Tidhold (a scanner rule that does not apply, a h
 }
 ```
 
-`tool` is `zap`, `nuclei` or `testssl`; `id` is the ZAP plugin id, the Nuclei template id or the testssl.sh check id, as
+`tool` is `zap`, `nuclei` or `testssl`. `id` is the ZAP plugin id, the Nuclei template id or the testssl.sh check id, as
 shown in the summary. An optional `where` limits the acceptance to findings whose location contains it. Use it for what
 only concerns the throwaway instance, such as its development certificate (`"where": "host.docker.internal"`), so that the
 same finding on your real front still fails the run. The shipped file accepts that way the four testssl.sh findings of

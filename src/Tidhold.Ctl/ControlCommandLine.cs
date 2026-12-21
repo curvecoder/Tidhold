@@ -19,7 +19,7 @@ internal static class ControlCommandLine
         Usage: tidholdctl <command>
 
           update <archive> [--allow-downgrade]
-                                         Install the release archive, switch to it and check it; return to the
+                                         Install the release archive, switch to it and check it. Return to the
                                          previous release if a check fails. SHA256SUMS.txt and SHA256SUMS.txt.sig
                                          must be beside it. A release older than the running one is refused unless
                                          --allow-downgrade is given.

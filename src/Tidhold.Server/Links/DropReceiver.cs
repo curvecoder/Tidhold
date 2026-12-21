@@ -9,7 +9,7 @@ using Tidhold.Server.Storage;
 namespace Tidhold.Server.Links;
 
 /// <summary>What one send through a drop link gave: the names received, or why nothing was kept.</summary>
-/// <param name="CountedBytes">Bytes the link counted although the files were refused afterwards; zero in nearly every case.</param>
+/// <param name="CountedBytes">Bytes the link counted although the files were refused afterwards. Zero in nearly every case.</param>
 internal sealed record DropOutcome(IReadOnlyList<string>? Names, int StatusCode, string? Error, long CountedBytes = 0)
 {
     public static DropOutcome Refused(int statusCode, string error) => new(null, statusCode, error);
@@ -59,12 +59,12 @@ internal sealed partial class DropReceiver(
         using var slot = slots.TryTake(link.Id, links.Value.MaximumConcurrentDropsPerLink);
         if (slot is null)
         {
-            return DropOutcome.Refused(StatusCodes.Status429TooManyRequests, "Too many files are being sent to this folder; try again in a moment.");
+            return DropOutcome.Refused(StatusCodes.Status429TooManyRequests, "Too many files are being sent to this folder. Try again in a moment.");
         }
 
         if (!new UploadSpace(freeSpace, folder.LocationRootPath, MinimumFreeBytes, long.MaxValue).Allows(context.Request.ContentLength ?? 0))
         {
-            return DropOutcome.Refused(StatusCodes.Status507InsufficientStorage, "The server has no room for these files; tell the person who sent the link.");
+            return DropOutcome.Refused(StatusCodes.Status507InsufficientStorage, "The server has no room for these files. Tell the person who sent the link.");
         }
 
         using var reservation = await quotas.ReserveAsync(link.OwnerId, context.Request.ContentLength ?? 0, context.RequestAborted).ConfigureAwait(false);
@@ -77,14 +77,14 @@ internal sealed partial class DropReceiver(
         }
         finally
         {
-            // Gone already once published; otherwise the staged files of a refused, failed or aborted send go now.
+            // Gone already once published. Otherwise the staged files of a refused, failed or aborted send go now.
             DeleteStaged(staged);
         }
     }
 
     private long MinimumFreeBytes => storage.Value.MinimumFreeSpaceMegabytes * BytesPerMegabyte;
 
-    // Each file part carries its own headers, which the multipart reader caps; they come on top of the bytes of the files.
+    // Each file part carries its own headers, which the multipart reader caps. They come on top of the bytes of the files.
     private static long FramingBytes(PublicLinksOptions options) => (long)options.MaximumDropFiles * MultipartReader.DefaultHeadersLengthLimit;
 
     private async Task<DropOutcome?> StageAsync(HttpContext context, MultipartReader reader, FileAccessGrant folder, DropBudget budget, List<StagedFile> staged)
@@ -106,7 +106,7 @@ internal sealed partial class DropReceiver(
             // Stored in the composed form the rest of the server uses, so that a name is recognised as taken however it was typed.
             if (RelativePath.Parse(name, rules).Path is not { } parsed)
             {
-                return DropOutcome.Refused(StatusCodes.Status400BadRequest, "A file name is not valid; rename the file and send it again.");
+                return DropOutcome.Refused(StatusCodes.Status400BadRequest, "A file name is not valid. Rename the file and send it again.");
             }
 
             var space = new UploadSpace(freeSpace, folder.LocationRootPath, MinimumFreeBytes, budget.Smallest - total);
@@ -128,7 +128,7 @@ internal sealed partial class DropReceiver(
             if (length == 0)
             {
                 // An empty file costs nothing against the amount, so it would let a link that is full still fill the folder.
-                return DropOutcome.Refused(StatusCodes.Status400BadRequest, "A file is empty; empty files are not accepted.");
+                return DropOutcome.Refused(StatusCodes.Status400BadRequest, "A file is empty. Empty files are not accepted.");
             }
 
             total += length;
@@ -160,8 +160,8 @@ internal sealed partial class DropReceiver(
     {
         CopyOutcome.TooLarge => DropOutcome.Refused(StatusCodes.Status413RequestEntityTooLarge, "A file is larger than the server accepts."),
         CopyOutcome.QuotaUsedUp when budget.LinkIsSmallest => DropOutcome.Refused(StatusCodes.Status413RequestEntityTooLarge, "These files are more than this link may still receive."),
-        CopyOutcome.QuotaUsedUp => DropOutcome.Refused(StatusCodes.Status507InsufficientStorage, "The space of this folder is full; tell the person who sent the link."),
-        CopyOutcome.DiskFull => DropOutcome.Refused(StatusCodes.Status507InsufficientStorage, "The server has no room for these files; tell the person who sent the link."),
+        CopyOutcome.QuotaUsedUp => DropOutcome.Refused(StatusCodes.Status507InsufficientStorage, "The space of this folder is full. Tell the person who sent the link."),
+        CopyOutcome.DiskFull => DropOutcome.Refused(StatusCodes.Status507InsufficientStorage, "The server has no room for these files. Tell the person who sent the link."),
         _ => null,
     };
 
@@ -225,14 +225,14 @@ internal sealed partial class DropReceiver(
             }
             catch (IOException) when (File.Exists(target) || Directory.Exists(target))
             {
-                // Another send or a new folder took the name between the check and the move; the next number is tried.
+                // Another send or a new folder took the name between the check and the move. The next number is tried.
             }
         }
 
         return false;
     }
 
-    // Browsers send the bare name; some older ones send the whole path the file had on the visitor's computer.
+    // Browsers send the bare name. Some older ones send the whole path the file had on the visitor's computer.
     private static string? FileNameOf(MultipartSection section)
     {
         if (!ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition)

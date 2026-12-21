@@ -5,7 +5,7 @@ internal sealed class TrashItem
 {
     public Guid Id { get; init; }
 
-    /// <summary>Owner of the home the entry was deleted from; only the owner sees and restores it.</summary>
+    /// <summary>Owner of the home the entry was deleted from. Only the owner sees and restores it.</summary>
     public Guid OwnerId { get; init; }
 
     /// <summary>Storage location whose trash folder holds the entry.</summary>

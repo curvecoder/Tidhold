@@ -30,7 +30,7 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
         ResolveAsync(context, path, required, FileLockScope.Entry);
 
     /// <summary>
-    /// Resolves <paramref name="path"/> as <see cref="ResolveAsync(HttpContext, string?, SpaceAccess)"/> does; a change that
+    /// Resolves <paramref name="path"/> as <see cref="ResolveAsync(HttpContext, string?, SpaceAccess)"/> does. A change that
     /// writes (<see cref="SpaceAccess.Write"/>) is refused with 423 while a WebDAV lock of the <paramref name="scope"/> forbids it.
     /// Sharing or linking needs a higher right but writes nothing, so locks do not forbid it.
     /// </summary>
@@ -64,7 +64,7 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
             && locks.Blocking(userId, granted.OwnerId, granted.HomePathOf(relative), FileLockStore.SubmittedTokens(context.Request), scope) is not null)
         {
             return (null, relative, TypedResults.Problem(
-                "A WebDAV client, such as a mapped drive, has locked this file or folder; it can be changed once the client releases the lock or the lock expires.",
+                "A WebDAV client, such as a mapped drive, has locked this file or folder. It can be changed once the client releases the lock or the lock expires.",
                 statusCode: StatusCodes.Status423Locked,
                 title: "This file is locked."));
         }
@@ -85,11 +85,11 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
                 statusCode: StatusCodes.Status423Locked,
                 title: "These files are read-only for now.")),
             { Refusal: FileAccessRefusal.LinkInPath } => (null, relative, TypedResults.Problem(
-                "A folder of this path is a link created outside Tidhold; ask the administrator to remove it.",
+                "A folder of this path is a link created outside Tidhold. Ask the administrator to remove it.",
                 statusCode: StatusCodes.Status403Forbidden,
                 title: "This path cannot be used.")),
             _ => (null, relative, TypedResults.Problem(
-                "The disk that holds your files cannot be reached; the administrator has been told by the health checks.",
+                "The disk that holds your files cannot be reached. The administrator has been told by the health checks.",
                 statusCode: StatusCodes.Status503ServiceUnavailable,
                 title: "Your files are unavailable.")),
         };

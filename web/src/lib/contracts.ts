@@ -79,7 +79,7 @@ export interface UserSummary {
   requestLimit: number | null
 }
 
-/** A setting as the administration shows it (ADR 0024); a secret never carries its value. */
+/** A setting as the administration shows it (ADR 0024). A secret never carries its value. */
 export interface SettingView {
   key: string
   kind: 'text' | 'number' | 'boolean' | 'duration' | 'list' | 'choice'
@@ -194,7 +194,7 @@ export interface LinkLimits {
   maximumDropMegabytes: number
 }
 
-/** A public link just created; its token is shown this once. */
+/** A public link just created. Its token is shown this once. */
 export interface LinkCreated {
   id: string
   token: string
@@ -347,7 +347,7 @@ export interface ChatPerson {
   displayName: string
 }
 
-/** A message as the reader sees it; authorName is null once the author's account is deleted. */
+/** A message as the reader sees it. AuthorName is null once the author's account is deleted. */
 export interface ChatMessage {
   id: number
   conversationId: string

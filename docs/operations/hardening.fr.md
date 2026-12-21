@@ -2,7 +2,7 @@
 
 Tidhold refuse déjà ce qu'il n'attend pas, et la version livrée limite ce que le service peut faire. Ce guide couvre ce
 que seul l'administrateur peut régler autour : le conteneur, le proxy, le réseau et les sauvegardes. Chaque section est
-indépendante ; les trois premières prennent quelques minutes et ferment l'essentiel de la surface.
+indépendante. Les trois premières prennent quelques minutes et ferment l'essentiel de la surface.
 
 ## 1. Garder l'administration sur le réseau local
 
@@ -16,7 +16,7 @@ domestique :
 ```
 
 Depuis tout autre réseau, l'API d'administration refuse chaque requête (403). Cela ne fonctionne qu'une fois le proxy
-déclaré dans `Tidhold:ReverseProxy:KnownProxies` ; sinon, toutes les requêtes semblent venir du proxy. L'administration
+déclaré dans `Tidhold:ReverseProxy:KnownProxies`. Sinon, toutes les requêtes semblent venir du proxy. L'administration
 exige en outre un administrateur connecté avec deux facteurs (application d'authentification ou clé d'accès), quel que
 soit ce réglage : un compte administrateur sans second facteur ne peut pas l'ouvrir.
 
@@ -29,12 +29,12 @@ Le fichier de service refuse déjà toutes les adresses sauf les réseaux locaux
 LXC, cela repose sur une fonction du noyau que Proxmox ne donne pas toujours aux conteneurs : ajoutez donc le pare-feu du
 conteneur, qui fonctionne dans tous les cas. Dans l'interface web de Proxmox, sur le conteneur Tidhold :
 
-1. **Firewall > Options** : mettez **Firewall** à **Yes** et **Output policy** à **DROP** ; laissez **Input policy** à
+1. **Firewall > Options** : mettez **Firewall** à **Yes** et **Output policy** à **DROP**. Laissez **Input policy** à
    **ACCEPT**, sauf si vous filtrez déjà le trafic entrant.
 2. **Firewall > Add**, direction **out**, action **ACCEPT**, une règle pour chacun :
    - destination votre réseau local (par exemple `192.168.68.0/24`), pour Nginx Proxy Manager et le DNS ;
    - destination les miroirs Debian, protocole `tcp`, ports `80,443`, uniquement pendant la mise à jour du système ou de
-     Tidhold ; désactivez ensuite la règle.
+     Tidhold. Désactivez ensuite la règle.
 3. Dans les réglages **Network** du conteneur, cochez **Firewall** sur son interface réseau, sinon les règles ne
    s'appliquent pas.
 
@@ -48,20 +48,20 @@ de le lancer.
 
 Dans Nginx Proxy Manager, sur l'hôte proxy de Tidhold (détails dans [nginx-proxy-manager.fr.md](nginx-proxy-manager.fr.md)) :
 
-- **SSL** : Force SSL et HTTP/2 activés ; HSTS **désactivé** (Tidhold l'envoie lui-même, deux en-têtes se
+- **SSL** : Force SSL et HTTP/2 activés. HSTS **désactivé** (Tidhold l'envoie lui-même, deux en-têtes se
   contrediraient).
 - **Advanced** : les lignes du guide du proxy, en particulier `proxy_request_buffering off`.
-- Transfert en `http` vers l'adresse du conteneur, port `5000` ; le pare-feu du conteneur ne doit laisser que Nginx Proxy
+- Transfert en `http` vers l'adresse du conteneur, port `5000`. Le pare-feu du conteneur ne doit laisser que Nginx Proxy
   Manager joindre ce port (une règle **in** avec pour source l'adresse du proxy, puis politique d'entrée **DROP**).
 - Un enregistrement DNS `CAA` sur le domaine, comme `0 issue "letsencrypt.org"`, empêche les autres autorités d'émettre
   un certificat pour lui.
 
 ## 4. Ce que le fichier de service restreint déjà
 
-`/etc/systemd/system/tidhold.service` est fourni avec chaque version ; `get-tidhold.sh` installe le nouveau à chaque mise
+`/etc/systemd/system/tidhold.service` est fourni avec chaque version. `get-tidhold.sh` installe le nouveau à chaque mise
 à jour. Il lance Tidhold sous le compte `tidhold`, sans privilège ni moyen d'en obtenir, avec un système en lecture seule
 sauf le dossier de données, sans accès aux dossiers personnels des autres comptes, avec un jeu réduit d'appels système et
-sans réseau sortant. Pour voir la note que systemd lui donne (plus bas vaut mieux ; le fichier de service actuel obtient
+sans réseau sortant. Pour voir la note que systemd lui donne (plus bas vaut mieux, et le fichier de service actuel obtient
 environ 2,3) :
 
 ```bash

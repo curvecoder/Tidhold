@@ -15,7 +15,7 @@ internal sealed class SecondFactorSignInService(
     public Task<SignInOutcome> AuthenticatorCodeAsync(HttpContext context, SecondFactorSignInRequest request) =>
         CheckAsync(context, () => signIn.TwoFactorAuthenticatorSignInAsync(Compact(request.Code), request.RememberMe, rememberClient: false));
 
-    // Recovery codes are random enough that Identity does not lock the account on them; the address guard still counts failures.
+    // Recovery codes are random enough that Identity does not lock the account on them. The address guard still counts failures.
     public Task<SignInOutcome> RecoveryCodeAsync(HttpContext context, RecoveryCodeSignInRequest request) =>
         CheckAsync(context, () => signIn.TwoFactorRecoveryCodeSignInAsync(request.Code.Trim()));
 
@@ -54,6 +54,6 @@ internal sealed class SecondFactorSignInService(
         return failures.Fail(context, SecurityEventKind.SecondFactorFailed);
     }
 
-    // Apps show "123 456"; people type it with or without the space.
+    // Apps show "123 456". People type it with or without the space.
     private static string Compact(string code) => code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
 }

@@ -82,7 +82,7 @@ internal static class HomeMoveEndpoints
         }
         catch (DbUpdateException exception) when (ConstraintViolation.IsUniqueViolation(exception))
         {
-            return Conflict("The user opened their files meanwhile; ask for the move again.");
+            return Conflict("The user opened their files meanwhile. Ask for the move again.");
         }
 
         return TypedResults.NoContent();
@@ -151,7 +151,7 @@ internal static class HomeMoveEndpoints
         var shown = Path.GetRelativePath(source.RootPath, aside);
         if (FileAccessPolicy.HasLinkBelow(source.RootPath, aside))
         {
-            return Conflict($"{shown} in {source.Name} is a link or lies below one; Tidhold never creates one. Nothing was deleted: check the folder on the server.");
+            return Conflict($"{shown} in {source.Name} is a link or lies below one. Tidhold never creates one. Nothing was deleted: check the folder on the server.");
         }
 
         try

@@ -8,7 +8,7 @@ internal sealed class TidholdDbContextDesignFactory : IDesignTimeDbContextFactor
 {
     public TidholdDbContext CreateDbContext(string[] args)
     {
-        // Identity chooses its tables from the options of the application's services; without them it would generate
+        // Identity chooses its tables from the options of the application's services. Without them it would generate
         // the schema of version 1, which has no passkey table.
         var services = new ServiceCollection().AddTidholdIdentitySchema().BuildServiceProvider();
         var options = new DbContextOptionsBuilder<TidholdDbContext>()

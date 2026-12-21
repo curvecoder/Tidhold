@@ -2,7 +2,7 @@ using System.Net;
 
 namespace Tidhold.Server.Security;
 
-/// <summary>Kind of event written to the security log; each kind is a sign of possible abuse that fail2ban may count.</summary>
+/// <summary>Kind of event written to the security log. Each kind is a sign of possible abuse that fail2ban may count.</summary>
 internal enum SecurityEventKind
 {
     RateLimitExceeded,

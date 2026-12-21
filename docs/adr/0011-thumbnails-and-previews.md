@@ -1,7 +1,7 @@
 # ADR-0011: Thumbnails with libvips, document previews with LibreOffice on demand
 
 **Date**: 2026-12-19
-**Status**: accepted; images are decoded in a separate process since ADR 0018
+**Status**: accepted. Images are decoded in a separate process since ADR 0018
 **Deciders**: curvecoder, Claude
 
 ## Context
@@ -20,20 +20,20 @@ input handed to native parsers, and stored files must never run in the applicati
   - Files above a size or a pixel count (settings) are refused before decoding. The loader check, the pixel check and
     the thumbnail all read one open file, so a file replaced meanwhile cannot get past the checks. The default pixel
     limit (40 million) bounds one thumbnail to about 120 MB, the cost of formats libvips must decode whole.
-  - A gate limits the thumbnails made at once and the requests waiting; beyond that the server answers 503 with
+  - A gate limits the thumbnails made at once and the requests waiting. Beyond that the server answers 503 with
     Retry-After and the interface keeps the file icon.
   - Thumbnails are WebP without metadata, cached on disk under a name derived from the full path, the size and the
     last write time and length of the source, so a changed file gets a new thumbnail. A background task trims the cache
     to a maximum size, least recently used first.
   - The route follows the same access rules as the download: the home or a share with at least the read right.
 - **Document previews** are PDF.
-  - A PDF file is shown as it is; an office document is converted by LibreOffice (`soffice --headless --convert-to pdf`)
+  - A PDF file is shown as it is. An office document is converted by LibreOffice (`soffice --headless --convert-to pdf`)
     when the administrator sets its path. Without it, only PDF files have a preview.
   - Conversion runs one at a time (setting), with a time limit, in a temporary folder per conversion holding a copy of
     the document and a private profile that turns off macros, Java and link updates. LibreOffice gets none of the
     server's environment. A PDF above a size (setting) is dropped, no conversion starts when the disk is nearly full,
     and the cache is trimmed after each conversion. The result is cached like thumbnails.
-  - The path of LibreOffice may name a sandboxing wrapper; `deploy/libreoffice/tidhold-soffice` runs it under
+  - The path of LibreOffice may name a sandboxing wrapper. `deploy/libreoffice/tidhold-soffice` runs it under
     bubblewrap with no network and only the conversion folder visible.
   - The preview is served inline only after checking that it starts with `%PDF-`, as `application/pdf` with nosniff and
     no-store: the browser's own PDF viewer shows it, and no stored file can be served as HTML.
@@ -43,7 +43,7 @@ input handed to native parsers, and stored files must never run in the applicati
 
 ### ImageSharp or SkiaSharp
 - **Pros**: managed (ImageSharp) or already common (SkiaSharp).
-- **Cons**: both decode the whole bitmap; a 50-megapixel photo costs about 200 MB.
+- **Cons**: both decode the whole bitmap. A 50-megapixel photo costs about 200 MB.
 - **Why not**: memory is the first constraint.
 
 ### Rendering PDF pages to images on the server
@@ -54,7 +54,7 @@ input handed to native parsers, and stored files must never run in the applicati
 ### Collabora or OnlyOffice
 - **Pros**: editing and faithful rendering.
 - **Cons**: a second server of 1 to 2 GB of memory.
-- **Why not**: out of scope; WOPI stays an option (roadmap, optional).
+- **Why not**: out of scope. WOPI stays an option (roadmap, optional).
 
 ## Consequences
 
@@ -68,8 +68,8 @@ input handed to native parsers, and stored files must never run in the applicati
 
 ### Risks
 - libvips and LibreOffice parse untrusted files: the allow-list, the size and pixel limits, the time limit and running
-  conversions one at a time reduce the exposure; keeping both up to date matters, and the operations guide says so.
-- LibreOffice runs as the server's user unless the administrator installs the bubblewrap wrapper; without it, a crafted
+  conversions one at a time reduce the exposure. Keeping both up to date matters, and the operations guide says so.
+- LibreOffice runs as the server's user unless the administrator installs the bubblewrap wrapper. Without it, a crafted
   document could still read files that user can read. The operations guide makes the wrapper the recommended setup for
   a server open to the Internet.
 - The thumbnail and conversion gates are shared by all users: one account can keep them full, and others then get 503

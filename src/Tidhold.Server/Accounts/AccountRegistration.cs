@@ -142,7 +142,7 @@ internal static partial class AccountRegistration
             {
                 validator.ValidationInterval = accounts.Value.SessionValidationInterval;
 
-                // Identity rebuilds the session from the account at each check and drops the two-factor mark; it is carried over.
+                // Identity rebuilds the session from the account at each check and drops the two-factor mark. It is carried over.
                 validator.OnRefreshingPrincipal = context =>
                 {
                     AccountClaims.CarryOver(context.CurrentPrincipal, context.NewPrincipal);
@@ -161,7 +161,7 @@ internal static partial class AccountRegistration
                 cookie.ExpireTimeSpan = accounts.Value.SessionLifetime;
                 cookie.SlidingExpiration = true;
 
-                // The API answers with status codes; the interface decides where to go, not a redirect to a login page.
+                // The API answers with status codes. The interface decides where to go, not a redirect to a login page.
                 cookie.Events.OnRedirectToLogin = context => WriteStatus(context.Response, StatusCodes.Status401Unauthorized);
                 cookie.Events.OnRedirectToAccessDenied = context => WriteStatus(context.Response, StatusCodes.Status403Forbidden);
             });

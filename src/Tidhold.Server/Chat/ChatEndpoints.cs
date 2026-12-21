@@ -112,7 +112,7 @@ internal static class ChatEndpoints
         }
     }
 
-    // True when a message is waiting, false when the keep-alive interval passed first; a client that leaves ends the stream.
+    // True when a message is waiting, false when the keep-alive interval passed first. A client that leaves ends the stream.
     private static async Task<bool> WaitAsync(ChatEvents.Subscription subscription, TimeSpan interval, TimeProvider time, CancellationToken cancellationToken)
     {
         using var tick = new CancellationTokenSource(interval, time);

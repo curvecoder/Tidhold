@@ -27,7 +27,7 @@ internal sealed class BlockList(IServiceScopeFactory scopes, TimeProvider timePr
         return entries.Any(entry => (entry.ExpiresAt is null || entry.ExpiresAt > now) && entry.Network.Contains(normalized));
     }
 
-    /// <summary>Called after the database changed; called after the commit, so a later read sees the change.</summary>
+    /// <summary>Called after the database changed. Called after the commit, so a later read sees the change.</summary>
     public void Invalidate() => Interlocked.Increment(ref _generation);
 
     public void Dispose() => _loading.Dispose();
@@ -70,7 +70,7 @@ internal sealed class BlockList(IServiceScopeFactory scopes, TimeProvider timePr
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            // Rows are validated when added; one that no longer parses is skipped rather than blocking nobody or everybody.
+            // Rows are validated when added. One that no longer parses is skipped rather than blocking nobody or everybody.
             List<Entry> entries = [];
             foreach (var row in rows)
             {

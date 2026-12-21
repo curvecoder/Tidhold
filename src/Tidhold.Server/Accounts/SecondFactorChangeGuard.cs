@@ -10,7 +10,7 @@ namespace Tidhold.Server.Accounts;
 internal sealed class SecondFactorChangeGuard(UserManager<TidholdUser> users, PasswordSignInService passwords)
 {
     /// <summary>Returns the user, or the answer refusing the change.</summary>
-    /// <param name="currentPassword">Checked like a sign-in when given; null for changes that only need the session.</param>
+    /// <param name="currentPassword">Checked like a sign-in when given, and null for changes that only need the session.</param>
     public async Task<(TidholdUser User, IResult? Refusal)> AuthorizeAsync(HttpContext context, string? currentPassword)
     {
         var user = await users.GetUserAsync(context.User).ConfigureAwait(false);

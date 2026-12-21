@@ -7,7 +7,7 @@
 - la version, l'heure de démarrage, la mémoire utilisée, l'environnement d'exécution et le dossier des données ;
 - chaque contrôle de santé : `database`, `data-directory`, `free-space` et `storage-locations` (un emplacement de stockage
   injoignable ou presque plein apparaît en Degraded) ;
-- comment les requêtes arrivent au serveur : `the proxy is trusted` signifie que l'adresse du client est la vraie ;
+- comment les requêtes arrivent au serveur : `the proxy is trusted` signifie que l'adresse du client est la vraie.
   `a proxy sends X-Forwarded-For but is not trusted` signifie qu'il manque l'adresse du proxy dans
   `Tidhold:ReverseProxy:KnownProxies` ;
 - si les miniatures sont faites dans le bac à sable et si les aperçus Office sont activés ;
@@ -55,7 +55,7 @@ toutes les `RepeatInterval` tant que son problème dure. Tous les réglages sont
 }
 ```
 
-`Security` vaut `StartTls` par défaut (port 587) ; utilisez `SslOnConnect` pour le port 465. `None` est refusé quand un
+`Security` vaut `StartTls` par défaut (port 587). Utilisez `SslOnConnect` pour le port 465. `None` est refusé quand un
 mot de passe est réglé.
 
 ### Laisser le service joindre le canal

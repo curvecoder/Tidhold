@@ -8,7 +8,7 @@ namespace Tidhold.Server.Localization;
 /// <summary>
 /// Puts the texts the server writes in English (error titles and details, alerts) in another language, from the keys
 /// starting with <c>server.</c> of the interface's translation files (ADR 0031). The English file holds each text as a
-/// template whose <c>{name}</c> placeholders stand for the values the code puts in; a text that matches a template is
+/// template whose <c>{name}</c> placeholders stand for the values the code puts in. A text that matches a template is
 /// replaced by the same key of the other language, with the same values.
 /// </summary>
 internal sealed partial class ServerTexts
@@ -39,7 +39,7 @@ internal sealed partial class ServerTexts
     /// <summary>Languages there is a translation file for.</summary>
     public IReadOnlyCollection<string> Languages => _languages.Keys;
 
-    /// <summary>Reads every translation file of <paramref name="folder"/>; a file is named after its language, such as <c>fr.json</c>.</summary>
+    /// <summary>Reads every translation file of <paramref name="folder"/>. A file is named after its language, such as <c>fr.json</c>.</summary>
     public static ServerTexts Load(string folder)
     {
         var languages = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
@@ -83,7 +83,7 @@ internal sealed partial class ServerTexts
         return Fallback;
     }
 
-    /// <summary>The text in <paramref name="language"/>; the text itself when it has no translation there.</summary>
+    /// <summary>The text in <paramref name="language"/>. The text itself when it has no translation there.</summary>
     public string Translate(string text, string language)
     {
         if (string.Equals(language, Fallback, StringComparison.OrdinalIgnoreCase) || !_languages.TryGetValue(language, out var target))

@@ -19,7 +19,7 @@ internal sealed class TrashItemConfiguration : IEntityTypeConfiguration<TrashIte
         builder.HasIndex(item => item.DeletedAt);
         builder.HasOne<TidholdUser>().WithMany().HasForeignKey(item => item.OwnerId).OnDelete(DeleteBehavior.Cascade);
 
-        // The removal of a location checks for trash first; the database refuses it as a last guard.
+        // The removal of a location checks for trash first. The database refuses it as a last guard.
         builder.HasOne<StorageLocation>().WithMany().HasForeignKey(item => item.LocationId).OnDelete(DeleteBehavior.Restrict);
     }
 }

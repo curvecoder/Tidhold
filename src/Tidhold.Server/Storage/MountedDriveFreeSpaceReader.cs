@@ -20,7 +20,7 @@ internal sealed partial class MountedDriveFreeSpaceReader(ILogger<MountedDriveFr
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // Readiness reports Degraded when the value is unknown; the cause stays in the log for the administrator.
+            // Readiness reports Degraded when the value is unknown. The cause stays in the log for the administrator.
             LogFreeSpaceNotReadable(logger, directory, exception);
             return null;
         }

@@ -4,8 +4,8 @@ namespace Tidhold.Ctl;
 
 /// <summary>
 /// The installation folder (ADR 0012): releases side by side under releases/, the active one named in current-release
-/// and the one before in previous-release. Each file is replaced by a rename, so a reader never sees half a name;
-/// a crash between the two renames can leave previous-release equal to current-release, which rollback then refuses.
+/// and the one before in previous-release. Each file is replaced by a rename, so a reader never sees half a name.
+/// A crash between the two renames can leave previous-release equal to current-release, which rollback then refuses.
 /// </summary>
 internal sealed class ReleaseLayout(IOptions<ReleasesOptions> options, TimeProvider timeProvider)
 {

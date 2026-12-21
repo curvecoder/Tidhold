@@ -50,7 +50,7 @@ internal sealed partial class HomeMoveWorker(IServiceScopeFactory scopes, HomeMo
             }
             catch (Exception exception) when (exception is DbException or DbUpdateException)
             {
-                // A database error must not stop the whole server; the move stays in its state and is tried again when the next
+                // A database error must not stop the whole server. The move stays in its state and is tried again when the next
                 // move is asked for or, if it was copying, restarted at the next start.
                 LogDatabaseError(exception);
                 return false;

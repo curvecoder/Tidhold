@@ -69,7 +69,7 @@ internal static class DavReadEndpoints
             return failure ?? TypedResults.NotFound();
         }
 
-        // A folder has no content to download over WebDAV; its entries come from PROPFIND.
+        // A folder has no content to download over WebDAV. Its entries come from PROPFIND.
         return Directory.Exists(grant.FullPath)
             ? TypedResults.StatusCode(StatusCodes.Status405MethodNotAllowed)
             : await FileEndpoints.DownloadAsync(context, path, resolver).ConfigureAwait(false);
@@ -132,14 +132,14 @@ internal static class DavReadEndpoints
             return DavXml.Lock(StatusCodes.Status200OK, href, renewed.Token, renewed.Infinite, lifetime);
         }
 
-        // Depth defaults to infinity; on a file it changes nothing (RFC 4918 9.10.3).
+        // Depth defaults to infinity. On a file it changes nothing (RFC 4918 9.10.3).
         var infinite = isFolder && !string.Equals(context.Request.Headers["Depth"].ToString(), "0", StringComparison.Ordinal);
         var (taken, refusal) = locks.Take(userId, grant.OwnerId, homePath, infinite, lifetime, options.Value.MaximumLocksPerAccount);
         if (taken is null)
         {
             return refusal == FileLockRefusal.TooMany
                 ? TypedResults.Problem(
-                    $"This account holds {options.Value.MaximumLocksPerAccount} locks already; a client must release some first.",
+                    $"This account holds {options.Value.MaximumLocksPerAccount} locks already. A client must release some first.",
                     statusCode: StatusCodes.Status503ServiceUnavailable,
                     title: "Too many locks.")
                 : TypedResults.StatusCode(StatusCodes.Status423Locked);
@@ -149,7 +149,7 @@ internal static class DavReadEndpoints
         return DavXml.Lock(StatusCodes.Status200OK, href, taken.Token, taken.Infinite, lifetime);
     }
 
-    /// <summary>Releases a lock of the account; another account's lock stays, even when its token is known.</summary>
+    /// <summary>Releases a lock of the account. Another account's lock stays, even when its token is known.</summary>
     public static async Task<IResult> UnlockAsync(HttpContext context, string? path, FileRequestResolver resolver, FileLockStore locks, UserManager<TidholdUser> users)
     {
         var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);

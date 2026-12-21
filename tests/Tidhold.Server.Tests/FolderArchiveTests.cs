@@ -51,7 +51,7 @@ public sealed class FolderArchiveTests
         }
         finally
         {
-            // Removes the link only; a recursive delete of the data directory refuses to walk through it.
+            // Removes the link only. A recursive delete of the data directory refuses to walk through it.
             Directory.Delete(link);
         }
     }

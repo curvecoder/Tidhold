@@ -15,7 +15,7 @@ internal sealed partial class TrashPurger(
     TimeProvider clock,
     ILogger<TrashPurger> logger)
 {
-    /// <summary>Deletes the expired entries, a batch at a time; an entry that cannot be deleted waits for the next pass.</summary>
+    /// <summary>Deletes the expired entries, a batch at a time. An entry that cannot be deleted waits for the next pass.</summary>
     public async Task PurgeExpiredAsync(CancellationToken cancellationToken)
     {
         var settings = options.Value;
@@ -129,7 +129,7 @@ internal sealed partial class TrashPurger(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The server must start even when a leftover is held open; it only takes disk space until the next start.
+            // The server must start even when a leftover is held open. It only takes disk space until the next start.
             LogLeftoverKept(exception, folder);
         }
     }
@@ -174,19 +174,19 @@ internal sealed partial class TrashPurger(
     [LoggerMessage(Level = LogLevel.Information, Message = "Version {Id} of {Path} expired and was deleted.")]
     private partial void LogVersionExpired(Guid id, string path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Version {Id} of {Path} expired but could not be deleted; the next pass tries again.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Version {Id} of {Path} expired but could not be deleted. The next pass tries again.")]
     private partial void LogVersionNotDeleted(Exception exception, Guid id, string path);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Trash entry {Id} ({Path}) expired and was deleted.")]
     private partial void LogExpiredDeleted(Guid id, string path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Trash entry {Id} ({Path}) expired but could not be deleted; the next pass tries again.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Trash entry {Id} ({Path}) expired but could not be deleted. The next pass tries again.")]
     private partial void LogExpiredNotDeleted(Exception exception, Guid id, string path);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Removed {Path}, left in the trash by a stop.")]
     private partial void LogLeftoverRemoved(string path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not remove {Path}, left in the trash by a stop; the next start tries again.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not remove {Path}, left in the trash by a stop. The next start tries again.")]
     private partial void LogLeftoverKept(Exception exception, string path);
 }
 
@@ -222,12 +222,12 @@ internal sealed partial class TrashPurgeWorker(
             }
             catch (Exception exception) when (exception is DbException or DbUpdateException or IOException or UnauthorizedAccessException)
             {
-                // A busy database or an unreadable folder must not stop the server; the entries wait for the next pass.
+                // A busy database or an unreadable folder must not stop the server. The entries wait for the next pass.
                 LogPassFailed(exception);
             }
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "A pass over the trash failed; the next pass tries again.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "A pass over the trash failed. The next pass tries again.")]
     private partial void LogPassFailed(Exception exception);
 }

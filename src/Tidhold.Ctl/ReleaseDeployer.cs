@@ -18,7 +18,7 @@ internal sealed class ReleaseDeployer(
         using var held = layout.TryLock();
         if (held is null)
         {
-            return await FailAsync("Another tidholdctl operation is running; nothing was changed.").ConfigureAwait(false);
+            return await FailAsync("Another tidholdctl operation is running. Nothing was changed.").ConfigureAwait(false);
         }
 
         var extracted = await ExtractCheckedAsync(archive, allowDowngrade, cancellationToken).ConfigureAwait(false);
@@ -29,7 +29,7 @@ internal sealed class ReleaseDeployer(
 
         var (current, previous) = (layout.Current, layout.Previous);
         layout.Point(version, current);
-        await output.WriteLineAsync($"Release {version} is installed; restarting the server on it.").ConfigureAwait(false);
+        await output.WriteLineAsync($"Release {version} is installed. Restarting the server on it.").ConfigureAwait(false);
         if (await SwitchAsync(ServiceAction.Restart, cancellationToken).ConfigureAwait(false))
         {
             await output.WriteLineAsync($"Release {version} is running.").ConfigureAwait(false);
@@ -40,15 +40,15 @@ internal sealed class ReleaseDeployer(
         {
             // Nothing to return to: remove the release so that running the installation again tries it afresh.
             layout.Forget(version);
-            return await FailAsync($"Release {version} does not work and no release was active before it; it was removed so the installation can be run again. Read the server's journal (journalctl -u tidhold).").ConfigureAwait(false);
+            return await FailAsync($"Release {version} does not work and no release was active before it. It was removed so the installation can be run again. Read the server's journal (journalctl -u tidhold).").ConfigureAwait(false);
         }
 
         layout.Point(current, previous);
-        await output.WriteLineAsync($"Release {version} does not work; returning to {current}.").ConfigureAwait(false);
+        await output.WriteLineAsync($"Release {version} does not work. Returning to {current}.").ConfigureAwait(false);
         await failures.RecordAsync(version, current, cancellationToken).ConfigureAwait(false);
         var restored = await SwitchAsync(ServiceAction.Restart, cancellationToken).ConfigureAwait(false);
         return await FailAsync(restored
-            ? $"Release {current} is running again. Release {version} stays in {layout.FolderOf(version)} for inspection. If it migrated the database, {current} runs on the migrated schema (ADR 0004); the backup written before the migration is in {options.Value.BackupDirectory}."
+            ? $"Release {current} is running again. Release {version} stays in {layout.FolderOf(version)} for inspection. If it migrated the database, {current} runs on the migrated schema (ADR 0004). The backup written before the migration is in {options.Value.BackupDirectory}."
             : $"Release {current} does not answer either: read the server's journal (journalctl -u tidhold).").ConfigureAwait(false);
     }
 
@@ -91,12 +91,12 @@ internal sealed class ReleaseDeployer(
         using var held = layout.TryLock();
         if (held is null)
         {
-            return await FailAsync("Another tidholdctl operation is running; nothing was changed.").ConfigureAwait(false);
+            return await FailAsync("Another tidholdctl operation is running. Nothing was changed.").ConfigureAwait(false);
         }
 
         if (layout.Current is not { } current || layout.Previous is not { } previous || !layout.IsInstalled(previous))
         {
-            return await FailAsync("There is no previous release to return to; nothing was changed.").ConfigureAwait(false);
+            return await FailAsync("There is no previous release to return to. Nothing was changed.").ConfigureAwait(false);
         }
 
         if (!restoreDatabase)
@@ -118,7 +118,7 @@ internal sealed class ReleaseDeployer(
 
         if (await service.RunAsync(ServiceAction.Stop, cancellationToken).ConfigureAwait(false) is { } notStopped)
         {
-            return await FailAsync($"The server could not be stopped ({notStopped}); nothing was changed.").ConfigureAwait(false);
+            return await FailAsync($"The server could not be stopped ({notStopped}). Nothing was changed.").ConfigureAwait(false);
         }
 
         return await RestoreAndSwitchAsync(backup, current, previous, cancellationToken).ConfigureAwait(false);
@@ -140,7 +140,7 @@ internal sealed class ReleaseDeployer(
         }
 
         layout.Point(previous, current);
-        await output.WriteLineAsync($"The database is back to {Path.GetFileName(backup)}; the one it replaced is kept as {aside}. Returning from {current} to {previous}.").ConfigureAwait(false);
+        await output.WriteLineAsync($"The database is back to {Path.GetFileName(backup)}. The one it replaced is kept as {aside}. Returning from {current} to {previous}.").ConfigureAwait(false);
         return await ReportSwitchAsync(previous, ServiceAction.Start, cancellationToken).ConfigureAwait(false);
     }
 
@@ -149,7 +149,7 @@ internal sealed class ReleaseDeployer(
         using var held = layout.TryLock();
         if (held is null)
         {
-            return await FailAsync("Another tidholdctl operation is running; nothing was changed.").ConfigureAwait(false);
+            return await FailAsync("Another tidholdctl operation is running. Nothing was changed.").ConfigureAwait(false);
         }
 
         var kept = new[] { layout.Current, layout.Previous }.OfType<ReleaseVersion>().ToHashSet();
@@ -184,7 +184,7 @@ internal sealed class ReleaseDeployer(
         return await FailAsync($"Release {version} does not answer: read the server's journal (journalctl -u tidhold).").ConfigureAwait(false);
     }
 
-    /// <summary>Starts or restarts the server, then checks it; writes each failure.</summary>
+    /// <summary>Starts or restarts the server, then checks it. Writes each failure.</summary>
     private async Task<bool> SwitchAsync(ServiceAction action, CancellationToken cancellationToken)
     {
         if (await service.RunAsync(action, cancellationToken).ConfigureAwait(false) is { } failed)

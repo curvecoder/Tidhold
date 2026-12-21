@@ -13,7 +13,7 @@ if (-not $SonarToken -and (Test-Path "$PSScriptRoot/.sonar-token")) {
     $SonarToken = (Get-Content "$PSScriptRoot/.sonar-token" -Raw).Trim()
 }
 
-# Single place that resolves the folder of regenerable outputs (charter 1.1); Directory.Build.props and
+# Single place that resolves the folder of regenerable outputs (charter 1.1). Directory.Build.props and
 # web/vite.config.ts apply the same rule.
 $artifactsRoot = if ($env:ARTIFACTS_ROOT) { $env:ARTIFACTS_ROOT }
                  elseif ($IsLinux -or $IsMacOS) { Join-Path $HOME "Claude/Temp" }
@@ -57,7 +57,7 @@ elseif ([string]::IsNullOrWhiteSpace($SonarToken)) {
 try {
     Write-Step "0. Checking prerequisites"
     if (-not (Get-Command "node" -ErrorAction SilentlyContinue)) {
-        throw "Node.js not found in PATH. It builds the interface (web/); it is not needed in production."
+        throw "Node.js not found in PATH. It builds the interface (web/). It is not needed in production."
     }
 
     if (-not $sonarSkipReason) {
@@ -116,7 +116,7 @@ try {
     Assert-NoVulnerablePackage
     Push-Location web
     try {
-        # Only the packages shipped in the interface block the pipeline; build tools never reach a browser.
+        # Only the packages shipped in the interface block the pipeline. Build tools never reach a browser.
         npm audit --omit=dev --audit-level=low
         Assert-LastExitCode "An interface package has a known vulnerability."
     }

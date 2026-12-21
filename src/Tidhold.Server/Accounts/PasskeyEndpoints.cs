@@ -56,17 +56,17 @@ internal static class PasskeyEndpoints
 
         if ((await users.GetPasskeysAsync(user).ConfigureAwait(false)).Count >= options.Value.MaximumPerUser)
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "This account has as many passkeys as allowed; remove one first.");
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "This account has as many passkeys as allowed. Remove one first.");
         }
 
         var attestation = await signIn.PerformPasskeyAttestationAsync(request.Credential).ConfigureAwait(false);
 
-        // The options were made for the signed-in user; a credential made for another account is refused.
+        // The options were made for the signed-in user. A credential made for another account is refused.
         if (!attestation.Succeeded || !string.Equals(attestation.UserEntity.Id, user.Id.ToString("D", CultureInfo.InvariantCulture), StringComparison.Ordinal))
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal)
             {
-                ["credential"] = ["The passkey could not be verified; start again from this page."],
+                ["credential"] = ["The passkey could not be verified. Start again from this page."],
             });
         }
 

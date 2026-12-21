@@ -1,12 +1,12 @@
 namespace Tidhold.Server.Data;
 
-/// <summary>Steps of a move; the first three keep the home read-only (ADR 0013).</summary>
+/// <summary>Steps of a move. The first three keep the home read-only (ADR 0013).</summary>
 internal enum HomeMoveState
 {
     Queued = 0,
     Copying = 1,
 
-    /// <summary>The home points at the target; the old folder is still to be set aside.</summary>
+    /// <summary>The home points at the target. The old folder is still to be set aside.</summary>
     Switched = 2,
     Done = 3,
     Failed = 4,

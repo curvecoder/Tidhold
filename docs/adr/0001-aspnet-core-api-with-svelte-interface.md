@@ -6,7 +6,7 @@
 
 ## Context
 
-Tidhold replaces a Nextcloud installation used for family file sharing and ephemeral public links. Nextcloud needs PHP-FPM, a database server, Redis, cron and an office server; it is heavy in memory and hard to debug. Tidhold must run in a small LXC container on Proxmox, stay fast, and be open to other users and features (a chat among them). The file explorer, the main screen, needs drag and drop, multiple selection and parallel uploads with progress.
+Tidhold replaces a Nextcloud installation used for family file sharing and ephemeral public links. Nextcloud needs PHP-FPM, a database server, Redis, cron and an office server. It is heavy in memory and hard to debug. Tidhold must run in a small LXC container on Proxmox, stay fast, and be open to other users and features (a chat among them). The file explorer, the main screen, needs drag and drop, multiple selection and parallel uploads with progress.
 
 ## Decision
 
@@ -16,12 +16,12 @@ We build one ASP.NET Core (.NET 10, Minimal APIs, OpenAPI) process that exposes 
 
 ### Razor Pages + htmx
 - **Pros**: one language, simple debugging, very low memory.
-- **Cons**: rich interactions need hand-written JavaScript outside any structure; no complete API by construction.
+- **Cons**: rich interactions need hand-written JavaScript outside any structure. No complete API by construction.
 - **Why not**: the file explorer and the chat are the core screens, and they are the interactive kind.
 
 ### Blazor Server
 - **Pros**: C# only.
-- **Cons**: one SignalR circuit and server memory per connected user; fragile on mobile networks; unsuited to anonymous public links.
+- **Cons**: one SignalR circuit and server memory per connected user. Fragile on mobile networks. Unsuited to anonymous public links.
 - **Why not**: contradicts the memory and mobile goals.
 
 ### Blazor WebAssembly
@@ -36,7 +36,7 @@ We build one ASP.NET Core (.NET 10, Minimal APIs, OpenAPI) process that exposes 
 - The server only runs the API and file transfers: the lowest memory footprint of the options.
 
 ### Negative
-- Two languages and two toolchains (dotnet and npm); the quality harness covers both.
+- Two languages and two toolchains (dotnet and npm). The quality harness covers both.
 
 ### Risks
 - npm dependencies bring supply-chain risk: lock file, `npm ci`, `npm audit` in `verify.ps1`, few dependencies.

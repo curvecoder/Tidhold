@@ -113,7 +113,7 @@ internal static partial class FileVersionEndpoints
             {
                 null => TypedResults.NoContent(),
                 VersionRestoreFailure.LocationUnavailable => TypedResults.Problem(
-                    "The disk that holds this version cannot be reached; ask the administrator.", statusCode: StatusCodes.Status503ServiceUnavailable, title: "The version cannot be reached."),
+                    "The disk that holds this version cannot be reached. Ask the administrator.", statusCode: StatusCodes.Status503ServiceUnavailable, title: "The version cannot be reached."),
                 VersionRestoreFailure.NoRoomForCurrent => TypedResults.Problem(
                     "The current content must be kept as a version first, and it does not fit in the storage quota.", statusCode: StatusCodes.Status507InsufficientStorage, title: "Not enough space."),
                 _ => VersionNotFound(),
@@ -123,7 +123,7 @@ internal static partial class FileVersionEndpoints
         {
             // A file held open or a permission the server lacks: the file and its versions are as they were.
             LogRestoreFailed(loggers.CreateLogger(LogCategory), exception, version.Id);
-            return TypedResults.Problem("The file is in use or the server may not write it; try again in a moment.", statusCode: StatusCodes.Status409Conflict, title: "The version could not be restored.");
+            return TypedResults.Problem("The file is in use or the server may not write it. Try again in a moment.", statusCode: StatusCodes.Status409Conflict, title: "The version could not be restored.");
         }
     }
 
@@ -140,13 +140,13 @@ internal static partial class FileVersionEndpoints
         {
             return await store.DeleteAsync(version, context.RequestAborted).ConfigureAwait(false)
                 ? TypedResults.NoContent()
-                : TypedResults.Problem("The disk that holds this version cannot be reached; ask the administrator.", statusCode: StatusCodes.Status503ServiceUnavailable, title: "The version cannot be reached.");
+                : TypedResults.Problem("The disk that holds this version cannot be reached. Ask the administrator.", statusCode: StatusCodes.Status503ServiceUnavailable, title: "The version cannot be reached.");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The content could not be deleted: the version stays listed and can be deleted again.
             LogDeleteFailed(loggers.CreateLogger(LogCategory), exception, version.Id);
-            return TypedResults.Problem("The server could not delete this version; try again in a moment.", statusCode: StatusCodes.Status409Conflict, title: "The version could not be deleted.");
+            return TypedResults.Problem("The server could not delete this version. Try again in a moment.", statusCode: StatusCodes.Status409Conflict, title: "The version could not be deleted.");
         }
     }
 

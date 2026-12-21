@@ -76,7 +76,7 @@
     seenBatches = finished
   })
 
-  // Without the lists, files simply keep their names and have no Preview button; the folder still loads.
+  // Without the lists, files simply keep their names and have no Preview button. The folder still loads.
   $effect(() => {
     void api.get<PreviewCapabilities>('/api/previews/capabilities').then(
       (result) => (capabilities = result),
@@ -153,7 +153,7 @@
   }
 </script>
 
-<!-- The whole screen takes dropped files and folders; the outline shows where they will go. -->
+<!-- The whole screen takes dropped files and folders. The outline shows where they will go. -->
 <div class="drop-area" role="region" aria-label={t('files.drop-label')} data-dropping={dropping} ondragover={dragOver} ondragleave={() => (dropping = false)} ondrop={drop}>
 <div class="heading">
   <div>
@@ -423,7 +423,7 @@
     width: 192px;
   }
 
-  /* The label is the visible button; the file input inside it stays reachable for keyboards and the file picker. */
+  /* The label is the visible button. The file input inside it stays reachable for keyboards and the file picker. */
   /* Positioned so the hidden input stays inside its button instead of reaching past a phone's screen. */
   label.upload {
     position: relative;

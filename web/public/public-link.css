@@ -181,7 +181,7 @@ input {
   }
 }
 
-/* Photos of a folder link show a small thumbnail before their name; a file the browser plays keeps its download beside it. */
+/* Photos of a folder link show a small thumbnail before their name. A file the browser plays keeps its download beside it. */
 .entries .thumb {
   width: 48px;
   height: 48px;

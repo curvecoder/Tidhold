@@ -15,7 +15,7 @@ home to measure it on every upload would cost too much when a folder of thousand
 `Tidhold:Quotas:DefaultBytes` is the limit of accounts that have none of their own (0: no limit). An administrator sets
 `TidholdUser.QuotaBytes` per account: none (the default), 0 (no limit) or a number of bytes. The usage of an account is
 the size of its home, links inside not followed, plus the sizes of its trash entries. It is kept in memory per account
-for `Tidhold:Quotas:UsageCacheDuration` and raised by each accepted upload; deletes do not lower it, since they only move
+for `Tidhold:Quotas:UsageCacheDuration` and raised by each accepted upload. Deletes do not lower it, since they only move
 files to the trash, so a cached value is never below the real one. Deleting trash entries for good drops the cached value,
 so the next check measures. One account is measured once at a time, and a measure stops when its request ends. An upload
 reserves its length against the limit until it ends, so uploads running at once cannot use the same room twice, and is
@@ -34,13 +34,13 @@ The account page and the administration show the usage.
 
 ### File system quotas
 - **Pros**: enforced by the kernel.
-- **Cons**: need one Unix account or project id per user and root setup on every disk; not on Windows.
+- **Cons**: need one Unix account or project id per user and root setup on every disk. Not on Windows.
 - **Why not**: Tidhold runs as one service account and must stay simple to install.
 
 ## Consequences
 
 ### Positive
-- A user cannot fill the disk; the limit and the usage are visible to the user and the administrator.
+- A user cannot fill the disk. The limit and the usage are visible to the user and the administrator.
 
 ### Negative
 - Uploads running at the same moment are each checked against the usage before them, so together they can pass the limit
@@ -50,5 +50,5 @@ The account page and the administration show the usage.
 ### Risks
 - Files added on the disk outside Tidhold are counted only after the cache expires.
 - Several bodies without length sent at once can each fill what was left, so an account can go over its limit by that
-  much; the interface always sends the length.
+  much. The interface always sends the length.
 - The administration list measures every account whose cached usage expired, one after the other, while it answers.

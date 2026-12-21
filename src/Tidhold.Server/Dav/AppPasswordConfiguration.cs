@@ -7,7 +7,7 @@ namespace Tidhold.Server.Dav;
 
 internal sealed class AppPasswordConfiguration : IEntityTypeConfiguration<AppPassword>
 {
-    /// <summary>Longest name the database holds; the setting <c>NameMaximumLength</c> cannot go above it.</summary>
+    /// <summary>Longest name the database holds. The setting <c>NameMaximumLength</c> cannot go above it.</summary>
     public const int StoredNameMaximumLength = 200;
 
     public void Configure(EntityTypeBuilder<AppPassword> builder)

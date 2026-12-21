@@ -10,7 +10,7 @@ internal sealed class AppPassword
     /// <summary>Name the user gave, such as the device it is typed into.</summary>
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>SHA-256 of the password in its normal form; the password itself is shown once and never stored.</summary>
+    /// <summary>SHA-256 of the password in its normal form. The password itself is shown once and never stored.</summary>
     public byte[] SecretHash { get; set; } = [];
 
     public DateTimeOffset CreatedAt { get; set; }

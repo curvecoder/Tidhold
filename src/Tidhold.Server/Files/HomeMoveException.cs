@@ -1,6 +1,6 @@
 namespace Tidhold.Server.Files;
 
-/// <summary>A move of a home cannot go on; the message is shown to the administrator (ADR 0013).</summary>
+/// <summary>A move of a home cannot go on. The message is shown to the administrator (ADR 0013).</summary>
 public sealed class HomeMoveException : Exception
 {
     /// <summary>Creates the exception with no message.</summary>

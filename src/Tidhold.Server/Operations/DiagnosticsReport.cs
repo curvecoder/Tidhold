@@ -1,6 +1,6 @@
 namespace Tidhold.Server.Operations;
 
-/// <summary>State of the server shown to an administrator; it holds no secret, so it can be sent along with a question.</summary>
+/// <summary>State of the server shown to an administrator. It holds no secret, so it can be sent along with a question.</summary>
 internal sealed record DiagnosticsReport(
     string Version,
     DateTimeOffset StartedAt,

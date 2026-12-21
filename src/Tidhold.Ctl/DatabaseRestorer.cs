@@ -45,7 +45,7 @@ internal sealed class DatabaseRestorer(IOptions<ReleasesOptions> options, TimePr
             .. Companions.Select(companion => new FileInfo(database + companion)),
         ];
         return paths.FirstOrDefault(path => path.LinkTarget is not null) is { } link
-            ? $"{link.FullName} is a link; the restore was refused. Replace it with the real file or folder, then try again."
+            ? $"{link.FullName} is a link. The restore was refused. Replace it with the real file or folder, then try again."
             : null;
     }
 
@@ -67,7 +67,7 @@ internal sealed class DatabaseRestorer(IOptions<ReleasesOptions> options, TimePr
         }
 
         // Written into the existing file rather than replacing it, so that its owner and mode, those of the server's
-        // account, stay as they are; FindLinkProblem has checked that it is not a link.
+        // account, stay as they are. FindLinkProblem has checked that it is not a link.
         using var source = File.OpenRead(backup);
         using var target = new FileStream(database, FileMode.Create, FileAccess.Write, FileShare.None);
         source.CopyTo(target);

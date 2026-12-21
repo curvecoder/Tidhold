@@ -1,6 +1,6 @@
 namespace Tidhold.SecurityScan.Seeding;
 
-/// <summary>The test instance refused a step of the seeding; the message names the request and quotes the answer.</summary>
+/// <summary>The test instance refused a step of the seeding. The message names the request and quotes the answer.</summary>
 public sealed class SeedingException : Exception
 {
     public SeedingException()

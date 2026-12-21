@@ -5,6 +5,6 @@ internal sealed class KeyStorageOptions
 {
     public const string SectionName = "Tidhold:DataProtection";
 
-    /// <summary>Folder of the key files; empty means <c>keys</c> under the data directory, so backups take them along.</summary>
+    /// <summary>Folder of the key files. Empty means <c>keys</c> under the data directory, so backups take them along.</summary>
     public string KeysDirectory { get; set; } = string.Empty;
 }
