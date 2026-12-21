@@ -101,6 +101,39 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
         Assert.Equal([3, 3, 3], await files.DownloadFromViewerAsync("beach.jpg"));
     }
 
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(390, 844)]
+    public async Task Viewer_WhenThePhotoIsLargerThanTheScreen_FitsItInTheWindow(int width, int height)
+    {
+        var files = await OpenOwnFolderAsync();
+        await files.UploadAsync("panorama.jpg", Documentation.FamilySeeder.Photo(seed: 7, width: 4000, height: 3000));
+        await files.ShowGalleryAsync();
+        // The tests of this class share one page: its size goes back to what it was for the next test.
+        var size = files.Page.ViewportSize ?? throw new InvalidOperationException("The shared page has no viewport size.");
+        await files.Page.SetViewportSizeAsync(width, height);
+        try
+        {
+            await files.Gallery.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "panorama.jpg" }).ClickAsync();
+            var photo = files.Viewer.Locator("img");
+            await Expect(photo).ToHaveJSPropertyAsync("complete", true);
+
+            var box = await photo.BoundingBoxAsync() ?? throw new InvalidOperationException("The photo of the viewer has no position on the screen.");
+            box.X.Should().BeGreaterThanOrEqualTo(0);
+            box.Y.Should().BeGreaterThanOrEqualTo(0);
+            (box.X + box.Width).Should().BeLessThanOrEqualTo(width);
+            (box.Y + box.Height).Should().BeLessThanOrEqualTo(height);
+            ((double)box.Width / box.Height).Should().BeApproximately(4000.0 / 3000.0, 0.02);
+            await files.Viewer.PressAsync("Escape");
+        }
+        finally
+        {
+            await files.Page.SetViewportSizeAsync(size.Width, size.Height);
+        }
+
+        await files.ShowListAsync();
+    }
+
     [Fact]
     public async Task Gallery_WhenAPhotoIsOpened_ShowsItInTheViewerAndMovesToTheNextOne()
     {

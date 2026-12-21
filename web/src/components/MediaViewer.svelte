@@ -94,7 +94,8 @@
     inset: 0;
     z-index: 50;
     display: grid;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     background: rgb(12 12 13 / 96%);
     color: #e8e8e6;
     outline: none;
@@ -128,10 +129,15 @@
     font-size: 0.875rem;
   }
 
+  /* A flex box with a definite size: a percentage max-height on the photo only applies against a definite height. In the
+     grid it had, the row sized itself to the photo and a large photo spilled past the screen. */
   .stage {
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
     min-height: 0;
+    overflow: hidden;
     padding: 0 64px 24px;
     touch-action: pan-y;
   }
