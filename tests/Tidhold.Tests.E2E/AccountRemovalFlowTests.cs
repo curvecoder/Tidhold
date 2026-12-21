@@ -4,7 +4,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace Tidhold.Tests.E2E;
 
-/// <summary>Deleting accounts, removing their files and setting storage limits from the administration.</summary>
+/// <summary>Deleting accounts, removing their files and setting limits from the details panel of the administration.</summary>
 public sealed class AccountRemovalFlowTests(TidholdE2EFixture fixture) : IClassFixture<TidholdE2EFixture>
 {
     [Fact]
@@ -14,7 +14,7 @@ public sealed class AccountRemovalFlowTests(TidholdE2EFixture fixture) : IClassF
         var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Users");
         await administration.InviteAsync("dora", "Dora");
 
-        await administration.ClickInRowAsync(administration.User("dora"), "Delete account");
+        await administration.DeleteUserAsync("dora");
 
         await Expect(administration.User("dora")).ToHaveCountAsync(0);
         await Expect(administration.DeletedAccounts).ToContainTextAsync("dora");
@@ -23,17 +23,54 @@ public sealed class AccountRemovalFlowTests(TidholdE2EFixture fixture) : IClassF
     }
 
     [Fact]
-    public async Task StorageLimit_WhenSet_ShowsTheAccountsOwnLimit()
+    public async Task DeleteAccount_WhenCancelledInTheDialog_KeepsTheAccount()
+    {
+        var page = await fixture.GetAdministratorPageAsync();
+        var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Users");
+        await administration.InviteAsync("fred", "Fred");
+        await administration.OpenUserAsync("fred");
+        await administration.ClickInPanelAsync("Delete the account");
+        await Expect(administration.Confirmation).ToContainTextAsync("Delete the account fred?");
+
+        await administration.AnswerConfirmationAsync("Cancel");
+
+        await Expect(administration.Confirmation).ToHaveCountAsync(0);
+        await Expect(administration.UserPanel).ToContainTextAsync("fred");
+        await administration.CloseUserAsync();
+        await Expect(administration.User("fred")).ToHaveCountAsync(1);
+    }
+
+    [Fact]
+    public async Task StorageLimit_WhenSetInThePanel_ShowsTheAccountsOwnLimitInTheTable()
     {
         var page = await fixture.GetAdministratorPageAsync();
         var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Users");
         await administration.InviteAsync("eve", "Eve");
-        fixture.NextPromptAnswer = "2 GB";
+        await administration.OpenUserAsync("eve");
 
-        await administration.ClickInRowAsync(administration.User("eve"), "Storage limit");
+        await administration.SetLimitsAsync("2", "GB", "120");
 
+        await Expect(administration.UserPanel.GetByRole(AriaRole.Status)).ToHaveTextAsync("Limits saved");
+        await Expect(administration.UserPanel).ToContainTextAsync("0 B of 2 GB");
+        await administration.CloseUserAsync();
         await Expect(administration.User("eve")).ToContainTextAsync("Own limit: 2 GB");
-        await Expect(administration.User("eve")).ToContainTextAsync("0 B of 2 GB");
+        await Expect(administration.User("eve")).ToContainTextAsync("Own request limit: 120");
+    }
+
+    [Fact]
+    public async Task StorageLimit_WhenNotANumber_ShowsTheMessageUnderTheField()
+    {
+        var page = await fixture.GetAdministratorPageAsync();
+        var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Users");
+        await administration.InviteAsync("gus", "Gus");
+        await administration.OpenUserAsync("gus");
+
+        await administration.SetLimitsAsync("ten", "GB", "");
+
+        await Expect(administration.UserPanel.GetByLabel("Storage limit", new LocatorGetByLabelOptions { Exact = true })).ToHaveAttributeAsync("aria-invalid", "true");
+        await Expect(administration.UserPanel).ToContainTextAsync("Type a number such as 10 or 1.5");
+        await administration.CloseUserAsync();
+        await Expect(administration.User("gus")).Not.ToContainTextAsync("Own limit");
     }
 
     [Fact]

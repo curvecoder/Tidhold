@@ -26,9 +26,6 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
     /// <summary>The server address with the host name "localhost", the name of the certificate; WebAuthn also refuses an IP address.</summary>
     public Uri BaseAddress => new UriBuilder(_factory.ClientOptions.BaseAddress) { Host = "localhost" }.Uri;
 
-    /// <summary>Text the administrator's page types into the next prompt, such as a storage limit.</summary>
-    public string? NextPromptAnswer { get; set; }
-
     public string AdministratorPassword { get; } = $"E2E-{Guid.NewGuid():N}";
 
     public async ValueTask InitializeAsync()
@@ -67,9 +64,9 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         var page = await context.NewPageAsync();
         await VirtualAuthenticator.AttachAsync(page);
 
-        // The screens ask before removing or disabling anything; the tests confirm every question, and answer a prompt with
-        // the text a test set beforehand.
-        page.Dialog += async (_, dialog) => await dialog.AcceptAsync(string.Equals(dialog.Type, DialogType.Prompt, StringComparison.Ordinal) ? NextPromptAnswer : null);
+        // Some screens still ask with the browser's confirm() before removing anything, and the tests accept every question.
+        // The users panel asks in its own dialog, which the tests answer like any other part of the page.
+        page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
 
         await page.GotoAsync(BaseAddress.ToString());
         var setupCode = await File.ReadAllTextAsync(Path.Combine(_factory.DataDirectory, "setup-code"));

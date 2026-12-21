@@ -10,7 +10,6 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
 
     public ILocator DeletedAccounts => Page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = "Deleted accounts", Exact = true });
 
-    /// <summary>The row of <paramref name="userName"/> in the users table.</summary>
     /// <summary>Row of a setting in the Settings tab, found by its full key.</summary>
     public ILocator Setting(string key) => Page.Locator($"tr[data-key='{key}']");
 
@@ -21,7 +20,52 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
         await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Save" }).ClickAsync();
     }
 
+    /// <summary>The row of <paramref name="userName"/> in the users table.</summary>
     public ILocator User(string userName) => Users.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = userName });
+
+    /// <summary>The details panel of the account that is open.</summary>
+    public ILocator UserPanel => Page.GetByRole(AriaRole.Dialog);
+
+    /// <summary>The question the screen asks before an action on an account.</summary>
+    public ILocator Confirmation => Page.GetByRole(AriaRole.Alertdialog);
+
+    /// <summary>Opens the details panel of <paramref name="userName"/> from its row.</summary>
+    public async Task OpenUserAsync(string userName)
+    {
+        await User(userName).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = $"Open {userName}", Exact = true }).ClickAsync();
+        await Assertions.Expect(UserPanel).ToBeVisibleAsync();
+    }
+
+    public async Task CloseUserAsync()
+    {
+        await UserPanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Close the panel", Exact = true }).ClickAsync();
+        await Assertions.Expect(UserPanel).ToHaveCountAsync(0);
+    }
+
+    /// <summary>Clicks an action of the open panel. The actions that change an account then ask for a confirmation.</summary>
+    public Task ClickInPanelAsync(string button) =>
+        UserPanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = button, Exact = true }).ClickAsync();
+
+    public Task AnswerConfirmationAsync(string button) =>
+        Confirmation.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = button, Exact = true }).ClickAsync();
+
+    /// <summary>Opens the panel of <paramref name="userName"/>, deletes the account and confirms.</summary>
+    public async Task DeleteUserAsync(string userName)
+    {
+        await OpenUserAsync(userName);
+        await ClickInPanelAsync("Delete the account");
+        await AnswerConfirmationAsync("Delete the account");
+        await Assertions.Expect(UserPanel).ToHaveCountAsync(0);
+    }
+
+    /// <summary>Types the limits in the form of the open panel and saves them. An empty value follows the default.</summary>
+    public async Task SetLimitsAsync(string storage, string unit, string requests)
+    {
+        await UserPanel.GetByLabel("Storage limit", new LocatorGetByLabelOptions { Exact = true }).FillAsync(storage);
+        await UserPanel.GetByLabel("Unit", new LocatorGetByLabelOptions { Exact = true }).SelectOptionAsync(unit);
+        await UserPanel.GetByLabel("Request limit", new LocatorGetByLabelOptions { Exact = true }).FillAsync(requests);
+        await UserPanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Save the limits", Exact = true }).ClickAsync();
+    }
 
     public Task ClickInRowAsync(ILocator row, string button) =>
         row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = button, Exact = true }).ClickAsync();
