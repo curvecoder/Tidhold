@@ -27,6 +27,26 @@ public sealed class SecurityHeadersTests
     }
 
     [Fact]
+    public async Task ContentSecurityPolicy_WhenTheInterfaceIsServed_AllowsItsOwnWorkerAndManifestOnly()
+    {
+        using var factory = new TidholdServerFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        var directives = response.Headers.GetValues("Content-Security-Policy").Should().ContainSingle().Subject
+            .Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+        // worker-src and manifest-src fall back to default-src: the installable app (ADR 0035) needs no directive of its own.
+        directives.Should().Contain("default-src 'self'");
+        directives.Should().NotContain(directive => directive.StartsWith("worker-src", StringComparison.Ordinal)
+            || directive.StartsWith("manifest-src", StringComparison.Ordinal)
+            || directive.StartsWith("script-src", StringComparison.Ordinal)
+            || directive.StartsWith("child-src", StringComparison.Ordinal));
+        directives.Should().NotContain(directive => directive.Contains("unsafe-", StringComparison.Ordinal), "no inline or evaluated script may run");
+    }
+
+    [Fact]
     public async Task Response_WhenAnApiRouteAnswers_AsksNotToStoreIt()
     {
         using var factory = new TidholdServerFactory();

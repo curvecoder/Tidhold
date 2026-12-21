@@ -19,6 +19,7 @@
   import FolderDown from '@lucide/svelte/icons/folder-down'
   import FolderUp from '@lucide/svelte/icons/folder-up'
   import Upload from '@lucide/svelte/icons/upload'
+  import Images from '@lucide/svelte/icons/images'
   import EntryRow from '../components/EntryRow.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import KindIcon from '../components/KindIcon.svelte'
@@ -183,6 +184,11 @@
       <label class="button upload">
         <Upload size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.upload-files')}
         <input class="visually-hidden" type="file" multiple onchange={chooseFiles} />
+      </label>
+      <!-- On a phone, this picker opens the gallery or the camera instead of the file browser. -->
+      <label class="button upload secondary photos">
+        <Images size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.upload-photos')}
+        <input class="visually-hidden" type="file" multiple accept="image/*,video/*" onchange={chooseFiles} />
       </label>
       <label class="button upload secondary">
         <FolderUp size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.upload-folder')}
@@ -435,6 +441,17 @@
 
   label.upload.secondary {
     color: var(--text);
+  }
+
+  /* A computer's file browser already shows photos. The button is for touch screens, where it opens the gallery. */
+  label.upload.photos {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    label.upload.photos {
+      display: inline-flex;
+    }
   }
 
   label.upload:focus-within {
