@@ -97,6 +97,7 @@ internal static class FilesRegistration
         services.AddScoped<TrashStore>();
         services.AddScoped<FileVersionStore>();
         services.AddSingleton<FileReplaceGate>();
+        services.AddSingleton<FileLockStore>();
         services.AddScoped<TrashPurger>();
         return services.AddHostedService<TrashPurgeWorker>();
     }

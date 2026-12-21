@@ -61,15 +61,15 @@ internal sealed class DavXml(int statusCode, Func<XmlWriter, Task> write) : IRes
             await writer.WriteEndElementAsync().ConfigureAwait(false);
         });
 
-    /// <summary>The answer to LOCK: an exclusive write lock with its token.</summary>
-    public static DavXml Lock(int statusCode, string href, string token, TimeSpan timeout) =>
+    /// <summary>The answer to LOCK: an exclusive write lock with its token, on the entry or on everything below a folder.</summary>
+    public static DavXml Lock(int statusCode, string href, string token, bool infinite, TimeSpan timeout) =>
         new(statusCode, async writer =>
         {
             await writer.WriteStartElementAsync(Prefix, "prop", Namespace).ConfigureAwait(false);
             await writer.WriteStartElementAsync(Prefix, "lockdiscovery", Namespace).ConfigureAwait(false);
             await writer.WriteStartElementAsync(Prefix, "activelock", Namespace).ConfigureAwait(false);
             await WriteLockKindAsync(writer).ConfigureAwait(false);
-            await writer.WriteElementStringAsync(Prefix, "depth", Namespace, "0").ConfigureAwait(false);
+            await writer.WriteElementStringAsync(Prefix, "depth", Namespace, infinite ? "infinity" : "0").ConfigureAwait(false);
             await writer.WriteElementStringAsync(Prefix, "timeout", Namespace, $"Second-{(long)timeout.TotalSeconds}").ConfigureAwait(false);
             await writer.WriteStartElementAsync(Prefix, "locktoken", Namespace).ConfigureAwait(false);
             await writer.WriteElementStringAsync(Prefix, "href", Namespace, token).ConfigureAwait(false);

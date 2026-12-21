@@ -25,6 +25,7 @@ internal static class DavRegistration
             .Validate(options => options.LastUsedUpdateInterval >= TimeSpan.Zero, $"The setting {section}:LastUsedUpdateInterval cannot be negative.")
             .Validate(options => options.MaximumListingEntries >= 1, $"The setting {section}:MaximumListingEntries must be at least 1.")
             .Validate(options => options.LockTimeout.TotalSeconds >= 1, $"The setting {section}:LockTimeout must be at least one second.")
+            .Validate(options => options.MaximumLocksPerAccount >= 1, $"The setting {section}:MaximumLocksPerAccount must be at least 1.")
             .Validate(
                 options => options.Realm.Length > 0 && options.Realm.All(character => character is >= ' ' and <= '~' and not '"' and not '\\'),
                 $"The setting {section}:Realm must be printable ASCII text without quotes or backslashes.")
@@ -47,7 +48,7 @@ internal static class DavRegistration
 
         return app.Use(async (context, next) =>
         {
-            if (context.Request.Path.StartsWithSegments(DavPaths.Root, StringComparison.OrdinalIgnoreCase))
+            if (DavPaths.IsDav(context.Request.Path))
             {
                 var result = await context.AuthenticateAsync(AppPasswordAuthenticationHandler.SchemeName).ConfigureAwait(false);
                 context.User = result.Principal ?? new ClaimsPrincipal(new ClaimsIdentity());
@@ -69,19 +70,31 @@ internal static class DavRegistration
         endpoints.MapAppPasswordEndpoints();
         var policy = new AuthorizationPolicyBuilder(AppPasswordAuthenticationHandler.SchemeName).RequireAuthenticatedUser().Build();
         var dav = endpoints.MapGroup(DavPaths.Root).RequireAuthorization(policy).WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider));
+        MapDavMethods(dav, endpoints.ServiceProvider);
+
+        // The folders shared with the user: the root lists them, and each one is served like the home (ADR 0029).
+        var shares = endpoints.MapGroup(DavPaths.SharesRoot).RequireAuthorization(policy).WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider));
+        shares.MapMethods(string.Empty, ["OPTIONS"], DavReadEndpoints.Options);
+        shares.MapMethods(string.Empty, ["PROPFIND"], DavShareEndpoints.ListAsync);
+        shares.MapMethods(string.Empty, ["GET", "HEAD", "PROPPATCH", "LOCK", "UNLOCK", "PUT", "DELETE", "MKCOL", "MOVE", "COPY", "POST", "PATCH", "TRACE", "CONNECT"], DavReadEndpoints.NotAllowed);
+        MapDavMethods(shares.MapGroup("/{share}").AddEndpointFilter(DavShareEndpoints.OpenShareAsync), endpoints.ServiceProvider);
+        return endpoints;
+    }
+
+    private static void MapDavMethods(RouteGroupBuilder dav, IServiceProvider services)
+    {
         const string anyPath = "/{**path}";
         dav.MapMethods(anyPath, ["OPTIONS"], DavReadEndpoints.Options);
         dav.MapMethods(anyPath, ["PROPFIND"], DavReadEndpoints.PropfindAsync);
         dav.MapMethods(anyPath, ["GET", "HEAD"], DavReadEndpoints.GetAsync);
         dav.MapMethods(anyPath, ["PROPPATCH"], DavReadEndpoints.ProppatchAsync);
         dav.MapMethods(anyPath, ["LOCK"], DavReadEndpoints.LockAsync);
-        dav.MapMethods(anyPath, ["UNLOCK"], DavReadEndpoints.Unlock);
-        dav.MapMethods(anyPath, ["PUT"], DavWriteEndpoints.PutAsync).WithMetadata(new UploadSizeLimit(endpoints.ServiceProvider));
+        dav.MapMethods(anyPath, ["UNLOCK"], DavReadEndpoints.UnlockAsync);
+        dav.MapMethods(anyPath, ["PUT"], DavWriteEndpoints.PutAsync).WithMetadata(new UploadSizeLimit(services));
         dav.MapMethods(anyPath, ["DELETE"], DavWriteEndpoints.DeleteAsync);
         dav.MapMethods(anyPath, ["MKCOL"], DavWriteEndpoints.MkcolAsync);
         dav.MapMethods(anyPath, ["MOVE"], DavTransferEndpoints.MoveAsync);
         dav.MapMethods(anyPath, ["COPY"], DavTransferEndpoints.CopyAsync);
         dav.MapMethods(anyPath, ["POST", "PATCH", "TRACE", "CONNECT"], DavReadEndpoints.NotAllowed);
-        return endpoints;
     }
 }

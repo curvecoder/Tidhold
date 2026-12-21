@@ -12,13 +12,13 @@ internal static class FileOrganizationEndpoints
     public static async Task<IResult> MoveAsync(HttpContext context, MoveRequest request, FileRequestResolver resolver, HomePathFollower follower, ILoggerFactory loggers)
     {
         // Both paths resolve in the space the request names, so a move never hands data to another owner (ADR 0009).
-        var (source, sourcePath, sourceFailure) = await resolver.ResolveAsync(context, request.From, SpaceAccess.Write).ConfigureAwait(false);
+        var (source, sourcePath, sourceFailure) = await resolver.ResolveAsync(context, request.From, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);
         if (source is null)
         {
             return sourceFailure ?? TypedResults.NotFound();
         }
 
-        var (target, targetPath, targetFailure) = await resolver.ResolveAsync(context, request.To, SpaceAccess.Write).ConfigureAwait(false);
+        var (target, targetPath, targetFailure) = await resolver.ResolveAsync(context, request.To, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);
         if (target is null)
         {
             return targetFailure ?? TypedResults.NotFound();
@@ -59,7 +59,7 @@ internal static class FileOrganizationEndpoints
     public static async Task<IResult> DeleteAsync(
         HttpContext context, string? path, FileRequestResolver resolver, HomePathFollower follower, TrashStore trash, UserManager<TidholdUser> users, ILoggerFactory loggers)
     {
-        var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write).ConfigureAwait(false);
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);
         if (grant is null)
         {
             return failure ?? TypedResults.NotFound();

@@ -6,14 +6,13 @@ using System.Xml.Linq;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Tidhold.Server.Files;
+using static Tidhold.Server.Tests.DavTestClients;
 
 namespace Tidhold.Server.Tests;
 
 /// <summary>WebDAV under /dav/ with app passwords (ADR 0027).</summary>
 public sealed class WebDavTests
 {
-    private static readonly XNamespace Dav = "DAV:";
-
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -534,14 +533,6 @@ public sealed class WebDavTests
     private static Dictionary<string, string> Settings(params (string Key, string Value)[] values) =>
         values.ToDictionary(value => value.Key, value => value.Value, StringComparer.Ordinal);
 
-    private static async Task<(Guid Id, string Password)> CreateAppPasswordAsync(ShareTestSession session, string name)
-    {
-        using var response = await session.Api.PostAsync("/api/account/app-passwords", new { name, currentPassword = AccountSeeder.Password }, Token);
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        var body = await response.ReadJsonAsync(Token);
-        return (body.GetProperty("id").GetGuid(), body.GetProperty("password").GetString() ?? string.Empty);
-    }
-
     private static async Task<HttpClient> SignedInDavClientAsync(TidholdServerFactory factory, string userName)
     {
         using var session = await ShareTestSession.SignInAsync(factory, userName);
@@ -549,40 +540,7 @@ public sealed class WebDavTests
         return DavClient(factory, userName, created.Password);
     }
 
-    private static HttpClient DavClient(TidholdServerFactory factory, string userName, string password)
-    {
-        var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = false });
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{userName}:{password}")));
-        return client;
-    }
-
-    private static HttpRequestMessage Propfind(string path, string depth)
-    {
-        var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), path);
-        request.Headers.TryAddWithoutValidation("Depth", depth);
-        return request;
-    }
-
-    private static HttpRequestMessage Transfer(string method, string from, string to, bool? overwrite)
-    {
-        var request = new HttpRequestMessage(new HttpMethod(method), from);
-        request.Headers.TryAddWithoutValidation("Destination", $"http://localhost{to}");
-        if (overwrite is { } value)
-        {
-            request.Headers.TryAddWithoutValidation("Overwrite", value ? "T" : "F");
-        }
-
-        return request;
-    }
-
-    private static async Task<List<(string Href, bool IsCollection, string? Length)>> MultistatusAsync(HttpResponseMessage response)
-    {
-        var document = XDocument.Parse(await response.Content.ReadAsStringAsync(Token));
-        return [.. document.Descendants(Dav + "response").Select(entry => (
-            entry.Element(Dav + "href")?.Value ?? string.Empty,
-            entry.Descendants(Dav + "collection").Any(),
-            entry.Descendants(Dav + "getcontentlength").FirstOrDefault()?.Value))];
-    }
+    private static HttpClient DavClient(TidholdServerFactory factory, string userName, string password) => Client(factory, userName, password);
 
     /// <summary>A copier whose source gains a file while it copies, as when a client moves one in during a long copy.</summary>
     private sealed class GrowingFolderCopier(HomeMoveCopier copier) : IFolderCopier

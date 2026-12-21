@@ -1,6 +1,8 @@
 using System.Xml;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 using Tidhold.Server.Storage;
 
@@ -97,7 +99,12 @@ internal static class DavReadEndpoints
     /// Hands out a lock token without locking anything: Finder and Office refuse to write to a server without locks, and
     /// two clients writing one file keep the last write, as in the interface (ADR 0027).
     /// </summary>
-    public static async Task<IResult> LockAsync(HttpContext context, string? path, FileRequestResolver resolver, IOptions<DavOptions> options)
+    /// <summary>
+    /// Takes a lock, or renews the one whose token the request sends when it has no body (RFC 4918 9.10.2). The lifetime is
+    /// the server's: a client asking for longer renews sooner.
+    /// </summary>
+    public static async Task<IResult> LockAsync(
+        HttpContext context, string? path, FileRequestResolver resolver, FileLockStore locks, UserManager<TidholdUser> users, IOptions<DavOptions> options)
     {
         var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write).ConfigureAwait(false);
         if (grant is null)
@@ -105,12 +112,65 @@ internal static class DavReadEndpoints
             return failure ?? TypedResults.NotFound();
         }
 
-        var token = $"opaquelocktoken:{Guid.NewGuid()}";
-        context.Response.Headers["Lock-Token"] = $"<{token}>";
-        return DavXml.Lock(StatusCodes.Status200OK, DavPaths.Href(context, relative, Directory.Exists(grant.FullPath)), token, options.Value.LockTimeout);
+        if (!Guid.TryParse(users.GetUserId(context.User), out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var isFolder = Directory.Exists(grant.FullPath);
+        var href = DavPaths.Href(context, relative, isFolder);
+        var homePath = grant.HomePathOf(relative);
+        var lifetime = options.Value.LockTimeout;
+        var hasBody = context.Request.ContentLength > 0 || context.Request.Headers.TransferEncoding.Count > 0;
+        if (!hasBody)
+        {
+            if (locks.Refresh(userId, grant.OwnerId, homePath, FileLockStore.SubmittedTokens(context.Request), lifetime) is not { } renewed)
+            {
+                return TypedResults.StatusCode(StatusCodes.Status412PreconditionFailed);
+            }
+
+            return DavXml.Lock(StatusCodes.Status200OK, href, renewed.Token, renewed.Infinite, lifetime);
+        }
+
+        // Depth defaults to infinity; on a file it changes nothing (RFC 4918 9.10.3).
+        var infinite = isFolder && !string.Equals(context.Request.Headers["Depth"].ToString(), "0", StringComparison.Ordinal);
+        var (taken, refusal) = locks.Take(userId, grant.OwnerId, homePath, infinite, lifetime, options.Value.MaximumLocksPerAccount);
+        if (taken is null)
+        {
+            return refusal == FileLockRefusal.TooMany
+                ? TypedResults.Problem(
+                    $"This account holds {options.Value.MaximumLocksPerAccount} locks already; a client must release some first.",
+                    statusCode: StatusCodes.Status503ServiceUnavailable,
+                    title: "Too many locks.")
+                : TypedResults.StatusCode(StatusCodes.Status423Locked);
+        }
+
+        context.Response.Headers["Lock-Token"] = $"<{taken.Token}>";
+        return DavXml.Lock(StatusCodes.Status200OK, href, taken.Token, taken.Infinite, lifetime);
     }
 
-    public static NoContent Unlock() => TypedResults.NoContent();
+    /// <summary>Releases a lock of the account; another account's lock stays, even when its token is known.</summary>
+    public static async Task<IResult> UnlockAsync(HttpContext context, string? path, FileRequestResolver resolver, FileLockStore locks, UserManager<TidholdUser> users)
+    {
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
+        if (grant is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        if (!Guid.TryParse(users.GetUserId(context.User), out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var token = context.Request.Headers["Lock-Token"].ToString().Trim().TrimStart('<').TrimEnd('>');
+        return locks.Release(userId, grant.OwnerId, grant.HomePathOf(relative), token) switch
+        {
+            FileUnlockResult.Released => TypedResults.NoContent(),
+            FileUnlockResult.NotHolder => TypedResults.StatusCode(StatusCodes.Status403Forbidden),
+            _ => TypedResults.StatusCode(StatusCodes.Status409Conflict),
+        };
+    }
 
     public static StatusCodeHttpResult NotAllowed(HttpContext context)
     {

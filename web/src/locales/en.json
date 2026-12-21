@@ -497,6 +497,7 @@
   "app-passwords.title": "App passwords",
   "app-passwords.explanation": "Connect a computer or a phone app to your files over WebDAV. Give it the address and user name below, and an app password made here: never your account password. An app password opens your files only, until you revoke it.",
   "app-passwords.address": "Address",
+  "app-passwords.shares-address": "Folders shared with you",
   "app-passwords.user-name": "User name",
   "app-passwords.none": "No app password yet.",
   "app-passwords.never-used": "Made {date}, never used",

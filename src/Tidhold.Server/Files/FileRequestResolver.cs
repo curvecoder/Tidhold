@@ -4,17 +4,30 @@ using Tidhold.Server.Data;
 namespace Tidhold.Server.Files;
 
 /// <summary>Turns the path of a file request into a grant, or into the answer that explains why it cannot be used.</summary>
-internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAccessPolicy policy, FileNameRules rules, HomeWriteLeases leases)
+internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAccessPolicy policy, FileNameRules rules, HomeWriteLeases leases, FileLockStore locks)
 {
+    private const string SpaceItem = "Tidhold.FileSpace";
+
+    /// <summary>Makes the requests of this HTTP request resolve in <paramref name="space"/>, as a WebDAV share route names it.</summary>
+    public static void UseSpace(HttpContext context, FileSpace space) => context.Items[SpaceItem] = space;
+
     /// <summary>
     /// Resolves <paramref name="path"/> in the space the request names (its <c>share</c> query parameter, or the user's home)
     /// for a request that needs <paramref name="required"/>.
     /// </summary>
-    public async Task<(FileAccessGrant? Grant, RelativePath Path, IResult? Failure)> ResolveAsync(HttpContext context, string? path, SpaceAccess required)
+    public Task<(FileAccessGrant? Grant, RelativePath Path, IResult? Failure)> ResolveAsync(HttpContext context, string? path, SpaceAccess required) =>
+        ResolveAsync(context, path, required, FileLockScope.Entry);
+
+    /// <summary>
+    /// Resolves <paramref name="path"/> as <see cref="ResolveAsync(HttpContext, string?, SpaceAccess)"/> does; a change that
+    /// writes (<see cref="SpaceAccess.Write"/>) is refused with 423 while a WebDAV lock of the <paramref name="scope"/> forbids it.
+    /// Sharing or linking needs a higher right but writes nothing, so locks do not forbid it.
+    /// </summary>
+    public async Task<(FileAccessGrant? Grant, RelativePath Path, IResult? Failure)> ResolveAsync(HttpContext context, string? path, SpaceAccess required, FileLockScope scope)
     {
         var shareText = context.Request.Query["share"].ToString();
-        var space = FileSpace.Home;
-        if (shareText.Length > 0)
+        var space = context.Items[SpaceItem] is FileSpace chosen ? chosen : FileSpace.Home;
+        if (shareText.Length > 0 && context.Items[SpaceItem] is null)
         {
             if (!Guid.TryParse(shareText, out var shareId))
             {
@@ -36,6 +49,15 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
         }
 
         var decision = await policy.AuthorizeAsync(userId, space, relative, required, context.RequestAborted).ConfigureAwait(false);
+        if (decision.Grant is { } granted && required == SpaceAccess.Write
+            && locks.Blocking(userId, granted.OwnerId, granted.HomePathOf(relative), FileLockStore.SubmittedTokens(context.Request), scope) is not null)
+        {
+            return (null, relative, TypedResults.Problem(
+                "A WebDAV client, such as a mapped drive, has locked this file or folder; it can be changed once the client releases the lock or the lock expires.",
+                statusCode: StatusCodes.Status423Locked,
+                title: "This file is locked."));
+        }
+
         return HoldWriteLease(context, decision, required) switch
         {
             { Grant: { } grant } => (grant, relative, null),

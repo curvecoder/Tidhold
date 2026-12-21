@@ -497,6 +497,7 @@
   "app-passwords.title": "Mots de passe d'application",
   "app-passwords.explanation": "Connectez un ordinateur ou une application de téléphone à vos fichiers par WebDAV. Donnez-lui l'adresse et le nom d'utilisateur ci-dessous, et un mot de passe d'application créé ici : jamais le mot de passe de votre compte. Un mot de passe d'application n'ouvre que vos fichiers, jusqu'à ce que vous le révoquiez.",
   "app-passwords.address": "Adresse",
+  "app-passwords.shares-address": "Dossiers partagés avec vous",
   "app-passwords.user-name": "Nom d'utilisateur",
   "app-passwords.none": "Aucun mot de passe d'application pour l'instant.",
   "app-passwords.never-used": "Créé le {date}, jamais utilisé",
