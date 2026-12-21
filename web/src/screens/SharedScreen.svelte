@@ -3,7 +3,7 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { IncomingShare, LinkSummary, ShareSummary } from '../lib/contracts'
   import { formatDateTime } from '../lib/forms'
-  import { downloadsText } from '../lib/links'
+  import { linkUseText } from '../lib/links'
   import { t } from '../lib/i18n.svelte'
   import { hrefOf } from '../lib/router'
   import { Task } from '../lib/task.svelte'
@@ -113,7 +113,7 @@
           <tr>
             <td>{link.path}{link.isFolder ? '/' : ''}</td>
             <td>{formatDateTime(link.expiresAt)}</td>
-            <td>{downloadsText(link.downloads, link.downloadLimit)}</td>
+            <td>{linkUseText(link)}{link.isDrop ? ` · ${t('shared.kind-drop')}` : ''}</td>
             <td>{link.hasPassword ? t('shared.yes') : t('shared.no')}</td>
             <td><button type="button" class="danger" onclick={() => revoke(link)} aria-label={t('shared.revoke-label', { name: link.name })}>{t('shared.revoke')}</button></td>
           </tr>

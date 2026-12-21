@@ -4,7 +4,7 @@
   import type { LinkCreated, LinkLimits, LinkSummary } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { t } from '../lib/i18n.svelte'
-  import { downloadsText, expiryAfterDays, publicLinkUrl } from '../lib/links'
+  import { expiryAfterDays, linkUseText, publicLinkUrl } from '../lib/links'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
 
@@ -14,6 +14,8 @@
   let days = $state(1)
   let password = $state('')
   let downloadLimit = $state<number | null>(null)
+  let drop = $state(false)
+  let dropMegabytes = $state<number | null>(null)
   let created = $state<{ url: string; expiresAt: string } | null>(null)
   let copied = $state(false)
   let existing = $state<LinkSummary[]>([])
@@ -47,7 +49,9 @@
         path,
         expiresAt: expiryAfterDays(new Date(), days),
         password: password.length === 0 ? null : password,
-        downloadLimit: downloadLimit === null || downloadLimit === 0 ? null : downloadLimit,
+        downloadLimit: drop || downloadLimit === null || downloadLimit === 0 ? null : downloadLimit,
+        drop,
+        dropLimitMegabytes: drop && dropMegabytes !== null && dropMegabytes > 0 ? dropMegabytes : null,
       })
       created = { url: publicLinkUrl(window.location.origin, result.token), expiresAt: result.expiresAt }
       password = ''
@@ -77,9 +81,16 @@
     </div>
   {:else if limits !== null}
     <p class="muted">
-      {isFolder ? t('link-panel.anyone-folder') : t('link-panel.anyone-file')}
+      {isFolder ? t(drop ? 'link-panel.anyone-drop' : 'link-panel.anyone-folder') : t('link-panel.anyone-file')}
     </p>
     <form onsubmit={onSubmit(create)}>
+      {#if isFolder}
+        <fieldset class="kind">
+          <legend>{t('link-panel.kind')}</legend>
+          <label class="choice"><input type="radio" name="link-kind" value={false} bind:group={drop} /> {t('link-panel.kind-read')}</label>
+          <label class="choice"><input type="radio" name="link-kind" value={true} bind:group={drop} /> {t('link-panel.kind-drop')}</label>
+        </fieldset>
+      {/if}
       <label>
         {t('link-panel.expires-in')}
         <input type="number" bind:value={days} min="1" max={limits.maximumDays} required />
@@ -88,10 +99,17 @@
         {t('link-panel.password')}
         <input type="password" bind:value={password} minlength={limits.passwordMinimumLength} maxlength={limits.passwordMaximumLength} autocomplete="new-password" />
       </label>
-      <label>
-        {t('link-panel.download-limit')}
-        <input type="number" bind:value={downloadLimit} min="1" max={limits.maximumDownloadLimit} />
-      </label>
+      {#if drop}
+        <label>
+          {t('link-panel.drop-limit')}
+          <input type="number" bind:value={dropMegabytes} min="1" max={limits.maximumDropMegabytes} placeholder={`${limits.maximumDropMegabytes}`} />
+        </label>
+      {:else}
+        <label>
+          {t('link-panel.download-limit')}
+          <input type="number" bind:value={downloadLimit} min="1" max={limits.maximumDownloadLimit} />
+        </label>
+      {/if}
       <button type="submit" disabled={task.busy}>{t('link-panel.create')}</button>
     </form>
   {/if}
@@ -103,10 +121,11 @@
       {#each existing as link (link.id)}
         <li>
           <span>
-            {t(link.hasPassword ? 'link-panel.summary-password' : 'link-panel.summary', {
-              date: formatDateTime(link.expiresAt),
-              downloads: downloadsText(link.downloads, link.downloadLimit),
-            })}
+            {#if link.isDrop}
+              {t(link.hasPassword ? 'link-panel.summary-drop-password' : 'link-panel.summary-drop', { date: formatDateTime(link.expiresAt), use: linkUseText(link) })}
+            {:else}
+              {t(link.hasPassword ? 'link-panel.summary-password' : 'link-panel.summary', { date: formatDateTime(link.expiresAt), downloads: linkUseText(link) })}
+            {/if}
           </span>
           <button type="button" class="danger" onclick={() => revoke(link)} aria-label={t('link-panel.revoke-label', { date: formatDateTime(link.expiresAt) })}>{t('link-panel.revoke')}</button>
         </li>
@@ -119,6 +138,25 @@
 </section>
 
 <style>
+  .kind {
+    border: 0;
+    margin: 0 0 12px;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+
+  .kind legend {
+    padding: 0;
+    margin-bottom: 4px;
+  }
+
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   .links {
     list-style: none;
     margin: 0 0 16px;

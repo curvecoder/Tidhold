@@ -10,6 +10,8 @@ namespace Tidhold.Server.Links;
 /// <summary>The owner's side of public links: create, list and revoke (ADR 0010).</summary>
 internal static class PublicLinkEndpoints
 {
+    private const long BytesPerMegabyte = 1024 * 1024;
+
     public static async Task<IResult> CreateAsync(
         HttpContext context,
         LinkRequest request,
@@ -48,6 +50,11 @@ internal static class PublicLinkEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This file or folder does not exist.");
         }
 
+        if (request.Drop && !isFolder)
+        {
+            return Invalid("A link to send files is made on a folder.");
+        }
+
         await database.PublicLinks.Where(link => link.OwnerId == grant.OwnerId && link.ExpiresAt <= now).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
         if (await database.PublicLinks.CountAsync(link => link.OwnerId == grant.OwnerId, context.RequestAborted).ConfigureAwait(false) >= options.Value.MaximumLinksPerUser)
         {
@@ -66,6 +73,8 @@ internal static class PublicLinkEndpoints
             // Stored in UTC: dates are kept as numbers of the clock time they carry, so another offset would move the expiry.
             ExpiresAt = request.ExpiresAt.ToUniversalTime(),
             DownloadLimit = request.DownloadLimit,
+            IsDrop = request.Drop,
+            DropLimitBytes = request.Drop ? (long)(request.DropLimitMegabytes ?? options.Value.MaximumDropMegabytes) * BytesPerMegabyte : null,
         };
         created.PasswordHash = request.Password is null ? null : hasher.HashPassword(created, request.Password);
         database.PublicLinks.Add(created);
@@ -88,7 +97,7 @@ internal static class PublicLinkEndpoints
         return TypedResults.Ok(links
             .OrderByDescending(link => link.CreatedAt)
             .Select(link => new LinkSummary(
-                link.Id, link.Path, link.Path[(link.Path.LastIndexOf('/') + 1)..], link.IsFolder, link.CreatedAt, link.ExpiresAt, link.PasswordHash is not null, link.DownloadLimit, link.Downloads))
+                link.Id, link.Path, link.Path[(link.Path.LastIndexOf('/') + 1)..], link.IsFolder, link.CreatedAt, link.ExpiresAt, link.PasswordHash is not null, link.DownloadLimit, link.Downloads, link.IsDrop, link.DropLimitBytes, link.DroppedBytes))
             .ToList());
     }
 
@@ -96,7 +105,7 @@ internal static class PublicLinkEndpoints
     {
         var limits = options.Value;
         return TypedResults.Ok(new LinkLimits(
-            (int)limits.DefaultLifetime.TotalDays, (int)limits.MaximumLifetime.TotalDays, limits.PasswordMinimumLength, limits.PasswordMaximumLength, limits.MaximumDownloadLimit));
+            (int)limits.DefaultLifetime.TotalDays, (int)limits.MaximumLifetime.TotalDays, limits.PasswordMinimumLength, limits.PasswordMaximumLength, limits.MaximumDownloadLimit, limits.MaximumDropMegabytes));
     }
 
     public static async Task<IResult> RevokeAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, TidholdDbContext database)
@@ -122,8 +131,18 @@ internal static class PublicLinkEndpoints
             return Invalid($"The password must have between {options.PasswordMinimumLength} and {options.PasswordMaximumLength} characters.");
         }
 
-        return request.DownloadLimit is { } limit && (limit < 1 || limit > options.MaximumDownloadLimit)
-            ? Invalid($"The download limit must be between 1 and {options.MaximumDownloadLimit}.")
+        if (request.DownloadLimit is { } limit && (limit < 1 || limit > options.MaximumDownloadLimit))
+        {
+            return Invalid($"The download limit must be between 1 and {options.MaximumDownloadLimit}.");
+        }
+
+        if (request.Drop && request.DownloadLimit is not null)
+        {
+            return Invalid("A link to send files has no download limit.");
+        }
+
+        return request.DropLimitMegabytes is { } megabytes && (!request.Drop || megabytes < 1 || megabytes > options.MaximumDropMegabytes)
+            ? Invalid($"The amount a link may receive must be between 1 and {options.MaximumDropMegabytes} MB, on a link to send files.")
             : null;
     }
 

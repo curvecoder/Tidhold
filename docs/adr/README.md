@@ -33,3 +33,4 @@
 | [0029](0029-webdav-shares-and-locks.md) | WebDAV on shared folders, and locks that hold | accepted | 2026-12-21 |
 | [0030](0030-search-by-name.md) | Search by name, reading the disk at each search | accepted | 2026-12-21 |
 | [0031](0031-server-texts-in-the-accounts-language.md) | Server texts in the account's language, from the interface's files | accepted | 2026-12-21 |
+| [0032](0032-drop-links.md) | Drop links, and link pages in the visitor's language | accepted | 2026-12-21 |

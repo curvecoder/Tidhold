@@ -156,6 +156,10 @@ An administrator can move a user's home to another storage location (ADR 0013). 
 | `Tidhold:PublicLinks:UnlockMaxFailures` | `10` | Wrong passwords on one link, from any addresses, before the link refuses passwords for `UnlockLockoutDuration`; at least 1. |
 | `Tidhold:PublicLinks:UnlockLockoutDuration` | `00:15:00` | How long a link refuses passwords after `UnlockMaxFailures`; failures older than this are forgotten. Greater than zero. |
 | `Tidhold:PublicLinks:TrackedLinks` | `10000` | Links whose password failures are counted at once in memory; beyond it, new links are counted once others go quiet. At least 1. |
+| `Tidhold:PublicLinks:MaximumDropMegabytes` | `10240` | Most a drop link may receive in all, in megabytes; also what a drop link gets when its creator sets no amount. At least 1. |
+| `Tidhold:PublicLinks:MaximumDropFiles` | `100` | Files a visitor may send through a drop link at once; at least 1. |
+| `Tidhold:PublicLinks:MaximumDropFilesPerLink` | `1000` | Files a drop link may receive in all, whatever their size; at least `MaximumDropFiles`. |
+| `Tidhold:PublicLinks:MaximumConcurrentDropsPerLink` | `2` | Sends one drop link receives at once; visitors never use the owner's own upload slots. At least 1. |
 | `Tidhold:PublicLinks:UnlockFormMaximumBytes` | `4096` | Largest password form a visitor may post, in bytes; at least 64. |
 
 ## Thumbnails

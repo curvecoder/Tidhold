@@ -156,6 +156,10 @@ Un administrateur peut déplacer le dossier personnel d'un utilisateur vers un a
 | `Tidhold:PublicLinks:UnlockMaxFailures` | `10` | Mauvais mots de passe sur un même lien, toutes adresses confondues, avant que le lien refuse les mots de passe pendant `UnlockLockoutDuration` ; au moins 1. |
 | `Tidhold:PublicLinks:UnlockLockoutDuration` | `00:15:00` | Durée pendant laquelle un lien refuse les mots de passe après `UnlockMaxFailures` ; les échecs plus anciens sont oubliés. Supérieure à zéro. |
 | `Tidhold:PublicLinks:TrackedLinks` | `10000` | Liens dont les échecs de mot de passe sont comptés en même temps en mémoire ; au-delà, un nouveau lien n'est compté que lorsque d'autres redeviennent calmes. Au moins 1. |
+| `Tidhold:PublicLinks:MaximumDropMegabytes` | `10240` | Quantité maximale, en mégaoctets, qu'un lien de dépôt peut recevoir au total ; c'est aussi celle d'un lien de dépôt créé sans quantité. Au moins 1. |
+| `Tidhold:PublicLinks:MaximumDropFiles` | `100` | Nombre de fichiers qu'un visiteur peut envoyer à la fois par un lien de dépôt ; au moins 1. |
+| `Tidhold:PublicLinks:MaximumDropFilesPerLink` | `1000` | Nombre total de fichiers qu'un lien de dépôt peut recevoir, quelle que soit leur taille ; au moins `MaximumDropFiles`. |
+| `Tidhold:PublicLinks:MaximumConcurrentDropsPerLink` | `2` | Nombre d'envois qu'un lien de dépôt reçoit en même temps ; les visiteurs n'utilisent jamais les créneaux d'envoi du propriétaire. Au moins 1. |
 | `Tidhold:PublicLinks:UnlockFormMaximumBytes` | `4096` | Taille maximale, en octets, du formulaire de mot de passe envoyé par un visiteur ; au moins 64. |
 
 ## Miniatures

@@ -427,7 +427,19 @@ namespace Tidhold.Server.Data.Migrations
                     b.Property<int>("Downloads")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long?>("DropLimitBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("DroppedBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DroppedFiles")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("ExpiresAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDrop")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsFolder")

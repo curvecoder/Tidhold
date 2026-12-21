@@ -11,32 +11,64 @@ namespace Tidhold.Server.Links;
 /// </summary>
 internal static class PublicLinkPageRenderer
 {
-    public static string Message(string title, string text) => Page(title, $"<p>{Html(text)}</p>");
+    public static string Message(LinkPageText t, string title, string text) => Page(t, title, $"<p>{Html(text)}</p>");
 
-    public static string PasswordForm(string token, string? error) =>
+    public static string PasswordForm(LinkPageText t, string token, string? error) =>
         Page(
-            "This link is protected",
+            t,
+            t.T("This link is protected"),
             (error is null ? string.Empty : $"<p class=\"error\" role=\"alert\">{Html(error)}</p>")
             + $"<form method=\"post\" action=\"{Html(LinkUrl(token, "/unlock", null))}\">"
-            + "<label for=\"password\">Password</label>"
+            + $"<label for=\"password\">{Html(t.T("Password"))}</label>"
             + "<input id=\"password\" name=\"password\" type=\"password\" autocomplete=\"off\" required autofocus>"
-            + "<button type=\"submit\">Open</button></form>");
+            + $"<button type=\"submit\">{Html(t.T("Open"))}</button></form>");
 
-    public static string File(string token, string? path, FileInfo file) =>
+    public static string File(LinkPageText t, string token, string? path, FileInfo file) =>
         Page(
+            t,
             file.Name,
             $"<p class=\"size\">{Html(Size(file.Length))}</p>"
-            + $"<p><a class=\"button\" href=\"{Html(LinkUrl(token, "/download", path))}\" download>Download</a></p>");
+            + $"<p><a class=\"button\" href=\"{Html(LinkUrl(token, "/download", path))}\" download>{Html(t.T("Download"))}</a></p>");
 
-    public static string Folder(string token, RelativePath path, string title, IReadOnlyList<FileEntry> entries, bool truncated)
+    /// <summary>The form of a drop link: the visitor picks files and sends them, and sees nothing of the folder (ADR 0032).</summary>
+    public static string DropForm(LinkPageText t, string token, string folderName, long remainingBytes, string? error)
+    {
+        var limit = Size(remainingBytes);
+        return Page(
+            t,
+            folderName,
+            $"<p>{Html(t.T("Pick the files to send. You will not see the other files of this folder."))}</p>"
+            + (error is null ? string.Empty : $"<p class=\"error\" role=\"alert\">{Html(error)}</p>")
+            + $"<form method=\"post\" enctype=\"multipart/form-data\" action=\"{Html(LinkUrl(token, "/drop", null))}\">"
+            + $"<label for=\"files\">{Html(t.T("Files"))}</label>"
+            + "<input id=\"files\" name=\"files\" type=\"file\" multiple required>"
+            + $"<p class=\"size\">{Html(t.T($"Up to {limit} in all."))}</p>"
+            + $"<button type=\"submit\">{Html(t.T("Send"))}</button></form>");
+    }
+
+    /// <summary>What a drop link received in one send: only the names the visitor gave, never the folder's other files.</summary>
+    public static string Received(LinkPageText t, string token, IReadOnlyList<string> names)
+    {
+        var body = new StringBuilder();
+        body.Append(CultureInfo.InvariantCulture, $"<p>{Html(t.T($"{names.Count} files received."))}</p><ul class=\"entries\">");
+        foreach (var name in names)
+        {
+            body.Append(CultureInfo.InvariantCulture, $"<li class=\"file\">{Html(name)}</li>");
+        }
+
+        body.Append(CultureInfo.InvariantCulture, $"</ul><p><a class=\"button\" href=\"{Html(LinkUrl(token, string.Empty, null))}\">{Html(t.T("Send more files"))}</a></p>");
+        return Page(t, t.T("Thank you"), body.ToString());
+    }
+
+    public static string Folder(LinkPageText t, string token, RelativePath path, string title, IReadOnlyList<FileEntry> entries, bool truncated)
     {
         var body = new StringBuilder();
         if (!path.IsRoot)
         {
-            body.Append(CultureInfo.InvariantCulture, $"<p><a href=\"{Html(LinkUrl(token, string.Empty, path.Parent.IsRoot ? null : path.Parent.Value))}\">Up</a></p>");
+            body.Append(CultureInfo.InvariantCulture, $"<p><a href=\"{Html(LinkUrl(token, string.Empty, path.Parent.IsRoot ? null : path.Parent.Value))}\">{Html(t.T("Up"))}</a></p>");
         }
 
-        body.Append(CultureInfo.InvariantCulture, $"<p><a class=\"button\" href=\"{Html(LinkUrl(token, "/archive", path.IsRoot ? null : path.Value))}\" download>Download the folder (.zip)</a></p>");
+        body.Append(CultureInfo.InvariantCulture, $"<p><a class=\"button\" href=\"{Html(LinkUrl(token, "/archive", path.IsRoot ? null : path.Value))}\" download>{Html(t.T("Download the folder (.zip)"))}</a></p>");
         body.Append("<ul class=\"entries\">");
         foreach (var entry in entries)
         {
@@ -49,19 +81,19 @@ internal static class PublicLinkPageRenderer
         body.Append("</ul>");
         if (entries.Count == 0)
         {
-            body.Append("<p>This folder is empty.</p>");
+            body.Append(CultureInfo.InvariantCulture, $"<p>{Html(t.T("This folder is empty."))}</p>");
         }
 
         if (truncated)
         {
-            body.Append("<p>Only the first entries are shown.</p>");
+            body.Append(CultureInfo.InvariantCulture, $"<p>{Html(t.T("Only the first entries are shown."))}</p>");
         }
 
-        return Page(title, body.ToString());
+        return Page(t, title, body.ToString());
     }
 
-    private static string Page(string title, string body) =>
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+    private static string Page(LinkPageText t, string title, string body) =>
+        $"<!doctype html><html lang=\"{Html(t.Language)}\"><head><meta charset=\"utf-8\">"
         + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
         + "<meta name=\"referrer\" content=\"no-referrer\">"
         + $"<title>{Html(title)} · Tidhold</title>"

@@ -37,7 +37,7 @@ public sealed partial class ServerTextsRulesTests
             : text;
     }
 
-    [GeneratedRegex(@"(?:title:|detail:|Problem\(|\[""[A-Za-z]+""\] = \[|Invalid\(|NotAllowed\(|NotFound\()\s*(?<interpolated>\$)?""(?<text>(?:[^""\\]|\\.)*)""", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"(?:title:|detail:|\.T\(|Refused\(StatusCodes\.Status[0-9]+[A-Za-z]+,|Problem\(|\[""[A-Za-z]+""\] = \[|Invalid\(|NotAllowed\(|NotFound\()\s*(?<interpolated>\$)?""(?<text>(?:[^""\\]|\\.)*)""", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ProblemTextRegex();
 
     [GeneratedRegex(@"\{(?<expression>[^}]+)\}", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]

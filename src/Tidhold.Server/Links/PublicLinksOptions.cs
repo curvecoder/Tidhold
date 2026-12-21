@@ -41,6 +41,18 @@ internal sealed class PublicLinksOptions
     /// <summary>Links whose password failures are counted at once in memory; beyond it, new links are not counted until others go quiet.</summary>
     public int TrackedLinks { get; init; } = 10_000;
 
+    /// <summary>Highest amount a drop link may receive in all, in megabytes; also the amount of a drop link made without one.</summary>
+    public int MaximumDropMegabytes { get; init; } = 10_240;
+
+    /// <summary>Files a visitor may send through a drop link at once.</summary>
+    public int MaximumDropFiles { get; init; } = 100;
+
+    /// <summary>Files a drop link may receive in all, whatever their size.</summary>
+    public int MaximumDropFilesPerLink { get; init; } = 1000;
+
+    /// <summary>Sends one drop link receives at once; visitors never use the owner's own upload slots.</summary>
+    public int MaximumConcurrentDropsPerLink { get; init; } = 2;
+
     /// <summary>Largest password form a visitor may post, in bytes.</summary>
     public int UnlockFormMaximumBytes { get; init; } = 4096;
 }

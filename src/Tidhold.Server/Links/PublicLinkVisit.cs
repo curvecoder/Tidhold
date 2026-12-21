@@ -5,13 +5,23 @@ using Microsoft.Extensions.Options;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
+using Tidhold.Server.Localization;
 using Tidhold.Server.Security;
 
 namespace Tidhold.Server.Links;
 
 /// <summary>The steps every public link request shares: open the link, resolve the path below it, answer with a page.</summary>
-internal sealed class PublicLinkVisit(PublicLinkReader reader, ClientFailureRecorder failures, FileAccessPolicy policy, FileNameRules rules, IOptions<PublicLinksOptions> options)
+internal sealed class PublicLinkVisit(
+    PublicLinkReader reader,
+    ClientFailureRecorder failures,
+    FileAccessPolicy policy,
+    FileNameRules rules,
+    ServerTexts texts,
+    IOptions<PublicLinksOptions> options)
 {
+    /// <summary>The texts of the pages in the language the visitor's browser asks for.</summary>
+    public LinkPageText TextOf(HttpContext context) => new(texts, texts.LanguageOf(context.Request));
+
     /// <summary>
     /// The link the token opens, or the page that refuses it. An unknown token is logged but not counted against the address:
     /// a 256-bit token cannot be guessed, and any page can make a visitor's browser request a dead link.
@@ -35,7 +45,8 @@ internal sealed class PublicLinkVisit(PublicLinkReader reader, ClientFailureReco
     public IResult TooManyAttempts(HttpContext context, TimeSpan wait)
     {
         context.Response.Headers.RetryAfter = ((long)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-        return Page(context, StatusCodes.Status429TooManyRequests, PublicLinkPageRenderer.Message("Too many attempts", "Wait a few minutes before trying again."));
+        var t = TextOf(context);
+        return Page(context, StatusCodes.Status429TooManyRequests, PublicLinkPageRenderer.Message(t, t.T("Too many attempts"), t.T("Wait a few minutes before trying again.")));
     }
 
     /// <summary>
@@ -62,8 +73,11 @@ internal sealed class PublicLinkVisit(PublicLinkReader reader, ClientFailureReco
     public void RecordPasswordFailure(HttpContext context, string token) =>
         failures.RecordFailure(context, SecurityEventKind.PublicLinkPasswordFailed, LoggedPath(context, token));
 
-    public IResult NotFound(HttpContext context) =>
-        Page(context, StatusCodes.Status404NotFound, PublicLinkPageRenderer.Message("This link does not work", "The link is wrong, has expired or was revoked. Ask the person who sent it for a new one."));
+    public IResult NotFound(HttpContext context)
+    {
+        var t = TextOf(context);
+        return Page(context, StatusCodes.Status404NotFound, PublicLinkPageRenderer.Message(t, t.T("This link does not work"), t.T("The link is wrong, has expired or was revoked. Ask the person who sent it for a new one.")));
+    }
 
     /// <summary>A page that no cache keeps, no search engine lists and no link leaves with its address.</summary>
     public IResult Page(HttpContext context, int statusCode, string html)

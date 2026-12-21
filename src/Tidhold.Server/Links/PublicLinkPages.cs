@@ -17,22 +17,30 @@ internal static class PublicLinkPages
             return refusal ?? visit.NotFound(context);
         }
 
+        var t = visit.TextOf(context);
         if (!unlock.IsOpen(context, link))
         {
-            return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.PasswordForm(token, error: null));
+            return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.PasswordForm(t, token, error: null));
         }
 
-        var (target, relative) = await visit.ResolveAsync(context, link, path).ConfigureAwait(false);
+        var (target, relative) = await visit.ResolveAsync(context, link, link.IsDrop ? null : path).ConfigureAwait(false);
         if (target is null)
         {
             return visit.NotFound(context);
         }
 
+        if (link.IsDrop)
+        {
+            return Directory.Exists(target.FullPath)
+                ? visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.DropForm(t, token, LinkName(link), PublicLinkDrop.RemainingBytes(link), error: null))
+                : visit.NotFound(context);
+        }
+
         if (Directory.Exists(target.FullPath))
         {
-            var title = relative.IsRoot ? link.Path[(link.Path.LastIndexOf('/') + 1)..] : relative.Name;
+            var title = relative.IsRoot ? LinkName(link) : relative.Name;
             var (entries, truncated) = FolderEntryReader.Read(new DirectoryInfo(target.FullPath), relative, rules, files.Value.MaximumListingEntries);
-            return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.Folder(token, relative, title, entries, truncated));
+            return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.Folder(t, token, relative, title, entries, truncated));
         }
 
         var file = new FileInfo(target.FullPath);
@@ -42,20 +50,22 @@ internal static class PublicLinkPages
         }
 
         var downloadPath = link.IsFolder ? relative.Value : null;
-        return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.File(token, downloadPath, file));
+        return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.File(t, token, downloadPath, file));
     }
 
     public static async Task<IResult> DownloadAsync(HttpContext context, string token, string? path, PublicLinkVisit visit, PublicLinkUnlock unlock, PublicLinkReader reader)
     {
         var (link, refusal) = await visit.OpenAsync(context, token).ConfigureAwait(false);
-        if (link is null)
+        if (link is null || link.IsDrop)
         {
+            // A drop link never reads the folder: its files are the owner's and the other visitors'.
             return refusal ?? visit.NotFound(context);
         }
 
+        var t = visit.TextOf(context);
         if (!unlock.IsOpen(context, link))
         {
-            return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.PasswordForm(token, "Enter the password first."));
+            return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.PasswordForm(t, token, t.T("Enter the password first.")));
         }
 
         var (target, relative) = await visit.ResolveAsync(context, link, path).ConfigureAwait(false);
@@ -67,7 +77,7 @@ internal static class PublicLinkPages
 
         if (!await reader.TryCountDownloadAsync(link.Id, context.RequestAborted).ConfigureAwait(false))
         {
-            return visit.Page(context, StatusCodes.Status410Gone, PublicLinkPageRenderer.Message("No downloads left", "This link has been used as many times as its owner allowed."));
+            return visit.Page(context, StatusCodes.Status410Gone, PublicLinkPageRenderer.Message(t, t.T("No downloads left"), t.T("This link has been used as many times as its owner allowed.")));
         }
 
         // Same rules as for users (an opaque attachment, so that no stored file runs in this origin), without ranges: a
@@ -79,14 +89,16 @@ internal static class PublicLinkPages
     public static async Task<IResult> ArchiveAsync(HttpContext context, string token, string? path, PublicLinkVisit visit, PublicLinkUnlock unlock, PublicLinkReader reader, FolderArchiveWriter writer)
     {
         var (link, refusal) = await visit.OpenAsync(context, token).ConfigureAwait(false);
-        if (link is null)
+        if (link is null || link.IsDrop)
         {
+            // A drop link never reads the folder: its files are the owner's and the other visitors'.
             return refusal ?? visit.NotFound(context);
         }
 
+        var t = visit.TextOf(context);
         if (!unlock.IsOpen(context, link))
         {
-            return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.PasswordForm(token, "Enter the password first."));
+            return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.PasswordForm(t, token, t.T("Enter the password first.")));
         }
 
         var (target, relative) = await visit.ResolveAsync(context, link, path).ConfigureAwait(false);
@@ -99,7 +111,7 @@ internal static class PublicLinkPages
         // The whole archive counts as one download, like a file: a limit of three lets three people take the folder.
         if (!await reader.TryCountDownloadAsync(link.Id, context.RequestAborted).ConfigureAwait(false))
         {
-            return visit.Page(context, StatusCodes.Status410Gone, PublicLinkPageRenderer.Message("No downloads left", "This link has been used as many times as its owner allowed."));
+            return visit.Page(context, StatusCodes.Status410Gone, PublicLinkPageRenderer.Message(t, t.T("No downloads left"), t.T("This link has been used as many times as its owner allowed.")));
         }
 
         visit.KeepPrivate(context);
@@ -115,9 +127,10 @@ internal static class PublicLinkPages
         IPasswordHasher<PublicLink> hasher,
         IOptions<PublicLinksOptions> options)
     {
+        var t = visit.TextOf(context);
         if (!IsSameSite(context.Request))
         {
-            return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.Message("This form was sent from another site", "Open the link and enter the password on this page."));
+            return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.Message(t, t.T("This form was sent from another site"), t.T("Open the link and enter the password on this page.")));
         }
 
         if (visit.AddressLocked(context) is { } wait)
@@ -150,15 +163,18 @@ internal static class PublicLinkPages
 
         guard.RecordFailure(link.Id);
         visit.RecordPasswordFailure(context, token);
-        return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.PasswordForm(token, "This password is not right."));
+        return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.PasswordForm(t, token, t.T("This password is not right.")));
     }
+
+    /// <summary>Name of the file or folder a link opens.</summary>
+    internal static string LinkName(PublicLink link) => link.Path[(link.Path.LastIndexOf('/') + 1)..];
 
     private static IResult Back(string token) => new SeeOther($"/s/{Uri.EscapeDataString(token)}");
 
     // A post from another site is refused before it can count as a failure against the visitor's address. Browsers send
     // Sec-Fetch-Site, which decides alone: under Referrer-Policy no-referrer they send "Origin: null" even from this site.
     // Older browsers send only Origin. A client that sends neither is not a browser driven by another site.
-    private static bool IsSameSite(HttpRequest request)
+    internal static bool IsSameSite(HttpRequest request)
     {
         var fetchSite = request.Headers["Sec-Fetch-Site"].ToString();
         if (fetchSite.Length > 0)

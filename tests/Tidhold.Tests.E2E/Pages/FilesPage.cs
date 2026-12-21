@@ -113,10 +113,15 @@ public sealed class FilesPage(IPage page) : BasePage(page)
     }
 
     /// <summary>Creates a public link to an entry of the list and returns the address the panel shows once.</summary>
-    public async Task<string> CreateLinkAsync(string name, string? password = null)
+    public async Task<string> CreateLinkAsync(string name, string? password = null, bool drop = false)
     {
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Public link to {name}", Exact = true }).ClickAsync();
         var panel = Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Public link" });
+        if (drop)
+        {
+            await panel.GetByLabel("Only send files into it").CheckAsync();
+        }
+
         if (password is not null)
         {
             await panel.GetByLabel("Password (optional)").FillAsync(password);

@@ -191,6 +191,7 @@ export interface LinkLimits {
   passwordMinimumLength: number
   passwordMaximumLength: number
   maximumDownloadLimit: number
+  maximumDropMegabytes: number
 }
 
 /** A public link just created; its token is shown this once. */
@@ -211,6 +212,10 @@ export interface LinkSummary {
   hasPassword: boolean
   downloadLimit: number | null
   downloads: number
+  /** Whether visitors send files into the folder instead of reading it. */
+  isDrop: boolean
+  dropLimitBytes: number | null
+  droppedBytes: number
 }
 
 /** File name extensions that have a thumbnail or a preview on this server. */
