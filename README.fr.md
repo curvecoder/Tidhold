@@ -15,7 +15,7 @@ Tidhold est un cloud de fichiers auto-hébergé, sobre en mémoire : fichiers, p
 - Une recherche par nom depuis la barre du haut, dans vos fichiers et dans les dossiers partagés avec vous.
 - WebDAV, pour monter vos fichiers sur un ordinateur ou dans une application de téléphone, avec des mots de passe d'application qui n'ouvrent que les fichiers et se révoquent un par un. Les dossiers partagés avec vous sont sous `/dav-shares/`, et un fichier qu'un appareil a verrouillé ne peut pas être modifié par un autre tant qu'il n'est pas libéré.
 
-Les raisons de chaque choix sont dans [les décisions d'architecture](docs/adr/README.md) (en anglais).
+Les raisons de chaque choix sont dans [les décisions d'architecture](docs/adr/README.md) (en anglais). Le [sommaire de la documentation](docs/README.fr.md) rassemble le [guide utilisateur](docs/user-guide.fr.md), avec une capture de chaque écran, l'[architecture](docs/architecture.fr.md) et les guides d'exploitation.
 
 ## Installer
 

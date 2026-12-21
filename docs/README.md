@@ -1,0 +1,33 @@
+# Tidhold documentation
+
+[Version française](README.fr.md)
+
+Each page exists in English (`page.md`) and in French (`page.fr.md`), with the same content.
+
+## Using Tidhold
+
+- [User guide](user-guide.md): getting started, common tasks, and the list of screens.
+- [Screens](user-guide.md#screens): one page per screen, with an annotated screenshot.
+- [Back up a phone's photos](guides/photo-backup.md): installing Tidhold on a phone and backing up its photos over
+  WebDAV.
+
+## Running a server
+
+- [Install, update and roll back](operations/installation.md): the installation script, release archives and
+  `tidholdctl`.
+- [Nginx Proxy Manager](operations/nginx-proxy-manager.md): putting Tidhold behind a reverse proxy.
+- [Harden a Tidhold server](operations/hardening.md): the container, the proxy and the backups.
+- [fail2ban](operations/fail2ban.md): banning addresses that keep failing to sign in.
+- [Diagnostics and notifications](operations/notifications.md): the diagnostics page and alerts by ntfy or e-mail.
+- [Previews](operations/previews.md): thumbnails and Office previews in a sandbox.
+- [Run the security tests](operations/security-tests.md): the security checks before a release.
+- [Configuration reference](configuration.md): every setting, its default and its effect.
+
+## How Tidhold is built
+
+- [Architecture](architecture.md): components, request pipeline, storage, security model, background services, updates
+  and tests.
+- [Architecture decision records](adr/README.md): the reasons behind each choice.
+- [Roadmap](ROADMAP.md): what is done and what comes next.
+- [Add or correct a language](translating.md): translating the interface.
+- [Security policy](../SECURITY.md): reporting a vulnerability.

@@ -139,9 +139,12 @@ try {
     # passkeys only on a page without certificate error. Stopping here names the cause instead of letting every test time out.
     & dotnet dev-certs https --check --trust | Out-Null
     Assert-LastExitCode "No trusted .NET development certificate: run 'dotnet dev-certs https --trust' once, then run verify.ps1 again."
+    # The documentation screenshots are written by an E2E class run by hand (DocumentationScreenshotTests): it rewrites
+    # images of the repository, so the pipeline leaves it out by its trait.
     dotnet test --solution Tidhold.slnx --no-build --configuration Release `
         --results-directory $testResults --report-trx `
-        --coverlet --coverlet-output-format opencover
+        --coverlet --coverlet-output-format opencover `
+        --filter-not-trait "Category=Documentation"
     Assert-LastExitCode "One or more tests failed."
 
     if ($sonarSkipReason) {

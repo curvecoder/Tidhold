@@ -96,6 +96,10 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
 
     public ILocator Group(string name) => Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = $"Group {name}" });
 
+    /// <summary>Clicks Delete in the card of the group. The screen then asks for a confirmation.</summary>
+    public Task AskToDeleteGroupAsync(string name) =>
+        Group(name).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete", Exact = true }).ClickAsync();
+
     public async Task AddMemberAsync(string group, string option)
     {
         await Group(group).GetByLabel("Add a member").SelectOptionAsync(new SelectOptionValue { Label = option });
@@ -120,6 +124,13 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
     /// <summary>The row of the latest move of <paramref name="userName"/> in the moves table.</summary>
     public ILocator Move(string userName) =>
         Page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { Has = Page.GetByRole(AriaRole.Cell, new PageGetByRoleOptions { Name = userName, Exact = true }) });
+
+    /// <summary>The row of <paramref name="userName"/> in the table of deleted accounts.</summary>
+    public ILocator DeletedAccount(string userName) => DeletedAccounts.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = userName });
+
+    /// <summary>The row of <paramref name="network"/> in the table of blocked networks.</summary>
+    public ILocator BlockedNetwork(string network) =>
+        Page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { Has = Page.GetByRole(AriaRole.Cell, new PageGetByRoleOptions { Name = network, Exact = true }) });
 
     public async Task BlockAsync(string network, string reason)
     {

@@ -5,6 +5,7 @@
   import { onSubmit } from '../lib/forms'
   import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
+  import ConfirmDialog from './ConfirmDialog.svelte'
   import ErrorText from './ErrorText.svelte'
 
   let { api }: { api: ApiClient } = $props()
@@ -15,6 +16,7 @@
   let newName = $state('')
   let renaming = $state<{ id: string; name: string } | null>(null)
   let chosenMember = $state<Record<string, string>>({})
+  let deleting = $state<GroupSummary | null>(null)
   const task = new Task()
 
   async function load() {
@@ -41,9 +43,11 @@
     }
   }
 
-  async function remove(group: GroupSummary) {
-    if (confirm(t('groups.delete-confirm', { name: group.name }))) {
+  async function remove() {
+    const group = deleting
+    if (group !== null) {
       await act(() => api.delete(apiPath('admin', 'groups', group.id)))
+      deleting = null
     }
   }
 
@@ -85,7 +89,7 @@
       <h3>{group.name}</h3>
       <div class="actions">
         <button type="button" class="secondary" onclick={() => (renaming = { id: group.id, name: group.name })}>{t('groups.rename')}</button>
-        <button type="button" class="danger" disabled={task.busy} onclick={() => remove(group)}>{t('groups.delete')}</button>
+        <button type="button" class="danger" disabled={task.busy} onclick={() => (deleting = group)}>{t('groups.delete')}</button>
       </div>
     {/if}
     <ul>
@@ -114,3 +118,15 @@
     {/if}
   </section>
 {/each}
+
+{#if deleting}
+  <ConfirmDialog
+    title={t('groups.delete-confirm', { name: deleting.name })}
+    message={t('groups.delete-detail')}
+    confirmLabel={t('groups.delete')}
+    danger
+    busy={task.busy}
+    onConfirm={remove}
+    onCancel={() => (deleting = null)}
+  />
+{/if}
