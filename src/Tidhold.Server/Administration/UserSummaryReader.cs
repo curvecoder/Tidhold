@@ -55,6 +55,7 @@ internal sealed class UserSummaryReader(TidholdDbContext database, UserManager<T
             lockedUntil,
             user.QuotaBytes,
             quotas.LimitFrom(user.QuotaBytes),
-            usedBytes);
+            usedBytes,
+            user.RequestLimit);
     }
 }

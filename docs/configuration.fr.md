@@ -218,7 +218,7 @@ Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque req
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:RateLimiting:PermitLimit` | `300` | Requêtes qu'une adresse cliente peut envoyer par fenêtre. |
+| `Tidhold:RateLimiting:PermitLimit` | `300` | Requêtes par fenêtre. Les requêtes d'un utilisateur connecté sont comptées par compte, les autres par adresse cliente. Un administrateur peut donner à un compte sa propre limite (Administration > Users > Request limit). S'applique aussitôt quand il est changé dans l'administration. |
 | `Tidhold:RateLimiting:Window` | `00:01:00` | Durée de la fenêtre. Un client refusé reçoit `429` avec `Retry-After` égal à cette durée en secondes. |
 | `Tidhold:RateLimiting:ExemptPaths` | vide | Préfixes de chemins jamais limités, chacun commençant par `/`. Les contrôles de santé sont limités comme tout chemin par défaut, puisque le proxy les rend accessibles depuis Internet. Une entrée vide ou `/` seul arrête le démarrage. |
 | `Tidhold:RateLimiting:Ipv6PrefixLength` | `64` | Les clients IPv6 sont comptés par réseau de cette longueur de préfixe, car une connexion domestique reçoit un /64 entier et pourrait changer d'adresse. |
@@ -266,6 +266,26 @@ Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux ; 
 | `Tidhold:Notifications:Email:Password` | vide | Mot de passe de ce compte. N'apparaît jamais dans le diagnostic. |
 | `Tidhold:Notifications:Email:From` | vide | Adresse d'expédition des alertes. Obligatoire quand `Host` est réglé. |
 | `Tidhold:Notifications:Email:To` | `[]` | Adresses qui reçoivent les alertes. Au moins une est obligatoire quand `Host` est réglé. |
+
+## Réglages changés dans l'administration
+
+La plupart des réglages se changent aussi dans **Administration > Settings**. Une valeur changée là est gardée dans la base
+de données et l'emporte sur ce fichier et sur les variables d'environnement. Les réglages qui décident qui atteint le
+serveur, où vivent les données, comment les comptes et les connexions sont protégés, quels fichiers vont aux
+convertisseurs de documents et où partent les alertes ne s'y changent pas, pour qu'une session d'administrateur volée ne
+puisse pas les affaiblir : adresses d'écoute, `ReverseProxy`, `Administration`, `Storage`, `Database`, `DataProtection`,
+`SecurityHeaders`, `Hsts`, `Interface`, `ApiDocument`, `Security`, `Passkeys`, `Accounts`, `SignInProtection`,
+`BlockList`, `Previews`, `Thumbnails`, `Notifications:Ntfy`, `Notifications:Email`, cette section,
+`RateLimiting:ExemptPaths`, `RateLimiting:Ipv6PrefixLength`, les réglages de mot de passe, de déverrouillage et
+`RobotsTag` de `PublicLinks`, `Files:DefaultLocationFolder`, et tout réglage dont le nom finit par `Path`, `Directory`,
+`Command` ou `File`. Ils sont affichés en lecture seule, et les mots de passe et jetons seulement comme définis ou non. Les limites de requêtes, quotas, la corbeille, les liens publics et les
+notifications s'appliquent aussitôt ; les autres réglages, ainsi que `Trash:PurgeInterval` et
+`Notifications:CheckInterval`, après un redémarrage.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Settings:IgnoreStored` | `false` | `true` ignore toutes les valeurs changées dans l'administration, pour un serveur qui ne démarre plus après un changement. Les valeurs restent dans la base et s'appliquent de nouveau quand ce réglage revient à `false`. |
+| `Tidhold:Settings:RestartExitCode` | `75` | Code de sortie de **Restart the server** dans l'administration. systemd relance le service sur tout code autre que 0 (`Restart=on-failure`). Entre 1 et 255. Beaucoup de redémarrages d'affilée peuvent atteindre la limite de démarrages de systemd (`StartLimitBurst`), après quoi il faut `systemctl restart tidhold`. |
 
 ## Kestrel
 

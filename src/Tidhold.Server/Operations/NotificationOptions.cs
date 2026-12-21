@@ -1,13 +1,16 @@
 using MailKit.Security;
+using Tidhold.Server.Settings;
 
 namespace Tidhold.Server.Operations;
 
 /// <summary>Settings of the alerts sent to the administrator (section <c>Tidhold:Notifications</c>, ADR 0023).</summary>
+[AppliesAtOnce]
 internal sealed class NotificationOptions
 {
     public const string SectionName = "Tidhold:Notifications";
 
     /// <summary>Time between two runs of the health checks and of the error count.</summary>
+    [ReadAtStart]
     public TimeSpan CheckInterval { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>Time before the same alert is sent again while its problem lasts.</summary>
@@ -24,6 +27,7 @@ internal sealed class NotificationOptions
 }
 
 /// <summary>ntfy channel (<c>Tidhold:Notifications:Ntfy</c>).</summary>
+[AppliesAtOnce]
 internal sealed class NtfyOptions
 {
     public const string SectionName = NotificationOptions.SectionName + ":Ntfy";
@@ -36,6 +40,7 @@ internal sealed class NtfyOptions
 }
 
 /// <summary>E-mail channel (<c>Tidhold:Notifications:Email</c>).</summary>
+[AppliesAtOnce]
 internal sealed class EmailOptions
 {
     public const string SectionName = NotificationOptions.SectionName + ":Email";

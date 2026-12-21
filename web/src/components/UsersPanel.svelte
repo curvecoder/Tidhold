@@ -71,6 +71,23 @@
     })
   }
 
+  async function setRequestLimit(user: UserSummary) {
+    const answer = prompt(`Requests per window for ${user.userName}, or empty to follow the global limit.`, user.requestLimit?.toString() ?? '')
+    if (answer === null) {
+      return
+    }
+
+    await acting.run(async () => {
+      const text = answer.trim()
+      if (text !== '' && !/^\d+$/.test(text)) {
+        throw new Error('Type a whole number of requests, or nothing to follow the global limit.')
+      }
+
+      await api.put(apiPath('admin', 'users', user.id, 'request-limit'), { permits: text === '' ? null : Number(text) })
+      await load()
+    })
+  }
+
   async function remove(user: UserSummary) {
     const question = `Delete the account ${user.userName}? Their shares and public links are deleted now; their files are kept under Deleted accounts until you remove them.`
     if (confirm(question)) {
@@ -134,6 +151,7 @@
           <td class="detail">
             {usageText(user.usedBytes, user.limitBytes)}
             {#if user.quotaBytes !== null}<br /><span class="muted">Own limit: {limitSetting(user.quotaBytes)}</span>{/if}
+            {#if user.requestLimit !== null}<br /><span class="muted">Own request limit: {user.requestLimit}</span>{/if}
           </td>
           <td class="detail">{secondFactors(user)}</td>
           <td class="actions">
@@ -152,6 +170,7 @@
               <button type="button" class="danger" disabled={acting.busy} onclick={() => change(user, 'second-factors/reset', `Remove every second factor of ${user.userName}?`)}>Reset second factors</button>
             {/if}
             <button type="button" class="secondary" disabled={acting.busy} onclick={() => setLimit(user)}>Storage limit</button>
+            <button type="button" class="secondary" disabled={acting.busy} onclick={() => setRequestLimit(user)}>Request limit</button>
             <button type="button" class="danger" disabled={acting.busy} onclick={() => remove(user)}>Delete account</button>
           </td>
         </tr>

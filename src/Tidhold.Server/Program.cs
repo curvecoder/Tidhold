@@ -12,6 +12,7 @@ using Tidhold.Server.Network;
 using Tidhold.Server.Operations;
 using Tidhold.Server.Previews;
 using Tidhold.Server.Security;
+using Tidhold.Server.Settings;
 using Tidhold.Server.Storage;
 
 // The same program decodes each image for a thumbnail in a separate process, so that a crafted image never reaches the
@@ -42,6 +43,7 @@ builder.Services.AddTidholdSecurityLog(builder.Configuration);
 builder.Services.AddTidholdRateLimiting(builder.Configuration);
 builder.Services.AddTidholdHealthChecks(builder.Configuration);
 builder.Services.AddTidholdOperations(builder.Configuration);
+builder.Services.AddTidholdSettings(builder.Configuration);
 builder.Services.AddTidholdInterface(builder.Configuration);
 
 var app = builder.Build();
@@ -64,10 +66,11 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseRateLimiter();
-
-app.UseTidholdInterfaceFiles();
 app.UseAuthentication();
+
+// After authentication, so that signed-in requests count against the account (ADR 0024).
+app.UseRateLimiter();
+app.UseTidholdInterfaceFiles();
 app.UseAntiforgeryHeaderCheck();
 app.UseAuthorization();
 app.UseOutputCache();

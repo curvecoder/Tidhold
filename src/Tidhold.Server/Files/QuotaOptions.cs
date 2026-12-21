@@ -1,6 +1,9 @@
+using Tidhold.Server.Settings;
+
 namespace Tidhold.Server.Files;
 
 /// <summary>Settings of the storage quotas (ADR 0021).</summary>
+[AppliesAtOnce]
 internal sealed class QuotaOptions
 {
     public const string SectionName = "Tidhold:Quotas";

@@ -136,3 +136,10 @@
   deletes it at start. Administration > Diagnostics tab, text report without secrets, test notification. Guide
   `docs/operations/notifications.md`, including the `IPAddressAllow=` override for public channels.
 - Mandate of 2026-12-21: chain T16, T17, T18, T20, T21 without stopping; local commits only, no push or release.
+- T17 (ADR 0024): Administration > Settings lists every declared setting (reflection over the classes with a
+  `SectionName`), with default, value and source; values are stored in `ServerSettings` and applied by
+  `StoredSettingsApplier` (post-configure), secrets encrypted with Data Protection. `SettingsCatalog` locks the sections
+  and names that open the server or name paths and commands. Classes marked `[AppliesAtOnce]` follow the monitor; others
+  wait for **Restart the server** (exit code `Settings:RestartExitCode`). `Settings:IgnoreStored` sets stored values
+  aside. The rate limiter now runs after authentication and counts signed-in requests per account, with an optional
+  own limit per user (`TidholdUser.RequestLimit`).

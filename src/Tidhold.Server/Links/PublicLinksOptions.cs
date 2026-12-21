@@ -1,6 +1,9 @@
+using Tidhold.Server.Settings;
+
 namespace Tidhold.Server.Links;
 
 /// <summary>Limits of public links (ADR 0010).</summary>
+[AppliesAtOnce]
 internal sealed class PublicLinksOptions
 {
     public const string SectionName = "Tidhold:PublicLinks";

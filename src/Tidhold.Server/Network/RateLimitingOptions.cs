@@ -1,5 +1,8 @@
+using Tidhold.Server.Settings;
+
 namespace Tidhold.Server.Network;
 
+[AppliesAtOnce]
 internal sealed class RateLimitingOptions
 {
     public const string SectionName = "Tidhold:RateLimiting";

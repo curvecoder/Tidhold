@@ -16,4 +16,7 @@ internal sealed class TidholdUser : IdentityUser<Guid>
 
     /// <summary>Storage limit set by an administrator: null follows the default, 0 means no limit (ADR 0021).</summary>
     public long? QuotaBytes { get; set; }
+
+    /// <summary>Requests per window set by an administrator: null follows <c>Tidhold:RateLimiting:PermitLimit</c> (ADR 0024).</summary>
+    public int? RequestLimit { get; set; }
 }

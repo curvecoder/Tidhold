@@ -1,0 +1,179 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using AwesomeAssertions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Tidhold.Server.Settings;
+
+namespace Tidhold.Server.Tests;
+
+/// <summary>Settings edited from the administration (ADR 0024).</summary>
+public sealed class ServerSettingsTests
+{
+    private const string PermitLimit = "Tidhold:RateLimiting:PermitLimit";
+    private const string Client = "203.0.113.50";
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task List_WhenRead_ShowsEachSettingWithItsDefaultAndWhereItsValueComesFrom()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        var settings = await ListAsync(administrator);
+
+        var permits = settings[PermitLimit];
+        permits.GetProperty("defaultValue").GetString().Should().Be("300");
+        permits.GetProperty("value").GetString().Should().Be("300");
+        permits.GetProperty("source").GetString().Should().Be("default");
+        permits.GetProperty("appliesAtOnce").GetBoolean().Should().BeTrue();
+        settings["Tidhold:Storage:DataDirectory"].GetProperty("source").GetString().Should().Be("configuration");
+        settings["Tidhold:ReverseProxy:KnownProxies"].GetProperty("locked").GetBoolean().Should().BeTrue();
+        settings["Tidhold:Thumbnails:SandboxCommand"].GetProperty("locked").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Set_WhenValid_AppliesAtOnceToTheRequestLimit()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var set = await SetAsync(administrator, PermitLimit, "2");
+        await factory.Server.SendFromAsync(Client, "/", cancellationToken: Token);
+        await factory.Server.SendFromAsync(Client, "/", cancellationToken: Token);
+        var third = await factory.Server.SendFromAsync(Client, "/", cancellationToken: Token);
+
+        set.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        third.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        (await ListAsync(administrator))[PermitLimit].GetProperty("source").GetString().Should().Be("administration");
+    }
+
+    [Fact]
+    public async Task Set_WhenTheValueFailsTheStartValidation_Answers400WithItsMessage()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var response = await SetAsync(administrator, PermitLimit, "0");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(Token)).Should().Contain("PermitLimit must be greater than zero");
+    }
+
+    [Theory]
+    [InlineData("Tidhold:RateLimiting:PermitLimit", "many")]
+    [InlineData("Tidhold:Trash:PurgeInterval", "soon")]
+    public async Task Set_WhenTheValueIsNotOfTheSettingsType_Answers400(string key, string value)
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var response = await SetAsync(administrator, key, value);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData("Tidhold:ReverseProxy:KnownProxies")]
+    [InlineData("Tidhold:Storage:DataDirectory")]
+    [InlineData("Tidhold:Thumbnails:SandboxCommand")]
+    [InlineData("Tidhold:Previews:LibreOfficePath")]
+    [InlineData("Tidhold:Administration:AllowedNetworks")]
+    [InlineData("Tidhold:Nothing:Here")]
+    [InlineData("Tidhold:Accounts:SessionLifetime")]
+    [InlineData("Tidhold:Accounts:SessionValidationInterval")]
+    [InlineData("Tidhold:SignInProtection:AccountMaxFailures")]
+    [InlineData("Tidhold:RateLimiting:ExemptPaths")]
+    [InlineData("Tidhold:RateLimiting:Ipv6PrefixLength")]
+    [InlineData("Tidhold:BlockList:MaximumEntries")]
+    [InlineData("Tidhold:PublicLinks:UnlockMaxFailures")]
+    [InlineData("Tidhold:PublicLinks:PasswordMinimumLength")]
+    [InlineData("Tidhold:PublicLinks:RobotsTag")]
+    [InlineData("Tidhold:Notifications:Ntfy:Url")]
+    [InlineData("Tidhold:Notifications:Ntfy:AccessToken")]
+    [InlineData("Tidhold:Notifications:Email:Host")]
+    [InlineData("Tidhold:Previews:ConvertedExtensions")]
+    [InlineData("Tidhold:Thumbnails:Extensions")]
+    public async Task Set_WhenTheSettingIsLockedOrUnknown_IsRefused(string key)
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var response = await SetAsync(administrator, key, "x");
+
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Set_WhenTheSettingsFileSetsStoredValuesAside_IsRefusedAndLeavesTheValueInUse()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Settings:IgnoreStored"] = "true" });
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var response = await SetAsync(administrator, PermitLimit, "1000");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ListAsync(administrator))[PermitLimit].GetProperty("value").GetString().Should().Be("300");
+    }
+
+    [Fact]
+    public async Task Reset_WhenDone_ReturnsToTheDefault()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        (await SetAsync(administrator, PermitLimit, "1000")).Dispose();
+
+        using var reset = await administrator.DeleteAsync($"/api/admin/settings/{PermitLimit}", Token);
+
+        reset.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var permits = (await ListAsync(administrator))[PermitLimit];
+        permits.GetProperty("value").GetString().Should().Be("300");
+        permits.GetProperty("source").GetString().Should().Be("default");
+    }
+
+    [Fact]
+    public async Task Restart_WhenAsked_StopsTheServerSoThatSystemdStartsItAgain()
+    {
+        var restarts = new RecordingRestart();
+        using var factory = new TidholdServerFactory(configureServices: services => services.AddSingleton<IServerRestart>(restarts));
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var response = await administrator.PostAsync("/api/admin/restart", body: null, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        restarts.Requested.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Settings_WhenAUserAsks_Answers403()
+    {
+        using var factory = new TidholdServerFactory();
+        await factory.CreateUserAsync("bob");
+        using var bob = await ApiSession.StartAsync(factory, Token);
+        (await bob.SignInAsync("bob", AccountSeeder.Password, Token)).Dispose();
+
+        using var response = await bob.Client.GetAsync(new Uri("/api/admin/settings", UriKind.Relative), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    private static Task<HttpResponseMessage> SetAsync(ApiSession administrator, string key, string value) =>
+        administrator.SendContentAsync(HttpMethod.Put, $"/api/admin/settings/{key}", JsonContent.Create(new { value }), Token);
+
+    private static async Task<Dictionary<string, JsonElement>> ListAsync(ApiSession administrator)
+    {
+        using var response = await administrator.Client.GetAsync(new Uri("/api/admin/settings", UriKind.Relative), Token);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.ReadJsonAsync(Token);
+        return body.EnumerateArray().ToDictionary(setting => setting.GetProperty("key").GetString() ?? string.Empty, setting => setting.Clone(), StringComparer.Ordinal);
+    }
+
+    private sealed class RecordingRestart : IServerRestart
+    {
+        public bool Requested { get; private set; }
+
+        public void Request() => Requested = true;
+    }
+}

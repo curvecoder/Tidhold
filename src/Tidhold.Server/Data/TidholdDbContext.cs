@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Settings;
 
 namespace Tidhold.Server.Data;
 
@@ -36,6 +37,9 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<DeletedAccount> DeletedAccounts => Set<DeletedAccount>();
 
+    /// <summary>Settings changed in the administration (ADR 0024).</summary>
+    public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -47,6 +51,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new HomeMoveConfiguration());
         builder.ApplyConfiguration(new TrashItemConfiguration());
         builder.ApplyConfiguration(new DeletedAccountConfiguration());
+        builder.ApplyConfiguration(new ServerSettingConfiguration());
         builder.Entity<UserGroup>(group =>
         {
             group.ToTable("Groups");
