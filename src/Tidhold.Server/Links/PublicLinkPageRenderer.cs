@@ -23,12 +23,13 @@ internal static class PublicLinkPageRenderer
             + "<input id=\"password\" name=\"password\" type=\"password\" autocomplete=\"off\" required autofocus>"
             + $"<button type=\"submit\">{Html(t.T("Open"))}</button></form>");
 
-    public static string File(LinkPageText t, string token, string? path, FileInfo file) =>
+    public static string File(LinkPageText t, string token, string? path, FileInfo file, bool playable) =>
         Page(
             t,
             file.Name,
-            $"<p class=\"size\">{Html(Size(file.Length))}</p>"
-            + $"<p><a class=\"button\" href=\"{Html(LinkUrl(token, "/download", path))}\" download>{Html(t.T("Download"))}</a></p>");
+            $"<p class=\"size\">{Html(Size(file.Length))}</p><p class=\"actions\">"
+            + (playable ? $"<a class=\"button\" href=\"{Html(LinkUrl(token, "/media", path))}\">{Html(t.T("Open"))}</a>" : string.Empty)
+            + $"<a class=\"button\" href=\"{Html(LinkUrl(token, "/download", path))}\" download>{Html(t.T("Download"))}</a></p>");
 
     /// <summary>The form of a drop link: the visitor picks files and sends them, and sees nothing of the folder (ADR 0032).</summary>
     public static string DropForm(LinkPageText t, string token, string folderName, long remainingBytes, string? error)
@@ -60,7 +61,7 @@ internal static class PublicLinkPageRenderer
         return Page(t, t.T("Thank you"), body.ToString());
     }
 
-    public static string Folder(LinkPageText t, string token, RelativePath path, string title, IReadOnlyList<FileEntry> entries, bool truncated)
+    public static string Folder(LinkPageText t, string token, RelativePath path, string title, IReadOnlyList<FileEntry> entries, bool truncated, LinkFileKinds kinds)
     {
         var body = new StringBuilder();
         if (!path.IsRoot)
@@ -73,9 +74,7 @@ internal static class PublicLinkPageRenderer
         foreach (var entry in entries)
         {
             var entryPath = path.IsRoot ? entry.Name : $"{path.Value}/{entry.Name}";
-            var href = entry.IsFolder ? LinkUrl(token, string.Empty, entryPath) : LinkUrl(token, "/download", entryPath);
-            var size = entry.Size is { } bytes ? $" <span class=\"size\">{Html(Size(bytes))}</span>" : string.Empty;
-            body.Append(CultureInfo.InvariantCulture, $"<li class=\"{(entry.IsFolder ? "folder" : "file")}\"><a href=\"{Html(href)}\">{Html(entry.Name)}</a>{size}</li>");
+            body.Append(Entry(t, token, entry, entryPath, kinds));
         }
 
         body.Append("</ul>");
@@ -90,6 +89,28 @@ internal static class PublicLinkPageRenderer
         }
 
         return Page(t, title, body.ToString());
+    }
+
+    // A photo shows its thumbnail; a file the browser plays opens in place, with its download beside it.
+    private static string Entry(LinkPageText t, string token, FileEntry entry, string entryPath, LinkFileKinds kinds)
+    {
+        if (entry.IsFolder)
+        {
+            return $"<li class=\"folder\"><a href=\"{Html(LinkUrl(token, string.Empty, entryPath))}\">{Html(entry.Name)}</a></li>";
+        }
+
+        var size = entry.Size is { } bytes ? $" <span class=\"size\">{Html(Size(bytes))}</span>" : string.Empty;
+        var thumbnail = kinds.HasThumbnail(entry.Name)
+            ? $"<img class=\"thumb\" src=\"{Html(LinkUrl(token, "/thumbnail", entryPath))}\" alt=\"\" loading=\"lazy\">"
+            : string.Empty;
+        var download = LinkUrl(token, "/download", entryPath);
+        if (!kinds.CanPlay(entry.Name))
+        {
+            return $"<li class=\"file\"><a href=\"{Html(download)}\">{thumbnail}{Html(entry.Name)}</a>{size}</li>";
+        }
+
+        return $"<li class=\"file\"><a href=\"{Html(LinkUrl(token, "/media", entryPath))}\">{thumbnail}{Html(entry.Name)}</a>{size}"
+            + $" <a class=\"download\" href=\"{Html(download)}\" download>{Html(t.T("Download"))}</a></li>";
     }
 
     private static string Page(LinkPageText t, string title, string body) =>

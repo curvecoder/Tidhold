@@ -718,5 +718,16 @@
   "server.link-a-link-to-send-files-is-made-on": "A link to send files is made on a folder.",
   "server.link-a-link-to-send-files-has-no-download": "A link to send files has no download limit.",
   "server.link-the-amount-a-link-may-receive-must-be": "The amount a link may receive must be between 1 and {maximumDropMegabytes} MB, on a link to send files.",
-  "server.link-a-file-is-empty-empty-files-are-not": "A file is empty; empty files are not accepted."
+  "server.link-a-file-is-empty-empty-files-are-not": "A file is empty; empty files are not accepted.",
+  "files.view": "View",
+  "files.view-list": "List",
+  "files.view-gallery": "Gallery",
+  "files.gallery": "Files as thumbnails",
+  "viewer.label": "Viewer: {name}",
+  "viewer.position": "{index} of {count}",
+  "viewer.download": "Download {name}",
+  "viewer.close": "Close the viewer",
+  "viewer.previous": "Previous file",
+  "viewer.next": "Next file",
+  "server.media-this-file-cannot-be-played": "This file cannot be played in the browser."
 }

@@ -17,6 +17,8 @@ internal sealed partial class ThumbnailMaker(
 
     private const int CopyBufferBytes = 81_920;
 
+    private const string FailedSuffix = ".failed";
+
     public bool HasThumbnail(string fileName) =>
         options.Value.Extensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
 
@@ -34,6 +36,13 @@ internal sealed partial class ThumbnailMaker(
             return PreviewResult.Ready(target);
         }
 
+        // A file the process could not read is not tried again until it changes: asked in a loop, through a public link
+        // for instance, it would otherwise keep the only slot and the queue full for everyone.
+        if (cache.TryTouch(target + FailedSuffix))
+        {
+            return PreviewResult.Unsupported;
+        }
+
         using var slot = await gate.EnterAsync(cancellationToken).ConfigureAwait(false);
         if (slot is null)
         {
@@ -46,7 +55,26 @@ internal sealed partial class ThumbnailMaker(
             return PreviewResult.Ready(target);
         }
 
-        return await MakeAsync(source, target, settings, cancellationToken).ConfigureAwait(false);
+        var result = await MakeAsync(source, target, settings, cancellationToken).ConfigureAwait(false);
+        if (result.Outcome == PreviewOutcome.Unsupported)
+        {
+            RememberFailure(target + FailedSuffix);
+        }
+
+        return result;
+    }
+
+    private void RememberFailure(string marker)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(marker) ?? ".");
+            File.WriteAllBytes(marker, []);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogNotWritten(logger, marker, exception.Message);
+        }
     }
 
     private async Task<PreviewResult> MakeAsync(FileInfo source, string target, ThumbnailsOptions settings, CancellationToken cancellationToken)

@@ -98,7 +98,30 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
         await files.OpenFolderAsync("Holidays");
         await Expect(files.FileLink("notes.txt")).ToBeVisibleAsync();
         await files.OpenFolderAsync("2026");
-        Assert.Equal([3, 3, 3], await files.DownloadAsync("beach.jpg"));
+        Assert.Equal([3, 3, 3], await files.DownloadFromViewerAsync("beach.jpg"));
+    }
+
+    [Fact]
+    public async Task Gallery_WhenAPhotoIsOpened_ShowsItInTheViewerAndMovesToTheNextOne()
+    {
+        var files = await OpenOwnFolderAsync();
+        await files.UploadAsync("a.jpg", [1]);
+        await files.UploadAsync("b.mp3", [2]);
+        await files.UploadAsync("notes.txt", [3]);
+
+        await files.ShowGalleryAsync();
+        await files.Gallery.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "a.jpg" }).ClickAsync();
+
+        await Expect(files.Viewer).ToHaveAccessibleNameAsync("Viewer: a.jpg");
+        await Expect(files.Viewer).ToContainTextAsync("1 of 2");
+        await files.Viewer.PressAsync("ArrowRight");
+        await Expect(files.Viewer).ToHaveAccessibleNameAsync("Viewer: b.mp3");
+        await Expect(files.Viewer.Locator("audio")).ToHaveCountAsync(1);
+        await files.Viewer.PressAsync("Escape");
+        await Expect(files.Viewer).ToHaveCountAsync(0);
+        await files.Page.ReloadAsync();
+        await Expect(files.Gallery).ToBeVisibleAsync();
+        await files.ShowListAsync();
     }
 
     [Fact]

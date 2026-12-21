@@ -68,10 +68,29 @@ internal static class PreviewsRegistration
         return services;
     }
 
+    // Bound like the security headers: the defaults stay unless a key replaces or removes one.
+    /// <summary>Content types of the files the browser shows or plays in place (ADR 0033).</summary>
+    public static void AddTidholdMediaTypes(this IServiceCollection services, IConfiguration configuration) =>
+        services.AddOptions<MediaTypesOptions>()
+            .Configure(options => configuration.GetSection(MediaTypesOptions.SectionName).Bind(options.Types))
+            .PostConfigure(options =>
+            {
+                // An empty value removes an extension the defaults list.
+                foreach (var removed in options.Types.Where(type => string.IsNullOrWhiteSpace(type.Value)).Select(type => type.Key).ToList())
+                {
+                    options.Types.Remove(removed);
+                }
+            })
+            .Validate(
+                options => options.Types.All(type => type.Key.StartsWith('.') && MediaTypesOptions.IsPlayable(type.Value)),
+                $"The setting {MediaTypesOptions.SectionName} must map extensions that start with a dot to image, video or audio types, never SVG.")
+            .ValidateOnStart();
+
     public static IEndpointRouteBuilder MapTidholdPreviews(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/api/files/thumbnail", PreviewEndpoints.ThumbnailAsync).RequireAuthorization();
         endpoints.MapGet("/api/files/preview", PreviewEndpoints.PreviewAsync).RequireAuthorization();
+        endpoints.MapGet("/api/files/media", MediaEndpoints.MediaAsync).RequireAuthorization();
         endpoints.MapGet("/api/previews/capabilities", PreviewEndpoints.Capabilities).RequireAuthorization();
         return endpoints;
     }

@@ -718,5 +718,16 @@
   "server.link-a-link-to-send-files-is-made-on": "Un lien de dépôt se crée sur un dossier.",
   "server.link-a-link-to-send-files-has-no-download": "Un lien de dépôt n'a pas de limite de téléchargements.",
   "server.link-the-amount-a-link-may-receive-must-be": "La quantité qu'un lien peut recevoir doit être comprise entre 1 et {maximumDropMegabytes} Mo, sur un lien de dépôt.",
-  "server.link-a-file-is-empty-empty-files-are-not": "Un fichier est vide ; les fichiers vides ne sont pas acceptés."
+  "server.link-a-file-is-empty-empty-files-are-not": "Un fichier est vide ; les fichiers vides ne sont pas acceptés.",
+  "files.view": "Affichage",
+  "files.view-list": "Liste",
+  "files.view-gallery": "Galerie",
+  "files.gallery": "Fichiers en vignettes",
+  "viewer.label": "Visionneuse : {name}",
+  "viewer.position": "{index} sur {count}",
+  "viewer.download": "Télécharger {name}",
+  "viewer.close": "Fermer la visionneuse",
+  "viewer.previous": "Fichier précédent",
+  "viewer.next": "Fichier suivant",
+  "server.media-this-file-cannot-be-played": "Ce fichier ne peut pas être lu dans le navigateur."
 }

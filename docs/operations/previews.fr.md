@@ -26,6 +26,18 @@ systemctl show tidhold -p Environment
 Si les miniatures n'apparaissent plus, `journalctl -u tidhold` nomme l'image et la raison (délai dépassé, bac à sable qui
 ne démarre pas, fichier non pris en charge).
 
+## Photos, vidéos et musique dans le navigateur
+
+La vue galerie et la visionneuse affichent les photos et lisent les vidéos et la musique dans le navigateur (ADR 0033).
+Les fichiers concernés sont fixés par `Tidhold:MediaTypes`, extension par extension, avec le type de contenu envoyé pour
+chacune. Seuls les types image, vidéo et audio sont acceptés, jamais SVG. Le navigateur lit ce qu'il sait lire : la
+plupart lisent le MP4 (H.264) et le WebM, mais pas les photos HEIC ni certaines vidéos MOV ; celles-ci se téléchargent
+depuis la visionneuse.
+
+Par un lien public, les mêmes fichiers s'ouvrent dans le navigateur et affichent une miniature, sauf si le lien a une
+limite de téléchargements : un tel lien ne propose que des téléchargements. Une miniature qui a échoué n'est pas retentée
+tant que le fichier ne change pas ; supprimer le dossier du cache les fait toutes retenter.
+
 ## Activer les aperçus des documents bureautiques
 
 1. Installer LibreOffice dans le conteneur, sans ses parties graphiques :

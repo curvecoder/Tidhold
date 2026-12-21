@@ -25,6 +25,17 @@ systemctl show tidhold -p Environment
 If thumbnails stop appearing, `journalctl -u tidhold` names the image and the reason (time limit, sandbox that cannot
 start, unsupported file).
 
+## Photos, videos and music in the browser
+
+The gallery view and the viewer show photos and play videos and music in the browser (ADR 0033). Which files they
+open is set by `Tidhold:MediaTypes`, extension by extension, with the content type each is sent with. Only image, video
+and audio types are accepted, never SVG. The browser plays what it can: most browsers play MP4 (H.264) and WebM, but
+not HEIC photos or some MOV videos; those still download from the viewer.
+
+Through a public link, the same files open in the browser and show a thumbnail, unless the link has a download limit:
+such a link only offers downloads. A thumbnail that failed is not tried again until the file changes; deleting the cache
+folder tries every one again.
+
 ## Turn on office document previews
 
 1. Install LibreOffice in the container, without its desktop parts:

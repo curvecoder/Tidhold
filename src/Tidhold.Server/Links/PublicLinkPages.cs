@@ -3,13 +3,23 @@ using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
+using Tidhold.Server.Previews;
 
 namespace Tidhold.Server.Links;
 
 /// <summary>What a visitor without an account reaches through a link (ADR 0010).</summary>
 internal static class PublicLinkPages
 {
-    public static async Task<IResult> ShowAsync(HttpContext context, string token, string? path, PublicLinkVisit visit, PublicLinkUnlock unlock, FileNameRules rules, IOptions<FilesOptions> files)
+    public static async Task<IResult> ShowAsync(
+        HttpContext context,
+        string token,
+        string? path,
+        PublicLinkVisit visit,
+        PublicLinkUnlock unlock,
+        FileNameRules rules,
+        IOptions<FilesOptions> files,
+        IOptions<ThumbnailsOptions> thumbnails,
+        IOptions<MediaTypesOptions> media)
     {
         var (link, refusal) = await visit.OpenAsync(context, token).ConfigureAwait(false);
         if (link is null)
@@ -40,7 +50,8 @@ internal static class PublicLinkPages
         {
             var title = relative.IsRoot ? LinkName(link) : relative.Name;
             var (entries, truncated) = FolderEntryReader.Read(new DirectoryInfo(target.FullPath), relative, rules, files.Value.MaximumListingEntries);
-            return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.Folder(t, token, relative, title, entries, truncated));
+            var kinds = PublicLinkMedia.CanPlay(link) ? new LinkFileKinds(thumbnails.Value.Extensions, media.Value) : new LinkFileKinds([], null);
+            return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.Folder(t, token, relative, title, entries, truncated, kinds));
         }
 
         var file = new FileInfo(target.FullPath);
@@ -50,7 +61,8 @@ internal static class PublicLinkPages
         }
 
         var downloadPath = link.IsFolder ? relative.Value : null;
-        return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.File(t, token, downloadPath, file));
+        var playable = PublicLinkMedia.CanPlay(link) && media.Value.TypeOf(file.Name) is not null;
+        return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.File(t, token, downloadPath, file, playable));
     }
 
     public static async Task<IResult> DownloadAsync(HttpContext context, string token, string? path, PublicLinkVisit visit, PublicLinkUnlock unlock, PublicLinkReader reader)
