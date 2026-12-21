@@ -97,7 +97,7 @@ An administrator can limit the storage of each account (ADR 0021). The usage of 
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `Tidhold:Quotas:DefaultBytes` | `0` | Limit in bytes of the accounts that have none of their own. 0 means no limit. Cannot be negative. |
-| `Tidhold:Quotas:UsageCacheDuration` | `00:05:00` | How long the measured usage of an account is reused before its home is walked again. Uploads raise the cached value; before refusing an upload the usage is measured again, so a stale value never refuses wrongly. Files added on the disk outside Tidhold are counted once it expires. 0 measures on every upload. |
+| `Tidhold:Quotas:UsageCacheDuration` | `00:05:00` | How long the measured usage of an account is reused before its home is walked again. Uploads raise the cached value and deleting trash entries for good drops it, so the next check measures again. Files added on the disk outside Tidhold are counted once it expires. 0 measures on every upload. |
 
 ## Moving homes
 
@@ -244,6 +244,28 @@ While both are empty, forwarded headers are ignored and every request is counted
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `Tidhold:Health:CacheDuration` | `00:00:05` | How long a healthy readiness answer is reused, so polling does not repeat disk work. `00:00:00` turns the cache off. |
+| `Tidhold:Health:StorageProbeTimeout` | `00:00:10` | Longest wait for one storage location to answer in the `storage-locations` check. A location that does not answer in time is reported as Degraded, so a network disk that hangs does not hang the checks. Must be positive. |
+
+## Notifications
+
+Alerts reach the administrator by ntfy, by e-mail, or both; with no channel set they are only written to the journal.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Notifications:CheckInterval` | `00:05:00` | Time between two runs of the health checks and of the error count. Must be positive. |
+| `Tidhold:Notifications:RepeatInterval` | `06:00:00` | Time before the same alert is sent again while its problem lasts. An alert whose problem ended is sent at once if it comes back. |
+| `Tidhold:Notifications:ErrorThreshold` | `20` | Errors logged within `ErrorWindow` that raise an alert. 0 turns this alert off. |
+| `Tidhold:Notifications:ErrorWindow` | `00:10:00` | Time over which errors are counted. Must be positive. |
+| `Tidhold:Notifications:SendTimeout` | `00:00:15` | Longest time one channel may take to send an alert. Must be positive. |
+| `Tidhold:Notifications:Ntfy:Url` | empty | Address of the ntfy topic, for example `https://ntfy.sh/my-topic`. Empty turns ntfy off. Must use https when `AccessToken` is set. |
+| `Tidhold:Notifications:Ntfy:AccessToken` | empty | Access token of a protected topic. Never shown in the diagnostics. |
+| `Tidhold:Notifications:Email:Host` | empty | Name of the mail server. Empty turns e-mail off. |
+| `Tidhold:Notifications:Email:Port` | `587` | Port of the mail server: 587 for STARTTLS, 465 for TLS from the start. |
+| `Tidhold:Notifications:Email:Security` | `StartTls` | `StartTls`, `SslOnConnect`, or `None`. `None` is refused when a password is set. |
+| `Tidhold:Notifications:Email:UserName` | empty | Account on the mail server. Empty sends without signing in. |
+| `Tidhold:Notifications:Email:Password` | empty | Password of that account. Never shown in the diagnostics. |
+| `Tidhold:Notifications:Email:From` | empty | Sender address of the alerts. Required when `Host` is set. |
+| `Tidhold:Notifications:Email:To` | `[]` | Addresses that receive the alerts. At least one is required when `Host` is set. |
 
 ## Kestrel
 

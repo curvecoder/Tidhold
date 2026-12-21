@@ -1,0 +1,101 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
+using Tidhold.Server.Network;
+using Tidhold.Server.Previews;
+using Tidhold.Server.Storage;
+
+namespace Tidhold.Server.Operations;
+
+/// <summary>Gathers the diagnostics of the administration page and writes them as a text report (ADR 0023).</summary>
+internal sealed class DiagnosticsReader(
+    HealthCheckService health,
+    AlertDispatcher alerts,
+    OperationsWatch watch,
+    ErrorCounter errors,
+    IOptions<StorageOptions> storage,
+    IOptions<ReverseProxyOptions> proxy,
+    IOptions<ThumbnailsOptions> thumbnails,
+    IOptions<PreviewsOptions> previews)
+{
+    private const string OriginalForHeader = "X-Original-For";
+    private const string ForwardedForHeader = "X-Forwarded-For";
+
+    public async Task<DiagnosticsReport> ReadAsync(HttpContext context, CancellationToken cancellationToken)
+    {
+        var report = await health.CheckHealthAsync(cancellationToken).ConfigureAwait(false);
+        using var process = Process.GetCurrentProcess();
+        return new DiagnosticsReport(
+            typeof(DiagnosticsReader).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown",
+            new DateTimeOffset(process.StartTime.ToUniversalTime(), TimeSpan.Zero),
+            RuntimeInformation.FrameworkDescription,
+            RuntimeInformation.OSDescription,
+            Environment.WorkingSet,
+            storage.Value.DataDirectory,
+            [.. report.Entries.Select(entry => new CheckView(entry.Key, entry.Value.Status.ToString(), entry.Value.Description)).OrderBy(check => check.Name, StringComparer.Ordinal)],
+            ProxyOf(context),
+            new PreviewsView(!string.IsNullOrEmpty(thumbnails.Value.SandboxCommand), !string.IsNullOrEmpty(previews.Value.LibreOfficePath)),
+            alerts.ConfiguredChannels(),
+            errors.Count,
+            watch.LastUpdateFailure);
+    }
+
+    /// <summary>The report as plain text, for a download an administrator can attach to a question.</summary>
+    public static string Format(DiagnosticsReport report)
+    {
+        var text = new StringBuilder();
+        Line(text, $"Tidhold {report.Version}");
+        Line(text, $"Started: {report.StartedAt:u}");
+        Line(text, $"Runtime: {report.Runtime} on {report.OperatingSystem}");
+        Line(text, $"Memory: {report.MemoryBytes / (1024 * 1024)} MB");
+        Line(text, $"Data folder: {report.DataDirectory}");
+        Line(text, string.Empty);
+        Line(text, "Checks");
+        foreach (var check in report.Checks)
+        {
+            Line(text, $"- {check.Name}: {check.Status}{(check.Description is null ? string.Empty : " (" + check.Description + ")")}");
+        }
+
+        Line(text, string.Empty);
+        Line(text, $"Proxy: forwarding {report.Proxy.Forwarding}, client {report.Proxy.ClientAddress}, scheme {report.Proxy.Scheme}, {report.Proxy.KnownProxies} known proxies, {report.Proxy.KnownNetworks} known networks");
+        Line(text, $"Previews: thumbnail sandbox {OnOff(report.Previews.ThumbnailSandbox)}, Office previews {OnOff(report.Previews.OfficePreviews)}");
+        Line(text, $"Notifications: {(report.Channels.Count == 0 ? "none" : string.Join(", ", report.Channels))}");
+        Line(text, $"Errors in the last window: {report.RecentErrors}");
+        if (report.LastUpdateFailure is { } failure)
+        {
+            Line(text, $"Last failed update: {failure.FailedVersion}, back to {failure.RunningVersion} at {failure.At:u}");
+        }
+
+        return text.ToString();
+    }
+
+    private ProxyView ProxyOf(HttpContext context)
+    {
+        var forwarding = ForwardingOf(context.Request.Headers);
+        return new ProxyView(
+            ClientAddressFormatter.Format(context.Connection.RemoteIpAddress),
+            context.Request.Scheme,
+            forwarding,
+            proxy.Value.KnownProxies.Length,
+            proxy.Value.KnownNetworks.Length);
+    }
+
+    // The forwarded headers step adds X-Original-For when it trusts the proxy and leaves X-Forwarded-For alone when it does not.
+    private static string ForwardingOf(IHeaderDictionary headers)
+    {
+        if (headers.ContainsKey(OriginalForHeader))
+        {
+            return "applied";
+        }
+
+        return headers.ContainsKey(ForwardedForHeader) ? "ignored" : "direct";
+    }
+
+    private static string OnOff(bool on) => on ? "on" : "off";
+
+    private static void Line(StringBuilder text, string line) => text.Append(line).Append('\n');
+}

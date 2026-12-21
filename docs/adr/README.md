@@ -24,3 +24,4 @@
 | [0020](0020-account-deletion.md) | Account deletion sets the files aside until an administrator removes them | accepted | 2026-12-20 |
 | [0021](0021-storage-quotas.md) | Storage quota per user, counted from the home and the trash | accepted | 2026-12-20 |
 | [0022](0022-secrets-at-rest.md) | Second-factor secrets encrypted in the database, files left to disk encryption | accepted | 2026-12-21 |
+| [0023](0023-diagnostics-and-notifications.md) | Diagnostics page and alerts by ntfy or e-mail, checked inside the server | accepted | 2026-12-21 |

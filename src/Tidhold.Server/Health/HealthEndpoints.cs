@@ -13,11 +13,13 @@ internal static class HealthEndpoints
         services.AddOptions<HealthSettings>()
             .Bind(configuration.GetSection(HealthSettings.SectionName))
             .Validate(settings => settings.CacheDuration >= TimeSpan.Zero, $"The setting {HealthSettings.SectionName}:CacheDuration cannot be negative.")
+            .Validate(settings => settings.StorageProbeTimeout > TimeSpan.Zero, $"The setting {HealthSettings.SectionName}:StorageProbeTimeout must be positive.")
             .ValidateOnStart();
         services.AddHealthChecks()
             .AddCheck<DataDirectoryHealthCheck>("data-directory", tags: [ReadinessTag])
             .AddCheck<FreeSpaceHealthCheck>("free-space", tags: [ReadinessTag])
-            .AddCheck<Data.DatabaseHealthCheck>("database", tags: [ReadinessTag]);
+            .AddCheck<Data.DatabaseHealthCheck>("database", tags: [ReadinessTag])
+            .AddCheck<StorageLocationsHealthCheck>("storage-locations");
         services.AddOutputCache();
         services.AddOptions<Microsoft.AspNetCore.OutputCaching.OutputCacheOptions>()
             .Configure<IOptions<HealthSettings>>((cache, settings) =>

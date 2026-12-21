@@ -25,7 +25,7 @@ internal sealed class ControlFixture : IDisposable
         Directory.CreateDirectory(Options.Value.BackupDirectory);
         Layout = new ReleaseLayout(Options, Clock);
         Probe = new ScriptedServer(Layout);
-        Deployer = new ReleaseDeployer(Layout, new ReleaseExtractor(Layout), Service, Probe, new DatabaseRestorer(Options, Clock), Output, Options);
+        Deployer = new ReleaseDeployer(Layout, new ReleaseExtractor(Layout), Service, Probe, new DatabaseRestorer(Options, Clock), new UpdateFailureRecorder(Options, Clock, Output), Output, Options);
     }
 
     public FakeTimeProvider Clock { get; } = new();

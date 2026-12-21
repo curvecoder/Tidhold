@@ -39,6 +39,47 @@ public sealed class ReleaseDeployerTests
     }
 
     [Fact]
+    public async Task Update_WhenTheNewReleaseFailsItsChecks_LeavesAReportBesideTheDatabaseForTheServer()
+    {
+        using var fixture = new ControlFixture();
+        await fixture.InstallAsync("1.0.0", "1.1.0");
+        fixture.Probe.BrokenVersions.Add("1.2.0");
+
+        await fixture.Deployer.UpdateAsync(fixture.Archive("1.2.0"), Token);
+
+        var report = Path.Combine(Path.GetDirectoryName(fixture.Options.Value.DatabaseFile) ?? string.Empty, "update-failure.json");
+        using var json = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(report, Token));
+        json.RootElement.GetProperty("failedVersion").GetString().Should().Be("1.2.0");
+        json.RootElement.GetProperty("runningVersion").GetString().Should().Be("1.1.0");
+    }
+
+    [Fact]
+    public async Task Update_WhenTheReportPathIsALinkPlantedByTheService_LeavesItsTargetUnchanged()
+    {
+        using var fixture = new ControlFixture();
+        await fixture.InstallAsync("1.0.0", "1.1.0");
+        fixture.Probe.BrokenVersions.Add("1.2.0");
+        var report = Path.Combine(Path.GetDirectoryName(fixture.Options.Value.DatabaseFile) ?? string.Empty, "update-failure.json");
+        var target = Path.Combine(fixture.Layout.ReleasesDirectory, "root-owned.txt");
+        await File.WriteAllTextAsync(target, "kept", Token);
+        try
+        {
+            File.CreateSymbolicLink(report, target);
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+        {
+            // Windows without developer mode cannot create links: there is nothing to follow there, and Linux, where
+            // tidholdctl runs as root, always can.
+            return;
+        }
+
+        await fixture.Deployer.UpdateAsync(fixture.Archive("1.2.0"), Token);
+
+        (await File.ReadAllTextAsync(target, Token)).Should().Be("kept");
+        new FileInfo(report).LinkTarget.Should().BeNull("the link is replaced by the report, not followed");
+    }
+
+    [Fact]
     public async Task Update_WhenTheFirstReleaseFailsItsChecks_RemovesItSoTheInstallationCanBeRunAgain()
     {
         // Otherwise current-release names a release that never ran, and the next attempt says "already installed".
