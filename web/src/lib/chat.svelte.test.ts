@@ -1,0 +1,215 @@
+import { describe, expect, it, vi } from 'vitest'
+import { Chat, type ChatApi, type EventStream } from './chat.svelte'
+import type { ChatMessage, ConversationSummary } from './contracts'
+
+const ana = '11111111-1111-1111-1111-111111111111'
+const team = '22222222-2222-2222-2222-222222222222'
+
+function message(id: number, conversationId: string, text: string, mine = false): ChatMessage {
+  return { id, conversationId, authorName: mine ? 'me' : 'ana', text, sentAt: '2026-12-21T10:00:00Z', mine }
+}
+
+function summary(id: string, unread: number, last?: ChatMessage): ConversationSummary {
+  return { id, title: null, members: [{ id: 'u', displayName: 'ana' }], lastMessage: last ?? null, unread }
+}
+
+class FakeStream implements EventStream {
+  readonly listeners = new Map<string, (event: MessageEvent<string>) => void>()
+  closed = false
+  readyState = 1
+
+  addEventListener(name: string, listener: (event: MessageEvent<string>) => void) {
+    this.listeners.set(name, listener)
+  }
+
+  close() {
+    this.closed = true
+  }
+
+  emit(name: string, data = '') {
+    this.listeners.get(name)?.(new MessageEvent(name, { data }))
+  }
+}
+
+function scriptedApi(conversations: ConversationSummary[], pages: Record<string, { messages: ChatMessage[]; hasMore: boolean }> = {}) {
+  const posted: string[] = []
+  const api: ChatApi = {
+    get: vi.fn((path: string) => {
+      if (path === '/api/chat/conversations') {
+        return Promise.resolve(conversations)
+      }
+
+      const page = Object.entries(pages).find(([prefix]) => path.startsWith(prefix))
+      return Promise.resolve(page?.[1] ?? { messages: [], hasMore: false })
+    }) as ChatApi['get'],
+    post: vi.fn((path: string) => {
+      posted.push(path)
+      return Promise.resolve(message(99, ana, 'sent', true))
+    }) as ChatApi['post'],
+    delete: vi.fn(() => Promise.resolve()),
+  }
+  return { api, posted }
+}
+
+describe('Chat', () => {
+  it('start_WhenConversationsHaveUnreadMessages_CountsThemAll', async () => {
+    const { api } = scriptedApi([summary(ana, 2), summary(team, 3)])
+    const chat = new Chat(api, () => new FakeStream())
+
+    await chat.start()
+
+    expect(chat.unread).toBe(5)
+  })
+
+  it('stream_WhenAMessageArrivesForAClosedConversation_RaisesItsUnreadAndPutsItFirst', async () => {
+    const stream = new FakeStream()
+    const { api } = scriptedApi([summary(team, 0), summary(ana, 0)])
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+
+    stream.emit('message', JSON.stringify(message(5, ana, 'hello')))
+
+    expect(chat.conversations.map((conversation) => conversation.id)).toEqual([ana, team])
+    expect(chat.conversations[0]?.unread).toBe(1)
+    expect(chat.conversations[0]?.lastMessage?.text).toBe('hello')
+    expect(chat.unread).toBe(1)
+  })
+
+  it('stream_WhenAMessageArrivesForTheOpenConversation_ShowsItAndMarksItRead', async () => {
+    const stream = new FakeStream()
+    const { api, posted } = scriptedApi([summary(ana, 0)], { [`/api/chat/conversations/${ana}/messages`]: { messages: [message(1, ana, 'first')], hasMore: false } })
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    await chat.open(ana)
+
+    stream.emit('message', JSON.stringify(message(2, ana, 'second')))
+    await Promise.resolve()
+
+    expect(chat.messages.map((entry) => entry.text)).toEqual(['first', 'second'])
+    expect(chat.unread).toBe(0)
+    expect(posted).toContain(`/api/chat/conversations/${ana}/read`)
+  })
+
+  it('stream_WhenTheSameMessageArrivesTwice_ShowsItOnce', async () => {
+    const stream = new FakeStream()
+    const { api } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    await chat.open(ana)
+
+    await chat.send('sent')
+    stream.emit('message', JSON.stringify(message(99, ana, 'sent', true)))
+
+    expect(chat.messages.map((entry) => entry.id)).toEqual([99])
+  })
+
+  it('open_WhenTheConversationHadUnreadMessages_MarksItRead', async () => {
+    const { api, posted } = scriptedApi([summary(ana, 4)])
+    const chat = new Chat(api, () => new FakeStream())
+    await chat.start()
+
+    await chat.open(ana)
+
+    expect(chat.unread).toBe(0)
+    expect(posted).toEqual([`/api/chat/conversations/${ana}/read`])
+  })
+
+  it('loadEarlier_WhenThereAreOlderMessages_AsksBeforeTheOldestAndPutsThemFirst', async () => {
+    const { api } = scriptedApi([summary(ana, 0)], {
+      [`/api/chat/conversations/${ana}/messages?before=3`]: { messages: [message(1, ana, 'one'), message(2, ana, 'two')], hasMore: false },
+      [`/api/chat/conversations/${ana}/messages`]: { messages: [message(3, ana, 'three')], hasMore: true },
+    })
+    const chat = new Chat(api, () => new FakeStream())
+    await chat.start()
+    await chat.open(ana)
+
+    await chat.loadEarlier()
+
+    expect(chat.messages.map((entry) => entry.text)).toEqual(['one', 'two', 'three'])
+    expect(chat.hasMore).toBe(false)
+  })
+
+  it('stream_WhenItReconnects_ReloadsTheListToCatchMissedMessages', async () => {
+    const stream = new FakeStream()
+    const { api } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+
+    stream.emit('open')
+    stream.emit('open')
+    await Promise.resolve()
+
+    expect(vi.mocked(api.get).mock.calls.filter(([path]) => path === '/api/chat/conversations')).toHaveLength(2)
+  })
+
+  it('stop_WhenCalled_ClosesTheStreamAndForgetsTheConversations', async () => {
+    const stream = new FakeStream()
+    const { api } = scriptedApi([summary(ana, 2)])
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+
+    chat.stop()
+
+    expect(stream.closed).toBe(true)
+    expect(chat.conversations).toEqual([])
+    expect(chat.unread).toBe(0)
+  })
+})
+
+describe('Chat when the stream fails', () => {
+  it('stream_WhenTheServerRefusesIt_ShowsAnErrorAndOpensItAgainLater', async () => {
+    const streams: FakeStream[] = []
+    const waits: number[] = []
+    let resume = () => undefined as void
+    const { api } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(
+      api,
+      () => {
+        const stream = new FakeStream()
+        streams.push(stream)
+        return stream
+      },
+      (milliseconds) => {
+        waits.push(milliseconds)
+        return new Promise<void>((done) => (resume = done))
+      },
+    )
+    await chat.start()
+
+    streams[0]!.readyState = 2
+    streams[0]!.emit('error')
+    expect(chat.streamError).toBe(true)
+    resume()
+    await vi.waitFor(() => expect(streams).toHaveLength(2))
+
+    expect(waits).toHaveLength(1)
+    streams[1]!.emit('open')
+    expect(chat.streamError).toBe(false)
+  })
+
+  it('stream_WhenTheBrowserIsReconnectingByItself_DoesNotOpenAnother', async () => {
+    const streams: FakeStream[] = []
+    const { api } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => {
+      const stream = new FakeStream()
+      streams.push(stream)
+      return stream
+    }, () => Promise.resolve())
+    await chat.start()
+
+    streams[0]!.readyState = 0
+    streams[0]!.emit('error')
+    await Promise.resolve()
+
+    expect(streams).toHaveLength(1)
+    expect(chat.streamError).toBe(false)
+  })
+})
+
+describe('conversationName', () => {
+  it('conversationName_WhenItHasATitle_ReturnsTheTitleElseTheMembers', async () => {
+    const { conversationName } = await import('./chat.svelte')
+    expect(conversationName({ ...summary(ana, 0), title: 'Family' })).toBe('Family')
+    expect(conversationName({ ...summary(ana, 0), members: [{ id: 'a', displayName: 'Bob' }, { id: 'b', displayName: 'Ana' }] })).toBe('Bob, Ana')
+  })
+})

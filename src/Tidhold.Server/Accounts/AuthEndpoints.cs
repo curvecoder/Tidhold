@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Data;
+using Tidhold.Server.Hosting;
 
 namespace Tidhold.Server.Accounts;
 
@@ -33,13 +34,14 @@ internal static class AuthEndpoints
         HttpContext context,
         IAntiforgery antiforgery,
         UserManager<TidholdUser> users,
-        AccountProfileReader profiles)
+        AccountProfileReader profiles,
+        EnabledModules modules)
     {
         var token = antiforgery.GetAndStoreTokens(context).RequestToken ?? string.Empty;
         var setupRequired = !await users.Users.AnyAsync(context.RequestAborted).ConfigureAwait(false);
         var user = context.User.Identity?.IsAuthenticated == true ? await profiles.ReadAsync(context.User).ConfigureAwait(false) : null;
 
-        return TypedResults.Ok(new SignInState(token, setupRequired, user));
+        return TypedResults.Ok(new SignInState(token, setupRequired, user, user is null ? [] : modules.List()));
     }
 
     private static async Task<IResult> SignInAsync(HttpContext context, SignInRequest request, AccountInputLimits limits, PasswordSignInService signIn) =>

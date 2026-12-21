@@ -246,6 +246,24 @@ While both are empty, forwarded headers are ignored and every request is counted
 | `Tidhold:Health:CacheDuration` | `00:00:05` | How long a healthy readiness answer is reused, so polling does not repeat disk work. `00:00:00` turns the cache off. |
 | `Tidhold:Health:StorageProbeTimeout` | `00:00:10` | Longest wait for one storage location to answer in the `storage-locations` check. A location that does not answer in time is reported as Degraded, so a network disk that hangs does not hang the checks. Must be positive. |
 
+## Chat
+
+The chat module lets accounts talk to each other and to their groups (ADR 0026). New messages reach the open pages through a stream of server-sent events on `/api/chat/events`; behind Nginx Proxy Manager the server already asks the proxy not to buffer it, so no option is needed there. Switched off, the module maps no route and the interface hides it.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Chat:Enabled` | `true` | Whether the chat runs. A change applies after a restart. |
+| `Tidhold:Chat:MessageMaximumLength` | `4000` | Most characters of a message, spaces at both ends removed, between 1 and 20000. |
+| `Tidhold:Chat:TitleMaximumLength` | `100` | Most characters of the name of a conversation, between 1 and 200. |
+| `Tidhold:Chat:MaximumMembers` | `50` | Most accounts in a conversation, its creator included. At least 2. |
+| `Tidhold:Chat:PageSize` | `50` | Messages returned by one request; older ones load when the reader scrolls up. At least 1. |
+| `Tidhold:Chat:StreamLifetime` | `00:15:00` | Time after which the server closes a stream of events. The page opens a new one at once, which checks the session again, so a session revoked elsewhere stops receiving messages within this time. |
+| `Tidhold:Chat:KeepAliveInterval` | `00:00:25` | Time between two empty events on an idle stream. Keep it below the read timeout of the proxy in front, 60 seconds for nginx. |
+| `Tidhold:Chat:MaximumListedConversations` | `200` | Conversations listed, those with the latest messages first. At least 1. |
+| `Tidhold:Chat:RequestBodyLimit` | `32768` | Largest chat request body, in bytes. Must hold `MessageMaximumLength` six times over plus 1024, since JSON can take six bytes per character; the server refuses to start otherwise. Read at start. |
+| `Tidhold:Chat:MaximumStreamsPerUser` | `4` | Streams one account may hold open at once, one per open tab or device. A further one is refused with `429`, and the page tries again later. Over HTTP/1.1 a browser opens at most six connections to a site, so many open tabs can hold them all: keep HTTP/2 on in the proxy. |
+| `Tidhold:Chat:StreamBufferSize` | `100` | Messages kept for a stream that reads slowly. Older ones are dropped and the page reloads the conversation. |
+
 ## Notifications
 
 Alerts reach the administrator by ntfy, by e-mail, or both; with no channel set they are only written to the journal.

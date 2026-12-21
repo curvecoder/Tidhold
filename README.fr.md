@@ -10,6 +10,7 @@ Tidhold est un cloud de fichiers auto-hébergé, sobre en mémoire : fichiers, p
 - SQLite contient les métadonnées ; les fichiers restent sur le disque, dans des emplacements de stockage modifiables depuis l'interface.
 - La sécurité d'abord : vraie adresse du client derrière le proxy, journal de sécurité prêt pour fail2ban ou CrowdSec, limitation de débit, clés d'accès et double facteur, tests de sécurité scriptés.
 - Les mises à jour s'installent à côté de la version en place et se défont en une étape.
+- Une discussion entre comptes et groupes, que l'administrateur peut désactiver ; les messages arrivent en direct, sans bibliothèque côté navigateur.
 
 Les raisons de chaque choix sont dans [les décisions d'architecture](docs/adr/README.md) (en anglais).
 
