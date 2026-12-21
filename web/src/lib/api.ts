@@ -1,6 +1,6 @@
 import type { FileEntry } from './contracts'
 import { contentUrl } from './files'
-import { t } from './i18n.svelte'
+import { currentLanguage, t } from './i18n.svelte'
 import { browserUploader, type Uploader } from './upload'
 /** Header that carries the anti-forgery token on every request that changes something (ADR 0006). */
 export const antiforgeryHeader = 'X-XSRF-TOKEN'
@@ -70,7 +70,7 @@ export class ApiClient {
     const overwrite = options.overwrite === true ? '&overwrite=true' : ''
     const response = await this.uploader({
       url: `${contentUrl(path, options.share)}${overwrite}`,
-      headers: { Accept: 'application/json', [antiforgeryHeader]: this.#antiforgeryToken },
+      headers: { Accept: 'application/json', 'Accept-Language': currentLanguage(), [antiforgeryHeader]: this.#antiforgeryToken },
       body,
       onProgress: options.onProgress ?? (() => undefined),
       signal: options.signal,
@@ -88,7 +88,8 @@ export class ApiClient {
   }
 
   async #send<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const headers: Record<string, string> = { Accept: 'application/json' }
+    // The server writes its errors in the language the account chose (ADR 0031).
+    const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': currentLanguage() }
     if (method !== 'GET') {
       headers[antiforgeryHeader] = this.#antiforgeryToken
     }

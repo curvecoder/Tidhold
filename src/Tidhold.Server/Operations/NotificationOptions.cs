@@ -22,6 +22,9 @@ internal sealed class NotificationOptions
     /// <summary>Time over which errors are counted.</summary>
     public TimeSpan ErrorWindow { get; init; } = TimeSpan.FromMinutes(10);
 
+    /// <summary>Language the alerts are written in, a tag such as <c>en</c> or <c>fr</c> with a translation file (ADR 0031).</summary>
+    public string Language { get; init; } = "en";
+
     /// <summary>Longest time one channel may take to send an alert.</summary>
     public TimeSpan SendTimeout { get; init; } = TimeSpan.FromSeconds(15);
 }

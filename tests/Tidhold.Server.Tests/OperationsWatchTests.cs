@@ -90,7 +90,7 @@ public sealed class OperationsWatchTests : IDisposable
     private OperationsWatch Watch(HealthCheckService health, ErrorCounter? counter = null, int errorThreshold = 20)
     {
         var settings = Options.Create(new NotificationOptions { ErrorThreshold = errorThreshold });
-        var alerts = new AlertDispatcher([_channel], settings, _clock, NullLogger<AlertDispatcher>.Instance);
+        var alerts = new AlertDispatcher([_channel], settings, Localization.ServerTexts.Load(Path.Combine(AppContext.BaseDirectory, Localization.ServerTexts.FolderName)), _clock, NullLogger<AlertDispatcher>.Instance);
         return new OperationsWatch(
             health,
             counter ?? new ErrorCounter(_clock, settings),

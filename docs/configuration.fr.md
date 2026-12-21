@@ -310,6 +310,7 @@ Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux ; 
 | `Tidhold:Notifications:RepeatInterval` | `06:00:00` | Durée avant de renvoyer la même alerte tant que son problème dure. Une alerte dont le problème a cessé est renvoyée aussitôt s'il revient. |
 | `Tidhold:Notifications:ErrorThreshold` | `20` | Nombre d'erreurs journalisées pendant `ErrorWindow` qui déclenche une alerte. 0 désactive cette alerte. |
 | `Tidhold:Notifications:ErrorWindow` | `00:10:00` | Durée sur laquelle les erreurs sont comptées. Doit être positive. |
+| `Tidhold:Notifications:Language` | `en` | Langue des alertes, une étiquette telle que `en` ou `fr` ; l’anglais quand il n’y a pas de fichier de traduction pour elle (ADR 0031). |
 | `Tidhold:Notifications:SendTimeout` | `00:00:15` | Durée maximale d'envoi d'une alerte par un canal. Doit être positive. |
 | `Tidhold:Notifications:Ntfy:Url` | vide | Adresse du sujet ntfy, par exemple `https://ntfy.sh/mon-sujet`. Vide désactive ntfy. Doit utiliser https quand `AccessToken` est réglé. |
 | `Tidhold:Notifications:Ntfy:AccessToken` | vide | Jeton d'accès d'un sujet protégé. N'apparaît jamais dans le diagnostic. |

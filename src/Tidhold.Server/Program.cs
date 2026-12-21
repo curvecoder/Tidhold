@@ -10,6 +10,7 @@ using Tidhold.Server.Health;
 using Tidhold.Server.Hosting;
 using Tidhold.Server.Interface;
 using Tidhold.Server.Links;
+using Tidhold.Server.Localization;
 using Tidhold.Server.Network;
 using Tidhold.Server.Operations;
 using Tidhold.Server.Previews;
@@ -28,7 +29,7 @@ var builder = WebApplication.CreateBuilder(args);
 AdministratorSettingsFile.Add(builder.Configuration, Environment.GetEnvironmentVariable(AdministratorSettingsFile.VariableName));
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddProblemDetails();
+builder.Services.AddTidholdServerTexts();
 builder.Services.AddTidholdStorage(builder.Configuration);
 builder.Services.AddTidholdKeyStorage(builder.Configuration);
 builder.Services.AddTidholdDatabase(builder.Configuration);

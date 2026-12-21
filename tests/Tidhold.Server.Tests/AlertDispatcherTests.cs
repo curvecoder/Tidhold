@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using Tidhold.Server.Localization;
 using Tidhold.Server.Operations;
 
 namespace Tidhold.Server.Tests;
@@ -87,6 +88,22 @@ public sealed class AlertDispatcherTests
         ntfy.Sent.Should().HaveCount(2);
     }
 
+    [Fact]
+    public async Task SendTestAsync_WhenTheLanguageIsFrench_WritesTheMessageInFrench()
+    {
+        var ntfy = new RecordingNotificationChannel("ntfy");
+        var dispatcher = new AlertDispatcher(
+            [ntfy],
+            Options.Create(new NotificationOptions { Language = "fr" }),
+            ServerTexts.Load(Path.Combine(AppContext.BaseDirectory, ServerTexts.FolderName)),
+            new FakeTimeProvider(),
+            NullLogger<AlertDispatcher>.Instance);
+
+        await dispatcher.SendTestAsync(Token);
+
+        ntfy.Sent.Should().ContainSingle().Which.Title.Should().Be("Notification de test de Tidhold");
+    }
+
     private static AlertDispatcher Dispatcher(TimeProvider clock, params INotificationChannel[] channels) =>
-        new(channels, Options.Create(new NotificationOptions { RepeatInterval = TimeSpan.FromHours(6) }), clock, NullLogger<AlertDispatcher>.Instance);
+        new(channels, Options.Create(new NotificationOptions { RepeatInterval = TimeSpan.FromHours(6) }), ServerTexts.Load(Path.Combine(AppContext.BaseDirectory, ServerTexts.FolderName)), clock, NullLogger<AlertDispatcher>.Instance);
 }
