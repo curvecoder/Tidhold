@@ -11,6 +11,7 @@ Tidhold est un cloud de fichiers auto-hébergé, sobre en mémoire : fichiers, p
 - La sécurité d'abord : vraie adresse du client derrière le proxy, journal de sécurité prêt pour fail2ban ou CrowdSec, limitation de débit, clés d'accès et double facteur, tests de sécurité scriptés.
 - Les mises à jour s'installent à côté de la version en place et se défont en une étape.
 - Une discussion entre comptes et groupes, que l'administrateur peut désactiver ; les messages arrivent en direct, sans bibliothèque côté navigateur.
+- Les versions précédentes d'un fichier remplacé, gardées un temps réglable et restaurées depuis le panneau du fichier.
 - WebDAV, pour monter vos fichiers sur un ordinateur ou dans une application de téléphone, avec des mots de passe d'application qui n'ouvrent que les fichiers et se révoquent un par un.
 
 Les raisons de chaque choix sont dans [les décisions d'architecture](docs/adr/README.md) (en anglais).

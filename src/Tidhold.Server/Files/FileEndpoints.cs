@@ -2,6 +2,7 @@ using System.Buffers;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
+using Tidhold.Server.Data;
 using Tidhold.Server.Storage;
 
 namespace Tidhold.Server.Files;
@@ -137,6 +138,7 @@ internal static partial class FileEndpoints
         IOptions<FilesOptions> files,
         IOptions<StorageOptions> storage,
         StorageQuotaService quotas,
+        FileVersionStore versions,
         ILoggerFactory loggers)
     {
         var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write).ConfigureAwait(false);
@@ -179,35 +181,35 @@ internal static partial class FileEndpoints
             return refusal;
         }
 
-        var result = await ReceiveAsync(context, grant, relative, overwrite == true, files.Value, space, loggers).ConfigureAwait(false);
+        var target = new UploadTarget(grant, relative, overwrite == true, versions);
+        var (result, kept) = await ReceiveAsync(context, target, files.Value, space, loggers).ConfigureAwait(false);
         if (result is Created<FileEntry> { Value.Size: { } size })
         {
-            // Counted before the reservation ends, so that the bytes are never missing from both.
-            quotas.Added(grant.OwnerId, size - replaced);
+            // Counted before the reservation ends, so that the bytes are never missing from both. A replaced file kept as a
+            // version still counts, so only an unversioned replace frees its length.
+            quotas.Added(grant.OwnerId, kept ? size : size - replaced);
         }
 
         return result;
     }
 
-    private static async Task<IResult> ReceiveAsync(
+    private static async Task<(IResult Result, bool Kept)> ReceiveAsync(
         HttpContext context,
-        FileAccessGrant grant,
-        RelativePath relative,
-        bool overwrite,
+        UploadTarget target,
         FilesOptions files,
         UploadSpace space,
         ILoggerFactory loggers)
     {
-        var uploads = Directory.CreateDirectory(Path.Combine(grant.LocationRootPath, UploadsFolder)).FullName;
+        var uploads = Directory.CreateDirectory(Path.Combine(target.Grant.LocationRootPath, UploadsFolder)).FullName;
         var staged = Path.Combine(uploads, $"{Guid.NewGuid():N}{PartialFileExtension}");
         try
         {
             return await CopyBodyAsync(context.Request.Body, staged, files, space, context.RequestAborted).ConfigureAwait(false) switch
             {
-                CopyOutcome.TooLarge => TooLarge(files.MaximumUploadBytes),
-                CopyOutcome.DiskFull => DiskFull(),
-                CopyOutcome.QuotaUsedUp => QuotaUsedUp(),
-                _ => Publish(staged, grant, relative, overwrite, loggers.CreateLogger(typeof(FileEndpoints))),
+                CopyOutcome.TooLarge => (TooLarge(files.MaximumUploadBytes), false),
+                CopyOutcome.DiskFull => (DiskFull(), false),
+                CopyOutcome.QuotaUsedUp => (QuotaUsedUp(), false),
+                _ => await PublishVersionedAsync(context, staged, target, loggers.CreateLogger(typeof(FileEndpoints))).ConfigureAwait(false),
             };
         }
         finally
@@ -295,8 +297,57 @@ internal static partial class FileEndpoints
         }
     }
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The replace of {Path} failed and its previous content could not be put back; it stays as a version.")]
+    private static partial void LogReturnFailed(ILogger logger, Exception exception, string path);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "An upload could not replace {Path}: the file is in use or the server may not write it.")]
     private static partial void LogReplaceRefused(ILogger logger, Exception exception, string path);
+
+    // The file being replaced becomes a version first; if the new content then cannot take its place, the version goes back.
+    private static async Task<(IResult Result, bool Kept)> PublishVersionedAsync(HttpContext context, string staged, UploadTarget target, ILogger logger)
+    {
+        var (grant, relative, overwrite, versions) = target;
+        var homePath = grant.HomePathOf(relative);
+        using var held = overwrite ? await versions.HoldAsync(grant.OwnerId, homePath, context.RequestAborted).ConfigureAwait(false) : null;
+        FileVersion? kept;
+        try
+        {
+            kept = overwrite && File.Exists(grant.FullPath)
+                ? await versions.KeepAsync(grant, homePath, context.User.Identity?.Name ?? string.Empty, context.RequestAborted).ConfigureAwait(false)
+                : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Windows refuses to move a file another request is reading; a read-only file or a denied permission gives the same
+            // error and would repeat: the log tells them apart. The file is still in place.
+            LogReplaceRefused(logger, exception, relative.Value);
+            return (Conflict("The file is being read; try again in a moment."), false);
+        }
+
+        var result = Publish(staged, grant, relative, overwrite, logger);
+        if (kept is null)
+        {
+            return (result, false);
+        }
+
+        if (result is not Created<FileEntry>)
+        {
+            try
+            {
+                await versions.ReturnAsync(kept, grant).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Nothing is lost: the previous content stays listed as a version, which the user can restore.
+                LogReturnFailed(logger, exception, relative.Value);
+            }
+
+            return (result, false);
+        }
+
+        await versions.TrimAsync(grant.OwnerId, homePath, CancellationToken.None).ConfigureAwait(false);
+        return (result, true);
+    }
 
     private static IResult Publish(string staged, FileAccessGrant grant, RelativePath relative, bool overwrite, ILogger logger)
     {
@@ -369,3 +420,6 @@ internal sealed record UploadSpace(IFreeSpaceReader Reader, string Folder, long 
     /// <summary>Whether <paramref name="bytes"/> more can be written; true when the system cannot tell the free space.</summary>
     public bool Allows(long bytes) => Reader.GetAvailableBytes(Folder) is not { } available || available - bytes >= MinimumBytes;
 }
+
+/// <summary>Where an upload goes and how a file it replaces is kept.</summary>
+internal sealed record UploadTarget(FileAccessGrant Grant, RelativePath Relative, bool Overwrite, FileVersionStore Versions);

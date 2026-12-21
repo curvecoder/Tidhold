@@ -19,6 +19,7 @@
   import ErrorText from '../components/ErrorText.svelte'
   import LinkPanel from '../components/LinkPanel.svelte'
   import SharePanel from '../components/SharePanel.svelte'
+  import VersionsPanel from '../components/VersionsPanel.svelte'
 
   let { api, uploads, path, share }: { api: ApiClient; uploads: Uploads; path: string; share?: string } = $props()
 
@@ -26,6 +27,7 @@
   let folderName = $state('')
   let sharing = $state<string | null>(null)
   let linking = $state<{ path: string; name: string; isFolder: boolean } | null>(null)
+  let versioning = $state<{ path: string; name: string } | null>(null)
   const writable = $derived(listing !== null && canWrite(listing.access))
   let capabilities = $state<PreviewCapabilities>({ thumbnailExtensions: [], previewExtensions: [] })
   const loading = new Task()
@@ -63,6 +65,7 @@
     listing = null
     sharing = null
     linking = null
+    versioning = null
     void load()
   })
 
@@ -185,6 +188,11 @@
   {/key}
 {/if}
 
+{#if versioning !== null}
+  {#key versioning.path}
+    <VersionsPanel {api} path={versioning.path} name={versioning.name} {share} canWrite={writable} onRestored={load} onClose={() => (versioning = null)} />
+  {/key}
+{/if}
 
 <ErrorText message={acting.error} />
 <ErrorText message={loading.error} />
@@ -215,6 +223,7 @@
             hasThumbnail={!entry.isFolder && hasExtension(entry.name, capabilities.thumbnailExtensions)}
             hasPreview={!entry.isFolder && hasExtension(entry.name, capabilities.previewExtensions)}
             onShare={listing.access === 'owner' && share === undefined ? () => (sharing = joinPath(path, entry.name)) : undefined}
+            onVersions={() => (versioning = { path: joinPath(path, entry.name), name: entry.name })}
             onLink={listing.access === 'owner' && share === undefined
               ? () => (linking = { path: joinPath(path, entry.name), name: entry.name, isFolder: entry.isFolder })
               : undefined}

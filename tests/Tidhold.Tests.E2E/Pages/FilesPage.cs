@@ -128,6 +128,15 @@ public sealed class FilesPage(IPage page) : BasePage(page)
         return await link.InputValueAsync();
     }
 
+    /// <summary>Opens the panel of the earlier versions of a file of the list.</summary>
+    public async Task<ILocator> OpenVersionsAsync(string name)
+    {
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Earlier versions of {name}", Exact = true }).ClickAsync();
+        var panel = Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Versions" });
+        await Assertions.Expect(panel).ToBeVisibleAsync();
+        return panel;
+    }
+
     public Task DeleteAsync(string name) =>
         Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Delete {name}", Exact = true }).ClickAsync();
 }

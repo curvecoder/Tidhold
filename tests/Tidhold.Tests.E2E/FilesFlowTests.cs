@@ -67,6 +67,24 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
     }
 
     [Fact]
+    public async Task Versions_WhenAReplacedFileIsRestored_BringsBackTheEarlierContent()
+    {
+        var files = await OpenOwnFolderAsync();
+        await files.UploadAsync("notes.txt", [1]);
+        await files.ChooseFilesAsync(new FilePayload { Name = "notes.txt", MimeType = "text/plain", Buffer = [2, 2] });
+        await files.Uploads.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Replace notes.txt" }).ClickAsync();
+        await Expect(files.Table.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = "notes.txt" })).ToContainTextAsync("2 B");
+
+        var panel = await files.OpenVersionsAsync("notes.txt");
+        await Expect(panel.GetByTestId("versions").GetByRole(AriaRole.Listitem)).ToHaveCountAsync(1);
+        await panel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Restore" }).ClickAsync();
+        await Expect(files.Table.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = "notes.txt" })).ToContainTextAsync("1 B");
+
+        Assert.Equal([1], await files.DownloadAsync("notes.txt"));
+        await Expect(panel.GetByTestId("versions").GetByRole(AriaRole.Listitem)).ToHaveCountAsync(1);
+    }
+
+    [Fact]
     public async Task UploadFolder_WhenAFolderIsChosen_CreatesItsSubfoldersAndSendsItsFiles()
     {
         var files = await OpenOwnFolderAsync();

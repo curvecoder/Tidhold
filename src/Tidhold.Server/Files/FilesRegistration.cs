@@ -88,7 +88,15 @@ internal static class FilesRegistration
             .Validate(options => options.MaximumListedItems is >= 1 and <= 100000, $"The setting {trash}:MaximumListedItems must be between 1 and 100000.")
             .Validate(options => options.PurgeBatchSize is >= 1 and <= 100000, $"The setting {trash}:PurgeBatchSize must be between 1 and 100000.")
             .ValidateOnStart();
+        const string versions = VersionsOptions.SectionName;
+        services.AddOptions<VersionsOptions>()
+            .Bind(configuration.GetSection(versions))
+            .Validate(options => options.RetentionDays is >= 1 and <= 3650, $"The setting {versions}:RetentionDays must be between 1 and 3650.")
+            .Validate(options => options.MaximumPerFile is >= 1 and <= 1000, $"The setting {versions}:MaximumPerFile must be between 1 and 1000.")
+            .ValidateOnStart();
         services.AddScoped<TrashStore>();
+        services.AddScoped<FileVersionStore>();
+        services.AddSingleton<FileReplaceGate>();
         services.AddScoped<TrashPurger>();
         return services.AddHostedService<TrashPurgeWorker>();
     }
@@ -153,6 +161,7 @@ internal static class FilesRegistration
         shares.MapDelete("/{id:guid}/grants/{kind}/{granteeId:guid}", ShareGrantEndpoints.RevokeAsync);
         endpoints.MapGet("/api/directory", DirectoryEndpoints.SearchAsync).RequireAuthorization();
         endpoints.MapGet("/api/account/storage", StorageQuotaEndpoints.GetOwnAsync).RequireAuthorization();
+        endpoints.MapTidholdFileVersions();
         return endpoints.MapTidholdTrash();
     }
 }

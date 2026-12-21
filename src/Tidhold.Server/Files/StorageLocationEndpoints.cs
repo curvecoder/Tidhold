@@ -156,9 +156,10 @@ internal static class StorageLocationEndpoints
             return Conflict("Files of deleted accounts are kept in this location: remove them in the administration first.");
         }
 
-        if (await database.TrashItems.AnyAsync(item => item.LocationId == id, context.RequestAborted).ConfigureAwait(false))
+        if (await database.TrashItems.AnyAsync(item => item.LocationId == id, context.RequestAborted).ConfigureAwait(false)
+            || await database.FileVersions.AnyAsync(version => version.LocationId == id, context.RequestAborted).ConfigureAwait(false))
         {
-            return Conflict("Deleted files of users are still in the trash of this location: they must restore or delete them, or wait until they expire.");
+            return Conflict("Deleted files are still in the trash of this location, or earlier versions of files are kept there: users must restore or delete them, or wait until they expire.");
         }
 
         // Only the row goes, with the history of the moves from or to it: the folder and anything in it stay on the disk.

@@ -37,6 +37,8 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<TrashItem> TrashItems => Set<TrashItem>();
 
+    public DbSet<FileVersion> FileVersions => Set<FileVersion>();
+
     public DbSet<DeletedAccount> DeletedAccounts => Set<DeletedAccount>();
 
     public DbSet<Conversation> Conversations => Set<Conversation>();
@@ -69,6 +71,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new PublicLinkConfiguration());
         builder.ApplyConfiguration(new HomeMoveConfiguration());
         builder.ApplyConfiguration(new TrashItemConfiguration());
+        builder.ApplyConfiguration(new FileVersionConfiguration());
         builder.ApplyConfiguration(new DeletedAccountConfiguration());
         builder.ApplyConfiguration(new ServerSettingConfiguration());
         ApplyModuleConfigurations(builder);

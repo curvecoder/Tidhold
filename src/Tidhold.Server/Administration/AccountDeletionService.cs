@@ -197,9 +197,10 @@ internal sealed partial class AccountDeletionService(
         }
 
         // The trash rows go with the account: files on a disk that cannot be reached would then belong to nobody.
+        // Versions of files are kept in the trash folders too, and leave with them.
         var trashLocations = await database.TrashItems.Where(item => item.OwnerId == userId)
             .Select(item => item.LocationId)
-            .Distinct()
+            .Union(database.FileVersions.Where(version => version.OwnerId == userId).Select(version => version.LocationId))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         return locations.Find(location => trashLocations.Contains(location.Id) && !StorageLocationCatalog.IsAvailable(location)) is { } offline
