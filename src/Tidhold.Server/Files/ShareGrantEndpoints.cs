@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Tidhold.Server.Activity;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Files;
@@ -11,7 +12,15 @@ namespace Tidhold.Server.Files;
 internal static class ShareGrantEndpoints
 {
     public static async Task<IResult> GrantAsync(
-        HttpContext context, Guid id, GrantRequest request, UserManager<TidholdUser> users, ShareAccessReader access, TidholdDbContext database, TimeProvider clock, FileLockStore locks)
+        HttpContext context,
+        Guid id,
+        GrantRequest request,
+        UserManager<TidholdUser> users,
+        ShareAccessReader access,
+        TidholdDbContext database,
+        TimeProvider clock,
+        FileLockStore locks,
+        ActivityRecorder activity)
     {
         var (opened, refusal) = await ShareEndpoints.OpenAsync(context, id, SpaceAccess.Manage, users, access).ConfigureAwait(false);
         if (opened is null)
@@ -42,6 +51,9 @@ internal static class ShareGrantEndpoints
         if (grant is null)
         {
             database.ShareGrants.Add(new ShareGrant { Id = Guid.NewGuid(), ShareId = id, UserId = userId, GroupId = groupId, Right = right, CreatedAt = clock.GetUtcNow() });
+
+            // Only a new grant is news to its grantees, not a change of right.
+            await activity.AddSharedAsync(opened.Share, callerId, userId, groupId, context.RequestAborted).ConfigureAwait(false);
         }
         else
         {

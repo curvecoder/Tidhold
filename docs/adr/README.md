@@ -35,3 +35,4 @@
 | [0031](0031-server-texts-in-the-accounts-language.md) | Server texts in the account's language, from the interface's files | accepted | 2026-12-21 |
 | [0032](0032-drop-links.md) | Drop links, and link pages in the visitor's language | accepted | 2026-12-21 |
 | [0033](0033-media-in-the-browser.md) | Photos, videos and music shown in the browser | accepted | 2026-12-21 |
+| [0034](0034-activity-and-notifications.md) | Activity feed, and digests by e-mail or ntfy | accepted | 2026-12-21 |

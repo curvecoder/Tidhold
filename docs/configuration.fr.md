@@ -304,6 +304,36 @@ WebDAV permet à un ordinateur ou à une application de téléphone de monter le
 | `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Verrous qu'un compte peut tenir à la fois ; au-delà, un nouveau verrou est refusé avec 503. Au moins 1. |
 | `Tidhold:Dav:Realm` | `Tidhold` | Nom que le client affiche quand il demande le nom d'utilisateur et le mot de passe d'application. ASCII imprimable, sans guillemets ni barres obliques inverses. |
 
+## Activité
+
+Chaque compte a un fil d'activité : dossiers partagés avec lui, fichiers ajoutés par quelqu'un d'autre dans ses dossiers
+partagés, fichiers reçus par ses liens de dépôt, et ses liens sur le point d'expirer (ADR 0034). Les utilisateurs qui
+indiquent une adresse e-mail ou un sujet ntfy dans l'écran de leur compte reçoivent aussi un résumé des nouvelles
+entrées. Les résumés par e-mail passent par le serveur de messagerie de `Notifications:Email`. Une adresse e-mail ne reçoit de résumés qu'une fois saisi le code qui
+y a été envoyé. Les résumés ntfy vont à
+`NtfyServer`, seule adresse à laquelle le serveur les envoie.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Activity:GroupingWindow` | `01:00:00` | Durée pendant laquelle les fichiers ajoutés par la même personne dans le même dossier, ou reçus par le même lien, augmentent le compte d'une seule entrée non lue au lieu d'ajouter des entrées. Pas négatif. `00:00:00` ajoute une entrée à chaque fois. |
+| `Tidhold:Activity:ExpiryNotice` | `1.00:00:00` | Durée avant sa fin à laquelle un lien est signalé à son propriétaire comme sur le point d'expirer, une fois par lien. Pas négatif. |
+| `Tidhold:Activity:RetentionDays` | `90` | Jours de conservation d'une entrée. Le balayage supprime les plus anciennes. Au moins 1. |
+| `Tidhold:Activity:MaximumListed` | `100` | Nombre maximal d'entrées affichées par l'écran d'activité, les plus récentes d'abord. Au moins 1. |
+| `Tidhold:Activity:DigestMaximumEntries` | `20` | Nombre maximal d'entrées écrites dans un résumé. Les autres sont comptées dans une dernière ligne. Au moins 1. |
+| `Tidhold:Activity:BatchSize` | `500` | Liens ou entrées traités par une instruction du balayage. Au moins 1. |
+| `Tidhold:Activity:ScanInterval` | `01:00:00` | Intervalle entre deux balayages des liens sur le point d'expirer et des entrées trop anciennes. Doit être positif. Lu au démarrage. |
+| `Tidhold:Activity:DeliveryInterval` | `00:05:00` | Intervalle entre deux tournées de résumés. Doit être positif. Lu au démarrage. |
+| `Tidhold:Activity:NtfyServer` | vide | Adresse du serveur ntfy où partent les résumés des utilisateurs, par exemple `https://ntfy.sh`. Un utilisateur ne donne qu'un nom de sujet, en lettres, chiffres, `-` et `_`, et le résumé part à cette adresse suivie du sujet. Vide désactive ntfy pour les utilisateurs. Une adresse http ou https sans requête. Ne se change pas dans l'administration. |
+| `Tidhold:Activity:NtfyTopicMinimumLength` | `20` | Nombre minimal de caractères du sujet ntfy d'un utilisateur. Quiconque connaît un sujet d'un serveur ntfy public peut le lire, et un sujet long garde donc les résumés privés. Entre 1 et 64. |
+| `Tidhold:Activity:EmailConfirmationLifetime` | `1.00:00:00` | Durée de validité d'un code de confirmation envoyé à une nouvelle adresse. Doit être positif. |
+| `Tidhold:Activity:EmailConfirmationMaximumAttempts` | `5` | Codes faux après lesquels un code de confirmation ne peut plus servir. Au moins 1. |
+| `Tidhold:Activity:ConfirmationEmailsPerDay` | `3` | E-mails de confirmation qu'un compte peut faire envoyer en un jour (UTC). Au-delà, enregistrer une nouvelle adresse est refusé jusqu'au lendemain. Au moins 1. |
+| `Tidhold:Activity:DigestsPerDay` | `24` | Résumés qu'un canal envoie à un compte en un jour (UTC). Les entrées au-delà attendent le lendemain. Au moins 1. |
+| `Tidhold:Activity:MaximumDeliveryAttempts` | `10` | Échecs d'envoi d'affilée après lesquels un canal abandonne les entrées qu'il n'a pas pu livrer. Le journal le signale une fois. Au moins 1. |
+| `Tidhold:Activity:UsersPerRound` | `200` | Comptes servis par tournée de résumés, ceux qui attendent depuis le plus longtemps d'abord. Au moins 1. |
+| `Tidhold:Activity:DeliveryParallelism` | `4` | Comptes dont les résumés partent en même temps, pour qu'un canal lent d'un compte ne retarde pas les autres. Au moins 1. |
+| `Tidhold:Activity:RecordTimeout` | `00:00:05` | Temps laissé à l'écriture d'une entrée une fois l'envoi ou le dépôt qu'elle raconte terminé. Au-delà, l'entrée est abandonnée et journalisée, jamais l'envoi. Doit être positif. |
+
 ## Notifications
 
 Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux ; sans canal réglé, elles sont seulement écrites dans le journal.
@@ -323,7 +353,7 @@ Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux ; 
 | `Tidhold:Notifications:Email:Security` | `StartTls` | `StartTls`, `SslOnConnect` ou `None`. `None` est refusé quand un mot de passe est réglé. |
 | `Tidhold:Notifications:Email:UserName` | vide | Compte sur le serveur de messagerie. Vide envoie sans s'authentifier. |
 | `Tidhold:Notifications:Email:Password` | vide | Mot de passe de ce compte. N'apparaît jamais dans le diagnostic. |
-| `Tidhold:Notifications:Email:From` | vide | Adresse d'expédition des alertes. Obligatoire quand `Host` est réglé. |
+| `Tidhold:Notifications:Email:From` | vide | Adresse d'expédition des alertes et des résumés d'activité des utilisateurs. Obligatoire quand `Host` est réglé. |
 | `Tidhold:Notifications:Email:To` | `[]` | Adresses qui reçoivent les alertes. Au moins une est obligatoire quand `Host` est réglé. |
 
 ## Réglages changés dans l'administration
@@ -331,15 +361,15 @@ Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux ; 
 La plupart des réglages se changent aussi dans **Administration > Settings**. Une valeur changée là est gardée dans la base
 de données et l'emporte sur ce fichier et sur les variables d'environnement. Les réglages qui décident qui atteint le
 serveur, où vivent les données, comment les comptes et les connexions sont protégés, quels fichiers vont aux
-convertisseurs de documents et où partent les alertes ne s'y changent pas, pour qu'une session d'administrateur volée ne
+convertisseurs de documents et où partent les alertes et les résumés ne s'y changent pas, pour qu'une session d'administrateur volée ne
 puisse pas les affaiblir : adresses d'écoute, `ReverseProxy`, `Administration`, `Storage`, `Database`, `DataProtection`,
 `SecurityHeaders`, `Hsts`, `Interface`, `ApiDocument`, `Security`, `Passkeys`, `Accounts`, `SignInProtection`,
-`BlockList`, `Previews`, `Thumbnails`, `MediaTypes`, `Notifications:Ntfy`, `Notifications:Email`, cette section,
+`BlockList`, `Previews`, `Thumbnails`, `MediaTypes`, `Notifications:Ntfy`, `Notifications:Email`, `Activity:NtfyServer`, cette section,
 `RateLimiting:ExemptPaths`, `RateLimiting:Ipv6PrefixLength`, les réglages de mot de passe, de déverrouillage et
 `RobotsTag` de `PublicLinks`, `Files:DefaultLocationFolder`, et tout réglage dont le nom finit par `Path`, `Directory`,
-`Command` ou `File`. Ils sont affichés en lecture seule, et les mots de passe et jetons seulement comme définis ou non. Les limites de requêtes, quotas, la corbeille, les liens publics et les
-notifications s'appliquent aussitôt ; les autres réglages, ainsi que `Trash:PurgeInterval` et
-`Notifications:CheckInterval`, après un redémarrage.
+`Command` ou `File`. Ils sont affichés en lecture seule, et les mots de passe et jetons seulement comme définis ou non. Les limites de requêtes, quotas, la corbeille, les liens publics, les
+notifications et l'activité s'appliquent aussitôt. Les autres réglages, ainsi que `Trash:PurgeInterval`,
+`Notifications:CheckInterval`, `Activity:ScanInterval` et `Activity:DeliveryInterval`, s'appliquent après un redémarrage.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|

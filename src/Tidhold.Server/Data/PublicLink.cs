@@ -39,4 +39,7 @@ internal sealed class PublicLink
 
     /// <summary>Files received through a drop link so far.</summary>
     public int DroppedFiles { get; set; }
+
+    /// <summary>When the owner was told the link is about to expire, so that it is told once (ADR 0034).</summary>
+    public DateTimeOffset? ExpiryNoticeAt { get; set; }
 }

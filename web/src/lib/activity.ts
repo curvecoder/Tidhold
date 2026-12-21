@@ -1,0 +1,55 @@
+import type { ActivityEntry } from './contracts'
+
+/**
+ * How often an open tab asks for the number of unread entries. It is not a server setting: it only decides how soon the
+ * badge of this tab follows, and each request is one small count.
+ */
+export const activityRefreshMilliseconds = 3 * 60 * 1000
+
+type Translate = (key: string, values?: Record<string, string | number>) => string
+type TranslateCount = (key: string, count: number, values?: Record<string, string | number>) => string
+
+/** The sentence an entry is shown as, in the reader's language. */
+export function activitySentence(entry: ActivityEntry, t: Translate, tn: TranslateCount): string {
+  const actor = entry.actor ?? t('activity.someone')
+  const values = { actor, target: entry.target }
+  switch (entry.kind) {
+    case 'shared':
+      return t('activity.shared', values)
+    case 'files-added':
+      return tn('activity.files-added', entry.count, values)
+    case 'drop-received':
+      return tn('activity.drop-received', entry.count, values)
+    case 'link-expiring':
+      return t('activity.link-expiring', values)
+    default:
+      // A kind added to the server before the interface knows it is still shown, without its details.
+      return t('activity.other', values)
+  }
+}
+
+/** Fills an array with random bytes. */
+export type RandomFill = (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer>
+
+const topicAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+
+// The largest multiple of the alphabet's size that fits in a byte: bytes from it up are drawn again, so that every
+// character is as likely as the others.
+const fullRange = 256 - (256 % topicAlphabet.length)
+
+/**
+ * A random ntfy topic of letters and digits. Anyone who knows a topic of a public ntfy server can read what is posted to
+ * it, so it comes from the browser's cryptographic generator.
+ */
+export function randomTopic(length: number, fill: RandomFill = (bytes) => crypto.getRandomValues(bytes)): string {
+  let topic = ''
+  while (topic.length < length) {
+    for (const byte of fill(new Uint8Array(length))) {
+      if (byte < fullRange && topic.length < length) {
+        topic += topicAlphabet[byte % topicAlphabet.length]
+      }
+    }
+  }
+
+  return topic
+}

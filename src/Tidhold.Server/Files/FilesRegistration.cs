@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Activity;
 using Tidhold.Server.Storage;
 
 namespace Tidhold.Server.Files;
@@ -158,7 +159,7 @@ internal static class FilesRegistration
         files.MapGet("/archive", FileEndpoints.ArchiveAsync);
         files.MapPost("/move", FileOrganizationEndpoints.MoveAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider));
         files.MapDelete(string.Empty, FileOrganizationEndpoints.DeleteAsync);
-        files.MapPut("/content", FileEndpoints.UploadAsync).WithMetadata(new UploadSizeLimit(endpoints.ServiceProvider));
+        files.MapPut("/content", FileEndpoints.UploadAsync).WithMetadata(new UploadSizeLimit(endpoints.ServiceProvider)).AddEndpointFilter(ShareUploadActivity.RecordAsync);
 
         var bodyLimit = new Accounts.RequestBodyLimit(endpoints.ServiceProvider);
         var shares = endpoints.MapGroup("/api/shares").RequireAuthorization();

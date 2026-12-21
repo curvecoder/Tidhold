@@ -1,0 +1,57 @@
+namespace Tidhold.Server.Activity;
+
+/// <summary>What happened, as the feed and the digests tell it (ADR 0034).</summary>
+internal enum ActivityKind
+{
+    /// <summary>Someone gave the recipient a right on a share, directly or through a group.</summary>
+    Shared = 1,
+
+    /// <summary>Someone other than the owner added files into a shared folder of the recipient.</summary>
+    FilesAdded = 2,
+
+    /// <summary>Visitors sent files through a drop link of the recipient.</summary>
+    DropReceived = 3,
+
+    /// <summary>A link of the recipient expires within <see cref="ActivityOptions.ExpiryNotice"/>.</summary>
+    LinkExpiring = 4,
+}
+
+/// <summary>One line of a user's activity feed.</summary>
+internal sealed class ActivityEntry
+{
+    /// <summary>Grows with every entry, so it orders the feed and bounds what a digest marks as delivered.</summary>
+    public long Id { get; set; }
+
+    public Guid RecipientId { get; set; }
+
+    public ActivityKind Kind { get; set; }
+
+    /// <summary>Display name of the account that acted, as it was then, or null when a visitor or the server acted.</summary>
+    public string? Actor { get; set; }
+
+    /// <summary>Folder or link the entry is about, named as the recipient knows it.</summary>
+    public string Target { get; set; } = string.Empty;
+
+    /// <summary>Files the entry stands for. Repeated additions within the grouping window raise it instead of adding rows.</summary>
+    public int Count { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset? ReadAt { get; set; }
+
+    /// <summary>When a digest took the entry, or when it was set aside because its recipient chose no channel.</summary>
+    public DateTimeOffset? DeliveredAt { get; set; }
+}
+
+/// <summary>Names of the kinds in the API, which the interface turns into sentences.</summary>
+internal static class ActivityKindName
+{
+    public static string Of(ActivityKind kind) => kind switch
+    {
+        ActivityKind.Shared => "shared",
+        ActivityKind.FilesAdded => "files-added",
+        ActivityKind.DropReceived => "drop-received",
+        ActivityKind.LinkExpiring => "link-expiring",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "An activity kind without a name in the API."),
+    };
+}

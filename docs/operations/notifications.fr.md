@@ -76,3 +76,41 @@ jour si elle change. Un relais ntfy ou de messagerie sur votre réseau local n'a
 
 Redémarrez avec `systemctl restart tidhold`, puis cliquez sur **Send a test notification** dans
 **Administration > Diagnostics**. Chaque canal répond `sent` ou la raison de l'échec.
+
+## Résumés d'activité des utilisateurs
+
+Chaque utilisateur a un écran **Activité** qui liste les dossiers partagés avec lui, les fichiers ajoutés par quelqu'un
+d'autre dans ses dossiers partagés, les fichiers reçus par ses liens de dépôt et ses liens sur le point d'expirer. Dans
+**Votre compte > Notifications**, un utilisateur peut aussi indiquer une adresse e-mail, un sujet ntfy, ou les deux, pour
+recevoir un résumé des nouvelles entrées. Toutes les `Activity:DeliveryInterval` (cinq minutes par défaut), le serveur
+envoie à chacun de ces utilisateurs un résumé par canal, dans la langue de son compte. Un résumé qu'aucun canal n'a pris
+est réessayé à la tournée suivante. Les entrées des utilisateurs qui n'ont choisi aucun canal ne sont jamais envoyées
+plus tard.
+
+- **E-mail** passe par le serveur de messagerie réglé plus haut dans `Notifications:Email`. Le champ n'apparaît qu'une
+  fois `Host` rempli. Quand un utilisateur enregistre une adresse, le serveur y envoie un code à six chiffres et n'y
+  envoie rien d'autre tant que l'utilisateur n'a pas saisi ce code dans le même écran. L'adresse confirmée auparavant
+  continue de recevoir les résumés en attendant. Un compte peut faire envoyer au plus `Activity:ConfirmationEmailsPerDay`
+  codes par jour, pour que personne ne puisse se servir du serveur pour remplir la boîte d'un inconnu.
+- **ntfy** envoie à `Tidhold:Activity:NtfyServer` suivi du sujet de l'utilisateur. Les utilisateurs ne donnent jamais
+  d'adresse, seulement un nom de sujet fait de lettres, de chiffres, de `-` et de `_` : on ne peut pas faire envoyer de
+  requêtes ailleurs au serveur. Le champ n'apparaît qu'une fois le réglage rempli :
+
+  ```json
+  "Tidhold": {
+    "Activity": { "NtfyServer": "https://ntfy.sh" }
+  }
+  ```
+
+  **Quiconque connaît un sujet sur un serveur ntfy public peut lire les notifications qui y sont envoyées**, et un résumé
+  nomme des dossiers et des personnes. Tidhold refuse donc les sujets de moins de `Activity:NtfyTopicMinimumLength`
+  caractères (20 par défaut), et son bouton **Générer** remplit un sujet aléatoire de lettres et de chiffres. Pour plus
+  de confidentialité, faites tourner votre propre serveur ntfy avec contrôle d'accès. Autorisez l'adresse du serveur dans
+  le service comme expliqué plus haut.
+
+Chaque canal envoie au plus `Activity:DigestsPerDay` résumés par jour à un compte. Quand un canal échoue
+`Activity:MaximumDeliveryAttempts` fois d'affilée, les entrées qu'il n'a pas pu livrer sont abandonnées et le journal le
+signale une fois.
+
+`NtfyServer` ne se change pas dans **Administration > Settings**. Les autres réglages sont dans
+[la référence de configuration](../configuration.fr.md#activité).

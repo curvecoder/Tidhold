@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Activity;
 using Tidhold.Server.Files;
 using Tidhold.Server.Hosting;
 
@@ -90,7 +91,7 @@ internal static class DavRegistration
         dav.MapMethods(anyPath, ["PROPPATCH"], DavReadEndpoints.ProppatchAsync);
         dav.MapMethods(anyPath, ["LOCK"], DavReadEndpoints.LockAsync);
         dav.MapMethods(anyPath, ["UNLOCK"], DavReadEndpoints.UnlockAsync);
-        dav.MapMethods(anyPath, ["PUT"], DavWriteEndpoints.PutAsync).WithMetadata(new UploadSizeLimit(services));
+        dav.MapMethods(anyPath, ["PUT"], DavWriteEndpoints.PutAsync).WithMetadata(new UploadSizeLimit(services)).AddEndpointFilter(ShareUploadActivity.RecordAsync);
         dav.MapMethods(anyPath, ["DELETE"], DavWriteEndpoints.DeleteAsync);
         dav.MapMethods(anyPath, ["MKCOL"], DavWriteEndpoints.MkcolAsync);
         dav.MapMethods(anyPath, ["MOVE"], DavTransferEndpoints.MoveAsync);

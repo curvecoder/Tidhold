@@ -384,3 +384,33 @@ export interface AppPassword {
 export interface CreatedAppPassword extends AppPassword {
   password: string
 }
+
+/** One entry of the activity feed (ADR 0034). */
+export interface ActivityEntry {
+  id: number
+  /** shared, files-added, drop-received or link-expiring. A kind the interface does not know yet is shown in general terms. */
+  kind: string
+  actor: string | null
+  target: string
+  count: number
+  createdAt: string
+  read: boolean
+}
+
+/** The newest entries and the number of unread ones. */
+export interface ActivityFeed {
+  entries: ActivityEntry[]
+  unread: number
+}
+
+/** Where the user's digests go, and which channels the server can use. */
+export interface ActivityDelivery {
+  /** The confirmed address digests are e-mailed to. */
+  email: string | null
+  /** An address waiting for the code mailed to it. */
+  pendingEmail: string | null
+  ntfyTopic: string | null
+  emailAvailable: boolean
+  ntfyAvailable: boolean
+  ntfyTopicMinimumLength: number
+}

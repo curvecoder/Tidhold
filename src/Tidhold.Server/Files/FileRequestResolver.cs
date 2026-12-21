@@ -11,6 +11,17 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
     /// <summary>Makes the requests of this HTTP request resolve in <paramref name="space"/>, as a WebDAV share route names it.</summary>
     public static void UseSpace(HttpContext context, FileSpace space) => context.Items[SpaceItem] = space;
 
+    /// <summary>The share the request works in, named by a WebDAV share route or by its <c>share</c> query parameter, or none for a home.</summary>
+    public static Guid? ShareIdOf(HttpContext context)
+    {
+        if (context.Items[SpaceItem] is FileSpace chosen)
+        {
+            return chosen.ShareId;
+        }
+
+        return Guid.TryParse(context.Request.Query["share"].ToString(), out var shareId) ? shareId : null;
+    }
+
     /// <summary>
     /// Resolves <paramref name="path"/> in the space the request names (its <c>share</c> query parameter, or the user's home)
     /// for a request that needs <paramref name="required"/>.

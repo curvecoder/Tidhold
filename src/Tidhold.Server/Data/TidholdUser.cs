@@ -22,4 +22,10 @@ internal sealed class TidholdUser : IdentityUser<Guid>
 
     /// <summary>Interface language chosen by the user, such as <c>fr</c>: null follows the browser (ADR 0025).</summary>
     public string? Language { get; set; }
+
+    /// <summary>Address the user's activity digests are e-mailed to, or null to send none (ADR 0034).</summary>
+    public string? NotificationEmail { get; set; }
+
+    /// <summary>Topic on the server's ntfy server the user's activity digests are posted to, or null to post none (ADR 0034).</summary>
+    public string? NtfyTopic { get; set; }
 }

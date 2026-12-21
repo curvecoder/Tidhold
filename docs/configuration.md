@@ -304,6 +304,35 @@ WebDAV lets a computer or a phone app mount the files of the account's home as a
 | `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Locks one account may hold at once; past it, a new lock is refused with 503. At least 1. |
 | `Tidhold:Dav:Realm` | `Tidhold` | Name the client shows when it asks for the user name and app password. Printable ASCII without quotes or backslashes. |
 
+## Activity
+
+Each account has an activity feed: folders shared with it, files someone else added to its shared folders, files received
+through its drop links, and its links about to expire (ADR 0034). Users who give an e-mail address or an ntfy topic in
+their account screen also receive a digest of the new entries. An e-mail address receives digests only once the user has
+typed the code mailed to it. E-mail digests go through the mail server of
+`Notifications:Email`. ntfy digests go to `NtfyServer`, the only address the server posts them to.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Activity:GroupingWindow` | `01:00:00` | Time within which files added by the same person to the same folder, or received through the same link, raise the count of one unread entry instead of adding entries. Not negative. `00:00:00` adds an entry each time. |
+| `Tidhold:Activity:ExpiryNotice` | `1.00:00:00` | Time before its end at which a link is reported to its owner as about to expire, once per link. Not negative. |
+| `Tidhold:Activity:RetentionDays` | `90` | Days an entry is kept. The scan deletes older ones. At least 1. |
+| `Tidhold:Activity:MaximumListed` | `100` | Most entries the activity screen shows, newest first. At least 1. |
+| `Tidhold:Activity:DigestMaximumEntries` | `20` | Most entries written in one digest. The others are counted in a last line. At least 1. |
+| `Tidhold:Activity:BatchSize` | `500` | Links or entries handled by one statement of the scan. At least 1. |
+| `Tidhold:Activity:ScanInterval` | `01:00:00` | Time between two scans for links about to expire and entries past the retention. Must be positive. Read at start. |
+| `Tidhold:Activity:DeliveryInterval` | `00:05:00` | Time between two rounds of digests. Must be positive. Read at start. |
+| `Tidhold:Activity:NtfyServer` | empty | Address of the ntfy server users' digests are posted to, for example `https://ntfy.sh`. A user only gives a topic name, letters, digits, `-` and `_`, and the digest goes to this address followed by the topic. Empty turns ntfy off for users. An http or https address without a query. Cannot be changed in the administration. |
+| `Tidhold:Activity:NtfyTopicMinimumLength` | `20` | Fewest characters of a user's ntfy topic. Anyone who knows a topic of a public ntfy server can read it, so a long topic keeps the digests private. Between 1 and 64. |
+| `Tidhold:Activity:EmailConfirmationLifetime` | `1.00:00:00` | Time a confirmation code e-mailed to a new address can be used. Must be positive. |
+| `Tidhold:Activity:EmailConfirmationMaximumAttempts` | `5` | Wrong codes after which a confirmation code can no longer be used. At least 1. |
+| `Tidhold:Activity:ConfirmationEmailsPerDay` | `3` | Confirmation e-mails one account can have sent in a day (UTC). Past it, saving a new address is refused until the next day. At least 1. |
+| `Tidhold:Activity:DigestsPerDay` | `24` | Digests one channel sends to one account in a day (UTC). Entries past it wait for the next day. At least 1. |
+| `Tidhold:Activity:MaximumDeliveryAttempts` | `10` | Failed sends in a row after which a channel gives up the entries it could not deliver. The journal says so once. At least 1. |
+| `Tidhold:Activity:UsersPerRound` | `200` | Accounts served in one round of digests, those waiting longest first. At least 1. |
+| `Tidhold:Activity:DeliveryParallelism` | `4` | Accounts whose digests are sent at the same time, so that a slow channel of one account does not hold up the others. At least 1. |
+| `Tidhold:Activity:RecordTimeout` | `00:00:05` | Time given to writing an entry once the upload or drop it tells about is done. Past it the entry is dropped and logged, never the upload. Must be positive. |
+
 ## Notifications
 
 Alerts reach the administrator by ntfy, by e-mail, or both; with no channel set they are only written to the journal.
@@ -323,22 +352,23 @@ Alerts reach the administrator by ntfy, by e-mail, or both; with no channel set 
 | `Tidhold:Notifications:Email:Security` | `StartTls` | `StartTls`, `SslOnConnect`, or `None`. `None` is refused when a password is set. |
 | `Tidhold:Notifications:Email:UserName` | empty | Account on the mail server. Empty sends without signing in. |
 | `Tidhold:Notifications:Email:Password` | empty | Password of that account. Never shown in the diagnostics. |
-| `Tidhold:Notifications:Email:From` | empty | Sender address of the alerts. Required when `Host` is set. |
+| `Tidhold:Notifications:Email:From` | empty | Sender address of the alerts and of the users' activity digests. Required when `Host` is set. |
 | `Tidhold:Notifications:Email:To` | `[]` | Addresses that receive the alerts. At least one is required when `Host` is set. |
 
 ## Settings changed in the administration
 
 Most settings can also be changed in **Administration > Settings**. A value changed there is kept in the database and wins
 over this file and over environment variables. Settings that decide who reaches the server, where data lives, how
-accounts and sign-ins are protected, which files reach the document converters and where alerts are sent cannot be
+accounts and sign-ins are protected, which files reach the document converters and where alerts and digests are sent cannot be
 changed there, so that a stolen administrator session cannot weaken them: listening addresses, `ReverseProxy`,
 `Administration`, `Storage`, `Database`, `DataProtection`, `SecurityHeaders`, `Hsts`, `Interface`, `ApiDocument`,
 `Security`, `Passkeys`, `Accounts`, `SignInProtection`, `BlockList`, `Previews`, `Thumbnails`, `MediaTypes`, `Notifications:Ntfy`,
-`Notifications:Email`, this section, `RateLimiting:ExemptPaths`, `RateLimiting:Ipv6PrefixLength`, the password,
+`Notifications:Email`, `Activity:NtfyServer`, this section, `RateLimiting:ExemptPaths`, `RateLimiting:Ipv6PrefixLength`, the password,
 unlock and `RobotsTag` settings of `PublicLinks`, `Files:DefaultLocationFolder`, and every setting whose name ends in
 `Path`, `Directory`, `Command` or `File`. They are shown read-only, and passwords and tokens only as set or not set.
-Rate limits, quotas, the trash, public links and notifications apply at once; other settings, and `Trash:PurgeInterval`
-and `Notifications:CheckInterval`, apply after a restart.
+Rate limits, quotas, the trash, public links, notifications and activity apply at once. Other settings, and
+`Trash:PurgeInterval`, `Notifications:CheckInterval`, `Activity:ScanInterval` and `Activity:DeliveryInterval`, apply
+after a restart.
 
 | Setting | Default | Description |
 |---------|---------|-------------|
