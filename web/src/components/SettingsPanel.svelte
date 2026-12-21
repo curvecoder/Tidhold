@@ -25,6 +25,24 @@
     administration: 'settings.source.administration',
   }
 
+  /** Where the value comes from, its default and when it applies, each part led by its own separator. */
+  function details(setting: SettingView): string {
+    const parts = [sourceText[setting.source] ? t(sourceText[setting.source]) : setting.source]
+    if (!setting.isSecret && setting.defaultValue !== null && setting.source !== 'default') {
+      parts.push(t('settings.default-value', { value: setting.defaultValue || t('settings.empty') }))
+    }
+
+    if (!setting.appliesAtOnce) {
+      parts.push(t('settings.after-restart'))
+    }
+
+    if (setting.waitsForRestart) {
+      parts.push(t('settings.waiting-restart'))
+    }
+
+    return parts.join(' ')
+  }
+
   async function load() {
     settings = await api.get<SettingView[]>('/api/admin/settings')
     drafts = Object.fromEntries(settings.map((setting) => [setting.key, setting.isSecret ? '' : (setting.value ?? '')]))
@@ -86,15 +104,13 @@
   {#each groups as group (group.section)}
     <h4>{group.section}</h4>
     <table aria-label={t('settings.group-label', { section: group.section })}>
+      <colgroup><col class="name" /><col /><col class="side" /></colgroup>
       <tbody>
         {#each group.settings as setting (setting.key)}
           <tr data-key={setting.key}>
             <th scope="row">
               {nameOf(setting.key)}
-              <span class="muted">
-                {sourceText[setting.source] ? t(sourceText[setting.source]) : setting.source}{#if !setting.isSecret && setting.defaultValue !== null && setting.source !== 'default'}
-                  {t('settings.default-value', { value: setting.defaultValue })}{/if}{#if !setting.appliesAtOnce} {t('settings.after-restart')}{/if}{#if setting.waitsForRestart} {t('settings.waiting-restart')}{/if}
-              </span>
+              <span class="muted">{details(setting)}</span>
             </th>
             <td>
               {#if setting.locked}
@@ -116,14 +132,17 @@
                 <input aria-label={setting.key} inputmode={setting.kind === 'number' ? 'numeric' : undefined} bind:value={drafts[setting.key]} />
               {/if}
             </td>
-            <td class="actions">
+            <td>
               {#if setting.locked}
                 <span class="muted">{t('settings.file-only')}</span>
               {:else}
-                <button type="button" disabled={acting.busy || !changed(setting)} onclick={() => save(setting)}>{t('settings.save')}</button>
-                {#if setting.source === 'administration'}
-                  <button type="button" class="secondary" disabled={acting.busy} onclick={() => reset(setting)}>{t('settings.reset')}</button>
-                {/if}
+                <!-- The flex box stays inside the cell: a cell shown as flex leaves the table row and its borders. -->
+                <div class="actions">
+                  <button type="button" disabled={acting.busy || !changed(setting)} onclick={() => save(setting)}>{t('settings.save')}</button>
+                  {#if setting.source === 'administration'}
+                    <button type="button" class="secondary" disabled={acting.busy} onclick={() => reset(setting)}>{t('settings.reset')}</button>
+                  {/if}
+                </div>
               {/if}
             </td>
           </tr>
@@ -138,11 +157,33 @@
     margin: 24px 0 8px;
   }
 
-  th {
+  /* A fixed layout gives every section the same columns, so the cells line up from one table to the next. */
+  table {
+    table-layout: fixed;
+  }
+
+  col.name {
     width: 40%;
+  }
+
+  col.side {
+    width: 11rem;
+  }
+
+  th,
+  td {
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  th {
     font-weight: 500;
     text-align: start;
-    vertical-align: top;
+  }
+
+  /* The global rule removes the last line of the value cells only: the name cell follows it. */
+  tbody tr:last-child th {
+    border-bottom: none;
   }
 
   th .muted {
@@ -168,6 +209,16 @@
     gap: 8px;
     align-items: center;
     margin: 16px 0;
+  }
+
+  @media (max-width: 40rem) {
+    col.name {
+      width: 35%;
+    }
+
+    col.side {
+      width: 6rem;
+    }
   }
 
   .restart {

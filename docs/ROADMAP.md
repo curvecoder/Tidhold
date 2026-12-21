@@ -39,7 +39,7 @@
 | T28 | Activity and notifications: feed of what happened in the user's files and shares (shared with you, files added, link about to expire), by e-mail or ntfy when the user wants | done (ADR 0034) |
 | T29 | Installable app (PWA): home-screen icon, full screen, share photos from the phone into Tidhold. Guide for automatic photo backup with a WebDAV app | done (ADR 0035) |
 | T30 | Documentation: user guide with screenshots and architecture, EN and FR | done |
-| T31 | Fixes: no action may leave zero active administrators (disable, remove the role, delete). Settings table aligned. Chat: hide a conversation instead of leaving it, removal of old messages only by `Chat:RetentionDays` (0 keeps them) | |
+| T31 | Fixes: no action may leave zero active administrators (disable, remove the role, delete). Settings table aligned. Chat: hide a conversation instead of leaving it, removal of old messages only by `Chat:RetentionDays` (0 keeps them) | done (ADR 0036) |
 | T32 | Settings: the description of each setting in the interface, EN and FR, checked by a test. Locks set per setting instead of per section. Sensitive settings changed from the interface after the password and second factor are typed again, logged and reported to the other administrators | |
 | T33 | Music player that stays on every page: play, pause, next, stop, a queue ("play the folder", "add to the queue"), controls on the phone's lock screen | |
 | T34 | Chat: a list of the people one can write to, set by the administrator, and presence that each person can hide. Leave a group conversation with a notice to the others, come back from "Left conversations". Only the creator removes someone, who can then come back only when invited again. Every member invites people or groups | |

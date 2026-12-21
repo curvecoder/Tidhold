@@ -29,10 +29,19 @@ internal static class ChatRegistration
                 options => options.RequestBodyLimit >= (options.MessageMaximumLength * JsonBytesPerCharacter) + RequestOverheadBytes,
                 $"The setting {section}:RequestBodyLimit must hold MessageMaximumLength six times over plus {RequestOverheadBytes} bytes.")
             .Validate(options => options.StreamBufferSize >= 1, $"The setting {section}:StreamBufferSize must be at least 1.")
+            .Validate(
+                options => options.RetentionDays is >= 0 and <= ChatOptions.MaximumRetentionDays,
+                $"The setting {section}:RetentionDays must be between 0 and {ChatOptions.MaximumRetentionDays}, and 0 keeps every message.")
+            .Validate(options => options.RetentionBatchSize is >= 1 and <= 100000, $"The setting {section}:RetentionBatchSize must be between 1 and 100000.")
+            .Validate(
+                options => options.RetentionInterval >= ChatOptions.MinimumRetentionInterval,
+                $"The setting {section}:RetentionInterval must be at least {ChatOptions.MinimumRetentionInterval}.")
             .ValidateOnStart();
         services.AddSingleton<ChatEvents>();
         services.AddSingleton<ChatSessionCheck>();
         services.AddScoped<ChatService>();
+        services.AddScoped<ChatRetention>();
+        services.AddHostedService<ChatRetentionWorker>();
         return services;
     }
 

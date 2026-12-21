@@ -7,7 +7,6 @@ export const chatEventsUrl = '/api/chat/events'
 export interface ChatApi {
   get<T>(path: string): Promise<T>
   post<T = void>(path: string, body?: unknown): Promise<T>
-  delete(path: string): Promise<void>
 }
 
 /** The part of EventSource the chat uses, so tests can feed events. */
@@ -158,8 +157,9 @@ export class Chat {
     return created
   }
 
-  async leave(id: string): Promise<void> {
-    await this.api.delete(`${conversationsPath}/${id}/membership`)
+  /** Takes the conversation off the list until its next message. The account stays in it (ADR 0036). */
+  async hide(id: string): Promise<void> {
+    await this.api.post(`${conversationsPath}/${id}/hide`)
     if (this.openId === id) {
       this.close()
     }
@@ -170,7 +170,7 @@ export class Chat {
   #receive(message: ChatMessage) {
     const known = this.conversations.find((conversation) => conversation.id === message.conversationId)
     if (known === undefined) {
-      // A conversation someone else just started: the list does not have it yet.
+      // A conversation someone else just started, or one this account hid: the list does not have it.
       void this.reload()
       return
     }

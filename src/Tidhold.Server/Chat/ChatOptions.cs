@@ -8,6 +8,12 @@ internal sealed class ChatOptions
 {
     public const string SectionName = "Tidhold:Chat";
 
+    /// <summary>Longest retention accepted, ten years: a longer one is better written as 0, which keeps every message.</summary>
+    public const int MaximumRetentionDays = 3650;
+
+    /// <summary>Shortest time between two passes of the retention: a shorter one would only keep the database busy.</summary>
+    public static readonly TimeSpan MinimumRetentionInterval = TimeSpan.FromMinutes(1);
+
     /// <summary>Whether the module runs: switched off, it maps no route and the interface hides it.</summary>
     [ReadAtStart]
     public bool Enabled { get; init; } = true;
@@ -48,4 +54,17 @@ internal sealed class ChatOptions
 
     /// <summary>Events kept for a stream that reads slowly. Older ones are dropped and the interface reloads the conversation.</summary>
     public int StreamBufferSize { get; init; } = 100;
+
+    /// <summary>
+    /// Days a message is kept before the server deletes it. 0, the default, keeps every message: no one else can delete a
+    /// message, not even its author (ADR 0036).
+    /// </summary>
+    public int RetentionDays { get; init; }
+
+    /// <summary>Most messages deleted in one statement, so that a long backlog never holds the database for long.</summary>
+    public int RetentionBatchSize { get; init; } = 1000;
+
+    /// <summary>Time between two passes that delete the messages older than <see cref="RetentionDays"/>.</summary>
+    [ReadAtStart]
+    public TimeSpan RetentionInterval { get; init; } = TimeSpan.FromHours(1);
 }

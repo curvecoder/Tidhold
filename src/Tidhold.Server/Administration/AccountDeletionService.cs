@@ -17,6 +17,7 @@ internal sealed partial class AccountDeletionService(
     UserManager<TidholdUser> users,
     HomeWriteLeases leases,
     StorageQuotaService quotas,
+    LastAdministratorCheck lastAdministrator,
     TimeProvider timeProvider,
     ILogger<AccountDeletionService> logger)
 {
@@ -154,6 +155,12 @@ internal sealed partial class AccountDeletionService(
         var transaction = await database.Database.BeginTransactionAsync(CancellationToken.None).ConfigureAwait(false);
         await using (transaction.ConfigureAwait(false))
         {
+            // Checked in the transaction that deletes, so that two deletions at once cannot both see another administrator (ADR 0036).
+            if (await lastAdministrator.IsLastActiveAdministratorAsync(user.Id, CancellationToken.None).ConfigureAwait(false))
+            {
+                return LastAdministratorCheck.Refusal();
+            }
+
             database.DeletedAccounts.Add(account);
             await database.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
             var result = await users.DeleteAsync(user).ConfigureAwait(false);

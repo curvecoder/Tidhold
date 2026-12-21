@@ -177,24 +177,69 @@ public sealed class ChatTests
     }
 
     [Fact]
-    public async Task Leave_WhenAMemberLeaves_TheyNoLongerSeeItAndTheLastOneDeletesIt()
+    public async Task Hide_WhenAMemberHidesIt_LeavesTheirListUntilTheNextMessage()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        var conversation = await CreateAsync(ana, users: [bob.UserId]);
+        await SendAsync(bob, conversation, "first");
+
+        using var hidden = await ana.Api.PostAsync($"/api/chat/conversations/{conversation}/hide", null, Token);
+        var anaList = await ListAsync(ana);
+        var bobList = await ListAsync(bob);
+        await SendAsync(bob, conversation, "second");
+        var anaListAfter = await ListAsync(ana);
+
+        hidden.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        anaList.Should().BeEmpty();
+        bobList.Should().ContainSingle();
+        anaListAfter.Should().ContainSingle();
+        anaListAfter[0].GetProperty("unread").GetInt32().Should().Be(1, "hiding marks the earlier messages as read");
+        Texts(await MessagesAsync(ana, conversation)).Should().Equal("first", "second");
+    }
+
+    [Fact]
+    public async Task Hide_WhenNotAMember_Answers404()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        using var eve = await ShareTestSession.SignInAsync(factory, "eve");
+        var conversation = await CreateAsync(ana, users: [bob.UserId]);
+
+        using var hidden = await eve.Api.PostAsync($"/api/chat/conversations/{conversation}/hide", null, Token);
+
+        hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task CreateConversation_WhenTheDirectOneIsHidden_ShowsItAgain()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        var conversation = await CreateAsync(ana, users: [bob.UserId]);
+        (await ana.Api.PostAsync($"/api/chat/conversations/{conversation}/hide", null, Token)).Dispose();
+
+        var again = await CreateAsync(ana, users: [bob.UserId]);
+
+        again.Should().Be(conversation);
+        (await ListAsync(ana)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Membership_WhenAMemberTriesToLeave_IsNotARoute()
     {
         using var factory = new TidholdServerFactory();
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         var conversation = await CreateAsync(ana, users: [bob.UserId]);
 
-        using var anaLeaves = await ana.Api.DeleteAsync($"/api/chat/conversations/{conversation}/membership", Token);
-        var anaList = await ListAsync(ana);
-        var bobList = await ListAsync(bob);
-        using var bobLeaves = await bob.Api.DeleteAsync($"/api/chat/conversations/{conversation}/membership", Token);
+        using var left = await ana.Api.DeleteAsync($"/api/chat/conversations/{conversation}/membership", Token);
 
-        anaLeaves.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        anaList.Should().BeEmpty();
-        bobList.Should().ContainSingle();
-        bobLeaves.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        await using var scope = factory.Services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<TidholdDbContext>().Conversations.Should().BeEmpty();
+        left.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+        (await ListAsync(ana)).Should().ContainSingle();
     }
 
     [Fact]

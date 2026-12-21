@@ -19,6 +19,10 @@ facteurs ou le statut du compte demande d'abord une confirmation.
 | <kbd>8</kbd> | **Supprimer le compte** | Supprime le compte. Les partages et les liens publics sont supprimés aussitôt. Les fichiers sont gardés sous **Comptes supprimés** jusqu'à ce que vous les supprimiez. |
 | <kbd>9</kbd> | **Fermer le panneau** | Revient au tableau. La touche <kbd>Échap</kbd> fait la même chose. |
 
+Le serveur garde toujours au moins un administrateur actif. Retirer le rôle, désactiver ou supprimer le dernier compte qui
+le détient et n'est pas désactivé est refusé avec un message : nommez d'abord un autre compte administrateur. Personne ne
+peut non plus faire ces actions sur son propre compte.
+
 La limite de stockage par défaut s'applique à chaque compte qui n'a pas de limite propre. Voir
 [Quotas](../configuration.fr.md#quotas) dans la référence de la configuration.
 

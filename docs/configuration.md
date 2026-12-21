@@ -288,6 +288,9 @@ The chat module lets accounts talk to each other and to their groups (ADR 0026).
 | `Tidhold:Chat:RequestBodyLimit` | `32768` | Largest chat request body, in bytes. Must hold `MessageMaximumLength` six times over plus 1024, since JSON can take six bytes per character. The server refuses to start otherwise. Read at start. |
 | `Tidhold:Chat:MaximumStreamsPerUser` | `4` | Streams one account may hold open at once, one per open tab or device. A further one is refused with `429`, and the page tries again later. Over HTTP/1.1 a browser opens at most six connections to a site, so many open tabs can hold them all: keep HTTP/2 on in the proxy. |
 | `Tidhold:Chat:StreamBufferSize` | `100` | Messages kept for a stream that reads slowly. Older ones are dropped and the page reloads the conversation. |
+| `Tidhold:Chat:RetentionDays` | `0` | Days a message is kept before the server deletes it, between 0 and 3650. 0 keeps every message. Nobody else can delete a message, not even its author. Conversations stay when their last message goes (ADR 0036). |
+| `Tidhold:Chat:RetentionBatchSize` | `1000` | Most messages deleted in one statement, between 1 and 100000, so that a long backlog never holds the database for long. |
+| `Tidhold:Chat:RetentionInterval` | `01:00:00` | Time between two passes that delete the expired messages. At least one minute. Read at start. |
 
 ## WebDAV
 

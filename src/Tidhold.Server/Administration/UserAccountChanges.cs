@@ -10,11 +10,13 @@ namespace Tidhold.Server.Administration;
 /// <summary>
 /// Changes an administrator makes to another account. Changes that could lock the administrator out of their own account
 /// (disable, revoke, second factor reset) are refused on themself. The account screen covers their own second factors.
+/// Disabling an account and revoking the role are refused when they would leave no active administrator (ADR 0036).
 /// </summary>
-internal sealed class UserAccountChanges(UserManager<TidholdUser> users, AccountLinkService links, UserRequestLimits requestLimits)
+internal sealed class UserAccountChanges(
+    UserManager<TidholdUser> users, AccountLinkService links, UserRequestLimits requestLimits, LastAdministratorCheck lastAdministrator)
 {
     public Task<IResult> DisableAsync(HttpContext context, Guid id) =>
-        ApplyAsync(context, id, refuseOnSelf: true, async user =>
+        ApplyKeepingAnAdministratorAsync(context, id, async user =>
         {
             user.IsDisabled = true;
             await users.UpdateAsync(user).ConfigureAwait(false);
@@ -40,7 +42,7 @@ internal sealed class UserAccountChanges(UserManager<TidholdUser> users, Account
                 : await users.AddToRoleAsync(user, AccountRoles.Administrator).ConfigureAwait(false));
 
     public Task<IResult> RevokeAdministratorAsync(HttpContext context, Guid id) =>
-        ApplyAsync(context, id, refuseOnSelf: true, async user =>
+        ApplyKeepingAnAdministratorAsync(context, id, async user =>
             await users.IsInRoleAsync(user, AccountRoles.Administrator).ConfigureAwait(false)
                 ? await users.RemoveFromRoleAsync(user, AccountRoles.Administrator).ConfigureAwait(false)
                 : IdentityResult.Success);
@@ -104,7 +106,25 @@ internal sealed class UserAccountChanges(UserManager<TidholdUser> users, Account
         return result;
     }
 
-    private async Task<IResult> ApplyAsync(HttpContext context, Guid id, bool refuseOnSelf, Func<TidholdUser, Task<IdentityResult>> change)
+    // The account is read again inside the transaction: read before it, its role or state could have changed meanwhile.
+    private async Task<IResult> ApplyKeepingAnAdministratorAsync(HttpContext context, Guid id, Func<TidholdUser, Task<IdentityResult>> change)
+    {
+        var cancellationToken = context.RequestAborted;
+        var transaction = await lastAdministrator.BeginAsync(cancellationToken).ConfigureAwait(false);
+        await using (transaction.ConfigureAwait(false))
+        {
+            var result = await ApplyAsync(context, id, refuseOnSelf: true, change, keepsAnAdministrator: true).ConfigureAwait(false);
+            if (result is NoContent)
+            {
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return result;
+        }
+    }
+
+    private async Task<IResult> ApplyAsync(
+        HttpContext context, Guid id, bool refuseOnSelf, Func<TidholdUser, Task<IdentityResult>> change, bool keepsAnAdministrator = false)
     {
         if (await users.FindByIdAsync(id.ToString()).ConfigureAwait(false) is not { } user)
         {
@@ -114,6 +134,11 @@ internal sealed class UserAccountChanges(UserManager<TidholdUser> users, Account
         if (refuseOnSelf && string.Equals(users.GetUserId(context.User), user.Id.ToString(), StringComparison.OrdinalIgnoreCase))
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "Administrators cannot do this to their own account.");
+        }
+
+        if (keepsAnAdministrator && await lastAdministrator.IsLastActiveAdministratorAsync(user.Id, context.RequestAborted).ConfigureAwait(false))
+        {
+            return LastAdministratorCheck.Refusal();
         }
 
         var result = await change(user).ConfigureAwait(false);

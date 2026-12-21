@@ -298,6 +298,9 @@ namespace Tidhold.Server.Data.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("LastReadMessageId")
                         .HasColumnType("INTEGER");
 

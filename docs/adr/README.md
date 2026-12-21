@@ -37,3 +37,4 @@
 | [0033](0033-media-in-the-browser.md) | Photos, videos and music shown in the browser | accepted | 2026-12-21 |
 | [0034](0034-activity-and-notifications.md) | Activity feed, and digests by e-mail or ntfy | accepted | 2026-12-21 |
 | [0035](0035-installable-app.md) | Installable app with a service worker that keeps the shell only | accepted | 2026-12-21 |
+| [0036](0036-last-administrator-and-chat-retention.md) | An active administrator is always kept, and chat messages leave only by retention | accepted | 2026-12-21 |

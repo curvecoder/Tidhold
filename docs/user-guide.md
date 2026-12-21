@@ -75,7 +75,7 @@ These tasks are for administrators. The administration needs a session opened wi
 - **Add a family member:** **Administration** > **Users**, type a user name, select
   **Create and get an invitation link**, and send the link. See [Administration: users](screens/16-admin-users.md).
 - **Reset a password, set a storage limit, disable or delete an account:** select the user to open the
-  [details panel](screens/17-user-details.md).
+  [details panel](screens/17-user-details.md). The last active administrator cannot be disabled, deleted or lose the role.
 - **Make a group:** **Administration** > **Groups**. See [Administration: groups](screens/18-groups.md).
 - **Add a disk:** **Administration** > **Storage**, then move homes to it if needed. See
   [Administration: storage](screens/19-storage.md).
@@ -135,6 +135,7 @@ The values below are the defaults. Each is a setting that an administrator can c
 | Search results | 200 | [`Tidhold:Search:MaximumResults`](configuration.md#search) |
 | Days an activity entry is kept | 90 | [`Tidhold:Activity:RetentionDays`](configuration.md#activity) |
 | Characters of a chat message | 4,000 | [`Tidhold:Chat:MessageMaximumLength`](configuration.md#chat) |
+| Days a chat message is kept | no limit | [`Tidhold:Chat:RetentionDays`](configuration.md#chat) |
 | App passwords per account | 20 | [`Tidhold:Dav:MaximumAppPasswords`](configuration.md#webdav) |
 
 ## Screenshots

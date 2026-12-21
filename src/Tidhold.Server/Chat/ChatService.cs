@@ -101,6 +101,9 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
             await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             conversation.LastMessageId = message.Id;
             conversation.Members.First(member => member.UserId == caller).LastReadMessageId = message.Id;
+
+            // A conversation someone hid comes back with the next message, as it would in any messaging application.
+            conversation.Members.ForEach(member => member.IsHidden = false);
             await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -127,26 +130,23 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
         return updated == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
-    public async Task<Results<NoContent, NotFound>> LeaveAsync(Guid caller, Guid conversationId, CancellationToken cancellationToken)
+    /// <summary>Takes the conversation off the caller's list, read up to its last message, until a new message arrives.</summary>
+    public async Task<Results<NoContent, NotFound>> HideAsync(Guid caller, Guid conversationId, CancellationToken cancellationToken)
     {
-        var conversation = await database.Conversations.Include(entity => entity.Members)
-            .FirstOrDefaultAsync(entity => entity.Id == conversationId && entity.Members.Any(member => member.UserId == caller), cancellationToken)
+        var last = await database.Conversations.AsNoTracking()
+            .Where(conversation => conversation.Id == conversationId)
+            .Select(conversation => (long?)conversation.LastMessageId)
+            .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
-        if (conversation is null)
-        {
-            return TypedResults.NotFound();
-        }
-
-        conversation.Members.RemoveAll(member => member.UserId == caller);
-
-        // Nobody left to read it: the messages go with it.
-        if (conversation.Members.Count == 0)
-        {
-            database.Conversations.Remove(conversation);
-        }
-
-        await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return TypedResults.NoContent();
+        var updated = last is { } id
+            ? await database.ConversationMembers
+                .Where(member => member.ConversationId == conversationId && member.UserId == caller)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(member => member.IsHidden, true).SetProperty(member => member.LastReadMessageId, id),
+                    cancellationToken)
+                .ConfigureAwait(false)
+            : 0;
+        return updated == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
     // The other accounts a new conversation holds: the people named, and the active members of the caller's groups named.
@@ -202,7 +202,8 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
     private static ValidationProblem Invalid(string field, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { [field] = [message] });
 
-    // A conversation between two people is unique: asking for it again opens the same one, and brings back a member who left.
+    // A conversation between two people is unique: asking for it again opens the same one, and shows it again to a member who
+    // hid it.
     private async Task<ConversationSummary?> ReopenDirectAsync(Guid caller, string directKey, CancellationToken cancellationToken)
     {
         var conversation = await database.Conversations.Include(entity => entity.Members)
@@ -213,11 +214,17 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
             return null;
         }
 
-        if (conversation.Members.TrueForAll(member => member.UserId != caller))
+        var member = conversation.Members.Find(entry => entry.UserId == caller);
+        if (member is null)
         {
             conversation.Members.Add(new ConversationMember { ConversationId = conversation.Id, UserId = caller, LastReadMessageId = conversation.LastMessageId });
-            await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
+        else
+        {
+            member.IsHidden = false;
+        }
+
+        await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         return (await SummariesAsync(caller, conversation.Id, cancellationToken).ConfigureAwait(false))[0];
     }
@@ -237,7 +244,7 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
     private async Task<List<ConversationSummary>> SummariesAsync(Guid caller, Guid? only, CancellationToken cancellationToken)
     {
         var rows = await database.ConversationMembers.AsNoTracking()
-            .Where(member => member.UserId == caller && (only == null || member.ConversationId == only))
+            .Where(member => member.UserId == caller && (only == null ? !member.IsHidden : member.ConversationId == only))
             .Join(database.Conversations, member => member.ConversationId, conversation => conversation.Id, (member, conversation) => new { member, conversation })
             .OrderByDescending(row => row.conversation.LastMessageId)
             .ThenByDescending(row => row.conversation.CreatedAt)

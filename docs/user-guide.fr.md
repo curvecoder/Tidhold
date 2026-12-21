@@ -93,7 +93,8 @@ application d'authentification.
   **Créer et obtenir un lien d'invitation**, et envoyez le lien. Voir
   [Administration : utilisateurs](screens/16-admin-users.fr.md).
 - **Réinitialiser un mot de passe, fixer une limite de stockage, désactiver ou supprimer un compte :** sélectionnez
-  l'utilisateur pour ouvrir le [panneau de détails](screens/17-user-details.fr.md).
+  l'utilisateur pour ouvrir le [panneau de détails](screens/17-user-details.fr.md). Le dernier administrateur actif ne
+  peut être ni désactivé, ni supprimé, ni privé du rôle.
 - **Créer un groupe :** **Administration** > **Groupes**. Voir [Administration : groupes](screens/18-groups.fr.md).
 - **Ajouter un disque :** **Administration** > **Stockage**, puis déplacez-y des dossiers personnels si besoin. Voir
   [Administration : stockage](screens/19-storage.fr.md).
@@ -154,6 +155,7 @@ la [référence de la configuration](configuration.fr.md).
 | Résultats de recherche | 200 | [`Tidhold:Search:MaximumResults`](configuration.fr.md#recherche) |
 | Jours de conservation d'une entrée d'activité | 90 | [`Tidhold:Activity:RetentionDays`](configuration.fr.md#activité) |
 | Caractères d'un message de discussion | 4 000 | [`Tidhold:Chat:MessageMaximumLength`](configuration.fr.md#discussion) |
+| Jours de conservation d'un message de discussion | sans limite | [`Tidhold:Chat:RetentionDays`](configuration.fr.md#discussion) |
 | Mots de passe d'application par compte | 20 | [`Tidhold:Dav:MaximumAppPasswords`](configuration.fr.md#webdav) |
 
 ## Captures d'écran

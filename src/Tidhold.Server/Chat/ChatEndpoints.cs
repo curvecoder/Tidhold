@@ -25,7 +25,7 @@ internal static class ChatEndpoints
         chat.MapGet("/conversations/{id:guid}/messages", MessagesAsync);
         chat.MapPost("/conversations/{id:guid}/messages", SendAsync).WithMetadata(bodyLimit);
         chat.MapPost("/conversations/{id:guid}/read", MarkReadAsync);
-        chat.MapDelete("/conversations/{id:guid}/membership", LeaveAsync);
+        chat.MapPost("/conversations/{id:guid}/hide", HideAsync);
         chat.MapGet("/events", Events);
         return endpoints;
     }
@@ -55,9 +55,9 @@ internal static class ChatEndpoints
             ? await chat.MarkReadAsync(caller, id, context.RequestAborted).ConfigureAwait(false)
             : TypedResults.Unauthorized();
 
-    private static async Task<IResult> LeaveAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, ChatService chat) =>
+    private static async Task<IResult> HideAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, ChatService chat) =>
         ShareEndpoints.CallerOf(context, users) is { } caller
-            ? await chat.LeaveAsync(caller, id, context.RequestAborted).ConfigureAwait(false)
+            ? await chat.HideAsync(caller, id, context.RequestAborted).ConfigureAwait(false)
             : TypedResults.Unauthorized();
 
     private static IResult Events(

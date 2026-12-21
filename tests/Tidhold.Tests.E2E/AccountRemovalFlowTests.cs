@@ -57,6 +57,23 @@ public sealed class AccountRemovalFlowTests(TidholdE2EFixture fixture) : IClassF
         await Expect(administration.User("fred")).ToHaveCountAsync(1);
     }
 
+    // The rule that keeps an active administrator cannot be reached from the screen outside a race, since the caller is one:
+    // the server tests cover it. This one shows that the panel gives the reason the server sends for a refused change.
+    [Fact]
+    public async Task Disable_WhenItIsTheAdministratorsOwnAccount_ShowsTheServersReason()
+    {
+        var page = await fixture.GetAdministratorPageAsync();
+        var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Users");
+        await administration.OpenUserAsync(TidholdE2EFixture.AdministratorUserName);
+
+        await administration.ClickInPanelAsync("Disable the account");
+        await administration.AnswerConfirmationAsync("Disable the account");
+
+        await Expect(administration.UserPanel).ToContainTextAsync("Administrators cannot do this to their own account.");
+        await administration.CloseUserAsync();
+        await Expect(administration.User(TidholdE2EFixture.AdministratorUserName)).Not.ToContainTextAsync("Disabled");
+    }
+
     [Fact]
     public async Task StorageLimit_WhenSetInThePanel_ShowsTheAccountsOwnLimitInTheTable()
     {

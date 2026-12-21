@@ -19,6 +19,10 @@ account asks for a confirmation first.
 | <kbd>8</kbd> | **Delete the account** | Deletes the account. Shares and public links are deleted at once. The files are kept under **Deleted accounts** until you remove them. |
 | <kbd>9</kbd> | **Close the panel** | Comes back to the table. The <kbd>Esc</kbd> key does the same. |
 
+The server keeps at least one active administrator. Removing the role, disabling or deleting the last account that holds
+it and is not disabled is refused with a message: make another account an administrator first. Nobody can do these
+actions on their own account either.
+
 The default storage limit applies to every account without a limit of its own. See
 [Quotas](../configuration.md#quotas) in the configuration reference.
 

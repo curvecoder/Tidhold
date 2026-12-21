@@ -34,8 +34,10 @@ public sealed class ChatPage(IPage page) : BasePage(page)
         await Assertions.Expect(box).ToHaveValueAsync(string.Empty);
     }
 
-    public Task OpenConversationAsync(string name) =>
-        Page.GetByRole(AriaRole.List).GetByRole(AriaRole.Link).Filter(new LocatorFilterOptions { HasText = name }).ClickAsync();
+    /// <summary>The entry of the conversation with <paramref name="name"/> in the list.</summary>
+    public ILocator Conversation(string name) => Page.GetByRole(AriaRole.List).GetByRole(AriaRole.Link).Filter(new LocatorFilterOptions { HasText = name });
 
-    public Task LeaveAsync() => Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Leave", Exact = true }).ClickAsync();
+    public Task OpenConversationAsync(string name) => Conversation(name).ClickAsync();
+
+    public Task HideAsync() => Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Hide", Exact = true }).ClickAsync();
 }

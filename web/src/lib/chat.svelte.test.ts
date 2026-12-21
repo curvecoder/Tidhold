@@ -46,7 +46,6 @@ function scriptedApi(conversations: ConversationSummary[], pages: Record<string,
       posted.push(path)
       return Promise.resolve(message(99, ana, 'sent', true))
     }) as ChatApi['post'],
-    delete: vi.fn(() => Promise.resolve()),
   }
   return { api, posted }
 }
@@ -101,6 +100,32 @@ describe('Chat', () => {
     stream.emit('message', JSON.stringify(message(99, ana, 'sent', true)))
 
     expect(chat.messages.map((entry) => entry.id)).toEqual([99])
+  })
+
+  it('hide_WhenTheConversationIsOpen_AsksTheServerClosesItAndTakesItOffTheList', async () => {
+    const { api, posted } = scriptedApi([summary(ana, 0), summary(team, 0)])
+    const chat = new Chat(api, () => new FakeStream())
+    await chat.start()
+    await chat.open(ana)
+
+    await chat.hide(ana)
+
+    expect(posted).toContain(`/api/chat/conversations/${ana}/hide`)
+    expect(chat.openId).toBeUndefined()
+    expect(chat.conversations.map((conversation) => conversation.id)).toEqual([team])
+  })
+
+  it('stream_WhenAMessageArrivesForAHiddenConversation_ReadsTheListAgain', async () => {
+    const stream = new FakeStream()
+    const { api } = scriptedApi([summary(ana, 0), summary(team, 0)])
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    await chat.hide(ana)
+
+    stream.emit('message', JSON.stringify(message(7, ana, 'back')))
+    await Promise.resolve()
+
+    expect(chat.conversations.map((conversation) => conversation.id)).toEqual([ana, team])
   })
 
   it('open_WhenTheConversationHadUnreadMessages_MarksItRead', async () => {

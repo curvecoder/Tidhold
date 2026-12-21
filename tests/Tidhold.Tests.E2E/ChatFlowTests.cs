@@ -35,19 +35,27 @@ public sealed class ChatFlowTests(TidholdE2EFixture fixture) : IClassFixture<Tid
     }
 
     [Fact]
-    public async Task Leave_WhenConfirmed_RemovesTheConversationFromTheList()
+    public async Task Hide_WhenTheOtherPersonWritesAgain_BringsTheConversationBack()
     {
         var cleo = $"cleo{Guid.NewGuid():N}"[..12];
         var dan = $"dan{Guid.NewGuid():N}"[..12];
         var (cleoContext, cleoPage) = await fixture.SignInNewUserAsync(cleo);
         await using var _ = cleoContext;
-        var (danContext, _) = await fixture.SignInNewUserAsync(dan);
+        var (danContext, danPage) = await fixture.SignInNewUserAsync(dan);
         await using var __ = danContext;
-        var chat = await ChatPage.OpenAsync(cleoPage, fixture.BaseAddress);
-        await chat.StartWithAsync(dan);
+        var cleoChat = await ChatPage.OpenAsync(cleoPage, fixture.BaseAddress);
+        await cleoChat.StartWithAsync(dan);
 
-        await chat.LeaveAsync();
-
+        await cleoChat.HideAsync();
         await Expect(cleoPage.GetByText("No conversation yet.")).ToBeVisibleAsync();
+
+        // Dan stays in the conversation: what he writes reaches Cleo, whose list shows it again.
+        await danPage.ReloadAsync();
+        var danChat = await ChatPage.OpenAsync(danPage, fixture.BaseAddress);
+        await danChat.OpenConversationAsync(cleo);
+        await danChat.SendAsync("Still there?");
+        await Expect(cleoChat.Conversation(dan)).ToBeVisibleAsync();
+        await cleoChat.OpenConversationAsync(dan);
+        await Expect(cleoChat.Messages).ToContainTextAsync("Still there?");
     }
 }

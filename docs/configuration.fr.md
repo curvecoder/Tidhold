@@ -288,6 +288,9 @@ Le module de discussion permet aux comptes d'échanger entre eux et avec leurs g
 | `Tidhold:Chat:RequestBodyLimit` | `32768` | Taille maximale du corps d'une requête de discussion, en octets. Doit contenir six fois `MessageMaximumLength` plus 1024, car le JSON peut prendre six octets par caractère. Sinon le serveur refuse de démarrer. Lu au démarrage. |
 | `Tidhold:Chat:MaximumStreamsPerUser` | `4` | Nombre de flux qu'un compte peut garder ouverts en même temps, un par onglet ou appareil. Un flux de plus est refusé avec `429`, et la page réessaie plus tard. En HTTP/1.1, un navigateur ouvre au plus six connexions vers un site : de nombreux onglets ouverts peuvent toutes les prendre, gardez donc HTTP/2 activé dans le proxy. |
 | `Tidhold:Chat:StreamBufferSize` | `100` | Messages gardés pour un flux qui lit lentement. Les plus anciens sont abandonnés et la page recharge la discussion. |
+| `Tidhold:Chat:RetentionDays` | `0` | Jours pendant lesquels un message est gardé avant que le serveur le supprime, entre 0 et 3650. 0 garde tous les messages. Personne d'autre ne peut supprimer un message, pas même son auteur. Les discussions restent quand leur dernier message part (ADR 0036). |
+| `Tidhold:Chat:RetentionBatchSize` | `1000` | Nombre maximal de messages supprimés par instruction, entre 1 et 100000, pour qu'un long arriéré ne bloque jamais la base longtemps. |
+| `Tidhold:Chat:RetentionInterval` | `01:00:00` | Temps entre deux passages qui suppriment les messages expirés. Au moins une minute. Lu au démarrage. |
 
 ## WebDAV
 

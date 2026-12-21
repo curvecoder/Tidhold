@@ -317,7 +317,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
             Button(page, texts.T("chat.new")),
             page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = texts.T("chat.conversations") }).GetByRole(AriaRole.Listitem).First,
             messages, page.GetByRole(AriaRole.Textbox, new PageGetByRoleOptions { Name = texts.T("chat.message") }),
-            Button(page, texts.T("chat.send")), Button(page, texts.T("chat.leave")),
+            Button(page, texts.T("chat.send")), Button(page, texts.T("chat.hide")),
         ]);
     }
 
@@ -427,7 +427,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         var filter = page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Searchbox);
         await filter.FillAsync("RetentionDays");
         var setting = page.Locator("tr[data-key='Tidhold:Trash:RetentionDays']");
-        await camera.CaptureAsync(page, "settings", [filter, setting.Locator("th"), setting.Locator("td").First, setting.Locator("td.actions")]);
+        await camera.CaptureAsync(page, "settings", [filter, setting.Locator("th"), setting.Locator("td").First, setting.Locator("div.actions")]);
 
         await OpenTabAsync(page, texts, "admin.tab.diagnostics");
         await camera.CaptureAsync(page, "diagnostics",

@@ -86,12 +86,11 @@
     }
   }
 
-  async function leave() {
+  // Nothing is lost by hiding, and the next message shows the conversation again: no confirmation is asked.
+  async function hide() {
     const id = conversation
-    if (id !== undefined && current !== undefined && confirm(t('chat.leave-confirm', { name: conversationName(current) }))) {
-      if (await task.run(() => chat.leave(id))) {
-        location.hash = hrefOf({ name: 'chat' })
-      }
+    if (id !== undefined && (await task.run(() => chat.hide(id)))) {
+      location.hash = hrefOf({ name: 'chat' })
     }
   }
 </script>
@@ -165,7 +164,7 @@
       <div class="toolbar">
         <a class="back" href={hrefOf({ name: 'chat' })}>{t('chat.back')}</a>
         <h3>{current === undefined ? '' : conversationName(current) || t('chat.nobody-left')}</h3>
-        <button type="button" class="secondary" onclick={leave}>{t('chat.leave')}</button>
+        <button type="button" class="secondary" title={t('chat.hide-detail')} onclick={hide}>{t('chat.hide')}</button>
       </div>
       <ErrorText message={task.error} />
       <ol bind:this={thread} aria-label={t('chat.messages')}>
