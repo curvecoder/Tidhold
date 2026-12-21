@@ -334,7 +334,7 @@ serveur, où vivent les données, comment les comptes et les connexions sont pro
 convertisseurs de documents et où partent les alertes ne s'y changent pas, pour qu'une session d'administrateur volée ne
 puisse pas les affaiblir : adresses d'écoute, `ReverseProxy`, `Administration`, `Storage`, `Database`, `DataProtection`,
 `SecurityHeaders`, `Hsts`, `Interface`, `ApiDocument`, `Security`, `Passkeys`, `Accounts`, `SignInProtection`,
-`BlockList`, `Previews`, `Thumbnails`, `Notifications:Ntfy`, `Notifications:Email`, cette section,
+`BlockList`, `Previews`, `Thumbnails`, `MediaTypes`, `Notifications:Ntfy`, `Notifications:Email`, cette section,
 `RateLimiting:ExemptPaths`, `RateLimiting:Ipv6PrefixLength`, les réglages de mot de passe, de déverrouillage et
 `RobotsTag` de `PublicLinks`, `Files:DefaultLocationFolder`, et tout réglage dont le nom finit par `Path`, `Directory`,
 `Command` ou `File`. Ils sont affichés en lecture seule, et les mots de passe et jetons seulement comme définis ou non. Les limites de requêtes, quotas, la corbeille, les liens publics et les
@@ -364,6 +364,7 @@ L'interface sert aussi un `robots.txt` qui demande aux moteurs de recherche de n
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
+| `Tidhold:MediaTypes` | voir `appsettings.json` | Extensions que le navigateur affiche ou lit sur place (galerie, visionneuse, liens publics), avec le type de contenu envoyé. Une valeur remplace celle par défaut, une valeur vide retire l'extension. Seuls les types image, vidéo et audio sont acceptés, jamais SVG ; sinon le serveur refuse de démarrer. |
 | `Tidhold:SecurityHeaders` | voir `appsettings.json` | En-têtes ajoutés à chaque réponse, une entrée par nom d'en-tête. Une valeur remplace celle par défaut, une valeur vide retire l'en-tête, un nouveau nom ajoute un en-tête. |
 
 Les valeurs par défaut empêchent aussi d'autres sites de charger les fichiers de Tidhold (`Cross-Origin-Resource-Policy`) et désactivent les fonctions du navigateur dont Tidhold ne se sert pas, comme la caméra ou la localisation (`Permissions-Policy`) ; les clés d'accès restent autorisées. Toute réponse sous `/api` porte en plus `Cache-Control: no-store`, hors de ce réglage, car elle contient des données privées. La `Content-Security-Policy` par défaut n'autorise rien venant d'une autre origine. L'assouplir permet à un script injecté dans une page de joindre d'autres sites.

@@ -158,6 +158,26 @@ public sealed class ThumbnailTests
     }
 
     [Fact]
+    public async Task Thumbnail_WhenTheProcessFailedForTheSameFile_DoesNotRunItAgain()
+    {
+        var tools = Path.Combine(Path.GetTempPath(), "tidhold-sandbox-" + Guid.NewGuid().ToString("N"));
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:Thumbnails:SandboxCommand"] = FakeSandbox.Create(tools, FakeSandbox.Behaviour.Forges),
+        });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("photo.png", Png(60, 30));
+        (await ThumbnailAsync(ana, "photo.png")).Dispose();
+        File.Delete(Path.Combine(tools, FakeSandbox.CallFile));
+
+        using var response = await ThumbnailAsync(ana, "photo.png");
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        File.Exists(Path.Combine(tools, FakeSandbox.CallFile)).Should().BeFalse("a file whose thumbnail failed must not keep the thumbnail process busy");
+        Directory.Delete(tools, recursive: true);
+    }
+
+    [Fact]
     public async Task Start_WhenWorkFoldersAreLeftFromAStoppedServer_RemovesThem()
     {
         using var factory = new TidholdServerFactory();

@@ -51,6 +51,8 @@ internal static class PublicLinksRegistration
         endpoints.MapGet("/s/{token}", PublicLinkPages.ShowAsync).AllowAnonymous();
         endpoints.MapGet("/s/{token}/download", PublicLinkPages.DownloadAsync).AllowAnonymous();
         endpoints.MapGet("/s/{token}/archive", PublicLinkPages.ArchiveAsync).AllowAnonymous();
+        endpoints.MapGet("/s/{token}/media", PublicLinkMedia.MediaAsync).AllowAnonymous();
+        endpoints.MapGet("/s/{token}/thumbnail", PublicLinkMedia.ThumbnailAsync).AllowAnonymous();
         endpoints.MapPost("/s/{token}/unlock", PublicLinkPages.UnlockAsync).AllowAnonymous().DisableAntiforgery();
 
         // Same protection as the password form: no session, so no anti-forgery token, and posts from other sites refused.

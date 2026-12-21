@@ -36,6 +36,7 @@ builder.Services.AddTidholdDatabase(builder.Configuration);
 builder.Services.AddTidholdFiles(builder.Configuration);
 builder.Services.AddTidholdPublicLinks(builder.Configuration);
 builder.Services.AddTidholdPreviews(builder.Configuration);
+builder.Services.AddTidholdMediaTypes(builder.Configuration);
 builder.Services.AddTidholdAccounts(builder.Configuration);
 builder.Services.AddTidholdAdministration(builder.Configuration);
 builder.Services.AddTidholdGroups(builder.Configuration);

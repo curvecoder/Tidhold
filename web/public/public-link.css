@@ -180,3 +180,25 @@ input {
     padding: 20px;
   }
 }
+
+/* Photos of a folder link show a small thumbnail before their name; a file the browser plays keeps its download beside it. */
+.entries .thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-right: 12px;
+  vertical-align: middle;
+  background: var(--border);
+}
+
+.entries .download {
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

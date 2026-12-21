@@ -22,7 +22,7 @@ internal sealed class SettingsCatalog
         "Tidhold:Storage", "Tidhold:Database", "Tidhold:DataProtection", "Tidhold:ReverseProxy", "Tidhold:Administration",
         "Tidhold:SecurityHeaders", "Tidhold:Hsts", "Tidhold:Interface", "Tidhold:ApiDocument", "Tidhold:Security",
         "Tidhold:Passkeys", "Tidhold:Accounts", "Tidhold:SignInProtection", "Tidhold:BlockList", "Tidhold:Previews",
-        "Tidhold:Thumbnails", "Tidhold:Notifications:Ntfy", "Tidhold:Notifications:Email", SettingsOptions.SectionName,
+        "Tidhold:Thumbnails", "Tidhold:MediaTypes", "Tidhold:Notifications:Ntfy", "Tidhold:Notifications:Email", SettingsOptions.SectionName,
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>

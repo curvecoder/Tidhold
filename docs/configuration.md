@@ -333,7 +333,7 @@ over this file and over environment variables. Settings that decide who reaches 
 accounts and sign-ins are protected, which files reach the document converters and where alerts are sent cannot be
 changed there, so that a stolen administrator session cannot weaken them: listening addresses, `ReverseProxy`,
 `Administration`, `Storage`, `Database`, `DataProtection`, `SecurityHeaders`, `Hsts`, `Interface`, `ApiDocument`,
-`Security`, `Passkeys`, `Accounts`, `SignInProtection`, `BlockList`, `Previews`, `Thumbnails`, `Notifications:Ntfy`,
+`Security`, `Passkeys`, `Accounts`, `SignInProtection`, `BlockList`, `Previews`, `Thumbnails`, `MediaTypes`, `Notifications:Ntfy`,
 `Notifications:Email`, this section, `RateLimiting:ExemptPaths`, `RateLimiting:Ipv6PrefixLength`, the password,
 unlock and `RobotsTag` settings of `PublicLinks`, `Files:DefaultLocationFolder`, and every setting whose name ends in
 `Path`, `Directory`, `Command` or `File`. They are shown read-only, and passwords and tokens only as set or not set.
@@ -363,6 +363,7 @@ The interface also serves a `robots.txt` that asks search engines to list nothin
 
 | Setting | Default | Description |
 |---------|---------|-------------|
+| `Tidhold:MediaTypes` | see `appsettings.json` | Extensions the browser shows or plays in place (gallery, viewer, public links), with the content type they are sent with. A value replaces the default, an empty value removes the extension. Only image, video and audio types are accepted, never SVG; the server refuses to start otherwise. |
 | `Tidhold:SecurityHeaders` | see `appsettings.json` | Headers added to every response, one entry per header name. A value replaces the default, an empty value removes the header, a new name adds a header. |
 
 The defaults also keep other sites from loading Tidhold's files (`Cross-Origin-Resource-Policy`) and turn off browser features Tidhold does not use, such as the camera or location (`Permissions-Policy`); passkeys stay allowed. Every answer under `/api` is also marked `Cache-Control: no-store`, outside this setting, since it holds private data. The default `Content-Security-Policy` allows nothing from another origin. Loosening it lets a script injected in a page reach other sites.

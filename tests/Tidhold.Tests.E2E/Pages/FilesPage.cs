@@ -73,6 +73,24 @@ public sealed class FilesPage(IPage page) : BasePage(page)
         return await File.ReadAllBytesAsync(path);
     }
 
+    /// <summary>The viewer that shows photos, videos and music in place.</summary>
+    public ILocator Viewer => Page.GetByRole(AriaRole.Dialog);
+
+    public ILocator Gallery => Page.GetByRole(AriaRole.List, new PageGetByRoleOptions { Name = "Files as thumbnails" });
+
+    public Task ShowGalleryAsync() => Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Gallery", Exact = true }).ClickAsync();
+
+    public Task ShowListAsync() => Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "List", Exact = true }).ClickAsync();
+
+    /// <summary>Opens a photo, a video or a song in the viewer and downloads it from there.</summary>
+    public async Task<byte[]> DownloadFromViewerAsync(string name)
+    {
+        await FileLink(name).ClickAsync();
+        var download = await Page.RunAndWaitForDownloadAsync(() => Viewer.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = $"Download {name}", Exact = true }).ClickAsync());
+        var path = await download.PathAsync();
+        return await File.ReadAllBytesAsync(path);
+    }
+
     public async Task RenameAsync(string name, string newName)
     {
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Rename {name}", Exact = true }).ClickAsync();

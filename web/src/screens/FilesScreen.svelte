@@ -2,14 +2,18 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { FileEntry, FolderListing, PreviewCapabilities } from '../lib/contracts'
   import type { Uploads } from '../lib/uploads.svelte'
-  import { archiveUrl, breadcrumbs, canWrite, joinPath, listUrl, spaceQuery } from '../lib/files'
+  import { archiveUrl, breadcrumbs, canWrite, contentUrl, joinPath, listUrl, spaceQuery } from '../lib/files'
   import { treeFromEntries, treeFromInput, type DroppedEntry } from '../lib/folders'
   import { onSubmit } from '../lib/forms'
   import { t, tn } from '../lib/i18n.svelte'
-  import { hasExtension } from '../lib/previews'
+  import { kindOf } from '../lib/kinds'
+  import { mediaKind, readView, viewStorageKey, type FilesView, type MediaItem } from '../lib/media'
+  import { hasExtension, thumbnailUrl } from '../lib/previews'
   import { hrefOf } from '../lib/router'
   import { Task } from '../lib/task.svelte'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
+  import LayoutGrid from '@lucide/svelte/icons/layout-grid'
+  import List from '@lucide/svelte/icons/list'
   import FolderOpen from '@lucide/svelte/icons/folder-open'
   import FolderPlus from '@lucide/svelte/icons/folder-plus'
   import FolderDown from '@lucide/svelte/icons/folder-down'
@@ -17,6 +21,8 @@
   import Upload from '@lucide/svelte/icons/upload'
   import EntryRow from '../components/EntryRow.svelte'
   import ErrorText from '../components/ErrorText.svelte'
+  import KindIcon from '../components/KindIcon.svelte'
+  import MediaViewer from '../components/MediaViewer.svelte'
   import LinkPanel from '../components/LinkPanel.svelte'
   import SharePanel from '../components/SharePanel.svelte'
   import VersionsPanel from '../components/VersionsPanel.svelte'
@@ -29,7 +35,26 @@
   let linking = $state<{ path: string; name: string; isFolder: boolean } | null>(null)
   let versioning = $state<{ path: string; name: string } | null>(null)
   const writable = $derived(listing !== null && canWrite(listing.access))
-  let capabilities = $state<PreviewCapabilities>({ thumbnailExtensions: [], previewExtensions: [] })
+  let capabilities = $state<PreviewCapabilities>({ thumbnailExtensions: [], previewExtensions: [], mediaTypes: {} })
+  let view = $state<FilesView>(readView(localStorage.getItem(viewStorageKey)))
+  let viewing = $state<number | null>(null)
+  // Photos, videos and music of the folder, in its order: the viewer moves through them only.
+  const media = $derived<MediaItem[]>(
+    (listing?.entries ?? []).flatMap((entry) => {
+      const kind = entry.isFolder ? null : mediaKind(entry.name, capabilities.mediaTypes)
+      return kind === null ? [] : [{ name: entry.name, path: joinPath(path, entry.name), kind }]
+    }),
+  )
+
+  function choose(next: FilesView) {
+    view = next
+    localStorage.setItem(viewStorageKey, next)
+  }
+
+  function opener(entry: FileEntry): (() => void) | undefined {
+    const index = media.findIndex((item) => item.name === entry.name)
+    return index < 0 ? undefined : () => (viewing = index)
+  }
   const loading = new Task()
   const acting = new Task()
 
@@ -66,6 +91,7 @@
     sharing = null
     linking = null
     versioning = null
+    viewing = null
     void load()
   })
 
@@ -207,6 +233,37 @@
       {/if}
     </div>
   {:else}
+    <div class="view-switch" role="group" aria-label={t('files.view')}>
+      <button type="button" class="icon secondary" aria-pressed={view === 'list'} onclick={() => choose('list')} aria-label={t('files.view-list')} title={t('files.view-list')}><List size={16} strokeWidth={1.75} aria-hidden="true" /></button>
+      <button type="button" class="icon secondary" aria-pressed={view === 'gallery'} onclick={() => choose('gallery')} aria-label={t('files.view-gallery')} title={t('files.view-gallery')}><LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" /></button>
+    </div>
+    {#if view === 'gallery'}
+      <ul class="gallery" aria-label={t('files.gallery')}>
+        {#each listing.entries as entry (entry.name)}
+          {@const entryPath = joinPath(path, entry.name)}
+          {@const open = opener(entry)}
+          <li>
+            {#if entry.isFolder}
+              <a class="tile" href={hrefOf({ name: 'files', path: entryPath, share })}>
+                <span class="picture"><KindIcon kind="folder" /></span>
+                <span class="caption">{entry.name}</span>
+              </a>
+            {:else}
+              <a class="tile" href={contentUrl(entryPath, share)} download={open === undefined ? entry.name : undefined} onclick={(event) => { if (open !== undefined) { event.preventDefault(); open() } }}>
+                <span class="picture">
+                  {#if hasExtension(entry.name, capabilities.thumbnailExtensions)}
+                    <img src={thumbnailUrl(entryPath, share)} alt="" loading="lazy" />
+                  {:else}
+                    <KindIcon kind={kindOf(entry.name, false)} />
+                  {/if}
+                </span>
+                <span class="caption">{entry.name}</span>
+              </a>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {:else}
     <div class="listing">
     <table aria-label={t('files.table')} class="files">
       <thead>
@@ -222,6 +279,7 @@
             onChange={change(entry)}
             hasThumbnail={!entry.isFolder && hasExtension(entry.name, capabilities.thumbnailExtensions)}
             hasPreview={!entry.isFolder && hasExtension(entry.name, capabilities.previewExtensions)}
+            onOpen={opener(entry)}
             onShare={listing.access === 'owner' && share === undefined ? () => (sharing = joinPath(path, entry.name)) : undefined}
             onVersions={() => (versioning = { path: joinPath(path, entry.name), name: entry.name })}
             onLink={listing.access === 'owner' && share === undefined
@@ -232,6 +290,7 @@
       </tbody>
     </table>
     </div>
+    {/if}
     {#if listing.truncated}
       <p class="muted">{tn('files.truncated', listing.entries.length)}</p>
     {/if}
@@ -240,9 +299,71 @@
   <p class="muted">{t('files.loading')}</p>
 {/if}
 
+{#if viewing !== null && media.length > 0}
+  <MediaViewer items={media} start={Math.min(viewing, media.length - 1)} {share} onClose={() => (viewing = null)} />
+{/if}
+
 </div>
 
 <style>
+  .view-switch {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+
+  .view-switch [aria-pressed='true'] {
+    background: var(--accent-soft);
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tile {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .picture {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+
+  .picture img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .tile:hover .picture,
+  .tile:focus-visible .picture {
+    border-color: var(--accent);
+  }
+
+  .caption {
+    overflow: hidden;
+    font-size: 0.875rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
   .heading {
     display: flex;
     flex-wrap: wrap;

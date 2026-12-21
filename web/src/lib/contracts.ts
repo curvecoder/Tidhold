@@ -222,6 +222,8 @@ export interface LinkSummary {
 export interface PreviewCapabilities {
   thumbnailExtensions: string[]
   previewExtensions: string[]
+  /** Extensions the browser shows or plays in place, with their content type. */
+  mediaTypes: Record<string, string>
 }
 
 export interface StorageLocationSummary {

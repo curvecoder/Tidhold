@@ -55,8 +55,8 @@ internal static class PreviewEndpoints
         return TypedResults.PhysicalFile(preview, "application/pdf", lastModified: LastModified(source), entityTag: EntityTag(source, "pdf"), enableRangeProcessing: true);
     }
 
-    public static PreviewCapabilities Capabilities(IOptions<ThumbnailsOptions> thumbnails, DocumentPreviewer previewer) =>
-        new(thumbnails.Value.Extensions, previewer.Extensions());
+    public static PreviewCapabilities Capabilities(IOptions<ThumbnailsOptions> thumbnails, IOptions<MediaTypesOptions> media, DocumentPreviewer previewer) =>
+        new(thumbnails.Value.Extensions, previewer.Extensions(), media.Value.Types);
 
     private static async Task<(FileInfo? Source, IResult Failure)> OpenAsync(HttpContext context, string? path, FileRequestResolver resolver)
     {

@@ -29,6 +29,7 @@
     onVersions,
     hasThumbnail = false,
     hasPreview = false,
+    onOpen,
   }: {
     folder: string
     entry: FileEntry
@@ -40,7 +41,16 @@
     onVersions?: () => void
     hasThumbnail?: boolean
     hasPreview?: boolean
+    /** Opens the file in the viewer instead of downloading it. */
+    onOpen?: () => void
   } = $props()
+
+  function open(event: MouseEvent) {
+    if (onOpen !== undefined) {
+      event.preventDefault()
+      onOpen()
+    }
+  }
 
   const glyph = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
   // Only short extensions make a label; a long tail after a dot is part of the name, not a type.
@@ -86,7 +96,7 @@
           <span class="entry-name">{entry.name}</span>
         </a>
       {:else}
-        <a href={contentUrl(path, share)} download={entry.name}>
+        <a href={contentUrl(path, share)} download={onOpen === undefined ? entry.name : undefined} onclick={open}>
           {#if hasThumbnail && !thumbnailFailed}
             <!-- The server answers 415 or 503 when it has no thumbnail; the plain tile stays then. -->
             <img class="thumbnail tile" src={thumbnailUrl(path, share)} alt="" loading="lazy" onerror={() => (thumbnailFailed = true)} />
