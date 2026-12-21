@@ -12,7 +12,8 @@ internal sealed class ScreenCamera(string language)
 {
     private const string OverlayId = "documentation-markers";
 
-    // Draws a ring around each element and a numbered disc on its left, or on its right at the edge of the screen. A modal dialog is in the browser's top
+    // Draws a ring around each element and a numbered disc on its top-left corner. A disc placed beside the element covered the end of
+    // the next button's label in toolbars, where buttons are only 8px apart. A modal dialog is in the browser's top
     // layer, above anything the page adds to its body, so the markers go into the open dialog when there is one.
     private const string DrawMarkers =
         """
@@ -30,11 +31,10 @@ internal sealed class ScreenCamera(string language)
             ring.style.cssText = `position:absolute;left:${x + offsetX - 3}px;top:${y + offsetY - 3}px;width:${w + 6}px;height:${h + 6}px;`
               + 'box-sizing:border-box;border:2px solid #d9480f;border-radius:7px'
             const disc = document.createElement('div')
-            const beside = x + offsetX - 30 >= 2 ? x + offsetX - 30 : Math.min(x + offsetX + w + 6, width - 26)
-            const left = Math.max(beside, 2)
-            const top = Math.max(y + offsetY + Math.min(h / 2, 16) - 12, 2)
-            disc.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:24px;height:24px;border-radius:50%;`
-              + 'background:#d9480f;color:#fff;font:700 13px/24px system-ui,sans-serif;text-align:center;'
+            const left = Math.min(Math.max(x + offsetX - 19, 2), width - 22)
+            const top = Math.max(y + offsetY - 15, 2)
+            disc.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:20px;height:20px;border-radius:50%;`
+              + 'background:#d9480f;color:#fff;font:700 12px/20px system-ui,sans-serif;text-align:center;'
               + 'box-shadow:0 0 0 2px #fff,0 1px 4px rgb(0 0 0 / 35%)'
             disc.textContent = String(index + 1)
             layer.append(ring, disc)
