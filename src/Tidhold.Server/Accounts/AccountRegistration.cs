@@ -17,10 +17,13 @@ internal static partial class AccountRegistration
     {
         AddSettings(services, configuration);
 
+        services.AddSingleton<SecondFactorSecretProtector>();
         services.AddIdentity<TidholdUser, TidholdRole>()
+            .AddUserStore<ProtectedSecretsUserStore>()
             .AddEntityFrameworkStores<TidholdDbContext>()
             .AddDefaultTokenProviders();
         services.AddScoped<ISecurityStampValidator, AccountSessionValidator>();
+        services.AddHostedService<SecretsAtRestUpgrade>();
         services.AddOptions<IdentityOptions>()
             .Configure<IOptions<AccountOptions>, IOptions<SignInProtectionOptions>>((identity, accounts, protection) =>
             {
