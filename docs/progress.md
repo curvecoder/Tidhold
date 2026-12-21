@@ -179,3 +179,25 @@
   English texts as templates. Problem details are translated by `CustomizeProblemDetails` from `Accept-Language`,
   which the interface sends with the account's language. Alerts use `Notifications:Language`.
   `ServerTextsRulesTests` fails when an error text of the server has no English template (it caught T24's texts).
+
+## 2026-12-21: v0.6.0 released, lots T26 to T30 done
+
+- v0.6.0 (T14 to T25) published on GitHub. The v0.5.0 tag is pushed without a Release. Since then, local commits only.
+- Mandate of 2026-12-21: add T26 to T29 to the roadmap and chain them. Then the maintainer asked for the users panel,
+  the semicolon rule and T30.
+- T26 (ADR 0032): drop links and public link pages in the visitor's language.
+- T27 (ADR 0033): gallery view, full-screen viewer, media played inline, also through public links without a download
+  limit. Failed thumbnails are not made again.
+- T28 (ADR 0034): activity feed and digests by e-mail (address confirmed by a code) or ntfy (topic of at least 20
+  characters on the administrator's server). Daily caps, give-up after repeated failures, every limit a setting.
+- Users panel: the administration users table opens a details panel. Confirmations use `ConfirmDialog` in the users,
+  groups, blocked networks and deleted accounts screens. About a dozen other screens still call `confirm()`.
+- Prose rule: no semicolon joins two sentences in any text. `ProseRulesTests` enforces it.
+- T29 (ADR 0035): manifest, icons and a service worker that keeps only the application shell from a fixed list. Photo
+  picker on touch screens. Guide `docs/guides/photo-backup.md`. Not tried on a real phone.
+- T30: user guide, 22 screen pages and architecture, in English and French, index `docs/README.md`. Screenshots come
+  from `DocumentationScreenshotTests` (trait `Category=Documentation`, kept out of `verify.ps1`), run with
+  `dotnet test --project tests/Tidhold.Tests.E2E --filter-class Tidhold.Tests.E2E.DocumentationScreenshotTests`.
+  `DocumentationLinksTests` checks relative links in the docs.
+- Known: in French at 1280 px the administration header wraps the account name to a second line.
+- Next: release v0.7.0 when the maintainer asks.
