@@ -10,6 +10,7 @@ describe('parseRoute', () => {
     ['#/account', 'account'],
     ['#/admin', 'admin'],
     ['#/trash', 'trash'],
+    ['#/chat', 'chat'],
     ['#/elsewhere', 'not-found'],
   ])('parseRoute_WhenTheHashIs%s_Returns%s', (hash, name) => {
     expect(parseRoute(hash).name).toBe(name)
@@ -25,6 +26,21 @@ describe('parseRoute', () => {
       expect(parseRoute(hash).name).toBe('not-found')
     },
   )
+})
+
+describe('chat routes', () => {
+  it('parseRoute_WhenTheHashNamesAConversation_ReturnsItsId', () => {
+    expect(parseRoute('#/chat/0f8fad5b-d9cb-469f-a165-70867728950e')).toEqual({ name: 'chat', conversation: '0f8fad5b-d9cb-469f-a165-70867728950e' })
+  })
+
+  it('parseRoute_WhenTheConversationIdIsNotAGuid_ReturnsNotFound', () => {
+    expect(parseRoute('#/chat/abc').name).toBe('not-found')
+  })
+
+  it('hrefOf_WhenTheRouteIsAConversation_ReturnsItsAddress', () => {
+    expect(hrefOf({ name: 'chat', conversation: '0f8fad5b-d9cb-469f-a165-70867728950e' })).toBe('#/chat/0f8fad5b-d9cb-469f-a165-70867728950e')
+    expect(hrefOf({ name: 'chat' })).toBe('#/chat')
+  })
 })
 
 describe('hrefOf', () => {

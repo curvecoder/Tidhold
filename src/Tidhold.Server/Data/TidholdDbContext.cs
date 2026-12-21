@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Chat;
 using Tidhold.Server.Settings;
 
 namespace Tidhold.Server.Data;
@@ -37,6 +38,12 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<DeletedAccount> DeletedAccounts => Set<DeletedAccount>();
 
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+
+    public DbSet<ConversationMember> ConversationMembers => Set<ConversationMember>();
+
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+
     /// <summary>Settings changed in the administration (ADR 0024).</summary>
     public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
 
@@ -52,6 +59,9 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new TrashItemConfiguration());
         builder.ApplyConfiguration(new DeletedAccountConfiguration());
         builder.ApplyConfiguration(new ServerSettingConfiguration());
+        builder.ApplyConfiguration(new ConversationConfiguration());
+        builder.ApplyConfiguration(new ConversationMemberConfiguration());
+        builder.ApplyConfiguration(new ChatMessageConfiguration());
         builder.Entity<TidholdUser>().Property(user => user.Language).HasMaxLength(LanguageTag.MaximumLength);
         builder.Entity<UserGroup>(group =>
         {

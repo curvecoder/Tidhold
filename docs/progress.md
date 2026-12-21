@@ -148,3 +148,9 @@
   /api/account/language`), else the browser's, else English. The parity test fails on a missing key, an empty text,
   different placeholders or a key the interface asks for that no file has. E2E contexts run in `en-US`
   (`fixture.NewContextAsync`). Server messages stay in English. Guide `docs/translating.md`.
+- T20 (ADR 0026): chat module under `/api/chat`, mapped only when `Tidhold:Chat:Enabled` (the sign-in state lists
+  `modules`). Conversations with members; a two-person conversation is unique (`DirectKey`); groups add their active
+  members at creation and only for their members. New messages go to the pages through server-sent events
+  (`/api/chat/events`, `ChatEvents` in memory, one bounded channel per open page, keep-alive and lifetime settings,
+  `X-Accel-Buffering: no`). Messages of a deleted account stay without author. Interface: `Chat` store kept by the
+  app (unread badge in the menu), `ChatScreen` at `#/chat` and `#/chat/{id}`, E2E with two browsers.

@@ -1,7 +1,8 @@
 namespace Tidhold.Server.Accounts;
 
 /// <summary>What the interface needs after each change of sign-in: the token for the next requests and who is signed in.</summary>
-internal sealed record SignInState(string AntiforgeryToken, bool SetupRequired, AccountProfile? User);
+/// <param name="Modules">Optional modules switched on, such as <c>chat</c>, which the interface shows (ADR 0002).</param>
+internal sealed record SignInState(string AntiforgeryToken, bool SetupRequired, AccountProfile? User, IReadOnlyList<string> Modules);
 
 /// <summary>Who is signed in, as the interface shows it.</summary>
 /// <param name="SecondFactorUsed">True when this session was opened with two factors: a password and a code, or a passkey.</param>

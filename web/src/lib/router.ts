@@ -3,6 +3,7 @@ export type Route =
   | { name: 'home' | 'sign-in' | 'setup' | 'account' | 'admin' | 'shared' | 'trash' | 'not-found' }
   | { name: 'link'; token: string }
   | { name: 'files'; path: string; share?: string }
+  | { name: 'chat'; conversation?: string }
 
 const simpleRoutes = new Map<string, Route>([
   ['', { name: 'home' }],
@@ -12,6 +13,7 @@ const simpleRoutes = new Map<string, Route>([
   ['admin', { name: 'admin' }],
   ['shared', { name: 'shared' }],
   ['trash', { name: 'trash' }],
+  ['chat', { name: 'chat' }],
 ])
 
 // Same alphabet and length bound as the server's link tokens (base64url, at most 64 characters).
@@ -20,12 +22,18 @@ const linkToken = /^link\/([A-Za-z0-9_-]{1,64})$/
 const folder = /^files(?:\/(.*))?$/
 // A share id is a GUID; anything else after shared/ names no share.
 const shareFolder = /^shared\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:\/(.*))?$/
+const conversation = /^chat\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/
 
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#\/?/, '')
   const token = linkToken.exec(path)?.[1]
   if (token !== undefined) {
     return { name: 'link', token }
+  }
+
+  const conversationId = conversation.exec(path)?.[1]
+  if (conversationId !== undefined) {
+    return { name: 'chat', conversation: conversationId }
   }
 
   const folderPath = folder.exec(path)
@@ -67,6 +75,10 @@ export function hrefOf(route: Route): string {
     }
 
     return route.path === '' ? '#/' : `#/files/${encoded}`
+  }
+
+  if (route.name === 'chat' && route.conversation !== undefined) {
+    return `#/chat/${route.conversation}`
   }
 
   return route.name === 'home' ? '#/' : `#/${route.name}`

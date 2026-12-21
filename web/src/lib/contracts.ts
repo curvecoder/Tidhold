@@ -14,6 +14,8 @@ export interface SignInState {
   antiforgeryToken: string
   setupRequired: boolean
   user: AccountProfile | null
+  /** Optional modules switched on, such as 'chat' (ADR 0002). */
+  modules?: string[]
 }
 
 export interface SignInResponse {
@@ -298,4 +300,35 @@ export interface Diagnostics {
 export interface ChannelResult {
   channel: string
   error: string | null
+}
+
+/** Another account of a conversation. */
+export interface ChatPerson {
+  id: string
+  displayName: string
+}
+
+/** A message as the reader sees it; authorName is null once the author's account is deleted. */
+export interface ChatMessage {
+  id: number
+  conversationId: string
+  authorName: string | null
+  text: string
+  sentAt: string
+  mine: boolean
+}
+
+/** A conversation in the reader's list. */
+export interface ConversationSummary {
+  id: string
+  title: string | null
+  members: ChatPerson[]
+  lastMessage: ChatMessage | null
+  unread: number
+}
+
+/** A page of messages, oldest first. */
+export interface MessagePage {
+  messages: ChatMessage[]
+  hasMore: boolean
 }

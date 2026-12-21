@@ -246,6 +246,24 @@ Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque req
 | `Tidhold:Health:CacheDuration` | `00:00:05` | Durée pendant laquelle une réponse de disponibilité saine est réutilisée, pour qu'une interrogation répétée ne refasse pas le travail sur le disque. `00:00:00` désactive le cache. |
 | `Tidhold:Health:StorageProbeTimeout` | `00:00:10` | Durée maximale d'attente de la réponse d'un emplacement de stockage dans le contrôle `storage-locations`. Un emplacement qui ne répond pas à temps est signalé en Degraded, si bien qu'un disque réseau bloqué ne bloque pas les contrôles. Doit être positive. |
 
+## Discussion
+
+Le module de discussion permet aux comptes d'échanger entre eux et avec leurs groupes (ADR 0026). Les nouveaux messages arrivent sur les pages ouvertes par un flux d'événements envoyés par le serveur sur `/api/chat/events` ; derrière Nginx Proxy Manager, le serveur demande déjà au proxy de ne pas le mettre en mémoire tampon, aucune option n'est donc nécessaire. Désactivé, le module n'expose aucune route et l'interface le masque.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Chat:Enabled` | `true` | Active la discussion. Un changement s'applique après un redémarrage. |
+| `Tidhold:Chat:MessageMaximumLength` | `4000` | Nombre maximal de caractères d'un message, espaces de début et de fin retirés, entre 1 et 20000. |
+| `Tidhold:Chat:TitleMaximumLength` | `100` | Nombre maximal de caractères du nom d'une discussion, entre 1 et 200. |
+| `Tidhold:Chat:MaximumMembers` | `50` | Nombre maximal de comptes dans une discussion, créateur compris. Au moins 2. |
+| `Tidhold:Chat:PageSize` | `50` | Messages renvoyés par une requête ; les plus anciens se chargent quand le lecteur remonte. Au moins 1. |
+| `Tidhold:Chat:StreamLifetime` | `00:15:00` | Durée au bout de laquelle le serveur ferme un flux d'événements. La page en ouvre aussitôt un nouveau, qui vérifie de nouveau la session : une session révoquée ailleurs cesse de recevoir les messages dans ce délai. |
+| `Tidhold:Chat:KeepAliveInterval` | `00:00:25` | Intervalle entre deux événements vides sur un flux inactif. À garder sous le délai de lecture du proxy placé devant, 60 secondes pour nginx. |
+| `Tidhold:Chat:MaximumListedConversations` | `200` | Nombre de discussions listées, celles aux messages les plus récents d'abord. Au moins 1. |
+| `Tidhold:Chat:RequestBodyLimit` | `32768` | Taille maximale du corps d'une requête de discussion, en octets. Doit contenir six fois `MessageMaximumLength` plus 1024, car le JSON peut prendre six octets par caractère ; sinon le serveur refuse de démarrer. Lu au démarrage. |
+| `Tidhold:Chat:MaximumStreamsPerUser` | `4` | Nombre de flux qu'un compte peut garder ouverts en même temps, un par onglet ou appareil. Un flux de plus est refusé avec `429`, et la page réessaie plus tard. En HTTP/1.1, un navigateur ouvre au plus six connexions vers un site : de nombreux onglets ouverts peuvent toutes les prendre, gardez donc HTTP/2 activé dans le proxy. |
+| `Tidhold:Chat:StreamBufferSize` | `100` | Messages gardés pour un flux qui lit lentement. Les plus anciens sont abandonnés et la page recharge la discussion. |
+
 ## Notifications
 
 Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux ; sans canal réglé, elles sont seulement écrites dans le journal.

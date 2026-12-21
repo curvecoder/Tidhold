@@ -4,9 +4,12 @@
   import type { SignInState } from './lib/contracts'
   import { fetchReadiness, type Readiness } from './lib/readiness'
   import { Uploads } from './lib/uploads.svelte'
+  import { Chat } from './lib/chat.svelte'
+  import ChatScreen from './screens/ChatScreen.svelte'
+  import MessageCircle from '@lucide/svelte/icons/message-circle'
   import UploadPanel from './components/UploadPanel.svelte'
   import { hrefOf, parseRoute, type Route } from './lib/router'
-  import { languages, pickLanguage, t, useLanguage } from './lib/i18n.svelte'
+  import { languages, pickLanguage, t, tn, useLanguage } from './lib/i18n.svelte'
   import AccountScreen from './screens/AccountScreen.svelte'
   import AdminScreen from './screens/AdminScreen.svelte'
   import FilesScreen from './screens/FilesScreen.svelte'
@@ -36,11 +39,28 @@
   let session = $state<SignInState | null>(null)
   let loadError = $state('')
   const section = $derived(
-    route.name === 'account' ? 'account' : route.name === 'admin' ? 'admin' : route.name === 'trash' ? 'trash' : route.name === 'shared' || (route.name === 'files' && route.share !== undefined) ? 'shared' : 'files',
+    route.name === 'account' ? 'account' : route.name === 'admin' ? 'admin' : route.name === 'chat' ? 'chat' : route.name === 'trash' ? 'trash' : route.name === 'shared' || (route.name === 'files' && route.share !== undefined) ? 'shared' : 'files',
   )
 
   // Kept by the application, not by a screen, so uploads go on and stay visible on every page.
   const uploads = new Uploads(api)
+
+  // Kept by the application too, so the number of unread messages shows on every page.
+  const chat = new Chat(api, (url) => new EventSource(url))
+  let chatError = $state('')
+  const chatOn = $derived(session?.user != null && (session.modules ?? []).includes('chat'))
+  const chatAccount = $derived(chatOn ? session?.user?.userName : undefined)
+
+  // One stream per signed-in account: it restarts when someone else signs in, and stops on sign-out.
+  $effect(() => {
+    if (chatAccount === undefined) {
+      return
+    }
+
+    chatError = ''
+    chat.start().catch((error: unknown) => (chatError = describeError(error)))
+    return () => chat.stop()
+  })
 
   // Closing or reloading the tab would stop the uploads that are left.
   $effect(() => {
@@ -113,6 +133,12 @@
       <a href="#/" aria-current={section === 'files' ? 'page' : undefined}><Folder size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.files')}</a>
       <a href="#/shared" aria-current={section === 'shared' ? 'page' : undefined}><Users size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.shared')}</a>
       <a href="#/trash" aria-current={section === 'trash' ? 'page' : undefined}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.trash')}</a>
+      {#if chatOn}
+        <a href="#/chat" aria-current={section === 'chat' ? 'page' : undefined} aria-label={chat.unread > 0 ? tn('app.nav.chat-unread', chat.unread) : undefined}>
+          <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.chat')}
+          {#if chat.unread > 0}<span class="count" aria-hidden="true">{chat.unread}</span>{/if}
+        </a>
+      {/if}
       {#if session.user.isAdministrator}
         <a href="#/admin" aria-current={section === 'admin' ? 'page' : undefined}><Shield size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.administration')}</a>
       {/if}
@@ -157,6 +183,8 @@
     <SharedScreen {api} />
   {:else if route.name === 'trash'}
     <TrashScreen {api} />
+  {:else if route.name === 'chat' && chatOn}
+    <ChatScreen {api} {chat} conversation={route.conversation} error={chatError} />
   {:else if route.name === 'not-found'}
     <p>{t('app.not-found')} <a href="#/">{t('app.back-to-files')}</a></p>
   {:else}
@@ -238,6 +266,16 @@
   .who a:hover {
     background: var(--sunken);
     color: var(--text);
+  }
+
+  .count {
+    border-radius: 10px;
+    padding: 0 6px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 18px;
   }
 
   nav a[aria-current='page'],

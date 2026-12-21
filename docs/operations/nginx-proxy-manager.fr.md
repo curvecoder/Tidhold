@@ -41,5 +41,6 @@ verrouillages et fail2ban viseraient alors le proxy au lieu du client.
 | Les envois de plus de 1 Mo échouent avec « 413 Request Entity Too Large » renvoyé par nginx | `client_max_body_size` manque ou est trop petit. |
 | Les gros envois s'arrêtent au bout de 60 secondes | `proxy_read_timeout` manque. |
 | Le disque de NPM se remplit pendant les gros envois | `proxy_request_buffering off` manque. |
+| Les messages de la discussion n'apparaissent qu'après un rechargement, ou en retard | Un intermédiaire retient le flux d'événements entre le navigateur et Tidhold : vérifiez que `proxy_buffering off` est présent, et qu'aucun autre proxy ou CDN placé devant ne met les réponses en mémoire tampon. Tidhold envoie aussi `X-Accel-Buffering: no`. |
 | Tidhold répond 413 avec un problème JSON | Le fichier dépasse `Tidhold:Files:MaximumUploadBytes`. |
 | Tidhold répond 507 | Le disque de l'emplacement de stockage aurait moins d'espace libre que `Tidhold:Storage:MinimumFreeSpaceMegabytes`. |

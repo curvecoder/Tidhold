@@ -10,6 +10,7 @@ Tidhold is a self-hosted file cloud that stays light in memory: files, shares be
 - SQLite holds the metadata; files stay on disk, in storage locations you can change from the interface.
 - Security first: real client address behind the proxy, a security log ready for fail2ban or CrowdSec, rate limits, passkeys and two-factor sign-in, scripted security tests.
 - Updates install side by side and roll back in one step.
+- A chat between accounts and groups, which the administrator can switch off; messages arrive live, without a client library.
 
 The reasons for each choice are in [the architecture decision records](docs/adr/README.md).
 
