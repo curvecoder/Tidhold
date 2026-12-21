@@ -16,10 +16,10 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
   | Event | Written when |
   |-------|--------------|
   | `rate-limit-exceeded` | A client address sends more requests than `Tidhold:RateLimiting:PermitLimit` per `Tidhold:RateLimiting:Window` (default 300 per minute). |
-  | `sign-in-failed` | Wrong user name or password, locked account, or wrong current password when changing it. |
+  | `sign-in-failed` | Wrong user name or password, locked account, or wrong current password when changing it or when confirming a sensitive setting. |
   | `sign-in-blocked` | A sign-in arrives from an address locked after `Tidhold:SignInProtection:AddressMaxFailures` failures. |
   | `setup-code-rejected` | Wrong code while creating the first administrator. |
-  | `second-factor-failed` | Wrong authenticator or recovery code after a correct password. |
+  | `second-factor-failed` | Wrong authenticator or recovery code after a correct password, at sign-in or when confirming a sensitive setting. |
   | `passkey-failed` | Passkey sign-in with an unknown, removed or invalid passkey. |
   | `link-token-rejected` | Invitation or password reset link with an unknown, used or expired token. |
   | `public-link-password-failed` | Wrong password on a public link. |
@@ -28,6 +28,10 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
   The log also records `public-link-not-found` (a public link with an unknown, expired or revoked token). The ready-made
   filter leaves it out on purpose: a token cannot be guessed, and any web page or mail can make a visitor's browser request
   a dead link, so banning on it would let anyone get a visitor, or the owner, banned.
+
+  It also records `setting-changed` when an administrator changes a setting from the screen, with the administrator, the
+  setting and the old and new value. The filter leaves it out: it tells the other administrators what changed and is
+  no sign of an attack.
   | `address-blocked` | Request from a network on the block list managed by the administrators. |
 
   Denied access events will be added with the features that raise them.

@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Accounts;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Activity;
@@ -99,6 +100,37 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
             // The files are in place already and the visitor is told so. Only the entry is lost.
             LogNotRecorded(exception, ActivityKind.DropReceived);
         }
+    }
+
+    /// <summary>
+    /// Tells every other active administrator that <paramref name="actorId"/> changed a sensitive setting (ADR 0037). The entry
+    /// reaches them in the feed and in their digests, so a change made from a stolen session does not go unseen.
+    /// </summary>
+    public async Task RecordSettingChangedAsync(Guid actorId, string key, CancellationToken cancellationToken)
+    {
+        var administratorRole = AccountRoles.Administrator.ToUpperInvariant();
+        var recipients = await database.UserRoles
+            .Where(link => link.UserId != actorId && database.Roles.Any(role => role.Id == link.RoleId && role.NormalizedName == administratorRole))
+            .Join(database.Users.Where(user => !user.IsDisabled), link => link.UserId, user => user.Id, (_, user) => user.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (recipients.Count == 0)
+        {
+            return;
+        }
+
+        var actor = await DisplayNameAsync(actorId, cancellationToken).ConfigureAwait(false);
+        var now = clock.GetUtcNow();
+        database.ActivityEntries.AddRange(recipients.Select(recipient => new ActivityEntry
+        {
+            RecipientId = recipient,
+            Kind = ActivityKind.SettingChanged,
+            Actor = actor,
+            Target = key,
+            Count = 1,
+            CreatedAt = now,
+        }));
+        await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

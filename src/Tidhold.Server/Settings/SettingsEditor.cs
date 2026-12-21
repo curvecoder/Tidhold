@@ -30,6 +30,14 @@ internal sealed partial class SettingsEditor(
         return [.. catalog.All.Select(setting => ViewOf(setting, current))];
     }
 
+    /// <summary>The value in use, in the text form of the settings files.</summary>
+    public string? ValueOf(SettingDescriptor setting)
+    {
+        var options = CurrentOfMethod.MakeGenericMethod(setting.OptionsType).Invoke(this, null)
+            ?? throw new InvalidOperationException($"The settings {setting.OptionsType.Name} could not be read.");
+        return SettingValueFormat.Format(setting.Property.GetValue(options));
+    }
+
     /// <summary>Checks and stores a new value. Returns the reasons it was refused, empty when stored.</summary>
     public async Task<IReadOnlyList<string>> SetAsync(TidholdDbContext database, SettingDescriptor setting, string text, string by, CancellationToken cancellationToken)
     {
@@ -66,6 +74,17 @@ internal sealed partial class SettingsEditor(
         _ => "text",
     };
 
+    private static string? LockReasonOf(FileOnlyReason? reason) => reason switch
+    {
+        null => null,
+        FileOnlyReason.DataLocation => "data",
+        FileOnlyReason.Access => "access",
+        FileOnlyReason.Programs => "programs",
+        FileOnlyReason.Destinations => "destinations",
+        FileOnlyReason.SettingsScreen => "settings",
+        _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "A reason without a name in the API."),
+    };
+
     private SettingView ViewOf(SettingDescriptor setting, Dictionary<Type, object> current)
     {
         if (!current.TryGetValue(setting.OptionsType, out var options))
@@ -84,6 +103,8 @@ internal sealed partial class SettingsEditor(
             setting.IsSecret ? null : setting.DefaultValue,
             SourceOf(setting, value),
             setting.IsLocked,
+            setting.IsSensitive,
+            LockReasonOf(setting.FileOnlyReason),
             setting.IsSecret,
             !string.IsNullOrEmpty(value),
             setting.AppliesAtOnce,

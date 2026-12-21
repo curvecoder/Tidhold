@@ -10,6 +10,7 @@ const texts: Record<string, string> = {
   'activity.drop-received.one': 'A file was received through the link to {target}.',
   'activity.drop-received.other': '{count} files were received through the link to {target}.',
   'activity.link-expiring': 'The link to {target} expires soon.',
+  'activity.setting-changed': '{actor} changed the setting {target}.',
   'activity.other': 'Something happened in {target}.',
 }
 
@@ -31,6 +32,7 @@ describe('activitySentence', () => {
     [entry('drop-received', 1, null), 'A file was received through the link to Holidays.'],
     [entry('drop-received', 2, null), '2 files were received through the link to Holidays.'],
     [entry('link-expiring', 1, null), 'The link to Holidays expires soon.'],
+    [entry('setting-changed'), 'ana changed the setting Holidays.'],
     [entry('shared', 1, null), 'Someone shared Holidays with you.'],
     [entry('renamed'), 'Something happened in Holidays.'],
   ])('activitySentence_WhenTheEntryIs%#_ReturnsItsSentence', (given, sentence) => {

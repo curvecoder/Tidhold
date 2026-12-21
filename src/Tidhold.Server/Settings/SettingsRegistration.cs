@@ -11,6 +11,7 @@ internal static class SettingsRegistration
         services.AddOptions<SettingsOptions>()
             .Bind(configuration.GetSection(SettingsOptions.SectionName))
             .Validate(options => options.RestartExitCode is > 0 and < 256, $"The setting {SettingsOptions.SectionName}:RestartExitCode must be between 1 and 255, since systemd starts the service again only on a code other than 0.")
+            .Validate(options => options.ReauthenticationLifetime > TimeSpan.Zero, $"The setting {SettingsOptions.SectionName}:ReauthenticationLifetime must be greater than zero.")
             .ValidateOnStart();
 
         var catalog = new SettingsCatalog();
@@ -19,6 +20,7 @@ internal static class SettingsRegistration
         services.AddSingleton<SettingSecretProtector>();
         services.AddSingleton<IServerRestart, ServerRestart>();
         services.AddScoped<SettingsEditor>();
+        services.AddScoped<SettingChangeReporter>();
         services.AddSingleton(typeof(IPostConfigureOptions<>), typeof(StoredSettingsApplier<>));
         services.AddHostedService<StoredSettingsNotice>();
         foreach (var type in catalog.All.Select(setting => setting.OptionsType).Distinct())

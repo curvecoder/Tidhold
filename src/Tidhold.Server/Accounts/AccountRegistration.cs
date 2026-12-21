@@ -55,6 +55,7 @@ internal static partial class AccountRegistration
         services.AddScoped<SecondFactorSignInService>();
         services.AddScoped<PasskeySignInService>();
         services.AddScoped<SecondFactorChangeGuard>();
+        services.AddScoped<ReauthenticationService>();
         services.AddScoped<AccountLinkService>();
         services.AddScoped<AccountProfileReader>();
         services.AddHostedService<SetupCodeIssuer>();

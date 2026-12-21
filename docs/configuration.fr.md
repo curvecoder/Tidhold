@@ -362,22 +362,48 @@ Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux. S
 ## Réglages changés dans l'administration
 
 La plupart des réglages se changent aussi dans **Administration > Settings**. Une valeur changée là est gardée dans la base
-de données et l'emporte sur ce fichier et sur les variables d'environnement. Les réglages qui décident qui atteint le
-serveur, où vivent les données, comment les comptes et les connexions sont protégés, quels fichiers vont aux
-convertisseurs de documents et où partent les alertes et les résumés ne s'y changent pas, pour qu'une session d'administrateur volée ne
-puisse pas les affaiblir : adresses d'écoute, `ReverseProxy`, `Administration`, `Storage`, `Database`, `DataProtection`,
-`SecurityHeaders`, `Hsts`, `Interface`, `ApiDocument`, `Security`, `Passkeys`, `Accounts`, `SignInProtection`,
-`BlockList`, `Previews`, `Thumbnails`, `MediaTypes`, `Notifications:Ntfy`, `Notifications:Email`, `Activity:NtfyServer`, cette section,
-`RateLimiting:ExemptPaths`, `RateLimiting:Ipv6PrefixLength`, les réglages de mot de passe, de déverrouillage et
-`RobotsTag` de `PublicLinks`, `Files:DefaultLocationFolder`, et tout réglage dont le nom finit par `Path`, `Directory`,
-`Command` ou `File`. Ils sont affichés en lecture seule, et les mots de passe et jetons seulement comme définis ou non. Les limites de requêtes, quotas, la corbeille, les liens publics, les
-notifications et l'activité s'appliquent aussitôt. Les autres réglages, ainsi que `Trash:PurgeInterval`,
-`Notifications:CheckInterval`, `Activity:ScanInterval` et `Activity:DeliveryInterval`, s'appliquent après un redémarrage.
+de données et l'emporte sur ce fichier et sur les variables d'environnement. Chaque réglage a l'un de ces trois niveaux (ADR 0037).
+
+- **Fichier de réglages uniquement.** Le réglage est affiché en lecture seule, avec la raison pour laquelle il reste
+  dans le fichier. Une session d'administrateur volée ne peut ainsi pas s'en servir pour prendre la main sur le serveur :
+  - l'emplacement des données : `Storage`, `Database`, `DataProtection`, `Files:DefaultLocationFolder`, et tout réglage
+    dont le nom finit par `Directory` ou `File` ;
+  - l'accès au serveur : adresses d'écoute, `ReverseProxy`, `Administration`, `SecurityHeaders`, `Hsts`, `Interface`,
+    `ApiDocument`, `Accounts:CookieNamePrefix`, `Passkeys:ServerDomain`, `RateLimiting:ExemptPaths`,
+    `RateLimiting:Ipv6PrefixLength` et `PublicLinks:RobotsTag` ;
+  - les programmes lancés par le serveur et les fichiers qu'ils lisent : `MediaTypes`, `Thumbnails:Loaders`,
+    `Thumbnails:Extensions`, `Previews:ConvertedExtensions`, `Previews:PdfExtensions`, et tout réglage dont le nom finit
+    par `Path` ou `Command` ;
+  - la destination des alertes et des résumés : `Notifications:Ntfy`, `Notifications:Email`, `Activity:NtfyServer`, et
+    tous les mots de passe et jetons, affichés seulement comme définis ou non ;
+  - le fonctionnement de cet écran : cette section.
+- **Sensible.** Assouplir le réglage affaiblit une protection : longueur des mots de passe, durée des sessions,
+  protection des connexions, limites de requêtes, blocage des mots de passe de liens publics, tailles maximales et
+  délais des vignettes et des aperçus, limites de la liste de blocage et du journal de sécurité, recherche de
+  personnes, taille des requêtes et seuils d'alerte. Sont aussi sensibles les réglages qui fixent la durée de
+  conservation de la corbeille, des versions, des messages et de l'activité (`Trash:RetentionDays`,
+  `Versions:RetentionDays`, `Versions:MaximumPerFile`, `Versions:Enabled`, `Chat:RetentionDays`,
+  `Activity:RetentionDays`) : les raccourcir efface les données de tous les utilisateurs au nettoyage suivant. L'écran des réglages le signale par un cadenas. Pour le changer ou
+  le remettre à sa valeur d'origine, l'administrateur saisit de nouveau son mot de passe, avec le code de son
+  application d'authentification, ou avec une clé d'accès si son compte n'a pas d'application d'authentification. Cette
+  confirmation vaut pendant `ReauthenticationLifetime`, pour la session qui l'a donnée. Un mauvais mot de passe ou un
+  mauvais code compte comme un échec de connexion pour la protection des connexions et pour fail2ban. Chaque
+  changement apparaît dans le fil d'activité de chacun des autres administrateurs.
+- **Ordinaire.** Tous les autres réglages, changés sans nouvelle confirmation.
+
+Chaque changement ou retour à la valeur d'origine fait depuis l'écran, quel que soit le niveau, est écrit dans le journal
+de sécurité sous l'événement `setting-changed`, avec l'administrateur, le réglage, l'ancienne et la nouvelle valeur. Les
+mots de passe et les jetons n'y figurent jamais.
+
+Les limites de requêtes, quotas, la corbeille, les liens publics, les notifications et l'activité s'appliquent
+aussitôt. Les autres réglages, ainsi que `Trash:PurgeInterval`, `Notifications:CheckInterval`, `Activity:ScanInterval`
+et `Activity:DeliveryInterval`, s'appliquent après un redémarrage.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Settings:IgnoreStored` | `false` | `true` ignore toutes les valeurs changées dans l'administration, pour un serveur qui ne démarre plus après un changement. Les valeurs restent dans la base et s'appliquent de nouveau quand ce réglage revient à `false`. |
 | `Tidhold:Settings:RestartExitCode` | `75` | Code de sortie de **Restart the server** dans l'administration. systemd relance le service sur tout code autre que 0 (`Restart=on-failure`). Entre 1 et 255. Beaucoup de redémarrages d'affilée peuvent atteindre la limite de démarrages de systemd (`StartLimitBurst`), après quoi il faut `systemctl restart tidhold`. |
+| `Tidhold:Settings:ReauthenticationLifetime` | `00:05:00` | Durée pendant laquelle un administrateur qui a ressaisi son mot de passe et son second facteur peut changer les réglages sensibles dans la même session. Supérieure à zéro. |
 
 ## Kestrel
 

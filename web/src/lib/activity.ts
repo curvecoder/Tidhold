@@ -22,6 +22,8 @@ export function activitySentence(entry: ActivityEntry, t: Translate, tn: Transla
       return tn('activity.drop-received', entry.count, values)
     case 'link-expiring':
       return t('activity.link-expiring', values)
+    case 'setting-changed':
+      return t('activity.setting-changed', values)
     default:
       // A kind added to the server before the interface knows it is still shown, without its details.
       return t('activity.other', values)

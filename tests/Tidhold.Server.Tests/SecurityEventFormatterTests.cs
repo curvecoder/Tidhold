@@ -21,6 +21,20 @@ public sealed class SecurityEventFormatterTests
     }
 
     [Fact]
+    public void Format_WhenTheEventCarriesFields_AppendsThemQuotedAndEncoded()
+    {
+        var securityEvent = new SecurityEvent(
+            SecurityEventKind.SettingChanged,
+            IPAddress.Parse("203.0.113.7"),
+            "/api/admin/settings/Tidhold:RateLimiting:PermitLimit",
+            [new("by", "root"), new("old", "300"), new("new", "a \"b\"\nevent=x")]);
+
+        var line = SecurityEventFormatter.Format(securityEvent, Timestamp, MaximumPathLength);
+
+        line.Should().Be("2026-12-19T08:30:05.123Z event=setting-changed client=203.0.113.7 path=\"/api/admin/settings/Tidhold:RateLimiting:PermitLimit\" by=\"root\" old=\"300\" new=\"a%20%22b%22%0Aevent=x\"");
+    }
+
+    [Fact]
     public void Format_WhenClientAddressIsUnknown_WritesDash()
     {
         var securityEvent = new SecurityEvent(SecurityEventKind.RateLimitExceeded, ClientAddress: null, "/");

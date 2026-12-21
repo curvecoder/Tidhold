@@ -7,6 +7,8 @@ export const antiforgeryHeader = 'X-XSRF-TOKEN'
 
 /** Error body of the server, in the RFC 9457 problem details form. */
 export interface Problem {
+  /** Kind of refusal the interface acts on, such as reauthentication-required. */
+  type?: string
   status?: number
   title?: string
   detail?: string

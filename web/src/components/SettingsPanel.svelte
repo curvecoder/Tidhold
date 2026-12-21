@@ -3,9 +3,11 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { SettingView } from '../lib/contracts'
   import { t } from '../lib/i18n.svelte'
-  import { filterSettings, groupSettings, nameOf } from '../lib/settings'
+  import { descriptionKey, fileOnlyKey, filterSettings, groupSettings, nameOf, needsReauthentication } from '../lib/settings'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
+  import ReauthenticationDialog from './ReauthenticationDialog.svelte'
+  import LockKeyhole from '@lucide/svelte/icons/lock-keyhole'
 
   let { api }: { api: ApiClient } = $props()
 
@@ -13,10 +15,12 @@
   let drafts = $state<Record<string, string>>({})
   let query = $state('')
   let restarting = $state(false)
+  // The change waiting for the password and second factor, sent again once they are typed (ADR 0037).
+  let waitingForPassword = $state<(() => Promise<void>) | null>(null)
   const loading = new Task()
   const acting = new Task()
 
-  const groups = $derived(groupSettings(filterSettings(settings, query)))
+  const groups = $derived(groupSettings(filterSettings(settings, query, (key) => t(descriptionKey(key)))))
   const waiting = $derived(settings.some((setting) => setting.waitsForRestart))
 
   const sourceText: Record<string, string> = {
@@ -52,8 +56,31 @@
     return setting.isSecret ? drafts[setting.key] !== '' : drafts[setting.key] !== (setting.value ?? '')
   }
 
-  async function save(setting: SettingView) {
+  /** Runs a change, and keeps it for the dialog when the server first wants the password and second factor again. */
+  async function change(work: () => Promise<void>) {
     await acting.run(async () => {
+      try {
+        await work()
+      } catch (error) {
+        if (!needsReauthentication(error)) {
+          throw error
+        }
+
+        waitingForPassword = work
+      }
+    })
+  }
+
+  async function reauthenticated() {
+    const work = waitingForPassword
+    waitingForPassword = null
+    if (work !== null) {
+      await change(work)
+    }
+  }
+
+  async function save(setting: SettingView) {
+    await change(async () => {
       await api.put(apiPath('admin', 'settings', setting.key), { value: drafts[setting.key] })
       await load()
     })
@@ -61,7 +88,7 @@
 
   async function reset(setting: SettingView) {
     if (confirm(t('settings.reset-confirm', { key: setting.key }))) {
-      await acting.run(async () => {
+      await change(async () => {
         await api.delete(apiPath('admin', 'settings', setting.key))
         await load()
       })
@@ -109,7 +136,13 @@
         {#each group.settings as setting (setting.key)}
           <tr data-key={setting.key}>
             <th scope="row">
-              {nameOf(setting.key)}
+              <span class="name">
+                {nameOf(setting.key)}
+                {#if setting.sensitive}
+                  <span class="sensitive"><LockKeyhole size={13} aria-hidden="true" />{t('settings.sensitive')}</span>
+                {/if}
+              </span>
+              <span class="description">{t(descriptionKey(setting.key))}</span>
               <span class="muted">{details(setting)}</span>
             </th>
             <td>
@@ -134,7 +167,7 @@
             </td>
             <td>
               {#if setting.locked}
-                <span class="muted">{t('settings.file-only')}</span>
+                <span class="muted">{t(fileOnlyKey(setting.lockReason))}</span>
               {:else}
                 <!-- The flex box stays inside the cell: a cell shown as flex leaves the table row and its borders. -->
                 <div class="actions">
@@ -151,6 +184,10 @@
     </table>
   {/each}
 </section>
+
+{#if waitingForPassword !== null}
+  <ReauthenticationDialog {api} onConfirmed={reauthenticated} onCancel={() => (waitingForPassword = null)} />
+{/if}
 
 <style>
   h4 {
@@ -186,8 +223,24 @@
     border-bottom: none;
   }
 
-  th .muted {
+  th .muted,
+  th .description {
     display: block;
+    font-weight: 400;
+    font-size: 12px;
+  }
+
+  th .description {
+    margin-top: 2px;
+    color: var(--secondary);
+  }
+
+  .sensitive {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    margin-left: 6px;
+    color: var(--accent);
     font-weight: 400;
     font-size: 12px;
   }

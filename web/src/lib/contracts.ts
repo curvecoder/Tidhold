@@ -80,6 +80,8 @@ export interface UserSummary {
 }
 
 /** A setting as the administration shows it (ADR 0024). A secret never carries its value. */
+export type FileOnlyReason = 'data' | 'access' | 'programs' | 'destinations' | 'settings'
+
 export interface SettingView {
   key: string
   kind: 'text' | 'number' | 'boolean' | 'duration' | 'list' | 'choice'
@@ -87,6 +89,10 @@ export interface SettingView {
   defaultValue: string | null
   source: 'default' | 'configuration' | 'administration'
   locked: boolean
+  /** True when a change needs the password and second factor typed again. */
+  sensitive: boolean
+  /** Why a locked setting stays in the settings file. */
+  lockReason: FileOnlyReason | null
   isSecret: boolean
   isSet: boolean
   appliesAtOnce: boolean
@@ -388,7 +394,7 @@ export interface CreatedAppPassword extends AppPassword {
 /** One entry of the activity feed (ADR 0034). */
 export interface ActivityEntry {
   id: number
-  /** shared, files-added, drop-received or link-expiring. A kind the interface does not know yet is shown in general terms. */
+  /** shared, files-added, drop-received, link-expiring or setting-changed. A kind the interface does not know yet is shown in general terms. */
   kind: string
   actor: string | null
   target: string

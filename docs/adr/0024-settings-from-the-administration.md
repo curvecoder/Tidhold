@@ -1,7 +1,7 @@
 # ADR-0024: Settings edited from the administration, stored in the database, locked where they open the server
 
 **Date**: 2026-12-21
-**Status**: accepted
+**Status**: accepted. Settings are locked one by one, and the sensitive ones need a new confirmation, since ADR 0037
 **Deciders**: maintainer
 
 ## Context

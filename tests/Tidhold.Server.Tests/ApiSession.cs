@@ -19,6 +19,9 @@ internal sealed class ApiSession : IDisposable
 
     public HttpClient Client => _client;
 
+    /// <summary>Shared key of the authenticator app turned on in this session, to compute codes as the phone would.</summary>
+    public string? AuthenticatorKey { get; set; }
+
     public static async Task<ApiSession> StartAsync(WebApplicationFactory<Program> factory, CancellationToken cancellationToken, string? clientAddress = null)
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });

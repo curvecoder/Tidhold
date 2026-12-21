@@ -16,10 +16,10 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
   | Événement | Écrit quand |
   |-----------|-------------|
   | `rate-limit-exceeded` | Une adresse cliente envoie plus de requêtes que `Tidhold:RateLimiting:PermitLimit` par `Tidhold:RateLimiting:Window` (300 par minute par défaut). |
-  | `sign-in-failed` | Nom d'utilisateur ou mot de passe faux, compte verrouillé, ou mot de passe actuel faux lors de son changement. |
+  | `sign-in-failed` | Nom d'utilisateur ou mot de passe faux, compte verrouillé, ou mot de passe actuel faux lors de son changement ou de la confirmation d'un réglage sensible. |
   | `sign-in-blocked` | Une connexion arrive d'une adresse verrouillée après `Tidhold:SignInProtection:AddressMaxFailures` échecs. |
   | `setup-code-rejected` | Code faux lors de la création du premier administrateur. |
-  | `second-factor-failed` | Code d'authentification ou de secours faux après un mot de passe correct. |
+  | `second-factor-failed` | Code d'authentification ou de secours faux après un mot de passe correct, à la connexion ou lors de la confirmation d'un réglage sensible. |
   | `passkey-failed` | Connexion par passkey inconnue, supprimée ou invalide. |
   | `link-token-rejected` | Lien d'invitation ou de réinitialisation avec un jeton inconnu, déjà utilisé ou expiré. |
   | `public-link-password-failed` | Mauvais mot de passe sur un lien public. |
@@ -29,6 +29,10 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
   fourni l'écarte volontairement : un jeton ne se devine pas, et n'importe quelle page web ou courriel peut faire demander un
   lien mort au navigateur d'un visiteur. Bannir sur cet événement permettrait à n'importe qui de faire bannir un visiteur,
   ou le propriétaire.
+
+  Il enregistre aussi `setting-changed` quand un administrateur change un réglage depuis l'écran, avec l'administrateur, le
+  réglage, l'ancienne et la nouvelle valeur. Le filtre l'écarte : cet événement informe les autres administrateurs et
+  ne signale pas une attaque.
   | `address-blocked` | Requête d'un réseau inscrit sur la liste de blocage gérée par les administrateurs. |
 
   Les événements d'accès refusé arriveront avec les fonctionnalités qui les produisent.

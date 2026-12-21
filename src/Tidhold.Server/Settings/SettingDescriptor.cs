@@ -9,8 +9,15 @@ internal sealed record SettingDescriptor(
     PropertyInfo Property,
     string? DefaultValue,
     bool IsSecret,
-    bool IsLocked,
+    SettingLevel Level,
+    FileOnlyReason? FileOnlyReason,
     bool AppliesAtOnce)
 {
     public string Section => Key[..Key.LastIndexOf(':')];
+
+    /// <summary>True when only the settings file may change it.</summary>
+    public bool IsLocked => Level == SettingLevel.FileOnly;
+
+    /// <summary>True when a change from the administration needs the password and second factor again.</summary>
+    public bool IsSensitive => Level == SettingLevel.Sensitive;
 }

@@ -14,6 +14,9 @@ internal enum ActivityKind
 
     /// <summary>A link of the recipient expires within <see cref="ActivityOptions.ExpiryNotice"/>.</summary>
     LinkExpiring = 4,
+
+    /// <summary>Another administrator changed a sensitive setting (ADR 0037). The target is the setting's key.</summary>
+    SettingChanged = 5,
 }
 
 /// <summary>One line of a user's activity feed.</summary>
@@ -52,6 +55,7 @@ internal static class ActivityKindName
         ActivityKind.FilesAdded => "files-added",
         ActivityKind.DropReceived => "drop-received",
         ActivityKind.LinkExpiring => "link-expiring",
+        ActivityKind.SettingChanged => "setting-changed",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "An activity kind without a name in the API."),
     };
 }

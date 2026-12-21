@@ -361,14 +361,36 @@ Alerts reach the administrator by ntfy, by e-mail, or both. With no channel set 
 ## Settings changed in the administration
 
 Most settings can also be changed in **Administration > Settings**. A value changed there is kept in the database and wins
-over this file and over environment variables. Settings that decide who reaches the server, where data lives, how
-accounts and sign-ins are protected, which files reach the document converters and where alerts and digests are sent cannot be
-changed there, so that a stolen administrator session cannot weaken them: listening addresses, `ReverseProxy`,
-`Administration`, `Storage`, `Database`, `DataProtection`, `SecurityHeaders`, `Hsts`, `Interface`, `ApiDocument`,
-`Security`, `Passkeys`, `Accounts`, `SignInProtection`, `BlockList`, `Previews`, `Thumbnails`, `MediaTypes`, `Notifications:Ntfy`,
-`Notifications:Email`, `Activity:NtfyServer`, this section, `RateLimiting:ExemptPaths`, `RateLimiting:Ipv6PrefixLength`, the password,
-unlock and `RobotsTag` settings of `PublicLinks`, `Files:DefaultLocationFolder`, and every setting whose name ends in
-`Path`, `Directory`, `Command` or `File`. They are shown read-only, and passwords and tokens only as set or not set.
+over this file and over environment variables. Each setting has one of three levels (ADR 0037).
+
+- **Settings file only.** The setting is shown read-only, with the reason it stays in the file, so that a stolen
+  administrator session cannot use it to take over the server:
+  - where data lives: `Storage`, `Database`, `DataProtection`, `Files:DefaultLocationFolder`, and every setting whose
+    name ends in `Directory` or `File`;
+  - who reaches the server: listening addresses, `ReverseProxy`, `Administration`, `SecurityHeaders`, `Hsts`,
+    `Interface`, `ApiDocument`, `Accounts:CookieNamePrefix`, `Passkeys:ServerDomain`, `RateLimiting:ExemptPaths`,
+    `RateLimiting:Ipv6PrefixLength` and `PublicLinks:RobotsTag`;
+  - which programs the server runs and which files they read: `MediaTypes`, `Thumbnails:Loaders`,
+    `Thumbnails:Extensions`, `Previews:ConvertedExtensions`, `Previews:PdfExtensions`, and every setting whose name ends
+    in `Path` or `Command`;
+  - where alerts and digests go: `Notifications:Ntfy`, `Notifications:Email`, `Activity:NtfyServer`, and every password
+    and token, which are only shown as set or not set;
+  - how this screen works: this section.
+- **Sensitive.** The setting weakens a protection when it is loosened: password lengths, session lifetimes, sign-in
+  protection, rate limits, the lockout of public link passwords, the size limits and timeouts of thumbnails and
+  previews, the block list limits, the security log limits, the search for people, request size limits and the
+  alert thresholds. Also the settings that decide how long trash, versions, messages and activity are kept
+  (`Trash:RetentionDays`, `Versions:RetentionDays`, `Versions:MaximumPerFile`, `Versions:Enabled`, `Chat:RetentionDays`,
+  `Activity:RetentionDays`), since shortening one deletes the data of every user at the next purge. The settings screen marks it with a lock. Changing or resetting it asks the administrator for their
+  password again, with the code of their authenticator app, or with a passkey when the account has no authenticator
+  app. The confirmation lasts `ReauthenticationLifetime` for the session that gave it. A wrong password or code counts
+  as a failed sign-in for the sign-in protection and fail2ban. Each change appears in the activity feed of every other
+  administrator.
+- **Plain.** Every other setting, changed without a new confirmation.
+
+Every change or reset made from the screen, at any level, is written to the security log as a `setting-changed` event,
+with the administrator, the setting and the old and new value. Passwords and tokens are never written.
+
 Rate limits, quotas, the trash, public links, notifications and activity apply at once. Other settings, and
 `Trash:PurgeInterval`, `Notifications:CheckInterval`, `Activity:ScanInterval` and `Activity:DeliveryInterval`, apply
 after a restart.
@@ -377,6 +399,7 @@ after a restart.
 |---------|---------|-------------|
 | `Tidhold:Settings:IgnoreStored` | `false` | `true` ignores every value changed in the administration, for a server that no longer starts after a change. The values stay in the database and apply again once this is back to `false`. |
 | `Tidhold:Settings:RestartExitCode` | `75` | Exit code of **Restart the server** in the administration. systemd starts the service again on any code but 0 (`Restart=on-failure`). Between 1 and 255. Many restarts in a row can reach the systemd start limit (`StartLimitBurst`), after which `systemctl restart tidhold` is needed. |
+| `Tidhold:Settings:ReauthenticationLifetime` | `00:05:00` | Time during which an administrator who typed their password and second factor again may change sensitive settings in the same session. Greater than zero. |
 
 ## Kestrel
 

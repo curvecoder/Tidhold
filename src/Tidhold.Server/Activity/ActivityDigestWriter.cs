@@ -33,6 +33,7 @@ internal sealed class ActivityDigestWriter(ServerTexts texts)
         ActivityKind.DropReceived when entry.Count == 1 => $"A file was received through the link to {entry.Target}.",
         ActivityKind.DropReceived => string.Create(CultureInfo.InvariantCulture, $"{entry.Count} files were received through the link to {entry.Target}."),
         ActivityKind.LinkExpiring => $"The link to {entry.Target} expires soon.",
+        ActivityKind.SettingChanged => $"{entry.Actor} changed the setting {entry.Target}.",
         _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "An activity kind without a sentence."),
     };
 }

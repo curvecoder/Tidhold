@@ -21,6 +21,7 @@ internal static class SecondFactorSession
         var codes = (await enableResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken)).GetProperty("recoveryCodes")
             .EnumerateArray().Select(code => code.GetString() ?? string.Empty).ToArray();
         await session.GetStateAsync(cancellationToken);
+        session.AuthenticatorKey = sharedKey;
         return (sharedKey, codes);
     }
 

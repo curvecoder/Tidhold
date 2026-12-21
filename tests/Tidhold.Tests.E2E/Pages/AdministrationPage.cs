@@ -20,6 +20,18 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
         await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Save" }).ClickAsync();
     }
 
+    /// <summary>The dialog that asks for the password again before a sensitive setting changes (ADR 0037).</summary>
+    public ILocator Reauthentication => Page.GetByRole(AriaRole.Dialog, new PageGetByRoleOptions { Name = "Confirm it is you" });
+
+    /// <summary>Answers the confirmation dialog with the password and the passkey of the virtual authenticator.</summary>
+    public async Task ConfirmWithPasskeyAsync(string password)
+    {
+        await Assertions.Expect(Reauthentication).ToBeVisibleAsync();
+        await Reauthentication.GetByLabel("Password", new LocatorGetByLabelOptions { Exact = true }).FillAsync(password);
+        await Reauthentication.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Confirm", Exact = true }).ClickAsync();
+        await Assertions.Expect(Reauthentication).ToBeHiddenAsync();
+    }
+
     /// <summary>The row of <paramref name="userName"/> in the users table.</summary>
     public ILocator User(string userName) => Users.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = userName });
 

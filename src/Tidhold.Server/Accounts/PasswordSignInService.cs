@@ -17,12 +17,12 @@ internal sealed class PasswordSignInService(
     AccountLockout lockout)
 {
     public Task<SignInOutcome> SignInAsync(HttpContext context, SignInRequest request) =>
-        CheckAsync(context, request.UserName, request.Password, user => signIn.PasswordSignInAsync(user, request.Password, request.RememberMe, lockoutOnFailure: true));
+        CheckAsync(context, request.UserName, request.Password, user => signIn.PasswordSignInAsync(user, request.Password, request.RememberMe, lockoutOnFailure: true), completesSignIn: true);
 
     public Task<SignInOutcome> CheckCurrentPasswordAsync(HttpContext context, string userName, string password) =>
-        CheckAsync(context, userName, password, user => signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true));
+        CheckAsync(context, userName, password, user => signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true), completesSignIn: false);
 
-    private async Task<SignInOutcome> CheckAsync(HttpContext context, string userName, string password, Func<TidholdUser, Task<SignInResult>> check)
+    private async Task<SignInOutcome> CheckAsync(HttpContext context, string userName, string password, Func<TidholdUser, Task<SignInResult>> check, bool completesSignIn)
     {
         using var slot = await gate.EnterAsync(failures.KeyOf(context), userName, context.RequestAborted).ConfigureAwait(false);
         if (failures.RetryAfter(context) is { } retryAfter)
@@ -44,7 +44,13 @@ internal sealed class PasswordSignInService(
         var result = await check(user).ConfigureAwait(false);
         if (result.Succeeded)
         {
-            await lockout.ResetAsync(user).ConfigureAwait(false);
+            // A current password checked before a change or a re-authentication is only the first factor: the escalating
+            // lockout history stays until the caller has checked the second one too.
+            if (completesSignIn)
+            {
+                await lockout.ResetAsync(user).ConfigureAwait(false);
+            }
+
             return new SignInOutcome(SignInOutcomeKind.SignedIn);
         }
 

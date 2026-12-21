@@ -35,6 +35,12 @@ internal sealed record PasskeyRegistrationRequest(string Credential, string Name
 
 internal sealed record PasskeySignInRequest(string Credential, bool RememberMe);
 
+/// <summary>
+/// The password typed again, with the code of the authenticator app or a passkey assertion, before a sensitive change
+/// (ADR 0037).
+/// </summary>
+internal sealed record ReauthenticationRequest(string Password, string? Code = null, string? Credential = null);
+
 internal sealed record PasskeySummary(string Id, string? Name, DateTimeOffset CreatedAt);
 
 internal sealed record AccountSecurity(bool TwoFactorEnabled, int RecoveryCodesLeft, IReadOnlyList<PasskeySummary> Passkeys);

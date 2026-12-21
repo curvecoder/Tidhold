@@ -30,8 +30,14 @@ public sealed class ServerSettingsTests
         permits.GetProperty("source").GetString().Should().Be("default");
         permits.GetProperty("appliesAtOnce").GetBoolean().Should().BeTrue();
         settings["Tidhold:Storage:DataDirectory"].GetProperty("source").GetString().Should().Be("configuration");
+        permits.GetProperty("sensitive").GetBoolean().Should().BeTrue();
+        permits.GetProperty("locked").GetBoolean().Should().BeFalse();
         settings["Tidhold:ReverseProxy:KnownProxies"].GetProperty("locked").GetBoolean().Should().BeTrue();
+        settings["Tidhold:ReverseProxy:KnownProxies"].GetProperty("lockReason").GetString().Should().Be("access");
         settings["Tidhold:Thumbnails:SandboxCommand"].GetProperty("locked").GetBoolean().Should().BeTrue();
+        settings["Tidhold:Thumbnails:SandboxCommand"].GetProperty("lockReason").GetString().Should().Be("programs");
+        settings["Tidhold:Accounts:DisplayNameMaximumLength"].GetProperty("sensitive").GetBoolean().Should().BeFalse();
+        settings["Tidhold:Accounts:DisplayNameMaximumLength"].GetProperty("lockReason").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     [Fact]
@@ -39,6 +45,7 @@ public sealed class ServerSettingsTests
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
 
         using var set = await SetAsync(administrator, PermitLimit, "2");
         await factory.Server.SendFromAsync(Client, "/", cancellationToken: Token);
@@ -55,6 +62,7 @@ public sealed class ServerSettingsTests
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
 
         using var response = await SetAsync(administrator, PermitLimit, "0");
 
@@ -69,6 +77,7 @@ public sealed class ServerSettingsTests
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
 
         using var response = await SetAsync(administrator, key, value);
 
@@ -82,24 +91,24 @@ public sealed class ServerSettingsTests
     [InlineData("Tidhold:Previews:LibreOfficePath")]
     [InlineData("Tidhold:Administration:AllowedNetworks")]
     [InlineData("Tidhold:Nothing:Here")]
-    [InlineData("Tidhold:Accounts:SessionLifetime")]
-    [InlineData("Tidhold:Accounts:SessionValidationInterval")]
-    [InlineData("Tidhold:SignInProtection:AccountMaxFailures")]
+    [InlineData("Tidhold:Accounts:CookieNamePrefix")]
+    [InlineData("Tidhold:Accounts:SetupCodeFile")]
+    [InlineData("Tidhold:Passkeys:ServerDomain")]
     [InlineData("Tidhold:RateLimiting:ExemptPaths")]
     [InlineData("Tidhold:RateLimiting:Ipv6PrefixLength")]
-    [InlineData("Tidhold:BlockList:MaximumEntries")]
-    [InlineData("Tidhold:PublicLinks:UnlockMaxFailures")]
-    [InlineData("Tidhold:PublicLinks:PasswordMinimumLength")]
     [InlineData("Tidhold:PublicLinks:RobotsTag")]
+    [InlineData("Tidhold:Activity:NtfyServer")]
+    [InlineData("Tidhold:Settings:ReauthenticationLifetime")]
     [InlineData("Tidhold:Notifications:Ntfy:Url")]
     [InlineData("Tidhold:Notifications:Ntfy:AccessToken")]
     [InlineData("Tidhold:Notifications:Email:Host")]
     [InlineData("Tidhold:Previews:ConvertedExtensions")]
     [InlineData("Tidhold:Thumbnails:Extensions")]
-    public async Task Set_WhenTheSettingIsLockedOrUnknown_IsRefused(string key)
+    public async Task Set_WhenTheSettingIsLockedOrUnknown_IsRefusedEvenAfterReauthentication(string key)
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
 
         using var response = await SetAsync(administrator, key, "x");
 
@@ -111,6 +120,7 @@ public sealed class ServerSettingsTests
     {
         using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Settings:IgnoreStored"] = "true" });
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
 
         using var response = await SetAsync(administrator, PermitLimit, "1000");
 
@@ -123,6 +133,7 @@ public sealed class ServerSettingsTests
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         (await SetAsync(administrator, PermitLimit, "1000")).Dispose();
 
         using var reset = await administrator.DeleteAsync($"/api/admin/settings/{PermitLimit}", Token);

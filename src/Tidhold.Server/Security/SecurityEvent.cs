@@ -39,10 +39,17 @@ internal enum SecurityEventKind
 
     /// <summary>WebDAV request with a wrong user name or app password, or for a disabled account (ADR 0027).</summary>
     AppPasswordFailed,
+
+    /// <summary>
+    /// An administrator changed a sensitive setting (ADR 0037). Logged as a record of who changed what, and left out of the
+    /// fail2ban filter, since it is no sign of abuse.
+    /// </summary>
+    SettingChanged,
 }
 
 /// <summary>One line of the security log.</summary>
 /// <param name="Kind">What happened.</param>
 /// <param name="ClientAddress">Address of the client as seen after the trusted proxies, or null when unknown.</param>
 /// <param name="Path">Request path, as sent by the client.</param>
-internal sealed record SecurityEvent(SecurityEventKind Kind, IPAddress? ClientAddress, string Path);
+/// <param name="Fields">Further named values written after the path, in this order, such as who changed a setting.</param>
+internal sealed record SecurityEvent(SecurityEventKind Kind, IPAddress? ClientAddress, string Path, IReadOnlyList<KeyValuePair<string, string>>? Fields = null);

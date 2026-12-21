@@ -100,6 +100,8 @@ describe('accountDefaults', () => {
     defaultValue,
     source: 'default',
     locked: false,
+    sensitive: false,
+    lockReason: null,
     isSecret: false,
     isSet: value !== null,
     appliesAtOnce: true,

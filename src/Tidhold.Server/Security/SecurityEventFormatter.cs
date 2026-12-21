@@ -14,9 +14,17 @@ internal static class SecurityEventFormatter
     {
         ArgumentNullException.ThrowIfNull(securityEvent);
 
-        return string.Create(
+        var line = new StringBuilder(string.Create(
             CultureInfo.InvariantCulture,
-            $"{timestamp.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss.fff'Z'} event={FormatKind(securityEvent.Kind)} client={ClientAddressFormatter.Format(securityEvent.ClientAddress)} path=\"{EncodePath(securityEvent.Path, maximumPathLength)}\"");
+            $"{timestamp.UtcDateTime:yyyy-MM-dd'T'HH:mm:ss.fff'Z'} event={FormatKind(securityEvent.Kind)} client={ClientAddressFormatter.Format(securityEvent.ClientAddress)} path=\"{EncodePath(securityEvent.Path, maximumPathLength)}\""));
+
+        // Values are encoded like the path, so a setting value cannot close its quotes or start a forged line.
+        foreach (var (name, value) in securityEvent.Fields ?? [])
+        {
+            line.Append(' ').Append(name).Append("=\"").Append(EncodePath(value, maximumPathLength)).Append('"');
+        }
+
+        return line.ToString();
     }
 
     public static string FormatKind(SecurityEventKind kind) => kind switch
@@ -32,6 +40,7 @@ internal static class SecurityEventFormatter
         SecurityEventKind.PublicLinkPasswordFailed => "public-link-password-failed",
         SecurityEventKind.AddressBlocked => "address-blocked",
         SecurityEventKind.AppPasswordFailed => "app-password-failed",
+        SecurityEventKind.SettingChanged => "setting-changed",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Every security event kind needs a name in the log format."),
     };
 

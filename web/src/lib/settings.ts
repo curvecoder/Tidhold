@@ -1,4 +1,5 @@
-import type { SettingView } from './contracts'
+import { ApiError } from './api'
+import type { FileOnlyReason, SettingView } from './contracts'
 
 /** Settings grouped by their section, such as "RateLimiting", in key order. */
 export function groupSettings(settings: SettingView[]): { section: string; settings: SettingView[] }[] {
@@ -22,10 +23,28 @@ export function nameOf(key: string): string {
   return key.split(':').at(-1) ?? key
 }
 
-/** Keeps the settings whose key or value contains the words typed. */
-export function filterSettings(settings: SettingView[], query: string): SettingView[] {
+/** Keeps the settings whose key, value or description contains the words typed. */
+export function filterSettings(settings: SettingView[], query: string, describe: (key: string) => string = () => ''): SettingView[] {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   return words.length === 0
     ? settings
-    : settings.filter((setting) => words.every((word) => `${setting.key} ${setting.value ?? ''}`.toLowerCase().includes(word)))
+    : settings.filter((setting) => words.every((word) => `${setting.key} ${setting.value ?? ''} ${describe(setting.key)}`.toLowerCase().includes(word)))
+}
+
+/** Key of the translation that says what a setting does. */
+export function descriptionKey(key: string): string {
+  return `settings.description.${key}`
+}
+
+/** Key of the translation that says why a setting stays in the settings file. */
+export function fileOnlyKey(reason: FileOnlyReason | null): string {
+  return reason === null ? 'settings.file-only' : `settings.file-only.${reason}`
+}
+
+/** Problem type of a sensitive change asked without a recent re-authentication. */
+export const reauthenticationRequired = 'reauthentication-required'
+
+/** True when the server refused a change until the password and second factor are typed again (ADR 0037). */
+export function needsReauthentication(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403 && error.problem.type === reauthenticationRequired
 }
