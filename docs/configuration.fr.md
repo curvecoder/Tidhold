@@ -285,7 +285,8 @@ WebDAV permet à un ordinateur ou à une application de téléphone de monter le
 | `Tidhold:Dav:NameMaximumLength` | `100` | Nombre maximal de caractères du nom d'un mot de passe d'application, entre 1 et 200. |
 | `Tidhold:Dav:LastUsedUpdateInterval` | `00:05:00` | Fréquence d'écriture de la dernière utilisation d'un mot de passe d'application, pour qu'un client qui envoie de nombreuses requêtes n'écrive pas la base à chaque fois. Pas négative. |
 | `Tidhold:Dav:MaximumListingEntries` | `10000` | Nombre maximal d'éléments renvoyés par la liste d'un dossier. WebDAV n'a pas de pagination : un dossier plus grand ne montre que ses premiers éléments. Au moins 1. |
-| `Tidhold:Dav:LockTimeout` | `01:00:00` | Durée de vie annoncée pour un verrou ; les clients le renouvellent avant la fin. Au moins une seconde. |
+| `Tidhold:Dav:LockTimeout` | `01:00:00` | Durée de vie d'un verrou : tant qu'il dure, les autres clients et l'interface web ne peuvent pas modifier l'élément verrouillé ; les clients le renouvellent avant la fin, et un verrou abandonné prend fin avec elle. Au moins une seconde. |
+| `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Verrous qu'un compte peut tenir à la fois ; au-delà, un nouveau verrou est refusé avec 503. Au moins 1. |
 | `Tidhold:Dav:Realm` | `Tidhold` | Nom que le client affiche quand il demande le nom d'utilisateur et le mot de passe d'application. ASCII imprimable, sans guillemets ni barres obliques inverses. |
 
 ## Notifications

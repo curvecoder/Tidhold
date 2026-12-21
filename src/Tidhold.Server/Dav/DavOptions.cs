@@ -24,9 +24,12 @@ internal sealed class DavOptions
     /// <summary>Most entries a folder listing returns; WebDAV has no paging, so a larger folder shows its first entries only.</summary>
     public int MaximumListingEntries { get; init; } = 10000;
 
-    /// <summary>Lifetime announced for a lock; Tidhold enforces no lock, but clients renew them before this ends.</summary>
+    /// <summary>Lifetime of a lock: a client that holds one renews it before this ends, and an abandoned one ends with it (ADR 0029).</summary>
     public TimeSpan LockTimeout { get; init; } = TimeSpan.FromHours(1);
 
     /// <summary>Name shown by the client when it asks for the user name and app password.</summary>
     public string Realm { get; init; } = "Tidhold";
+
+    /// <summary>Locks one account may hold at once; a client that never releases its locks cannot fill the server's memory.</summary>
+    public int MaximumLocksPerAccount { get; init; } = 1000;
 }

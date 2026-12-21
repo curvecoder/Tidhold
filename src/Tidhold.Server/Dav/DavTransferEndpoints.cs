@@ -46,7 +46,7 @@ internal static class DavTransferEndpoints
             return refusal ?? TypedResults.BadRequest();
         }
 
-        var (target, _, failure) = await resolver.ResolveAsync(context, plan.TargetPath.Value, SpaceAccess.Write).ConfigureAwait(false);
+        var (target, _, failure) = await resolver.ResolveAsync(context, plan.TargetPath.Value, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);
         if (target is null)
         {
             return failure ?? TypedResults.NotFound();
@@ -124,9 +124,15 @@ internal static class DavTransferEndpoints
 
     private static async Task<(TransferPlan? Plan, IResult? Refusal)> PlanAsync(HttpContext context, string? path, FileRequestResolver resolver)
     {
+        if (DavPaths.DestinationIsAnotherPlace(context))
+        {
+            // The home and each share are separate spaces: a client copies across them by downloading and sending again.
+            return (null, TypedResults.Problem(statusCode: StatusCodes.Status502BadGateway, title: "The destination is in another WebDAV folder of this server."));
+        }
+
         if (DavPaths.DestinationOf(context) is not { } destination)
         {
-            return (null, TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The Destination header must name a path below /dav/."));
+            return (null, TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The Destination header must name a path in the same WebDAV folder."));
         }
 
         var (source, sourcePath, sourceFailure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);

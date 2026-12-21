@@ -11,7 +11,7 @@ namespace Tidhold.Server.Files;
 internal static class ShareGrantEndpoints
 {
     public static async Task<IResult> GrantAsync(
-        HttpContext context, Guid id, GrantRequest request, UserManager<TidholdUser> users, ShareAccessReader access, TidholdDbContext database, TimeProvider clock)
+        HttpContext context, Guid id, GrantRequest request, UserManager<TidholdUser> users, ShareAccessReader access, TidholdDbContext database, TimeProvider clock, FileLockStore locks)
     {
         var (opened, refusal) = await ShareEndpoints.OpenAsync(context, id, SpaceAccess.Manage, users, access).ConfigureAwait(false);
         if (opened is null)
@@ -48,11 +48,17 @@ internal static class ShareGrantEndpoints
             grant.Right = right;
         }
 
-        return await SaveAsync(id, database, context.RequestAborted).ConfigureAwait(false);
+        var saved = await SaveAsync(id, database, context.RequestAborted).ConfigureAwait(false);
+        if (right < ShareRight.Write)
+        {
+            locks.ForgetOthers(opened.Share.OwnerId, opened.Share.Path);
+        }
+
+        return saved;
     }
 
     public static async Task<IResult> RevokeAsync(
-        HttpContext context, Guid id, string kind, Guid granteeId, UserManager<TidholdUser> users, ShareAccessReader access, TidholdDbContext database)
+        HttpContext context, Guid id, string kind, Guid granteeId, UserManager<TidholdUser> users, ShareAccessReader access, TidholdDbContext database, FileLockStore locks)
     {
         var (opened, refusal) = await ShareEndpoints.OpenAsync(context, id, SpaceAccess.Manage, users, access).ConfigureAwait(false);
         if (opened is null)
@@ -77,7 +83,9 @@ internal static class ShareGrantEndpoints
         }
 
         database.ShareGrants.Remove(grant);
-        return await SaveAsync(id, database, context.RequestAborted).ConfigureAwait(false);
+        var saved = await SaveAsync(id, database, context.RequestAborted).ConfigureAwait(false);
+        locks.ForgetOthers(opened.Share.OwnerId, opened.Share.Path);
+        return saved;
     }
 
     private static bool MayChange(OpenedShare opened, ShareGrant grant) => opened.Access == SpaceAccess.Owner || grant.Right < ShareRight.Manage;

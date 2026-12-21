@@ -83,7 +83,7 @@ internal static class ShareEndpoints
         return TypedResults.Ok(opened.Access == SpaceAccess.Owner ? summary : summary with { Path = summary.Name });
     }
 
-    public static async Task<IResult> DeleteAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, ShareAccessReader access, TidholdDbContext database)
+    public static async Task<IResult> DeleteAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, ShareAccessReader access, TidholdDbContext database, FileLockStore locks)
     {
         var refusal = await RequireAsync(context, id, SpaceAccess.Owner, users, access).ConfigureAwait(false);
         if (refusal is not null)
@@ -91,8 +91,15 @@ internal static class ShareEndpoints
             return refusal;
         }
 
-        // Removing a share removes its grants and leaves the folder and its files where they are.
+        // Removing a share removes its grants and leaves the folder and its files where they are; what the accounts it was
+        // shared with had locked there no longer blocks the owner.
+        var shared = await database.Shares.Where(share => share.Id == id).Select(share => new { share.OwnerId, share.Path }).FirstOrDefaultAsync(context.RequestAborted).ConfigureAwait(false);
         await database.Shares.Where(share => share.Id == id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
+        if (shared is not null)
+        {
+            locks.ForgetOthers(shared.OwnerId, shared.Path);
+        }
+
         return TypedResults.NoContent();
     }
 

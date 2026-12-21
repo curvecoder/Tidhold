@@ -12,7 +12,7 @@ Tidhold is a self-hosted file cloud that stays light in memory: files, shares be
 - Updates install side by side and roll back in one step.
 - A chat between accounts and groups, which the administrator can switch off; messages arrive live, without a client library.
 - Earlier versions of a replaced file, kept for a set time and restored from the file panel.
-- WebDAV, to mount your files on a computer or in a phone app, with app passwords that open the files only and can be revoked one by one.
+- WebDAV, to mount your files on a computer or in a phone app, with app passwords that open the files only and can be revoked one by one. Folders shared with you are under `/dav-shares/`, and a file a device has locked cannot be changed by another until it is released.
 
 The reasons for each choice are in [the architecture decision records](docs/adr/README.md).
 

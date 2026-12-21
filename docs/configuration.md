@@ -285,7 +285,8 @@ WebDAV lets a computer or a phone app mount the files of the account's home as a
 | `Tidhold:Dav:NameMaximumLength` | `100` | Most characters of the name of an app password, between 1 and 200. |
 | `Tidhold:Dav:LastUsedUpdateInterval` | `00:05:00` | How often the last use of an app password is written, so a client that sends many requests does not write the database each time. Not negative. |
 | `Tidhold:Dav:MaximumListingEntries` | `10000` | Most entries a folder listing returns. WebDAV has no paging, so a larger folder shows its first entries only. At least 1. |
-| `Tidhold:Dav:LockTimeout` | `01:00:00` | Lifetime announced for a lock; clients renew it before it ends. At least one second. |
+| `Tidhold:Dav:LockTimeout` | `01:00:00` | Lifetime of a lock: while it lasts, other clients and the web interface cannot change the locked entry; clients renew it before it ends, and an abandoned lock ends with it. At least one second. |
+| `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Locks one account may hold at once; past it, a new lock is refused with 503. At least 1. |
 | `Tidhold:Dav:Realm` | `Tidhold` | Name the client shows when it asks for the user name and app password. Printable ASCII without quotes or backslashes. |
 
 ## Notifications

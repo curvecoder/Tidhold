@@ -57,7 +57,7 @@ account.
 
 ### Negative
 - Shared folders are not under `/dav/` yet; only the home is.
-- Locks are not enforced: two clients writing the same file at once keep the last write, as in the interface.
+- Locks are not enforced: two clients writing the same file at once keep the last write, as in the interface. ADR 0029 enforces them and serves shared folders.
 - Properties set by PROPPATCH are not kept; clients only use them for file times.
 
 ### Risks

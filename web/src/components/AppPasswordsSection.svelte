@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { ApiClient } from '../lib/api'
-  import { davAddress, newestFirst } from '../lib/apppasswords'
+  import { davAddress, davSharesAddress, newestFirst } from '../lib/apppasswords'
   import type { AppPassword, CreatedAppPassword } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { t } from '../lib/i18n.svelte'
@@ -19,6 +19,7 @@
   const creating = new Task()
   const revoking = new Task()
   const address = davAddress(window.location.origin)
+  const sharesAddress = davSharesAddress(window.location.origin)
 
   async function load() {
     await loading.run(async () => {
@@ -68,6 +69,8 @@
   <dl class="connection">
     <dt>{t('app-passwords.address')}</dt>
     <dd><code>{address}</code></dd>
+    <dt>{t('app-passwords.shares-address')}</dt>
+    <dd><code>{sharesAddress}</code></dd>
     <dt>{t('app-passwords.user-name')}</dt>
     <dd><code>{userName}</code></dd>
   </dl>

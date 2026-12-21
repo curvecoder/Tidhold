@@ -8,13 +8,15 @@ namespace Tidhold.Server.Files;
 /// (ADRs 0009, 0010 and 0028). Paths are compared the way the file system compares names, so that an entry Windows sees as the
 /// same one is followed.
 /// </summary>
-internal sealed class HomePathFollower(TidholdDbContext database, FileVersionStore versions)
+internal sealed class HomePathFollower(TidholdDbContext database, FileVersionStore versions, FileLockStore locks)
 {
     private static StringComparison NameComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     /// <summary>Rewrites the path of the shares and links at or below <paramref name="from"/>.</summary>
     public async Task FollowMoveAsync(Guid ownerId, string from, string to, CancellationToken cancellationToken)
     {
+        // A lock names a place, not an entry: the client that held it locks the new place again if it needs to (RFC 4918 7.5).
+        locks.Forget(ownerId, from);
         foreach (var share in await SharesAtOrBelowAsync(ownerId, from, cancellationToken).ConfigureAwait(false))
         {
             share.Path = to + share.Path[from.Length..];
@@ -37,6 +39,7 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
     /// <summary>Removes the shares, with their grants, the links and the versions at or below an entry that is deleted or replaced.</summary>
     public async Task ForgetAsync(Guid ownerId, string removed, CancellationToken cancellationToken)
     {
+        locks.Forget(ownerId, removed);
         database.Shares.RemoveRange(await SharesAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false));
         database.PublicLinks.RemoveRange(await LinksAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false));
         await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
