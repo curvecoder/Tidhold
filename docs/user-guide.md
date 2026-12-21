@@ -1,0 +1,150 @@
+# User guide
+
+[Documentation](README.md) · [Version française](user-guide.fr.md)
+
+Tidhold keeps the files of a family on a server you run at home or rent. Everyone has an account and a home folder, can
+share folders with the others, send links to people without an account, and chat. This guide explains how to use it.
+Installing and running the server is described in [Install, update and roll back](operations/installation.md).
+
+The screenshots show a family, the Martins, with sample files. Your screens show your own files, and some values, such
+as how long the trash keeps files, can differ if your administrator changed them.
+
+## Getting started
+
+This short walk-through takes about ten minutes. You need the invitation link an administrator sent you.
+
+1. **Choose your password.** Open the invitation link. The page shows your user name. Type a password of at least 12
+   characters twice, then select **Save the password**. A sentence you remember is a good password.
+2. **Sign in.** Select **sign in** on the same page, type your user name and password, then **Sign in**. See
+   [Sign in](screens/01-sign-in.md).
+3. **Protect your account.** Select your name at the top right to open [your account](screens/14-account.md). Under
+   **Passkeys**, give a name such as `Phone`, type your password and select **Add a passkey**. Your phone or computer
+   asks for your fingerprint, face or PIN. From now on, **Sign in with a passkey** is enough.
+4. **Make a folder.** Select **Files** in the menu. Type `Photos 2026` in **Folder name** and select **Create folder**.
+   Select the new folder to open it. See [Files](screens/02-files.md).
+5. **Add files.** Select **Upload files** and pick a few photos, or drag them onto the list. The
+   [uploads panel](screens/04-uploads.md) shows the progress. Select **Gallery** to see them as thumbnails.
+6. **Share the folder.** Go back to **Home** in the folder path. On the row of `Photos 2026`, select the
+   **Share with people** button. Type the first name of a family member, select **Search**, choose them, keep
+   **Can view** and select **Give access**. See [Share a folder](screens/08-share-panel.md).
+7. **Install the app on your phone.** Open Tidhold in the phone's browser, sign in, open your account page and follow
+   **App on this device**. See [Phone and installable app](screens/15-phone-app.md).
+
+## How to
+
+### Files
+
+- **Send photos from a phone:** in a folder, select **Upload photos**. It opens the photo library. See
+  [Phone and installable app](screens/15-phone-app.md).
+- **Back up a phone's photos on their own:** use a WebDAV app and an app password, as described in
+  [Back up a phone's photos](guides/photo-backup.md).
+- **Download a whole folder:** select **Download this folder** inside it, or **Download as .zip** on its row.
+- **Find a file:** type part of its name in **Search** at the top of the screen. See [Search](screens/07-search.md).
+- **Get a deleted file back:** open **Trash** and select **Restore**. See [Trash](screens/06-trash.md).
+- **Get an earlier content of a file back:** select **Versions** on its row, then **Restore**. See
+  [Versions](screens/05-versions.md).
+- **Open your files from a computer as a network drive:** make an app password on your account page and give the WebDAV
+  address it shows to your computer. See [Your account](screens/14-account.md).
+
+### Sharing
+
+- **Share a folder with the family:** share it with a group, such as `Famille Martin`, so that new members get it too.
+  See [Share a folder](screens/08-share-panel.md).
+- **Send files to someone without an account:** make a [public link](screens/10-public-links.md), with an expiry and,
+  if you wish, a password.
+- **Collect files from guests:** make a [drop link](screens/11-drop-links.md) on a folder. Guests send files without
+  seeing the others.
+- **See everything you share:** open **Shared**. See [Shared](screens/09-shared.md).
+- **Stop a link:** select **Revoke** on the **Shared** screen or in the link panel. It stops at once.
+- **Know when someone adds files:** open **Activity**, or ask for summaries by e-mail or ntfy on your account page. See
+  [Activity](screens/12-activity.md).
+- **Talk with the family:** open **Chat** and select **New conversation**. See [Chat](screens/13-chat.md).
+
+### Account
+
+- **Change the language:** choose it under **Language** on your account page. It applies on every device.
+- **Change your password:** on your account page, under **Password**. Your other devices are signed out.
+- **Sign out a lost phone:** select **Sign out everywhere** on your account page, and **Revoke** its app password if it
+  had one.
+- **Forgot your password:** ask an administrator for a reset link.
+
+### Administration
+
+These tasks are for administrators. The administration needs a session opened with a passkey or an authenticator app.
+
+- **Add a family member:** **Administration** > **Users**, type a user name, select
+  **Create and get an invitation link**, and send the link. See [Administration: users](screens/16-admin-users.md).
+- **Reset a password, set a storage limit, disable or delete an account:** select the user to open the
+  [details panel](screens/17-user-details.md).
+- **Make a group:** **Administration** > **Groups**. See [Administration: groups](screens/18-groups.md).
+- **Add a disk:** **Administration** > **Storage**, then move homes to it if needed. See
+  [Administration: storage](screens/19-storage.md).
+- **Block an address:** **Administration** > **Blocked networks**. See
+  [Administration: blocked networks](screens/20-blocked-networks.md).
+- **Change a setting:** **Administration** > **Settings**. See [Administration: settings](screens/21-settings.md) and the
+  [configuration reference](configuration.md).
+- **Check the server:** **Administration** > **Diagnostics**. See
+  [Administration: diagnostics](screens/22-diagnostics.md).
+
+## Screens
+
+| Screen | What it is for |
+|---|---|
+| [Sign in](screens/01-sign-in.md) | Opening a session, first password, second step. |
+| [Files](screens/02-files.md) | Browsing, creating, uploading, renaming, moving and deleting. |
+| [Gallery and viewer](screens/03-gallery-and-viewer.md) | Thumbnails, photos, videos and music. |
+| [Uploads](screens/04-uploads.md) | Following the files being sent, replacing a file. |
+| [Versions](screens/05-versions.md) | Earlier contents of a file. |
+| [Trash](screens/06-trash.md) | Restoring or deleting for good. |
+| [Search](screens/07-search.md) | Finding files and folders by name. |
+| [Share a folder](screens/08-share-panel.md) | Giving other accounts access to a folder. |
+| [Shared](screens/09-shared.md) | What you share and what is shared with you. |
+| [Public links](screens/10-public-links.md) | Links for people without an account. |
+| [Drop links](screens/11-drop-links.md) | Receiving files from people without an account. |
+| [Activity](screens/12-activity.md) | What happened in your shared folders and links. |
+| [Chat](screens/13-chat.md) | Conversations between accounts. |
+| [Your account](screens/14-account.md) | Language, password, second factors, notifications, app passwords. |
+| [Phone and installable app](screens/15-phone-app.md) | Tidhold on a phone, on the home screen. |
+| [Administration: users](screens/16-admin-users.md) | Creating accounts and their status. |
+| [Administration: user details](screens/17-user-details.md) | Role, reset link, limits, second factors, disabling, deleting. |
+| [Administration: groups](screens/18-groups.md) | Groups and their members. |
+| [Administration: storage](screens/19-storage.md) | Disks and moving homes. |
+| [Administration: blocked networks](screens/20-blocked-networks.md) | Refusing requests from an address. |
+| [Administration: settings](screens/21-settings.md) | Changing settings without editing the settings file. |
+| [Administration: diagnostics](screens/22-diagnostics.md) | State of the server and alerts. |
+
+## Default limits
+
+The values below are the defaults. Each is a setting that an administrator can change, listed in the
+[configuration reference](configuration.md).
+
+| What | Default | Setting |
+|---|---|---|
+| Shortest password | 12 characters | [`Tidhold:Accounts:PasswordMinimumLength`](configuration.md#accounts) |
+| Session without any request | 14 days | [`Tidhold:Accounts:SessionLifetime`](configuration.md#accounts) |
+| Invitation link | 7 days | [`Tidhold:Accounts:InvitationLifetime`](configuration.md#accounts) |
+| Password reset link | 1 day | [`Tidhold:Accounts:ResetLinkLifetime`](configuration.md#accounts) |
+| Largest file sent | 10 GiB | [`Tidhold:Files:MaximumUploadBytes`](configuration.md#files) |
+| Days in the trash | 30 | [`Tidhold:Trash:RetentionDays`](configuration.md#trash) |
+| Days a version is kept | 30 | [`Tidhold:Versions:RetentionDays`](configuration.md#versions) |
+| Versions per file | 10 | [`Tidhold:Versions:MaximumPerFile`](configuration.md#versions) |
+| Storage limit of an account | none | [`Tidhold:Quotas:DefaultBytes`](configuration.md#quotas) |
+| Expiry proposed for a link | 7 days | [`Tidhold:PublicLinks:DefaultLifetime`](configuration.md#public-links) |
+| Longest life of a link | 90 days | [`Tidhold:PublicLinks:MaximumLifetime`](configuration.md#public-links) |
+| Total a drop link receives | 10,240 MB | [`Tidhold:PublicLinks:MaximumDropMegabytes`](configuration.md#public-links) |
+| Search results | 200 | [`Tidhold:Search:MaximumResults`](configuration.md#search) |
+| Days an activity entry is kept | 90 | [`Tidhold:Activity:RetentionDays`](configuration.md#activity) |
+| Characters of a chat message | 4,000 | [`Tidhold:Chat:MessageMaximumLength`](configuration.md#chat) |
+| App passwords per account | 20 | [`Tidhold:Dav:MaximumAppPasswords`](configuration.md#webdav) |
+
+## Screenshots
+
+The screenshots are made by the test `DocumentationScreenshotTests`, which starts a server, fills it with the Martin
+family and captures every screen in English and French. It is left out of the usual checks because it rewrites the
+images of the repository. Run it after a change of the interface:
+
+```powershell
+dotnet test --project tests/Tidhold.Tests.E2E --filter-class Tidhold.Tests.E2E.DocumentationScreenshotTests
+```
+
+The images go to `docs/images/screens`, with the marker numbers drawn on the `-annotated` copies.

@@ -95,6 +95,34 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
     }
 
     [Fact]
+    public async Task Groups_WhenDeletionIsConfirmed_RemovesTheGroup()
+    {
+        var page = await fixture.GetAdministratorPageAsync();
+        var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Groups");
+        await administration.CreateGroupAsync("Neighbours");
+
+        await administration.AskToDeleteGroupAsync("Neighbours");
+        await Expect(administration.Confirmation).ToContainTextAsync("Delete the group Neighbours?");
+        await administration.AnswerConfirmationAsync("Delete");
+
+        await Expect(administration.Group("Neighbours")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Groups_WhenDeletionIsCancelled_KeepsTheGroup()
+    {
+        var page = await fixture.GetAdministratorPageAsync();
+        var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Groups");
+        await administration.CreateGroupAsync("Cousins");
+
+        await administration.AskToDeleteGroupAsync("Cousins");
+        await administration.AnswerConfirmationAsync("Cancel");
+
+        await Expect(administration.Confirmation).ToHaveCountAsync(0);
+        await Expect(administration.Group("Cousins")).ToHaveCountAsync(1);
+    }
+
+    [Fact]
     public async Task BlockList_WhenANetworkIsBlockedThenUnblocked_ListsItThenClearsIt()
     {
         var page = await fixture.GetAdministratorPageAsync();
@@ -102,7 +130,9 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
 
         await administration.BlockAsync("203.0.113.0/24", "scanner");
         await Expect(page.GetByRole(AriaRole.Cell, new PageGetByRoleOptions { Name = "203.0.113.0/24" })).ToBeVisibleAsync();
-        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Unblock" }).ClickAsync();
+        await administration.ClickInRowAsync(administration.BlockedNetwork("203.0.113.0/24"), "Unblock");
+        await Expect(administration.Confirmation).ToContainTextAsync("Unblock 203.0.113.0/24?");
+        await administration.AnswerConfirmationAsync("Unblock");
 
         await Expect(page.GetByText("No network is blocked.")).ToBeVisibleAsync();
     }

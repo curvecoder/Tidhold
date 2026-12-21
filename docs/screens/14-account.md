@@ -1,0 +1,52 @@
+# Your account
+
+[← Chat](13-chat.md) · [User guide](../user-guide.md) · [Phone and installable app →](15-phone-app.md)
+
+![The account page with numbered markers](../images/screens/account-annotated.en.png)
+
+Open the page with your name at the top right of the screen.
+
+| Marker | Element | What it does |
+|---|---|---|
+| <kbd>1</kbd> | **Language** | The language of the interface on every device. **Browser language** follows the browser. |
+| <kbd>2</kbd> | **Storage** | The space you use, trash included, and your limit if you have one. |
+| <kbd>3</kbd> | **Notifications** | Receive a summary of your [activity](12-activity.md) by e-mail or with the ntfy app. |
+| <kbd>4</kbd> | **Password** | Changes your password. Your other devices are signed out. |
+| <kbd>5</kbd> | **Sign out everywhere** | Ends every session, this one included. |
+| <kbd>6</kbd> | **Passkeys** | Adds or removes a passkey. |
+| <kbd>7</kbd> | **Authenticator app** | Turns on a code from an app on your phone after your password. |
+| <kbd>8</kbd> | **App passwords** | Makes a password for a WebDAV app on a computer or a phone. |
+
+## Protect your account
+
+A second factor protects your files if someone learns your password. Administrators need one to open the
+administration.
+
+- A **passkey** signs you in with your fingerprint, face or device PIN, and counts as two factors. Give it a name, such
+  as `Phone`, type your current password and select **Add a passkey**.
+- An **authenticator app** asks for a code from your phone after your password. Select **Set up an authenticator app**,
+  add the key in the app, then type the code it shows. Keep the 10 recovery codes shown at that moment somewhere safe:
+  each one signs you in once if you lose your phone. They are shown only once.
+
+## Notifications
+
+Type an e-mail address or an ntfy topic, then select **Save**. An e-mail address receives a code first. Type it to
+confirm the address. Until then, nothing else is sent to it. Anyone who knows an ntfy topic can read your summaries, so
+use a topic that is hard to guess, or select **Generate**. Leave a field empty to stop. When the server cannot send
+e-mail or ntfy messages, the section says so.
+
+## App passwords
+
+WebDAV lets a computer or a phone app open your files as a network drive, or back up photos on its own. The section shows
+the address and the user name to give the app. Make one app password per device, give it a name, and copy it at once:
+it is not shown again. An app password opens your files only, never your account. **Revoke** cuts the device off.
+[Back up a phone's photos](../guides/photo-backup.md) gives a worked example.
+
+## Installable app
+
+On a phone, a tablet or a computer whose browser allows it, the **App on this device** section installs Tidhold on the
+home screen, in its own window. See [Phone and installable app](15-phone-app.md).
+
+---
+
+[← Chat](13-chat.md) · [User guide](../user-guide.md) · [Phone and installable app →](15-phone-app.md)

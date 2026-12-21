@@ -1,0 +1,44 @@
+# Files
+
+[← Sign in](01-sign-in.md) · [User guide](../user-guide.md) · [Gallery and viewer →](03-gallery-and-viewer.md)
+
+![The files screen with numbered markers](../images/screens/files-annotated.en.png)
+
+| Marker | Element | What it does |
+|---|---|---|
+| <kbd>1</kbd> | **Folder path** | Shows where you are. Select **Home** or a folder name to go back up. |
+| <kbd>2</kbd> | **Folder name** | Type a name, then select **Create folder** to make a folder here. |
+| <kbd>3</kbd> | **Upload files** | Sends files from your device into this folder. You can also drag files onto the list. |
+| <kbd>4</kbd> | **Upload a folder** | Sends a whole folder with its subfolders. |
+| <kbd>5</kbd> | **Download this folder** | Downloads this folder as a `.zip` archive. |
+| <kbd>6</kbd> | **Gallery** | Shows the folder as thumbnails. **List** comes back to this view. See [Gallery and viewer](03-gallery-and-viewer.md). |
+| <kbd>7</kbd> | A folder name | Opens the folder. Selecting a file name downloads the file, or opens the viewer for photos, videos and music. |
+| <kbd>8</kbd> | Actions of a row | Buttons for one file or folder, described below. Hold the pointer over a button to see its name. |
+| <kbd>9</kbd> | **Search** | Finds files and folders by name. See [Search](07-search.md). |
+
+## Actions of a row
+
+| Button | Shown for | What it does |
+|---|---|---|
+| **Download as .zip** | Folders | Downloads the folder as a `.zip` archive. |
+| **Preview** | Office documents, when the server makes previews | Opens a PDF view of the document in a new tab. |
+| **Versions** | Files | Lists the earlier contents of the file. See [Versions](05-versions.md). |
+| **Share with people** | Folders | Gives other accounts access to the folder. See [Share a folder](08-share-panel.md). |
+| **Public link** | Files and folders | Makes a link for people without an account. See [Public links](10-public-links.md). |
+| **Rename** | Files and folders | Changes the name. |
+| **Move** | Files and folders | Moves the entry into another folder. Type the folder path, or leave the field empty for your home. |
+| **Delete** | Files and folders | Moves the entry to the trash, after a confirmation. See [Trash](06-trash.md). |
+
+## Notes
+
+- Deleting never destroys a file at once. It goes to your trash. In a folder someone shared with you, it goes to the
+  trash of the person who shared it.
+- Names cannot hold `< > : " | ? *` and cannot end with a dot or a space, so that the files can be copied to any disk.
+- In a folder shared with you with the right **Can view**, the buttons that change something are hidden and the screen
+  says that changes are not allowed.
+- A folder lists at most 10,000 entries. The screen says so when a folder holds more.
+- The dot at the bottom of the screen shows whether the server answers: **Server ready** in normal use.
+
+---
+
+[← Sign in](01-sign-in.md) · [User guide](../user-guide.md) · [Gallery and viewer →](03-gallery-and-viewer.md)

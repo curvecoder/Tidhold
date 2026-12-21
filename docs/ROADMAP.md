@@ -38,4 +38,5 @@
 | T27 | Photos and media: gallery view of a folder, full-screen viewer with swipe, video and music played in the browser, also through public links | done (ADR 0033) |
 | T28 | Activity and notifications: feed of what happened in the user's files and shares (shared with you, files added, link about to expire), by e-mail or ntfy when the user wants | done (ADR 0034) |
 | T29 | Installable app (PWA): home-screen icon, full screen, share photos from the phone into Tidhold. Guide for automatic photo backup with a WebDAV app | done (ADR 0035) |
+| T30 | Documentation: user guide with screenshots and architecture, EN and FR | done |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

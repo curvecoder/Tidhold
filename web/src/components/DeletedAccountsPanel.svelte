@@ -6,23 +6,27 @@
   import { formatDateTime } from '../lib/forms'
   import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
+  import ConfirmDialog from './ConfirmDialog.svelte'
   import ErrorText from './ErrorText.svelte'
 
   let { api }: { api: ApiClient } = $props()
 
   let accounts = $state<DeletedAccountSummary[]>([])
   const acting = new Task()
+  let removing = $state<DeletedAccountSummary | null>(null)
 
   async function load() {
     accounts = (await api.get<DeletedAccountListing>('/api/admin/deleted-accounts')).accounts
   }
 
-  async function remove(account: DeletedAccountSummary) {
-    if (confirm(t('deleted-accounts.remove-confirm', { name: account.userName }))) {
+  async function remove() {
+    const account = removing
+    if (account !== null) {
       await acting.run(async () => {
         await api.delete(apiPath('admin', 'deleted-accounts', account.id))
         await load()
       })
+      removing = null
     }
   }
 
@@ -45,13 +49,25 @@
             <td>{formatSize(account.sizeBytes)}{#if account.locationName}<br /><span class="muted">{account.locationName}</span>{/if}</td>
             <td class="detail">{formatDateTime(account.deletedAt)}<br /><span class="muted">{t('deleted-accounts.deleted-by', { name: account.deletedBy })}</span></td>
             <td class="actions">
-              <button type="button" class="danger" disabled={acting.busy} onclick={() => remove(account)}>{t('deleted-accounts.remove-files')}</button>
+              <button type="button" class="danger" disabled={acting.busy} onclick={() => (removing = account)}>{t('deleted-accounts.remove-files')}</button>
             </td>
           </tr>
         {/each}
       </tbody>
     </table>
   </section>
+{/if}
+
+{#if removing}
+  <ConfirmDialog
+    title={t('deleted-accounts.remove-confirm', { name: removing.userName })}
+    message={t('deleted-accounts.remove-detail')}
+    confirmLabel={t('deleted-accounts.remove-files')}
+    danger
+    busy={acting.busy}
+    onConfirm={remove}
+    onCancel={() => (removing = null)}
+  />
 {/if}
 
 <style>

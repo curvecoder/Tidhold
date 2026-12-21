@@ -5,6 +5,7 @@
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
+  import ConfirmDialog from './ConfirmDialog.svelte'
   import ErrorText from './ErrorText.svelte'
 
   let { api }: { api: ApiClient } = $props()
@@ -22,6 +23,7 @@
   let network = $state('')
   let reason = $state('')
   let duration = $state('')
+  let unblocking = $state<BlockedNetworkSummary | null>(null)
   const task = new Task()
 
   async function load() {
@@ -38,12 +40,14 @@
     }
   }
 
-  async function remove(entry: BlockedNetworkSummary) {
-    if (confirm(t('block-list.unblock-confirm', { network: entry.network }))) {
+  async function remove() {
+    const entry = unblocking
+    if (entry !== null) {
       await task.run(async () => {
         await api.delete(apiPath('admin', 'blocked-networks', entry.id))
         await load()
       })
+      unblocking = null
     }
   }
 
@@ -84,10 +88,21 @@
             <td><code>{entry.network}</code></td>
             <td>{entry.reason}</td>
             <td>{entry.expiresAt === null ? t('block-list.removed-by-hand') : formatDateTime(entry.expiresAt)}</td>
-            <td><button type="button" class="secondary" disabled={task.busy} onclick={() => remove(entry)}>{t('block-list.unblock')}</button></td>
+            <td><button type="button" class="secondary" disabled={task.busy} onclick={() => (unblocking = entry)}>{t('block-list.unblock')}</button></td>
           </tr>
         {/each}
       </tbody>
     </table>
   {/if}
 </section>
+
+{#if unblocking}
+  <ConfirmDialog
+    title={t('block-list.unblock-confirm', { network: unblocking.network })}
+    message={t('block-list.unblock-detail')}
+    confirmLabel={t('block-list.unblock')}
+    busy={task.busy}
+    onConfirm={remove}
+    onCancel={() => (unblocking = null)}
+  />
+{/if}

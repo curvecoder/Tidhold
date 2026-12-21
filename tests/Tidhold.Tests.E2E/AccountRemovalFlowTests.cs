@@ -18,8 +18,25 @@ public sealed class AccountRemovalFlowTests(TidholdE2EFixture fixture) : IClassF
 
         await Expect(administration.User("dora")).ToHaveCountAsync(0);
         await Expect(administration.DeletedAccounts).ToContainTextAsync("dora");
-        await administration.ClickInRowAsync(administration.DeletedAccounts.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = "dora" }), "Remove files");
-        await Expect(administration.DeletedAccounts).ToHaveCountAsync(0);
+        await administration.ClickInRowAsync(administration.DeletedAccount("dora"), "Remove files");
+        await Expect(administration.Confirmation).ToContainTextAsync("Delete the files of dora for good?");
+        await administration.AnswerConfirmationAsync("Remove files");
+        await Expect(administration.DeletedAccount("dora")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task RemoveFiles_WhenCancelledInTheDialog_KeepsTheDeletedAccount()
+    {
+        var page = await fixture.GetAdministratorPageAsync();
+        var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Users");
+        await administration.InviteAsync("hugo", "Hugo");
+        await administration.DeleteUserAsync("hugo");
+
+        await administration.ClickInRowAsync(administration.DeletedAccount("hugo"), "Remove files");
+        await administration.AnswerConfirmationAsync("Cancel");
+
+        await Expect(administration.Confirmation).ToHaveCountAsync(0);
+        await Expect(administration.DeletedAccount("hugo")).ToHaveCountAsync(1);
     }
 
     [Fact]

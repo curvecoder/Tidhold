@@ -1,9 +1,9 @@
 namespace Tidhold.Tests.E2E;
 
 /// <summary>A folder of the test machine that a test fills and the browser's folder picker sends. Deleted at the end.</summary>
-internal sealed class LocalFolder : IDisposable
+internal sealed class LocalFolder(string prefix = "tidhold-e2e-") : IDisposable
 {
-    public string Path { get; } = Directory.CreateTempSubdirectory("tidhold-e2e-").FullName;
+    public string Path { get; } = Directory.CreateTempSubdirectory(prefix).FullName;
 
     public void Write(string relativePath, byte[] content)
     {

@@ -15,6 +15,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Build outputs live outside the repository (charter 1.1). The documentation screenshots and the interface texts
+         are found from this value. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SolutionDirectory</_Parameter1>
+      <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 
