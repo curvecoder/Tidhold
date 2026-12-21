@@ -20,6 +20,7 @@ internal static class UserAdministrationEndpoints
         users.MapPost("/{id:guid}/administrator/revoke", (HttpContext context, Guid id, UserAccountChanges changes) => changes.RevokeAdministratorAsync(context, id));
         users.MapPost("/{id:guid}/second-factors/reset", (HttpContext context, Guid id, UserAccountChanges changes) => changes.ResetSecondFactorsAsync(context, id));
         users.MapPut("/{id:guid}/quota", (HttpContext context, Guid id, QuotaRequest request, UserAccountChanges changes) => changes.SetQuotaAsync(context, id, request));
+        users.MapPut("/{id:guid}/request-limit", (HttpContext context, Guid id, RequestLimitRequest request, UserAccountChanges changes) => changes.SetRequestLimitAsync(context, id, request));
         users.MapDelete("/{id:guid}", (HttpContext context, Guid id, AccountDeletionService deletion) => deletion.DeleteAsync(context, id));
 
         var deleted = administration.MapGroup("/deleted-accounts");

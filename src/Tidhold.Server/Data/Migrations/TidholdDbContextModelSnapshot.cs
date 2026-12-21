@@ -527,6 +527,9 @@ namespace Tidhold.Server.Data.Migrations
                     b.Property<long?>("QuotaBytes")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("RequestLimit")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("TEXT");
 
@@ -659,6 +662,30 @@ namespace Tidhold.Server.Data.Migrations
                     b.HasIndex("LocationId");
 
                     b.ToTable("UserHomes");
+                });
+
+            modelBuilder.Entity("Tidhold.Server.Settings.ServerSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(16384)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("ServerSettings");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

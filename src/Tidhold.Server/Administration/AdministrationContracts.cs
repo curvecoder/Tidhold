@@ -8,6 +8,7 @@ namespace Tidhold.Server.Administration;
 /// <param name="QuotaBytes">The account's own limit: null follows the default, 0 means no limit.</param>
 /// <param name="LimitBytes">The limit that applies, null when there is none.</param>
 /// <param name="UsedBytes">Bytes of the home and the trash together.</param>
+/// <param name="RequestLimit">The account's own requests per window, null when it follows the global limit.</param>
 internal sealed record UserSummary(
     Guid Id,
     string UserName,
@@ -20,7 +21,11 @@ internal sealed record UserSummary(
     DateTimeOffset? LockedUntil,
     long? QuotaBytes,
     long? LimitBytes,
-    long UsedBytes);
+    long UsedBytes,
+    int? RequestLimit);
+
+/// <summary>An account's own requests per window: null follows <c>Tidhold:RateLimiting:PermitLimit</c>.</summary>
+internal sealed record RequestLimitRequest(int? Permits);
 
 /// <summary>An account's own storage limit: null follows the default, 0 means no limit.</summary>
 internal sealed record QuotaRequest(long? Bytes);

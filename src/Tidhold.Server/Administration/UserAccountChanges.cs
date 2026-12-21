@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
+using Tidhold.Server.Network;
 
 namespace Tidhold.Server.Administration;
 
@@ -9,7 +11,7 @@ namespace Tidhold.Server.Administration;
 /// Changes an administrator makes to another account. Changes that could lock the administrator out of their own account
 /// (disable, revoke, second factor reset) are refused on themself; the account screen covers their own second factors.
 /// </summary>
-internal sealed class UserAccountChanges(UserManager<TidholdUser> users, AccountLinkService links)
+internal sealed class UserAccountChanges(UserManager<TidholdUser> users, AccountLinkService links, UserRequestLimits requestLimits)
 {
     public Task<IResult> DisableAsync(HttpContext context, Guid id) =>
         ApplyAsync(context, id, refuseOnSelf: true, async user =>
@@ -75,6 +77,31 @@ internal sealed class UserAccountChanges(UserManager<TidholdUser> users, Account
             user.QuotaBytes = request.Bytes;
             return users.UpdateAsync(user);
         });
+    }
+
+    /// <summary>Sets the account's own requests per window: null follows the global limit (ADR 0024).</summary>
+    public async Task<IResult> SetRequestLimitAsync(HttpContext context, Guid id, RequestLimitRequest request)
+    {
+        if (request.Permits is < 1 or > UserRequestLimits.MaximumPermits)
+        {
+            return TypedResults.ValidationProblem(
+                new Dictionary<string, string[]>(StringComparer.Ordinal)
+                {
+                    ["permits"] = [$"The limit must be between 1 and {UserRequestLimits.MaximumPermits} requests; leave it empty to follow the global limit."],
+                });
+        }
+
+        var result = await ApplyAsync(context, id, refuseOnSelf: false, user =>
+        {
+            user.RequestLimit = request.Permits;
+            return users.UpdateAsync(user);
+        }).ConfigureAwait(false);
+        if (result is NoContent)
+        {
+            requestLimits.Set(id, request.Permits);
+        }
+
+        return result;
     }
 
     private async Task<IResult> ApplyAsync(HttpContext context, Guid id, bool refuseOnSelf, Func<TidholdUser, Task<IdentityResult>> change)

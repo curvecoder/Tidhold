@@ -218,7 +218,7 @@ While both are empty, forwarded headers are ignored and every request is counted
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `Tidhold:RateLimiting:PermitLimit` | `300` | Requests one client address may send per window. |
+| `Tidhold:RateLimiting:PermitLimit` | `300` | Requests per window. Signed-in requests are counted per account, others per client address. An administrator can give an account its own limit (Administration > Users > Request limit). Applies at once when changed in the administration. |
 | `Tidhold:RateLimiting:Window` | `00:01:00` | Length of the window. A refused client gets `429` with `Retry-After` set to this length in seconds. |
 | `Tidhold:RateLimiting:ExemptPaths` | empty | Path prefixes never limited, each starting with `/`. Health checks are limited like any path by default, since the proxy makes them reachable from the Internet. An empty entry or `/` alone stops the start. |
 | `Tidhold:RateLimiting:Ipv6PrefixLength` | `64` | IPv6 clients are counted per network of this prefix length, since a home connection receives a whole /64 and could rotate addresses. |
@@ -266,6 +266,25 @@ Alerts reach the administrator by ntfy, by e-mail, or both; with no channel set 
 | `Tidhold:Notifications:Email:Password` | empty | Password of that account. Never shown in the diagnostics. |
 | `Tidhold:Notifications:Email:From` | empty | Sender address of the alerts. Required when `Host` is set. |
 | `Tidhold:Notifications:Email:To` | `[]` | Addresses that receive the alerts. At least one is required when `Host` is set. |
+
+## Settings changed in the administration
+
+Most settings can also be changed in **Administration > Settings**. A value changed there is kept in the database and wins
+over this file and over environment variables. Settings that decide who reaches the server, where data lives, how
+accounts and sign-ins are protected, which files reach the document converters and where alerts are sent cannot be
+changed there, so that a stolen administrator session cannot weaken them: listening addresses, `ReverseProxy`,
+`Administration`, `Storage`, `Database`, `DataProtection`, `SecurityHeaders`, `Hsts`, `Interface`, `ApiDocument`,
+`Security`, `Passkeys`, `Accounts`, `SignInProtection`, `BlockList`, `Previews`, `Thumbnails`, `Notifications:Ntfy`,
+`Notifications:Email`, this section, `RateLimiting:ExemptPaths`, `RateLimiting:Ipv6PrefixLength`, the password,
+unlock and `RobotsTag` settings of `PublicLinks`, `Files:DefaultLocationFolder`, and every setting whose name ends in
+`Path`, `Directory`, `Command` or `File`. They are shown read-only, and passwords and tokens only as set or not set.
+Rate limits, quotas, the trash, public links and notifications apply at once; other settings, and `Trash:PurgeInterval`
+and `Notifications:CheckInterval`, apply after a restart.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Settings:IgnoreStored` | `false` | `true` ignores every value changed in the administration, for a server that no longer starts after a change. The values stay in the database and apply again once this is back to `false`. |
+| `Tidhold:Settings:RestartExitCode` | `75` | Exit code of **Restart the server** in the administration. systemd starts the service again on any code but 0 (`Restart=on-failure`). Between 1 and 255. Many restarts in a row can reach the systemd start limit (`StartLimitBurst`), after which `systemctl restart tidhold` is needed. |
 
 ## Kestrel
 

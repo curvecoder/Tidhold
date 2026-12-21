@@ -1,6 +1,9 @@
+using Tidhold.Server.Settings;
+
 namespace Tidhold.Server.Files;
 
 /// <summary>Settings of the trash (ADR 0019).</summary>
+[AppliesAtOnce]
 internal sealed class TrashOptions
 {
     public const string SectionName = "Tidhold:Trash";
@@ -12,6 +15,7 @@ internal sealed class TrashOptions
     public int RetentionDays { get; init; } = 30;
 
     /// <summary>Time between two passes that delete the expired entries.</summary>
+    [ReadAtStart]
     public TimeSpan PurgeInterval { get; init; } = TimeSpan.FromHours(1);
 
     /// <summary>Most entries the trash lists, newest first.</summary>

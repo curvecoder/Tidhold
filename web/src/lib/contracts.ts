@@ -71,6 +71,23 @@ export interface UserSummary {
   /** The limit that applies, null when there is none. */
   limitBytes: number | null
   usedBytes: number
+  /** The account's own requests per window, null when it follows the global limit. */
+  requestLimit: number | null
+}
+
+/** A setting as the administration shows it (ADR 0024); a secret never carries its value. */
+export interface SettingView {
+  key: string
+  kind: 'text' | 'number' | 'boolean' | 'duration' | 'list' | 'choice'
+  value: string | null
+  defaultValue: string | null
+  source: 'default' | 'configuration' | 'administration'
+  locked: boolean
+  isSecret: boolean
+  isSet: boolean
+  appliesAtOnce: boolean
+  waitsForRestart: boolean
+  choices: string[]
 }
 
 export interface StorageUsage {

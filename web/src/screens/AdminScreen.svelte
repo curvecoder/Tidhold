@@ -3,6 +3,7 @@
   import BlockListPanel from '../components/BlockListPanel.svelte'
   import DiagnosticsPanel from '../components/DiagnosticsPanel.svelte'
   import GroupsPanel from '../components/GroupsPanel.svelte'
+  import SettingsPanel from '../components/SettingsPanel.svelte'
   import StoragePanel from '../components/StoragePanel.svelte'
   import UsersPanel from '../components/UsersPanel.svelte'
 
@@ -13,6 +14,7 @@
     { id: 'groups', label: 'Groups' },
     { id: 'storage', label: 'Storage' },
     { id: 'blocked', label: 'Blocked networks' },
+    { id: 'settings', label: 'Settings' },
     { id: 'diagnostics', label: 'Diagnostics' },
   ] as const
 
@@ -37,6 +39,8 @@
     <StoragePanel {api} />
   {:else if tab === 'blocked'}
     <BlockListPanel {api} />
+  {:else if tab === 'settings'}
+    <SettingsPanel {api} />
   {:else}
     <DiagnosticsPanel {api} />
   {/if}

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -24,26 +25,17 @@ internal static class RateLimitingRegistration
                 $"The setting {RateLimitingOptions.SectionName}:Ipv6PrefixLength must be between 1 and 128.")
             .ValidateOnStart();
 
+        services.AddSingleton<UserRequestLimits>();
+        services.AddHostedService<UserRequestLimitsLoader>();
         services.AddRateLimiter(_ => { });
         services.AddOptions<RateLimiterOptions>()
-            .Configure<IOptions<RateLimitingOptions>>((limiter, settings) =>
+            .Configure<IOptionsMonitor<RateLimitingOptions>, UserRequestLimits>((limiter, settings, own) =>
             {
-                var limits = settings.Value;
-
-                // Invalid entries stop the start through validation; they are skipped here because the pipeline is built before it runs.
-                var exemptPaths = limits.ExemptPaths.Where(IsUsableExemptPath).Select(path => new PathString(path)).ToArray();
-                var retryAfter = ((long)Math.Ceiling(limits.Window.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-
-                limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                    Array.Exists(exemptPaths, path => context.Request.Path.StartsWithSegments(path, StringComparison.OrdinalIgnoreCase))
-                        ? RateLimitPartition.GetNoLimiter(ExemptPartition)
-                        : RateLimitPartition.GetFixedWindowLimiter(
-                            ClientPartition.KeyFor(context.Connection.RemoteIpAddress, limits.Ipv6PrefixLength),
-                            _ => new FixedWindowRateLimiterOptions { PermitLimit = limits.PermitLimit, Window = limits.Window, QueueLimit = 0 }));
+                limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => PartitionFor(context, settings.CurrentValue, own));
                 limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 limiter.OnRejected = (rejection, _) =>
                 {
-                    RecordRejection(rejection.HttpContext, retryAfter);
+                    RecordRejection(rejection.HttpContext, settings.CurrentValue.Window);
                     return ValueTask.CompletedTask;
                 };
             });
@@ -53,9 +45,39 @@ internal static class RateLimitingRegistration
 
     private static bool IsUsableExemptPath(string path) => path.Length > 1 && path[0] == '/';
 
-    private static void RecordRejection(HttpContext context, string retryAfter)
+    /// <summary>
+    /// Signed-in requests count against the account, with its own limit when an administrator gave one; the others against
+    /// the address. The limit and window are part of the key, so a changed setting applies to the next request.
+    /// </summary>
+    private static RateLimitPartition<string> PartitionFor(HttpContext context, RateLimitingOptions limits, UserRequestLimits own)
     {
-        context.Response.Headers.RetryAfter = retryAfter;
+        // Invalid entries stop the start through validation; they are skipped here because the pipeline is built before it runs.
+        if (limits.ExemptPaths.Where(IsUsableExemptPath).Any(path => context.Request.Path.StartsWithSegments(path, StringComparison.OrdinalIgnoreCase)))
+        {
+            return RateLimitPartition.GetNoLimiter(ExemptPartition);
+        }
+
+        var permits = limits.PermitLimit;
+        string client;
+        if (Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        {
+            permits = own.Of(userId) ?? permits;
+            client = $"user:{userId:N}";
+        }
+        else
+        {
+            client = ClientPartition.KeyFor(context.Connection.RemoteIpAddress, limits.Ipv6PrefixLength);
+        }
+
+        var window = limits.Window;
+        return RateLimitPartition.GetFixedWindowLimiter(
+            string.Create(CultureInfo.InvariantCulture, $"{client}|{permits}|{window.Ticks}"),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window, QueueLimit = 0 });
+    }
+
+    private static void RecordRejection(HttpContext context, TimeSpan window)
+    {
+        context.Response.Headers.RetryAfter = ((long)Math.Ceiling(window.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
         context.RequestServices.GetRequiredService<ISecurityEventLog>().Record(
             new SecurityEvent(SecurityEventKind.RateLimitExceeded, context.Connection.RemoteIpAddress, context.Request.Path.Value ?? "/"));
     }

@@ -11,6 +11,16 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
     public ILocator DeletedAccounts => Page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = "Deleted accounts", Exact = true });
 
     /// <summary>The row of <paramref name="userName"/> in the users table.</summary>
+    /// <summary>Row of a setting in the Settings tab, found by its full key.</summary>
+    public ILocator Setting(string key) => Page.Locator($"tr[data-key='{key}']");
+
+    public async Task ChangeSettingAsync(string key, string value)
+    {
+        var row = Setting(key);
+        await row.GetByLabel(key, new LocatorGetByLabelOptions { Exact = true }).FillAsync(value);
+        await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Save" }).ClickAsync();
+    }
+
     public ILocator User(string userName) => Users.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = userName });
 
     public Task ClickInRowAsync(ILocator row, string button) =>
