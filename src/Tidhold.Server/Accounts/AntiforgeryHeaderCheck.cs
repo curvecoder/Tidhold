@@ -4,7 +4,7 @@ namespace Tidhold.Server.Accounts;
 
 /// <summary>
 /// Requires the anti-forgery token in a header on every API request that changes state. ASP.NET Core only checks it for
-/// form posts by itself; the interface sends JSON, so a forged cross-site request would otherwise ride on the session cookie.
+/// form posts by itself. The interface sends JSON, so a forged cross-site request would otherwise ride on the session cookie.
 /// </summary>
 internal static class AntiforgeryHeaderCheck
 {
@@ -22,7 +22,7 @@ internal static class AntiforgeryHeaderCheck
             var antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>();
             if (!await antiforgery.IsRequestValidAsync(context).ConfigureAwait(false))
             {
-                await TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "The anti-forgery token is missing or does not match this session; reload the page.")
+                await TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "The anti-forgery token is missing or does not match this session. Reload the page.")
                     .ExecuteAsync(context).ConfigureAwait(false);
                 return;
             }

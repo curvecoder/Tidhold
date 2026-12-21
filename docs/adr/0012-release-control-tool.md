@@ -14,12 +14,12 @@ administrator rights, where the tests run.
 ## Decision
 
 - A console tool, `tidholdctl`, shipped in every release archive, runs the operations: `update`, `rollback`, `status`
-  and `prune`. `update` also installs the first release; `deploy/install.sh` in the archive only prepares the machine
+  and `prune`. `update` also installs the first release. `deploy/install.sh` in the archive only prepares the machine
   (account, folders, service unit, settings under `/etc/tidhold`) and then calls it. Its logic is tested with fakes for the service manager and the network.
-- The active release is named in a text file, `current-release`, next to `releases/`; the previous one in
+- The active release is named in a text file, `current-release`, next to `releases/`. The previous one in
   `previous-release`. Both are replaced atomically (write a temporary file, then rename). The service starts
   `bin/tidhold-start`, which runs the server of the release named in `current-release`.
-- An archive carries a `release.json` with its version; the tool trusts that file, not the archive name. The archive
+- An archive carries a `release.json` with its version. The tool trusts that file, not the archive name. The archive
   must match its line in `SHA256SUMS.txt` before anything is extracted, and extraction refuses entries outside the
   release folder.
 - `update` extracts the new release, switches `current-release`, restarts the service with a command from its settings
@@ -27,7 +27,7 @@ administrator rights, where the tests run.
   the API refuses an anonymous call with 401, and an unknown public link gives 404. On any failure it switches back and
   restarts the previous release.
 - `rollback` switches to the previous release and checks it the same way. The database is not restored by default,
-  since migrations follow expand then contract (ADR 0004); `rollback --restore-database` stops the service and puts back
+  since migrations follow expand then contract (ADR 0004). `rollback --restore-database` stops the service and puts back
   the backup the server wrote before its last migration.
 - The administrator's settings live outside the releases, in `/etc/tidhold/tidhold.json` and
   `/etc/tidhold/tidholdctl.json`, named by the `TIDHOLD_SETTINGS` and `TIDHOLDCTL_SETTINGS` environment variables, so
@@ -38,14 +38,14 @@ administrator rights, where the tests run.
 ## Alternatives Considered
 
 ### Symbolic link `current`
-- **Pros**: the usual layout; `ls -l` shows the active release.
+- **Pros**: the usual layout. `ls -l` shows the active release.
 - **Cons**: cannot be created in tests on Windows without administrator rights.
 - **Why not**: a one-line text file is as atomic to replace, as easy to read (`cat current-release`) and testable
   everywhere.
 
 ### Shell scripts
-- **Pros**: nothing to build; familiar to administrators.
-- **Cons**: hard to test from the Windows pipeline; checksum, archive and HTTP checks are awkward and error prone.
+- **Pros**: nothing to build. Familiar to administrators.
+- **Cons**: hard to test from the Windows pipeline. Checksum, archive and HTTP checks are awkward and error prone.
 - **Why not**: the update and the rollback are the operations that must never fail silently.
 
 ### Update command inside the server
@@ -65,7 +65,7 @@ administrator rights, where the tests run.
 ### Risks
 - `SHA256SUMS.txt` comes from the same place as the archive: it detects a damaged download, not a forged release.
   Releases are now signed: see ADR 0017.
-- The tool runs as root to restart the service; it only reads archives the administrator gives it and writes under the
+- The tool runs as root to restart the service. It only reads archives the administrator gives it and writes under the
   installation folder. The archive is read twice (checksum, then extraction): it must sit in a folder only root can
   write, as the installation guide does.
 - `rollback --restore-database` writes, as root, into the data folder that the server's account owns. It refuses any

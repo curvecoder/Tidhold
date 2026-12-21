@@ -7,7 +7,7 @@ using Tidhold.Server.Files;
 namespace Tidhold.Server.Administration;
 
 /// <summary>
-/// Builds the administration view of accounts in a fixed number of queries, whatever the number of users; the storage used
+/// Builds the administration view of accounts in a fixed number of queries, whatever the number of users. The storage used
 /// comes from the usage cache and walks only the homes whose value expired.
 /// </summary>
 internal sealed class UserSummaryReader(TidholdDbContext database, UserManager<TidholdUser> users, StorageQuotaService quotas, TimeProvider timeProvider)

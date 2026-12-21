@@ -14,7 +14,7 @@
   let code = $state('')
   const task = new Task()
 
-  // Authenticator apps show the key in groups of four characters; the same grouping makes it easier to type by hand.
+  // Authenticator apps show the key in groups of four characters. The same grouping makes it easier to type by hand.
   const groupedKey = $derived(key?.sharedKey.match(/.{1,4}/g)?.join(' ') ?? '')
 
   async function requestKey() {

@@ -34,7 +34,7 @@ Le script :
 1. installe les paquets dont Tidhold a besoin (`ca-certificates`, `curl`, `openssl`) ;
 2. télécharge la dernière version pour ce processeur, avec `SHA256SUMS.txt` et `SHA256SUMS.txt.sig` ;
 3. vérifie la signature avec la clé de publication écrite dans le script lui-même, puis l'archive avec son empreinte, avant de lancer quoi que ce soit venant de l'archive ;
-4. demande s'il faut afficher l'aperçu des documents Office ; si oui, installe LibreOffice (environ 400 Mo) et bubblewrap, et règle `Tidhold:Previews:LibreOfficePath` sur l'enveloppe isolée ([aperçus](previews.fr.md)) ;
+4. demande s'il faut afficher l'aperçu des documents Office et, si oui, installe LibreOffice (environ 400 Mo) et bubblewrap, et règle `Tidhold:Previews:LibreOfficePath` sur l'enveloppe isolée ([aperçus](previews.fr.md)) ;
 5. lance `deploy/install.sh` (première installation) ou `tidholdctl update` (Tidhold déjà installé) ;
 6. affiche l'adresse du serveur et, à la première installation, le code de création du premier administrateur.
 
@@ -92,11 +92,11 @@ Une mise à jour ne touche jamais aux réglages de l'administrateur dans `/etc/t
 
 L'outil :
 
-1. copie l'archive, `SHA256SUMS.txt` et `SHA256SUMS.txt.sig` dans un dossier que seul root peut ouvrir, puis ne travaille que sur cette copie : un fichier remplacé entre-temps dans le dossier de téléchargement n'est jamais installé ; il refuse les liens, les périphériques et les archives plus grandes que `Tidhold:Releases:MaximumArchiveSize` ;
+1. copie l'archive, `SHA256SUMS.txt` et `SHA256SUMS.txt.sig` dans un dossier que seul root peut ouvrir, puis ne travaille que sur cette copie : un fichier remplacé entre-temps dans le dossier de téléchargement n'est jamais installé. Il refuse les liens, les périphériques et les archives plus grandes que `Tidhold:Releases:MaximumArchiveSize` ;
 2. vérifie que `SHA256SUMS.txt.sig` est la signature de `SHA256SUMS.txt` par la clé de `/etc/tidhold/release-signing.pub`, puis vérifie l'archive avec `SHA256SUMS.txt` ;
 3. l'extrait dans `/opt/tidhold/releases/<version>/`, en refusant la version en service, la précédente (utiliser `rollback`), et une version plus ancienne que celle en service sauf avec `--allow-downgrade`. Une version laissée par une mise à jour dont les contrôles ont échoué est remplacée : la même mise à jour peut être relancée une fois la cause corrigée ;
 4. écrit la nouvelle version dans `current-release` et l'ancienne dans `previous-release` ;
-5. redémarre le service ; le serveur sauvegarde la base avant de la migrer ;
+5. redémarre le service. Le serveur sauvegarde la base avant de la migrer ;
 6. attend `/health/ready`, puis vérifie que l'interface répond, que l'API refuse un appel anonyme et qu'un lien public inconnu donne 404.
 
 Si une étape échoue après la bascule, l'outil revient à l'ancienne version, la redémarre et sort avec le code 1. La sortie indique le contrôle en échec. Quand la version en échec est la première installée, il n'y a rien vers quoi revenir : l'outil la retire, pour qu'on puisse relancer l'installation une fois la cause corrigée.
@@ -115,7 +115,7 @@ Si la version précédente ne fonctionne pas avec la base migrée :
 /opt/tidhold/bin/tidholdctl rollback --restore-database
 ```
 
-Cette commande arrête le service, met la base actuelle de côté (`tidhold.db.replaced-<date>`), remet la sauvegarde écrite par le serveur au premier démarrage de la version actuelle, puis démarre la version précédente. Les modifications faites depuis cette sauvegarde sont perdues ; la copie mise de côté les conserve. L'outil refuse si aucune sauvegarde n'a été écrite depuis la bascule.
+Cette commande arrête le service, met la base actuelle de côté (`tidhold.db.replaced-<date>`), remet la sauvegarde écrite par le serveur au premier démarrage de la version actuelle, puis démarre la version précédente. Les modifications faites depuis cette sauvegarde sont perdues. La copie mise de côté les conserve. L'outil refuse si aucune sauvegarde n'a été écrite depuis la bascule.
 
 ## Autres commandes
 
@@ -156,7 +156,7 @@ La dernière ligne doit citer le nouveau dossier à côté de `/var/lib/tidhold`
 Un fichier ou un dossier supprimé va dans la corbeille de son propriétaire, dans un dossier `trash` à la racine de son emplacement de stockage, à côté de `homes`. Il y reste `Tidhold:Trash:RetentionDays` jours (30 par défaut), puis le serveur le supprime définitivement. D'ici là, il occupe toujours de la place sur le disque et figure dans vos sauvegardes. Un emplacement de stockage ne peut pas être retiré tant que sa corbeille contient des éléments : les utilisateurs les restaurent ou les suppriment, ou ils expirent.
 ## Comptes supprimés et quotas
 
-Supprimer un compte dans l'administration met ses fichiers de côté au lieu de les effacer : son dossier personnel et sa corbeille vont dans un dossier `deleted/<enregistrement>` à la racine de leur emplacement de stockage, à côté de `homes`. Le compte, ses partages et ses liens publics disparaissent ; le nom d'utilisateur redevient libre. La liste **Deleted accounts** de l'administration montre ce qui est gardé et la place que cela prend ; **Remove files** le supprime définitivement. D'ici là, vous pouvez copier les fichiers depuis `deleted/<enregistrement>/home` sur le disque, par exemple pour les remettre à quelqu'un. Un emplacement de stockage ne peut pas être retiré tant qu'il contient des fichiers d'un compte supprimé. La suppression d'un compte, comme celle de ses fichiers, attend que tous les emplacements de stockage qui peuvent les contenir soient accessibles.
+Supprimer un compte dans l'administration met ses fichiers de côté au lieu de les effacer : son dossier personnel et sa corbeille vont dans un dossier `deleted/<enregistrement>` à la racine de leur emplacement de stockage, à côté de `homes`. Le compte, ses partages et ses liens publics disparaissent. Le nom d'utilisateur redevient libre. La liste **Deleted accounts** de l'administration montre ce qui est gardé et la place que cela prend. **Remove files** le supprime définitivement. D'ici là, vous pouvez copier les fichiers depuis `deleted/<enregistrement>/home` sur le disque, par exemple pour les remettre à quelqu'un. Un emplacement de stockage ne peut pas être retiré tant qu'il contient des fichiers d'un compte supprimé. La suppression d'un compte, comme celle de ses fichiers, attend que tous les emplacements de stockage qui peuvent les contenir soient accessibles.
 
 Une limite d'espace par compte évite qu'une personne remplisse le disque pour tout le monde : fixez une valeur par défaut avec `Tidhold:Quotas:DefaultBytes`, et une autre limite, ou aucune, pour un compte dans l'administration. Les fichiers de la corbeille comptent jusqu'à leur suppression définitive.
 

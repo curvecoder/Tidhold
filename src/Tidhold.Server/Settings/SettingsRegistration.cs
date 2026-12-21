@@ -26,7 +26,7 @@ internal static class SettingsRegistration
             // Only the server's own classes: a change source on the logging settings would make logging depend on the database.
             services.AddSingleton(typeof(IOptionsChangeTokenSource<>).MakeGenericType(type), typeof(StoredSettingsChangeSource<>).MakeGenericType(type));
 
-            // Consumers of these classes read Value at each use; following the monitor lets a change apply at once.
+            // Consumers of these classes read Value at each use. Following the monitor lets a change apply at once.
             if (type.GetCustomAttribute<AppliesAtOnceAttribute>() is not null)
             {
                 services.AddSingleton(typeof(IOptions<>).MakeGenericType(type), typeof(LiveOptions<>).MakeGenericType(type));

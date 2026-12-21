@@ -100,7 +100,7 @@ internal static class SecondFactorEndpoints
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal)
             {
-                ["code"] = ["The code does not match; check the time on the phone and try the next code."],
+                ["code"] = ["The code does not match. Check the time on the phone and try the next code."],
             });
         }
 

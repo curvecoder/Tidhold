@@ -9,7 +9,7 @@ namespace Tidhold.Server.Previews;
 /// </summary>
 internal sealed partial class LibreOfficeConverter(IOptions<PreviewsOptions> options, PreviewCache cache, ILogger<LibreOfficeConverter> logger) : IDocumentConverter
 {
-    // Variables LibreOffice needs to start; everything else, settings given as environment variables included, stays with
+    // Variables LibreOffice needs to start. Everything else, settings given as environment variables included, stays with
     // the server.
     private static readonly string[] KeptVariables = ["PATH", "SystemRoot", "windir", "ComSpec", "LANG"];
 
@@ -101,7 +101,7 @@ internal sealed partial class LibreOfficeConverter(IOptions<PreviewsOptions> opt
 
     private static ProcessStartInfo StartInformation(string program, string document, DirectoryInfo work)
     {
-        // Arguments are passed one by one, never through a shell; the output folder comes just before the document, which
+        // Arguments are passed one by one, never through a shell. The output folder comes just before the document, which
         // a sandboxing wrapper may rely on (docs/operations/previews.md).
         var start = new ProcessStartInfo(program) { WorkingDirectory = work.FullName };
         foreach (var argument in new[]
@@ -147,13 +147,13 @@ internal sealed partial class LibreOfficeConverter(IOptions<PreviewsOptions> opt
     [LoggerMessage(Level = LogLevel.Error, Message = "LibreOffice could not be started from {Path}, set in Tidhold:Previews:LibreOfficePath: {Reason}")]
     private static partial void LogCannotStart(ILogger logger, string path, string reason);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "LibreOffice took longer than {Timeout} to convert {Path}; it was stopped.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "LibreOffice took longer than {Timeout} to convert {Path}. It was stopped.")]
     private static partial void LogTimedOut(ILogger logger, string path, TimeSpan timeout);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "LibreOffice made no PDF from {Path}.")]
     private static partial void LogNoOutput(ILogger logger, string path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The PDF made from {Path} has {Bytes} bytes, more than Tidhold:Previews:OutputMaximumBytes; it was dropped.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The PDF made from {Path} has {Bytes} bytes, more than Tidhold:Previews:OutputMaximumBytes. It was dropped.")]
     private static partial void LogTooLarge(ILogger logger, string path, long bytes);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The conversion folder {Path} could not be removed: {Reason}")]

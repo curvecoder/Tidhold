@@ -21,7 +21,7 @@ internal sealed record HomeMoveList(long RefreshMilliseconds, IEnumerable<HomeMo
 /// <param name="TargetLocation">Name of the location the home goes to.</param>
 /// <param name="State">queued, copying, switched, done, failed or cancelled.</param>
 /// <param name="BytesTotal">Size of the home, known once the copy starts.</param>
-/// <param name="BytesCopied">Bytes written so far; files changed during the copy are counted again.</param>
+/// <param name="BytesCopied">Bytes written so far. Files changed during the copy are counted again.</param>
 /// <param name="Error">What stopped the move, or what is left to do by hand.</param>
 /// <param name="OldCopyKept">Whether the old folder is still kept in the source location.</param>
 /// <param name="RequestedAt">When the move was asked for.</param>

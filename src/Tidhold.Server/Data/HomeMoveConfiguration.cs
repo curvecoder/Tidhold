@@ -15,7 +15,7 @@ internal sealed class HomeMoveConfiguration : IEntityTypeConfiguration<HomeMove>
         builder.Property(entity => entity.FinishedAt).HasConversion(new DateTimeOffsetToBinaryConverter());
         builder.HasIndex(entity => entity.RequestedAt);
         builder.HasOne<TidholdUser>().WithMany().HasForeignKey(entity => entity.UserId).OnDelete(DeleteBehavior.Cascade);
-        // Removing a location removes the history of the moves from or to it; a running move keeps it (see its removal).
+        // Removing a location removes the history of the moves from or to it. A running move keeps it (see its removal).
         builder.HasOne<StorageLocation>().WithMany().HasForeignKey(entity => entity.SourceLocationId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<StorageLocation>().WithMany().HasForeignKey(entity => entity.TargetLocationId).OnDelete(DeleteBehavior.Cascade);
 

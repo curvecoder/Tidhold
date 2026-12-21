@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Tidhold.Server.Tests;
 
 /// <summary>
-/// Creates a link to a directory. Windows grants symbolic links to administrators only, so a junction is used there; both are
+/// Creates a link to a directory. Windows grants symbolic links to administrators only, so a junction is used there. Both are
 /// reparse points that lead outside the folder that holds them.
 /// </summary>
 internal static class DirectoryLink

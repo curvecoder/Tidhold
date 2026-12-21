@@ -22,7 +22,7 @@ has the owner's display name, and a slash of the display name becomes a dash.
 
 Locks are kept in memory by `FileLockStore`, keyed by the owner's home path, so a lock taken through a share holds in
 the home and the other way round. Any write resolved through `FileRequestResolver` (WebDAV and the web interface
-alike) answers 423 while another client's lock covers the entry; deleting, moving or overwriting is also refused while a
+alike) answers 423 while another client's lock covers the entry. Deleting, moving or overwriting is also refused while a
 lock is below the entry. Sharing and creating a link write nothing and ignore locks. The holder writes by sending its
 token in the `If` header. A lock lasts `Tidhold:Dav:LockTimeout`, is renewed by a `LOCK` without body, is released by its
 account or by the owner of the files (who may break the lock of someone they shared them with), and goes when its entry
@@ -33,14 +33,14 @@ to reading, or when the folder stops being shared. An account holds at most `Tid
 
 ### Shares mounted inside the home, under a `Shared` folder
 - **Pros**: one URL to mount.
-- **Cons**: a folder of the home that is not on its disk; quotas, moves, the trash and versions would all need to
+- **Cons**: a folder of the home that is not on its disk. Quotas, moves, the trash and versions would all need to
   tell it apart.
 - **Why not**: a separate root keeps the home and each share in their own space, as the API already does.
 
 ### Locks stored in the database
 - **Pros**: they survive a restart.
 - **Cons**: a write and a cleanup on every lock and renewal, for a state clients renew every few minutes.
-- **Why not**: after a restart clients take their locks again before they write; losing them for that moment is the
+- **Why not**: after a restart clients take their locks again before they write. Losing them for that moment is the
   same as a lock that expired.
 
 ## Consequences
@@ -50,7 +50,7 @@ to reading, or when the folder stops being shared. An account holds at most `Tid
 - Two devices cannot write over each other's open document, and the web interface tells why a file cannot be changed.
 
 ### Negative
-- A restart drops every lock; a client that writes without taking a lock again is not stopped.
+- A restart drops every lock. A client that writes without taking a lock again is not stopped.
 - A lock taken by a client that crashed blocks the entry until it expires.
 
 ### Risks
@@ -58,5 +58,5 @@ to reading, or when the folder stops being shared. An account holds at most `Tid
   release it, and taking back the right drops it.
 - The check and the write are not atomic: a lock taken between them does not stop that write, as before locks existed.
 - A lock of depth 0 on a folder does not stop another client from adding or removing entries in it, which RFC 4918
-  would; Windows and macOS lock files, not folders, so this is left as it is.
+  would. Windows and macOS lock files, not folders, so this is left as it is.
 - Unbounded locks could fill memory: each account is capped, and expired locks are dropped at every use of the store.

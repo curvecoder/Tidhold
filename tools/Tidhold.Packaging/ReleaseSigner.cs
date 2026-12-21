@@ -6,7 +6,7 @@ namespace Tidhold.Packaging;
 public static class ReleaseSigner
 {
     /// <summary>Writes a new key pair: the private key stays with the maintainer, the public key ships with Tidhold.</summary>
-    /// <exception cref="IOException">A private key is already there; it is never replaced, since every installation trusts it.</exception>
+    /// <exception cref="IOException">A private key is already there. It is never replaced, since every installation trusts it.</exception>
     public static async Task CreateKeysAsync(string privateKeyFile, string publicKeyFile, CancellationToken cancellationToken)
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);

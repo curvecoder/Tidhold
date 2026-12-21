@@ -7,7 +7,7 @@ internal sealed class Share
 
     public Guid OwnerId { get; init; }
 
-    /// <summary>Folder relative to the owner's home, names separated by "/", in composed form; rewritten when the folder moves.</summary>
+    /// <summary>Folder relative to the owner's home, names separated by "/", in composed form. Rewritten when the folder moves.</summary>
     public required string Path { get; set; }
 
     public DateTimeOffset CreatedAt { get; init; }
@@ -15,7 +15,7 @@ internal sealed class Share
     public List<ShareGrant> Grants { get; init; } = [];
 }
 
-/// <summary>What a grantee may do in a share; each right includes the ones before it.</summary>
+/// <summary>What a grantee may do in a share. Each right includes the ones before it.</summary>
 internal enum ShareRight
 {
     Read = 1,

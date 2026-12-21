@@ -5,10 +5,10 @@ internal sealed class PasskeyOptions
 {
     public const string SectionName = "Tidhold:Passkeys";
 
-    /// <summary>Domain the passkeys are bound to; empty means the host name of each request.</summary>
+    /// <summary>Domain the passkeys are bound to. Empty means the host name of each request.</summary>
     public string ServerDomain { get; init; } = string.Empty;
 
-    /// <summary>Time the browser leaves the user to answer the authenticator; a hint the browser may ignore.</summary>
+    /// <summary>Time the browser leaves the user to answer the authenticator. A hint the browser may ignore.</summary>
     public TimeSpan AuthenticatorTimeout { get; init; } = TimeSpan.FromMinutes(5);
 
     public int NameMaximumLength { get; init; } = 64;

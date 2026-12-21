@@ -13,7 +13,7 @@ internal sealed class AccountLinkService(TidholdDbContext database, TimeProvider
     {
         var now = timeProvider.GetUtcNow();
 
-        // Only the newest link works, so a link handed to the wrong person is cancelled by issuing another; expired rows go too.
+        // Only the newest link works, so a link handed to the wrong person is cancelled by issuing another. Expired rows go too.
         await database.AccountLinks
             .Where(link => (link.UserId == userId && link.Purpose == purpose) || link.ExpiresAt <= now)
             .ExecuteDeleteAsync(cancellationToken)
@@ -45,7 +45,7 @@ internal sealed class AccountLinkService(TidholdDbContext database, TimeProvider
     public Task RevokeAllAsync(Guid userId, CancellationToken cancellationToken) =>
         database.AccountLinks.Where(link => link.UserId == userId).ExecuteDeleteAsync(cancellationToken);
 
-    /// <summary>Removes the link; false when another request used it first.</summary>
+    /// <summary>Removes the link, and false when another request used it first.</summary>
     public async Task<bool> ConsumeAsync(AccountLink link, CancellationToken cancellationToken) =>
         await database.AccountLinks.Where(row => row.Id == link.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) == 1;
 }

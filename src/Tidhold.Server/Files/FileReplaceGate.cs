@@ -12,7 +12,7 @@ internal sealed class FileReplaceGate
     /// <summary>Waits until no other replace of the file runs, then holds it until the returned object is disposed.</summary>
     public async Task<IDisposable> EnterAsync(Guid ownerId, string homePath, CancellationToken cancellationToken)
     {
-        // Windows names the same file in any case; Linux keeps two names that differ by case apart.
+        // Windows names the same file in any case. Linux keeps two names that differ by case apart.
         var key = (ownerId, OperatingSystem.IsWindows() ? homePath.ToUpperInvariant() : homePath);
         Entry entry;
         lock (sync)

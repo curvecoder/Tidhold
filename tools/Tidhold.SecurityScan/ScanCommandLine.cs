@@ -98,7 +98,7 @@ internal static class ScanCommandLine
         var (findings, read, missing) = await ReportFolder.ReadAsync(folder, cancellationToken).ConfigureAwait(false);
         var accepted = await ReportFolder.ReadAcceptedAsync(acceptedFile, cancellationToken).ConfigureAwait(false);
         var result = FindingEvaluation.Evaluate(findings, accepted, failOn);
-        // A scanner that ran but wrote no report scanned nothing; the calling script names the reports its scanners must write.
+        // A scanner that ran but wrote no report scanned nothing. The calling script names the reports its scanners must write.
         var absent = expected.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(name => !read.Contains(name, StringComparer.Ordinal)).ToList();
         var summary = ScanSummary.Format(result, read, missing, failOn, absent);
         await File.WriteAllTextAsync(Path.Combine(folder, "summary.md"), summary, cancellationToken).ConfigureAwait(false);
@@ -117,7 +117,7 @@ internal static class ScanCommandLine
         return 2;
     }
 
-    // Options come as "--name value" pairs; anything else is a mistake in the calling script.
+    // Options come as "--name value" pairs. Anything else is a mistake in the calling script.
     private static Dictionary<string, string>? ReadOptions(IReadOnlyList<string> words)
     {
         if (words.Count % 2 != 0)

@@ -19,7 +19,7 @@ office=${TIDHOLD_OFFICE:-ask}
 releases_url=${TIDHOLD_RELEASES_URL:-https://github.com/$repository/releases/download}
 api_url=${TIDHOLD_API_URL:-https://api.github.com}
 
-# Downloads go over HTTPS only, redirects included; file:// is accepted only when a setting names it, for tests.
+# Downloads go over HTTPS only, redirects included. file:// is accepted only when a setting names it, for tests.
 fetch() {
   case $1 in
     file://*) curl -fsSL --retry 3 "$@" ;;
@@ -61,7 +61,7 @@ esac
 echo "Installing the packages Tidhold needs..."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-# .NET reads TLS certificates and calls OpenSSL; openssl also checks the release signature below.
+# .NET reads TLS certificates and calls OpenSSL. openssl also checks the release signature below.
 apt-get install -y -qq --no-install-recommends ca-certificates curl openssl tar coreutils >/dev/null
 
 if [ "$version" = latest ]; then
@@ -110,7 +110,7 @@ cmp -s "$work/release-signing.pub" "$work/release/deploy/release-signing.pub" \
 
 if [ -x /opt/tidhold/bin/tidholdctl ] && [ -f /opt/tidhold/current-release ]; then
   echo "Tidhold $(cat /opt/tidhold/current-release) is installed: updating it."
-  # The service file of the new release, so that its restrictions reach existing servers; the administrator's own lines
+  # The service file of the new release, so that its restrictions reach existing servers. The administrator's own lines
   # live in tidhold.service.d and are kept. A rollback keeps this file: older releases run under it too.
   install -m 644 "$work/release/deploy/systemd/tidhold.service" /etc/systemd/system/tidhold.service
   command -v systemctl >/dev/null 2>&1 && systemctl daemon-reload
@@ -120,7 +120,7 @@ if [ -x /opt/tidhold/bin/tidholdctl ] && [ -f /opt/tidhold/current-release ]; th
   fi
   # The tidholdctl of the new release runs the update, so that a fix to tidholdctl helps the very update that brings it:
   # the one of 0.3.0 probed 127.0.0.1 even when the server listened on another address, and rolled every update back.
-  # The archive is already checked; its tidholdctl runs from a folder under /opt/tidhold, since /tmp may be noexec.
+  # The archive is already checked. Its tidholdctl runs from a folder under /opt/tidhold, since /tmp may be noexec.
   # tidholdctl checks the signature again, with the key installed the first time.
   ctl=$(mktemp -d /opt/tidhold/.ctl-XXXXXX)
   cp -a "$work/release/ctl/." "$ctl/"
@@ -136,7 +136,7 @@ else
 fi
 
 # Restarts the server after a change of its drop-ins and waits until it answers again, so that the script ends on a
-# working server; tidholdctl knows the address the server listens on.
+# working server. tidholdctl knows the address the server listens on.
 restart_and_wait() {
   systemctl daemon-reload
   systemctl restart tidhold
@@ -148,7 +148,7 @@ restart_and_wait() {
   done
 }
 
-# Thumbnails are made in a bubblewrap sandbox when the server can create one (ADR 0018); without it they are still made in
+# Thumbnails are made in a bubblewrap sandbox when the server can create one (ADR 0018). Without it they are still made in
 # a separate process. This comes after a successful installation, so a refused release changes nothing on the server.
 apt-get install -y -qq --no-install-recommends bubblewrap >/dev/null
 install -m 755 "$work/release/deploy/thumbnails/tidhold-thumbnail" /usr/local/bin/tidhold-thumbnail
@@ -180,7 +180,7 @@ if [ "$office" = yes ]; then
   echo "Installing LibreOffice..."
   apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress >/dev/null
   install -m 755 "$work/release/deploy/libreoffice/tidhold-soffice" /usr/local/bin/tidhold-soffice
-  # Tidhold refuses to start when this path names no file; the drop-in survives the updates of the service file.
+  # Tidhold refuses to start when this path names no file. The drop-in survives the updates of the service file.
   printf '[Service]\nEnvironment=Tidhold__Previews__LibreOfficePath=/usr/local/bin/tidhold-soffice\n' \
     >/etc/systemd/system/tidhold.service.d/office.conf
   if grep -q '"LibreOfficePath": *"[^"]' /etc/tidhold/tidhold.json; then

@@ -95,7 +95,7 @@ app.MapTidholdChat();
 app.MapTidholdDav();
 app.MapTidholdActivity();
 
-// An unknown API route answers 404 in problem+json; without it the interface fallback would answer 200 with index.html.
+// An unknown API route answers 404 in problem+json. Without it the interface fallback would answer 200 with index.html.
 // Both fallbacks are public: every other endpoint requires a session unless it says otherwise.
 app.MapFallback("/api/{**path}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound)).AllowAnonymous();
 app.MapTidholdInterfaceFallback();

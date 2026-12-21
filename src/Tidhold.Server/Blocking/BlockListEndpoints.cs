@@ -9,7 +9,7 @@ namespace Tidhold.Server.Blocking;
 /// <summary>The block list as an administrator manages it: list, add, remove.</summary>
 internal static class BlockListEndpoints
 {
-    // Matches the database column; a reason is a short note for the administrators, not a setting.
+    // Matches the database column. A reason is a short note for the administrators, not a setting.
     private const int ReasonMaximumLength = 256;
 
     public static RouteGroupBuilder MapBlockListEndpoints(this RouteGroupBuilder administration)
@@ -61,7 +61,7 @@ internal static class BlockListEndpoints
             .ConfigureAwait(false);
         if (await database.BlockedNetworks.CountAsync(context.RequestAborted).ConfigureAwait(false) >= options.Value.MaximumEntries)
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "The block list is full; remove entries or raise Tidhold:BlockList:MaximumEntries.");
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "The block list is full. Remove entries or raise Tidhold:BlockList:MaximumEntries.");
         }
 
         var entry = new BlockedNetwork
@@ -88,7 +88,7 @@ internal static class BlockListEndpoints
         return removed == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
-    // Blocking the administrator's own address would lock them out of the screen that lifts the block; blocking the proxy
+    // Blocking the administrator's own address would lock them out of the screen that lifts the block. Blocking the proxy
     // or the loopback would refuse every request that reaches the server without a forwarded address, health probes included.
     private static string? ProtectedAddressInside(IPNetwork network, IPAddress? own, ReverseProxyOptions reverseProxy)
     {
@@ -121,7 +121,7 @@ internal static class BlockListEndpoints
 
         if (request.Duration is { } duration && (duration <= TimeSpan.Zero || duration > maximumDuration))
         {
-            errors["duration"] = [$"A duration must be positive and at most {maximumDuration}; leave it empty for a block without end."];
+            errors["duration"] = [$"A duration must be positive and at most {maximumDuration}. Leave it empty for a block without end."];
         }
 
         return errors.Count == 0 ? null : TypedResults.ValidationProblem(errors);

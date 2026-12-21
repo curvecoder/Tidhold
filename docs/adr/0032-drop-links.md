@@ -13,14 +13,14 @@ A family member often needs files from someone without an account: the photos of
 
 A public link to a folder may be a drop link (`IsDrop`). Its page shows a form to send files and nothing of the folder:
 no listing, no download, no archive. The visitor posts the files to `/s/{token}/drop` as `multipart/form-data`. Every file is
-staged in the location's `.uploads` folder first; none is placed unless all fit the link's amount (`DropLimitBytes`, at most
+staged in the location's `.uploads` folder first. None is placed unless all fit the link's amount (`DropLimitBytes`, at most
 `PublicLinks:MaximumDropMegabytes`), the owner's quota and the free space. The bytes are counted on the link in one
 conditional `UPDATE` before the files are placed, so two sends at once cannot both use its last room. A taken name is never
 replaced: the file gets a numbered name (`photo (2).jpg`), and the receipt lists only the names the visitor sent, so it does
 not reveal what the folder holds. The route has no anti-forgery token, like the password form: it refuses posts whose
 `Sec-Fetch-Site` or `Origin` name another site, and it needs the link's password when the link has one.
 
-Link pages take their language from `Accept-Language`, through the server texts of ADR 0031; every text of a page goes
+Link pages take their language from `Accept-Language`, through the server texts of ADR 0031. Every text of a page goes
 through one call (`LinkPageText.T`) that the architecture test checks.
 
 ## Alternatives Considered
@@ -42,9 +42,9 @@ through one call (`LinkPageText.T`) that the architecture test checks.
 - A refused send leaves nothing in the folder.
 
 ### Negative
-- No progress bar on the visitor's page; a large send shows only the browser's own indicator.
+- No progress bar on the visitor's page. A large send shows only the browser's own indicator.
 - The bytes of a send that fails after counting (no free numbered name) stay counted on the link.
 
 ### Risks
 - A drop link is a way for strangers to write to the server: it expires, has an amount, counts against the owner's quota and
-  can be revoked at once; its files land in the owner's folder like any other upload.
+  can be revoked at once. Its files land in the owner's folder like any other upload.

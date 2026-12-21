@@ -4,7 +4,7 @@ Toute valeur qu'un administrateur peut avoir à changer est un réglage. Tidhold
 
 1. `appsettings.json` à côté de l'exécutable, qui liste chaque réglage avec sa valeur par défaut ;
 2. `appsettings.<Environnement>.json`, s'il existe ;
-3. le fichier nommé par la variable d'environnement `TIDHOLD_SETTINGS`, hors des versions pour que les mises à jour le conservent (`/etc/tidhold/tidhold.json` avec le service fourni) ; le serveur ne démarre pas si la variable nomme un fichier absent ;
+3. le fichier nommé par la variable d'environnement `TIDHOLD_SETTINGS`, hors des versions pour que les mises à jour le conservent (`/etc/tidhold/tidhold.json` avec le service fourni). Le serveur ne démarre pas si la variable nomme un fichier absent ;
 4. les variables d'environnement, avec `__` à la place de `:` (par exemple `Tidhold__Storage__DataDirectory=/var/lib/tidhold`) ;
 5. les arguments de la ligne de commande (`--Tidhold:Storage:DataDirectory=/var/lib/tidhold`).
 
@@ -16,7 +16,7 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:Storage:DataDirectory` | aucun, obligatoire | Dossier où Tidhold garde ses données. Créé au démarrage s'il manque ; le démarrage s'arrête s'il n'est pas accessible en écriture. |
+| `Tidhold:Storage:DataDirectory` | aucun, obligatoire | Dossier où Tidhold garde ses données. Créé au démarrage s'il manque. Le démarrage s'arrête s'il n'est pas accessible en écriture. |
 | `Tidhold:Storage:MinimumFreeSpaceMegabytes` | `1024` | Sous cet espace libre sur le disque du dossier de données, `/health/ready` indique `Degraded`. `0` désactive l'alerte. |
 
 ## Base de données
@@ -25,7 +25,7 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 |---------|--------|-------------|
 | `Tidhold:Database:FileName` | `tidhold.db` | Fichier de la base SQLite dans le dossier de données. Un nom seul, sans dossier. Si le fichier disparaît pendant que le serveur tourne, `/health/ready` répond `Unhealthy` et aucune base vide n'est créée à sa place. |
 | `Tidhold:Database:BackupDirectory` | `backups` dans le dossier de données | Dossier où la base est copiée avant qu'une mise à jour change son schéma. Le placer sur un autre disque permet de survivre à la perte du disque de données. |
-| `Tidhold:Database:BackupsToKeep` | `10` | Nombre de copies gardées ; les plus anciennes sont supprimées après chaque nouvelle copie. Au moins `1`, puisque la copie est ce qui permet le retour arrière. |
+| `Tidhold:Database:BackupsToKeep` | `10` | Nombre de copies gardées. Les plus anciennes sont supprimées après chaque nouvelle copie. Au moins `1`, puisque la copie est ce qui permet le retour arrière. |
 
 ## Comptes
 
@@ -36,12 +36,12 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 | `Tidhold:Accounts:UserNameMaximumLength` | `64` | Longueur maximale d'un nom d'utilisateur, de `1` à `256`. |
 | `Tidhold:Accounts:DisplayNameMaximumLength` | `100` | Longueur maximale d'un nom affiché. |
 | `Tidhold:Accounts:RequestBodyLimit` | `16384` | Taille maximale, en octets, du corps des requêtes de connexion, d'installation et de compte. Une requête plus grosse reçoit `413`. Au moins `1024`. |
-| `Tidhold:Accounts:SessionLifetime` | `14.00:00:00` | Une session se termine après ce délai sans aucune requête ; chaque requête la prolonge. |
+| `Tidhold:Accounts:SessionLifetime` | `14.00:00:00` | Une session se termine après ce délai sans aucune requête. Chaque requête la prolonge. |
 | `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | Fréquence à laquelle une session est vérifiée auprès de son compte, pour qu'un changement de mot de passe ou « déconnecter partout » ferme les autres sessions dans ce délai. `00:00:00` vérifie chaque requête. |
-| `Tidhold:Accounts:CookieNamePrefix` | `__Host-tidhold` | Début du nom des cookies. Deux instances sur le même nom d'hôte (ports différents) doivent avoir des préfixes différents. Lettres, chiffres, `-` et `_` seulement ; garder `__Host-` pour que les navigateurs imposent des cookies sécurisés. |
+| `Tidhold:Accounts:CookieNamePrefix` | `__Host-tidhold` | Début du nom des cookies. Deux instances sur le même nom d'hôte (ports différents) doivent avoir des préfixes différents. Lettres, chiffres, `-` et `_` seulement. Garder `__Host-` pour que les navigateurs imposent des cookies sécurisés. |
 | `Tidhold:Accounts:AuthenticatorIssuer` | `Tidhold` | Nom que l'application d'authentification affiche à côté du compte. |
 | `Tidhold:Accounts:RecoveryCodeCount` | `10` | Codes de secours à usage unique donnés à l'activation de l'application d'authentification ou au renouvellement des codes. |
-| `Tidhold:Accounts:SecondFactorTimeout` | `00:05:00` | Délai entre le mot de passe et le code d'une connexion ; passé ce délai, le mot de passe est redemandé. |
+| `Tidhold:Accounts:SecondFactorTimeout` | `00:05:00` | Délai entre le mot de passe et le code d'une connexion. Passé ce délai, le mot de passe est redemandé. |
 | `Tidhold:Accounts:InvitationLifetime` | `7.00:00:00` | Durée de validité du lien qui permet à un nouvel utilisateur de choisir son premier mot de passe. |
 | `Tidhold:Accounts:ResetLinkLifetime` | `1.00:00:00` | Durée de validité d'un lien de réinitialisation du mot de passe. Émettre un nouveau lien annule le précédent. |
 | `Tidhold:Accounts:SetupCodeFile` | `setup-code` dans le dossier de données | Tant qu'aucun compte n'existe, le serveur écrit ici le code exigé pour créer le premier administrateur, ainsi que dans son journal. Le fichier est supprimé dès que l'administrateur existe. |
@@ -51,7 +51,7 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Administration:AllowedNetworks` | vide | Réseaux au format CIDR, par exemple `192.168.1.0/24`, depuis lesquels l'administration répond. Vide autorise tous les réseaux. L'adresse vérifiée est celle du client après les proxys de confiance (voir [Reverse proxy](#reverse-proxy)). L'administration exige en plus un administrateur connecté avec deux facteurs, quel que soit ce réglage. |
-| `Tidhold:ApiDocument:Enabled` | `false` | Publie le document OpenAPI du serveur à l'adresse `/api/admin/openapi.json`, derrière les mêmes contrôles que l'administration. Destiné aux instances de test, où la [suite de tests de sécurité](operations/security-tests.fr.md) l'active ; à laisser désactivé en production. |
+| `Tidhold:ApiDocument:Enabled` | `false` | Publie le document OpenAPI du serveur à l'adresse `/api/admin/openapi.json`, derrière les mêmes contrôles que l'administration. Destiné aux instances de test, où la [suite de tests de sécurité](operations/security-tests.fr.md) l'active. À laisser désactivé en production. |
 
 Avec la liste vide par défaut, l'administration est accessible depuis Internet et protégée uniquement par les deux facteurs de l'administrateur. Derrière un reverse proxy, ce réglage ne fonctionne qu'une fois le proxy déclaré dans les réglages [Reverse proxy](#reverse-proxy) : sinon toutes les requêtes semblent venir de l'adresse du proxy, en général dans un réseau privé, et la restriction laisse passer tout le monde.
 
@@ -59,7 +59,7 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:BlockList:MaximumEntries` | `10000` | Nombre de réseaux que la liste de blocage peut contenir. Les administrateurs les ajoutent depuis l'écran d'administration ; la liste est gardée en mémoire et vérifiée avant tout autre traitement d'une requête. Les entrées expirées sont supprimées à l'ajout d'une nouvelle. |
+| `Tidhold:BlockList:MaximumEntries` | `10000` | Nombre de réseaux que la liste de blocage peut contenir. Les administrateurs les ajoutent depuis l'écran d'administration. La liste est gardée en mémoire et vérifiée avant tout autre traitement d'une requête. Les entrées expirées sont supprimées à l'ajout d'une nouvelle. |
 | `Tidhold:BlockList:MaximumDuration` | `365.00:00:00` | Durée maximale qu'un administrateur peut donner à un blocage. Un blocage sans durée dure jusqu'à son retrait. |
 
 ## Fichiers
@@ -71,12 +71,12 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 | `Tidhold:Files:MaximumUploadBytes` | `10737418240` | Taille maximale d'un fichier envoyé, en octets (10 Gio par défaut). Nginx Proxy Manager doit aussi accepter des corps de cette taille (`client_max_body_size`). |
 | `Tidhold:Files:TransferBufferBytes` | `81920` | Tampon qui fait passer un envoi du réseau au disque, entre 4096 et 4194304 octets. Chaque envoi en cours en occupe un. |
 | `Tidhold:Files:FreeSpaceCheckBytes` | `67108864` | Pendant la réception d'un envoi, l'espace libre de son disque est relu après chaque tranche de ce nombre d'octets (64 Mio). Un envoi qui laisserait moins que `Tidhold:Storage:MinimumFreeSpaceMegabytes` s'arrête avec une erreur 507. |
-| `Tidhold:Files:MaximumConcurrentUploadsPerUser` | `4` | Nombre d'envois qu'un utilisateur peut faire en même temps ; au-delà, la réponse est 429. |
-| `Tidhold:Files:MaximumListingEntries` | `10000` | Nombre maximal d'éléments renvoyés pour un dossier, dossiers d'abord puis par nom ; la liste signale quand il y en a davantage. |
+| `Tidhold:Files:MaximumConcurrentUploadsPerUser` | `4` | Nombre d'envois qu'un utilisateur peut faire en même temps. Au-delà, la réponse est 429. |
+| `Tidhold:Files:MaximumListingEntries` | `10000` | Nombre maximal d'éléments renvoyés pour un dossier, dossiers d'abord puis par nom. La liste signale quand il y en a davantage. |
 | `Tidhold:Files:DefaultLocationFolder` | `files` | Dossier du premier emplacement de stockage, créé à la première utilisation. Un chemin relatif part de `Tidhold:Storage:DataDirectory`. Doit désigner un dossier situé dans le dossier de données. Utilisé seulement tant qu'aucun emplacement n'existe. |
 | `Tidhold:Files:DefaultLocationName` | `Default` | Nom affiché du premier emplacement de stockage. |
 | `Tidhold:Files:LocationNameMaximumLength` | `64` | Longueur maximale du nom d'un emplacement de stockage, entre 1 et 64. |
-| `Tidhold:Files:HomeArchiveName` | `Files` | Nom de l'archive quand un utilisateur télécharge tout son dossier personnel, sans `.zip` ; l'archive de tout autre dossier prend le nom du dossier. |
+| `Tidhold:Files:HomeArchiveName` | `Files` | Nom de l'archive quand un utilisateur télécharge tout son dossier personnel, sans `.zip`. L'archive de tout autre dossier prend le nom du dossier. |
 | `Tidhold:Files:ArchiveCompressionLevel` | `Fastest` | Compression des archives de dossiers : `Fastest`, `Optimal`, `SmallestSize` ou `NoCompression`. Les photos et vidéos sont déjà compressées : `Fastest` donne presque la même taille pour peu de temps de calcul. |
 
 ## Corbeille
@@ -92,28 +92,28 @@ Un fichier ou un dossier supprimé va dans la corbeille de son propriétaire, da
 
 ## Recherche
 
-Le champ de recherche de la barre du haut trouve les fichiers et dossiers dont le nom contient le texte, sans tenir compte de la casse, dans l'espace de l'utilisateur et dans les dossiers partagés avec lui (ADR 0030). Les liens ne sont pas suivis. La recherche lit le disque à chaque demande ; les limites empêchent une recherche de l'occuper trop longtemps.
+Le champ de recherche de la barre du haut trouve les fichiers et dossiers dont le nom contient le texte, sans tenir compte de la casse, dans l'espace de l'utilisateur et dans les dossiers partagés avec lui (ADR 0030). Les liens ne sont pas suivis. La recherche lit le disque à chaque demande. Les limites empêchent une recherche de l'occuper trop longtemps.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Search:MinimumQueryLength` | `2` | Nombre minimal de caractères recherchés, entre 1 et 255. |
 | `Tidhold:Search:MaximumQueryLength` | `255` | Nombre maximal de caractères recherchés, entre le minimum et 255. |
-| `Tidhold:Search:MaximumResults` | `200` | Nombre maximal de résultats renvoyés, entre 1 et 10000 ; la réponse signale quand il y en avait davantage. |
-| `Tidhold:Search:MaximumScannedEntries` | `200000` | Nombre maximal de fichiers et dossiers lus pour une recherche, entre 1 et 10000000 ; la réponse signale quand la recherche s'est arrêtée avant la fin. |
+| `Tidhold:Search:MaximumResults` | `200` | Nombre maximal de résultats renvoyés, entre 1 et 10000. La réponse signale quand il y en avait davantage. |
+| `Tidhold:Search:MaximumScannedEntries` | `200000` | Nombre maximal de fichiers et dossiers lus pour une recherche, entre 1 et 10000000. La réponse signale quand la recherche s'est arrêtée avant la fin. |
 
 ## Versions
 
-Quand un fichier est remplacé, par un envoi avec **Replace**, par WebDAV ou par la restauration d'une version, son contenu précédent est gardé comme version dans le dossier de la corbeille de son emplacement de stockage (ADR 0028). Le panneau du fichier liste les versions, les télécharge, les restaure ou les supprime ; une restauration garde aussi le contenu actuel comme version. Les versions suivent un fichier déplacé ou renommé, sont supprimées avec lui, comptent dans l'espace du propriétaire du fichier et sont supprimées par la même purge que la corbeille. Une version qui ne tiendrait pas dans le quota du propriétaire n'est pas gardée : le fichier est remplacé sans version.
+Quand un fichier est remplacé, par un envoi avec **Replace**, par WebDAV ou par la restauration d'une version, son contenu précédent est gardé comme version dans le dossier de la corbeille de son emplacement de stockage (ADR 0028). Le panneau du fichier liste les versions, les télécharge, les restaure ou les supprime. Une restauration garde aussi le contenu actuel comme version. Les versions suivent un fichier déplacé ou renommé, sont supprimées avec lui, comptent dans l'espace du propriétaire du fichier et sont supprimées par la même purge que la corbeille. Une version qui ne tiendrait pas dans le quota du propriétaire n'est pas gardée : le fichier est remplacé sans version.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Versions:Enabled` | `true` | Indique si le remplacement d'un fichier garde son contenu précédent. Les versions déjà gardées restent jusqu'à leur expiration. |
 | `Tidhold:Versions:RetentionDays` | `30` | Nombre de jours pendant lesquels une version est gardée, entre 1 et 3650. |
-| `Tidhold:Versions:MaximumPerFile` | `10` | Nombre maximal de versions gardées pour un fichier, entre 1 et 1000 ; la plus ancienne part quand une nouvelle est gardée. |
+| `Tidhold:Versions:MaximumPerFile` | `10` | Nombre maximal de versions gardées pour un fichier, entre 1 et 1000. La plus ancienne part quand une nouvelle est gardée. |
 
 ## Quotas
 
-Un administrateur peut limiter l'espace de chaque compte (ADR 0021). L'espace utilisé par un compte comprend son dossier personnel, sa corbeille et les versions de ses fichiers ; les fichiers envoyés dans un partage comptent pour le propriétaire du partage. Un envoi qui dépasserait la limite est refusé avec `507`. L'administration fixe une limite par compte, qui remplace celle par défaut : un nombre d'octets, ou 0 pour aucune limite.
+Un administrateur peut limiter l'espace de chaque compte (ADR 0021). L'espace utilisé par un compte comprend son dossier personnel, sa corbeille et les versions de ses fichiers. Les fichiers envoyés dans un partage comptent pour le propriétaire du partage. Un envoi qui dépasserait la limite est refusé avec `507`. L'administration fixe une limite par compte, qui remplace celle par défaut : un nombre d'octets, ou 0 pour aucune limite.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
@@ -122,7 +122,7 @@ Un administrateur peut limiter l'espace de chaque compte (ADR 0021). L'espace ut
 
 ## Déplacement des dossiers personnels
 
-Un administrateur peut déplacer le dossier personnel d'un utilisateur vers un autre emplacement de stockage (ADR 0013). Le dossier est en lecture seule pendant le déplacement ; la cible doit garder `Tidhold:Storage:MinimumFreeSpaceMegabytes` libres une fois le dossier copié.
+Un administrateur peut déplacer le dossier personnel d'un utilisateur vers un autre emplacement de stockage (ADR 0013). Le dossier est en lecture seule pendant le déplacement. La cible doit garder `Tidhold:Storage:MinimumFreeSpaceMegabytes` libres une fois le dossier copié.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
@@ -136,31 +136,31 @@ Un administrateur peut déplacer le dossier personnel d'un utilisateur vers un a
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Shares:DirectoryQueryMinimumLength` | `2` | Nombre minimal de caractères à saisir pour chercher des personnes et des groupes avec qui partager, pour qu'une requête ne puisse pas lister tous les comptes. |
-| `Tidhold:Shares:DirectoryQueryMaximumLength` | `64` | Longueur maximale du texte cherché ; au moins égale à `DirectoryQueryMinimumLength`. |
-| `Tidhold:Shares:DirectorySearchLimit` | `30` | Recherches dans l'annuaire permises à un utilisateur par `DirectorySearchWindow` ; au-delà, réponse 429. Au moins 1. |
-| `Tidhold:Shares:DirectorySearchWindow` | `00:01:00` | Fenêtre sur laquelle `DirectorySearchLimit` est compté ; supérieure à zéro. |
+| `Tidhold:Shares:DirectoryQueryMaximumLength` | `64` | Longueur maximale du texte cherché. Au moins égale à `DirectoryQueryMinimumLength`. |
+| `Tidhold:Shares:DirectorySearchLimit` | `30` | Recherches dans l'annuaire permises à un utilisateur par `DirectorySearchWindow`. Au-delà, réponse 429. Au moins 1. |
+| `Tidhold:Shares:DirectorySearchWindow` | `00:01:00` | Fenêtre sur laquelle `DirectorySearchLimit` est compté. Supérieure à zéro. |
 | `Tidhold:Shares:DirectoryMaximumResults` | `20` | Nombre maximal de comptes, et de groupes, renvoyés par une recherche, entre 1 et 1000. Les comptes désactivés et la personne qui cherche ne sont jamais renvoyés. |
 
 ## Liens publics
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:PublicLinks:DefaultLifetime` | `7.00:00:00` | Expiration proposée par l'interface pour un nouveau lien ; au moins un jour et au plus `MaximumLifetime`. |
-| `Tidhold:PublicLinks:MaximumLifetime` | `90.00:00:00` | Durée maximale de validité d'un lien public ; son créateur choisit une expiration dans cette limite. Supérieure à zéro. |
+| `Tidhold:PublicLinks:DefaultLifetime` | `7.00:00:00` | Expiration proposée par l'interface pour un nouveau lien. Au moins un jour et au plus `MaximumLifetime`. |
+| `Tidhold:PublicLinks:MaximumLifetime` | `90.00:00:00` | Durée maximale de validité d'un lien public. Son créateur choisit une expiration dans cette limite. Supérieure à zéro. |
 | `Tidhold:PublicLinks:PasswordMinimumLength` | `8` | Longueur minimale du mot de passe d'un lien, au moins 1. |
 | `Tidhold:PublicLinks:PasswordMaximumLength` | `128` | Longueur maximale du mot de passe d'un lien, au moins `PasswordMinimumLength`. |
 | `Tidhold:PublicLinks:MaximumDownloadLimit` | `100000` | Limite de téléchargements la plus haute qu'un lien peut porter, au moins 1. |
-| `Tidhold:PublicLinks:MaximumLinksPerUser` | `500` | Liens qu'un utilisateur peut avoir en même temps, hors liens expirés ; au moins 1. |
+| `Tidhold:PublicLinks:MaximumLinksPerUser` | `500` | Liens qu'un utilisateur peut avoir en même temps, hors liens expirés. Au moins 1. |
 | `Tidhold:PublicLinks:UnlockLifetime` | `01:00:00` | Durée pendant laquelle un mot de passe de lien correct garde le lien ouvert dans le navigateur du visiteur. Supérieure à zéro. |
 | `Tidhold:PublicLinks:RobotsTag` | `noindex, nofollow` | Valeur de l'en-tête `X-Robots-Tag` des pages de lien, pour que les moteurs de recherche ne les listent pas. |
-| `Tidhold:PublicLinks:UnlockMaxFailures` | `10` | Mauvais mots de passe sur un même lien, toutes adresses confondues, avant que le lien refuse les mots de passe pendant `UnlockLockoutDuration` ; au moins 1. |
-| `Tidhold:PublicLinks:UnlockLockoutDuration` | `00:15:00` | Durée pendant laquelle un lien refuse les mots de passe après `UnlockMaxFailures` ; les échecs plus anciens sont oubliés. Supérieure à zéro. |
-| `Tidhold:PublicLinks:TrackedLinks` | `10000` | Liens dont les échecs de mot de passe sont comptés en même temps en mémoire ; au-delà, un nouveau lien n'est compté que lorsque d'autres redeviennent calmes. Au moins 1. |
-| `Tidhold:PublicLinks:MaximumDropMegabytes` | `10240` | Quantité maximale, en mégaoctets, qu'un lien de dépôt peut recevoir au total ; c'est aussi celle d'un lien de dépôt créé sans quantité. Au moins 1. |
-| `Tidhold:PublicLinks:MaximumDropFiles` | `100` | Nombre de fichiers qu'un visiteur peut envoyer à la fois par un lien de dépôt ; au moins 1. |
-| `Tidhold:PublicLinks:MaximumDropFilesPerLink` | `1000` | Nombre total de fichiers qu'un lien de dépôt peut recevoir, quelle que soit leur taille ; au moins `MaximumDropFiles`. |
-| `Tidhold:PublicLinks:MaximumConcurrentDropsPerLink` | `2` | Nombre d'envois qu'un lien de dépôt reçoit en même temps ; les visiteurs n'utilisent jamais les créneaux d'envoi du propriétaire. Au moins 1. |
-| `Tidhold:PublicLinks:UnlockFormMaximumBytes` | `4096` | Taille maximale, en octets, du formulaire de mot de passe envoyé par un visiteur ; au moins 64. |
+| `Tidhold:PublicLinks:UnlockMaxFailures` | `10` | Mauvais mots de passe sur un même lien, toutes adresses confondues, avant que le lien refuse les mots de passe pendant `UnlockLockoutDuration`. Au moins 1. |
+| `Tidhold:PublicLinks:UnlockLockoutDuration` | `00:15:00` | Durée pendant laquelle un lien refuse les mots de passe après `UnlockMaxFailures`. Les échecs plus anciens sont oubliés. Supérieure à zéro. |
+| `Tidhold:PublicLinks:TrackedLinks` | `10000` | Liens dont les échecs de mot de passe sont comptés en même temps en mémoire. Au-delà, un nouveau lien n'est compté que lorsque d'autres redeviennent calmes. Au moins 1. |
+| `Tidhold:PublicLinks:MaximumDropMegabytes` | `10240` | Quantité maximale, en mégaoctets, qu'un lien de dépôt peut recevoir au total. C'est aussi celle d'un lien de dépôt créé sans quantité. Au moins 1. |
+| `Tidhold:PublicLinks:MaximumDropFiles` | `100` | Nombre de fichiers qu'un visiteur peut envoyer à la fois par un lien de dépôt. Au moins 1. |
+| `Tidhold:PublicLinks:MaximumDropFilesPerLink` | `1000` | Nombre total de fichiers qu'un lien de dépôt peut recevoir, quelle que soit leur taille. Au moins `MaximumDropFiles`. |
+| `Tidhold:PublicLinks:MaximumConcurrentDropsPerLink` | `2` | Nombre d'envois qu'un lien de dépôt reçoit en même temps. Les visiteurs n'utilisent jamais les créneaux d'envoi du propriétaire. Au moins 1. |
+| `Tidhold:PublicLinks:UnlockFormMaximumBytes` | `4096` | Taille maximale, en octets, du formulaire de mot de passe envoyé par un visiteur. Au moins 64. |
 
 ## Miniatures
 
@@ -168,18 +168,18 @@ Miniatures des images, faites avec libvips (ADR 0011).
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:Thumbnails:Size` | `256` | Plus grande largeur et hauteur d'une miniature, en pixels ; les images plus petites ne sont pas agrandies. De 16 à 2048. |
+| `Tidhold:Thumbnails:Size` | `256` | Plus grande largeur et hauteur d'une miniature, en pixels. Les images plus petites ne sont pas agrandies. De 16 à 2048. |
 | `Tidhold:Thumbnails:Quality` | `75` | Qualité WebP des miniatures, de 1 à 100. |
-| `Tidhold:Thumbnails:Extensions` | `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, `.tif`, `.tiff`, `.avif` | Extensions de nom de fichier pour lesquelles l'interface demande une miniature ; les autres fichiers gardent leur icône. Chacune commence par un point. |
+| `Tidhold:Thumbnails:Extensions` | `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, `.tif`, `.tiff`, `.avif` | Extensions de nom de fichier pour lesquelles l'interface demande une miniature. Les autres fichiers gardent leur icône. Chacune commence par un point. |
 | `Tidhold:Thumbnails:Loaders` | `VipsForeignLoadJpegSource`, `VipsForeignLoadPngSource`, `VipsForeignLoadWebpSource`, `VipsForeignLoadNsgifSource`, `VipsForeignLoadTiffSource`, `VipsForeignLoadHeifSource` | Chargeurs libvips autorisés à lire une source. libvips choisit le chargeur d'après le contenu, quel que soit le nom : un fichier dont le chargeur n'est pas listé n'a pas de miniature. |
 | `Tidhold:Thumbnails:SourceMaximumBytes` | `104857600` (100 Mio) | Plus gros fichier source lu pour une miniature, en octets. |
 | `Tidhold:Thumbnails:MaximumPixels` | `40000000` | Plus grande image source lue pour une miniature, en pixels (largeur fois hauteur), vérifiée avant le décodage. Les JPEG progressifs, les PNG entrelacés et certains TIFF sont décodés en entier, environ 3 octets par pixel : ce réglage borne la mémoire d'une miniature (environ 120 Mo par défaut). |
-| `Tidhold:Thumbnails:MaximumConcurrent` | `1` | Miniatures faites en même temps ; chacune coûte quelques Mo de mémoire. Au moins 1. |
-| `Tidhold:Thumbnails:MaximumWaiting` | `64` | Requêtes qui peuvent attendre une miniature ; au-delà, le serveur répond 503 et le fichier garde son icône. Au moins 0. |
+| `Tidhold:Thumbnails:MaximumConcurrent` | `1` | Miniatures faites en même temps. Chacune coûte quelques Mo de mémoire. Au moins 1. |
+| `Tidhold:Thumbnails:MaximumWaiting` | `64` | Requêtes qui peuvent attendre une miniature. Au-delà, le serveur répond 503 et le fichier garde son icône. Au moins 0. |
 | `Tidhold:Thumbnails:BusyRetryAfter` | `00:00:05` | Délai d'attente demandé au client (Retry-After) quand toutes les places de miniature sont prises. |
 | `Tidhold:Thumbnails:LibvipsThreads` | `1` | Threads utilisés par libvips pour une image. Davantage va plus vite et consomme plus de mémoire. |
 | `Tidhold:Thumbnails:SandboxCommand` | vide | Chemin complet d'un programme qui lance le processus des miniatures dans un bac à sable, comme `/usr/local/bin/tidhold-thumbnail` (bubblewrap, réglé par `get-tidhold.sh` quand le serveur peut créer des bacs à sable). Il reçoit le programme du serveur et ses arguments, le dossier de travail en dernier. Vide lance le processus des miniatures directement, toujours à part du serveur. Le serveur ne démarre pas quand le chemin ne désigne aucun fichier. |
-| `Tidhold:Thumbnails:Timeout` | `00:00:30` | Temps que peut prendre le processus des miniatures pour une image ; au-delà, il est arrêté et le fichier garde son icône. |
+| `Tidhold:Thumbnails:Timeout` | `00:00:30` | Temps que peut prendre le processus des miniatures pour une image. Au-delà, il est arrêté et le fichier garde son icône. |
 | `Tidhold:Thumbnails:OutputMaximumBytes` | `1048576` (1 Mio) | Plus grande miniature gardée du processus des miniatures, en octets. Ce que laisse le processus est traité comme hostile : tout ce qui est plus grand, n'est pas un fichier ordinaire ou n'est pas une image WebP est refusé, et le fichier garde son icône. |
 | `Tidhold:Thumbnails:CacheMaximumBytes` | `1073741824` (1 Gio) | Taille à laquelle le cache des miniatures est ramené, les plus anciennes d'abord, en octets. |
 | `Tidhold:Thumbnails:CacheTrimInterval` | `01:00:00` | Délai entre deux réductions des caches de miniatures et de documents. |
@@ -187,20 +187,20 @@ Miniatures des images, faites avec libvips (ADR 0011).
 ## Aperçus
 
 Aperçus PDF des documents, affichés par la visionneuse PDF du navigateur (ADR 0011). Les documents bureautiques demandent
-LibreOffice ; voir le [guide des aperçus](operations/previews.fr.md).
+LibreOffice. Voir le [guide des aperçus](operations/previews.fr.md).
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Previews:PdfExtensions` | `.pdf` | Extensions des fichiers affichés tels quels, après vérification qu'ils commencent comme un PDF. Chacune commence par un point. |
 | `Tidhold:Previews:ConvertedExtensions` | `.doc`, `.docx`, `.odt`, `.rtf`, `.xls`, `.xlsx`, `.ods`, `.ppt`, `.pptx`, `.odp` | Extensions des documents convertis en PDF par LibreOffice, quand `LibreOfficePath` est renseigné. Chacune commence par un point. |
-| `Tidhold:Previews:LibreOfficePath` | vide | Chemin complet du programme LibreOffice (`soffice`), ou d'un script qui l'isole ; vide désactive les conversions. Renseigné, il doit désigner un fichier existant, sinon le serveur ne démarre pas. |
-| `Tidhold:Previews:ConversionTimeout` | `00:01:00` | Durée maximale d'une conversion ; LibreOffice est alors arrêté et le document n'a pas d'aperçu. |
-| `Tidhold:Previews:MaximumConcurrentConversions` | `1` | Conversions menées en même temps ; chaque LibreOffice coûte 100 à 200 Mo de mémoire. Au moins 1. |
-| `Tidhold:Previews:MaximumWaiting` | `8` | Requêtes qui peuvent attendre une conversion ; au-delà, le serveur répond 503. Au moins 0. |
+| `Tidhold:Previews:LibreOfficePath` | vide | Chemin complet du programme LibreOffice (`soffice`), ou d'un script qui l'isole. Vide désactive les conversions. Renseigné, il doit désigner un fichier existant, sinon le serveur ne démarre pas. |
+| `Tidhold:Previews:ConversionTimeout` | `00:01:00` | Durée maximale d'une conversion. LibreOffice est alors arrêté et le document n'a pas d'aperçu. |
+| `Tidhold:Previews:MaximumConcurrentConversions` | `1` | Conversions menées en même temps. Chaque LibreOffice coûte 100 à 200 Mo de mémoire. Au moins 1. |
+| `Tidhold:Previews:MaximumWaiting` | `8` | Requêtes qui peuvent attendre une conversion. Au-delà, le serveur répond 503. Au moins 0. |
 | `Tidhold:Previews:BusyRetryAfter` | `00:00:10` | Délai d'attente demandé au client (Retry-After) quand toutes les places de conversion sont prises. |
 | `Tidhold:Previews:SourceMaximumBytes` | `52428800` (50 Mio) | Plus gros document converti, en octets. |
-| `Tidhold:Previews:OutputMaximumBytes` | `104857600` (100 Mio) | Plus gros PDF gardé d'une conversion, en octets ; un petit tableur compressé peut donner un PDF énorme. Au-delà, il est abandonné et le document n'a pas d'aperçu. |
-| `Tidhold:Previews:CacheDirectory` | vide | Dossier du cache des miniatures et des documents convertis, en chemin complet ; vide signifie `cache` dans le dossier de données. Il peut être supprimé à tout moment. Il contient des aperçus des fichiers de tous les utilisateurs : aucun emplacement de stockage ne peut le contenir. |
+| `Tidhold:Previews:OutputMaximumBytes` | `104857600` (100 Mio) | Plus gros PDF gardé d'une conversion, en octets. Un petit tableur compressé peut donner un PDF énorme. Au-delà, il est abandonné et le document n'a pas d'aperçu. |
+| `Tidhold:Previews:CacheDirectory` | vide | Dossier du cache des miniatures et des documents convertis, en chemin complet. Vide signifie `cache` dans le dossier de données. Il peut être supprimé à tout moment. Il contient des aperçus des fichiers de tous les utilisateurs : aucun emplacement de stockage ne peut le contenir. |
 | `Tidhold:Previews:CacheMaximumBytes` | `1073741824` (1 Gio) | Taille à laquelle le cache des documents convertis est ramené, les plus anciens d'abord, en octets. |
 
 ## Groupes
@@ -225,7 +225,7 @@ LibreOffice ; voir le [guide des aperçus](operations/previews.fr.md).
 | `Tidhold:SignInProtection:AccountMaxFailures` | `5` | Échecs de connexion consécutifs qui verrouillent un compte. |
 | `Tidhold:SignInProtection:AccountLockoutDuration` | `00:05:00` | Premier verrouillage d'un compte. Chaque nouveau verrouillage le double, jusqu'à une connexion réussie. Un administrateur peut déverrouiller un compte. |
 | `Tidhold:SignInProtection:AddressMaxFailures` | `20` | Échecs de connexion depuis une adresse cliente, quels que soient les comptes essayés, qui verrouillent l'adresse. Les clients IPv6 sont comptés par réseau de `Tidhold:RateLimiting:Ipv6PrefixLength`. |
-| `Tidhold:SignInProtection:AddressLockoutDuration` | `00:05:00` | Premier verrouillage d'une adresse ; chaque nouveau verrouillage le double. Une adresse verrouillée reçoit `429` avec `Retry-After`. |
+| `Tidhold:SignInProtection:AddressLockoutDuration` | `00:05:00` | Premier verrouillage d'une adresse. Chaque nouveau verrouillage le double. Une adresse verrouillée reçoit `429` avec `Retry-After`. |
 | `Tidhold:SignInProtection:MaximumLockoutDuration` | `1.00:00:00` | Verrouillage le plus long. Une adresse sans échec pendant cette durée repart du premier verrouillage. |
 | `Tidhold:SignInProtection:TrackedAddresses` | `10000` | Adresses clientes gardées en mémoire. Quand toutes sont verrouillées, les nouvelles ne sont plus comptées, mais leurs échecs arrivent toujours au journal de sécurité et à fail2ban. |
 
@@ -252,7 +252,7 @@ Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque req
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:DataProtection:KeysDirectory` | `keys` sous le dossier de données | Clés qui protègent les cookies de connexion, les jetons anti-falsification, les liens de compte et les liens publics déverrouillés. Elles survivent aux redémarrages, aux mises à jour et aux retours arrière ; les perdre déconnecte tout le monde et annule les liens envoyés. Seul le compte de service peut les lire ; gardez-les dans les sauvegardes du dossier de données. Doit être un chemin absolu ; Tidhold ne démarre pas si le dossier ne peut pas être écrit. |
+| `Tidhold:DataProtection:KeysDirectory` | `keys` sous le dossier de données | Clés qui protègent les cookies de connexion, les jetons anti-falsification, les liens de compte et les liens publics déverrouillés. Elles survivent aux redémarrages, aux mises à jour et aux retours arrière. Les perdre déconnecte tout le monde et annule les liens envoyés. Seul le compte de service peut les lire. Gardez-les dans les sauvegardes du dossier de données. Doit être un chemin absolu. Tidhold ne démarre pas si le dossier ne peut pas être écrit. |
 
 ## Journal de sécurité
 
@@ -273,7 +273,7 @@ Tant que les deux sont vides, les en-têtes transmis sont ignorés et chaque req
 
 ## Discussion
 
-Le module de discussion permet aux comptes d'échanger entre eux et avec leurs groupes (ADR 0026). Les nouveaux messages arrivent sur les pages ouvertes par un flux d'événements envoyés par le serveur sur `/api/chat/events` ; derrière Nginx Proxy Manager, le serveur demande déjà au proxy de ne pas le mettre en mémoire tampon, aucune option n'est donc nécessaire. Désactivé, le module n'expose aucune route et l'interface le masque.
+Le module de discussion permet aux comptes d'échanger entre eux et avec leurs groupes (ADR 0026). Les nouveaux messages arrivent sur les pages ouvertes par un flux d'événements envoyés par le serveur sur `/api/chat/events`. Derrière Nginx Proxy Manager, le serveur demande déjà au proxy de ne pas le mettre en mémoire tampon, aucune option n'est donc nécessaire. Désactivé, le module n'expose aucune route et l'interface le masque.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
@@ -281,17 +281,17 @@ Le module de discussion permet aux comptes d'échanger entre eux et avec leurs g
 | `Tidhold:Chat:MessageMaximumLength` | `4000` | Nombre maximal de caractères d'un message, espaces de début et de fin retirés, entre 1 et 20000. |
 | `Tidhold:Chat:TitleMaximumLength` | `100` | Nombre maximal de caractères du nom d'une discussion, entre 1 et 200. |
 | `Tidhold:Chat:MaximumMembers` | `50` | Nombre maximal de comptes dans une discussion, créateur compris. Au moins 2. |
-| `Tidhold:Chat:PageSize` | `50` | Messages renvoyés par une requête ; les plus anciens se chargent quand le lecteur remonte. Au moins 1. |
+| `Tidhold:Chat:PageSize` | `50` | Messages renvoyés par une requête. Les plus anciens se chargent quand le lecteur remonte. Au moins 1. |
 | `Tidhold:Chat:StreamLifetime` | `00:15:00` | Durée au bout de laquelle le serveur ferme un flux d'événements. La page en ouvre aussitôt un nouveau, qui vérifie de nouveau la session : une session révoquée ailleurs cesse de recevoir les messages dans ce délai. |
 | `Tidhold:Chat:KeepAliveInterval` | `00:00:25` | Intervalle entre deux événements vides sur un flux inactif. À garder sous le délai de lecture du proxy placé devant, 60 secondes pour nginx. |
 | `Tidhold:Chat:MaximumListedConversations` | `200` | Nombre de discussions listées, celles aux messages les plus récents d'abord. Au moins 1. |
-| `Tidhold:Chat:RequestBodyLimit` | `32768` | Taille maximale du corps d'une requête de discussion, en octets. Doit contenir six fois `MessageMaximumLength` plus 1024, car le JSON peut prendre six octets par caractère ; sinon le serveur refuse de démarrer. Lu au démarrage. |
+| `Tidhold:Chat:RequestBodyLimit` | `32768` | Taille maximale du corps d'une requête de discussion, en octets. Doit contenir six fois `MessageMaximumLength` plus 1024, car le JSON peut prendre six octets par caractère. Sinon le serveur refuse de démarrer. Lu au démarrage. |
 | `Tidhold:Chat:MaximumStreamsPerUser` | `4` | Nombre de flux qu'un compte peut garder ouverts en même temps, un par onglet ou appareil. Un flux de plus est refusé avec `429`, et la page réessaie plus tard. En HTTP/1.1, un navigateur ouvre au plus six connexions vers un site : de nombreux onglets ouverts peuvent toutes les prendre, gardez donc HTTP/2 activé dans le proxy. |
 | `Tidhold:Chat:StreamBufferSize` | `100` | Messages gardés pour un flux qui lit lentement. Les plus anciens sont abandonnés et la page recharge la discussion. |
 
 ## WebDAV
 
-WebDAV permet à un ordinateur ou à une application de téléphone de monter les fichiers du dossier personnel du compte comme un lecteur réseau, à l'adresse `https://<votre domaine>/dav/` (ADR 0027). Il se connecte avec un mot de passe d'application créé sur la page Account, jamais avec le mot de passe du compte, et un mot de passe d'application n'ouvre rien d'autre que `/dav/`. Un mauvais mot de passe d'application compte contre l'adresse comme une connexion ratée (voir Protection de la connexion) et est journalisé comme `app-password-failed`, que lit le filtre fail2ban livré. Les éléments supprimés vont dans la corbeille ; les verrous sont accordés mais pas appliqués, si bien que deux clients qui écrivent le même fichier gardent la dernière écriture. Désactivé, le module n'expose aucune route et la page Account masque les mots de passe d'application.
+WebDAV permet à un ordinateur ou à une application de téléphone de monter les fichiers du dossier personnel du compte comme un lecteur réseau, à l'adresse `https://<votre domaine>/dav/` (ADR 0027). Il se connecte avec un mot de passe d'application créé sur la page Account, jamais avec le mot de passe du compte, et un mot de passe d'application n'ouvre rien d'autre que `/dav/`. Un mauvais mot de passe d'application compte contre l'adresse comme une connexion ratée (voir Protection de la connexion) et est journalisé comme `app-password-failed`, que lit le filtre fail2ban livré. Les éléments supprimés vont dans la corbeille. Les verrous sont accordés mais pas appliqués, si bien que deux clients qui écrivent le même fichier gardent la dernière écriture. Désactivé, le module n'expose aucune route et la page Account masque les mots de passe d'application.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
@@ -300,8 +300,8 @@ WebDAV permet à un ordinateur ou à une application de téléphone de monter le
 | `Tidhold:Dav:NameMaximumLength` | `100` | Nombre maximal de caractères du nom d'un mot de passe d'application, entre 1 et 200. |
 | `Tidhold:Dav:LastUsedUpdateInterval` | `00:05:00` | Fréquence d'écriture de la dernière utilisation d'un mot de passe d'application, pour qu'un client qui envoie de nombreuses requêtes n'écrive pas la base à chaque fois. Pas négative. |
 | `Tidhold:Dav:MaximumListingEntries` | `10000` | Nombre maximal d'éléments renvoyés par la liste d'un dossier. WebDAV n'a pas de pagination : un dossier plus grand ne montre que ses premiers éléments. Au moins 1. |
-| `Tidhold:Dav:LockTimeout` | `01:00:00` | Durée de vie d'un verrou : tant qu'il dure, les autres clients et l'interface web ne peuvent pas modifier l'élément verrouillé ; les clients le renouvellent avant la fin, et un verrou abandonné prend fin avec elle. Au moins une seconde. |
-| `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Verrous qu'un compte peut tenir à la fois ; au-delà, un nouveau verrou est refusé avec 503. Au moins 1. |
+| `Tidhold:Dav:LockTimeout` | `01:00:00` | Durée de vie d'un verrou : tant qu'il dure, les autres clients et l'interface web ne peuvent pas modifier l'élément verrouillé. Les clients le renouvellent avant la fin, et un verrou abandonné prend fin avec elle. Au moins une seconde. |
+| `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Verrous qu'un compte peut tenir à la fois. Au-delà, un nouveau verrou est refusé avec 503. Au moins 1. |
 | `Tidhold:Dav:Realm` | `Tidhold` | Nom que le client affiche quand il demande le nom d'utilisateur et le mot de passe d'application. ASCII imprimable, sans guillemets ni barres obliques inverses. |
 
 ## Activité
@@ -336,7 +336,7 @@ y a été envoyé. Les résumés ntfy vont à
 
 ## Notifications
 
-Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux ; sans canal réglé, elles sont seulement écrites dans le journal.
+Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux. Sans canal réglé, elles sont seulement écrites dans le journal.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
@@ -344,7 +344,7 @@ Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux ; 
 | `Tidhold:Notifications:RepeatInterval` | `06:00:00` | Durée avant de renvoyer la même alerte tant que son problème dure. Une alerte dont le problème a cessé est renvoyée aussitôt s'il revient. |
 | `Tidhold:Notifications:ErrorThreshold` | `20` | Nombre d'erreurs journalisées pendant `ErrorWindow` qui déclenche une alerte. 0 désactive cette alerte. |
 | `Tidhold:Notifications:ErrorWindow` | `00:10:00` | Durée sur laquelle les erreurs sont comptées. Doit être positive. |
-| `Tidhold:Notifications:Language` | `en` | Langue des alertes, une étiquette telle que `en` ou `fr` ; l’anglais quand il n’y a pas de fichier de traduction pour elle (ADR 0031). |
+| `Tidhold:Notifications:Language` | `en` | Langue des alertes, une étiquette telle que `en` ou `fr`. L’anglais quand il n’y a pas de fichier de traduction pour elle (ADR 0031). |
 | `Tidhold:Notifications:SendTimeout` | `00:00:15` | Durée maximale d'envoi d'une alerte par un canal. Doit être positive. |
 | `Tidhold:Notifications:Ntfy:Url` | vide | Adresse du sujet ntfy, par exemple `https://ntfy.sh/mon-sujet`. Vide désactive ntfy. Doit utiliser https quand `AccessToken` est réglé. |
 | `Tidhold:Notifications:Ntfy:AccessToken` | vide | Jeton d'accès d'un sujet protégé. N'apparaît jamais dans le diagnostic. |
@@ -380,7 +380,7 @@ notifications et l'activité s'appliquent aussitôt. Les autres réglages, ainsi
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Kestrel:EndpointDefaults:SslProtocols` | `["Tls12", "Tls13"]` | Versions de TLS acceptées par Kestrel quand il sert lui-même le HTTPS. Derrière Nginx Proxy Manager, Kestrel écoute en HTTP simple sur l'adresse de bouclage et ce sont les réglages TLS du proxy qui s'appliquent. TLS 1.0 et 1.1 sont cassés ; laisser ce réglage vide laisse le système choisir, et certains les proposent encore. |
+| `Kestrel:EndpointDefaults:SslProtocols` | `["Tls12", "Tls13"]` | Versions de TLS acceptées par Kestrel quand il sert lui-même le HTTPS. Derrière Nginx Proxy Manager, Kestrel écoute en HTTP simple sur l'adresse de bouclage et ce sont les réglages TLS du proxy qui s'appliquent. TLS 1.0 et 1.1 sont cassés. Laisser ce réglage vide laisse le système choisir, et certains les proposent encore. |
 
 ## Interface
 
@@ -394,10 +394,10 @@ L'interface sert aussi un `robots.txt` qui demande aux moteurs de recherche de n
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:MediaTypes` | voir `appsettings.json` | Extensions que le navigateur affiche ou lit sur place (galerie, visionneuse, liens publics), avec le type de contenu envoyé. Une valeur remplace celle par défaut, une valeur vide retire l'extension. Seuls les types image, vidéo et audio sont acceptés, jamais SVG ; sinon le serveur refuse de démarrer. |
+| `Tidhold:MediaTypes` | voir `appsettings.json` | Extensions que le navigateur affiche ou lit sur place (galerie, visionneuse, liens publics), avec le type de contenu envoyé. Une valeur remplace celle par défaut, une valeur vide retire l'extension. Seuls les types image, vidéo et audio sont acceptés, jamais SVG. Sinon le serveur refuse de démarrer. |
 | `Tidhold:SecurityHeaders` | voir `appsettings.json` | En-têtes ajoutés à chaque réponse, une entrée par nom d'en-tête. Une valeur remplace celle par défaut, une valeur vide retire l'en-tête, un nouveau nom ajoute un en-tête. |
 
-Les valeurs par défaut empêchent aussi d'autres sites de charger les fichiers de Tidhold (`Cross-Origin-Resource-Policy`) et désactivent les fonctions du navigateur dont Tidhold ne se sert pas, comme la caméra ou la localisation (`Permissions-Policy`) ; les clés d'accès restent autorisées. Toute réponse sous `/api` porte en plus `Cache-Control: no-store`, hors de ce réglage, car elle contient des données privées. La `Content-Security-Policy` par défaut n'autorise rien venant d'une autre origine. L'assouplir permet à un script injecté dans une page de joindre d'autres sites.
+Les valeurs par défaut empêchent aussi d'autres sites de charger les fichiers de Tidhold (`Cross-Origin-Resource-Policy`) et désactivent les fonctions du navigateur dont Tidhold ne se sert pas, comme la caméra ou la localisation (`Permissions-Policy`). Les clés d'accès restent autorisées. Toute réponse sous `/api` porte en plus `Cache-Control: no-store`, hors de ce réglage, car elle contient des données privées. La `Content-Security-Policy` par défaut n'autorise rien venant d'une autre origine. L'assouplir permet à un script injecté dans une page de joindre d'autres sites.
 
 ## HSTS
 
@@ -417,16 +417,16 @@ Envoyé sur les réponses HTTPS hors de l'environnement `Development`.
 |---------|--------|-------------|
 | `Tidhold:Releases:InstallDirectory` | `/opt/tidhold` | Dossier qui contient `releases/`, `current-release`, `previous-release` et `bin/`. Le script `bin/tidholdctl` le fixe à sa propre installation. |
 | `Tidhold:Releases:ServerAddress` | `http://127.0.0.1:5000` | Adresse où l'outil joint le serveur pour les contrôles de santé et de fumée quand `ServerSettingsFile` ne donne pas de `Urls`. |
-| `Tidhold:Releases:ServerSettingsFile` | `/etc/tidhold/tidhold.json` | Fichier de réglages du serveur. L'outil contrôle le serveur à la première adresse de son `Urls` ; une adresse sur toutes les interfaces (`0.0.0.0`, `*`, `+`, `[::]`) est jointe par la boucle locale. Un `Urls` qui n'est pas une adresse http ou https arrête l'outil. |
+| `Tidhold:Releases:ServerSettingsFile` | `/etc/tidhold/tidhold.json` | Fichier de réglages du serveur. L'outil contrôle le serveur à la première adresse de son `Urls`. Une adresse sur toutes les interfaces (`0.0.0.0`, `*`, `+`, `[::]`) est jointe par la boucle locale. Un `Urls` qui n'est pas une adresse http ou https arrête l'outil. |
 | `Tidhold:Releases:RestartCommand` | `["/usr/bin/systemctl", "restart", "tidhold"]` | Programme, par son chemin complet, et arguments qui redémarrent le service après une bascule. Ils s'exécutent sans shell. |
 | `Tidhold:Releases:StopCommand` | `["/usr/bin/systemctl", "stop", "tidhold"]` | Programme, par son chemin complet, et arguments qui arrêtent le service avant une restauration de la base. |
 | `Tidhold:Releases:StartCommand` | `["/usr/bin/systemctl", "start", "tidhold"]` | Programme, par son chemin complet, et arguments qui démarrent le service après une restauration de la base. |
-| `Tidhold:Releases:CommandTimeout` | `00:01:00` | Attente maximale d'une commande du service ; au-delà, la commande est arrêtée et l'opération échoue. |
+| `Tidhold:Releases:CommandTimeout` | `00:01:00` | Attente maximale d'une commande du service. Au-delà, la commande est arrêtée et l'opération échoue. |
 | `Tidhold:Releases:ReadyTimeout` | `00:01:00` | Attente maximale d'une réponse 200 de `/health/ready` après un redémarrage. La migration de la base se fait pendant cette attente. |
 | `Tidhold:Releases:ReadyPollInterval` | `00:00:01` | Pause entre deux appels à `/health/ready`. |
 | `Tidhold:Releases:RequestTimeout` | `00:00:10` | Attente maximale d'une réponse HTTP pendant les contrôles. |
 | `Tidhold:Releases:ReleasesToKeep` | `3` | Anciennes versions que `prune` conserve en plus de la version courante et de la précédente. |
-| `Tidhold:Releases:MaximumArchiveSize` | `1073741824` (1 Gio) | Plus grande archive que `update` copie, en octets. Les archives de version font environ 100 Mo ; la limite empêche un fichier du dossier de téléchargement de remplir le disque. |
+| `Tidhold:Releases:MaximumArchiveSize` | `1073741824` (1 Gio) | Plus grande archive que `update` copie, en octets. Les archives de version font environ 100 Mo. La limite empêche un fichier du dossier de téléchargement de remplir le disque. |
 | `Tidhold:Releases:DatabaseFile` | `/var/lib/tidhold/tidhold.db` | Base que `rollback --restore-database` remplace. Elle doit correspondre au dossier de données et au nom de fichier de la base du serveur. |
 | `Tidhold:Releases:BackupDirectory` | `/var/lib/tidhold/backups` | Dossier où le serveur écrit ses sauvegardes avant une migration, lu par `rollback --restore-database`. |
-| `Tidhold:Releases:SigningKeyFile` | `/etc/tidhold/release-signing.pub` | Clé publique qui doit avoir signé `SHA256SUMS.txt` ; `update` refuse toute autre version. Le script d'installation l'écrit depuis la première archive et ne la remplace jamais. |
+| `Tidhold:Releases:SigningKeyFile` | `/etc/tidhold/release-signing.pub` | Clé publique qui doit avoir signé `SHA256SUMS.txt`. `update` refuse toute autre version. Le script d'installation l'écrit depuis la première archive et ne la remplace jamais. |

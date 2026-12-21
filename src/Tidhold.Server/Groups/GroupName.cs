@@ -40,7 +40,7 @@ internal sealed record GroupName
             : (new GroupName(composed), null);
     }
 
-    // Control and format characters (zero-width spaces, direction marks) let two names look identical on screen; a lone
+    // Control and format characters (zero-width spaces, direction marks) let two names look identical on screen. A lone
     // surrogate is not text at all and would make the composition step throw.
     private static bool HasHiddenCharacter(string text)
     {

@@ -7,7 +7,7 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      # Shared frameworks come from a private feed that Dependabot cannot read; they are updated by hand.
+      # Shared frameworks come from a private feed that Dependabot cannot read. They are updated by hand.
       - dependency-name: "FileForge.*"
       - dependency-name: "LocaleForge*"
       - dependency-name: "SqliteForge*"

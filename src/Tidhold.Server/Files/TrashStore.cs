@@ -9,7 +9,7 @@ internal enum TrashRestoreFailure
     /// <summary>The disk that holds the trash entry cannot be reached.</summary>
     LocationUnavailable,
 
-    /// <summary>The files of the entry are no longer on the disk; the entry was dropped.</summary>
+    /// <summary>The files of the entry are no longer on the disk. The entry was dropped.</summary>
     FilesGone,
 
     /// <summary>A file has the name of a folder of the path the entry goes back to.</summary>
@@ -51,9 +51,9 @@ internal sealed partial class TrashStore(
 
     /// <summary>Moves the entry the grant points at to its owner's trash and records it.</summary>
     /// <exception cref="IOException">
-    /// The file system refused the move, or a link is on the way to the trash; nothing was moved and no entry is recorded.
+    /// The file system refused the move, or a link is on the way to the trash. Nothing was moved and no entry is recorded.
     /// </exception>
-    /// <exception cref="UnauthorizedAccessException">The server lacks a permission; nothing was moved.</exception>
+    /// <exception cref="UnauthorizedAccessException">The server lacks a permission. Nothing was moved.</exception>
     public async Task MoveToTrashAsync(FileAccessGrant grant, string homePath, string deletedBy, CancellationToken cancellationToken)
     {
         var isFolder = Directory.Exists(grant.FullPath);
@@ -115,8 +115,8 @@ internal sealed partial class TrashStore(
     /// Puts the entry back below <paramref name="parent"/>, the folder it was deleted from, creating it when it is gone and
     /// numbering the name when it is taken. An entry kept in another location than the home is copied and checked.
     /// </summary>
-    /// <exception cref="IOException">The file system refused the restore; the entry stays in the trash.</exception>
-    /// <exception cref="HomeMoveException">The copy to the home's location failed its check; the entry stays in the trash.</exception>
+    /// <exception cref="IOException">The file system refused the restore. The entry stays in the trash.</exception>
+    /// <exception cref="HomeMoveException">The copy to the home's location failed its check. The entry stays in the trash.</exception>
     public async Task<TrashRestore> RestoreAsync(TrashItem item, FileAccessGrant parent, CancellationToken cancellationToken)
     {
         var location = await LocationOfAsync(item, cancellationToken).ConfigureAwait(false);
@@ -159,8 +159,8 @@ internal sealed partial class TrashStore(
         return new TrashRestore(path, null);
     }
 
-    /// <summary>Deletes the files of the entry, then its row; false when its disk cannot be reached.</summary>
-    /// <exception cref="IOException">A file could not be deleted; the entry stays in the trash.</exception>
+    /// <summary>Deletes the files of the entry, then its row, and false when its disk cannot be reached.</summary>
+    /// <exception cref="IOException">A file could not be deleted. The entry stays in the trash.</exception>
     public async Task<bool> DeleteForeverAsync(TrashItem item, CancellationToken cancellationToken)
     {
         var location = await LocationOfAsync(item, cancellationToken).ConfigureAwait(false);
@@ -243,7 +243,7 @@ internal sealed partial class TrashStore(
         }
         catch (IOException) when (HasFileOnTheWay(parentFullPath))
         {
-            // A file now has the name of a folder of the path; the user renames it and restores again.
+            // A file now has the name of a folder of the path. The user renames it and restores again.
             return false;
         }
     }
@@ -279,7 +279,7 @@ internal sealed partial class TrashStore(
     {
         if (FileAccessPolicy.HasLinkBelow(locationRoot, folder))
         {
-            throw new IOException($"A link is on the way to the trash folder {folder}; the trash is not used through it.");
+            throw new IOException($"A link is on the way to the trash folder {folder}. The trash is not used through it.");
         }
     }
 
@@ -297,6 +297,6 @@ internal sealed partial class TrashStore(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The restored entry left {Folder} in the trash; the next start removes it.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The restored entry left {Folder} in the trash. The next start removes it.")]
     private partial void LogItemFolderKept(Exception exception, string folder);
 }

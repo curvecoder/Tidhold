@@ -23,7 +23,7 @@ internal static class ShareEndpoints
 
         if (relative.IsRoot || File.Exists(grant.FullPath))
         {
-            return TypedResults.Problem("Share a folder of your home; a single file goes through a public link.", statusCode: StatusCodes.Status409Conflict, title: "This cannot be shared.");
+            return TypedResults.Problem("Share a folder of your home. A single file goes through a public link.", statusCode: StatusCodes.Status409Conflict, title: "This cannot be shared.");
         }
 
         if (!Directory.Exists(grant.FullPath))
@@ -47,7 +47,7 @@ internal static class ShareEndpoints
         }
         catch (DbUpdateException exception) when (ConstraintViolation.IsUniqueViolation(exception))
         {
-            // Two requests shared the same folder at once; the other one's share is the share.
+            // Two requests shared the same folder at once. The other one's share is the share.
             var winner = await database.Shares.AsNoTracking().FirstAsync(share => share.OwnerId == grant.OwnerId && share.Path == relative.Value, context.RequestAborted).ConfigureAwait(false);
             return TypedResults.Ok(new ShareCreated(winner.Id));
         }
@@ -73,7 +73,7 @@ internal static class ShareEndpoints
             return refusal ?? TypedResults.NotFound();
         }
 
-        // Where the folder sits in the owner's home is the owner's business; managers see its name only.
+        // Where the folder sits in the owner's home is the owner's business. Managers see its name only.
         var summary = await catalog.DescribeAsync(id, context.RequestAborted).ConfigureAwait(false);
         if (summary is null)
         {
@@ -91,7 +91,7 @@ internal static class ShareEndpoints
             return refusal;
         }
 
-        // Removing a share removes its grants and leaves the folder and its files where they are; what the accounts it was
+        // Removing a share removes its grants and leaves the folder and its files where they are. What the accounts it was
         // shared with had locked there no longer blocks the owner.
         var shared = await database.Shares.Where(share => share.Id == id).Select(share => new { share.OwnerId, share.Path }).FirstOrDefaultAsync(context.RequestAborted).ConfigureAwait(false);
         await database.Shares.Where(share => share.Id == id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
@@ -103,7 +103,7 @@ internal static class ShareEndpoints
         return TypedResults.NoContent();
     }
 
-    /// <summary>Nothing when the caller may act on the share with <paramref name="required"/>; otherwise 401, 404 or 403.</summary>
+    /// <summary>Nothing when the caller may act on the share with <paramref name="required"/>. Otherwise 401, 404 or 403.</summary>
     public static async Task<IResult?> RequireAsync(HttpContext context, Guid shareId, SpaceAccess required, UserManager<TidholdUser> users, ShareAccessReader access) =>
         (await OpenAsync(context, shareId, required, users, access).ConfigureAwait(false)).Refusal;
 

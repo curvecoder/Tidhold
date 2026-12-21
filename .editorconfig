@@ -77,7 +77,7 @@ dotnet_diagnostic.CA1309.severity = warning
 dotnet_diagnostic.CA1310.severity = warning
 dotnet_diagnostic.CA1311.severity = warning
 
-# Une méthode de production de plus de 60 lignes ou 40 instructions doit être découpée en composants métier nommés (Règle 4) ; les tests en sont exclus ci-dessous
+# Une méthode de production de plus de 60 lignes ou 40 instructions doit être découpée en composants métier nommés (Règle 4). Les tests en sont exclus ci-dessous
 dotnet_diagnostic.MA0051.severity = warning
 
 # Autoriser plusieurs DTOs/Modèles cohésifs dans un même fichier de Vertical Slice

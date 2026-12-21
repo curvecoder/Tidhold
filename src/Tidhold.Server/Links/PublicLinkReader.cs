@@ -22,7 +22,7 @@ internal sealed class PublicLinkReader(TidholdDbContext database, TimeProvider c
             .ConfigureAwait(false);
     }
 
-    /// <summary>Counts one download; false when the limit is reached. One statement, so that parallel downloads cannot pass it.</summary>
+    /// <summary>Counts one download, and false when the limit is reached. One statement, so that parallel downloads cannot pass it.</summary>
     public async Task<bool> TryCountDownloadAsync(Guid linkId, CancellationToken cancellationToken) =>
         await database.PublicLinks
             .Where(link => link.Id == linkId && (link.DownloadLimit == null || link.Downloads < link.DownloadLimit))

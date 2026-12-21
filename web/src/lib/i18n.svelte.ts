@@ -53,7 +53,7 @@ export function format(text: string, values: Record<string, string | number>): s
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole))
 }
 
-/** The text of a key in the current language, with its values filled; English, then the key, when it is missing. */
+/** The text of a key in the current language, with its values filled. English, then the key, when it is missing. */
 export function t(key: string, values: Record<string, string | number> = {}): string {
   return format(translations[current]?.[key] ?? translations[fallback]?.[key] ?? key, values)
 }

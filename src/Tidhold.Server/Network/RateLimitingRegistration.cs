@@ -19,7 +19,7 @@ internal static class RateLimitingRegistration
             .Validate(options => options.Window > TimeSpan.Zero, $"The setting {RateLimitingOptions.SectionName}:Window must be greater than zero.")
             .Validate(
                 options => Array.TrueForAll(options.ExemptPaths, IsUsableExemptPath),
-                $"Every entry of {RateLimitingOptions.SectionName}:ExemptPaths must start with '/' and name a path; an empty entry or '/' alone would turn the limit off.")
+                $"Every entry of {RateLimitingOptions.SectionName}:ExemptPaths must start with '/' and name a path. An empty entry or '/' alone would turn the limit off.")
             .Validate(
                 options => options.Ipv6PrefixLength is >= 1 and <= 128,
                 $"The setting {RateLimitingOptions.SectionName}:Ipv6PrefixLength must be between 1 and 128.")
@@ -46,12 +46,12 @@ internal static class RateLimitingRegistration
     private static bool IsUsableExemptPath(string path) => path.Length > 1 && path[0] == '/';
 
     /// <summary>
-    /// Signed-in requests count against the account, with its own limit when an administrator gave one; the others against
+    /// Signed-in requests count against the account, with its own limit when an administrator gave one. The others against
     /// the address. The limit and window are part of the key, so a changed setting applies to the next request.
     /// </summary>
     private static RateLimitPartition<string> PartitionFor(HttpContext context, RateLimitingOptions limits, UserRequestLimits own)
     {
-        // Invalid entries stop the start through validation; they are skipped here because the pipeline is built before it runs.
+        // Invalid entries stop the start through validation. They are skipped here because the pipeline is built before it runs.
         if (limits.ExemptPaths.Where(IsUsableExemptPath).Any(path => context.Request.Path.StartsWithSegments(path, StringComparison.OrdinalIgnoreCase)))
         {
             return RateLimitPartition.GetNoLimiter(ExemptPartition);

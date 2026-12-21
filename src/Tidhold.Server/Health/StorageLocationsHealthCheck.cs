@@ -44,7 +44,7 @@ internal sealed class StorageLocationsHealthCheck(
 
         return problems.Count == 0
             ? HealthCheckResult.Healthy($"{locations.Count} storage locations reachable.")
-            : HealthCheckResult.Degraded(string.Join("; ", problems) + ".");
+            : HealthCheckResult.Degraded(string.Join(". ", problems) + ".");
     }
 
     private string? Probe(string name, string root, long minimum)

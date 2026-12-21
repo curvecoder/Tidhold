@@ -24,7 +24,7 @@ internal static class ReverseProxyRegistration
                     : ForwardedHeaders.None;
                 forwarded.ForwardLimit = Math.Max(proxy.Value.ForwardLimit, 1);
 
-                // The framework trusts loopback by default; only the configured proxies may speak for a client (ADR 0005).
+                // The framework trusts loopback by default. Only the configured proxies may speak for a client (ADR 0005).
                 forwarded.KnownProxies.Clear();
                 forwarded.KnownIPNetworks.Clear();
                 foreach (var address in proxy.Value.KnownProxies)
@@ -54,7 +54,7 @@ internal static class ReverseProxyRegistration
 
     public static IApplicationBuilder UseTidholdForwardedHeaders(this IApplicationBuilder app)
     {
-        // A client may send X-Original-* itself; they are removed so that only the forwarded headers step sets them, and
+        // A client may send X-Original-* itself. They are removed so that only the forwarded headers step sets them, and
         // their presence keeps meaning that a trusted proxy's headers were applied.
         app.Use(next => context =>
         {

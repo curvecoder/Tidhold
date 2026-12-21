@@ -28,6 +28,6 @@ internal sealed class SecondFactorSecretProtector(IDataProtectionProvider provid
 
     public string Protect(string value) => IsProtected(value) ? value : Prefix + _protector.Protect(value);
 
-    /// <summary>The secret in clear; a value written by an earlier version, not encrypted yet, is returned as it is.</summary>
+    /// <summary>The secret in clear. A value written by an earlier version, not encrypted yet, is returned as it is.</summary>
     public string Unprotect(string value) => IsProtected(value) ? _protector.Unprotect(value[Prefix.Length..]) : value;
 }

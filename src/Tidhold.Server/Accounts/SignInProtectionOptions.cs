@@ -8,13 +8,13 @@ internal sealed class SignInProtectionOptions
     /// <summary>Failed sign-ins in a row that lock an account.</summary>
     public int AccountMaxFailures { get; init; } = 5;
 
-    /// <summary>First lockout of an account; each new lockout doubles it until a successful sign-in.</summary>
+    /// <summary>First lockout of an account. Each new lockout doubles it until a successful sign-in.</summary>
     public TimeSpan AccountLockoutDuration { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>Failed sign-ins that lock a client address, whatever the accounts tried.</summary>
     public int AddressMaxFailures { get; init; } = 20;
 
-    /// <summary>First lockout of an address; each new lockout doubles it.</summary>
+    /// <summary>First lockout of an address. Each new lockout doubles it.</summary>
     public TimeSpan AddressLockoutDuration { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>Longest lockout. An address quiet for this long starts again from the first duration.</summary>

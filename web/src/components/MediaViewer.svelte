@@ -63,7 +63,7 @@
     <button type="button" class="icon" onclick={onClose} aria-label={t('viewer.close')} title={t('viewer.close')}><X {...glyph} /></button>
   </header>
 
-  <!-- Swiping left or right on a phone moves through the files; the stage takes no keyboard focus of its own. -->
+  <!-- Swiping left or right on a phone moves through the files. The stage takes no keyboard focus of its own. -->
   <div
     class="stage"
     role="presentation"

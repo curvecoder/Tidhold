@@ -17,7 +17,7 @@ every user's files. LibreOffice already runs apart, under bubblewrap.
   cache, holds a copy of the image (at most `SourceMaximumBytes`, also when the file grows during the copy) and the
   request (size, quality, pixel limit, allowed loaders, threads). The process applies the same checks as before
   (loader allow-list, untrusted loaders blocked, pixel count before decoding), writes the WebP and answers with its exit
-  code; the server moves the thumbnail into the cache and removes the folder.
+  code. The server moves the thumbnail into the cache and removes the folder.
 - What a sandboxed process leaves is hostile, for thumbnails and LibreOffice alike: a process taken over by a crafted
   file could leave a link to the database or a named pipe in place of its output. The wrappers remove every entry that is
   not a regular file or a folder once the sandbox has exited. The server then copies the output into a file it creates,
@@ -64,5 +64,5 @@ every user's files. LibreOffice already runs apart, under bubblewrap.
   sandboxed: it runs as the service account, under the restrictions of the systemd unit.
 
 ### Risks
-- A sandbox that cannot start makes every thumbnail fail, logged as a warning; `get-tidhold.sh` sets the wrapper only
+- A sandbox that cannot start makes every thumbnail fail, logged as a warning. `get-tidhold.sh` sets the wrapper only
   after checking that bubblewrap works, and the hardening guide says how to check it later.

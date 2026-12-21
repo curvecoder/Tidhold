@@ -122,7 +122,7 @@ internal static class GroupAdministrationEndpoints
         return TypedResults.NoContent();
     }
 
-    // The checks before each write leave a window in which a concurrent request takes the name or adds the member; the
+    // The checks before each write leave a window in which a concurrent request takes the name or adds the member. The
     // unique index then refuses the write, and the caller answers as if its own check had found the conflict.
     private static async Task<bool> TrySaveAsync(TidholdDbContext database, CancellationToken cancellationToken)
     {

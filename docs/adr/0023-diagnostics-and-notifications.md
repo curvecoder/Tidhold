@@ -17,7 +17,7 @@ A background service runs the health checks and an error count every `CheckInter
 configured channel, ntfy (an HTTP POST to a topic) and e-mail (SMTP through MailKit). The same alert is repeated at most
 every `RepeatInterval` while its problem lasts. A new `storage-locations` check reports unreachable or nearly full
 locations as Degraded without being part of readiness, so an unplugged archive disk never rolls an update back.
-`tidholdctl` writes `update-failure.json` beside the database when it rolls an update back; the server reads and deletes
+`tidholdctl` writes `update-failure.json` beside the database when it rolls an update back. The server reads and deletes
 it at start and sends the alert. The administration shows a Diagnostics tab and a text report built only from facts that
 hold no secret.
 
@@ -25,9 +25,9 @@ hold no secret.
 
 ### Leave monitoring to an external tool (Uptime Kuma, Prometheus)
 - **Pros**: richer history and graphs.
-- **Cons**: one more service to install, update and secure, which is what Tidhold tries to avoid; it sees only HTTP
+- **Cons**: one more service to install, update and secure, which is what Tidhold tries to avoid. It sees only HTTP
   answers, not a rolled-back update or an unplugged location.
-- **Why not**: the operators Tidhold targets do not run one; the server can still be watched by one through
+- **Why not**: the operators Tidhold targets do not run one. The server can still be watched by one through
   `/health/ready`.
 
 ### Have tidholdctl send the alert itself
@@ -43,7 +43,7 @@ hold no secret.
 - The report can be shared: it never holds the ntfy token, the SMTP password or any user content.
 
 ### Negative
-- The systemd unit blocks outbound connections outside the local networks (hardening guide); a public ntfy or mail server
+- The systemd unit blocks outbound connections outside the local networks (hardening guide). A public ntfy or mail server
   needs an `IPAddressAllow=` override, documented in the operations guide.
 - A new dependency, MailKit.
 

@@ -7,29 +7,29 @@
 ## Context
 
 Finding a file meant opening folders one by one, in the home and in every share. A family keeps tens of thousands of
-files at most, on a small server whose memory matters more than its disk speed. The search covers names only; contents
+files at most, on a small server whose memory matters more than its disk speed. The search covers names only. Contents
 are out of scope.
 
 ## Decision
 
 `GET /api/files/search?q=` walks the user's home, then each folder shared with them, through the same access policy as
 every file request, and returns the files and folders whose name holds the text, whatever its case. Links are not
-followed. The walk stops after `Tidhold:Search:MaximumScannedEntries` entries or `MaximumResults` results and says so;
-the text must be between `MinimumQueryLength` and `MaximumQueryLength` characters. The top bar holds the search field;
-a result opens the folder that holds it.
+followed. The walk stops after `Tidhold:Search:MaximumScannedEntries` entries or `MaximumResults` results and says so.
+The text must be between `MinimumQueryLength` and `MaximumQueryLength` characters. The top bar holds the search field.
+A result opens the folder that holds it.
 
 ## Alternatives Considered
 
 ### An index of names in the database
 - **Pros**: instant answers on large homes.
 - **Cons**: every change made outside Tidhold (WebDAV is in, but a copy straight to the disk is not) leaves the index
-  wrong until a full rescan; more writes on every upload, move and delete.
+  wrong until a full rescan. More writes on every upload, move and delete.
 - **Why not**: at a family's scale a walk takes well under a second, and it is always right.
 
 ### SQLite full-text search on names and contents
 - **Pros**: finds words inside documents.
 - **Cons**: text extraction for every format, a large index, and work on every change.
-- **Why not**: out of scope for a light server; names answer most searches.
+- **Why not**: out of scope for a light server. Names answer most searches.
 
 ## Consequences
 

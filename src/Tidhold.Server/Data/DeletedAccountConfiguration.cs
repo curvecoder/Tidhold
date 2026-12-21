@@ -14,7 +14,7 @@ internal sealed class DeletedAccountConfiguration : IEntityTypeConfiguration<Del
         builder.Property(account => account.DeletedBy).HasMaxLength(256);
         builder.Property(account => account.DeletedAt).HasConversion(new DateTimeOffsetToBinaryConverter());
 
-        // The removal of a location checks for deleted accounts first; the database refuses it as a last guard.
+        // The removal of a location checks for deleted accounts first. The database refuses it as a last guard.
         builder.HasOne<StorageLocation>().WithMany().HasForeignKey(account => account.LocationId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -8,7 +8,7 @@ internal sealed class QuotaOptions
 {
     public const string SectionName = "Tidhold:Quotas";
 
-    /// <summary>Limit in bytes of the accounts that have none of their own; 0 means no limit.</summary>
+    /// <summary>Limit in bytes of the accounts that have none of their own, and 0 means no limit.</summary>
     public long DefaultBytes { get; init; }
 
     /// <summary>How long the measured usage of an account is reused before its home is walked again.</summary>

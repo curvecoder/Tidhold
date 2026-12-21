@@ -146,7 +146,7 @@ export function describeError(error: unknown): string {
   return fieldErrors.length > 0 ? fieldErrors.join(' ') : error.message
 }
 
-// Retry-After may also be a date; the server sends seconds, and anything else is left for the caller to treat as a failure.
+// Retry-After may also be a date. The server sends seconds, and anything else is left for the caller to treat as a failure.
 function secondsOf(retryAfter: string | null | undefined): number | undefined {
   return retryAfter !== null && retryAfter !== undefined && /^\d+$/.test(retryAfter.trim()) ? Number(retryAfter.trim()) : undefined
 }
@@ -156,7 +156,7 @@ async function readProblem(response: Response): Promise<Problem> {
   try {
     return text.length === 0 ? {} : (JSON.parse(text) as Problem)
   } catch (error) {
-    // A proxy in front of the server may answer an error with an HTML page; the status alone then describes the failure.
+    // A proxy in front of the server may answer an error with an HTML page. The status alone then describes the failure.
     if (error instanceof SyntaxError) {
       return {}
     }

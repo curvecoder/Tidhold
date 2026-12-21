@@ -9,7 +9,7 @@ namespace Tidhold.Server.Previews;
 /// </summary>
 internal sealed partial class ThumbnailProcess(IOptions<ThumbnailsOptions> options, ILogger<ThumbnailProcess> logger)
 {
-    // Variables the .NET runtime needs to start; everything else, settings given as environment variables included, stays
+    // Variables the .NET runtime needs to start. Everything else, settings given as environment variables included, stays
     // with the server.
     private static readonly string[] KeptVariables = ["PATH", "SystemRoot", "windir", "LANG", "DOTNET_ROOT"];
 
@@ -17,7 +17,7 @@ internal sealed partial class ThumbnailProcess(IOptions<ThumbnailsOptions> optio
     private static readonly string ServerProgram =
         Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Tidhold.Server.exe" : "Tidhold.Server");
 
-    /// <summary>Makes the thumbnail of the image copied into <paramref name="work"/>; true when the process says it wrote one.</summary>
+    /// <summary>Makes the thumbnail of the image copied into <paramref name="work"/>, and true when the process says it wrote one.</summary>
     public async Task<bool> RunAsync(string work, string source, CancellationToken cancellationToken)
     {
         var settings = options.Value;
@@ -45,7 +45,7 @@ internal sealed partial class ThumbnailProcess(IOptions<ThumbnailsOptions> optio
 
     private static ProcessStartInfo StartInformation(string sandbox, string work)
     {
-        // Arguments are passed one by one, never through a shell; the folder comes last, which the sandbox wrapper relies on
+        // Arguments are passed one by one, never through a shell. The folder comes last, which the sandbox wrapper relies on
         // (deploy/thumbnails/tidhold-thumbnail).
         var start = string.IsNullOrWhiteSpace(sandbox) ? new ProcessStartInfo(ServerProgram) : new ProcessStartInfo(sandbox);
         if (!string.IsNullOrWhiteSpace(sandbox))
@@ -80,7 +80,7 @@ internal sealed partial class ThumbnailProcess(IOptions<ThumbnailsOptions> optio
     [LoggerMessage(Level = LogLevel.Error, Message = "The thumbnail process could not be started with {Program}: {Reason}")]
     private static partial void LogCannotStart(ILogger logger, string program, string reason);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The thumbnail of {Path} took longer than {Timeout}, set in Tidhold:Thumbnails:Timeout; its process was stopped.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The thumbnail of {Path} took longer than {Timeout}, set in Tidhold:Thumbnails:Timeout. Its process was stopped.")]
     private static partial void LogTimedOut(ILogger logger, string path, TimeSpan timeout);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No thumbnail for {Path}: {Reason}")]

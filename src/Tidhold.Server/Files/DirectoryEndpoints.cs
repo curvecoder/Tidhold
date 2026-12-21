@@ -5,7 +5,7 @@ using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Files;
 
-/// <summary>The search users run to find people and groups to share with; the full list stays with administrators (ADR 0009).</summary>
+/// <summary>The search users run to find people and groups to share with. The full list stays with administrators (ADR 0009).</summary>
 internal static class DirectoryEndpoints
 {
 
@@ -34,7 +34,7 @@ internal static class DirectoryEndpoints
         }
 
         // A sign-in name matches only whole, and a display name only by its start, so that walking short searches does not list
-        // the accounts of the instance (ADR 0009). LIKE compares without regard to case in SQLite; its wildcards are escaped
+        // the accounts of the instance (ADR 0009). LIKE compares without regard to case in SQLite. Its wildcards are escaped
         // so that they match themselves.
         var upper = text.ToUpperInvariant();
         var pattern = $"{text.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("%", @"\%", StringComparison.Ordinal).Replace("_", @"\_", StringComparison.Ordinal)}%";

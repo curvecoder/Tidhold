@@ -5,7 +5,7 @@ using Tidhold.Server.Data;
 namespace Tidhold.Server.Files;
 
 /// <summary>The space a path is resolved in: the user's own home, or a share they were given (ADR 0009).</summary>
-/// <param name="ShareId">Share to open; none for the user's home.</param>
+/// <param name="ShareId">Share to open. None for the user's home.</param>
 internal readonly record struct FileSpace(Guid? ShareId)
 {
     public static FileSpace Home => default;
@@ -13,7 +13,7 @@ internal readonly record struct FileSpace(Guid? ShareId)
     public static FileSpace Share(Guid shareId) => new(shareId);
 }
 
-/// <summary>What a user may do in a space; each level includes the ones before it.</summary>
+/// <summary>What a user may do in a space. Each level includes the ones before it.</summary>
 internal enum SpaceAccess
 {
     Read = 1,
@@ -37,7 +37,7 @@ internal enum FileAccessRefusal
     /// <summary>The user may open the space but not do what the request asks.</summary>
     AccessTooLow,
 
-    /// <summary>The home that holds the space is being moved to another location; it is read-only until the move ends.</summary>
+    /// <summary>The home that holds the space is being moved to another location. It is read-only until the move ends.</summary>
     HomeBeingMoved,
 }
 
@@ -46,9 +46,9 @@ internal enum FileAccessRefusal
 /// <param name="OwnerId">Owner of the home that holds the space: the user for a home, the share's owner for a share.</param>
 /// <param name="SpaceFolder">Folder of the space relative to the owner's home: empty for a home, the share's path otherwise.</param>
 /// <param name="Access">What the user may do in the space.</param>
-/// <param name="LocationRootPath">Folder of the storage location that holds the space; uploads are staged there.</param>
+/// <param name="LocationRootPath">Folder of the storage location that holds the space. Uploads are staged there.</param>
 /// <param name="RootPath">Full path of the space's folder.</param>
-/// <param name="FullPath">Full path of the requested entry, inside <paramref name="RootPath"/>; it may not exist yet.</param>
+/// <param name="FullPath">Full path of the requested entry, inside <paramref name="RootPath"/>. It may not exist yet.</param>
 internal sealed record FileAccessGrant(
     Guid UserId,
     Guid OwnerId,
@@ -108,7 +108,7 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
             return FileAccessDecision.Refuse(FileAccessRefusal.AccessTooLow);
         }
 
-        // Reads go on during a move; a write could land in the old folder after it was copied and be lost (ADR 0013).
+        // Reads go on during a move. A write could land in the old folder after it was copied and be lost (ADR 0013).
         if (required >= SpaceAccess.Write
             && await database.HomeMoves.AnyAsync(move => move.UserId == ownerId && move.State <= HomeMove.LastActiveState, cancellationToken).ConfigureAwait(false))
         {
@@ -120,7 +120,7 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
 
     /// <summary>
     /// Resolves <paramref name="path"/> below the folder a public link opens, read-only (ADR 0010). The caller has checked the
-    /// link and its owner; the same rules as for users apply below it.
+    /// link and its owner. The same rules as for users apply below it.
     /// </summary>
     public Task<FileAccessDecision> ResolveForLinkAsync(Guid ownerId, string linkFolder, RelativePath path, CancellationToken cancellationToken) =>
         ResolveInHomeAsync(ownerId, ownerId, linkFolder, SpaceAccess.Read, path, cancellationToken);
@@ -160,7 +160,7 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
         var fullPath = Path.Combine([root, .. path.Segments]);
         if (!IsInside(root, fullPath))
         {
-            throw new InvalidOperationException($"The path {path} resolved outside its space; RelativePath must have refused it.");
+            throw new InvalidOperationException($"The path {path} resolved outside its space. RelativePath must have refused it.");
         }
 
         return HasLinkBelow(location.RootPath, fullPath)
@@ -175,7 +175,7 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
             || normalized.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
 
-    // A location's own folder may be a mount point or a link chosen by the administrator; below it, Tidhold creates only plain
+    // A location's own folder may be a mount point or a link chosen by the administrator. Below it, Tidhold creates only plain
     // folders and files, so a link there was placed by someone else and may lead out of the space. Each existing component is
     // checked, from the location down to the requested entry.
     public static bool HasLinkBelow(string locationRoot, string fullPath)
@@ -225,7 +225,7 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
         }
         catch (DbUpdateException exception) when (ConstraintViolation.IsUniqueViolation(exception))
         {
-            // Two first requests of the same user raced; the home the other one saved is the user's home.
+            // Two first requests of the same user raced. The home the other one saved is the user's home.
             database.Entry(created).State = EntityState.Detached;
             return await database.UserHomes.AsNoTracking().FirstAsync(home => home.UserId == userId, cancellationToken).ConfigureAwait(false);
         }

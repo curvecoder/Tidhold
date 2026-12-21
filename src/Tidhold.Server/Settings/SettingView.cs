@@ -1,6 +1,6 @@
 namespace Tidhold.Server.Settings;
 
-/// <summary>A setting as the administration shows it; a secret never carries its value.</summary>
+/// <summary>A setting as the administration shows it. A secret never carries its value.</summary>
 /// <param name="Key">Full key, such as <c>Tidhold:RateLimiting:PermitLimit</c>.</param>
 /// <param name="Kind">How the value is edited: text, number, boolean, duration, list or choice.</param>
 /// <param name="Value">Value in use, null for a secret.</param>
@@ -25,5 +25,5 @@ internal sealed record SettingView(
     bool WaitsForRestart,
     IReadOnlyList<string> Choices);
 
-/// <summary>New value of a setting, in the text form of the settings files; a list holds one entry per line.</summary>
+/// <summary>New value of a setting, in the text form of the settings files. A list holds one entry per line.</summary>
 internal sealed record SettingChange(string? Value);

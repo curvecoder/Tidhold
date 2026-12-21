@@ -7,6 +7,6 @@ internal sealed class ConversationMember
 
     public Guid UserId { get; set; }
 
-    /// <summary>Id of the last message read; later messages from others count as unread.</summary>
+    /// <summary>Id of the last message read. Later messages from others count as unread.</summary>
     public long LastReadMessageId { get; set; }
 }

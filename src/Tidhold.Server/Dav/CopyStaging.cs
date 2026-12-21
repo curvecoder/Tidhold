@@ -31,7 +31,7 @@ internal sealed class CopyStaging(FileAccessGrant target, ILogger logger)
         }
     }
 
-    /// <summary>Moves the copy to its destination; null when done, else the answer for a name another request took meanwhile.</summary>
+    /// <summary>Moves the copy to its destination, and null when done, else the answer for a name another request took meanwhile.</summary>
     public IResult? Publish(bool isFolder)
     {
         try
@@ -49,7 +49,7 @@ internal sealed class CopyStaging(FileAccessGrant target, ILogger logger)
         }
         catch (IOException exception) when (File.Exists(target.FullPath) || Directory.Exists(target.FullPath))
         {
-            // Another request took the name between the checks and the move; this copy is refused and removed.
+            // Another request took the name between the checks and the move. This copy is refused and removed.
             logger.LogInformation(exception, "A copy to {Target} found the name taken", target.FullPath);
             return TypedResults.StatusCode(StatusCodes.Status412PreconditionFailed);
         }

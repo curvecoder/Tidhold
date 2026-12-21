@@ -30,7 +30,7 @@ internal sealed class StorageUsageCache(TimeProvider timeProvider, IOptions<Quot
             _ => new Usage(bytes, measureStartedAt, measureStartedAt),
             (_, current) => current.ChangedAt > measureStartedAt ? current : new Usage(bytes, measureStartedAt, measureStartedAt));
 
-    /// <summary>Adds <paramref name="bytes"/> to a cached usage; nothing when none is cached, since the next read measures.</summary>
+    /// <summary>Adds <paramref name="bytes"/> to a cached usage. Nothing when none is cached, since the next read measures.</summary>
     public void Add(Guid userId, long bytes)
     {
         var now = timeProvider.GetUtcNow();

@@ -23,7 +23,7 @@ with one release folder and reads it with another reproduced it.
 - The start stops, naming the setting, when `KeysDirectory` is not an absolute path or the folder cannot be created
   and written, or, on Linux, when other accounts can open it. Otherwise the server would pass its health checks and then
   refuse every sign-in, or leave unencrypted keys readable by other accounts.
-- The key files are not encrypted at rest. On Linux, ASP.NET Core has no system key store; encrypting them with a
+- The key files are not encrypted at rest. On Linux, ASP.NET Core has no system key store. Encrypting them with a
   certificate kept on the same disk would protect nothing more.
 
 ## Alternatives Considered
@@ -35,7 +35,7 @@ with one release folder and reads it with another reproduced it.
 
 ### Keys in the database
 - **Pros**: one file to back up.
-- **Cons**: a restored database brings back old keys; Entity Framework Core storage needs another package and table.
+- **Cons**: a restored database brings back old keys. Entity Framework Core storage needs another package and table.
 - **Why not**: the data folder is already backed up as a whole.
 
 ## Consequences
@@ -48,4 +48,4 @@ with one release folder and reads it with another reproduced it.
 - Someone who can read the data folder can forge sessions. They could already read every file.
 
 ### Risks
-- Losing the keys signs everyone out and voids the links sent; nothing else is lost.
+- Losing the keys signs everyone out and voids the links sent. Nothing else is lost.

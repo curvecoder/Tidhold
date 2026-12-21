@@ -1,4 +1,4 @@
-/** What an entry holds, as far as its name tells; it picks the icon and the colour of its tile. */
+/** What an entry holds, as far as its name tells. It picks the icon and the colour of its tile. */
 export type Kind = 'folder' | 'image' | 'video' | 'audio' | 'pdf' | 'document' | 'sheet' | 'slides' | 'archive' | 'code' | 'text' | 'other'
 
 const extensions: Record<Exclude<Kind, 'folder' | 'other'>, string[]> = {

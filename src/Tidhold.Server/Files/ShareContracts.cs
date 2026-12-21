@@ -18,7 +18,7 @@ internal sealed record ShareSummary(Guid Id, string Path, string Name, IReadOnly
 /// <summary>A share given to the caller.</summary>
 internal sealed record IncomingShare(Guid Id, string Name, string OwnerName, string Right);
 
-/// <summary>An account found by a directory search; its sign-in name stays private.</summary>
+/// <summary>An account found by a directory search. Its sign-in name stays private.</summary>
 internal sealed record DirectoryUser(Guid Id, string DisplayName);
 
 /// <summary>A group found by a directory search.</summary>

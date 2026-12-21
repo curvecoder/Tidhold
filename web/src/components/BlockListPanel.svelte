@@ -9,7 +9,7 @@
 
   let { api }: { api: ApiClient } = $props()
 
-  // Durations offered in the form, in the server's TimeSpan form; the server bounds them with Tidhold:BlockList:MaximumDuration.
+  // Durations offered in the form, in the server's TimeSpan form. The server bounds them with Tidhold:BlockList:MaximumDuration.
   const durations = [
     { label: 'block-list.duration.none', value: '' },
     { label: 'block-list.duration.hour', value: '01:00:00' },

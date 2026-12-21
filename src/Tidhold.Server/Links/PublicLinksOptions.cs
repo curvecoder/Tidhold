@@ -8,10 +8,10 @@ internal sealed class PublicLinksOptions
 {
     public const string SectionName = "Tidhold:PublicLinks";
 
-    /// <summary>Expiry the interface proposes for a new link; at most <see cref="MaximumLifetime"/>.</summary>
+    /// <summary>Expiry the interface proposes for a new link. At most <see cref="MaximumLifetime"/>.</summary>
     public TimeSpan DefaultLifetime { get; init; } = TimeSpan.FromDays(7);
 
-    /// <summary>Longest time a link may stay valid; the creator picks an expiry within it.</summary>
+    /// <summary>Longest time a link may stay valid. The creator picks an expiry within it.</summary>
     public TimeSpan MaximumLifetime { get; init; } = TimeSpan.FromDays(90);
 
     /// <summary>Shortest link password accepted.</summary>
@@ -35,13 +35,13 @@ internal sealed class PublicLinksOptions
     /// <summary>Wrong passwords on one link, from any addresses, before the link refuses passwords for <see cref="UnlockLockoutDuration"/>.</summary>
     public int UnlockMaxFailures { get; init; } = 10;
 
-    /// <summary>How long a link refuses passwords after <see cref="UnlockMaxFailures"/>; failures older than this are forgotten.</summary>
+    /// <summary>How long a link refuses passwords after <see cref="UnlockMaxFailures"/>. Failures older than this are forgotten.</summary>
     public TimeSpan UnlockLockoutDuration { get; init; } = TimeSpan.FromMinutes(15);
 
-    /// <summary>Links whose password failures are counted at once in memory; beyond it, new links are not counted until others go quiet.</summary>
+    /// <summary>Links whose password failures are counted at once in memory. Beyond it, new links are not counted until others go quiet.</summary>
     public int TrackedLinks { get; init; } = 10_000;
 
-    /// <summary>Highest amount a drop link may receive in all, in megabytes; also the amount of a drop link made without one.</summary>
+    /// <summary>Highest amount a drop link may receive in all, in megabytes. Also the amount of a drop link made without one.</summary>
     public int MaximumDropMegabytes { get; init; } = 10_240;
 
     /// <summary>Files a visitor may send through a drop link at once.</summary>
@@ -50,7 +50,7 @@ internal sealed class PublicLinksOptions
     /// <summary>Files a drop link may receive in all, whatever their size.</summary>
     public int MaximumDropFilesPerLink { get; init; } = 1000;
 
-    /// <summary>Sends one drop link receives at once; visitors never use the owner's own upload slots.</summary>
+    /// <summary>Sends one drop link receives at once. Visitors never use the owner's own upload slots.</summary>
     public int MaximumConcurrentDropsPerLink { get; init; } = 2;
 
     /// <summary>Largest password form a visitor may post, in bytes.</summary>

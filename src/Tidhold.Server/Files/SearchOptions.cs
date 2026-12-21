@@ -5,13 +5,13 @@ internal sealed class SearchOptions
 {
     public const string SectionName = "Tidhold:Search";
 
-    /// <summary>Shortest text searched; a shorter one would match most of the files and only cost disk reads.</summary>
+    /// <summary>Shortest text searched. A shorter one would match most of the files and only cost disk reads.</summary>
     public int MinimumQueryLength { get; init; } = 2;
 
-    /// <summary>Longest text searched; no file name is longer.</summary>
+    /// <summary>Longest text searched. No file name is longer.</summary>
     public int MaximumQueryLength { get; init; } = 255;
 
-    /// <summary>Results returned at most; the answer says when more were found.</summary>
+    /// <summary>Results returned at most. The answer says when more were found.</summary>
     public int MaximumResults { get; init; } = 200;
 
     /// <summary>Files and folders read at most for one search, so that a large home cannot keep the disk busy.</summary>

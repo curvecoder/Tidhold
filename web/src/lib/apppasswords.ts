@@ -1,6 +1,6 @@
 import type { AppPassword } from './contracts'
 
-/** The address to give a WebDAV client; the interface is served from the root of the site, like public links. */
+/** The address to give a WebDAV client. The interface is served from the root of the site, like public links. */
 export function davAddress(origin: string): string {
   return `${origin}/dav/`
 }

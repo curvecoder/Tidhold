@@ -7,7 +7,7 @@ internal sealed class AccountOptions
 
     public int PasswordMinimumLength { get; init; } = 12;
 
-    /// <summary>Longest password accepted; bounds the work of the password hash on a hostile request.</summary>
+    /// <summary>Longest password accepted. Bounds the work of the password hash on a hostile request.</summary>
     public int PasswordMaximumLength { get; init; } = 1024;
 
     public int UserNameMaximumLength { get; init; } = 64;
@@ -17,13 +17,13 @@ internal sealed class AccountOptions
     /// <summary>Largest body, in bytes, accepted by the account endpoints, which only receive a few short fields.</summary>
     public long RequestBodyLimit { get; init; } = 16 * 1024;
 
-    /// <summary>How long a session lasts without activity; each request extends it.</summary>
+    /// <summary>How long a session lasts without activity. Each request extends it.</summary>
     public TimeSpan SessionLifetime { get; init; } = TimeSpan.FromDays(14);
 
     /// <summary>How often a session is checked against the account, so a password change or "sign out everywhere" ends it.</summary>
     public TimeSpan SessionValidationInterval { get; init; } = TimeSpan.FromMinutes(1);
 
-    /// <summary>Start of the cookie names; two instances on the same host name need different prefixes.</summary>
+    /// <summary>Start of the cookie names. Two instances on the same host name need different prefixes.</summary>
     public string CookieNamePrefix { get; init; } = "__Host-tidhold";
 
     /// <summary>Name shown by authenticator apps next to the account.</summary>
@@ -40,6 +40,6 @@ internal sealed class AccountOptions
     /// <summary>How long a password reset link stays valid.</summary>
     public TimeSpan ResetLinkLifetime { get; init; } = TimeSpan.FromDays(1);
 
-    /// <summary>File that receives the setup code while no account exists; empty means <c>setup-code</c> in the data directory.</summary>
+    /// <summary>File that receives the setup code while no account exists. Empty means <c>setup-code</c> in the data directory.</summary>
     public string SetupCodeFile { get; init; } = string.Empty;
 }

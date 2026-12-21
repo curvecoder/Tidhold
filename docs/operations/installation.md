@@ -34,7 +34,7 @@ The script:
 1. installs the packages Tidhold needs (`ca-certificates`, `curl`, `openssl`);
 2. downloads the latest release for this processor, with `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`;
 3. checks the signature with the release key written in the script itself, then the archive against its checksum, before it runs anything from the archive;
-4. asks whether to preview Office documents; if so, installs LibreOffice (about 400 MB) and bubblewrap, and sets `Tidhold:Previews:LibreOfficePath` to the sandboxed wrapper ([previews](previews.md));
+4. asks whether to preview Office documents and, if so, installs LibreOffice (about 400 MB) and bubblewrap, and sets `Tidhold:Previews:LibreOfficePath` to the sandboxed wrapper ([previews](previews.md));
 5. runs `deploy/install.sh` (first installation) or `tidholdctl update` (Tidhold already installed);
 6. prints the address of the server and, on a first installation, the setup code of the first administrator.
 
@@ -77,7 +77,7 @@ sh deploy/install.sh "$PWD/tidhold-<version>-linux-x64.tar.gz"
 
 Then edit `/etc/tidhold/tidhold.json` (see the [configuration reference](../configuration.md)):
 
-- `Urls`: the server listens on `http://127.0.0.1:5000` by default, reachable from this machine only. If Nginx Proxy Manager runs on another machine or container, set the address of this container on the network they share (for example `http://192.168.1.20:5000`), and let only the proxy reach that port (Proxmox firewall or `nftables`): the proxy is what brings HTTPS and the security filters. `tidholdctl` reads this address from the same file for its checks; there is nothing to repeat in `tidholdctl.json`.
+- `Urls`: the server listens on `http://127.0.0.1:5000` by default, reachable from this machine only. If Nginx Proxy Manager runs on another machine or container, set the address of this container on the network they share (for example `http://192.168.1.20:5000`), and let only the proxy reach that port (Proxmox firewall or `nftables`): the proxy is what brings HTTPS and the security filters. `tidholdctl` reads this address from the same file for its checks. There is nothing to repeat in `tidholdctl.json`.
 - `Tidhold:ReverseProxy:KnownProxies`: the address of Nginx Proxy Manager ([guide](nginx-proxy-manager.md)). Restart with `systemctl restart tidhold`.
 
 The administrator's settings in `/etc/tidhold` are never touched by an update.
@@ -92,11 +92,11 @@ The administrator's settings in `/etc/tidhold` are never touched by an update.
 
 The tool:
 
-1. copies the archive, `SHA256SUMS.txt` and `SHA256SUMS.txt.sig` into a folder only root can open, then works on that copy only, so a file replaced in the download folder meanwhile is never installed; it refuses links, devices and archives larger than `Tidhold:Releases:MaximumArchiveSize`;
+1. copies the archive, `SHA256SUMS.txt` and `SHA256SUMS.txt.sig` into a folder only root can open, then works on that copy only, so a file replaced in the download folder meanwhile is never installed. It refuses links, devices and archives larger than `Tidhold:Releases:MaximumArchiveSize`;
 2. checks that `SHA256SUMS.txt.sig` is the signature of `SHA256SUMS.txt` by the key in `/etc/tidhold/release-signing.pub`, then checks the archive against `SHA256SUMS.txt`;
 3. extracts it into `/opt/tidhold/releases/<version>/`, refusing the running version, the previous one (use `rollback`), and a version older than the running one unless `--allow-downgrade` is given. A version left by an update whose checks failed is replaced, so the same update can be run again once the cause is fixed;
 4. writes the new version into `current-release` and the old one into `previous-release`;
-5. restarts the service; the server backs up the database before migrating it;
+5. restarts the service. The server backs up the database before migrating it;
 6. waits for `/health/ready`, then checks that the interface answers, that the API refuses an anonymous call and that an unknown public link gives 404.
 
 If a step after the switch fails, the tool switches back to the old release, restarts it and exits with code 1. The output says which check failed. When the failing release is the first one installed, there is nothing to return to: the tool removes it, so the installation can be run again once the cause is fixed.
@@ -115,7 +115,7 @@ If the previous release does not work with the migrated database:
 /opt/tidhold/bin/tidholdctl rollback --restore-database
 ```
 
-This stops the service, sets the current database aside (`tidhold.db.replaced-<date>`), puts back the backup the server wrote when the current release first started, then starts the previous release. Changes made since that backup are lost; the set-aside copy keeps them. The tool refuses if no backup was written since the switch.
+This stops the service, sets the current database aside (`tidhold.db.replaced-<date>`), puts back the backup the server wrote when the current release first started, then starts the previous release. Changes made since that backup are lost. The set-aside copy keeps them. The tool refuses if no backup was written since the switch.
 
 ## Other commands
 
@@ -156,7 +156,7 @@ The last line must list the new folder beside `/var/lib/tidhold`. A file in `tid
 A deleted file or folder goes to the trash of its owner, in a `trash` folder at the root of its storage location, beside `homes`. It stays there `Tidhold:Trash:RetentionDays` days (30 by default), then the server deletes it for good. Until then it still takes disk space and is part of your backups. A storage location cannot be removed while its trash holds entries: users restore or delete them, or they expire.
 ## Deleted accounts and quotas
 
-Deleting an account in the administration sets its files aside instead of deleting them: its home and its trash move to a `deleted/<record>` folder at the root of their storage location, beside `homes`. The account, its shares and its public links are gone; the user name is free again. The **Deleted accounts** list of the administration shows what is kept and how much space it takes; **Remove files** deletes it for good. Until then you can copy the files from `deleted/<record>/home` on the disk, for example to hand them over. A storage location cannot be removed while it holds files of a deleted account. Deleting an account, and removing its files, wait until every storage location that may hold them can be reached.
+Deleting an account in the administration sets its files aside instead of deleting them: its home and its trash move to a `deleted/<record>` folder at the root of their storage location, beside `homes`. The account, its shares and its public links are gone. The user name is free again. The **Deleted accounts** list of the administration shows what is kept and how much space it takes. **Remove files** deletes it for good. Until then you can copy the files from `deleted/<record>/home` on the disk, for example to hand them over. A storage location cannot be removed while it holds files of a deleted account. Deleting an account, and removing its files, wait until every storage location that may hold them can be reached.
 
 A storage limit per account keeps one person from filling the disk for everyone: set a default with `Tidhold:Quotas:DefaultBytes`, and a different limit or no limit for an account in the administration. Files in the trash count until they are deleted for good.
 

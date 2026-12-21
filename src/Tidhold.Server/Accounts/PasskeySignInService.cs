@@ -33,7 +33,7 @@ internal sealed partial class PasskeySignInService(
         catch (InvalidOperationException exception)
         {
             // Identity throws this when no passkey sign-in was started in this browser (no options asked, or their state
-            // expired), and offers no way to check first. For the client it is a failed sign-in like any other; the log keeps
+            // expired), and offers no way to check first. For the client it is a failed sign-in like any other. The log keeps
             // the exception, since a server fault would look the same.
             LogAssertionError(exception);
             return failures.Fail(context, SecurityEventKind.PasskeyFailed);
@@ -58,6 +58,6 @@ internal sealed partial class PasskeySignInService(
         return new SignInOutcome(SignInOutcomeKind.SignedIn);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Passkey sign-in refused after an error; usually no sign-in was started in this browser.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Passkey sign-in refused after an error. Usually no sign-in was started in this browser.")]
     private partial void LogAssertionError(Exception exception);
 }

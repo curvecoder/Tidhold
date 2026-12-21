@@ -50,7 +50,7 @@ internal sealed class PublicLinkVisit(
     }
 
     /// <summary>
-    /// The entry <paramref name="path"/> names below a folder link, or the file of a file link (which takes no path); nothing
+    /// The entry <paramref name="path"/> names below a folder link, or the file of a file link (which takes no path). Nothing
     /// when the path is not valid, leaves the link or no longer matches what the link was made for.
     /// </summary>
     public async Task<(FileAccessGrant? Target, RelativePath Path)> ResolveAsync(HttpContext context, PublicLink link, string? path)

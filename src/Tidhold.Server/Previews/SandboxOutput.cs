@@ -39,7 +39,7 @@ internal static class SandboxOutput
         }
     }
 
-    /// <summary>The text of <paramref name="output"/>, cut to <paramref name="maximumCharacters"/>; empty when it is not a regular file.</summary>
+    /// <summary>The text of <paramref name="output"/>, cut to <paramref name="maximumCharacters"/>. Empty when it is not a regular file.</summary>
     public static async Task<string> ReadTextAsync(string output, int maximumCharacters, CancellationToken cancellationToken)
     {
         var copy = output + "." + Guid.NewGuid().ToString("N") + ".read";

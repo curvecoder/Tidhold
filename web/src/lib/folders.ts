@@ -31,7 +31,7 @@ export function treeFromInput(files: ArrayLike<File>): PickedTree {
   return { files: picked, folders: foldersOf(picked.map((file) => parentOf(file.path)), []) }
 }
 
-/** Files and folders dropped on the page, read down to the last level; empty folders are kept. */
+/** Files and folders dropped on the page, read down to the last level. Empty folders are kept. */
 export async function treeFromEntries(entries: DroppedEntry[]): Promise<PickedTree> {
   const files: PickedFile[] = []
   const folders: string[] = []
@@ -63,7 +63,7 @@ function fileOf(entry: DroppedFile): Promise<File> {
   return new Promise((resolve, reject) => entry.file(resolve, reject))
 }
 
-// readEntries hands over at most about a hundred entries per call; an empty batch marks the end.
+// readEntries hands over at most about a hundred entries per call. An empty batch marks the end.
 async function childrenOf(folder: DroppedFolder): Promise<DroppedEntry[]> {
   const reader = folder.createReader()
   const children: DroppedEntry[] = []

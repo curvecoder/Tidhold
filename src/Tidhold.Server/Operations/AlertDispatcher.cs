@@ -38,7 +38,7 @@ internal sealed partial class AlertDispatcher(
             LogSendFailed(failed.Channel, failed.Error);
         }
 
-        // Only an alert someone received waits for the repeat interval; one every channel refused is tried again at the next check.
+        // Only an alert someone received waits for the repeat interval. One every channel refused is tried again at the next check.
         if (results.Count == 0 || results.Any(result => result.Error is null))
         {
             _sent[alert.Key] = now;

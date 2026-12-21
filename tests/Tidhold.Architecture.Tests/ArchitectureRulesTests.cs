@@ -9,7 +9,7 @@ public sealed partial class ArchitectureRulesTests
 {
     private const string ServerName = "Tidhold.Server";
 
-    // Folder under src/ and assembly name of each production project; the release tool is named for the command line.
+    // Folder under src/ and assembly name of each production project. The release tool is named for the command line.
     private static readonly (string Folder, string Assembly)[] ProductionProjects = [(ServerName, ServerName), ("Tidhold.Ctl", "tidholdctl")];
 
     // The composition root of the console tool hands Console.Out to the rest: the presentation layer of a command line

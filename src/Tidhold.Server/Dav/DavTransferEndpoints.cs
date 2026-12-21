@@ -57,7 +57,7 @@ internal static class DavTransferEndpoints
         if (slot is null)
         {
             return TypedResults.Problem(
-                $"You already send {services.Files.Value.MaximumConcurrentUploadsPerUser} files; wait for one to finish.",
+                $"You already send {services.Files.Value.MaximumConcurrentUploadsPerUser} files. Wait for one to finish.",
                 statusCode: StatusCodes.Status429TooManyRequests,
                 title: "Too many uploads at once.");
         }

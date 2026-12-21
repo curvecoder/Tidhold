@@ -19,7 +19,7 @@ export async function fetchReadiness(
       throw error
     }
 
-    // fetch rejects only when the server cannot be reached; the interface reports it instead of failing.
+    // fetch rejects only when the server cannot be reached. The interface reports it instead of failing.
     return 'unreachable'
   }
 }

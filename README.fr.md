@@ -2,15 +2,15 @@
 
 Tidhold est un cloud de fichiers auto-hébergé, sobre en mémoire : fichiers, partages entre utilisateurs et liens publics à durée limitée, dans un seul processus, derrière votre propre reverse proxy.
 
-> État : début de développement, pas encore éprouvé en production ; voir [la feuille de route](docs/ROADMAP.md).
+> État : début de développement, pas encore éprouvé en production. Voir [la feuille de route](docs/ROADMAP.md).
 
 ## Conception
 
 - Un seul processus ASP.NET Core sert l'API et une interface Svelte compilée. Ni PHP, ni Redis, ni cron, ni serveur de base de données séparé.
-- SQLite contient les métadonnées ; les fichiers restent sur le disque, dans des emplacements de stockage modifiables depuis l'interface.
+- SQLite contient les métadonnées. Les fichiers restent sur le disque, dans des emplacements de stockage modifiables depuis l'interface.
 - La sécurité d'abord : vraie adresse du client derrière le proxy, journal de sécurité prêt pour fail2ban ou CrowdSec, limitation de débit, clés d'accès et double facteur, tests de sécurité scriptés.
 - Les mises à jour s'installent à côté de la version en place et se défont en une étape.
-- Une discussion entre comptes et groupes, que l'administrateur peut désactiver ; les messages arrivent en direct, sans bibliothèque côté navigateur.
+- Une discussion entre comptes et groupes, que l'administrateur peut désactiver. Les messages arrivent en direct, sans bibliothèque côté navigateur.
 - Les versions précédentes d'un fichier remplacé, gardées un temps réglable et restaurées depuis le panneau du fichier.
 - Une recherche par nom depuis la barre du haut, dans vos fichiers et dans les dossiers partagés avec vous.
 - WebDAV, pour monter vos fichiers sur un ordinateur ou dans une application de téléphone, avec des mots de passe d'application qui n'ouvrent que les fichiers et se révoquent un par un. Les dossiers partagés avec vous sont sous `/dav-shares/`, et un fichier qu'un appareil a verrouillé ne peut pas être modifié par un autre tant qu'il n'est pas libéré.
@@ -26,7 +26,7 @@ curl -fsSLO https://raw.githubusercontent.com/curvecoder/Tidhold/main/deploy/get
 sh get-tidhold.sh
 ```
 
-Le script vérifie la signature de la version avant d'installer quoi que ce soit, et met Tidhold à jour quand on le relance. Les archives de version et leur installation sont décrites dans [Installer, mettre à jour et revenir en arrière](docs/operations/installation.fr.md). Les réglages sont listés dans [la référence de la configuration](docs/configuration.fr.md) ; la plupart se changent aussi dans Administration > Réglages. L'interface est en anglais et en français ; [Ajouter ou corriger une langue](docs/translating.fr.md) explique comment en ajouter une autre. Le durcissement du conteneur, du proxy et des sauvegardes est décrit dans [Durcir un serveur Tidhold](docs/operations/hardening.fr.md). La page de diagnostic et les alertes par ntfy ou e-mail sont décrites dans [Diagnostic et notifications](docs/operations/notifications.fr.md). Les tests de sécurité avant une version sont décrits dans [Lancer les tests de sécurité](docs/operations/security-tests.fr.md) ; pour signaler une vulnérabilité, voir [la politique de sécurité](SECURITY.fr.md).
+Le script vérifie la signature de la version avant d'installer quoi que ce soit, et met Tidhold à jour quand on le relance. Les archives de version et leur installation sont décrites dans [Installer, mettre à jour et revenir en arrière](docs/operations/installation.fr.md). Les réglages sont listés dans [la référence de la configuration](docs/configuration.fr.md). La plupart se changent aussi dans Administration > Réglages. L'interface est en anglais et en français. [Ajouter ou corriger une langue](docs/translating.fr.md) explique comment en ajouter une autre. Le durcissement du conteneur, du proxy et des sauvegardes est décrit dans [Durcir un serveur Tidhold](docs/operations/hardening.fr.md). La page de diagnostic et les alertes par ntfy ou e-mail sont décrites dans [Diagnostic et notifications](docs/operations/notifications.fr.md). Les tests de sécurité avant une version sont décrits dans [Lancer les tests de sécurité](docs/operations/security-tests.fr.md). Pour signaler une vulnérabilité, voir [la politique de sécurité](SECURITY.fr.md).
 
 ## Compiler depuis les sources
 

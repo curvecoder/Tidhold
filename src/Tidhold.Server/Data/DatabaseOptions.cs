@@ -8,9 +8,9 @@ internal sealed class DatabaseOptions
     /// <summary>File name of the database inside the data directory.</summary>
     public string FileName { get; init; } = "tidhold.db";
 
-    /// <summary>Folder of the copies made before a migration; empty means <c>backups</c> inside the data directory.</summary>
+    /// <summary>Folder of the copies made before a migration. Empty means <c>backups</c> inside the data directory.</summary>
     public string BackupDirectory { get; init; } = string.Empty;
 
-    /// <summary>Number of copies kept; older ones are deleted after each new copy.</summary>
+    /// <summary>Number of copies kept. Older ones are deleted after each new copy.</summary>
     public int BackupsToKeep { get; init; } = 10;
 }

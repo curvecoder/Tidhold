@@ -63,7 +63,7 @@ internal static class AppPasswordEndpoints
         if (await store.CountAsync(user.Id, context.RequestAborted).ConfigureAwait(false) >= options.Value.MaximumAppPasswords)
         {
             return TypedResults.Problem(
-                $"An account holds at most {options.Value.MaximumAppPasswords} app passwords; revoke one first.",
+                $"An account holds at most {options.Value.MaximumAppPasswords} app passwords. Revoke one first.",
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Too many app passwords.");
         }

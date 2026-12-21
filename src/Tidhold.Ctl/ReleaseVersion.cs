@@ -56,7 +56,7 @@ internal sealed record ReleaseVersion
         return (parts[0].Split('.'), parts.Length == 2 ? parts[1].Split('.') : null);
     }
 
-    // Numeric identifiers rank below alphanumeric ones; a shorter list ranks first when the common part is equal.
+    // Numeric identifiers rank below alphanumeric ones. A shorter list ranks first when the common part is equal.
     private static int CompareIdentifiers(string[] left, string[] right)
     {
         foreach (var (first, second) in left.Zip(right))

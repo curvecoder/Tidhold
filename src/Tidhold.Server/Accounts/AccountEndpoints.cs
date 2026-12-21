@@ -82,7 +82,7 @@ internal static class AccountEndpoints
             return TypedResults.ValidationProblem(IdentityErrors.ToDictionary(changed));
         }
 
-        // The change renewed the security stamp, which ends the other sessions; this one gets a cookie with the new stamp.
+        // The change renewed the security stamp, which ends the other sessions. This one gets a cookie with the new stamp.
         await signIn.RefreshSignInAsync(user).ConfigureAwait(false);
         return TypedResults.NoContent();
     }

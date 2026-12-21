@@ -41,7 +41,7 @@ holds the token).
 
 - **Pros**: even a mistake in the list could not reach the session.
 - **Cons**: a second host name, certificate and proxy rule for every installation.
-- **Why not**: too much to ask of a home server; the list refuses the only image type that runs script (SVG).
+- **Why not**: too much to ask of a home server. The list refuses the only image type that runs script (SVG).
 
 ## Consequences
 
@@ -52,7 +52,7 @@ holds the token).
 ### Negative
 
 - A public link with a download limit still offers only downloads.
-- Formats the browser cannot play (HEIC photos, some videos) open as a failed image or video; they can still be
+- Formats the browser cannot play (HEIC photos, some videos) open as a failed image or video. They can still be
   downloaded from the viewer.
 
 ### Risks

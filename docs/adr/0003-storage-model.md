@@ -10,9 +10,9 @@ Files can be large and must never be loaded in memory. Users are isolated, share
 
 ## Decision
 
-- Metadata (users, shares, links, audit) lives in SQLite (WAL mode), inside the process; PostgreSQL stays an option for larger installations.
+- Metadata (users, shares, links, audit) lives in SQLite (WAL mode), inside the process. PostgreSQL stays an option for larger installations.
 - File content stays on disk. The database never stores an absolute path: it stores a storage location (declared by the administrator) and a path relative to it. A user's home is a location plus a relative folder.
-- Every file access goes through a single authorization point; paths are value objects that refuse to leave their root.
+- Every file access goes through a single authorization point. Paths are value objects that refuse to leave their root.
 - Moving a user between locations is a tracked background job: checks, read-only mode, copy with hash verification (or rename on the same disk), switch, old copy kept for a delay, resumable after an interruption.
 
 ## Alternatives Considered
@@ -20,7 +20,7 @@ Files can be large and must never be loaded in memory. Users are isolated, share
 ### PostgreSQL or MariaDB by default
 - **Pros**: concurrent writes at large scale.
 - **Cons**: a second service, memory, administration.
-- **Why not**: SQLite covers the expected load; PostgreSQL stays possible.
+- **Why not**: SQLite covers the expected load. PostgreSQL stays possible.
 
 ### Absolute paths in the database
 - **Pros**: simpler at first.
@@ -30,7 +30,7 @@ Files can be large and must never be loaded in memory. Users are isolated, share
 ## Consequences
 
 ### Positive
-- Relocation changes one row; shares and links keep working.
+- Relocation changes one row. Shares and links keep working.
 - Transfers cost the same memory whatever the file size.
 
 ### Negative

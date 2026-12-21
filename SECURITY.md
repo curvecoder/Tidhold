@@ -16,7 +16,7 @@ Please give:
 - what an attacker can do, and what they need first (an account, a public link, access to the local network);
 - the steps or a request that shows it.
 
-Tidhold is maintained by one person on their own time. Reports are read within a week; a fix comes in a new release, and the advisory is published with it, crediting you unless you prefer otherwise.
+Tidhold is maintained by one person on their own time. Reports are read within a week. A fix comes in a new release, and the advisory is published with it, crediting you unless you prefer otherwise.
 
 ## Scope
 

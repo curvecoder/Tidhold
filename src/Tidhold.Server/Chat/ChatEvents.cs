@@ -18,7 +18,7 @@ internal sealed class ChatEvents(IOptions<ChatOptions> options)
         var limits = options.Value;
         var streams = _streams.GetOrAdd(userId, _ => new ConcurrentDictionary<Subscription, bool>());
 
-        // Two tabs opening at the same moment may both pass the count; one stream too many is harmless.
+        // Two tabs opening at the same moment may both pass the count. One stream too many is harmless.
         if (streams.Count >= limits.MaximumStreamsPerUser)
         {
             return null;
@@ -59,7 +59,7 @@ internal sealed class ChatEvents(IOptions<ChatOptions> options)
         }
     }
 
-    /// <summary>One open stream; disposing it stops the deliveries.</summary>
+    /// <summary>One open stream. Disposing it stops the deliveries.</summary>
     internal sealed class Subscription(ChatEvents owner, Guid userId, Channel<ChatMessageView> channel) : IDisposable
     {
         public Guid UserId { get; } = userId;

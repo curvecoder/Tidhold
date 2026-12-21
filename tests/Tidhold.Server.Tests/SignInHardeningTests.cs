@@ -112,7 +112,7 @@ public sealed class SignInHardeningTests
     [InlineData("/api/account/password")]
     public void AccountEndpoint_WhenMapped_CarriesTheConfiguredBodyLimit(string route)
     {
-        // The test server does not enforce body limits; Kestrel enforces the limit this metadata declares.
+        // The test server does not enforce body limits. Kestrel enforces the limit this metadata declares.
         using var factory = new TidholdServerFactory(Settings(("Tidhold:Accounts:RequestBodyLimit", "2048")));
         factory.CreateClient().Dispose();
 

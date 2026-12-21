@@ -37,7 +37,7 @@ internal sealed class UpdateFailureRecorder(IOptions<ReleasesOptions> options, T
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             File.Delete(temporary);
-            // The rollback itself succeeded or failed already; only the alert is lost, so say it and go on.
+            // The rollback itself succeeded or failed already. Only the alert is lost, so say it and go on.
             await output.WriteLineAsync($"The server will not be told about this failed update: {exception.Message}").ConfigureAwait(false);
         }
     }

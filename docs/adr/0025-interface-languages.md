@@ -8,7 +8,7 @@
 
 The interface was written in English only. The maintainer's family reads French, and Tidhold is meant to serve other
 people later, so a third language must be added without touching the code. The interface is a Svelte application
-compiled to static files, with a strict Content Security Policy and no external resources; the server sends error
+compiled to static files, with a strict Content Security Policy and no external resources. The server sends error
 details in English.
 
 ## Decision
@@ -31,14 +31,14 @@ asks for a key that no file has.
 
 ### Alternative 1: an i18n library (svelte-i18n, i18next)
 - **Pros**: plural and formatting rules already written, lazy loading of languages
-- **Cons**: a runtime dependency and its updates for about 60 lines of code; formats built on ICU message syntax that
+- **Cons**: a runtime dependency and its updates for about 60 lines of code. Formats built on ICU message syntax that
   translators find harder to edit than plain text
 - **Why not**: `Intl` in the browser covers plurals, numbers and dates
 
 ### Alternative 2: translate on the server and send rendered texts
 - **Pros**: one place for every text, including server errors
-- **Cons**: the interface is static files served before any sign-in; every screen would wait for a request
-- **Why not**: the interface owns its texts; server messages are a separate step
+- **Cons**: the interface is static files served before any sign-in. Every screen would wait for a request
+- **Why not**: the interface owns its texts. Server messages are a separate step
 
 ### Alternative 3: language from the browser only
 - **Pros**: nothing stored
@@ -52,7 +52,7 @@ asks for a key that no file has.
 - The account's choice follows it on every device
 
 ### Negative
-- All languages are compiled into the interface; fine for a few files of a few kilobytes
+- All languages are compiled into the interface. Fine for a few files of a few kilobytes
 - Messages written by the server (validation errors, refusals) stay in English for now
 
 ### Risks

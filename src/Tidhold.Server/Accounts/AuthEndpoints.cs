@@ -8,7 +8,7 @@ using Tidhold.Server.Hosting;
 
 namespace Tidhold.Server.Accounts;
 
-/// <summary>Sign-in state, the steps of a sign-in and sign-out; reachable without a session.</summary>
+/// <summary>Sign-in state, the steps of a sign-in and sign-out. Reachable without a session.</summary>
 internal static class AuthEndpoints
 {
     // One message for every failure, so the answer does not tell whether the account exists or is locked.

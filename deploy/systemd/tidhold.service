@@ -13,7 +13,7 @@ Environment=DOTNET_gcServer=0
 Restart=on-failure
 RestartSec=5
 
-# The server writes only to its data folder; allow every storage location on another disk in a drop-in file, for
+# The server writes only to its data folder. Allow every storage location on another disk in a drop-in file, for
 # example /etc/systemd/system/tidhold.service.d/storage.conf holding "[Service]" and "ReadWritePaths=/mnt/disk2/tidhold".
 ReadWritePaths=/var/lib/tidhold
 ProtectSystem=strict
@@ -39,13 +39,13 @@ RestrictRealtime=true
 RemoveIPC=true
 PrivateMounts=true
 # The system calls of an ordinary service, plus those bubblewrap needs to build the sandboxes of thumbnails and Office
-# previews (mount, pivot_root); a call outside the list fails instead of killing the server.
+# previews (mount, pivot_root). A call outside the list fails instead of killing the server.
 SystemCallFilter=@system-service @mount
 SystemCallFilter=~@clock @cpu-emulation @debug @module @obsolete @raw-io @reboot @swap
 SystemCallErrorNumber=EPERM
 # Tidhold calls nothing on the Internet: it only answers the reverse proxy on the local network. Add the proxy's address
 # with "IPAddressAllow=" in a drop-in when it sits outside these ranges. In an unprivileged container systemd may lack
-# the BPF support this needs and runs without it; the container firewall then does the same job
+# the BPF support this needs and runs without it. The container firewall then does the same job
 # (docs/operations/hardening.md).
 IPAddressDeny=any
 IPAddressAllow=localhost link-local 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7

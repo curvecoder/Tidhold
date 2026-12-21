@@ -30,7 +30,7 @@ internal sealed partial class SettingsEditor(
         return [.. catalog.All.Select(setting => ViewOf(setting, current))];
     }
 
-    /// <summary>Checks and stores a new value; returns the reasons it was refused, empty when stored.</summary>
+    /// <summary>Checks and stores a new value. Returns the reasons it was refused, empty when stored.</summary>
     public async Task<IReadOnlyList<string>> SetAsync(TidholdDbContext database, SettingDescriptor setting, string text, string by, CancellationToken cancellationToken)
     {
         if (!SettingValueFormat.TryParse(setting.Property.PropertyType, text, out var parsed))

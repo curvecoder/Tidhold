@@ -9,7 +9,7 @@ namespace Tidhold.Server.Accounts;
 /// <summary>The page opened from an invitation or password reset link: show who it is for, then set the password.</summary>
 internal static class AccountLinkEndpoints
 {
-    private const string UnknownLinkDetail = "This link is unknown, already used or expired; ask the administrator for a new one.";
+    private const string UnknownLinkDetail = "This link is unknown, already used or expired. Ask the administrator for a new one.";
 
     public static RouteGroupBuilder MapAccountLinkEndpoints(this RouteGroupBuilder api)
     {

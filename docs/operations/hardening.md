@@ -2,7 +2,7 @@
 
 Tidhold already refuses what it does not expect, and the release limits what the service may do. This guide covers what
 only the administrator can set around it: the container, the proxy, the network and the backups. Each section is
-independent; the first three take a few minutes and close most of the surface.
+independent. The first three take a few minutes and close most of the surface.
 
 ## 1. Keep administration on the local network
 
@@ -28,7 +28,7 @@ The service file already denies every address except the local networks (`IPAddr
 relies on a kernel feature that Proxmox does not always give containers, so add the container firewall, which works in
 every case. In the Proxmox web interface, on the Tidhold container:
 
-1. **Firewall > Options**: set **Firewall** to **Yes** and **Output policy** to **DROP**; keep **Input policy** at
+1. **Firewall > Options**: set **Firewall** to **Yes** and **Output policy** to **DROP**. Keep **Input policy** at
    **ACCEPT** unless you already filter incoming traffic.
 2. **Firewall > Add**, direction **out**, action **ACCEPT**, one rule each:
    - destination your local network (for example `192.168.68.0/24`), for Nginx Proxy Manager and DNS;
@@ -45,19 +45,19 @@ Check from inside the container: `curl -m 5 https://deb.debian.org` must fail wh
 
 In Nginx Proxy Manager, on the Tidhold proxy host (details in [nginx-proxy-manager.md](nginx-proxy-manager.md)):
 
-- **SSL**: Force SSL and HTTP/2 on; HSTS **off** (Tidhold sends it itself, two headers would conflict).
+- **SSL**: Force SSL and HTTP/2 on. HSTS **off** (Tidhold sends it itself, two headers would conflict).
 - **Advanced**: the lines of the proxy guide, in particular `proxy_request_buffering off`.
-- Forward over `http` to the container address on port `5000`; the container firewall must let only Nginx Proxy Manager
+- Forward over `http` to the container address on port `5000`. The container firewall must let only Nginx Proxy Manager
   reach that port (an **in** rule with source the proxy address, then input policy **DROP**).
 - A DNS `CAA` record on the domain, such as `0 issue "letsencrypt.org"`, keeps other authorities from issuing a
   certificate for it.
 
 ## 4. What the service file already restricts
 
-`/etc/systemd/system/tidhold.service` comes with each release; `get-tidhold.sh` installs the new one at each update. It
+`/etc/systemd/system/tidhold.service` comes with each release. `get-tidhold.sh` installs the new one at each update. It
 runs Tidhold under the `tidhold` account with no privilege and no way to gain one, a read-only system except the data
 folder, no access to other users' home folders, a reduced set of system calls and no outbound network. To see the
-score systemd gives it (lower is better; the current service file scores about 2.3):
+score systemd gives it (lower is better, and the current service file scores about 2.3):
 
 ```bash
 systemd-analyze security tidhold

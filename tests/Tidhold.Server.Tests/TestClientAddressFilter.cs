@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 namespace Tidhold.Server.Tests;
 
 /// <summary>
-/// The in-memory test server gives requests no client address; this filter, first in the pipeline, takes it from a test
+/// The in-memory test server gives requests no client address. This filter, first in the pipeline, takes it from a test
 /// header, as Kestrel would from the connection.
 /// </summary>
 internal sealed class TestClientAddressFilter : IStartupFilter

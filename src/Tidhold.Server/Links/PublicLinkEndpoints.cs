@@ -41,7 +41,7 @@ internal static class PublicLinkEndpoints
 
         if (relative.IsRoot)
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Your whole home cannot be made public; pick a file or a folder.");
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Your whole home cannot be made public. Pick a file or a folder.");
         }
 
         var isFolder = Directory.Exists(grant.FullPath);
@@ -58,7 +58,7 @@ internal static class PublicLinkEndpoints
         await database.PublicLinks.Where(link => link.OwnerId == grant.OwnerId && link.ExpiresAt <= now).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
         if (await database.PublicLinks.CountAsync(link => link.OwnerId == grant.OwnerId, context.RequestAborted).ConfigureAwait(false) >= options.Value.MaximumLinksPerUser)
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "You have too many links; revoke some first.");
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "You have too many links. Revoke some first.");
         }
 
         var (token, hash) = RandomToken.Create();

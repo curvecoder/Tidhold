@@ -7,8 +7,8 @@ le serveur.
 ## Miniatures
 
 Les miniatures sont faites par libvips, fourni avec Tidhold. Ce sont des images WebP d'au plus 256 pixels, gardées dans le
-dossier de cache (`cache/thumbnails` dans le dossier de données par défaut). Le cache peut être supprimé à tout moment ;
-les miniatures sont refaites à la demande suivante.
+dossier de cache (`cache/thumbnails` dans le dossier de données par défaut). Le cache peut être supprimé à tout moment.
+Les miniatures sont refaites à la demande suivante.
 
 Les photos prises en HEIC sur un iPhone n'ont pas de miniature : le libvips fourni ne décode pas le HEVC. JPEG, PNG,
 WebP, GIF, TIFF et AVIF en ont une.
@@ -31,12 +31,12 @@ ne démarre pas, fichier non pris en charge).
 La vue galerie et la visionneuse affichent les photos et lisent les vidéos et la musique dans le navigateur (ADR 0033).
 Les fichiers concernés sont fixés par `Tidhold:MediaTypes`, extension par extension, avec le type de contenu envoyé pour
 chacune. Seuls les types image, vidéo et audio sont acceptés, jamais SVG. Le navigateur lit ce qu'il sait lire : la
-plupart lisent le MP4 (H.264) et le WebM, mais pas les photos HEIC ni certaines vidéos MOV ; celles-ci se téléchargent
+plupart lisent le MP4 (H.264) et le WebM, mais pas les photos HEIC ni certaines vidéos MOV. Celles-ci se téléchargent
 depuis la visionneuse.
 
 Par un lien public, les mêmes fichiers s'ouvrent dans le navigateur et affichent une miniature, sauf si le lien a une
 limite de téléchargements : un tel lien ne propose que des téléchargements. Une miniature qui a échoué n'est pas retentée
-tant que le fichier ne change pas ; supprimer le dossier du cache les fait toutes retenter.
+tant que le fichier ne change pas. Supprimer le dossier du cache les fait toutes retenter.
 
 ## Activer les aperçus des documents bureautiques
 
@@ -54,7 +54,7 @@ tant que le fichier ne change pas ; supprimer le dossier du cache les fait toute
 
 3. Redémarrer Tidhold. Si le chemin ne désigne aucun fichier, Tidhold ne démarre pas et nomme le réglage.
 
-Chaque conversion coûte 100 à 200 Mo de mémoire pendant qu'elle tourne ; les conversions se font une à une par défaut
+Chaque conversion coûte 100 à 200 Mo de mémoire pendant qu'elle tourne. Les conversions se font une à une par défaut
 (`MaximumConcurrentConversions`). Un conteneur de 1 Go de mémoire suffit.
 
 ## Isoler LibreOffice
@@ -79,7 +79,7 @@ puis renseignez `"LibreOfficePath": "/usr/local/bin/tidhold-soffice"` et ouvrez 
 Dans un conteneur LXC non privilégié, si bubblewrap indique qu'il ne peut pas créer d'espace de noms, activez l'option
 `nesting=1` du conteneur dans Proxmox.
 
-En seconde ligne, interdisez les nouvelles connexions sortantes à l'utilisateur sous lequel tourne Tidhold ; Tidhold
+En seconde ligne, interdisez les nouvelles connexions sortantes à l'utilisateur sous lequel tourne Tidhold. Tidhold
 n'en ouvre lui-même aucune. Avec nftables, pour un utilisateur nommé `tidhold` :
 
 ```bash
@@ -89,7 +89,7 @@ nft add rule inet tidhold output meta skuid tidhold ct state new oif != lo drop
 ```
 
 Seules les nouvelles connexions sont bloquées : les réponses au proxy partent toujours, puisqu'elles appartiennent aux connexions que le proxy a ouvertes.
-Cette règle laisse ouverte la boucle locale du serveur ; le bac à sable ci-dessus la ferme pour LibreOffice.
+Cette règle laisse ouverte la boucle locale du serveur. Le bac à sable ci-dessus la ferme pour LibreOffice.
 
 ## Tenir libvips et LibreOffice à jour
 

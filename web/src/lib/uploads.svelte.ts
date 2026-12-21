@@ -39,7 +39,7 @@ export interface UploadItem {
   state: UploadState
   message: string
   controller: AbortController
-  /** Settles once the folders of the upload exist; holds why they could not be created. */
+  /** Settles once the folders of the upload exist. Holds why they could not be created. */
   ready: Promise<string | null>
 }
 
@@ -47,7 +47,7 @@ const millisecondsPerSecond = 1000
 
 /**
  * The uploads of the session, kept by the application rather than a screen, so they go on and stay visible while the user
- * moves between pages. Files go one after another; when the server's request limit answers 429, the queue waits the time
+ * moves between pages. Files go one after another. When the server's request limit answers 429, the queue waits the time
  * the server names and sends the same file again, instead of failing every file left.
  */
 export class Uploads {
@@ -92,7 +92,7 @@ export class Uploads {
     return this.items.filter((item) => item.state === 'sending' || item.state === 'failed' || item.state === 'taken')
   }
 
-  /** Queues the files of a tree below a folder, with the folders they need; resolves once the queue is empty. */
+  /** Queues the files of a tree below a folder, with the folders they need. Resolves once the queue is empty. */
   add(tree: PickedTree, base: string, share?: string): Promise<void> {
     const ready = this.#createFolders(base, share, tree.folders)
     this.#folders = ready
@@ -119,7 +119,7 @@ export class Uploads {
     return this.#drain()
   }
 
-  /** Stops the upload in progress and drops every upload not sent yet; sent files stay on the server. */
+  /** Stops the upload in progress and drops every upload not sent yet. Sent files stay on the server. */
   cancelAll() {
     this.#stop.abort()
     this.#stop = new AbortController()
@@ -253,7 +253,7 @@ export class Uploads {
     return null
   }
 
-  // Waits when the server refused for its request limit and named how long; false when the error is another failure or
+  // Waits when the server refused for its request limit and named how long, and false when the error is another failure or
   // the uploads were cancelled during the wait.
   async #pausedByTheLimit(error: unknown, signal: AbortSignal): Promise<boolean> {
     if (!(error instanceof ApiError) || error.status !== 429 || error.retryAfter === undefined || signal.aborted) {

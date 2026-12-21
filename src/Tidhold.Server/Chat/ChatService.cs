@@ -5,7 +5,7 @@ using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Chat;
 
-/// <summary>Conversations and messages of the signed-in account; a conversation it is not in does not exist for it.</summary>
+/// <summary>Conversations and messages of the signed-in account. A conversation it is not in does not exist for it.</summary>
 internal sealed class ChatService(TidholdDbContext database, ChatEvents events, IOptions<ChatOptions> options, TimeProvider time)
 {
     public Task<List<ConversationSummary>> ListAsync(Guid caller, CancellationToken cancellationToken) =>
@@ -46,7 +46,7 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
         }
         catch (DbUpdateException) when (direct is not null)
         {
-            // The other person started the same conversation at the same moment; the unique key kept one, which both open.
+            // The other person started the same conversation at the same moment. The unique key kept one, which both open.
             database.ChangeTracker.Clear();
             return await ReopenDirectAsync(caller, direct, cancellationToken).ConfigureAwait(false) is { } raced
                 ? TypedResults.Ok(raced)
@@ -91,7 +91,7 @@ internal sealed class ChatService(TidholdDbContext database, ChatEvents events, 
             return TypedResults.NotFound();
         }
 
-        // The message id is known only once saved; the conversation and the author's reading point follow it in the same
+        // The message id is known only once saved. The conversation and the author's reading point follow it in the same
         // transaction, so the list never orders by a message that does not exist.
         var transaction = await database.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await using (transaction.ConfigureAwait(false))

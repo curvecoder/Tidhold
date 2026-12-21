@@ -103,7 +103,7 @@ public sealed class SandboxOutputTests : IDisposable
         return path;
     }
 
-    /// <summary>A symbolic link where the system allows one without administrator rights; a junction on Windows.</summary>
+    /// <summary>A symbolic link where the system allows one without administrator rights. A junction on Windows.</summary>
     private static void CreateLink(string link, string target)
     {
         if (!OperatingSystem.IsWindows())

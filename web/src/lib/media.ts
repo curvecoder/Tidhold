@@ -31,7 +31,7 @@ export function mediaUrl(path: string, share?: string): string {
   return `/api/files/media?path=${encodeURIComponent(path)}${spaceQuery(share, '&')}`
 }
 
-/** The next position in the viewer; it stops at the first and the last file instead of going round. */
+/** The next position in the viewer. It stops at the first and the last file instead of going round. */
 export function stepIndex(index: number, delta: number, count: number): number {
   return Math.min(Math.max(index + delta, 0), count - 1)
 }

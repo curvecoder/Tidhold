@@ -9,7 +9,7 @@ namespace Tidhold.Server.Administration;
 
 /// <summary>
 /// Changes an administrator makes to another account. Changes that could lock the administrator out of their own account
-/// (disable, revoke, second factor reset) are refused on themself; the account screen covers their own second factors.
+/// (disable, revoke, second factor reset) are refused on themself. The account screen covers their own second factors.
 /// </summary>
 internal sealed class UserAccountChanges(UserManager<TidholdUser> users, AccountLinkService links, UserRequestLimits requestLimits)
 {
@@ -68,7 +68,7 @@ internal sealed class UserAccountChanges(UserManager<TidholdUser> users, Account
             return Task.FromResult<IResult>(TypedResults.ValidationProblem(
                 new Dictionary<string, string[]>(StringComparer.Ordinal)
                 {
-                    ["bytes"] = [$"The limit must be between 0 and {StorageQuotaService.MaximumBytes} bytes; 0 means no limit."],
+                    ["bytes"] = [$"The limit must be between 0 and {StorageQuotaService.MaximumBytes} bytes, and 0 means no limit."],
                 }));
         }
 
@@ -87,7 +87,7 @@ internal sealed class UserAccountChanges(UserManager<TidholdUser> users, Account
             return TypedResults.ValidationProblem(
                 new Dictionary<string, string[]>(StringComparer.Ordinal)
                 {
-                    ["permits"] = [$"The limit must be between 1 and {UserRequestLimits.MaximumPermits} requests; leave it empty to follow the global limit."],
+                    ["permits"] = [$"The limit must be between 1 and {UserRequestLimits.MaximumPermits} requests. Leave it empty to follow the global limit."],
                 });
         }
 

@@ -5,6 +5,6 @@ internal sealed class GroupOptions
 {
     public const string SectionName = "Tidhold:Groups";
 
-    /// <summary>Longest group name; the database column holds up to 256 characters.</summary>
+    /// <summary>Longest group name. The database column holds up to 256 characters.</summary>
     public int NameMaximumLength { get; init; } = 64;
 }

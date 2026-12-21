@@ -10,7 +10,7 @@ internal enum VersionRestoreFailure
     /// <summary>The disk that holds the version cannot be reached.</summary>
     LocationUnavailable,
 
-    /// <summary>The content of the version is no longer on the disk; the version was dropped.</summary>
+    /// <summary>The content of the version is no longer on the disk. The version was dropped.</summary>
     ContentGone,
 
     /// <summary>The current content could not be kept as a version within the storage quota.</summary>
@@ -38,14 +38,14 @@ internal sealed partial class FileVersionStore(
     public static string ContentOf(string locationRoot, FileVersion version) => Path.Combine(FolderOf(locationRoot, version), ContentName);
 
     /// <summary>
-    /// Moves the file the grant points at into a new version, just before it is replaced; null when versions are switched off
+    /// Moves the file the grant points at into a new version, just before it is replaced, and null when versions are switched off
     /// or the version does not fit in the owner's quota, and the file is then replaced without a version.
     /// </summary>
-    /// <exception cref="IOException">The file could not be moved; it is still in place and no version is recorded.</exception>
+    /// <exception cref="IOException">The file could not be moved. It is still in place and no version is recorded.</exception>
     public Task<FileVersion?> KeepAsync(FileAccessGrant grant, string homePath, string replacedBy, CancellationToken cancellationToken) =>
         options.Value.Enabled ? KeepAlwaysAsync(grant, homePath, replacedBy, 0, cancellationToken) : Task.FromResult<FileVersion?>(null);
 
-    /// <summary>Holds the file against other replaces until the returned object is disposed; see <see cref="FileReplaceGate"/>.</summary>
+    /// <summary>Holds the file against other replaces until the returned object is disposed. See <see cref="FileReplaceGate"/>.</summary>
     public Task<IDisposable> HoldAsync(Guid ownerId, string homePath, CancellationToken cancellationToken) =>
         gate.EnterAsync(ownerId, homePath, cancellationToken);
 
@@ -86,7 +86,7 @@ internal sealed partial class FileVersionStore(
             .FirstOrDefaultAsync(version => version.Id == id && version.OwnerId == ownerId && version.Path == homePath, cancellationToken);
 
     /// <summary>Path of the content of the version, or null when its disk cannot be reached.</summary>
-    /// <exception cref="IOException">A link is on the way to the version; it is not served through it.</exception>
+    /// <exception cref="IOException">A link is on the way to the version. It is not served through it.</exception>
     public async Task<string?> ContentPathAsync(FileVersion version, CancellationToken cancellationToken)
     {
         if (await LocationRootOfAsync(version, cancellationToken).ConfigureAwait(false) is not { } root)
@@ -126,10 +126,10 @@ internal sealed partial class FileVersionStore(
     }
 
     /// <summary>
-    /// Puts the version back as the content of the file the grant points at; the current content becomes a version itself,
+    /// Puts the version back as the content of the file the grant points at. The current content becomes a version itself,
     /// so a restore never loses anything.
     /// </summary>
-    /// <exception cref="IOException">The file system refused the restore; the file and the versions are as they were.</exception>
+    /// <exception cref="IOException">The file system refused the restore. The file and the versions are as they were.</exception>
     public async Task<VersionRestoreFailure?> RestoreAsync(FileVersion version, FileAccessGrant grant, string homePath, string restoredBy, CancellationToken cancellationToken)
     {
         using var held = await HoldAsync(grant.OwnerId, homePath, cancellationToken).ConfigureAwait(false);
@@ -177,8 +177,8 @@ internal sealed partial class FileVersionStore(
         return null;
     }
 
-    /// <summary>Deletes the content of the version, then its row; false when its disk cannot be reached.</summary>
-    /// <exception cref="IOException">The content could not be deleted; the version stays.</exception>
+    /// <summary>Deletes the content of the version, then its row, and false when its disk cannot be reached.</summary>
+    /// <exception cref="IOException">The content could not be deleted. The version stays.</exception>
     public async Task<bool> DeleteAsync(FileVersion version, CancellationToken cancellationToken)
     {
         if (!await DeleteContentAsync(version).ConfigureAwait(false))
@@ -306,9 +306,9 @@ internal sealed partial class FileVersionStore(
     [LoggerMessage(Level = LogLevel.Information, Message = "No version of {Path} kept for account {OwnerId}: it does not fit in the storage quota.")]
     private partial void LogNotKept(Guid ownerId, string path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not remove {Folder}, left by a version; the next start removes it.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not remove {Folder}, left by a version. The next start removes it.")]
     private partial void LogFolderKept(Exception exception, string folder);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete the content of version {Id} of a file that is gone; the next start removes it.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete the content of version {Id} of a file that is gone. The next start removes it.")]
     private partial void LogContentKept(Exception exception, Guid id);
 }

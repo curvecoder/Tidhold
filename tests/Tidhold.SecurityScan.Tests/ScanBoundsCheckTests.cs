@@ -34,7 +34,7 @@ public sealed class ScanBoundsCheckTests : IAsyncLifetime
     public async Task FindProblem_WhenTheSessionEnded_SaysTheScansTestedNothing()
     {
         var session = await SeedAsync();
-        // Signing out only drops the cookie in the browser; ending every session renews the security stamp, as a scan would.
+        // Signing out only drops the cookie in the browser. Ending every session renews the security stamp, as a scan would.
         (await SendWithSessionAsync(session, HttpMethod.Post, "/api/account/sign-out-everywhere", content: null)).EnsureSuccessStatusCode().Dispose();
 
         var problem = await new ScanBoundsCheck(Client).FindProblemAsync(session.CookieHeader, _factory.DataDirectory, Token);

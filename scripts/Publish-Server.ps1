@@ -13,7 +13,7 @@ param (
     [string[]]$RuntimeIdentifiers = @("linux-x64", "linux-arm64"),
     # Empty means the artifacts folder: Windows PowerShell 5.1 leaves $PSScriptRoot empty in parameter defaults.
     [string]$OutputDirectory = "",
-    # The maintainer's private key (ADR 0017); it never enters the repository.
+    # The maintainer's private key (ADR 0017). It never enters the repository.
     [string]$SigningKey = $(if ($env:TIDHOLD_SIGNING_KEY) { $env:TIDHOLD_SIGNING_KEY } else { Join-Path $HOME ".tidhold\release-signing.pem" })
 )
 

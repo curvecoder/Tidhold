@@ -9,7 +9,7 @@ namespace Tidhold.Server.Accounts;
 /// </summary>
 internal sealed class AccountInputLimits(IOptions<AccountOptions> options, IOptions<PasskeyOptions> passkeys)
 {
-    // Codes are six digits or a recovery code of a dozen characters; anything longer is not a code. A format, not a choice.
+    // Codes are six digits or a recovery code of a dozen characters. Anything longer is not a code. A format, not a choice.
     private const int CodeMaximumLength = 64;
 
     public Dictionary<string, string[]>? Check(SignInRequest request) =>

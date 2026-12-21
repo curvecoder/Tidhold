@@ -48,14 +48,14 @@ internal sealed partial class SecurityLogWriter(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The line is already in the application log; the writer keeps going so the next lines still reach the file.
+            // The line is already in the application log. The writer keeps going so the next lines still reach the file.
             LogSecurityLogNotWritable(logger, path, exception);
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} security log lines were dropped because the queue was full; raise Tidhold:Security:QueueCapacity or check the disk")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} security log lines were dropped because the queue was full. Raise Tidhold:Security:QueueCapacity or check the disk")]
     private static partial void LogLinesDropped(ILogger logger, long count);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The security log {Path} is not writable; fail2ban will not see this event")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "The security log {Path} is not writable, so fail2ban will not see this event")]
     private static partial void LogSecurityLogNotWritable(ILogger logger, string path, Exception exception);
 }

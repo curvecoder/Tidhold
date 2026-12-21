@@ -21,7 +21,7 @@ internal sealed class DavOptions
     /// <summary>How often the last use of an app password is written, so that every request does not write the database.</summary>
     public TimeSpan LastUsedUpdateInterval { get; init; } = TimeSpan.FromMinutes(5);
 
-    /// <summary>Most entries a folder listing returns; WebDAV has no paging, so a larger folder shows its first entries only.</summary>
+    /// <summary>Most entries a folder listing returns. WebDAV has no paging, so a larger folder shows its first entries only.</summary>
     public int MaximumListingEntries { get; init; } = 10000;
 
     /// <summary>Lifetime of a lock: a client that holds one renews it before this ends, and an abandoned one ends with it (ADR 0029).</summary>
@@ -30,6 +30,6 @@ internal sealed class DavOptions
     /// <summary>Name shown by the client when it asks for the user name and app password.</summary>
     public string Realm { get; init; } = "Tidhold";
 
-    /// <summary>Locks one account may hold at once; a client that never releases its locks cannot fill the server's memory.</summary>
+    /// <summary>Locks one account may hold at once. A client that never releases its locks cannot fill the server's memory.</summary>
     public int MaximumLocksPerAccount { get; init; } = 1000;
 }

@@ -5,7 +5,7 @@ namespace Tidhold.Architecture.Tests;
 /// <summary>
 /// The systemd unit shipped in deploy/systemd: the restrictions it sets must leave room for the bubblewrap sandboxes of
 /// previews and thumbnails, and keep the server off the Internet. Checked by hand once in a container running systemd
-/// (docs/operations/hardening.md); these tests keep the checked lines from drifting.
+/// (docs/operations/hardening.md). These tests keep the checked lines from drifting.
 /// </summary>
 public sealed class ServiceUnitTests
 {
@@ -15,7 +15,7 @@ public sealed class ServiceUnitTests
     [Fact]
     public void RestrictAddressFamilies_WhenSandboxesUseBubblewrap_AllowsNetlink()
     {
-        // bubblewrap sets up the loopback interface of a sandbox through a netlink socket; without it every sandbox fails.
+        // bubblewrap sets up the loopback interface of a sandbox through a netlink socket. Without it every sandbox fails.
         Values("RestrictAddressFamilies").Should().Contain("AF_NETLINK");
     }
 

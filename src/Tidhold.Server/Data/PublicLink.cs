@@ -10,10 +10,10 @@ internal sealed class PublicLink
     /// <summary>Path of the file or folder relative to the owner's home, with '/' separators.</summary>
     public string Path { get; set; } = string.Empty;
 
-    /// <summary>Whether the link was made for a folder; a file found at the path instead does not open.</summary>
+    /// <summary>Whether the link was made for a folder. A file found at the path instead does not open.</summary>
     public bool IsFolder { get; set; }
 
-    /// <summary>SHA-256 of the token; the token itself is shown once and never stored.</summary>
+    /// <summary>SHA-256 of the token. The token itself is shown once and never stored.</summary>
     public byte[] TokenHash { get; set; } = [];
 
     /// <summary>Hash of the link password, or null when the link has none.</summary>

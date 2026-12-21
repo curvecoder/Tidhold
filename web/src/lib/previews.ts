@@ -1,6 +1,6 @@
 import { spaceQuery } from './files'
 
-/** True when the name ends with one of the extensions, compared without case; a name that is only an extension has none. */
+/** True when the name ends with one of the extensions, compared without case. A name that is only an extension has none. */
 export function hasExtension(name: string, extensions: readonly string[]): boolean {
   const dot = name.lastIndexOf('.')
   if (dot <= 0) {

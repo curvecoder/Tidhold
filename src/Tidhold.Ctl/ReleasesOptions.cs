@@ -40,7 +40,7 @@ internal sealed class ReleasesOptions
     /// <summary>Longest time one check request may take.</summary>
     public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(10);
 
-    /// <summary>Largest archive update accepts, in bytes; release archives are about 100 MB.</summary>
+    /// <summary>Largest archive update accepts, in bytes. Release archives are about 100 MB.</summary>
     public long MaximumArchiveSize { get; init; } = 1L << 30;
 
     /// <summary>Releases kept by prune, besides the current and the previous one.</summary>

@@ -5,13 +5,13 @@ internal sealed class FileVersion
 {
     public Guid Id { get; init; }
 
-    /// <summary>Owner of the home the file is in; the version counts in that account's storage.</summary>
+    /// <summary>Owner of the home the file is in. The version counts in that account's storage.</summary>
     public Guid OwnerId { get; init; }
 
     /// <summary>Storage location whose trash folder holds the content.</summary>
     public Guid LocationId { get; init; }
 
-    /// <summary>Path of the file in the home, with '/' separators; follows the file when it is moved or renamed.</summary>
+    /// <summary>Path of the file in the home, with '/' separators. Follows the file when it is moved or renamed.</summary>
     public required string Path { get; set; }
 
     public long Size { get; init; }

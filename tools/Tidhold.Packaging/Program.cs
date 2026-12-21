@@ -1,6 +1,6 @@
 using Tidhold.Packaging;
 
-// Called by scripts/Publish-Server.ps1; a usage error is a mistake in that script (ADR 0012, ADR 0017).
+// Called by scripts/Publish-Server.ps1. A usage error is a mistake in that script (ADR 0012, ADR 0017).
 //   Tidhold.Packaging keys <private key file> <public key file>
 //   Tidhold.Packaging sign <SHA256SUMS.txt> <private key file> <public key file>
 //   Tidhold.Packaging <staging folder> <archive> [<executable path in the archive>...]
