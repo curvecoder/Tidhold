@@ -94,7 +94,23 @@ Keep at least one copy that the Tidhold container cannot reach:
 Tidhold copies its database when a new release first starts (`backups` in the data folder), but those copies sit on the
 same disk: they protect against a failed update, not against a lost disk or an attack.
 
-## 7. Updates and alerts
+## 7. Encrypt the disk
+
+Tidhold does not encrypt the files: the server has to read them for links, shares and previews, so a key it holds would
+be on the same machine. It encrypts the second-factor secrets in the database, so a copy of the database alone does not
+give them away. Against a stolen disk or a stolen backup, encrypt the storage under Proxmox:
+
+- **ZFS**: create an encrypted dataset (`zfs create -o encryption=on -o keyformat=passphrase rpool/tidhold`), add it as
+  storage, and put the container's data disk on it. After a reboot, unlock it with `zfs load-key rpool/tidhold`.
+- **LVM or a plain disk**: set up LUKS on the disk (`cryptsetup luksFormat`), open it at boot, and build the volume group
+  or file system on the opened device.
+- Encrypt the backups too: Proxmox Backup Server encrypts on the client with a key you set in the storage settings of the
+  host. Keep a copy of that key away from the server.
+
+A disk unlocked at boot without a passphrase protects only against a disk taken out of the machine, not against the
+machine taken whole.
+
+## 8. Updates and alerts
 
 - Update Tidhold when a release fixes a security problem: run `get-tidhold.sh` again. A release that fails its checks
   after the switch is replaced by the previous one on its own.

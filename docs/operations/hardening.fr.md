@@ -101,7 +101,24 @@ posées sur la même machine avec. Gardez au moins une copie que le conteneur Ti
 Tidhold copie sa base de données au premier démarrage d'une nouvelle version (`backups` dans le dossier de données), mais
 ces copies sont sur le même disque : elles protègent d'une mise à jour ratée, pas d'un disque perdu ni d'une attaque.
 
-## 7. Mises à jour et alertes
+## 7. Chiffrer le disque
+
+Tidhold ne chiffre pas les fichiers : le serveur doit les lire pour les liens, les partages et les aperçus, donc une clé
+qu'il détient serait sur la même machine. Il chiffre les secrets de double facteur dans la base, pour qu'une copie de la
+base seule ne les livre pas. Contre le vol d'un disque ou d'une sauvegarde, chiffrez le stockage sous Proxmox :
+
+- **ZFS** : créez un dataset chiffré (`zfs create -o encryption=on -o keyformat=passphrase rpool/tidhold`), ajoutez-le
+  comme stockage et placez-y le disque de données du conteneur. Après un redémarrage, déverrouillez-le avec
+  `zfs load-key rpool/tidhold`.
+- **LVM ou disque simple** : mettez en place LUKS sur le disque (`cryptsetup luksFormat`), ouvrez-le au démarrage et
+  construisez le groupe de volumes ou le système de fichiers sur le périphérique ouvert.
+- Chiffrez aussi les sauvegardes : Proxmox Backup Server chiffre côté client avec une clé définie dans les réglages du
+  stockage sur l'hôte. Gardez une copie de cette clé loin du serveur.
+
+Un disque déverrouillé au démarrage sans phrase secrète protège seulement contre un disque sorti de la machine, pas contre
+la machine emportée entière.
+
+## 8. Mises à jour et alertes
 
 - Mettez Tidhold à jour quand une version corrige un problème de sécurité : relancez `get-tidhold.sh`. Une version qui
   échoue à ses contrôles après la bascule est remplacée d'elle-même par la précédente.
