@@ -2,7 +2,11 @@ using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
+using Tidhold.Server.Blocking;
+using Tidhold.Server.Data;
 using Tidhold.Tests.E2E.Pages;
 
 namespace Tidhold.Tests.E2E;
@@ -116,6 +120,35 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
     /// </summary>
     public Task<IBrowserContext> NewContextAsync(string locale = "en-US") =>
         Browser.NewContextAsync(new BrowserNewContextOptions { Locale = locale });
+
+    /// <summary>
+    /// Reports lockouts of <paramref name="address"/> to the automatic ban, as the sign-in protection does (ADR 0039), and
+    /// waits for the ban. The browser reaches the server from the loopback address, which is never banned, so a ban from
+    /// another address cannot come from the pages.
+    /// </summary>
+    internal async Task BanAutomaticallyAsync(string address, int lockouts)
+    {
+        var network = $"{address}/32";
+        var reports = _factory.Services.GetRequiredService<LockoutReports>();
+        for (var lockout = 0; lockout < lockouts; lockout++)
+        {
+            reports.Report(new LockoutNotice(address, IPAddress.Parse(address), "/api/auth/sign-in"));
+        }
+
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (DateTime.UtcNow < deadline)
+        {
+            await using var scope = _factory.Services.CreateAsyncScope();
+            if (await scope.ServiceProvider.GetRequiredService<TidholdDbContext>().BlockedNetworks.AnyAsync(entry => entry.IsAutomatic && entry.Network == network))
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
+        }
+
+        throw new TimeoutException($"No automatic ban of {address} was written.");
+    }
 
     /// <summary>The link to the account page in the banner, named after the person signed in.</summary>
     public static ILocator SignedInAs(IPage page, string displayName) =>

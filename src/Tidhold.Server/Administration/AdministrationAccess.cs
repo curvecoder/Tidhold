@@ -1,19 +1,20 @@
 using Microsoft.AspNetCore.Identity;
+using Tidhold.Server.Access;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Administration;
 
 /// <summary>
-/// Lets a request into administration only from an allowed network, for an administrator whose session was opened with two
+/// Lets a request into administration only from an allowed network (ADR 0039), for an administrator whose session was opened with two
 /// factors (ADR 0006). The role is read from the database, so revoking it takes effect at the next request.
 /// </summary>
-internal sealed class AdministrationAccess(AdministrationNetworks networks, UserManager<TidholdUser> users) : IEndpointFilter
+internal sealed class AdministrationAccess(AllowedNetworkLists networks, UserManager<TidholdUser> users) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
-        if (!networks.Allows(http.Connection.RemoteIpAddress))
+        if (!(await networks.AdministrationAsync(http.RequestAborted).ConfigureAwait(false)).Allows(http.Connection.RemoteIpAddress))
         {
             return Forbidden("Administration is not available from this network.");
         }

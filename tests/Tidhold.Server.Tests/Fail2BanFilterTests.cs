@@ -13,8 +13,14 @@ public sealed class Fail2BanFilterTests
     private static readonly DateTimeOffset Timestamp = new(2026, 12, 19, 8, 30, 5, TimeSpan.Zero);
 
     // Kinds that anyone can cause in a visitor's browser, from another site, are logged but must never lead to a ban (ADR 0010).
-    // A setting changed by an administrator is a record of who did what, never a sign of abuse (ADR 0037).
-    private static readonly string[] LoggedOnlyKinds = [nameof(SecurityEventKind.PublicLinkNotFound), nameof(SecurityEventKind.SettingChanged)];
+    // A setting changed by an administrator is a record of who did what, never a sign of abuse (ADR 0037). An automatic ban
+    // follows failures fail2ban has already counted, so counting the ban too would count them twice (ADR 0039).
+    private static readonly string[] LoggedOnlyKinds =
+    [
+        nameof(SecurityEventKind.PublicLinkNotFound), nameof(SecurityEventKind.SettingChanged),
+        nameof(SecurityEventKind.AllowedNetworksChanged), nameof(SecurityEventKind.AddressBanned),
+        nameof(SecurityEventKind.AutomaticBanLimitReached),
+    ];
 
     // Names rather than values: the enum is internal to the server and cannot appear in a public test signature.
     public static TheoryData<string> BannableKinds => new(Enum.GetNames<SecurityEventKind>().Except(LoggedOnlyKinds, StringComparer.Ordinal));

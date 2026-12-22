@@ -1,4 +1,5 @@
 using System.Globalization;
+using Tidhold.Server.Access;
 using Tidhold.Server.Localization;
 
 namespace Tidhold.Server.Activity;
@@ -34,6 +35,10 @@ internal sealed class ActivityDigestWriter(ServerTexts texts)
         ActivityKind.DropReceived => string.Create(CultureInfo.InvariantCulture, $"{entry.Count} files were received through the link to {entry.Target}."),
         ActivityKind.LinkExpiring => $"The link to {entry.Target} expires soon.",
         ActivityKind.SettingChanged => $"{entry.Actor} changed the setting {entry.Target}.",
+        ActivityKind.AllowedNetworksChanged when string.Equals(entry.Target, AllowedNetworkListName.Administration, StringComparison.Ordinal) =>
+            $"{entry.Actor} changed the networks allowed to reach administration.",
+        ActivityKind.AllowedNetworksChanged => $"{entry.Actor} changed the networks allowed to reach the signed-in area.",
+        ActivityKind.AddressBanned => $"The network {entry.Target} was banned after repeated sign-in lockouts.",
         _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "An activity kind without a sentence."),
     };
 }

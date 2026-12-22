@@ -21,7 +21,9 @@ internal sealed class AddressSignInGuard(IOptions<SignInProtectionOptions> optio
         }
     }
 
-    public void RecordFailure(string address)
+    /// <summary>Counts a failure of the address.</summary>
+    /// <returns>True when this failure locked the address, which an automatic ban counts (ADR 0039).</returns>
+    public bool RecordFailure(string address)
     {
         var settings = options.Value;
         var now = timeProvider.GetUtcNow();
@@ -30,19 +32,20 @@ internal sealed class AddressSignInGuard(IOptions<SignInProtectionOptions> optio
             var record = FindOrTrack(address, now, settings);
             if (record is null || record.LockedUntil > now)
             {
-                return;
+                return false;
             }
 
             record.LastFailure = now;
             record.Failures++;
             if (record.Failures < settings.AddressMaxFailures)
             {
-                return;
+                return false;
             }
 
             record.Failures = 0;
             record.Lockouts++;
             record.LockedUntil = now + LockoutDuration.For(settings.AddressLockoutDuration, settings.MaximumLockoutDuration, record.Lockouts);
+            return true;
         }
     }
 

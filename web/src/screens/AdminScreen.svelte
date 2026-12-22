@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ApiClient } from '../lib/api'
   import { t } from '../lib/i18n.svelte'
+  import AllowedNetworksPanel from '../components/AllowedNetworksPanel.svelte'
   import BlockListPanel from '../components/BlockListPanel.svelte'
   import DiagnosticsPanel from '../components/DiagnosticsPanel.svelte'
   import GroupsPanel from '../components/GroupsPanel.svelte'
@@ -15,6 +16,7 @@
     { id: 'groups', label: 'admin.tab.groups' },
     { id: 'storage', label: 'admin.tab.storage' },
     { id: 'blocked', label: 'admin.tab.blocked' },
+    { id: 'allowed', label: 'admin.tab.allowed' },
     { id: 'settings', label: 'admin.tab.settings' },
     { id: 'diagnostics', label: 'admin.tab.diagnostics' },
   ] as const
@@ -40,6 +42,8 @@
     <StoragePanel {api} />
   {:else if tab === 'blocked'}
     <BlockListPanel {api} />
+  {:else if tab === 'allowed'}
+    <AllowedNetworksPanel {api} />
   {:else if tab === 'settings'}
     <SettingsPanel {api} />
   {:else}

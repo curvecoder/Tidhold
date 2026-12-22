@@ -123,6 +123,7 @@ This stops the service, sets the current database aside (`tidhold.db.replaced-<d
 |---------|--------|
 | `tidholdctl status` | Shows the current, previous and installed releases, and whether the server answers `/health/ready`. |
 | `tidholdctl prune` | Deletes old releases beyond `Tidhold:Releases:ReleasesToKeep`, never the current or previous one. |
+| `tidholdctl allowed-networks clear [--administration \| --signed-in-area \| --all]` | Empties the allowed networks lists of **Administration > Allowed networks**, both by default, then restarts the server. For an administrator locked out after moving to a new address. The lists in the settings file are not touched. |
 
 Exit codes: `0` success, `1` the operation failed, `2` wrong command line or invalid settings.
 

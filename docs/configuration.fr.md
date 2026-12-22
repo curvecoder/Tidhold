@@ -50,7 +50,7 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:Administration:AllowedNetworks` | vide | Réseaux au format CIDR, par exemple `192.168.1.0/24`, depuis lesquels l'administration répond. Vide autorise tous les réseaux. L'adresse vérifiée est celle du client après les proxys de confiance (voir [Reverse proxy](#reverse-proxy)). L'administration exige en plus un administrateur connecté avec deux facteurs, quel que soit ce réglage. |
+| `Tidhold:Administration:AllowedNetworks` | vide | Réseaux au format CIDR, par exemple `192.168.1.0/24`, depuis lesquels l'administration répond. Renseignée, cette liste l'emporte sur celle de l'onglet **Réseaux autorisés**, qui s'affiche alors en lecture seule. Vide, c'est l'onglet qui décide, et un onglet vide laisse passer tous les réseaux. L'adresse vérifiée est celle du client après les proxys de confiance (voir [Reverse proxy](#reverse-proxy)). L'administration exige en plus un administrateur connecté avec deux facteurs, quel que soit ce réglage. |
 | `Tidhold:ApiDocument:Enabled` | `false` | Publie le document OpenAPI du serveur à l'adresse `/api/admin/openapi.json`, derrière les mêmes contrôles que l'administration. Destiné aux instances de test, où la [suite de tests de sécurité](operations/security-tests.fr.md) l'active. À laisser désactivé en production. |
 
 Avec la liste vide par défaut, l'administration est accessible depuis Internet et protégée uniquement par les deux facteurs de l'administrateur. Derrière un reverse proxy, ce réglage ne fonctionne qu'une fois le proxy déclaré dans les réglages [Reverse proxy](#reverse-proxy) : sinon toutes les requêtes semblent venir de l'adresse du proxy, en général dans un réseau privé, et la restriction laisse passer tout le monde.
@@ -61,6 +61,55 @@ Avec la liste vide par défaut, l'administration est accessible depuis Internet 
 |---------|--------|-------------|
 | `Tidhold:BlockList:MaximumEntries` | `10000` | Nombre de réseaux que la liste de blocage peut contenir. Les administrateurs les ajoutent depuis l'écran d'administration. La liste est gardée en mémoire et vérifiée avant tout autre traitement d'une requête. Les entrées expirées sont supprimées à l'ajout d'une nouvelle. |
 | `Tidhold:BlockList:MaximumDuration` | `365.00:00:00` | Durée maximale qu'un administrateur peut donner à un blocage. Un blocage sans durée dure jusqu'à son retrait. |
+| `Tidhold:BlockList:PurgeInterval` | `01:00:00` | Intervalle entre deux suppressions des entrées expirées, bannissements automatiques compris. Une minute au moins. |
+
+## Bannissements automatiques
+
+Une adresse bloquée à plusieurs reprises par la [protection de la connexion](#protection-de-la-connexion) entre d'elle-même
+dans la liste de blocage, pour un temps. Elle apparaît dans **Administration > Réseaux bloqués**, marquée comme
+automatique, avec le nombre de blocages qui l'y ont menée. Un administrateur la retire comme n'importe quelle autre
+entrée. Chaque bannissement écrit un événement `address-banned` dans le journal de sécurité et prévient tous les
+administrateurs dans leur fil d'activité.
+
+Tidhold ne bannit jamais l'adresse de bouclage, un proxy déclaré (voir [Reverse proxy](#reverse-proxy)), ni une adresse
+comprise dans l'une des listes de réseaux autorisés. L'adresse comptée est celle du client après les proxys de
+confiance. Ces réglages s'appliquent aussitôt.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:AutoBan:Enabled` | `true` | Bannit de lui-même une adresse bloquée à plusieurs reprises. |
+| `Tidhold:AutoBan:LockoutsBeforeBan` | `3` | Nombre de blocages d'une adresse, dans la fenêtre `Window`, qui la font bannir. Une adresse IPv6 est comptée avec son réseau, comme le fait la protection des connexions. Au moins 1. |
+| `Tidhold:AutoBan:Window` | `1.00:00:00` | Durée pendant laquelle les blocages doivent survenir. Le décompte est gardé en mémoire et repart de zéro au redémarrage. |
+| `Tidhold:AutoBan:Duration` | `30.00:00:00` | Durée d'un bannissement automatique. Le bannissement est enregistré dans la base et survit au redémarrage. |
+| `Tidhold:AutoBan:TrackedAddresses` | `10000` | Nombre d'adresses dont les blocages sont gardés en mémoire. Au-delà, l'adresse bloquée il y a le plus longtemps est oubliée. |
+| `Tidhold:AutoBan:MaximumEntries` | `2000` | Nombre maximal de bannissements automatiques dans la liste de blocage. Il doit rester inférieur à `Tidhold:BlockList:MaximumEntries`, pour que les administrateurs gardent toujours de la place : un client qui dispose de nombreuses adresses, par exemple tout un /48 IPv6, ne peut pas remplir la liste. Une fois la limite atteinte, le journal de sécurité reçoit un seul événement `automatic-ban-limit-reached`, et plus aucun bannissement n'est ajouté tant que d'autres n'ont pas pris fin ou n'ont pas été levés. |
+| `Tidhold:AutoBan:QueueCapacity` | `1000` | Nombre de blocages en attente de décompte. Quand la file est pleine, un blocage n'est pas compté, et l'adresse reste bloquée comme avant. Lu au démarrage. |
+
+## Réseaux autorisés
+
+L'onglet **Administration > Réseaux autorisés** contient deux listes, enregistrées dans la base :
+
+- **Administration** : si elle n'est pas vide, l'administration ne répond qu'à ces réseaux.
+  `Tidhold:Administration:AllowedNetworks` l'emporte sur elle quand il est renseigné.
+- **Espace connecté** : si elle n'est pas vide, la connexion, l'interface, l'API et WebDAV ne répondent qu'à ces
+  réseaux. Les pages des liens publics et des liens de dépôt, sous `/s/`, les contrôles de santé et les fichiers que ces
+  pages chargent restent ouverts à tous. La machine du serveur peut aussi ouvrir `/` et `/api/account/security`, que
+  `tidholdctl` vérifie après une mise à jour, mais seulement si la requête ne porte aucun en-tête de transfert. Un proxy
+  installé sur la même machine sans être déclaré n'en profite donc pas.
+
+Une liste dont une entrée ne peut plus être lue, après une modification faite à la main dans la base, reste fermée à
+tous les autres réseaux, et le journal du serveur nomme l'entrée en cause. `tidholdctl allowed-networks clear` la vide.
+
+Pour modifier une liste, l'administrateur saisit de nouveau son mot de passe et son second facteur, comme pour un
+réglage sensible. Le changement est écrit dans le journal de sécurité sous l'événement `allowed-networks-changed` et
+apparaît dans le fil d'activité des autres administrateurs. Une liste qui ne contiendrait pas l'adresse de
+l'administrateur est refusée. Un administrateur qui n'a plus accès depuis une nouvelle adresse lance
+`tidholdctl allowed-networks clear` sur le serveur (voir [Outil de gestion des versions](#outil-de-gestion-des-versions)).
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:AllowedNetworks:MaximumEntries` | `100` | Nombre maximal de réseaux dans une liste. Au moins 1. |
+| `Tidhold:AllowedNetworks:ClearRequestFile` | `clear-allowed-networks` | Fichier écrit par `tidholdctl allowed-networks clear`. À son démarrage, le serveur vide les listes que le fichier nomme, l'inscrit dans le journal de sécurité, puis supprime le fichier. Un chemin relatif part du dossier de données. |
 
 ## Fichiers
 
@@ -384,7 +433,7 @@ de données et l'emporte sur ce fichier et sur les variables d'environnement. Ch
   - le fonctionnement de cet écran : cette section.
 - **Sensible.** Assouplir le réglage affaiblit une protection : longueur des mots de passe, durée des sessions,
   protection des connexions, limites de requêtes, blocage des mots de passe de liens publics, tailles maximales et
-  délais des vignettes et des aperçus, limites de la liste de blocage et du journal de sécurité, recherche de
+  délais des vignettes et des aperçus, limites de la liste de blocage et du journal de sécurité, bannissements automatiques, taille des listes de réseaux autorisés, recherche de
   personnes, personnes proposées dans la discussion (`Chat:Directory`), taille des requêtes et seuils d'alerte. Sont aussi sensibles les réglages qui fixent la durée de
   conservation de la corbeille, des versions, des messages et de l'activité (`Trash:RetentionDays`,
   `Versions:RetentionDays`, `Versions:MaximumPerFile`, `Versions:Enabled`, `Chat:RetentionDays`,
@@ -400,7 +449,7 @@ Chaque changement ou retour à la valeur d'origine fait depuis l'écran, quel qu
 de sécurité sous l'événement `setting-changed`, avec l'administrateur, le réglage, l'ancienne et la nouvelle valeur. Les
 mots de passe et les jetons n'y figurent jamais.
 
-Les limites de requêtes, quotas, la corbeille, les liens publics, les notifications et l'activité s'appliquent
+Les limites de requêtes, quotas, la corbeille, les liens publics, les notifications, l'activité et les bannissements automatiques s'appliquent
 aussitôt. Les autres réglages, ainsi que `Trash:PurgeInterval`, `Notifications:CheckInterval`, `Activity:ScanInterval`
 et `Activity:DeliveryInterval`, s'appliquent après un redémarrage.
 
@@ -464,3 +513,4 @@ Envoyé sur les réponses HTTPS hors de l'environnement `Development`.
 | `Tidhold:Releases:DatabaseFile` | `/var/lib/tidhold/tidhold.db` | Base que `rollback --restore-database` remplace. Elle doit correspondre au dossier de données et au nom de fichier de la base du serveur. |
 | `Tidhold:Releases:BackupDirectory` | `/var/lib/tidhold/backups` | Dossier où le serveur écrit ses sauvegardes avant une migration, lu par `rollback --restore-database`. |
 | `Tidhold:Releases:SigningKeyFile` | `/etc/tidhold/release-signing.pub` | Clé publique qui doit avoir signé `SHA256SUMS.txt`. `update` refuse toute autre version. Le script d'installation l'écrit depuis la première archive et ne la remplace jamais. |
+| `Tidhold:Releases:AllowedNetworksClearFile` | `/var/lib/tidhold/clear-allowed-networks` | Demande écrite par `allowed-networks clear` avant de redémarrer le serveur. Elle doit correspondre au dossier de données du serveur et à `Tidhold:AllowedNetworks:ClearRequestFile`. |

@@ -26,7 +26,21 @@ public sealed class ControlCommandLineTests
     }
 
     [Theory]
+    [InlineData("allowed-networks clear", "All")]
+    [InlineData("allowed-networks clear --all", "All")]
+    [InlineData("allowed-networks clear --administration", "Administration")]
+    [InlineData("allowed-networks clear --signed-in-area", "SignedInArea")]
+    public void Parse_WhenAllowedNetworksAreCleared_NamesTheLists(string line, string lists)
+    {
+        var command = ControlCommandLine.Parse(line.Split(' '));
+
+        command.Should().Be(new ControlCommand(ControlVerb.ClearAllowedNetworks, null, RestoreDatabase: false, NetworkLists: Enum.Parse<NetworkLists>(lists)));
+    }
+
+    [Theory]
     [InlineData("")]
+    [InlineData("allowed-networks")]
+    [InlineData("allowed-networks clear --everything")]
     [InlineData("update")]
     [InlineData("update a.tar.gz b.tar.gz")]
     [InlineData("rollback --force")]

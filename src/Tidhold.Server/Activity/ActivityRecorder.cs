@@ -9,6 +9,9 @@ namespace Tidhold.Server.Activity;
 /// <summary>Writes the entries of the activity feed where something happens (ADR 0034).</summary>
 internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptions<ActivityOptions> options, TimeProvider clock, ILogger<ActivityRecorder> logger)
 {
+    /// <summary>Actor shown for a change made with tidholdctl, which runs without an account.</summary>
+    public const string ControlToolName = "tidholdctl";
+
     /// <summary>
     /// The time an entry may take once the change it tells about is done, to pass to <see cref="RecordShareUploadAsync"/> and
     /// <see cref="RecordDropAsync"/>. It is not the request's token: a visitor who leaves once their files are in must not
@@ -108,9 +111,36 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
     /// </summary>
     public async Task RecordSettingChangedAsync(Guid actorId, string key, CancellationToken cancellationToken)
     {
+        var actor = await DisplayNameAsync(actorId, cancellationToken).ConfigureAwait(false);
+        await RecordForAdministratorsAsync(actorId, actor, ActivityKind.SettingChanged, key, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Tells every active administrator but the actor that an allowed networks list changed (ADR 0039).
+    /// <paramref name="actorId"/> is null when tidholdctl emptied the list, which is then named as the actor.
+    /// </summary>
+    public async Task RecordAllowedNetworksChangedAsync(Guid? actorId, string list, CancellationToken cancellationToken)
+    {
+        var actor = actorId is null ? ControlToolName : await DisplayNameAsync(actorId, cancellationToken).ConfigureAwait(false);
+        await RecordForAdministratorsAsync(actorId, actor, ActivityKind.AllowedNetworksChanged, list, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Tells every active administrator that the server banned a network after repeated sign-in lockouts (ADR 0039).</summary>
+    public Task RecordAddressBannedAsync(string network, CancellationToken cancellationToken) =>
+        RecordForAdministratorsAsync(actorId: null, actorName: null, ActivityKind.AddressBanned, network, cancellationToken);
+
+    private async Task RecordForAdministratorsAsync(Guid? actorId, string? actorName, ActivityKind kind, string target, CancellationToken cancellationToken)
+    {
         var administratorRole = AccountRoles.Administrator.ToUpperInvariant();
-        var recipients = await database.UserRoles
-            .Where(link => link.UserId != actorId && database.Roles.Any(role => role.Id == link.RoleId && role.NormalizedName == administratorRole))
+        var links = database.UserRoles.Where(link => database.Roles.Any(role => role.Id == link.RoleId && role.NormalizedName == administratorRole));
+
+        // Compared only when there is an actor: SQL compares nothing equal to NULL, which would leave out every recipient.
+        if (actorId is { } actor)
+        {
+            links = links.Where(link => link.UserId != actor);
+        }
+
+        var recipients = await links
             .Join(database.Users.Where(user => !user.IsDisabled), link => link.UserId, user => user.Id, (_, user) => user.Id)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -119,14 +149,13 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
             return;
         }
 
-        var actor = await DisplayNameAsync(actorId, cancellationToken).ConfigureAwait(false);
         var now = clock.GetUtcNow();
         database.ActivityEntries.AddRange(recipients.Select(recipient => new ActivityEntry
         {
             RecipientId = recipient,
-            Kind = ActivityKind.SettingChanged,
-            Actor = actor,
-            Target = key,
+            Kind = kind,
+            Actor = actorName,
+            Target = target,
             Count = 1,
             CreatedAt = now,
         }));

@@ -1,6 +1,6 @@
 # Administration: diagnostics
 
-[← Administration: settings](21-settings.md) · [User guide](../user-guide.md)
+[← Administration: settings](22-settings.md) · [User guide](../user-guide.md)
 
 ![The diagnostics tab with numbered markers](../images/screens/diagnostics-annotated.en.png)
 
@@ -22,4 +22,4 @@
 
 ---
 
-[← Administration: settings](21-settings.md) · [User guide](../user-guide.md)
+[← Administration: settings](22-settings.md) · [User guide](../user-guide.md)

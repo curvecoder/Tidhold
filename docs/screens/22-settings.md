@@ -1,6 +1,6 @@
 # Administration: settings
 
-[← Administration: blocked networks](20-blocked-networks.md) · [User guide](../user-guide.md) · [Administration: diagnostics →](22-diagnostics.md)
+[← Administration: allowed networks](21-allowed-networks.md) · [User guide](../user-guide.md) · [Administration: diagnostics →](23-diagnostics.md)
 
 ![The settings tab with numbered markers](../images/screens/settings-annotated.en.png)
 
@@ -28,4 +28,4 @@ from. The full reference of each setting is in the [configuration reference](../
 
 ---
 
-[← Administration: blocked networks](20-blocked-networks.md) · [User guide](../user-guide.md) · [Administration: diagnostics →](22-diagnostics.md)
+[← Administration: allowed networks](21-allowed-networks.md) · [User guide](../user-guide.md) · [Administration: diagnostics →](23-diagnostics.md)

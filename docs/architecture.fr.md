@@ -78,10 +78,11 @@ désactivés. Un module désactivé n'expose aucune route, et l'interface le mas
 
 | Dossier | Responsabilité |
 |---------|----------------|
+| `Access` | Réseaux autorisés de l'administration et de l'espace connecté, enregistrés dans la base, et demande de remise à zéro lue au démarrage. |
 | `Accounts` | ASP.NET Core Identity, connexion par mot de passe, second facteur et clé d'accès, premier administrateur avec un code d'installation, liens d'invitation et de réinitialisation du mot de passe, sessions, contrôle anti-falsification. |
 | `Activity` | Fil d'activité de chaque compte, avis d'expiration des liens, résumés par e-mail ou ntfy. |
 | `Administration` | Administration des utilisateurs, suppression de compte, règle d'accès à l'administration, document OpenAPI facultatif. |
-| `Blocking` | Liste de blocage de réseaux, gardée en mémoire et modifiée depuis l'administration. |
+| `Blocking` | Liste de blocage de réseaux, gardée en mémoire et modifiée depuis l'administration, bannissements automatiques après des blocages répétés, suppression des entrées expirées. |
 | `Chat` | Conversations et messages, livraison en direct par événements envoyés par le serveur (server-sent events). |
 | `Data` | Modèle Entity Framework Core sur SQLite, migrations, migration au démarrage, sauvegardes de la base, contrôle de santé de la base. |
 | `Dav` | WebDAV sur le dossier personnel (`/dav/`) et sur les dossiers partagés (`/dav-shares/`), mots de passe d'application, verrous. |
@@ -230,7 +231,8 @@ Une connexion par clé d'accès compte pour deux facteurs.
 - Le limiteur de débit admet `Tidhold:RateLimiting:PermitLimit` requêtes par fenêtre : par compte une fois connecté, sinon
   par adresse. Les clients IPv6 sont comptés par réseau `/64` par défaut. Une requête refusée reçoit un 429 avec
   `Retry-After`.
-- La liste de blocage refuse des réseaux entiers avant tout autre travail.
+- La liste de blocage refuse des réseaux entiers avant tout autre travail. Une adresse bloquée à plusieurs reprises y entre pour un temps ([ADR 0039](adr/0039-allowed-networks-and-automatic-bans.md)).
+- Si la liste de l'espace connecté n'est pas vide, toute requête venue d'ailleurs reçoit une 403, sauf les pages des liens et les contrôles de santé.
 
 ### Journal de sécurité et fail2ban
 

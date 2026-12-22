@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Access;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Blocking;
 using Tidhold.Server.Files;
@@ -43,6 +44,7 @@ internal static class AdministrationRegistration
             .MapUserAdministrationEndpoints()
             .MapGroupAdministrationEndpoints()
             .MapBlockListEndpoints()
+            .MapAllowedNetworksEndpoints()
             .MapStorageLocationEndpoints()
             .MapHomeMoveEndpoints()
             .MapOperationsEndpoints()

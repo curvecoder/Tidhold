@@ -1,6 +1,6 @@
 # Administration : réglages
 
-[← Administration : réseaux bloqués](20-blocked-networks.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : diagnostic →](22-diagnostics.fr.md)
+[← Administration : réseaux autorisés](21-allowed-networks.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : diagnostic →](23-diagnostics.fr.md)
 
 ![L'onglet des réglages avec ses repères numérotés](../images/screens/settings-annotated.fr.png)
 
@@ -29,4 +29,4 @@ valeur. Le détail de chaque réglage est dans la [référence de la configurati
 
 ---
 
-[← Administration : réseaux bloqués](20-blocked-networks.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : diagnostic →](22-diagnostics.fr.md)
+[← Administration : réseaux autorisés](21-allowed-networks.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : diagnostic →](23-diagnostics.fr.md)

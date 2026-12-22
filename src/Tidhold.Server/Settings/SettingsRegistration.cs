@@ -21,6 +21,7 @@ internal static class SettingsRegistration
         services.AddSingleton<IServerRestart, ServerRestart>();
         services.AddScoped<SettingsEditor>();
         services.AddScoped<SettingChangeReporter>();
+        services.AddSingleton<SensitiveChangeCheck>();
         services.AddSingleton(typeof(IPostConfigureOptions<>), typeof(StoredSettingsApplier<>));
         services.AddHostedService<StoredSettingsNotice>();
         foreach (var type in catalog.All.Select(setting => setting.OptionsType).Distinct())

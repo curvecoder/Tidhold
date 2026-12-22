@@ -75,10 +75,11 @@ route, and the interface hides it.
 
 | Folder | Responsibility |
 |--------|----------------|
+| `Access` | Allowed networks of administration and of the signed-in area, kept in the database, and their recovery request read at start. |
 | `Accounts` | ASP.NET Core Identity, sign-in with password, second factor and passkey, first administrator with a setup code, invitations and password reset links, sessions, anti-forgery check. |
 | `Activity` | Activity feed of each account, link expiry notices, digests by e-mail or ntfy. |
 | `Administration` | User administration, account deletion, access rule for administration, optional OpenAPI document. |
-| `Blocking` | Block list of networks, kept in memory and edited from administration. |
+| `Blocking` | Block list of networks, kept in memory and edited from administration, automatic bans after repeated lockouts, purge of expired entries. |
 | `Chat` | Conversations and messages, live delivery over server-sent events. |
 | `Data` | Entity Framework Core model on SQLite, migrations, migration at start, database backups, database health check. |
 | `Dav` | WebDAV on the home (`/dav/`) and on shared folders (`/dav-shares/`), app passwords, locks. |
@@ -219,7 +220,8 @@ factors.
   time does not tell which user names exist.
 - The rate limiter allows `Tidhold:RateLimiting:PermitLimit` requests per window: per account once signed in, otherwise
   per address. IPv6 clients are counted per `/64` network by default. A rejected request gets 429 with `Retry-After`.
-- The block list refuses whole networks before any other work.
+- The block list refuses whole networks before any other work. An address locked out again and again is added to it for a while ([ADR 0039](adr/0039-allowed-networks-and-automatic-bans.md)).
+- When the signed-in area list is not empty, every request from outside it gets 403, except the link pages and the health checks.
 
 ### Security log and fail2ban
 

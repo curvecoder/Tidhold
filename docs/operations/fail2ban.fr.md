@@ -24,6 +24,7 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
   | `link-token-rejected` | Lien d'invitation ou de réinitialisation avec un jeton inconnu, déjà utilisé ou expiré. |
   | `public-link-password-failed` | Mauvais mot de passe sur un lien public. |
   | `app-password-failed` | Nom d'utilisateur ou mot de passe d'application faux sur WebDAV (`/dav/`). |
+  | `address-blocked` | Requête d'un réseau inscrit sur la liste de blocage, par un administrateur ou par un bannissement automatique. |
 
   Le journal enregistre aussi `public-link-not-found` (lien public avec un jeton inconnu, expiré ou révoqué). Le filtre
   fourni l'écarte volontairement : un jeton ne se devine pas, et n'importe quelle page web ou courriel peut faire demander un
@@ -32,8 +33,13 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
 
   Il enregistre aussi `setting-changed` quand un administrateur change un réglage depuis l'écran, avec l'administrateur, le
   réglage, l'ancienne et la nouvelle valeur. Le filtre l'écarte : cet événement informe les autres administrateurs et
-  ne signale pas une attaque.
-  | `address-blocked` | Requête d'un réseau inscrit sur la liste de blocage gérée par les administrateurs. |
+  ne signale pas une attaque. Il écarte aussi, pour la même raison, `allowed-networks-changed`, écrit quand un
+  administrateur, ou `tidholdctl allowed-networks clear`, modifie une liste de réseaux autorisés.
+
+  Le journal enregistre enfin `address-banned` quand Tidhold bannit lui-même une adresse (voir plus bas). Le filtre
+  l'écarte : les blocages à l'origine du bannissement ont déjà été écrits en `sign-in-failed`, et compter le bannissement
+  en plus compterait deux fois les mêmes échecs. Il écarte de même `automatic-ban-limit-reached`, écrit une fois quand
+  les bannissements automatiques atteignent `Tidhold:AutoBan:MaximumEntries`.
 
   Les événements d'accès refusé arriveront avec les fonctionnalités qui les produisent.
 - Le chemin est encodé en pourcentage : un client ne peut ajouter ni une ligne ni un faux champ `client=` par l'URL.
@@ -72,6 +78,14 @@ Dans Nginx Proxy Manager, cochez « Websockets Support » sur l'hôte. NPM envoi
 ## Où fail2ban doit tourner
 
 Un bannissement doit bloquer le client là où ses paquets arrivent d'Internet. Derrière le proxy, tous les paquets parviennent à Tidhold depuis l'adresse du proxy : un fail2ban installé dans le conteneur de Tidhold ne bloquerait rien.
+
+C'est pourquoi Tidhold bannit aussi de lui-même. Une adresse bloquée 3 fois en 24 heures par la protection de la
+connexion entre dans la liste de blocage pour 30 jours. Ses requêtes reçoivent alors une 403 avant tout autre
+traitement. Le bannissement apparaît dans **Administration > Réseaux bloqués**, marqué comme automatique. L'adresse de
+bouclage, les proxys déclarés et les réseaux autorisés ne sont jamais bannis. Les réglages se trouvent sous
+`Tidhold:AutoBan` dans la [référence de configuration](../configuration.fr.md#bannissements-automatiques). fail2ban sur
+la machine du proxy reste le meilleur endroit pour arrêter un attaquant, puisqu'il rejette les paquets avant qu'ils
+n'atteignent Tidhold.
 
 Faites tourner fail2ban sur la machine de Nginx Proxy Manager, et rendez-y lisible le journal de sécurité de Tidhold :
 

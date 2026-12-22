@@ -2,7 +2,6 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
-using Tidhold.Server.Network;
 
 namespace Tidhold.Server.Blocking;
 
@@ -28,7 +27,7 @@ internal static class BlockListEndpoints
         var entries = await database.BlockedNetworks.AsNoTracking()
             .Where(entry => entry.ExpiresAt == null || entry.ExpiresAt > now)
             .OrderBy(entry => entry.CreatedAt)
-            .Select(entry => new BlockedNetworkSummary(entry.Id, entry.Network, entry.Reason, entry.CreatedAt, entry.ExpiresAt))
+            .Select(entry => new BlockedNetworkSummary(entry.Id, entry.Network, entry.Reason, entry.CreatedAt, entry.ExpiresAt, entry.IsAutomatic, entry.Lockouts, entry.LockoutWindow))
             .ToListAsync(context.RequestAborted)
             .ConfigureAwait(false);
         return TypedResults.Ok(entries);
@@ -41,7 +40,7 @@ internal static class BlockListEndpoints
         BlockList blockList,
         TimeProvider timeProvider,
         IOptions<BlockListOptions> options,
-        IOptions<ReverseProxyOptions> reverseProxy)
+        ProtectedNetworks protectedNetworks)
     {
         if (Validate(request, options.Value.MaximumDuration) is { } invalid)
         {
@@ -49,7 +48,7 @@ internal static class BlockListEndpoints
         }
 
         var network = BlockedRange.Parse(request.Network) ?? default;
-        if (ProtectedAddressInside(network, context.Connection.RemoteIpAddress, reverseProxy.Value) is { } protectedAddress)
+        if (ProtectedAddressInside(network, context.Connection.RemoteIpAddress, protectedNetworks) is { } protectedAddress)
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: $"This network contains {protectedAddress}.");
         }
@@ -78,7 +77,7 @@ internal static class BlockListEndpoints
 
         return TypedResults.Created(
             $"/api/admin/blocked-networks/{entry.Id}",
-            new BlockedNetworkSummary(entry.Id, entry.Network, entry.Reason, entry.CreatedAt, entry.ExpiresAt));
+            new BlockedNetworkSummary(entry.Id, entry.Network, entry.Reason, entry.CreatedAt, entry.ExpiresAt, Automatic: false, Lockouts: null, LockoutWindow: null));
     }
 
     private static async Task<IResult> RemoveAsync(HttpContext context, Guid id, TidholdDbContext database, BlockList blockList)
@@ -88,23 +87,9 @@ internal static class BlockListEndpoints
         return removed == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
-    // Blocking the administrator's own address would lock them out of the screen that lifts the block. Blocking the proxy
-    // or the loopback would refuse every request that reaches the server without a forwarded address, health probes included.
-    private static string? ProtectedAddressInside(IPNetwork network, IPAddress? own, ReverseProxyOptions reverseProxy)
-    {
-        if (own is not null && network.Contains(BlockedRange.Normalize(own)))
-        {
-            return "your own address";
-        }
-
-        if (network.Contains(IPAddress.Loopback) || network.Contains(IPAddress.IPv6Loopback))
-        {
-            return "the loopback address";
-        }
-
-        var proxies = reverseProxy.KnownProxies.Select(BlockedRange.Parse).Concat(reverseProxy.KnownNetworks.Select(BlockedRange.Parse));
-        return proxies.Any(proxy => proxy is { } known && BlockedRange.Overlaps(network, known)) ? "a declared proxy" : null;
-    }
+    // Blocking the administrator's own address would lock them out of the screen that lifts the block.
+    private static string? ProtectedAddressInside(IPNetwork network, IPAddress? own, ProtectedNetworks protectedNetworks) =>
+        own is not null && network.Contains(BlockedRange.Normalize(own)) ? "your own address" : protectedNetworks.ProtectedPartOf(network);
 
     private static IResult? Validate(BlockNetworkRequest request, TimeSpan maximumDuration)
     {

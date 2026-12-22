@@ -9,6 +9,9 @@ export const activityRefreshMilliseconds = 3 * 60 * 1000
 type Translate = (key: string, values?: Record<string, string | number>) => string
 type TranslateCount = (key: string, count: number, values?: Record<string, string | number>) => string
 
+/** Names of the allowed networks lists, as the server writes them in the target of an entry (ADR 0039). */
+const allowedNetworkLists = ['administration', 'signed-in-area']
+
 /** The sentence an entry is shown as, in the reader's language. */
 export function activitySentence(entry: ActivityEntry, t: Translate, tn: TranslateCount): string {
   const actor = entry.actor ?? t('activity.someone')
@@ -24,6 +27,11 @@ export function activitySentence(entry: ActivityEntry, t: Translate, tn: Transla
       return t('activity.link-expiring', values)
     case 'setting-changed':
       return t('activity.setting-changed', values)
+    case 'allowed-networks-changed':
+      // The target names the list. A list the interface does not know yet is shown in general terms.
+      return allowedNetworkLists.includes(entry.target) ? t(`activity.allowed-networks-changed.${entry.target}`, values) : t('activity.other', values)
+    case 'address-banned':
+      return t('activity.address-banned', values)
     default:
       // A kind added to the server before the interface knows it is still shown, without its details.
       return t('activity.other', values)

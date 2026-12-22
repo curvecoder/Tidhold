@@ -4,6 +4,7 @@
   import type { BlockedNetworkSummary } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { t } from '../lib/i18n.svelte'
+  import { blockReason } from '../lib/networks'
   import { Task } from '../lib/task.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import ErrorText from './ErrorText.svelte'
@@ -81,12 +82,16 @@
     <p class="muted">{t('block-list.none')}</p>
   {:else}
     <table>
-      <thead><tr><th>{t('block-list.column.network')}</th><th>{t('block-list.column.reason')}</th><th>{t('block-list.column.until')}</th><th></th></tr></thead>
+      <thead><tr><th>{t('block-list.column.network')}</th><th>{t('block-list.column.reason')}</th><th>{t('block-list.column.since')}</th><th>{t('block-list.column.until')}</th><th></th></tr></thead>
       <tbody>
         {#each entries as entry (entry.id)}
           <tr>
             <td><code>{entry.network}</code></td>
-            <td>{entry.reason}</td>
+            <td>
+              {#if entry.automatic}<span class="automatic">{t('block-list.automatic')}</span>{/if}
+              {blockReason(entry, t)}
+            </td>
+            <td>{formatDateTime(entry.createdAt)}</td>
             <td>{entry.expiresAt === null ? t('block-list.removed-by-hand') : formatDateTime(entry.expiresAt)}</td>
             <td><button type="button" class="secondary" disabled={task.busy} onclick={() => (unblocking = entry)}>{t('block-list.unblock')}</button></td>
           </tr>
@@ -106,3 +111,14 @@
     onCancel={() => (unblocking = null)}
   />
 {/if}
+
+<style>
+  .automatic {
+    display: inline-block;
+    margin-right: 0.4rem;
+    padding: 0 0.4rem;
+    border: 1px solid currentColor;
+    border-radius: 0.25rem;
+    font-size: 0.85em;
+  }
+</style>

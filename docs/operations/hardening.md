@@ -19,6 +19,17 @@ declared in `Tidhold:ReverseProxy:KnownProxies`, otherwise every request seems t
 requires an administrator signed in with two factors (an authenticator app or a passkey), whatever this setting: an
 administrator account without a second factor cannot open it.
 
+Without editing the file, an administrator can set the same list in **Administration > Allowed networks**. When the
+file names networks, they win and the tab only shows them. The tab has a second list, the signed-in area: when it is not
+empty, sign-in, the interface, the API and WebDAV answer only to those networks, while shared links and drop links stay
+open to everyone. Each change asks for the password and second factor again, and a list that leaves out your own address
+is refused. If you lose access after moving to a new address, run `sudo /opt/tidhold/bin/tidholdctl allowed-networks clear`
+on the server. It empties both lists and restarts Tidhold.
+
+An address that keeps failing to sign in is banned by Tidhold itself: 3 lockouts within 24 hours put it on the block
+list for 30 days. fail2ban on the Tidhold host cannot do this, since behind the proxy it only sees the proxy's address.
+fail2ban has to run on the proxy host to block at the network level (see [fail2ban.md](fail2ban.md)).
+
 ## 2. Block outbound connections
 
 Tidhold never needs to reach the Internet. Blocking outbound traffic means that code run through a flaw cannot download

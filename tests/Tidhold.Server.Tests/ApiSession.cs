@@ -51,6 +51,9 @@ internal sealed class ApiSession : IDisposable
     public Task<HttpResponseMessage> PutAsync(string path, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Put, path, body: null, _antiforgeryToken, cancellationToken);
 
+    public Task<HttpResponseMessage> PutAsync(string path, object body, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Put, path, body, _antiforgeryToken, cancellationToken);
+
     /// <summary>Sends raw content, as the interface does for an upload.</summary>
     public async Task<HttpResponseMessage> SendContentAsync(HttpMethod method, string path, HttpContent content, CancellationToken cancellationToken)
     {

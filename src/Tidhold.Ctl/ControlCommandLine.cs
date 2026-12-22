@@ -7,10 +7,21 @@ internal enum ControlVerb
     Rollback,
     Status,
     Prune,
+    ClearAllowedNetworks,
+}
+
+/// <summary>The allowed networks lists that allowed-networks clear empties (ADR 0039).</summary>
+[Flags]
+internal enum NetworkLists
+{
+    None = 0,
+    Administration = 1,
+    SignedInArea = 2,
+    All = Administration | SignedInArea,
 }
 
 /// <summary>A parsed command line.</summary>
-internal sealed record ControlCommand(ControlVerb Verb, string? Archive, bool RestoreDatabase, bool AllowDowngrade = false);
+internal sealed record ControlCommand(ControlVerb Verb, string? Archive, bool RestoreDatabase, bool AllowDowngrade = false, NetworkLists NetworkLists = NetworkLists.None);
 
 /// <summary>Reads the command line of tidholdctl.</summary>
 internal static class ControlCommandLine
@@ -27,6 +38,9 @@ internal static class ControlCommandLine
                                          database backup written by the current release before its migration.
           status                         Show the current, previous and installed releases, and the server state.
           prune                          Delete old releases beyond Tidhold:Releases:ReleasesToKeep.
+          allowed-networks clear [--administration | --signed-in-area | --all]
+                                         Empty the allowed networks lists kept in the database, both by default,
+                                         and restart the server. For an administrator locked out from a new address.
         """;
 
     public static ControlCommand? Parse(IReadOnlyList<string> arguments) => arguments switch
@@ -37,6 +51,12 @@ internal static class ControlCommandLine
         ["rollback", "--restore-database"] => new ControlCommand(ControlVerb.Rollback, null, RestoreDatabase: true),
         ["status"] => new ControlCommand(ControlVerb.Status, null, RestoreDatabase: false),
         ["prune"] => new ControlCommand(ControlVerb.Prune, null, RestoreDatabase: false),
+        ["allowed-networks", "clear"] or ["allowed-networks", "clear", "--all"] => ClearNetworks(NetworkLists.All),
+        ["allowed-networks", "clear", "--administration"] => ClearNetworks(NetworkLists.Administration),
+        ["allowed-networks", "clear", "--signed-in-area"] => ClearNetworks(NetworkLists.SignedInArea),
         _ => null,
     };
+
+    private static ControlCommand ClearNetworks(NetworkLists lists) =>
+        new(ControlVerb.ClearAllowedNetworks, null, RestoreDatabase: false, NetworkLists: lists);
 }

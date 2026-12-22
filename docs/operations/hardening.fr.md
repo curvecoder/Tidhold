@@ -20,6 +20,19 @@ déclaré dans `Tidhold:ReverseProxy:KnownProxies`. Sinon, toutes les requêtes 
 exige en outre un administrateur connecté avec deux facteurs (application d'authentification ou clé d'accès), quel que
 soit ce réglage : un compte administrateur sans second facteur ne peut pas l'ouvrir.
 
+Sans toucher au fichier, un administrateur peut aussi saisir cette liste dans **Administration > Réseaux autorisés**. Si
+le fichier indique des réseaux, ce sont eux qui s'appliquent, et l'onglet se contente de les afficher. L'onglet propose
+une seconde liste, celle de l'espace connecté. Si elle n'est pas vide, la connexion, l'interface, l'API et WebDAV ne
+répondent qu'à ces réseaux. Les liens partagés et les liens de dépôt restent ouverts à tous. Chaque modification demande
+de nouveau le mot de passe et le second facteur, et une liste qui ne contient pas votre adresse est refusée. Si vous
+perdez l'accès après un changement d'adresse, lancez `sudo /opt/tidhold/bin/tidholdctl allowed-networks clear` sur le
+serveur. La commande vide les deux listes et redémarre Tidhold.
+
+Une adresse qui échoue sans cesse à se connecter est bannie par Tidhold lui-même : 3 blocages en 24 heures l'inscrivent
+dans la liste de blocage pour 30 jours. Un fail2ban installé sur la machine de Tidhold n'y parviendrait pas, car derrière
+le proxy il ne voit que l'adresse du proxy. Pour bloquer au niveau du réseau, fail2ban doit tourner sur la machine du
+proxy (voir [fail2ban.fr.md](fail2ban.fr.md)).
+
 ## 2. Bloquer les connexions sortantes
 
 Tidhold n'a jamais besoin de joindre Internet. Bloquer le trafic sortant empêche du code lancé par une faille de

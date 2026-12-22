@@ -105,13 +105,15 @@ application d'authentification.
   [Administration : stockage](screens/19-storage.fr.md).
 - **Bloquer une adresse :** **Administration** > **Réseaux bloqués**. Voir
   [Administration : réseaux bloqués](screens/20-blocked-networks.fr.md).
+- **Limiter les réseaux depuis lesquels Tidhold répond :** **Administration** > **Réseaux autorisés**. Voir
+  [Administration : réseaux autorisés](screens/21-allowed-networks.fr.md).
 - **Choisir qui apparaît dans la discussion :** dans **Administration** > **Réglages**, mettez
   `Tidhold:Chat:Directory` à `Everyone` (tous les comptes) ou à `SharedGroups` (les personnes d'un même groupe).
 - **Changer un réglage :** **Administration** > **Réglages**. Voir
-  [Administration : réglages](screens/21-settings.fr.md) et la
+  [Administration : réglages](screens/22-settings.fr.md) et la
   [référence de la configuration](configuration.fr.md).
 - **Contrôler le serveur :** **Administration** > **Diagnostic**. Voir
-  [Administration : diagnostic](screens/22-diagnostics.fr.md).
+  [Administration : diagnostic](screens/23-diagnostics.fr.md).
 
 ## Écrans
 
@@ -137,8 +139,9 @@ application d'authentification.
 | [Administration : groupes](screens/18-groups.fr.md) | Groupes et leurs membres. |
 | [Administration : stockage](screens/19-storage.fr.md) | Disques et déplacement des dossiers personnels. |
 | [Administration : réseaux bloqués](screens/20-blocked-networks.fr.md) | Refuser les requêtes d'une adresse. |
-| [Administration : réglages](screens/21-settings.fr.md) | Changer les réglages sans modifier le fichier de réglages. |
-| [Administration : diagnostic](screens/22-diagnostics.fr.md) | État du serveur et alertes. |
+| [Administration : réseaux autorisés](screens/21-allowed-networks.fr.md) | Choisir les réseaux depuis lesquels Tidhold répond. |
+| [Administration : réglages](screens/22-settings.fr.md) | Changer les réglages sans modifier le fichier de réglages. |
+| [Administration : diagnostic](screens/23-diagnostics.fr.md) | État du serveur et alertes. |
 
 ## Limites par défaut
 

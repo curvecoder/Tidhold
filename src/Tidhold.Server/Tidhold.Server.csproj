@@ -10,6 +10,7 @@
     <InternalsVisibleTo Include="Tidhold.Server.Tests" />
     <InternalsVisibleTo Include="Tidhold.SecurityScan.Tests" />
     <InternalsVisibleTo Include="Tidhold.Architecture.Tests" />
+    <InternalsVisibleTo Include="Tidhold.Tests.E2E" />
   </ItemGroup>
 
   <ItemGroup>

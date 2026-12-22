@@ -1,3 +1,4 @@
+using Tidhold.Server.Access;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Activity;
 using Tidhold.Server.Administration;
@@ -42,6 +43,7 @@ builder.Services.AddTidholdAccounts(builder.Configuration);
 builder.Services.AddTidholdAdministration(builder.Configuration);
 builder.Services.AddTidholdGroups(builder.Configuration);
 builder.Services.AddTidholdBlockList(builder.Configuration);
+builder.Services.AddTidholdAllowedNetworks(builder.Configuration);
 builder.Services.AddTidholdReverseProxy(builder.Configuration);
 builder.Services.AddTidholdSecurityHeaders(builder.Configuration);
 builder.Services.AddTidholdSecurityLog(builder.Configuration);
@@ -69,6 +71,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 // Right after the client address is known, and inside the exception handler so that a database failure while reading the
 // list is logged and answered like any other error: a blocked network gets no further work from the server.
 app.UseTidholdBlockList();
+app.UseTidholdSignedInArea();
 app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())
 {

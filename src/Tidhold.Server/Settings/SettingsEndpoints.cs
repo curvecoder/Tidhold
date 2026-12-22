@@ -8,9 +8,6 @@ namespace Tidhold.Server.Settings;
 /// <summary>Settings, re-authentication and restart in the administration (ADR 0024, ADR 0037).</summary>
 internal static class SettingsEndpoints
 {
-    /// <summary>Problem type of a sensitive change asked without a recent re-authentication, which the interface answers with its dialog.</summary>
-    public const string ReauthenticationRequired = "reauthentication-required";
-
     public static RouteGroupBuilder MapSettingsEndpoints(this RouteGroupBuilder administration)
     {
         administration.MapPost("/reauthentication", ReauthenticateAsync);
@@ -45,11 +42,10 @@ internal static class SettingsEndpoints
         SettingsEditor editor,
         StoredSettings stored,
         SettingChangeReporter reporter,
-        IOptions<SettingsOptions> options,
-        TimeProvider clock,
+        SensitiveChangeCheck sensitive,
         TidholdDbContext database)
     {
-        if (!TryFindEditable(catalog, key, out var setting, out var refusal) || !IsAllowedNow(context, setting, options.Value, clock, out refusal))
+        if (!TryFindEditable(catalog, key, out var setting, out var refusal) || !IsAllowedNow(context, setting, sensitive, out refusal))
         {
             return refusal;
         }
@@ -78,11 +74,10 @@ internal static class SettingsEndpoints
         SettingsCatalog catalog,
         SettingsEditor editor,
         SettingChangeReporter reporter,
-        IOptions<SettingsOptions> options,
-        TimeProvider clock,
+        SensitiveChangeCheck sensitive,
         TidholdDbContext database)
     {
-        if (!TryFindEditable(catalog, key, out var setting, out var refusal) || !IsAllowedNow(context, setting, options.Value, clock, out refusal))
+        if (!TryFindEditable(catalog, key, out var setting, out var refusal) || !IsAllowedNow(context, setting, sensitive, out refusal))
         {
             return refusal;
         }
@@ -94,11 +89,9 @@ internal static class SettingsEndpoints
     }
 
     /// <summary>A sensitive setting changes only within the lifetime of a re-authentication made in this very session.</summary>
-    private static bool IsAllowedNow(HttpContext context, SettingDescriptor setting, SettingsOptions options, TimeProvider clock, [NotNullWhen(false)] out IResult? refusal)
+    private static bool IsAllowedNow(HttpContext context, SettingDescriptor setting, SensitiveChangeCheck sensitive, [NotNullWhen(false)] out IResult? refusal)
     {
-        refusal = setting.IsSensitive && !AccountClaims.ReauthenticatedSince(context.User, clock.GetUtcNow() - options.ReauthenticationLifetime)
-            ? TypedResults.Problem("Type your password and second factor again to change this setting.", statusCode: StatusCodes.Status403Forbidden, type: ReauthenticationRequired)
-            : null;
+        refusal = setting.IsSensitive ? sensitive.Refusal(context) : null;
         return refusal is null;
     }
 

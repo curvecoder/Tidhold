@@ -41,6 +41,9 @@ internal static class SecurityEventFormatter
         SecurityEventKind.AddressBlocked => "address-blocked",
         SecurityEventKind.AppPasswordFailed => "app-password-failed",
         SecurityEventKind.SettingChanged => "setting-changed",
+        SecurityEventKind.AllowedNetworksChanged => "allowed-networks-changed",
+        SecurityEventKind.AddressBanned => "address-banned",
+        SecurityEventKind.AutomaticBanLimitReached => "automatic-ban-limit-reached",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Every security event kind needs a name in the log format."),
     };
 

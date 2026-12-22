@@ -45,6 +45,25 @@ internal enum SecurityEventKind
     /// fail2ban filter, since it is no sign of abuse.
     /// </summary>
     SettingChanged,
+
+    /// <summary>
+    /// An administrator, or tidholdctl, changed an allowed networks list (ADR 0039). A record of who did what, left out of the
+    /// fail2ban filter.
+    /// </summary>
+    AllowedNetworksChanged,
+
+    /// <summary>
+    /// The server banned an address after repeated sign-in lockouts (ADR 0039). Left out of the fail2ban filter: fail2ban has
+    /// already counted the failures behind it, and counting the ban too would count them twice.
+    /// </summary>
+    AddressBanned,
+
+    /// <summary>
+    /// The automatic bans reached Tidhold:AutoBan:MaximumEntries, and no more are added until some end (ADR 0039). Written once
+    /// each time the limit is reached. Left out of the fail2ban filter: it tells the administrators, it is no sign of the
+    /// client written in the line.
+    /// </summary>
+    AutomaticBanLimitReached,
 }
 
 /// <summary>One line of the security log.</summary>

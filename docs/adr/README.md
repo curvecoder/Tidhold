@@ -40,3 +40,4 @@
 | [0036](0036-last-administrator-and-chat-retention.md) | An active administrator is always kept, and chat messages leave only by retention | accepted | 2026-12-21 |
 | [0037](0037-setting-levels-and-reauthentication.md) | Three levels of settings, and a new confirmation for the sensitive ones | accepted | 2026-12-21 |
 | [0038](0038-chat-directory-presence-and-group-membership.md) | People one can write to, presence, and the states of a group membership | accepted | 2026-12-21 |
+| [0039](0039-allowed-networks-and-automatic-bans.md) | Allowed networks in the database, and automatic bans | accepted | 2026-12-22 |

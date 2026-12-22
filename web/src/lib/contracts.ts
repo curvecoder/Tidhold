@@ -142,6 +142,23 @@ export interface BlockedNetworkSummary {
   reason: string
   createdAt: string
   expiresAt: string | null
+  /** True for a ban the server wrote after repeated sign-in lockouts (ADR 0039). */
+  automatic: boolean
+  /** Lockouts behind an automatic ban, null for an entry an administrator added. */
+  lockouts: number | null
+  /** Time within which those lockouts happened, in the server's TimeSpan form, such as 1.00:00:00. */
+  lockoutWindow: string | null
+}
+
+/** The allowed networks lists of the administration (ADR 0039). */
+export interface AllowedNetworksView {
+  administration: string[]
+  /** True when the settings file names the administration networks, which then cannot be changed here. */
+  administrationFromSettingsFile: boolean
+  signedInArea: string[]
+  /** The administrator's address as the server sees it, which a list must contain. */
+  yourAddress: string
+  maximumEntries: number
 }
 
 /** A file or a folder in a listing. */
@@ -426,7 +443,7 @@ export interface CreatedAppPassword extends AppPassword {
 /** One entry of the activity feed (ADR 0034). */
 export interface ActivityEntry {
   id: number
-  /** shared, files-added, drop-received, link-expiring or setting-changed. A kind the interface does not know yet is shown in general terms. */
+  /** shared, files-added, drop-received, link-expiring, setting-changed, allowed-networks-changed or address-banned. A kind the interface does not know yet is shown in general terms. */
   kind: string
   actor: string | null
   target: string

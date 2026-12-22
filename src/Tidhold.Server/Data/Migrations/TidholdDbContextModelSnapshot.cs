@@ -365,6 +365,31 @@ namespace Tidhold.Server.Data.Migrations
                     b.ToTable("AccountLinks");
                 });
 
+            modelBuilder.Entity("Tidhold.Server.Data.AllowedNetwork", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("List")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Network")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("List", "Network")
+                        .IsUnique();
+
+                    b.ToTable("AllowedNetworks");
+                });
+
             modelBuilder.Entity("Tidhold.Server.Data.BlockedNetwork", b =>
                 {
                     b.Property<Guid>("Id")
@@ -375,6 +400,15 @@ namespace Tidhold.Server.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<long?>("ExpiresAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsAutomatic")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<TimeSpan?>("LockoutWindow")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Lockouts")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Network")
@@ -388,6 +422,8 @@ namespace Tidhold.Server.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
 
                     b.ToTable("BlockedNetworks");
                 });

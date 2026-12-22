@@ -87,12 +87,14 @@ These tasks are for administrators. The administration needs a session opened wi
   [Administration: storage](screens/19-storage.md).
 - **Block an address:** **Administration** > **Blocked networks**. See
   [Administration: blocked networks](screens/20-blocked-networks.md).
+- **Limit the networks Tidhold answers from:** **Administration** > **Allowed networks**. See
+  [Administration: allowed networks](screens/21-allowed-networks.md).
 - **Choose who appears in the chat:** set `Tidhold:Chat:Directory` to `Everyone` or `SharedGroups` under
   **Administration** > **Settings**.
-- **Change a setting:** **Administration** > **Settings**. See [Administration: settings](screens/21-settings.md) and the
+- **Change a setting:** **Administration** > **Settings**. See [Administration: settings](screens/22-settings.md) and the
   [configuration reference](configuration.md).
 - **Check the server:** **Administration** > **Diagnostics**. See
-  [Administration: diagnostics](screens/22-diagnostics.md).
+  [Administration: diagnostics](screens/23-diagnostics.md).
 
 ## Screens
 
@@ -118,8 +120,9 @@ These tasks are for administrators. The administration needs a session opened wi
 | [Administration: groups](screens/18-groups.md) | Groups and their members. |
 | [Administration: storage](screens/19-storage.md) | Disks and moving homes. |
 | [Administration: blocked networks](screens/20-blocked-networks.md) | Refusing requests from an address. |
-| [Administration: settings](screens/21-settings.md) | Changing settings without editing the settings file. |
-| [Administration: diagnostics](screens/22-diagnostics.md) | State of the server and alerts. |
+| [Administration: allowed networks](screens/21-allowed-networks.md) | Choosing the networks Tidhold answers from. |
+| [Administration: settings](screens/22-settings.md) | Changing settings without editing the settings file. |
+| [Administration: diagnostics](screens/23-diagnostics.md) | State of the server and alerts. |
 
 ## Default limits
 

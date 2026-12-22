@@ -20,6 +20,9 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<BlockedNetwork> BlockedNetworks => Set<BlockedNetwork>();
 
+    /// <summary>Networks administration and the signed-in area answer from (ADR 0039).</summary>
+    public DbSet<AllowedNetwork> AllowedNetworks => Set<AllowedNetwork>();
+
     public DbSet<UserGroup> Groups => Set<UserGroup>();
 
     public DbSet<StorageLocation> StorageLocations => Set<StorageLocation>();
@@ -101,13 +104,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
             member.HasIndex(entity => entity.UserId);
             member.HasOne<TidholdUser>().WithMany().HasForeignKey(entity => entity.UserId).OnDelete(DeleteBehavior.Cascade);
         });
-        builder.Entity<BlockedNetwork>(blocked =>
-        {
-            blocked.Property(entity => entity.Network).HasMaxLength(64);
-            blocked.Property(entity => entity.Reason).HasMaxLength(256);
-            blocked.Property(entity => entity.CreatedAt).HasConversion(new DateTimeOffsetToBinaryConverter());
-            blocked.Property(entity => entity.ExpiresAt).HasConversion(new DateTimeOffsetToBinaryConverter());
-        });
+        NetworkListsModel.Configure(builder);
         builder.Entity<AccountLink>(link =>
         {
             link.HasIndex(entity => entity.TokenHash).IsUnique();

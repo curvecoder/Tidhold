@@ -54,4 +54,10 @@ internal sealed class ReleasesOptions
 
     /// <summary>Folder where the server writes a database backup before each migration.</summary>
     public string BackupDirectory { get; init; } = "/var/lib/tidhold/backups";
+
+    /// <summary>
+    /// File that allowed-networks clear writes, which the server reads at its start to empty the allowed networks lists
+    /// (ADR 0039). It must match the server's data folder and Tidhold:AllowedNetworks:ClearRequestFile.
+    /// </summary>
+    public string AllowedNetworksClearFile { get; init; } = "/var/lib/tidhold/clear-allowed-networks";
 }

@@ -50,7 +50,7 @@ Durations use the `[d.]hh:mm:ss` format: `00:01:00` is one minute, `365.00:00:00
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `Tidhold:Administration:AllowedNetworks` | empty | Networks in CIDR form, such as `192.168.1.0/24`, that administration answers from. Empty allows every network. The address checked is the client address after the trusted proxies (see [Reverse proxy](#reverse-proxy)). Administration also requires an administrator signed in with two factors, whatever this setting. |
+| `Tidhold:Administration:AllowedNetworks` | empty | Networks in CIDR form, such as `192.168.1.0/24`, that administration answers from. When set, this list wins over the administration list of the **Allowed networks** tab, which is then shown read-only. Empty leaves that tab in charge, and an empty tab allows every network. The address checked is the client address after the trusted proxies (see [Reverse proxy](#reverse-proxy)). Administration also requires an administrator signed in with two factors, whatever this setting. |
 | `Tidhold:ApiDocument:Enabled` | `false` | Publishes the OpenAPI document of the server at `/api/admin/openapi.json`, behind the same checks as administration. Meant for test instances, where the [security test suite](operations/security-tests.md) turns it on. Leave it off in production. |
 
 With the default empty list, administration is reachable from the Internet and protected by the administrator's two factors only. Behind a reverse proxy, this setting only works once the proxy is declared in the [Reverse proxy](#reverse-proxy) settings: otherwise every request seems to come from the proxy's own address, which is usually inside a private network, and the restriction lets everyone in.
@@ -61,6 +61,52 @@ With the default empty list, administration is reachable from the Internet and p
 |---------|---------|-------------|
 | `Tidhold:BlockList:MaximumEntries` | `10000` | Networks the block list may hold. Administrators add them from the administration screen. The list is kept in memory and checked before any other processing of a request. Expired entries are removed when a new one is added. |
 | `Tidhold:BlockList:MaximumDuration` | `365.00:00:00` | Longest duration an administrator may give a block. A block without a duration lasts until it is removed. |
+| `Tidhold:BlockList:PurgeInterval` | `01:00:00` | Time between two passes that delete the expired entries, automatic bans included. At least one minute. |
+
+## Automatic bans
+
+An address locked out by the [sign-in protection](#sign-in-protection) again and again is put on the block list for a
+while, as an automatic entry. It shows in **Administration > Blocked networks**, marked automatic, with the lockouts
+behind it. An administrator lifts it like any other entry. Each ban writes an `address-banned` event to the security log
+and an entry in the activity feed of every administrator.
+
+Tidhold never bans the loopback address, a declared proxy (see [Reverse proxy](#reverse-proxy)), or an address inside
+one of the allowed networks lists. The address counted is the client address after the trusted proxies. These settings
+apply at once.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:AutoBan:Enabled` | `true` | Bans an address on its own when it is locked out again and again. |
+| `Tidhold:AutoBan:LockoutsBeforeBan` | `3` | Address lockouts, within `Window`, that ban the address. An IPv6 address is counted with its network, as the sign-in protection does. At least 1. |
+| `Tidhold:AutoBan:Window` | `1.00:00:00` | Time within which the lockouts must happen. The count is kept in memory, so a restart starts it again. |
+| `Tidhold:AutoBan:Duration` | `30.00:00:00` | How long an automatic ban lasts. The ban is kept in the database and survives a restart. |
+| `Tidhold:AutoBan:TrackedAddresses` | `10000` | Addresses whose lockouts are remembered. Past it, the address whose last lockout is oldest is forgotten. |
+| `Tidhold:AutoBan:MaximumEntries` | `2000` | Automatic bans the block list may hold at once. Strictly below `Tidhold:BlockList:MaximumEntries`, so that administrators always have room: a client with many addresses, such as a whole IPv6 /48, cannot fill the list. When it is reached, the security log gets one `automatic-ban-limit-reached` event and no more bans are added until some end or are lifted. |
+| `Tidhold:AutoBan:QueueCapacity` | `1000` | Lockouts waiting to be counted. A lockout that finds the queue full is not counted, and the address stays locked out as before. Read at start. |
+
+## Allowed networks
+
+**Administration > Allowed networks** holds two lists, kept in the database:
+
+- **Administration**: when not empty, administration answers only to these networks. `Tidhold:Administration:AllowedNetworks`
+  wins over it when set.
+- **Signed-in area**: when not empty, sign-in, the interface, the API and WebDAV answer only to these networks. Public
+  link pages and drop links under `/s/`, the health checks and the files those pages load stay open to everyone. The
+  server's own host also reaches `/` and `/api/account/security`, which `tidholdctl` checks after an update, but only
+  when the request carries no forwarded header. A proxy on the same host that is not declared therefore gets no pass.
+
+A list whose stored entries cannot be read, after a change made in the database by hand, stays closed to every other
+network, and the server log names the entry. `tidholdctl allowed-networks clear` empties it.
+
+A change asks the administrator for their password and second factor again, as a sensitive setting does. It is written
+to the security log as an `allowed-networks-changed` event and appears in the activity feed of the other
+administrators. A list that would leave out the administrator's own address is refused. An administrator locked out
+from a new address runs `tidholdctl allowed-networks clear` on the server (see [Release control tool](#release-control-tool)).
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:AllowedNetworks:MaximumEntries` | `100` | Networks one list may hold. At least 1. |
+| `Tidhold:AllowedNetworks:ClearRequestFile` | `clear-allowed-networks` | File that `tidholdctl allowed-networks clear` writes. At its start, the server empties the lists the file names, writes it to the security log, then deletes the file. A relative path is inside the data directory. |
 
 ## Files
 
@@ -383,7 +429,7 @@ over this file and over environment variables. Each setting has one of three lev
   - how this screen works: this section.
 - **Sensitive.** The setting weakens a protection when it is loosened: password lengths, session lifetimes, sign-in
   protection, rate limits, the lockout of public link passwords, the size limits and timeouts of thumbnails and
-  previews, the block list limits, the security log limits, the search for people, the people listed in the chat
+  previews, the block list limits, the automatic bans, the size of the allowed networks lists, the security log limits, the search for people, the people listed in the chat
   (`Chat:Directory`), request size limits and the alert thresholds. Also the settings that decide how long trash, versions, messages and activity are kept
   (`Trash:RetentionDays`, `Versions:RetentionDays`, `Versions:MaximumPerFile`, `Versions:Enabled`, `Chat:RetentionDays`,
   `Activity:RetentionDays`), since shortening one deletes the data of every user at the next purge. The settings screen marks it with a lock. Changing or resetting it asks the administrator for their
@@ -396,7 +442,7 @@ over this file and over environment variables. Each setting has one of three lev
 Every change or reset made from the screen, at any level, is written to the security log as a `setting-changed` event,
 with the administrator, the setting and the old and new value. Passwords and tokens are never written.
 
-Rate limits, quotas, the trash, public links, notifications and activity apply at once. Other settings, and
+Rate limits, quotas, the trash, public links, notifications, activity and automatic bans apply at once. Other settings, and
 `Trash:PurgeInterval`, `Notifications:CheckInterval`, `Activity:ScanInterval` and `Activity:DeliveryInterval`, apply
 after a restart.
 
@@ -460,3 +506,4 @@ Sent on HTTPS responses outside the `Development` environment.
 | `Tidhold:Releases:DatabaseFile` | `/var/lib/tidhold/tidhold.db` | Database that `rollback --restore-database` replaces. It must match the server's data folder and database file name. |
 | `Tidhold:Releases:BackupDirectory` | `/var/lib/tidhold/backups` | Folder where the server writes its backups before a migration, read by `rollback --restore-database`. |
 | `Tidhold:Releases:SigningKeyFile` | `/etc/tidhold/release-signing.pub` | Public key that must have signed `SHA256SUMS.txt`. `update` refuses any other release. The installation script writes it from the first archive and never replaces it. |
+| `Tidhold:Releases:AllowedNetworksClearFile` | `/var/lib/tidhold/clear-allowed-networks` | Request that `allowed-networks clear` writes before restarting the server. It must match the server's data directory and `Tidhold:AllowedNetworks:ClearRequestFile`. |

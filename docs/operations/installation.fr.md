@@ -123,6 +123,7 @@ Cette commande arrête le service, met la base actuelle de côté (`tidhold.db.r
 |----------|-------|
 | `tidholdctl status` | Affiche les versions courante, précédente et installées, et si le serveur répond à `/health/ready`. |
 | `tidholdctl prune` | Supprime les anciennes versions au-delà de `Tidhold:Releases:ReleasesToKeep`, jamais la courante ni la précédente. |
+| `tidholdctl allowed-networks clear [--administration \| --signed-in-area \| --all]` | Vide les listes de **Administration > Réseaux autorisés**, les deux par défaut, puis redémarre le serveur. Sert à l'administrateur qui n'a plus accès depuis une nouvelle adresse. Les réseaux indiqués dans le fichier de réglages ne sont pas touchés. |
 
 Codes de sortie : `0` succès, `1` échec de l'opération, `2` ligne de commande erronée ou réglages invalides.
 

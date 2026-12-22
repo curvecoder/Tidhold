@@ -116,7 +116,7 @@ public sealed class BlockListTests
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         using var factory = new TidholdServerFactory(
-            new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:BlockList:MaximumEntries"] = "2" },
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:BlockList:MaximumEntries"] = "2", ["Tidhold:AutoBan:MaximumEntries"] = "1" },
             services => services.AddSingleton<TimeProvider>(clock));
         using var administrator = await StartAdministratorAsync(factory);
         (await administrator.PostAsync("/api/admin/blocked-networks", new { network = "203.0.113.1", reason = "a", duration = "00:10:00" }, Token)).Dispose();

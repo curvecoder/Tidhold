@@ -22,7 +22,8 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
     [
         "sign-in", "files", "gallery", "viewer", "player", "uploads", "share-panel", "link-panel", "drop-link-panel", "public-link-page",
         "drop-link-page", "shared", "trash", "versions", "search", "activity", "chat", "account", "phone-files", "phone-account",
-        "admin-users", "user-details", "groups", "storage", "blocked-networks", "settings", "diagnostics",
+        "admin-users", "user-details", "groups", "storage", "blocked-networks", "allowed-networks", "settings",
+        "diagnostics",
     ];
 
     private readonly FamilySeeder _seeder = new(fixture);
@@ -457,11 +458,24 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
 
         await OpenTabAsync(page, texts, "admin.tab.blocked");
         var blocked = page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = "203.0.113.0/24" });
+        var banned = page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = FamilySeeder.BannedAddress });
         await camera.CaptureAsync(page, "blocked-networks",
         [
             Field(page, texts.T("block-list.network")), Field(page, texts.T("block-list.reason")), Picker(page, texts.T("block-list.duration")),
-            Button(page, texts.T("block-list.block")), blocked, blocked.GetByRole(AriaRole.Button),
+            Button(page, texts.T("block-list.block")), blocked, blocked.GetByRole(AriaRole.Button), banned.Locator(".automatic"),
         ]);
+
+        await OpenTabAsync(page, texts, "admin.tab.allowed");
+        var signedIn = page.Locator("section[data-list='signed-in-area']");
+        var home = signedIn.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = FamilySeeder.HomeNetwork });
+        await camera.CaptureAsync(page, "allowed-networks",
+        [
+            page.GetByText(texts.T("allowed-networks.your-address").Split('{')[0].Trim()),
+            page.Locator("section[data-list='administration']").Locator("h3"), signedIn.Locator("h3"), home,
+            home.GetByRole(AriaRole.Button), signedIn.GetByLabel(texts.T("allowed-networks.network")),
+            signedIn.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("allowed-networks.add"), Exact = true }),
+            signedIn.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("allowed-networks.add-mine"), Exact = true }),
+        ], fullPage: true);
 
         await OpenTabAsync(page, texts, "admin.tab.settings");
         var filter = page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Searchbox);

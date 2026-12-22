@@ -15,7 +15,8 @@
       "MaximumArchiveSize": 1073741824,
       "DatabaseFile": "/var/lib/tidhold/tidhold.db",
       "BackupDirectory": "/var/lib/tidhold/backups",
-      "SigningKeyFile": "/etc/tidhold/release-signing.pub"
+      "SigningKeyFile": "/etc/tidhold/release-signing.pub",
+      "AllowedNetworksClearFile": "/var/lib/tidhold/clear-allowed-networks"
     }
   }
 }

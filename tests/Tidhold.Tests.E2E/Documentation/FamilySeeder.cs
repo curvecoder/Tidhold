@@ -24,6 +24,8 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
     public const string Group = "Famille Martin";
     public const string Music = "Musique";
     public const string GroupConversation = "Vacances d'été";
+    public const string BannedAddress = "198.51.100.23";
+    public const string HomeNetwork = "192.168.68.0/24";
 
     /// <summary>The songs of the holidays, with their length in seconds: a few minutes each, as real songs.</summary>
     public static readonly (string Name, int Seconds)[] Songs = [("Route des vacances.wav", 154), ("Feu de camp.wav", 187), ("Soirée sur la plage.wav", 203)];
@@ -117,6 +119,18 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
         await page.GetByLabel("Duration").SelectOptionAsync(new SelectOptionValue { Label = "7 days" });
         await blocked.BlockAsync("203.0.113.0/24", "Scanner");
         await Expect(blocked.BlockedNetwork("203.0.113.0/24")).ToBeVisibleAsync();
+        await fixture.BanAutomaticallyAsync(BannedAddress, lockouts: 3);
+
+        // The ban tells every administrator in the activity feed. Opening the feed marks it read, so that its badge does not
+        // show in the administration screens.
+        await page.GotoAsync(new Uri(fixture.BaseAddress, "#/activity").ToString());
+        await Expect(page.GetByTestId("activity-unread")).ToHaveCountAsync(0);
+
+        var allowed = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Allowed networks");
+        await allowed.AllowMyAddressAsync("signed-in-area");
+        await allowed.ConfirmWithPasskeyAsync(fixture.AdministratorPassword);
+        await allowed.AllowNetworkAsync("signed-in-area", HomeNetwork);
+        await Expect(allowed.AllowedNetwork("signed-in-area", HomeNetwork)).ToBeVisibleAsync();
     }
 
     private async Task FillHomeAsync(IPage page)

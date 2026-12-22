@@ -11,6 +11,9 @@ const texts: Record<string, string> = {
   'activity.drop-received.other': '{count} files were received through the link to {target}.',
   'activity.link-expiring': 'The link to {target} expires soon.',
   'activity.setting-changed': '{actor} changed the setting {target}.',
+  'activity.allowed-networks-changed.administration': '{actor} changed the networks allowed to reach administration.',
+  'activity.allowed-networks-changed.signed-in-area': '{actor} changed the networks allowed to reach the signed-in area.',
+  'activity.address-banned': 'The network {target} was banned after repeated sign-in lockouts.',
   'activity.other': 'Something happened in {target}.',
 }
 
@@ -20,8 +23,8 @@ const t = (key: string, values?: Record<string, string | number>) => fill(key, v
 const tn = (key: string, count: number, values: Record<string, string | number> = {}) =>
   fill(`${key}.${count === 1 ? 'one' : 'other'}`, { count, ...values })
 
-function entry(kind: string, count = 1, actor: string | null = 'ana'): ActivityEntry {
-  return { id: 1, kind, actor, target: 'Holidays', count, createdAt: '2026-12-21T10:00:00Z', read: false }
+function entry(kind: string, count = 1, actor: string | null = 'ana', target = 'Holidays'): ActivityEntry {
+  return { id: 1, kind, actor, target, count, createdAt: '2026-12-21T10:00:00Z', read: false }
 }
 
 describe('activitySentence', () => {
@@ -33,6 +36,10 @@ describe('activitySentence', () => {
     [entry('drop-received', 2, null), '2 files were received through the link to Holidays.'],
     [entry('link-expiring', 1, null), 'The link to Holidays expires soon.'],
     [entry('setting-changed'), 'ana changed the setting Holidays.'],
+    [entry('allowed-networks-changed', 1, 'ana', 'administration'), 'ana changed the networks allowed to reach administration.'],
+    [entry('allowed-networks-changed', 1, 'tidholdctl', 'signed-in-area'), 'tidholdctl changed the networks allowed to reach the signed-in area.'],
+    [entry('allowed-networks-changed', 1, 'ana', 'elsewhere'), 'Something happened in elsewhere.'],
+    [entry('address-banned', 1, null, '203.0.113.9/32'), 'The network 203.0.113.9/32 was banned after repeated sign-in lockouts.'],
     [entry('shared', 1, null), 'Someone shared Holidays with you.'],
     [entry('renamed'), 'Something happened in Holidays.'],
   ])('activitySentence_WhenTheEntryIs%#_ReturnsItsSentence', (given, sentence) => {

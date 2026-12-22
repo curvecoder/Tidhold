@@ -150,4 +150,24 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
         await Page.GetByLabel("Reason").FillAsync(reason);
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Block", Exact = true }).ClickAsync();
     }
+
+    /// <summary>One of the two lists of the Allowed networks tab: administration or signed-in-area.</summary>
+    public ILocator AllowedNetworkList(string list) => Page.Locator($"section[data-list='{list}']");
+
+    /// <summary>The row of <paramref name="network"/> in an allowed networks list.</summary>
+    public ILocator AllowedNetwork(string list, string network) =>
+        AllowedNetworkList(list).GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { Has = Page.GetByText(network, new PageGetByTextOptions { Exact = true }) });
+
+    public async Task AllowNetworkAsync(string list, string network)
+    {
+        var section = AllowedNetworkList(list);
+        await section.GetByLabel("Network or address").FillAsync(network);
+        await section.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Add", Exact = true }).ClickAsync();
+    }
+
+    public Task AllowMyAddressAsync(string list) =>
+        AllowedNetworkList(list).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Add my address", Exact = true }).ClickAsync();
+
+    public Task RemoveAllowedNetworkAsync(string list, string network) =>
+        AllowedNetwork(list, network).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Remove", Exact = true }).ClickAsync();
 }

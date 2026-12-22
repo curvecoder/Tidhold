@@ -26,7 +26,8 @@ internal static class ControlServices
             .Validate(options => options.ReleasesToKeep >= 0, $"The setting {section}:ReleasesToKeep must be zero or more.")
             .Validate(options => options.MaximumArchiveSize > 0, $"The setting {section}:MaximumArchiveSize must be a number of bytes above zero.")
             .Validate(options => Path.IsPathFullyQualified(options.DatabaseFile), $"The setting {section}:DatabaseFile must be a full path.")
-            .Validate(options => Path.IsPathFullyQualified(options.BackupDirectory), $"The setting {section}:BackupDirectory must be a full path.");
+            .Validate(options => Path.IsPathFullyQualified(options.BackupDirectory), $"The setting {section}:BackupDirectory must be a full path.")
+            .Validate(options => Path.IsPathFullyQualified(options.AllowedNetworksClearFile), $"The setting {section}:AllowedNetworksClearFile must be a full path.");
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(output);
         services.AddSingleton(provider => new HttpClient { BaseAddress = ServerAddressResolver.Resolve(provider.GetRequiredService<IOptions<ReleasesOptions>>().Value) });
@@ -37,6 +38,7 @@ internal static class ControlServices
         services.AddSingleton<IServerProbe, HttpServerProbe>();
         services.AddSingleton<UpdateFailureRecorder>();
         services.AddSingleton<ReleaseDeployer>();
+        services.AddSingleton<AllowedNetworksClearer>();
         return services.BuildServiceProvider();
     }
 

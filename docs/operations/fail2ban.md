@@ -24,6 +24,7 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
   | `link-token-rejected` | Invitation or password reset link with an unknown, used or expired token. |
   | `public-link-password-failed` | Wrong password on a public link. |
   | `app-password-failed` | Wrong user name or app password on WebDAV (`/dav/`). |
+  | `address-blocked` | Request from a network on the block list, added by an administrator or by an automatic ban. |
 
   The log also records `public-link-not-found` (a public link with an unknown, expired or revoked token). The ready-made
   filter leaves it out on purpose: a token cannot be guessed, and any web page or mail can make a visitor's browser request
@@ -31,8 +32,13 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
 
   It also records `setting-changed` when an administrator changes a setting from the screen, with the administrator, the
   setting and the old and new value. The filter leaves it out: it tells the other administrators what changed and is
-  no sign of an attack.
-  | `address-blocked` | Request from a network on the block list managed by the administrators. |
+  no sign of an attack. For the same reason it leaves out `allowed-networks-changed`, written when an administrator, or
+  `tidholdctl allowed-networks clear`, changes an allowed networks list.
+
+  It also records `address-banned` when Tidhold bans an address by itself (see below). The filter leaves it out: the
+  lockouts behind the ban were already written as `sign-in-failed`, and counting the ban too would count the same
+  failures twice. The same goes for `automatic-ban-limit-reached`, written once when the automatic bans reach
+  `Tidhold:AutoBan:MaximumEntries`.
 
   Denied access events will be added with the features that raise them.
 - The path is percent-encoded: a client cannot add a line or a fake `client=` field through the URL.
@@ -71,6 +77,13 @@ In Nginx Proxy Manager, enable "Websockets Support" on the host. NPM already sen
 ## Where fail2ban must run
 
 A ban must block the client where its packets arrive from the Internet. Behind the proxy, all packets reach Tidhold from the proxy address, so a fail2ban inside the Tidhold container would block nothing.
+
+That is why Tidhold also bans by itself. An address locked out by the sign-in protection 3 times within 24 hours goes on
+the block list for 30 days, and every request from it then gets 403 before any other processing. The ban shows in
+**Administration > Blocked networks**, marked automatic. The loopback, the declared proxies and the allowed networks are
+never banned. The settings are under `Tidhold:AutoBan` in the [configuration reference](../configuration.md#automatic-bans).
+fail2ban on the proxy host remains the better place to stop an attacker, since it drops the packets before they reach
+Tidhold.
 
 Run fail2ban on the machine that runs Nginx Proxy Manager, and make the Tidhold security log readable there:
 

@@ -44,6 +44,7 @@ try
         ControlVerb.Update => await deployer.UpdateAsync(command.Archive ?? string.Empty, stop.Token, command.AllowDowngrade).ConfigureAwait(false),
         ControlVerb.Rollback => await deployer.RollbackAsync(command.RestoreDatabase, stop.Token).ConfigureAwait(false),
         ControlVerb.Prune => await deployer.PruneAsync(stop.Token).ConfigureAwait(false),
+        ControlVerb.ClearAllowedNetworks => await services.GetRequiredService<AllowedNetworksClearer>().ClearAsync(command.NetworkLists, stop.Token).ConfigureAwait(false),
         _ => await ShowStatusAsync(deployer, stop.Token).ConfigureAwait(false),
     };
     return succeeded ? 0 : 1;

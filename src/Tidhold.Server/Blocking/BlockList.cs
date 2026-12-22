@@ -6,13 +6,11 @@ namespace Tidhold.Server.Blocking;
 
 /// <summary>
 /// The blocked networks, read from the database once and kept in memory, since every request is checked against them.
-/// A change through administration makes the next request read them again.
+/// A change through administration, or an automatic ban, makes the next request read them again.
 /// </summary>
 internal sealed class BlockList(IServiceScopeFactory scopes, TimeProvider timeProvider) : IDisposable
 {
-    private readonly SemaphoreSlim _loading = new(1, 1);
-    private volatile Snapshot? _snapshot;
-    private int _generation;
+    private readonly DatabaseSnapshot<IReadOnlyList<Entry>> _entries = new(cancellationToken => ReadAsync(scopes, timeProvider, cancellationToken));
 
     public async ValueTask<bool> IsBlockedAsync(IPAddress? address, CancellationToken cancellationToken)
     {
@@ -21,44 +19,18 @@ internal sealed class BlockList(IServiceScopeFactory scopes, TimeProvider timePr
             return false;
         }
 
-        var entries = Current() ?? await LoadAsync(cancellationToken).ConfigureAwait(false);
+        var entries = await _entries.GetAsync(cancellationToken).ConfigureAwait(false);
         var now = timeProvider.GetUtcNow();
         var normalized = BlockedRange.Normalize(address);
         return entries.Any(entry => (entry.ExpiresAt is null || entry.ExpiresAt > now) && entry.Network.Contains(normalized));
     }
 
     /// <summary>Called after the database changed. Called after the commit, so a later read sees the change.</summary>
-    public void Invalidate() => Interlocked.Increment(ref _generation);
+    public void Invalidate() => _entries.Invalidate();
 
-    public void Dispose() => _loading.Dispose();
+    public void Dispose() => _entries.Dispose();
 
-    // A snapshot is used only while no change happened since its generation was read, which was before its query. A load
-    // that overlaps a change therefore never hides the change: its snapshot is outdated as soon as it is stored.
-    private IReadOnlyList<Entry>? Current() =>
-        _snapshot is { } snapshot && snapshot.Generation == Volatile.Read(ref _generation) ? snapshot.Entries : null;
-
-    private async Task<IReadOnlyList<Entry>> LoadAsync(CancellationToken cancellationToken)
-    {
-        await _loading.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            if (Current() is { } loaded)
-            {
-                return loaded;
-            }
-
-            var generation = Volatile.Read(ref _generation);
-            var entries = await ReadAsync(cancellationToken).ConfigureAwait(false);
-            _snapshot = new Snapshot(generation, entries);
-            return entries;
-        }
-        finally
-        {
-            _loading.Release();
-        }
-    }
-
-    private async Task<List<Entry>> ReadAsync(CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<Entry>> ReadAsync(IServiceScopeFactory scopes, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         var scope = scopes.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
@@ -85,6 +57,4 @@ internal sealed class BlockList(IServiceScopeFactory scopes, TimeProvider timePr
     }
 
     private sealed record Entry(IPNetwork Network, DateTimeOffset? ExpiresAt);
-
-    private sealed record Snapshot(int Generation, IReadOnlyList<Entry> Entries);
 }

@@ -1,28 +1,15 @@
 using System.Net;
+using Tidhold.Server.Access;
 
 namespace Tidhold.Server.Administration;
 
-/// <summary>The networks administration answers from (setting <c>Tidhold:Administration:AllowedNetworks</c>).</summary>
+/// <summary>The networks administration answers from according to the settings file (setting <c>Tidhold:Administration:AllowedNetworks</c>).</summary>
 internal sealed class AdministrationNetworks(IEnumerable<string> networks)
 {
-    private readonly IReadOnlyList<IPNetwork> _networks = [.. networks.Select(IPNetwork.Parse)];
-
     public static bool IsValid(string network) => IPNetwork.TryParse(network, out _);
 
-    public bool Allows(IPAddress? address)
-    {
-        if (_networks.Count == 0)
-        {
-            return true;
-        }
+    /// <summary>The networks of the settings file. Empty when the file names none, and the database list applies (ADR 0039).</summary>
+    public NetworkAllowList List { get; } = new([.. networks.Select(IPNetwork.Parse)]);
 
-        // An unknown address cannot be proved to be inside, so a restricted administration refuses it.
-        if (address is null)
-        {
-            return false;
-        }
-
-        var normalized = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
-        return _networks.Any(network => network.Contains(normalized));
-    }
+    public bool Allows(IPAddress? address) => List.Allows(address);
 }
