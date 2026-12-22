@@ -177,6 +177,10 @@ function Get-LastLevel ($Run, [string]$Scenario) {
 $reference = Read-Profile "reference"
 $cpu2 = Read-Profile "cpu-2"
 $cpu4 = Read-Profile "cpu-4"
+# Sign-ins are drawn from the runs made after the overload fix, which answer 503 beyond the processor's capacity.
+$signIn1 = Read-Profile "signin-after"
+$signIn2 = Read-Profile "signin-cpu-2-after"
+$signIn4 = Read-Profile "signin-cpu-4-after"
 $browseLabel = "People browsing at the same time (one page every 5 s)"
 
 New-LineChart "browse-by-cpu.svg" "Browsing by processor count: 95th percentile response time" $browseLabel "Milliseconds" @(
@@ -199,9 +203,9 @@ New-LineChart "browse-by-memory.svg" "Browsing by memory: 95th percentile respon
 ) 500 "500 ms target" 3000
 
 New-LineChart "signin-rate.svg" "Sign-ins: accepted per second" "Sign-ins started per second" "Sign-ins accepted per second" @(
-    @{ Name = "1 processor"; Points = Get-Points $reference "signin" "signin_accepted_per_second"; Accent = $true },
-    @{ Name = "2 processors"; Points = Get-Points $cpu2 "signin" "signin_accepted_per_second" },
-    @{ Name = "4 processors"; Points = Get-Points $cpu4 "signin" "signin_accepted_per_second" }
+    @{ Name = "1 processor"; Points = Get-Points $signIn1 "signin" "signin_accepted_per_second"; Accent = $true },
+    @{ Name = "2 processors"; Points = Get-Points $signIn2 "signin" "signin_accepted_per_second" },
+    @{ Name = "4 processors"; Points = Get-Points $signIn4 "signin" "signin_accepted_per_second" }
 )
 
 New-LineChart "chat-delivery.svg" "Chat: 95th percentile delivery time" "Open chat tabs" "Milliseconds" @(

@@ -134,8 +134,10 @@ Chacun des profils suivants modifie une seule limite du profil de référence et
 
 | | 1 processeur | 2 processeurs | 4 processeurs |
 |---|---|---|---|
-| Connexions acceptées par seconde, au maximum | 69 | 116 | 136 |
-| Connexions par seconde avec 95 % sous 25 ms | 40 | 80 | 80 |
+| Connexions acceptées par seconde, au maximum | 47 | 106 | 122 |
+| 40 connexions par seconde : 95 % acceptées en | 127 ms | 19 ms | 19 ms |
+| 80 connexions par seconde : 95 % acceptées en | premiers refus | 27 ms | 23 ms |
+| Affichage d'un dossier pendant 320 connexions par seconde : 95 % en | 57 ms | 16 ms | 10 ms |
 | Navigation : personnes servies avec 95 % des pages sous 500 ms | 25 | 25 (50 personnes : 586 ms) | 50 |
 | WebDAV, 400 clients : 95 % des réponses en | 546 ms | 295 ms | 190 ms |
 | Discussion, 400 onglets ouverts : 95 % des messages remis en | 8 ms | 7 ms | 21 ms |
@@ -147,7 +149,7 @@ Chacun des profils suivants modifie une seule limite du profil de référence et
 
 Ajouter des processeurs accélère ce qui relève du calcul pur : les connexions et les réponses WebDAV. Cela change peu
 de chose à la navigation, car les photos viennent toujours du même disque à 30 Mo/s. Avec 4 processeurs, les
-connexions plafonnent à 136 par seconde, car Tidhold calcule au plus 2 empreintes de mot de passe à la fois
+connexions plafonnent à 122 par seconde, car Tidhold calcule au plus 2 empreintes de mot de passe à la fois
 (`Tidhold:Passwords:MaximumConcurrentHashes`). C'est ce qui permet à une rafale de connexions de tenir dans 512 Mo.
 
 Au-delà de ces rythmes, les premières séries ne refusaient aucune connexion avec une 503. Les connexions attendaient,
@@ -168,8 +170,10 @@ les demi-secondes pendant chaque rafale :
 | Affichage d'un dossier pendant la rafale : 95 % en, après | 29 ms | 48 ms | 57 ms |
 
 Pendant une telle rafale, un processeur accepte désormais environ 45 connexions par seconde au lieu de 63. Le reste de
-son temps est consacré aux connexions refusées et aux autres requêtes. Les chiffres pour 2 et 4 processeurs du tableau
-précédent proviennent des séries antérieures à la correction.
+son temps est consacré aux connexions refusées et aux autres requêtes. Le tableau des processeurs a été mesuré après la
+correction. Avec un seul processeur, une connexion prend un peu plus de temps quand le rythme est calme (127 ms à 40 par
+seconde), car chaque vérification de mot de passe tourne désormais sur son propre thread pour que le reste du serveur
+continue de répondre. À partir de 2 processeurs, ce coût ne se voit plus.
 
 ### Mémoire : 256 Mo, 512 Mo, 1 Go, 2 Go
 

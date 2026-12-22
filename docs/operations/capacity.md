@@ -121,8 +121,10 @@ Each profile below changes one limit of the reference profile and keeps the othe
 
 | | 1 processor | 2 processors | 4 processors |
 |---|---|---|---|
-| Sign-ins accepted per second, at most | 69 | 116 | 136 |
-| Sign-ins per second with 95 % under 25 ms | 40 | 80 | 80 |
+| Sign-ins accepted per second, at most | 47 | 106 | 122 |
+| 40 sign-ins per second: 95 % accepted in | 127 ms | 19 ms | 19 ms |
+| 80 sign-ins per second: 95 % accepted in | refusals begin | 27 ms | 23 ms |
+| Folder listing during 320 sign-ins per second: 95 % in | 57 ms | 16 ms | 10 ms |
 | Browsing: people with 95 % of the pages under 500 ms | 25 | 25 (50 people: 586 ms) | 50 |
 | WebDAV, 400 clients: 95 % of the answers in | 546 ms | 295 ms | 190 ms |
 | Chat, 400 open tabs: 95 % of the messages delivered in | 8 ms | 7 ms | 21 ms |
@@ -133,7 +135,7 @@ Each profile below changes one limit of the reference profile and keeps the othe
 ![Sign-ins by processor count](../images/capacity/signin-rate.svg)
 
 More processors help the work that is pure computation: sign-ins and the WebDAV answers. They do little for browsing,
-because the photos still come from the same 30 MB/s disk. Sign-ins stop at 136 per second on 4 processors because
+because the photos still come from the same 30 MB/s disk. Sign-ins stop at 122 per second on 4 processors because
 Tidhold computes at most 2 password hashes at once (`Tidhold:Passwords:MaximumConcurrentHashes`), which keeps a burst of
 sign-ins within 512 MB.
 
@@ -154,7 +156,9 @@ folder every half second during each burst:
 | Folder listing during the burst: 95 % in, after | 29 ms | 48 ms | 57 ms |
 
 Under such a burst one processor now accepts about 45 sign-ins per second instead of 63. The rest of its time goes to the
-refused sign-ins and to the other requests. The figures for 2 and 4 processors above come from the runs before the fix.
+refused sign-ins and to the other requests. The table of processors above was measured after the fix. On one processor a sign-in takes longer at a calm rate
+(127 ms at 40 per second), because each password check now runs on its own thread so that the rest of the server stays
+responsive. With 2 processors or more this costs nothing visible.
 
 ### Memory: 256 MB, 512 MB, 1 GB, 2 GB
 
