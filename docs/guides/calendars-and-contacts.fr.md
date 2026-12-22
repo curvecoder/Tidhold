@@ -7,14 +7,15 @@ de passe d'application, créé pour les agendas et contacts, qui n'ouvre aucun d
 
 ## Avant de commencer
 
-- L'administrateur doit avoir activé WebDAV ainsi que les agendas et contacts. Dans ce cas, la page de votre compte
-  affiche une partie **Agendas et contacts**.
-- Votre compte démarre avec un agenda et un carnet d'adresses, créés la première fois que vous ouvrez cette partie ou
+- L'administrateur doit avoir activé WebDAV ainsi que les agendas et contacts. Dans ce cas, la barre latérale affiche un
+  écran **Agendas et contacts**.
+- Votre compte démarre avec un agenda et un carnet d'adresses, créés la première fois que vous ouvrez cet écran ou
   qu'un appareil se connecte. Vous pouvez en ajouter d'autres au même endroit.
 
 ## Créer un mot de passe d'application par appareil
 
-1. Ouvrez la page de votre compte, en cliquant sur votre nom en haut de l'écran, puis allez à la partie
+1. Ouvrez la page de votre compte, en cliquant sur vos initiales en haut de l'écran puis sur **Mon compte**, et allez
+   à la partie
    **Mots de passe d'application**.
 2. Saisissez un nom qui désigne l'appareil, par exemple `Agenda téléphone`.
 3. Dans **Ce qu'il ouvre**, choisissez **Mes agendas et contacts**.
@@ -28,7 +29,7 @@ Ce mot de passe ouvre vos agendas et carnets d'adresses, ainsi que ceux partagé
 
 | Réglage dans l'application | Valeur |
 |----------------------------|--------|
-| Adresse du serveur | `https://<votre domaine>/dav-principal/`, indiquée dans la partie **Agendas et contacts** |
+| Adresse du serveur | `https://<votre domaine>/dav-principal/`, indiquée sur l'écran **Agendas et contacts** |
 | Nom d'utilisateur | Votre nom d'utilisateur Tidhold, indiqué dans la même partie |
 | Mot de passe | Le mot de passe d'application de cet appareil |
 
@@ -72,7 +73,7 @@ demande un type de compte, choisissez le type manuel et donnez l'adresse complè
 
 ## Partager un agenda ou un carnet d'adresses
 
-Dans la partie **Agendas et contacts**, cliquez sur **Partager** sur la ligne d'un agenda ou d'un carnet d'adresses,
+Sur l'écran **Agendas et contacts**, cliquez sur **Partager** sur la ligne d'un agenda ou d'un carnet d'adresses,
 cherchez une personne ou un groupe, et accordez-lui **Peut consulter** ou **Peut modifier**. L'agenda apparaît avec les
 autres dans ses applications, suivi de votre nom, ainsi que dans sa liste **Partagés avec vous**. Une personne qui peut
 seulement consulter ne peut rien y modifier depuis un appareil. Pour arrêter le partage, cliquez sur **Retirer** en

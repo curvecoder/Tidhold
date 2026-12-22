@@ -12,7 +12,8 @@ its own app password, limited to the folder of the database.
 
 ## Create an app password for each device
 
-1. Open your account page, from your name at the top of the screen, then go to the **App passwords** section.
+1. Open your account page, from your initials at the top of the screen and **My account**, then go to the
+   **App passwords** section.
 2. Type a name that tells the device, for example `KeePass phone`.
 3. In **Folder (optional)**, type the folder of the database, for example `KeePass`.
 4. Choose **Create an app password** and copy it at once: it is shown only this time.

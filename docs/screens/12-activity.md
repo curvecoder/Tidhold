@@ -6,7 +6,7 @@
 
 | Marker | Element | What it does |
 |---|---|---|
-| <kbd>1</kbd> | **Activity** | The menu entry. A number shows the entries you have not read yet. |
+| <kbd>1</kbd> | **Activity** | The entry of the side bar. A number shows the entries you have not read yet. On a phone, the bell of the top bar opens the screen. |
 | <kbd>2</kbd> | An entry | What happened. New entries are marked **New** and in bold. |
 | <kbd>3</kbd> | Date | When it happened. |
 

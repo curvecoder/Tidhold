@@ -16,13 +16,11 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import LayoutGrid from '@lucide/svelte/icons/layout-grid'
   import List from '@lucide/svelte/icons/list'
-  import FolderOpen from '@lucide/svelte/icons/folder-open'
-  import FolderPlus from '@lucide/svelte/icons/folder-plus'
   import FolderDown from '@lucide/svelte/icons/folder-down'
-  import FolderUp from '@lucide/svelte/icons/folder-up'
-  import Upload from '@lucide/svelte/icons/upload'
-  import Images from '@lucide/svelte/icons/images'
+  import { tick } from 'svelte'
   import EntryRow from '../components/EntryRow.svelte'
+  import Icon from '../components/Icon.svelte'
+  import PopupMenu from '../components/PopupMenu.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import KindIcon from '../components/KindIcon.svelte'
   import MediaViewer from '../components/MediaViewer.svelte'
@@ -123,9 +121,25 @@
     void load()
   })
 
+  // The pickers of the New menu, and its form for a folder's name.
+  let filesPicker = $state<HTMLInputElement>()
+  let photosPicker = $state<HTMLInputElement>()
+  let folderPicker = $state<HTMLInputElement>()
+  let folderField = $state<HTMLInputElement>()
+  let naming = $state(false)
+  // A computer's file browser already shows photos. The item is for touch screens, where it opens the gallery.
+  const touchScreen = window.matchMedia('(pointer: coarse)').matches
+
+  async function startFolder() {
+    naming = true
+    await tick()
+    folderField?.focus()
+  }
+
   async function createFolder() {
     if (await acting.run(() => api.post(`/api/files/folders${spaceQuery(share, '?')}`, { path: joinPath(path, folderName.trim()) }))) {
       folderName = ''
+      naming = false
       await load()
     }
   }
@@ -201,26 +215,27 @@
 
   <div class="toolbar">
     {#if writable}
-      <form class="inline" onsubmit={onSubmit(createFolder)}>
-        <label>
-          <span class="visually-hidden">{t('files.folder-name')}</span>
-          <input bind:value={folderName} required placeholder={t('files.folder-name')} />
-        </label>
-        <button type="submit" class="secondary" disabled={acting.busy}><FolderPlus size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.create-folder')}</button>
-      </form>
-      <label class="button upload">
-        <Upload size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.upload-files')}
-        <input class="visually-hidden" type="file" multiple onchange={chooseFiles} />
-      </label>
-      <!-- On a phone, this picker opens the gallery or the camera instead of the file browser. -->
-      <label class="button upload secondary photos">
-        <Images size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.upload-photos')}
-        <input class="visually-hidden" type="file" multiple accept="image/*,video/*" onchange={chooseFiles} />
-      </label>
-      <label class="button upload secondary">
-        <FolderUp size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.upload-folder')}
-        <input class="visually-hidden" type="file" webkitdirectory onchange={chooseFiles} />
-      </label>
+      <PopupMenu buttonClass="new">
+        {#snippet trigger()}
+          <Icon name="plus" size={16} />{t('files.new')}<Icon name="chevron-down" size={14} />
+        {/snippet}
+        {#snippet items()}
+          <button type="button" role="menuitem" tabindex="-1" onclick={startFolder}><Icon name="folder-plus" />{t('files.new-folder')}</button>
+          <div role="separator"></div>
+          <button type="button" role="menuitem" tabindex="-1" onclick={() => filesPicker?.click()}><Icon name="upload" />{t('files.upload-files')}</button>
+          <!-- On a phone, this picker opens the gallery or the camera instead of the file browser. -->
+          {#if touchScreen}
+            <button type="button" role="menuitem" tabindex="-1" onclick={() => photosPicker?.click()}><Icon name="photos" />{t('files.upload-photos')}</button>
+          {/if}
+          <button type="button" role="menuitem" tabindex="-1" onclick={() => folderPicker?.click()}><Icon name="folder-up" />{t('files.upload-folder')}</button>
+        {/snippet}
+      </PopupMenu>
+      <!-- The pickers the menu opens. Out of sight and out of the tab order, the menu items are their visible controls. -->
+      <span class="pickers">
+        <input bind:this={filesPicker} class="visually-hidden" type="file" multiple tabindex="-1" aria-label={t('files.upload-files')} onchange={chooseFiles} />
+        <input bind:this={photosPicker} class="visually-hidden" type="file" multiple accept="image/*,video/*" tabindex="-1" aria-label={t('files.upload-photos')} onchange={chooseFiles} />
+        <input bind:this={folderPicker} class="visually-hidden" type="file" webkitdirectory tabindex="-1" aria-label={t('files.upload-folder')} onchange={chooseFiles} />
+      </span>
     {/if}
     {#if listing !== null}
       <a class="button secondary" href={archiveUrl(path, share)} download>
@@ -229,6 +244,17 @@
     {/if}
   </div>
 </div>
+
+{#if writable && naming}
+  <form class="inline new-folder" onsubmit={onSubmit(createFolder)}>
+    <label>
+      <span class="visually-hidden">{t('files.folder-name')}</span>
+      <input bind:this={folderField} bind:value={folderName} required placeholder={t('files.folder-name')} onkeydown={(event) => { if (event.key === 'Escape') naming = false }} />
+    </label>
+    <button type="submit" disabled={acting.busy}><Icon name="folder-plus" size={16} tone="inherit" />{t('files.create-folder')}</button>
+    <button type="button" class="secondary" onclick={() => (naming = false)}>{t('entry.cancel')}</button>
+  </form>
+{/if}
 
 {#if listing !== null && !writable}
   <p class="muted">{t('files.read-only')}</p>
@@ -265,7 +291,7 @@
 {#if listing !== null}
   {#if listing.entries.length === 0}
     <div class="empty">
-      <FolderOpen size={28} strokeWidth={1.5} aria-hidden="true" />
+      <Icon name="folder" size={40} />
       <p>{t('files.empty')}</p>
       {#if writable}
         <p class="muted">{t('files.empty-hint')}</p>
@@ -284,7 +310,7 @@
           <li>
             {#if entry.isFolder}
               <a class="tile" href={hrefOf({ name: 'files', path: entryPath, share })}>
-                <span class="picture"><KindIcon kind="folder" /></span>
+                <span class="picture"><KindIcon kind="folder" size={56} /></span>
                 <span class="caption">{entry.name}</span>
               </a>
             {:else}
@@ -293,7 +319,7 @@
                   {#if hasExtension(entry.name, capabilities.thumbnailExtensions)}
                     <img src={thumbnailUrl(entryPath, share)} alt="" loading="lazy" />
                   {:else}
-                    <KindIcon kind={kindOf(entry.name, false)} />
+                    <KindIcon kind={kindOf(entry.name, false)} size={56} />
                   {/if}
                 </span>
                 <span class="caption">{entry.name}</span>
@@ -461,38 +487,19 @@
     gap: 8px;
   }
 
-  .toolbar input {
-    width: 192px;
-  }
-
-  /* The label is the visible button. The file input inside it stays reachable for keyboards and the file picker. */
-  /* Positioned so the hidden input stays inside its button instead of reaching past a phone's screen. */
-  label.upload {
+  .pickers {
     position: relative;
-    display: inline-flex;
-    flex-direction: row;
-    gap: 8px;
-    color: var(--accent-text);
+    width: 0;
+    height: 0;
+    overflow: hidden;
   }
 
-  label.upload.secondary {
-    color: var(--text);
+  .new-folder {
+    margin: -8px 0 20px;
   }
 
-  /* A computer's file browser already shows photos. The button is for touch screens, where it opens the gallery. */
-  label.upload.photos {
-    display: none;
-  }
-
-  @media (pointer: coarse) {
-    label.upload.photos {
-      display: inline-flex;
-    }
-  }
-
-  label.upload:focus-within {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+  .new-folder input {
+    width: 240px;
   }
 
   .listing {
@@ -539,23 +546,18 @@
   }
 
   @media (max-width: 40rem) {
-    .toolbar,
-    .toolbar form {
-      width: 100%;
-    }
-
-    .toolbar input {
-      width: 100%;
-    }
-
-    .toolbar form {
+    .new-folder {
       flex-wrap: nowrap;
     }
 
-    /* A field's own minimum width would otherwise push the button past the edge of a phone. */
-    .toolbar form label {
+    /* A field's own minimum width would otherwise push the buttons past the edge of a phone. */
+    .new-folder label {
       flex: 1;
       min-width: 0;
+    }
+
+    .new-folder input {
+      width: 100%;
     }
 
     .listing :global(tbody tr:last-child) {

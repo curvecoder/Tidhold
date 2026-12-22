@@ -84,7 +84,7 @@
         {#each listing.items as entry (entry.id)}
           <tr>
             <td>
-              <span class="name"><KindIcon kind={kindOf(entry.name, entry.isFolder)} />{entry.name}</span>
+              <span class="name"><KindIcon kind={kindOf(entry.name, entry.isFolder)} size={20} />{entry.name}</span>
               <span class="details">{folderText(entry)} · <span class="figure">{formatSize(entry.size)}</span></span>
             </td>
             <td class="detail">{folderText(entry)}</td>

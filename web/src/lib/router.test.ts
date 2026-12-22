@@ -12,6 +12,7 @@ describe('parseRoute', () => {
     ['#/trash', 'trash'],
     ['#/chat', 'chat'],
     ['#/activity', 'activity'],
+    ['#/calendars', 'calendars'],
     ['#/elsewhere', 'not-found'],
   ])('parseRoute_WhenTheHashIs%s_Returns%s', (hash, name) => {
     expect(parseRoute(hash).name).toBe(name)
@@ -71,7 +72,7 @@ describe('hrefOf', () => {
     expect(accountLinkUrl('https://cloud.example', 'abc')).toBe('https://cloud.example/#/link/abc')
   })
 
-  it.each(['sign-in', 'setup', 'account', 'admin'] as const)('hrefOf_WhenTheRouteIs%s_RoundTrips', (name) => {
+  it.each(['sign-in', 'setup', 'account', 'admin', 'calendars'] as const)('hrefOf_WhenTheRouteIs%s_RoundTrips', (name) => {
     expect(parseRoute(hrefOf({ name })).name).toBe(name)
   })
 })

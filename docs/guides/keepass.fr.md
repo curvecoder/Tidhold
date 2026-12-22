@@ -14,7 +14,8 @@ dossier de la base.
 
 ## Créer un mot de passe d'application par appareil
 
-1. Ouvrez la page de votre compte, en cliquant sur votre nom en haut de l'écran, puis allez à la partie
+1. Ouvrez la page de votre compte, en cliquant sur vos initiales en haut de l'écran puis sur **Mon compte**, et allez
+   à la partie
    **Mots de passe d'application**.
 2. Saisissez un nom qui désigne l'appareil, par exemple `KeePass téléphone`.
 3. Dans **Dossier (facultatif)**, saisissez le dossier de la base, par exemple `KeePass`.

@@ -15,7 +15,8 @@ and for sending photos by hand.
 The phone app signs in with an app password, never with your account password. An app password opens your files over
 WebDAV only, and you can revoke it at any time, for example when the phone is lost.
 
-1. Open your account page, from your name at the top of the screen, then go to the **App passwords** section.
+1. Open your account page, from your initials at the top of the screen and **My account**, then go to the
+   **App passwords** section.
 2. Type a name that tells the device, for example `Phone photos`, and choose **Create an app password**.
 3. Copy the password at once: it is shown only this time.
 

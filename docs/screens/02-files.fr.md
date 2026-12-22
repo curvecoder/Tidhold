@@ -7,14 +7,28 @@
 | Repère | Élément | Rôle |
 |---|---|---|
 | <kbd>1</kbd> | **Chemin du dossier** | Indique où vous vous trouvez. Cliquez sur **Accueil** ou sur un nom de dossier pour remonter. |
-| <kbd>2</kbd> | **Nom du dossier** | Saisissez un nom, puis cliquez sur **Créer un dossier** pour créer un dossier à cet endroit. |
-| <kbd>3</kbd> | **Envoyer des fichiers** | Envoie des fichiers de votre appareil dans ce dossier. Vous pouvez aussi les faire glisser sur la liste. |
-| <kbd>4</kbd> | **Envoyer un dossier** | Envoie un dossier entier, sous-dossiers compris. |
-| <kbd>5</kbd> | **Télécharger ce dossier** | Télécharge ce dossier dans une archive `.zip`. |
-| <kbd>6</kbd> | **Galerie** | Affiche le dossier en miniatures. **Liste** revient à l'affichage en liste. Voir [Galerie et visionneuse](03-gallery-and-viewer.fr.md). |
-| <kbd>7</kbd> | Un nom de dossier | Ouvre le dossier. Un clic sur un nom de fichier le télécharge, l'ouvre dans la visionneuse s'il s'agit d'une photo ou d'une vidéo, ou le joue dans le [lecteur de musique](03-gallery-and-viewer.fr.md#lecteur-de-musique) s'il s'agit d'un morceau. |
-| <kbd>8</kbd> | Actions d'une ligne | Boutons propres à un fichier ou à un dossier, décrits plus bas. Laissez le pointeur sur un bouton pour afficher son nom. |
-| <kbd>9</kbd> | **Rechercher** | Trouve des fichiers et des dossiers d'après leur nom. Voir [Recherche](07-search.fr.md). |
+| <kbd>2</kbd> | **Nouveau** | Ouvre le menu qui crée un dossier ou envoie des fichiers à cet endroit, décrit plus bas. Vous pouvez aussi faire glisser des fichiers et des dossiers sur la liste. |
+| <kbd>3</kbd> | **Télécharger ce dossier** | Télécharge ce dossier dans une archive `.zip`. |
+| <kbd>4</kbd> | **Galerie** | Affiche le dossier en miniatures. **Liste** revient à l'affichage en liste. Voir [Galerie et visionneuse](03-gallery-and-viewer.fr.md). |
+| <kbd>5</kbd> | Un nom de dossier | Ouvre le dossier. Un clic sur un nom de fichier le télécharge, l'ouvre dans la visionneuse s'il s'agit d'une photo ou d'une vidéo, ou le joue dans le [lecteur de musique](03-gallery-and-viewer.fr.md#lecteur-de-musique) s'il s'agit d'un morceau. |
+| <kbd>6</kbd> | Actions d'une ligne | Boutons propres à un fichier ou à un dossier, décrits plus bas. Laissez le pointeur sur un bouton pour afficher son nom. |
+| <kbd>7</kbd> | **Rechercher** | Trouve des fichiers et des dossiers d'après leur nom. Voir [Recherche](07-search.fr.md). |
+| <kbd>8</kbd> | Vos initiales | Ouvrent le menu du compte : **Mon compte**, **Agendas et contacts**, **Administration** pour les administrateurs, et **Se déconnecter**. |
+| <kbd>9</kbd> | Barre latérale | Les rubriques de Tidhold. Celle qui est ouverte est mise en évidence. **Discussion** et **Activité** indiquent combien d'éléments vous n'avez pas lus. |
+| <kbd>10</kbd> | Jauge de stockage | L'espace que vous utilisez, corbeille comprise, et votre limite si vous en avez une. |
+
+## Menu Nouveau
+
+![Le menu Nouveau ouvert avec ses repères numérotés](../images/screens/new-menu-annotated.fr.png)
+
+| Repère | Élément | Rôle |
+|---|---|---|
+| <kbd>1</kbd> | **Nouveau dossier** | Affiche un champ **Nom du dossier**. Saisissez un nom, puis cliquez sur **Créer un dossier**. **Annuler** ou <kbd>Échap</kbd> referme le champ. |
+| <kbd>2</kbd> | **Envoyer des fichiers** | Envoie des fichiers de votre appareil dans ce dossier. |
+| <kbd>3</kbd> | **Envoyer un dossier** | Envoie un dossier entier, sous-dossiers compris. |
+
+Sur un téléphone ou une tablette, le menu propose aussi **Envoyer des photos**, qui ouvre la galerie. Les flèches du
+clavier passent d'une entrée à l'autre, et <kbd>Échap</kbd> referme le menu.
 
 ## Actions d'une ligne
 

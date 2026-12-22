@@ -6,7 +6,7 @@
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Activité** | L'entrée du menu. Un nombre indique combien d'entrées vous n'avez pas encore lues. |
+| <kbd>1</kbd> | **Activité** | L'entrée de la barre latérale. Un nombre indique combien d'entrées vous n'avez pas encore lues. Sur un téléphone, la cloche de la barre du haut ouvre cet écran. |
 | <kbd>2</kbd> | Une entrée | Ce qui s'est passé. Les nouvelles entrées apparaissent en gras avec la mention **Nouveau**. |
 | <kbd>3</kbd> | Date | Le moment où cela s'est passé. |
 

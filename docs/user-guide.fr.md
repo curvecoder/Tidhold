@@ -12,6 +12,21 @@ Ce guide explique comment utiliser Tidhold au quotidien. Pour installer et entre
 Les captures d'écran montrent une famille fictive, les Martin. Chez vous, certaines valeurs peuvent être différentes,
 par exemple la durée de conservation de la corbeille, si votre administrateur les a modifiées.
 
+## Se repérer
+
+- **Barre latérale :** à gauche, les rubriques de Tidhold, regroupées. **Mes fichiers**, **Partagés** et **Corbeille**
+  viennent en premier. Sous **Communication** se trouvent **Discussion**, **Activité** et **Agendas et contacts**,
+  chacune avec le nombre d'éléments non lus quand il y en a. Les administrateurs voient en plus **Administration**,
+  sous **Serveur**. En bas de la barre, la jauge indique l'espace que vous utilisez, et votre limite si vous en avez
+  une.
+- **Barre du haut :** le champ **Rechercher**, et le bouton rond à vos initiales. Il ouvre le menu du compte :
+  **Mon compte**, **Agendas et contacts**, **Administration** pour les administrateurs, et **Se déconnecter**.
+- **Nouveau :** dans un dossier, ce bouton ouvre un menu pour créer un dossier, ou pour envoyer des fichiers ou un
+  dossier entier.
+- **Sur un téléphone :** la barre latérale est masquée. Le bouton de menu, en haut à gauche, l'ouvre par-dessus la
+  page. Elle se referme dès que vous choisissez une rubrique. La cloche, à côté du champ de recherche, ouvre
+  l'[Activité](screens/12-activity.fr.md).
+
 ## Pour commencer
 
 Comptez une dizaine de minutes. Vous avez seulement besoin du lien d'invitation envoyé par votre administrateur.
@@ -22,17 +37,18 @@ Comptez une dizaine de minutes. Vous avez seulement besoin du lien d'invitation 
    dans les fuites de données, comme `qwertyuiop123`. Si le vôtre est refusé, choisissez-en un autre.
 2. **Connectez-vous.** Sur la même page, cliquez sur **connecter**. Saisissez votre nom d'utilisateur et votre mot de
    passe, puis cliquez sur **Se connecter**. Pour en savoir plus, voir [Connexion](screens/01-sign-in.fr.md).
-3. **Protégez votre compte.** Cliquez sur votre nom, en haut à droite, pour ouvrir [votre compte](screens/14-account.fr.md).
+3. **Protégez votre compte.** Cliquez sur vos initiales, en haut à droite, puis sur **Mon compte**, pour ouvrir
+   [votre compte](screens/14-account.fr.md).
    Dans la partie **Clés d'accès**, donnez un nom à votre appareil, par exemple `Téléphone`. Saisissez votre mot de
    passe, puis cliquez sur **Ajouter une clé d'accès**. Votre téléphone ou votre ordinateur vous demande alors votre
    empreinte, votre visage ou votre code. Désormais, le bouton **Se connecter avec une clé d'accès** vous suffit pour
    vous connecter.
-4. **Créez un dossier.** Dans le menu, cliquez sur **Fichiers**. Saisissez `Photos 2026` dans **Nom du dossier**,
-   puis cliquez sur **Créer un dossier**. Cliquez sur le nouveau dossier pour l'ouvrir. Voir
-   [Fichiers](screens/02-files.fr.md).
-5. **Ajoutez des fichiers.** Cliquez sur **Envoyer des fichiers** et choisissez quelques photos. Vous pouvez aussi
-   les faire glisser sur la liste. Le [panneau des envois](screens/04-uploads.fr.md) affiche la progression. Cliquez
-   ensuite sur **Galerie** pour voir vos photos en miniatures.
+4. **Créez un dossier.** Dans la barre latérale, cliquez sur **Mes fichiers**, puis sur **Nouveau** et
+   **Nouveau dossier**. Saisissez `Photos 2026` dans **Nom du dossier**, puis cliquez sur **Créer un dossier**.
+   Cliquez sur le nouveau dossier pour l'ouvrir. Voir [Fichiers](screens/02-files.fr.md).
+5. **Ajoutez des fichiers.** Cliquez sur **Nouveau**, puis sur **Envoyer des fichiers**, et choisissez quelques
+   photos. Vous pouvez aussi les faire glisser sur la liste. Le [panneau des envois](screens/04-uploads.fr.md) affiche
+   la progression. Cliquez ensuite sur **Galerie** pour voir vos photos en miniatures.
 6. **Partagez le dossier.** Revenez à **Accueil**, dans le chemin affiché en haut de la liste. Sur la ligne
    `Photos 2026`, cliquez sur le bouton **Partager avec des personnes**. Saisissez le prénom d'un proche, cliquez sur
    **Rechercher**, puis choisissez-le. Laissez **Peut consulter** et cliquez sur **Donner accès**. Voir
@@ -45,8 +61,8 @@ Comptez une dizaine de minutes. Vous avez seulement besoin du lien d'invitation 
 
 ### Fichiers
 
-- **Envoyer des photos depuis un téléphone :** ouvrez un dossier et touchez **Envoyer des photos**. Votre galerie de
-  photos s'ouvre. Voir [Téléphone et application installable](screens/15-phone-app.fr.md).
+- **Envoyer des photos depuis un téléphone :** ouvrez un dossier, touchez **Nouveau**, puis **Envoyer des photos**.
+  Votre galerie de photos s'ouvre. Voir [Téléphone et application installable](screens/15-phone-app.fr.md).
 - **Sauvegarder automatiquement les photos d'un téléphone :** il vous faut une application WebDAV et un mot de passe
   d'application. La marche à suivre est dans
   [Sauvegarder les photos d'un téléphone](guides/photo-backup.fr.md).
@@ -69,7 +85,7 @@ Comptez une dizaine de minutes. Vous avez seulement besoin du lien d'invitation 
 - **Garder une base KeePass sur tous vos appareils :** créez un mot de passe d'application par appareil, limité au
   dossier de la base. Voir [Synchroniser une base KeePass](guides/keepass.fr.md).
 - **Synchroniser vos agendas et contacts avec un téléphone ou un ordinateur :** créez un mot de passe d'application pour
-  les agendas et contacts, puis indiquez l'adresse affichée dans la partie **Agendas et contacts** de la page de votre
+  les agendas et contacts, puis indiquez l'adresse affichée sur l'écran **Agendas et contacts** de la barre latérale.
   compte. Voir [Synchroniser agendas et contacts](guides/calendars-and-contacts.fr.md).
 
 ### Partage

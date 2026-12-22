@@ -72,9 +72,10 @@ public sealed class InstallableAppTests(TidholdE2EFixture fixture) : IClassFixtu
         await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("phoneuser", password);
         await Expect(TidholdE2EFixture.SignedInAs(page, "phoneuser")).ToBeVisibleAsync();
 
-        await FilesPage.OpenAsync(page, fixture.BaseAddress);
-        var photos = page.GetByLabel("Upload photos");
-        await Expect(page.Locator("label", new PageLocatorOptions { Has = photos })).ToBeVisibleAsync();
+        var files = await FilesPage.OpenAsync(page, fixture.BaseAddress);
+        await files.OpenNewMenuAsync();
+        await Expect(files.NewMenuItem("Upload photos")).ToBeVisibleAsync();
+        var photos = page.GetByLabel("Upload photos", new PageGetByLabelOptions { Exact = true });
         await Expect(photos).ToHaveAttributeAsync("accept", "image/*,video/*");
         await Expect(photos).ToHaveAttributeAsync("multiple", string.Empty);
 

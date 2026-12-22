@@ -189,7 +189,7 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
         await files.ChooseFolderAsync(Path.Combine(source.Path, "Trip"));
         await Expect(files.Uploads).ToContainTextAsync("1 of 1 files sent");
 
-        await files.Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Shared" }).ClickAsync();
+        await new SideBar(files.Page).OpenAsync("Shared");
 
         await Expect(files.Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Uploads" })).ToContainTextAsync("1 of 1 files sent");
     }

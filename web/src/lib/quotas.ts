@@ -30,6 +30,22 @@ export function usageText(used: number, limit: number | null, locale?: string): 
     : t('quotas.used-of', { used: formatSize(used, locale), limit: formatSize(limit, locale) })
 }
 
+/**
+ * How full the storage gauge of the side bar is, in percent. Null when the account has no limit, so the gauge shows only
+ * what is used. A little use still shows as 1 %, or the bar would look empty while files take room.
+ */
+export function usedShare(used: number, limit: number | null): number | null {
+  if (limit === null || limit <= 0) {
+    return null
+  }
+
+  if (used <= 0) {
+    return 0
+  }
+
+  return Math.min(100, Math.max(1, Math.round((used / limit) * 100)))
+}
+
 /** An account's own limit as the administration shows it. */
 export function limitSetting(quota: number | null, locale?: string): string {
   if (quota === null) {

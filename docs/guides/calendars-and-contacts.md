@@ -6,14 +6,15 @@ device signs in with its own app password, made for calendars and contacts, whic
 
 ## Before you start
 
-- The administrator must have switched on WebDAV and calendars and contacts. When both are on, your account page shows
-  a **Calendars and contacts** section.
-- Your account starts with one calendar and one address book, made the first time you open that section or a device
+- The administrator must have switched on WebDAV and calendars and contacts. When both are on, the side bar shows a
+  **Calendars and contacts** screen.
+- Your account starts with one calendar and one address book, made the first time you open that screen or a device
   connects. You can add more there.
 
 ## Create an app password for each device
 
-1. Open your account page, from your name at the top of the screen, then go to the **App passwords** section.
+1. Open your account page, from your initials at the top of the screen and **My account**, then go to the
+   **App passwords** section.
 2. Type a name that tells the device, for example `Phone calendar`.
 3. In **What it opens**, choose **My calendars and contacts**.
 4. Choose **Create an app password** and copy it at once: it is shown only this time.
@@ -25,7 +26,7 @@ made for files opens no calendar. If the device is lost, **Revoke** its password
 
 | Setting in the app | Value |
 |--------------------|-------|
-| Server address | `https://<your domain>/dav-principal/`, as shown in the **Calendars and contacts** section |
+| Server address | `https://<your domain>/dav-principal/`, as shown on the **Calendars and contacts** screen |
 | User name | Your Tidhold user name, as shown in the same section |
 | Password | The app password of this device |
 
@@ -66,7 +67,7 @@ choose the manual one and give the full server address.
 
 ## Share a calendar or an address book
 
-In the **Calendars and contacts** section, choose **Share** on the row of a calendar or an address book, find a person
+On the **Calendars and contacts** screen, choose **Share** on the row of a calendar or an address book, find a person
 or a group, and give them **Can view** or **Can edit**. It appears with the others in their apps, named with your name,
 and in their own **Shared with you** list. A person who can only view it cannot change it from a device. To stop
 sharing, choose **Remove** next to their name.

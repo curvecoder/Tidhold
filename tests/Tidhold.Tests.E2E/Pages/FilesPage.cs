@@ -27,8 +27,23 @@ public sealed class FilesPage(IPage page) : BasePage(page)
 
     public ILocator FileLink(string name) => Table.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = name, Exact = true });
 
+    /// <summary>The button that opens the menu to make a folder or upload files.</summary>
+    public ILocator NewButton => Page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "New", Exact = true });
+
+    public ILocator NewMenu => Page.GetByRole(AriaRole.Menu);
+
+    public ILocator NewMenuItem(string name) => NewMenu.GetByRole(AriaRole.Menuitem, new LocatorGetByRoleOptions { Name = name, Exact = true });
+
+    public async Task OpenNewMenuAsync()
+    {
+        await NewButton.ClickAsync();
+        await Assertions.Expect(NewMenu).ToBeVisibleAsync();
+    }
+
     public async Task CreateFolderAsync(string name)
     {
+        await OpenNewMenuAsync();
+        await NewMenuItem("New folder").ClickAsync();
         await Page.GetByLabel("Folder name").FillAsync(name);
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create folder" }).ClickAsync();
         await Assertions.Expect(FolderLink(name)).ToBeVisibleAsync();

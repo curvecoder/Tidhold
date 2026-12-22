@@ -4,7 +4,7 @@
 
 ![La page du compte avec ses repères numérotés](../images/screens/account-annotated.fr.png)
 
-Pour ouvrir cette page, cliquez sur votre nom, en haut à droite de l'écran.
+Pour ouvrir cette page, cliquez sur vos initiales, en haut à droite de l'écran, puis sur **Mon compte**.
 
 | Repère | Élément | Rôle |
 |---|---|---|
@@ -69,7 +69,8 @@ un mot de passe pour les fichiers n'ouvre aucun agenda.
 
 ## Agendas et contacts
 
-Cette partie liste vos agendas et carnets d'adresses, avec l'adresse à indiquer à vos applications d'agenda et de
+Vos agendas et carnets d'adresses ont leur propre écran : **Agendas et contacts**, dans la barre latérale ou dans le
+menu du compte, présent quand le serveur les propose. Il liste vos agendas et carnets d'adresses, avec l'adresse à indiquer à vos applications d'agenda et de
 contacts, ainsi que ceux que d'autres comptes partagent avec vous. **Renommer**, **Partager** et **Supprimer**
 s'appliquent à l'un d'eux. Le formulaire sous la liste crée un nouvel agenda ou carnet d'adresses. Pour configurer les
 applications, voir [Synchroniser agendas et contacts](../guides/calendars-and-contacts.fr.md).

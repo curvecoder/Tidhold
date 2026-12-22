@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SettingView } from './contracts'
-import { accountDefaults, limitFields, limitFromFields, limitSetting, parseLimit, parseRequestLimit, usageText } from './quotas'
+import { accountDefaults, limitFields, limitFromFields, limitSetting, parseLimit, parseRequestLimit, usageText, usedShare } from './quotas'
 
 const gigabyte = 1024 ** 3
 
@@ -117,5 +117,27 @@ describe('accountDefaults', () => {
 
   it('accountDefaults_WhenTheSettingsAreMissing_KnowsNeither', () => {
     expect(accountDefaults([setting('Tidhold:Other:Value', '1', '1')])).toEqual({ quotaBytes: null, permits: null })
+  })
+})
+
+describe('usedShare', () => {
+  it('usedShare_WhenThereIsALimit_GivesThePercentUsed', () => {
+    expect(usedShare(25, 100)).toBe(25)
+  })
+
+  it('usedShare_WhenTheAccountIsOverItsLimit_StopsAtAHundred', () => {
+    expect(usedShare(150, 100)).toBe(100)
+  })
+
+  it.each([null, 0])('usedShare_WhenTheLimitIs%s_ReturnsNull', (limit) => {
+    expect(usedShare(10, limit)).toBeNull()
+  })
+
+  it('usedShare_WhenAlmostNothingIsUsed_ShowsAtLeastOnePercent', () => {
+    expect(usedShare(1, 1000 * gigabyte)).toBe(1)
+  })
+
+  it('usedShare_WhenNothingIsUsed_GivesZero', () => {
+    expect(usedShare(0, gigabyte)).toBe(0)
   })
 })

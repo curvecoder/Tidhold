@@ -10,9 +10,20 @@ Tidhold adapts to a phone screen. It can also be installed on the home screen an
 
 | Marker | Element | What it does |
 |---|---|---|
-| <kbd>1</kbd> | Menu | The same entries as on a computer, on two lines. |
-| <kbd>2</kbd> | **Upload photos** | Opens the photo library or the camera of the phone to send photos and videos into the current folder. Shown on touch screens only. |
-| <kbd>3</kbd> | The list | The files of the folder. The actions of each row are the same as on a computer. |
+| <kbd>1</kbd> | **Open the menu** | Opens the side bar over the page, described below. |
+| <kbd>2</kbd> | Bell | Opens [Activity](12-activity.md). A dot shows that some entries are unread. |
+| <kbd>3</kbd> | **New** | The same menu as on a computer, with **Upload photos** in addition: it opens the photo library or the camera of the phone to send photos and videos into the current folder. |
+| <kbd>4</kbd> | The list | The files of the folder. The actions of each row are the same as on a computer. |
+
+## The menu on a phone
+
+![The side bar open over the page on a phone, with numbered markers](../images/screens/phone-menu-annotated.en.png)
+
+| Marker | Element | What it does |
+|---|---|---|
+| <kbd>1</kbd> | **Close the menu** | Closes the side bar. <kbd>Esc</kbd> or a tap on the page beside it does the same. |
+| <kbd>2</kbd> | Sections | The same sections as on a computer. Choosing one opens it and closes the menu. |
+| <kbd>3</kbd> | Storage gauge | The space you use, and your limit when you have one. |
 
 ## Install the app
 

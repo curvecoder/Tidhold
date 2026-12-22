@@ -28,7 +28,8 @@ l'envoi a échoué et ceux dont le nom existe déjà.
 - Un envoi s'arrête s'il vous ferait dépasser votre limite de stockage, ou si le disque du serveur est presque plein.
 - Si le serveur demande au navigateur de ralentir, le panneau vous l'indique. Les envois reprennent d'eux-mêmes quelques
   secondes plus tard.
-- Sur un téléphone ou une tablette, le bouton **Envoyer des photos** ouvre directement votre galerie de photos. Voir
+- Sur un téléphone ou une tablette, l'entrée **Envoyer des photos** du menu **Nouveau** ouvre directement votre galerie
+  de photos. Voir
   [Téléphone et application installable](15-phone-app.fr.md).
 
 ---

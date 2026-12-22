@@ -7,7 +7,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace Tidhold.Tests.E2E;
 
-/// <summary>Calendars and address books from the Account page, and the app password that opens them (ADR 0045).</summary>
+/// <summary>Calendars and address books from their own screen, and the app password that opens them (ADR 0045).</summary>
 public sealed class CalendarFlowTests(TidholdE2EFixture fixture) : IClassFixture<TidholdE2EFixture>
 {
     [Fact]
@@ -20,19 +20,21 @@ public sealed class CalendarFlowTests(TidholdE2EFixture fixture) : IClassFixture
         await fixture.InviteAndChoosePasswordAsync(page, "caluser", "Cal user", password);
         await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("caluser", password);
         await Expect(TidholdE2EFixture.SignedInAs(page, "Cal user")).ToBeVisibleAsync();
-        var account = await AccountPage.OpenAsync(page, fixture.BaseAddress);
+        var calendars = await CalendarsPage.OpenAsync(page, fixture.BaseAddress);
 
-        await account.CreateCollectionAsync("Calendar", "Work");
-        await account.RenameCollectionAsync("Work", "Office");
+        await calendars.CreateCollectionAsync("Calendar", "Work");
+        await calendars.RenameCollectionAsync("Work", "Office");
+        var account = await AccountPage.OpenAsync(page, fixture.BaseAddress);
         var appPassword = await account.CreateAppPasswordAsync("Phone", password, opens: "My calendars and contacts");
         var home = await PropfindAsync("caluser", appPassword, "/dav-calendars/");
         var files = await PropfindAsync("caluser", appPassword, "/dav/");
-        await account.DeleteCollectionAsync("Office");
-
-        await Expect(account.Calendars).ToContainTextAsync($"{fixture.BaseAddress.GetLeftPart(UriPartial.Authority)}/dav-principal/");
-        await Expect(account.Collection("Calendar")).ToContainTextAsync("/dav-calendars/");
-        await Expect(account.Collection("Contacts")).ToContainTextAsync("/dav-contacts/");
         await Expect(account.AppPassword("Phone")).ToContainTextAsync("Opens your calendars and contacts");
+        calendars = await CalendarsPage.OpenAsync(page, fixture.BaseAddress);
+        await calendars.DeleteCollectionAsync("Office");
+
+        await Expect(calendars.Calendars).ToContainTextAsync($"{fixture.BaseAddress.GetLeftPart(UriPartial.Authority)}/dav-principal/");
+        await Expect(calendars.Collection("Calendar")).ToContainTextAsync("/dav-calendars/");
+        await Expect(calendars.Collection("Contacts")).ToContainTextAsync("/dav-contacts/");
         home.Status.Should().Be(HttpStatusCode.MultiStatus);
         home.Body.Should().Contain("<d:displayname>Office</d:displayname>");
         files.Status.Should().Be(HttpStatusCode.Forbidden);

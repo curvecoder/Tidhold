@@ -43,7 +43,7 @@
         {#each answer.results as result (`${result.share ?? ''}/${result.path}`)}
           <tr>
             <td>
-              <a class="name" href={hrefOf(folderRouteOf(result))}><KindIcon kind={kindOf(result.name, result.isFolder)} />{result.name}</a>
+              <a class="name" href={hrefOf(folderRouteOf(result))}><KindIcon kind={kindOf(result.name, result.isFolder)} size={20} />{result.name}</a>
               <span class="details">{placeOf(result, t('search.your-files'))}</span>
             </td>
             <td class="detail">{placeOf(result, t('search.your-files'))}</td>

@@ -7,14 +7,28 @@
 | Marker | Element | What it does |
 |---|---|---|
 | <kbd>1</kbd> | **Folder path** | Shows where you are. Select **Home** or a folder name to go back up. |
-| <kbd>2</kbd> | **Folder name** | Type a name, then select **Create folder** to make a folder here. |
-| <kbd>3</kbd> | **Upload files** | Sends files from your device into this folder. You can also drag files onto the list. |
-| <kbd>4</kbd> | **Upload a folder** | Sends a whole folder with its subfolders. |
-| <kbd>5</kbd> | **Download this folder** | Downloads this folder as a `.zip` archive. |
-| <kbd>6</kbd> | **Gallery** | Shows the folder as thumbnails. **List** comes back to this view. See [Gallery and viewer](03-gallery-and-viewer.md). |
-| <kbd>7</kbd> | A folder name | Opens the folder. Selecting a file name downloads the file, opens the viewer for a photo or a video, or plays a song in the [music player](03-gallery-and-viewer.md#music-player). |
-| <kbd>8</kbd> | Actions of a row | Buttons for one file or folder, described below. Hold the pointer over a button to see its name. |
-| <kbd>9</kbd> | **Search** | Finds files and folders by name. See [Search](07-search.md). |
+| <kbd>2</kbd> | **New** | Opens the menu to make a folder or upload files here, described below. You can also drag files and folders onto the list. |
+| <kbd>3</kbd> | **Download this folder** | Downloads this folder as a `.zip` archive. |
+| <kbd>4</kbd> | **Gallery** | Shows the folder as thumbnails. **List** comes back to this view. See [Gallery and viewer](03-gallery-and-viewer.md). |
+| <kbd>5</kbd> | A folder name | Opens the folder. Selecting a file name downloads the file, opens the viewer for a photo or a video, or plays a song in the [music player](03-gallery-and-viewer.md#music-player). |
+| <kbd>6</kbd> | Actions of a row | Buttons for one file or folder, described below. Hold the pointer over a button to see its name. |
+| <kbd>7</kbd> | **Search** | Finds files and folders by name. See [Search](07-search.md). |
+| <kbd>8</kbd> | Your initials | Open the account menu: **My account**, **Calendars and contacts**, **Administration** for administrators, and **Sign out**. |
+| <kbd>9</kbd> | Side bar | The sections of Tidhold. The one open is highlighted, and **Chat** and **Activity** show how many entries you have not read. |
+| <kbd>10</kbd> | Storage gauge | The space you use, trash included, and your limit when you have one. |
+
+## New menu
+
+![The New menu open with numbered markers](../images/screens/new-menu-annotated.en.png)
+
+| Marker | Element | What it does |
+|---|---|---|
+| <kbd>1</kbd> | **New folder** | Shows a **Folder name** field. Type a name, then select **Create folder**. **Cancel** or <kbd>Esc</kbd> closes the field. |
+| <kbd>2</kbd> | **Upload files** | Sends files from your device into this folder. |
+| <kbd>3</kbd> | **Upload a folder** | Sends a whole folder with its subfolders. |
+
+On a phone or a tablet, the menu also offers **Upload photos**, which opens the photo library. The arrow keys move
+through the menu and <kbd>Esc</kbd> closes it.
 
 ## Actions of a row
 

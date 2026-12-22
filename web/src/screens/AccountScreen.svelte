@@ -8,7 +8,6 @@
   import ApiTokensSection from '../components/ApiTokensSection.svelte'
   import AppPasswordsSection from '../components/AppPasswordsSection.svelte'
   import AuthenticatorSection from '../components/AuthenticatorSection.svelte'
-  import CalendarsSection from '../components/CalendarsSection.svelte'
   import NotificationsSection from '../components/NotificationsSection.svelte'
   import PresenceSection from '../components/PresenceSection.svelte'
   import ErrorText from '../components/ErrorText.svelte'
@@ -125,8 +124,5 @@
 {/if}
 {#if davOn}
   <AppPasswordsSection {api} userName={user.userName} {calendarsOn} />
-{/if}
-{#if calendarsOn}
-  <CalendarsSection {api} userName={user.userName} />
 {/if}
 <ApiTokensSection {api} isAdministrator={user.isAdministrator} />

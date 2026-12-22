@@ -44,7 +44,7 @@ it like any member. See [Service accounts](16-admin-users.md#service-accounts).
 
 ## Notes
 
-- New messages arrive without reloading the page. The **Chat** menu entry shows how many are unread.
+- New messages arrive without reloading the page. The **Chat** entry of the side bar shows how many are unread.
 - The administrator decides who appears in the list: every account, or only the people who share a group with you.
   Disabled accounts never appear.
 - A message holds at most 4,000 characters, and a conversation at most 50 people. See

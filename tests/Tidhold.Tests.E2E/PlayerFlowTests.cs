@@ -21,7 +21,7 @@ public sealed class PlayerFlowTests(TidholdE2EFixture fixture) : IClassFixture<T
         await files.FileLink("morning.wav").ClickAsync();
         await player.WaitUntilPlayingAsync("morning.wav");
         await Expect(files.Viewer).ToHaveCountAsync(0);
-        await files.Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Trash" }).ClickAsync();
+        await new SideBar(files.Page).OpenAsync("Trash");
         await Expect(files.Page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Trash" })).ToBeVisibleAsync();
 
         await Expect(player.Bar).ToContainTextAsync("morning.wav");

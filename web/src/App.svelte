@@ -1,41 +1,36 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { ApiClient, describeError } from './lib/api'
-  import type { SignInState } from './lib/contracts'
+  import type { AccountProfile, ActivityFeed, SignInState, StorageUsage } from './lib/contracts'
   import { fetchReadiness, type Readiness } from './lib/readiness'
   import { Uploads } from './lib/uploads.svelte'
   import { InstallPrompt } from './lib/install.svelte'
   import { clearOwnCaches } from './lib/shell'
   import { Chat } from './lib/chat.svelte'
   import { PresenceHeartbeat } from './lib/presence'
-  import ChatScreen from './screens/ChatScreen.svelte'
-  import MessageCircle from '@lucide/svelte/icons/message-circle'
-  import UploadPanel from './components/UploadPanel.svelte'
-  import PlayerBar from './components/PlayerBar.svelte'
+  import { trapIndexAfter } from './lib/menus'
+  import { sectionOf } from './lib/navigation'
   import { Player } from './lib/player.svelte'
   import { hrefOf, parseRoute, type Route } from './lib/router'
   import { languages, pickLanguage, t, tn, useLanguage } from './lib/i18n.svelte'
-  import AccountScreen from './screens/AccountScreen.svelte'
-  import AdminScreen from './screens/AdminScreen.svelte'
-  import FilesScreen from './screens/FilesScreen.svelte'
-  import SharedScreen from './screens/SharedScreen.svelte'
-  import TrashScreen from './screens/TrashScreen.svelte'
-  import ActivityScreen from './screens/ActivityScreen.svelte'
   import { activityRefreshMilliseconds } from './lib/activity'
-  import type { ActivityFeed } from './lib/contracts'
-  import Bell from '@lucide/svelte/icons/bell'
-  import SearchScreen from './screens/SearchScreen.svelte'
-  import Search from '@lucide/svelte/icons/search'
+  import AccountMenu from './components/AccountMenu.svelte'
+  import Icon from './components/Icon.svelte'
+  import PlayerBar from './components/PlayerBar.svelte'
+  import SideBar from './components/SideBar.svelte'
+  import UploadPanel from './components/UploadPanel.svelte'
+  import AccountScreen from './screens/AccountScreen.svelte'
+  import ActivityScreen from './screens/ActivityScreen.svelte'
+  import AdminScreen from './screens/AdminScreen.svelte'
+  import CalendarsScreen from './screens/CalendarsScreen.svelte'
+  import ChatScreen from './screens/ChatScreen.svelte'
+  import FilesScreen from './screens/FilesScreen.svelte'
   import LinkScreen from './screens/LinkScreen.svelte'
+  import SearchScreen from './screens/SearchScreen.svelte'
   import SetupScreen from './screens/SetupScreen.svelte'
+  import SharedScreen from './screens/SharedScreen.svelte'
   import SignInScreen from './screens/SignInScreen.svelte'
-  import Archive from '@lucide/svelte/icons/archive'
-  import Folder from '@lucide/svelte/icons/folder'
-  import LogOut from '@lucide/svelte/icons/log-out'
-  import Shield from '@lucide/svelte/icons/shield'
-  import Trash2 from '@lucide/svelte/icons/trash-2'
-  import User from '@lucide/svelte/icons/user'
-  import Users from '@lucide/svelte/icons/users'
+  import TrashScreen from './screens/TrashScreen.svelte'
 
   const labels: Record<Readiness | 'checking', string> = {
     checking: 'app.readiness.checking',
@@ -49,9 +44,65 @@
   let route = $state<Route>(parseRoute(location.hash))
   let session = $state<SignInState | null>(null)
   let loadError = $state('')
-  const section = $derived(
-    route.name === 'account' ? 'account' : route.name === 'admin' ? 'admin' : route.name === 'chat' ? 'chat' : route.name === 'trash' ? 'trash' : route.name === 'activity' ? 'activity' : route.name === 'shared' || (route.name === 'files' && route.share !== undefined) ? 'shared' : 'files',
-  )
+  const section = $derived(sectionOf(route))
+
+  // Below this width the side bar leaves the page and opens as a drawer from the menu button of the top bar.
+  const narrowQuery = window.matchMedia('(max-width: 48rem)')
+  let narrow = $state(narrowQuery.matches)
+  let drawerOpen = $state(false)
+  const drawerModal = $derived(narrow && drawerOpen)
+  let drawer = $state<HTMLElement>()
+  let drawerButton = $state<HTMLButtonElement>()
+
+  function focusablesOf(container: HTMLElement): HTMLElement[] {
+    return [...container.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+  }
+
+  async function openDrawer() {
+    drawerOpen = true
+    await tick()
+    if (drawer !== undefined) {
+      focusablesOf(drawer)[0]?.focus()
+    }
+  }
+
+  // The page behind stays inert until the drawer is gone, so the button takes the focus back once it has rendered.
+  async function closeDrawer(returnFocus: boolean) {
+    drawerOpen = false
+    if (returnFocus) {
+      await tick()
+      drawerButton?.focus()
+    }
+  }
+
+  function drawerKeydown(event: KeyboardEvent) {
+    if (!drawerModal || drawer === undefined) {
+      return
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      void closeDrawer(true)
+      return
+    }
+
+    if (event.key !== 'Tab') {
+      return
+    }
+
+    const focusables = focusablesOf(drawer)
+    const next = trapIndexAfter(focusables.indexOf(document.activeElement as HTMLElement), focusables.length, event.shiftKey)
+    if (next !== undefined) {
+      event.preventDefault()
+      focusables[next].focus()
+    }
+  }
+
+  // Choosing an item of the drawer opens its screen: the drawer gets out of the way.
+  $effect(() => {
+    void route
+    drawerOpen = false
+  })
 
   let searchText = $state('')
 
@@ -142,6 +193,31 @@
     return () => window.clearInterval(timer)
   })
 
+  // The gauge at the bottom of the side bar: read at sign-in, after each batch of uploads, and when the user moves to
+  // another section, such as the trash, where files leave or come back.
+  let storage = $state<StorageUsage | null>(null)
+  const storageAccount = $derived(session?.user?.userName)
+
+  async function refreshStorage() {
+    try {
+      storage = await api.get<StorageUsage>('/api/account/storage')
+    } catch (error) {
+      // The gauge only stays as it was. The account page shows the figures with any error.
+      console.warn('The storage used could not be read.', error)
+    }
+  }
+
+  $effect(() => {
+    void section
+    void uploads.finishedBatches
+    if (storageAccount === undefined) {
+      storage = null
+      return
+    }
+
+    void refreshStorage()
+  })
+
   // Closing or reloading the tab would stop the uploads that are left.
   $effect(() => {
     if (!uploads.running) {
@@ -188,6 +264,13 @@
   onMount(() => {
     const followHash = () => (route = parseRoute(location.hash))
     window.addEventListener('hashchange', followHash)
+    const followWidth = () => {
+      narrow = narrowQuery.matches
+      if (!narrow) {
+        drawerOpen = false
+      }
+    }
+    narrowQuery.addEventListener('change', followWidth)
     document.body.append(audio)
     const stopInstall = install.start()
     void refresh()
@@ -203,6 +286,7 @@
     )
     return () => {
       window.removeEventListener('hashchange', followHash)
+      narrowQuery.removeEventListener('change', followWidth)
       stopInstall()
       controller.abort()
       player.stop()
@@ -211,62 +295,15 @@
   })
 </script>
 
-<header>
-  <h1>
-    <a href="#/"><span class="mark" aria-hidden="true"><Archive size={18} strokeWidth={1.75} /></span>Tidhold</a>
-  </h1>
-  {#if session?.user}
-    <nav aria-label={t('app.nav.label')}>
-      <a href="#/" aria-current={section === 'files' ? 'page' : undefined}><Folder size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.files')}</a>
-      <a href="#/shared" aria-current={section === 'shared' ? 'page' : undefined}><Users size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.shared')}</a>
-      <a href="#/trash" aria-current={section === 'trash' ? 'page' : undefined}><Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.trash')}</a>
-      <a href="#/activity" aria-current={section === 'activity' ? 'page' : undefined} aria-label={activityUnread > 0 ? tn('app.nav.activity-unread', activityUnread) : undefined}>
-        <Bell size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.activity')}
-        {#if activityUnread > 0}<span class="count" aria-hidden="true" data-testid="activity-unread">{activityUnread}</span>{/if}
-      </a>
-      {#if chatOn}
-        <a href="#/chat" aria-current={section === 'chat' ? 'page' : undefined} aria-label={chat.unread > 0 ? tn('app.nav.chat-unread', chat.unread) : undefined}>
-          <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.chat')}
-          {#if chat.unread > 0}<span class="count" aria-hidden="true">{chat.unread}</span>{/if}
-        </a>
-      {/if}
-      {#if session.user.isAdministrator}
-        <a href="#/admin" aria-current={section === 'admin' ? 'page' : undefined}><Shield size={16} strokeWidth={1.75} aria-hidden="true" />{t('app.nav.administration')}</a>
-      {/if}
-    </nav>
-    <form class="search" role="search" onsubmit={searchFor}>
-      <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-      <input type="search" name="q" bind:value={searchText} placeholder={t('search.placeholder')} aria-label={t('search.label')} maxlength="255" />
-    </form>
-    <div class="who">
-      <a href="#/account" aria-current={section === 'account' ? 'page' : undefined}><User size={16} strokeWidth={1.75} aria-hidden="true" />{session.user.displayName}</a>
-      <button type="button" class="icon" onclick={signOut} aria-label={t('app.sign-out')} title={t('app.sign-out')}><LogOut size={16} strokeWidth={1.75} aria-hidden="true" /></button>
-    </div>
-  {/if}
-</header>
-
-<main>
-  {#if loadError}
-    <p class="error" role="alert">{loadError}</p>
-    <button type="button" onclick={refresh}>{t('app.try-again')}</button>
-  {:else if session === null}
-    <p class="muted">{t('app.loading')}</p>
-  {:else if route.name === 'link'}
-    <div class="narrow"><LinkScreen {api} token={route.token} /></div>
-  {:else if session.setupRequired}
-    <div class="narrow"><SetupScreen {api} onDone={signedIn} /></div>
-  {:else if session.user === null}
-    <div class="narrow"><SignInScreen {api} onSignedIn={signedIn} /></div>
-  {:else}
-    <UploadPanel {uploads} />
-  {/if}
-  {#if loadError || session === null || route.name === 'link' || !session.user}
-    <!-- Shown above. -->
-  {:else if route.name === 'account'}
-    <AccountScreen {api} user={session.user} {davOn} {chatOn} {calendarsOn} {install} onSessionChanged={refresh} />
-  {:else if route.name === 'admin' && !session.user.isAdministrator}
+{#snippet screen(user: AccountProfile)}
+  <UploadPanel {uploads} />
+  {#if route.name === 'account'}
+    <AccountScreen {api} {user} {davOn} {chatOn} {calendarsOn} {install} onSessionChanged={refresh} />
+  {:else if route.name === 'calendars' && calendarsOn}
+    <CalendarsScreen {api} userName={user.userName} />
+  {:else if route.name === 'admin' && !user.isAdministrator}
     <p>{t('app.admin.only')}</p>
-  {:else if route.name === 'admin' && !session.user.secondFactorUsed}
+  {:else if route.name === 'admin' && !user.secondFactorUsed}
     <section class="card">
       <h2>{t('app.nav.administration')}</h2>
       <p>{t('app.admin.second-factor')}</p>
@@ -284,32 +321,137 @@
     <SearchScreen {api} query={route.query} />
   {:else if route.name === 'chat' && chatOn}
     <ChatScreen {chat} conversation={route.conversation} error={chatError} />
-  {:else if route.name === 'not-found'}
+  {:else if route.name === 'not-found' || route.name === 'calendars'}
     <p>{t('app.not-found')} <a href="#/">{t('app.back-to-files')}</a></p>
   {:else}
     <FilesScreen {api} {uploads} {player} path={route.name === 'files' ? route.path : ''} share={route.name === 'files' ? route.share : undefined} />
   {/if}
-</main>
+{/snippet}
 
-<footer>
-  <p role="status" data-testid="server-readiness" data-state={readiness} class="readiness"><span class="dot" aria-hidden="true"></span>{t(labels[readiness])}</p>
-</footer>
+{#snippet readinessFooter()}
+  <footer>
+    <p role="status" data-testid="server-readiness" data-state={readiness} class="readiness"><span class="dot" aria-hidden="true"></span>{t(labels[readiness])}</p>
+  </footer>
+{/snippet}
 
-{#if session?.user}
-  <PlayerBar {player} />
+{#if session?.user && route.name !== 'link'}
+  {@const user = session.user}
+  <div class="shell">
+    {#if drawerModal}
+      <div class="backdrop" aria-hidden="true" onclick={() => closeDrawer(true)}></div>
+    {/if}
+    <!-- On a phone the side bar is a drawer: a modal dialog that keeps the focus until it closes. -->
+    <div
+      class="side"
+      id="side-bar"
+      data-open={drawerOpen}
+      bind:this={drawer}
+      role={drawerModal ? 'dialog' : undefined}
+      aria-modal={drawerModal ? 'true' : undefined}
+      aria-label={drawerModal ? t('app.nav.menu') : undefined}
+      onkeydown={drawerKeydown}
+    >
+      <div class="side-content">
+        <button type="button" class="icon close-drawer" onclick={() => closeDrawer(true)} aria-label={t('app.nav.close')} title={t('app.nav.close')}><Icon name="close" /></button>
+        <SideBar {section} {chatOn} chatUnread={chat.unread} {activityUnread} {calendarsOn} isAdministrator={user.isAdministrator} {storage} />
+      </div>
+    </div>
+    <div class="page" inert={drawerModal}>
+      <header>
+        <button type="button" class="icon open-drawer" bind:this={drawerButton} onclick={openDrawer} aria-label={t('app.nav.open')} title={t('app.nav.open')} aria-expanded={drawerOpen} aria-controls="side-bar"><Icon name="menu" /></button>
+        <form class="search" role="search" onsubmit={searchFor}>
+          <Icon name="search" size={16} />
+          <input type="search" name="q" bind:value={searchText} placeholder={t('search.placeholder')} aria-label={t('search.label')} maxlength="255" />
+        </form>
+        <a class="button icon bell" href="#/activity" aria-current={section === 'activity' ? 'page' : undefined} aria-label={activityUnread > 0 ? tn('app.nav.activity-unread', activityUnread) : t('app.nav.activity')} title={t('app.nav.activity')}>
+          <Icon name="activity" />
+          {#if activityUnread > 0}<span class="dot-count" aria-hidden="true"></span>{/if}
+        </a>
+        <AccountMenu {user} {calendarsOn} onSignOut={signOut} />
+      </header>
+      <main>
+        {#if loadError}
+          <p class="error" role="alert">{loadError}</p>
+          <button type="button" onclick={refresh}>{t('app.try-again')}</button>
+        {:else}
+          {@render screen(user)}
+        {/if}
+      </main>
+      {@render readinessFooter()}
+      <PlayerBar {player} />
+    </div>
+  </div>
+{:else}
+  <header class="visitor">
+    <h1>
+      <a href="#/"><Icon name="folder" tone="accent" size={24} />Tidhold</a>
+    </h1>
+  </header>
+  <main>
+    {#if loadError}
+      <p class="error" role="alert">{loadError}</p>
+      <button type="button" onclick={refresh}>{t('app.try-again')}</button>
+    {:else if session === null}
+      <p class="muted">{t('app.loading')}</p>
+    {:else if route.name === 'link'}
+      <div class="narrow"><LinkScreen {api} token={route.token} /></div>
+    {:else if session.setupRequired}
+      <div class="narrow"><SetupScreen {api} onDone={signedIn} /></div>
+    {:else}
+      <div class="narrow"><SignInScreen {api} onSignedIn={signedIn} /></div>
+    {/if}
+  </main>
+  {@render readinessFooter()}
 {/if}
 
 <style>
-  header {
+  /* Signed in: the side bar on the left, the top bar and the screen on the right (T41). */
+  .shell {
+    --side-width: 248px;
+    display: grid;
+    grid-template-columns: var(--side-width) minmax(0, 1fr);
+    min-height: 100vh;
+  }
+
+  /* The column runs the whole height of the page. Its content stays in sight while the page scrolls. */
+  .side {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+  }
+
+  .side-content {
+    position: sticky;
+    top: 0;
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+    height: 100vh;
+    box-sizing: border-box;
+    padding: 16px 12px;
+    overflow-y: auto;
+  }
+
+  .page {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
     align-items: center;
-    gap: 8px 24px;
+    gap: 8px;
     min-height: 56px;
     box-sizing: border-box;
     padding: 8px 24px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
+  }
+
+  header.visitor {
+    position: static;
   }
 
   h1 {
@@ -326,43 +468,30 @@
     text-decoration: none;
   }
 
-  .mark {
-    display: inline-grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    background: var(--accent);
-    color: var(--accent-text);
-  }
-
-  nav,
-  .who {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-  }
-
   .search {
-    display: inline-flex;
+    display: flex;
+    flex: 1;
     align-items: center;
     gap: 8px;
-    margin-left: auto;
+    max-width: 420px;
+    min-width: 0;
+    margin-right: auto;
     padding-left: 12px;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--border);
     border-radius: var(--radius-control);
-    background: var(--background);
+    background: var(--sunken);
     color: var(--muted);
   }
 
   .search:focus-within {
     border-color: var(--accent);
+    background: var(--surface);
   }
 
   .search input {
-    width: 14rem;
-    min-height: 32px;
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
     padding: 0 12px 0 0;
     border: none;
     background: transparent;
@@ -373,61 +502,36 @@
     outline: none;
   }
 
-  @media (max-width: 40rem) {
-    .search {
-      order: 3;
-      width: 100%;
-      margin-left: 0;
-    }
-
-    .search input {
-      flex: 1;
-      width: auto;
-    }
+  /* The drawer's own buttons and the bell exist for phones, where the side bar is out of sight. */
+  .open-drawer,
+  .close-drawer,
+  .bell {
+    display: none;
   }
 
-  nav a,
-  .who a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 32px;
-    padding: 0 12px;
-    border-radius: var(--radius-control);
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--secondary);
-    text-decoration: none;
-    transition:
-      background-color 120ms var(--ease),
-      color 120ms var(--ease);
+  .bell {
+    position: relative;
   }
 
-  nav a:hover,
-  .who a:hover {
-    background: var(--sunken);
-    color: var(--text);
-  }
-
-  .count {
-    border-radius: 10px;
-    padding: 0 6px;
+  .dot-count {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
     background: var(--accent);
-    color: var(--accent-text);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    line-height: 18px;
   }
 
-  nav a[aria-current='page'],
-  .who a[aria-current='page'] {
+  .bell[aria-current='page'] {
     background: var(--accent-soft);
-    color: var(--accent);
   }
 
   main,
   footer {
+    width: 100%;
     max-width: 1120px;
+    box-sizing: border-box;
     margin: 0 auto;
     padding: 32px 24px 0;
   }
@@ -470,22 +574,54 @@
     background: var(--danger);
   }
 
-  @media (max-width: 40rem) {
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 44;
+    background: rgb(0 0 0 / 32%);
+  }
+
+  @media (max-width: 48rem) {
+    .shell {
+      --side-width: 0px;
+      display: block;
+    }
+
+    .side {
+      display: none;
+    }
+
+    .side[data-open='true'] {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 45;
+      display: block;
+      width: min(288px, 85vw);
+      border-right-color: var(--border-strong);
+      box-shadow: 4px 0 24px rgb(0 0 0 / 16%);
+    }
+
+    .side-content {
+      height: 100%;
+      padding-top: 8px;
+    }
+
+    .open-drawer,
+    .bell {
+      display: inline-flex;
+    }
+
+    .close-drawer {
+      display: inline-flex;
+      align-self: flex-end;
+    }
+
     header {
       padding: 8px 12px;
-      gap: 4px 8px;
     }
+  }
 
-    nav {
-      order: 3;
-      width: 100%;
-    }
-
-    nav a,
-    .who a {
-      min-height: 40px;
-    }
-
+  @media (max-width: 40rem) {
     main,
     footer {
       padding: 20px 12px 0;

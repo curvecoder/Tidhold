@@ -20,8 +20,8 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
 
     private static readonly string[] Screens =
     [
-        "sign-in", "files", "gallery", "viewer", "player", "uploads", "share-panel", "link-panel", "drop-link-panel", "public-link-page",
-        "drop-link-page", "shared", "trash", "versions", "search", "activity", "chat", "account", "phone-files", "phone-account",
+        "sign-in", "files", "new-menu", "gallery", "viewer", "player", "uploads", "share-panel", "link-panel", "drop-link-panel", "public-link-page",
+        "drop-link-page", "shared", "trash", "versions", "search", "activity", "chat", "account", "phone-files", "phone-menu", "phone-account",
         "admin-users", "user-details", "groups", "storage", "blocked-networks", "allowed-networks", "settings",
         "diagnostics",
     ];
@@ -69,6 +69,15 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
 
     private static ILocator Table(IPage page, string name) => page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = name, Exact = true });
 
+    private static ILocator AccountButton(IPage page) =>
+        page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Claire Martin", Exact = true });
+
+    private static ILocator SideBar(IPage page, ScreenTexts texts) =>
+        page.GetByRole(AriaRole.Navigation, new PageGetByRoleOptions { Name = texts.T("app.nav.label"), Exact = true });
+
+    private static ILocator MenuItem(IPage page, string name) =>
+        page.GetByRole(AriaRole.Menu).GetByRole(AriaRole.Menuitem, new LocatorGetByRoleOptions { Name = name, Exact = true });
+
     private static ILocator Row(ILocator table, string text) => table.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = text });
 
     private async Task OpenAsync(IPage page, string route, ILocator ready)
@@ -91,7 +100,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         await Field(page, texts.T("sign-in.user-name")).FillAsync(userName);
         await Field(page, texts.T("sign-in.password")).FillAsync(password);
         await Button(page, texts.T("sign-in.submit")).ClickAsync();
-        await Expect(page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Claire Martin" })).ToBeVisibleAsync();
+        await Expect(AccountButton(page)).ToBeVisibleAsync();
     }
 
     private async Task CaptureVisitorScreensAsync(Family family, ScreenTexts texts, ScreenCamera camera)
@@ -119,18 +128,28 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
     {
         var table = Table(page, texts.T("files.table"));
         await OpenAsync(page, "#/", table);
+        var newButton = page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("files.new"), Exact = true });
         await camera.CaptureAsync(page, "files",
         [
             page.GetByRole(AriaRole.Navigation, new PageGetByRoleOptions { Name = texts.T("files.path") }),
-            page.GetByPlaceholder(texts.T("files.folder-name")),
-            page.Locator("label.button").Filter(new LocatorFilterOptions { HasText = texts.T("files.upload-files") }),
-            page.Locator("label.button").Filter(new LocatorFilterOptions { HasText = texts.T("files.upload-folder") }),
+            newButton,
             page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = texts.T("files.download-folder") }),
             Button(page, texts.T("files.view-gallery")),
             table.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = FamilySeeder.Photos, Exact = true }),
             Row(table, FamilySeeder.Holidays).Locator("div.actions"),
             page.GetByRole(AriaRole.Searchbox, new PageGetByRoleOptions { Name = texts.T("search.label") }),
+            AccountButton(page),
+            SideBar(page, texts),
+            page.GetByTestId("storage-gauge"),
         ]);
+
+        await newButton.ClickAsync();
+        await camera.CaptureAsync(page, "new-menu",
+        [
+            MenuItem(page, texts.T("files.new-folder")), MenuItem(page, texts.T("files.upload-files")), MenuItem(page, texts.T("files.upload-folder")),
+        ]);
+        await page.Keyboard.PressAsync("Escape");
+        await Expect(page.GetByRole(AriaRole.Menu)).ToHaveCountAsync(0);
 
         await CaptureGalleryAsync(page, texts, camera);
         await CapturePlayerAsync(page, texts, camera);
@@ -332,7 +351,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         await holidays.UploadAsync(texts.IsFrench ? "Lac.jpg" : "Pique-nique.jpg", FamilySeeder.Photo(texts.Language.Length + 50));
         await page.GotoAsync(new Uri(fixture.BaseAddress, "#/").ToString());
         await page.ReloadAsync();
-        var activity = page.GetByRole(AriaRole.Navigation, new PageGetByRoleOptions { Name = texts.T("app.nav.label") }).GetByRole(AriaRole.Link).Nth(3);
+        var activity = SideBar(page, texts).GetByRole(AriaRole.Link).Filter(new LocatorFilterOptions { HasText = texts.T("app.nav.activity") });
         await Expect(page.GetByTestId("activity-unread")).ToBeVisibleAsync();
         await activity.ClickAsync();
         var feed = page.GetByRole(AriaRole.List, new PageGetByRoleOptions { Name = texts.T("activity.title") });
@@ -378,12 +397,26 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         await SignInAsync(page, texts, "claire", family.ClairePassword);
 
         await OpenAsync(page, "#/", Table(page, texts.T("files.table")));
+        var drawerButton = page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("app.nav.open"), Exact = true });
         await camera.CaptureAsync(page, "phone-files",
         [
-            page.GetByRole(AriaRole.Navigation, new PageGetByRoleOptions { Name = texts.T("app.nav.label") }),
-            page.Locator("label.button").Filter(new LocatorFilterOptions { HasText = texts.T("files.upload-photos") }),
+            drawerButton,
+            page.GetByRole(AriaRole.Banner).Locator("a.bell"),
+            page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("files.new"), Exact = true }),
             Table(page, texts.T("files.table")),
         ]);
+
+        await drawerButton.ClickAsync();
+        var drawer = page.GetByRole(AriaRole.Dialog, new PageGetByRoleOptions { Name = texts.T("app.nav.menu"), Exact = true });
+        await Expect(drawer).ToBeVisibleAsync();
+        await camera.CaptureAsync(page, "phone-menu",
+        [
+            drawer.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("app.nav.close"), Exact = true }),
+            SideBar(page, texts),
+            page.GetByTestId("storage-gauge"),
+        ]);
+        await page.Keyboard.PressAsync("Escape");
+        await Expect(drawer).ToHaveCountAsync(0);
 
         await OpenAsync(page, "#/account", Heading(page, texts.T("account.title")));
         var install = page.GetByTestId("install-app");

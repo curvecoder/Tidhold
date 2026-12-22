@@ -102,8 +102,8 @@
   })
 </script>
 
-<section class="card" data-testid="calendars">
-  <h3>{t('calendars.title')}</h3>
+<!-- The screen around it carries the title, from the side bar's item. -->
+<section class="card" data-testid="calendars" aria-label={t('calendars.title')}>
   <p class="muted">{t('calendars.explanation')}</p>
   <dl class="connection">
     <dt>{t('calendars.address')}</dt>
@@ -112,7 +112,7 @@
     <dd><code>{userName}</code></dd>
   </dl>
   <ErrorText message={task.error} />
-  <h4>{t('calendars.mine')}</h4>
+  <h3>{t('calendars.mine')}</h3>
   <ul class="collections">
     {#each owned as collection (collection.id)}
       <li data-testid="collection">
@@ -192,7 +192,7 @@
     <label>{t('calendars.new-name')} <input bind:value={name} required maxlength="100" /></label>
     <button type="submit" disabled={task.busy}>{t('calendars.create')}</button>
   </form>
-  <h4>{t('calendars.shared-title')}</h4>
+  <h3>{t('calendars.shared-title')}</h3>
   {#if (list?.shared ?? []).length === 0}
     <p class="muted">{t('calendars.none-shared')}</p>
   {:else}

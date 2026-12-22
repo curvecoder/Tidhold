@@ -117,11 +117,12 @@
     height: 72px;
   }
 
+  /* Beside the side bar, so the storage gauge at its foot stays in sight. On a phone the side bar is a drawer: width 0. */
   .player {
     position: fixed;
     right: 0;
     bottom: 0;
-    left: 0;
+    left: var(--side-width, 0px);
     z-index: 40;
     background: var(--surface);
     border-top: 1px solid var(--border-strong);

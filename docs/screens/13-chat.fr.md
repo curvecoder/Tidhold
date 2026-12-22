@@ -48,7 +48,7 @@ Voir [Comptes de service](16-admin-users.fr.md#comptes-de-service).
 
 ## Remarques
 
-- Les nouveaux messages s'affichent sans que vous ayez à recharger la page. L'entrée **Discussion** du menu indique le
+- Les nouveaux messages s'affichent sans que vous ayez à recharger la page. L'entrée **Discussion** de la barre latérale indique le
   nombre de messages non lus.
 - L'administrateur décide qui apparaît dans la liste : tous les comptes, ou seulement les personnes qui font partie d'un
   même groupe que vous. Les comptes désactivés n'y apparaissent jamais.

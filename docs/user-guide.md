@@ -9,6 +9,18 @@ Installing and running the server is described in [Install, update and roll back
 The screenshots show a family, the Martins, with sample files. Your screens show your own files, and some values, such
 as how long the trash keeps files, can differ if your administrator changed them.
 
+## Finding your way
+
+- **Side bar:** on the left, the sections of Tidhold in groups. **My files**, **Shared** and **Trash** come first.
+  Under **Communication** are **Chat**, **Activity** and **Calendars and contacts**, each with the number of unread
+  entries when there are some. Administrators also see **Administration** under **Server**. At the foot of the
+  bar, the gauge shows the space you use, and your limit when you have one.
+- **Top bar:** the **Search** field, and the round button with your initials. It opens the account menu:
+  **My account**, **Calendars and contacts**, **Administration** for administrators, and **Sign out**.
+- **New:** in a folder, this button opens a menu to make a folder or to upload files or a whole folder.
+- **On a phone:** the side bar is hidden. The menu button at the top left opens it over the page, and choosing a
+  section closes it. The bell next to the search field opens [Activity](screens/12-activity.md).
+
 ## Getting started
 
 This short walk-through takes about ten minutes. You need the invitation link an administrator sent you.
@@ -18,12 +30,13 @@ This short walk-through takes about ten minutes. You need the invitation link an
    your user name and the passwords found most often in leaks, such as `qwertyuiop123`: if it does, pick another one.
 2. **Sign in.** Select **sign in** on the same page, type your user name and password, then **Sign in**. See
    [Sign in](screens/01-sign-in.md).
-3. **Protect your account.** Select your name at the top right to open [your account](screens/14-account.md). Under
+3. **Protect your account.** Select your initials at the top right, then **My account**, to open
+   [your account](screens/14-account.md). Under
    **Passkeys**, give a name such as `Phone`, type your password and select **Add a passkey**. Your phone or computer
    asks for your fingerprint, face or PIN. From now on, **Sign in with a passkey** is enough.
-4. **Make a folder.** Select **Files** in the menu. Type `Photos 2026` in **Folder name** and select **Create folder**.
-   Select the new folder to open it. See [Files](screens/02-files.md).
-5. **Add files.** Select **Upload files** and pick a few photos, or drag them onto the list. The
+4. **Make a folder.** Select **My files** in the side bar, then **New** and **New folder**. Type `Photos 2026` in
+   **Folder name** and select **Create folder**. Select the new folder to open it. See [Files](screens/02-files.md).
+5. **Add files.** Select **New**, then **Upload files**, and pick a few photos, or drag them onto the list. The
    [uploads panel](screens/04-uploads.md) shows the progress. Select **Gallery** to see them as thumbnails.
 6. **Share the folder.** Go back to **Home** in the folder path. On the row of `Photos 2026`, select the
    **Share with people** button. Type the first name of a family member, select **Search**, choose them, keep
@@ -35,7 +48,7 @@ This short walk-through takes about ten minutes. You need the invitation link an
 
 ### Files
 
-- **Send photos from a phone:** in a folder, select **Upload photos**. It opens the photo library. See
+- **Send photos from a phone:** in a folder, select **New**, then **Upload photos**. It opens the photo library. See
   [Phone and installable app](screens/15-phone-app.md).
 - **Back up a phone's photos on their own:** use a WebDAV app and an app password, as described in
   [Back up a phone's photos](guides/photo-backup.md).
@@ -53,7 +66,7 @@ This short walk-through takes about ten minutes. You need the invitation link an
 - **Keep a KeePass database on all your devices:** make one app password per device, limited to the database's folder.
   See [Sync a KeePass database](guides/keepass.md).
 - **Sync your calendars and contacts with a phone or a computer:** make an app password for calendars and contacts, and
-  give the address shown in the **Calendars and contacts** section of your account page. See
+  give the address shown on the **Calendars and contacts** screen of the side bar. See
   [Sync calendars and contacts](guides/calendars-and-contacts.md).
 
 ### Sharing

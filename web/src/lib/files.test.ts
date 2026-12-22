@@ -54,6 +54,14 @@ describe('formatSize', () => {
   })
 })
 
+describe('formatSize in French', () => {
+  it('formatSize_WhenTheLanguageIsFrench_WritesUnitsInOctets', () => {
+    expect(formatSize(1536, 'fr').replace(/\s/g, ' ')).toBe('1,5 Ko')
+    expect(formatSize(6, 'fr').replace(/\s/g, ' ')).toBe('6 o')
+    expect(formatSize(5 * 1024 * 1024 * 1024, 'fr-FR').replace(/\s/g, ' ')).toBe('5 Go')
+  })
+})
+
 describe('urls in a share', () => {
   it('contentUrl_WhenAShareIsGiven_AddsItToTheQuery', () => {
     expect(contentUrl('a b', 'abc')).toBe('/api/files/content?path=a%20b&share=abc')

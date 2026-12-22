@@ -4,7 +4,7 @@
 
 ![L'onglet des utilisateurs avec ses repères numérotés](../images/screens/admin-users-annotated.fr.png)
 
-Seuls les administrateurs voient l'entrée **Administration** dans le menu. Pour y accéder, votre session doit avoir été
+Seuls les administrateurs voient l'entrée **Administration**, sous **Serveur** dans la barre latérale et dans le menu du compte. Pour y accéder, votre session doit avoir été
 ouverte avec un second facteur : connectez-vous avec une clé d'accès ou avec votre application d'authentification.
 
 | Repère | Élément | Rôle |

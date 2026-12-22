@@ -17,6 +17,23 @@
   --accent-soft: light-dark(rgb(29 97 117 / 9%), rgb(134 197 214 / 12%));
   --danger: light-dark(#a23a2f, #f0938a);
   --danger-soft: light-dark(rgb(162 58 47 / 8%), rgb(240 147 138 / 12%));
+  /*
+   * Hues of the icons (T41), one per file kind and per section of the side bar. Colour stays in the icons and the badges.
+   * The light values keep 3:1 against white, the dark ones are lighter so they keep it on the dark surfaces, where the
+   * details drawn over them turn dark.
+   */
+  --tone-yellow: light-dark(#c48a12, #ecc15f);
+  --tone-pink: light-dark(#d53f8c, #f48fb1);
+  --tone-teal: light-dark(#2c7a7b, #6fd6cf);
+  --tone-violet: light-dark(#6b46c1, #b39ddb);
+  --tone-red: light-dark(#c0392b, #f28b82);
+  --tone-blue: light-dark(#2b6cb0, #8ab4f8);
+  --tone-green: light-dark(#2f855a, #81c995);
+  --tone-orange: light-dark(#c05621, #f6ad55);
+  --tone-brown: light-dark(#8a5a44, #d2a98f);
+  --tone-indigo: light-dark(#4c51bf, #a3bffa);
+  --tone-slate: light-dark(#5a6b7d, #a9b8c8);
+  --icon-detail: light-dark(#ffffff, #141516);
   --radius-control: 8px;
   --radius-card: 12px;
   --ease: cubic-bezier(0.2, 0, 0, 1);
@@ -328,55 +345,9 @@ code {
 }
 
 /*
- * File kinds: each has its own hue so a folder of mixed files reads at a glance. The tile takes a soft tint of the hue and the
- * icon the full hue. The dark values are lighter so they keep their contrast on the dark surfaces.
+ * File kinds: each icon has its own hue so a folder of mixed files reads at a glance. The tile only sizes and centres it.
  */
 .tile.kind {
-  --kind: var(--secondary);
-  background: color-mix(in srgb, var(--kind) 14%, transparent);
-  color: var(--kind);
-}
-
-.tile.kind[data-kind='folder'] {
-  --kind: light-dark(#b7791f, #e9b45a);
-}
-
-.tile.kind[data-kind='folder'] svg {
-  fill: color-mix(in srgb, var(--kind) 30%, transparent);
-}
-
-.tile.kind[data-kind='image'] {
-  --kind: light-dark(#2f855a, #6fcf97);
-}
-
-.tile.kind[data-kind='video'] {
-  --kind: light-dark(#6b46c1, #b39ddb);
-}
-
-.tile.kind[data-kind='audio'] {
-  --kind: light-dark(#b83280, #f48fb1);
-}
-
-.tile.kind[data-kind='pdf'] {
-  --kind: light-dark(#c0392b, #f28b82);
-}
-
-.tile.kind[data-kind='document'] {
-  --kind: light-dark(#2b6cb0, #8ab4f8);
-}
-
-.tile.kind[data-kind='sheet'] {
-  --kind: light-dark(#1e7d4f, #81c995);
-}
-
-.tile.kind[data-kind='slides'] {
-  --kind: light-dark(#c05621, #f6ad55);
-}
-
-.tile.kind[data-kind='archive'] {
-  --kind: light-dark(#8a5a44, #d2a98f);
-}
-
-.tile.kind[data-kind='code'] {
-  --kind: light-dark(#4c51bf, #a3bffa);
+  display: inline-grid;
+  place-items: center;
 }

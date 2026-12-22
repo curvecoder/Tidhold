@@ -1,4 +1,4 @@
-import { currentLanguage } from './i18n.svelte'
+import { currentLanguage, translations } from './i18n.svelte'
 /** Paths inside a home as the API names them: names separated by "/", empty for the home itself. */
 
 export function joinPath(folder: string, name: string): string {
@@ -33,10 +33,18 @@ export function listUrl(path: string, share?: string): string {
   return `/api/files/list?path=${encodeURIComponent(path)}${spaceQuery(share, '&')}`
 }
 
-const units = ['B', 'KB', 'MB', 'GB', 'TB']
+const englishUnits = ['B', 'KB', 'MB', 'GB', 'TB']
+
+/** The unit names of a language, from its file (French writes octets: o, Ko, Mo), else the English ones. */
+function unitsFor(locale: string): string[] {
+  const names = translations[locale]?.['size.units'] ?? translations[locale.split('-')[0]]?.['size.units']
+  const units = names?.split(',').map((name) => name.trim())
+  return units?.length === englishUnits.length ? units : englishUnits
+}
 
 /** A size in bytes, in binary units with one decimal, as the reader's language writes numbers. */
 export function formatSize(bytes: number, locale: string = currentLanguage()): string {
+  const units = unitsFor(locale)
   let value = bytes
   let unit = 0
   while (value >= 1024 && unit < units.length - 1) {

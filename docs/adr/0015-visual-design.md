@@ -1,7 +1,7 @@
 # ADR-0015: Visual design of the interface
 
 **Date**: 2026-12-19
-**Status**: accepted
+**Status**: accepted, layout and kind icons superseded by ADR 0046
 **Deciders**: curvecoder, Claude
 
 ## Context

@@ -162,9 +162,9 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         await database.SaveChangesAsync();
     }
 
-    /// <summary>The link to the account page in the banner, named after the person signed in.</summary>
+    /// <summary>The avatar button of the banner that opens the account menu, named after the person signed in.</summary>
     public static ILocator SignedInAs(IPage page, string displayName) =>
-        page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = displayName, Exact = true });
+        page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = displayName, Exact = true });
 
     private sealed class KestrelServerFactory : WebApplicationFactory<Program>
     {

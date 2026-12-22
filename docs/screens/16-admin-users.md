@@ -4,7 +4,7 @@
 
 ![The users tab with numbered markers](../images/screens/admin-users-annotated.en.png)
 
-The **Administration** entry of the menu is shown to administrators only. It needs a session opened with a second
+The **Administration** entry, under **Server** in the side bar and in the account menu, is shown to administrators only. It needs a session opened with a second
 factor: sign in with a passkey or your authenticator app.
 
 | Marker | Element | What it does |

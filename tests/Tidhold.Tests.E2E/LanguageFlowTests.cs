@@ -30,7 +30,8 @@ public sealed class LanguageFlowTests(TidholdE2EFixture fixture) : IClassFixture
         await page.ReloadAsync();
 
         var navigation = page.GetByRole(AriaRole.Navigation, new PageGetByRoleOptions { Name = "Navigation principale" });
-        await Expect(navigation.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Fichiers" })).ToBeVisibleAsync();
-        await Expect(page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Se déconnecter" })).ToBeVisibleAsync();
+        await Expect(navigation.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Mes fichiers" })).ToBeVisibleAsync();
+        var menu = await new HeaderBar(page).OpenAccountMenuAsync();
+        await Expect(menu.GetByRole(AriaRole.Menuitem, new LocatorGetByRoleOptions { Name = "Se déconnecter" })).ToBeVisibleAsync();
     }
 }

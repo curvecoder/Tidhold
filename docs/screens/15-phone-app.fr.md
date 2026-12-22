@@ -11,9 +11,20 @@ sa propre fenêtre, comme une application.
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | Menu | Les mêmes entrées que sur un ordinateur, réparties sur deux lignes. |
-| <kbd>2</kbd> | **Envoyer des photos** | Ouvre la galerie ou l'appareil photo du téléphone pour envoyer des photos et des vidéos dans le dossier ouvert. Ce bouton n'apparaît que sur les écrans tactiles. |
-| <kbd>3</kbd> | La liste | Les fichiers du dossier. Chaque ligne propose les mêmes actions que sur un ordinateur. |
+| <kbd>1</kbd> | **Ouvrir le menu** | Ouvre la barre latérale par-dessus la page, décrite plus bas. |
+| <kbd>2</kbd> | Cloche | Ouvre l'[Activité](12-activity.fr.md). Un point signale des éléments non lus. |
+| <kbd>3</kbd> | **Nouveau** | Le même menu que sur un ordinateur, avec en plus **Envoyer des photos**, qui ouvre la galerie ou l'appareil photo du téléphone pour envoyer des photos et des vidéos dans le dossier ouvert. |
+| <kbd>4</kbd> | La liste | Les fichiers du dossier. Chaque ligne propose les mêmes actions que sur un ordinateur. |
+
+## Le menu sur un téléphone
+
+![La barre latérale ouverte par-dessus la page sur un téléphone, avec ses repères numérotés](../images/screens/phone-menu-annotated.fr.png)
+
+| Repère | Élément | Rôle |
+|---|---|---|
+| <kbd>1</kbd> | **Fermer le menu** | Referme la barre latérale. <kbd>Échap</kbd>, ou un appui sur la page à côté, la referme aussi. |
+| <kbd>2</kbd> | Rubriques | Les mêmes rubriques que sur un ordinateur. En choisir une l'ouvre et referme le menu. |
+| <kbd>3</kbd> | Jauge de stockage | L'espace que vous utilisez, et votre limite si vous en avez une. |
 
 ## Installer l'application
 

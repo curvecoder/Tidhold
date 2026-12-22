@@ -28,7 +28,7 @@ and the files whose name is already taken.
 - An upload stops when your storage limit would be passed, or when the disk of the server would be almost full.
 - When the server asks the browser to slow down, the panel says so and the uploads resume by themselves a few seconds
   later.
-- On a phone or a tablet, an **Upload photos** button opens the photo library directly. See
+- On a phone or a tablet, **Upload photos** in the **New** menu opens the photo library directly. See
   [Phone and installable app](15-phone-app.md).
 
 ---
