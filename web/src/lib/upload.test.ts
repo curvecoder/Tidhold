@@ -103,6 +103,16 @@ function progressEvent(loaded: number, total: number): Event {
 }
 
 describe('browserUploader', () => {
+  it('browserUploader_WhenTheServerSendsATag_ReturnsIt', async () => {
+    const fake = new FakeRequest()
+    fake.responseHeaders.set('ETag', '"2-3"')
+    const upload = browserUploader(() => fake as unknown as XMLHttpRequest)({ url: '/api/files/content?path=a', headers: {}, body: new Blob(['x']), onProgress: () => undefined })
+
+    fake.finish(201, '{}')
+
+    expect((await upload).etag).toBe('"2-3"')
+  })
+
   it('browserUploader_WhenTheRequestCompletes_ReturnsTheStatusAndBody', async () => {
     const fake = new FakeRequest()
     const progress: number[] = []
@@ -116,7 +126,7 @@ describe('browserUploader', () => {
     fake.upload.dispatchEvent(progressEvent(1, 1))
     fake.finish(201, '{}')
 
-    await expect(upload).resolves.toEqual({ status: 201, body: '{}', retryAfter: null })
+    await expect(upload).resolves.toEqual({ status: 201, body: '{}', retryAfter: null, etag: null })
     expect(fake.opened).toBe('PUT /api/files/content?path=a')
     expect(fake.headers['X-Test']).toBe('1')
     expect(progress).toEqual([1])

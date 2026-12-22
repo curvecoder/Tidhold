@@ -63,7 +63,11 @@ Comptez une dizaine de minutes. Vous avez seulement besoin du lien d'invitation 
   **Restaurer**. Voir [Versions](screens/05-versions.fr.md).
 - **Accéder à vos fichiers depuis l'explorateur de votre ordinateur :** créez un mot de passe d'application sur la page
   de votre compte. Ajoutez ensuite un lecteur réseau sur votre ordinateur avec l'adresse WebDAV indiquée. Voir
-  [Votre compte](screens/14-account.fr.md).
+  [Ouvrir et enregistrer des documents Office](guides/office-documents.fr.md).
+- **Modifier un fichier texte ou Markdown dans le navigateur :** cliquez sur **Modifier** sur la ligne du fichier. Voir
+  [Modifier un fichier texte](screens/02-files.fr.md#modifier-un-fichier-texte).
+- **Garder une base KeePass sur tous vos appareils :** créez un mot de passe d'application par appareil, limité au
+  dossier de la base. Voir [Synchroniser une base KeePass](guides/keepass.fr.md).
 
 ### Partage
 

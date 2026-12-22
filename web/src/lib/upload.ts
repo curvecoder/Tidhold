@@ -13,6 +13,8 @@ export interface UploadResponse {
   body: string
   /** The Retry-After header, when the server sent one. */
   retryAfter?: string | null
+  /** The tag of the file written, which the editor sends back with its next save. */
+  etag?: string | null
 }
 
 export type Uploader = (request: UploadRequest) => Promise<UploadResponse>
@@ -31,7 +33,7 @@ export function browserUploader(create: () => XMLHttpRequest = () => new XMLHttp
       }
 
       xhr.upload.addEventListener('progress', (event) => request.onProgress(event.loaded, event.total))
-      xhr.addEventListener('load', () => resolve({ status: xhr.status, body: xhr.responseText, retryAfter: xhr.getResponseHeader('Retry-After') }))
+      xhr.addEventListener('load', () => resolve({ status: xhr.status, body: xhr.responseText, retryAfter: xhr.getResponseHeader('Retry-After'), etag: xhr.getResponseHeader('ETag') }))
       xhr.addEventListener('error', () => reject(new TypeError('The server cannot be reached.')))
       xhr.addEventListener('abort', () => reject(new DOMException('The upload was cancelled.', 'AbortError')))
       request.signal?.addEventListener('abort', () => xhr.abort(), { once: true })

@@ -49,7 +49,8 @@ internal static class DavReadEndpoints
             return TypedResults.NotFound();
         }
 
-        var quota = await QuotaOfAsync(grant, quotas, freeSpace, context.RequestAborted).ConfigureAwait(false);
+        // The quota is the account's: a password limited to one folder must not learn how much the rest of the home holds (ADR 0044).
+        var quota = DavFolderLimit.FolderOf(context) is null ? await QuotaOfAsync(grant, quotas, freeSpace, context.RequestAborted).ConfigureAwait(false) : null;
         var self = ResourceOf(context, relative, FileEntry.Of(folder)) with { Quota = quota };
         if (string.Equals(context.Request.Headers["Depth"].ToString(), "0", StringComparison.Ordinal))
         {

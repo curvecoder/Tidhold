@@ -64,6 +64,16 @@ curl -H "Authorization: Bearer $TOKEN" -o rapport.pdf \
   'https://cloud.example.org/api/v1/files/content?path=Documents/rapport.pdf'
 ```
 
+Chaque téléchargement porte un en-tête `ETag`, qui change dès que le fichier change. Pour ne remplacer un fichier que si
+personne ne l'a modifié depuis votre lecture, renvoyez cette étiquette dans `If-Match`, avec `overwrite=true`. Si le
+fichier a changé entre-temps, le serveur répond `412` et garde la version la plus récente. Avec `If-None-Match: *`, il
+refuse de remplacer un fichier qui existe déjà.
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H 'If-Match: "8de3f2a1b4c5d6e-1a2b"' --data-binary @rapport.pdf \
+  'https://cloud.example.org/api/v1/files/content?path=Documents/rapport.pdf&overwrite=true'
+```
+
 Ne placez jamais un jeton dans une adresse : les adresses finissent dans les journaux et dans l'historique des
 navigateurs.
 
@@ -74,6 +84,7 @@ Les réponses possibles du serveur :
 | `401` | Le jeton est inconnu, expiré ou révoqué, il appartient à un compte désactivé, ou il vient d'un réseau qu'il n'autorise pas. Chacun de ces refus compte comme un échec de connexion pour votre adresse. Au-delà d'un certain nombre, l'adresse est bloquée pendant un moment. |
 | `403` | Le jeton n'a pas le droit requis par cette route, ou la route n'accepte pas les jetons. |
 | `400` | Le jeton a été envoyé hors de `/api/v1/`, ou en même temps qu'un cookie de session. |
+| `412` | Le fichier a changé depuis votre lecture, ou il existe déjà alors que la requête portait `If-None-Match: *`. Rien n'a été écrit. |
 | `429` | Ce compte envoie trop de requêtes. Attendez un peu avant de réessayer. |
 
 Les jetons sont aussi soumis aux réseaux autorisés du serveur. Le verrouillage du serveur révoque tous les jetons.

@@ -17,4 +17,16 @@ internal sealed class AppPassword
 
     /// <summary>Last request it opened, written at most once per <c>LastUsedUpdateInterval</c>.</summary>
     public DateTimeOffset? LastUsedAt { get; set; }
+
+    /// <summary>
+    /// The one folder of the home it opens, as a path from the home, which WebDAV then shows as its top folder. Null opens the
+    /// whole home and the shares (ADR 0044).
+    /// </summary>
+    public string? Folder { get; set; }
+
+    /// <summary>
+    /// Whether the folder was deleted, or replaced by another entry, after the password was made. A detached password opens
+    /// nothing, even when a folder of the same name appears again, so that it never reaches content it was not given (ADR 0044).
+    /// </summary>
+    public bool FolderDetached { get; set; }
 }

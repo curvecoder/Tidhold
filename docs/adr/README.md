@@ -45,3 +45,4 @@
 | [0041](0041-api-tokens-stable-api-and-service-accounts.md) | API tokens, a stable API, and service accounts | accepted | 2026-12-22 |
 | [0042](0042-alerts-by-webhook.md) | Alerts by webhook | accepted | 2026-12-22 |
 | [0043](0043-argon2id-password-hashing-and-leaked-passwords.md) | Argon2id password hashes, a bound on their computations, and leaked passwords refused | accepted | 2026-12-22 |
+| [0044](0044-entity-tags-folder-app-passwords-and-text-editor.md) | Entity tags and conditional writes, app passwords limited to one folder, and a text editor | accepted | 2026-12-22 |

@@ -27,3 +27,8 @@ internal sealed record MoveRequest(string? From, string? To);
 /// <param name="Path">Path of the new folder. Its parent must exist.</param>
 /// <summary>A folder to create. <paramref name="KeepExisting"/> answers 200 for a folder already there, as a folder upload needs.</summary>
 internal sealed record FolderRequest(string? Path, bool KeepExisting = false);
+
+/// <summary>What the interface's text editor may open (ADR 0044).</summary>
+/// <param name="Extensions">Extensions of the files it opens, each starting with a dot.</param>
+/// <param name="MaximumBytes">Largest file it opens, in bytes.</param>
+internal sealed record TextEditorCapabilities(IReadOnlyList<string> Extensions, long MaximumBytes);

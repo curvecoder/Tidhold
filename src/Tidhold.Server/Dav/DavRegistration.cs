@@ -32,6 +32,7 @@ internal static class DavRegistration
                 $"The setting {section}:Realm must be printable ASCII text without quotes or backslashes.")
             .ValidateOnStart();
         services.AddScoped<AppPasswordStore>();
+        services.AddScoped<AppPasswordFolderResolver>();
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, AppPasswordAuthenticationHandler>(AppPasswordAuthenticationHandler.SchemeName, _ => { });
         return services;
     }
@@ -70,11 +71,18 @@ internal static class DavRegistration
         endpoints.ServiceProvider.GetRequiredService<EnabledModules>().Add(ModuleName);
         endpoints.MapAppPasswordEndpoints();
         var policy = new AuthorizationPolicyBuilder(AppPasswordAuthenticationHandler.SchemeName).RequireAuthenticatedUser().Build();
-        var dav = endpoints.MapGroup(DavPaths.Root).RequireAuthorization(policy).WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider));
+        var dav = endpoints.MapGroup(DavPaths.Root)
+            .RequireAuthorization(policy)
+            .WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider))
+            .AddEndpointFilter(DavFolderLimit.OpenFolderAsync);
         MapDavMethods(dav, endpoints.ServiceProvider);
 
-        // The folders shared with the user: the root lists them, and each one is served like the home (ADR 0029).
-        var shares = endpoints.MapGroup(DavPaths.SharesRoot).RequireAuthorization(policy).WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider));
+        // The folders shared with the user: the root lists them, and each one is served like the home (ADR 0029). An app password
+        // limited to one folder sees none of them (ADR 0044).
+        var shares = endpoints.MapGroup(DavPaths.SharesRoot)
+            .RequireAuthorization(policy)
+            .WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider))
+            .AddEndpointFilter(DavFolderLimit.RefuseSharesAsync);
         shares.MapMethods(string.Empty, ["OPTIONS"], DavReadEndpoints.Options);
         shares.MapMethods(string.Empty, ["PROPFIND"], DavShareEndpoints.ListAsync);
         shares.MapMethods(string.Empty, ["GET", "HEAD", "PROPPATCH", "LOCK", "UNLOCK", "PUT", "DELETE", "MKCOL", "MOVE", "COPY", "POST", "PATCH", "TRACE", "CONNECT"], DavReadEndpoints.NotAllowed);

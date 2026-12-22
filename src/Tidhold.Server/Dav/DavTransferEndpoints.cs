@@ -135,16 +135,10 @@ internal static class DavTransferEndpoints
             return (null, TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The Destination header must name a path in the same WebDAV folder."));
         }
 
-        var (source, sourcePath, sourceFailure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
+        var (source, sourcePath, isFolder, sourceFailure) = await ResolveSourceAsync(context, path, resolver).ConfigureAwait(false);
         if (source is null)
         {
             return (null, sourceFailure);
-        }
-
-        var isFolder = Directory.Exists(source.FullPath);
-        if (!isFolder && !File.Exists(source.FullPath))
-        {
-            return (null, TypedResults.NotFound());
         }
 
         var (target, targetPath, targetFailure) = await resolver.ResolveAsync(context, destination, SpaceAccess.Read).ConfigureAwait(false);
@@ -183,6 +177,28 @@ internal static class DavTransferEndpoints
         }
 
         return (new TransferPlan(source, sourcePath, isFolder, targetPath, replaces), null);
+    }
+
+    // The entry the request names, which must exist. Its If-Match condition applies to it (RFC 9110 13.1): the destination has
+    // the Overwrite header instead.
+    private static async Task<(FileAccessGrant? Source, RelativePath Path, bool IsFolder, IResult? Refusal)> ResolveSourceAsync(
+        HttpContext context, string? path, FileRequestResolver resolver)
+    {
+        var (source, sourcePath, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
+        if (source is null)
+        {
+            return (null, sourcePath, false, failure);
+        }
+
+        var isFolder = Directory.Exists(source.FullPath);
+        if (!isFolder && !File.Exists(source.FullPath))
+        {
+            return (null, sourcePath, false, TypedResults.NotFound());
+        }
+
+        return WritePreconditions.Of(context.Request).Allow(source.FullPath)
+            ? (source, sourcePath, isFolder, null)
+            : (null, sourcePath, false, WritePreconditions.Refusal());
     }
 
     // The replaced entry goes to the trash, like a delete, so an overwrite can be undone.

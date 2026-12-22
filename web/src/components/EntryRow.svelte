@@ -8,6 +8,7 @@
   import { hrefOf } from '../lib/router'
   import KindIcon from './KindIcon.svelte'
   import Eye from '@lucide/svelte/icons/eye'
+  import FilePen from '@lucide/svelte/icons/file-pen'
   import FolderDown from '@lucide/svelte/icons/folder-down'
   import FolderInput from '@lucide/svelte/icons/folder-input'
   import History from '@lucide/svelte/icons/history'
@@ -29,6 +30,7 @@
     onShare,
     onLink,
     onVersions,
+    onEdit,
     hasThumbnail = false,
     hasPreview = false,
     onOpen,
@@ -43,6 +45,8 @@
     onShare?: () => void
     onLink?: () => void
     onVersions?: () => void
+    /** Opens the file in the text editor. Given only for a file the editor can open. */
+    onEdit?: () => void
     hasThumbnail?: boolean
     hasPreview?: boolean
     /** Opens the file in the viewer, or plays a song in the player bar, instead of downloading it. */
@@ -123,7 +127,7 @@
   <td class="detail size figure">{entry.size === null ? '' : formatSize(entry.size)}</td>
   <td class="detail figure">{formatDateTime(entry.modifiedAt)}</td>
   <td class="row-actions">
-    {#if editing === null && (canWrite || hasPreview || entry.isFolder || onVersions !== undefined || onEnqueue !== undefined)}
+    {#if editing === null && (canWrite || hasPreview || entry.isFolder || onVersions !== undefined || onEdit !== undefined || onEnqueue !== undefined)}
       <div class="actions">
         {#if onPlayFolder !== undefined}
           <button type="button" class="icon" onclick={onPlayFolder} aria-label={t('entry.play-folder-label', { name: entry.name })} title={t('entry.play-folder')}><ListMusic {...glyph} /></button>
@@ -136,6 +140,9 @@
         {/if}
         {#if hasPreview}
           <a class="button icon" href={previewUrl(path, share)} target="_blank" rel="noopener" aria-label={t('entry.preview-label', { name: entry.name })} title={t('entry.preview')}><Eye {...glyph} /></a>
+        {/if}
+        {#if onEdit !== undefined}
+          <button type="button" class="icon" onclick={onEdit} aria-label={t('entry.edit-label', { name: entry.name })} title={t('entry.edit')}><FilePen {...glyph} /></button>
         {/if}
         {#if onVersions !== undefined && !entry.isFolder}
           <button type="button" class="icon" onclick={onVersions} aria-label={t('entry.versions-label', { name: entry.name })} title={t('entry.versions')}><History {...glyph} /></button>

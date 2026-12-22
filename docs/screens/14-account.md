@@ -50,6 +50,12 @@ the address and the user name to give the app. Make one app password per device,
 it is not shown again. An app password opens your files only, never your account. **Revoke** cuts the device off.
 [Back up a phone's photos](../guides/photo-backup.md) gives a worked example.
 
+**Folder (optional)** limits the password to one folder of your files, such as `KeePass`. The device then sees that
+folder as the top of the WebDAV address and nothing else: not your other files, nor the folders shared with you. The
+list says which folder each password opens. If you rename or move the folder, the password follows it. If you delete
+it, or replace it with another folder, the password opens nothing from then on, and the list says so. Revoke it and
+make a new one.
+
 ## API tokens
 
 An API token lets a script or a program use Tidhold in your name, with the rights you tick only, until the date you

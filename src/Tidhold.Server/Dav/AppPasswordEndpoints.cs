@@ -38,6 +38,7 @@ internal static class AppPasswordEndpoints
         SecondFactorChangeGuard guard,
         AccountInputLimits limits,
         AppPasswordStore store,
+        AppPasswordFolderResolver folders,
         IOptions<DavOptions> options)
     {
         var name = request.Name.Trim();
@@ -70,7 +71,13 @@ internal static class AppPasswordEndpoints
                 title: "Too many app passwords.");
         }
 
-        var created = await store.CreateAsync(user.Id, name, context.RequestAborted).ConfigureAwait(false);
+        var (folder, folderError) = await folders.ResolveAsync(user.Id, request.Folder, context.RequestAborted).ConfigureAwait(false);
+        if (folderError is not null)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["folder"] = [folderError] });
+        }
+
+        var created = await store.CreateAsync(user.Id, name, folder, context.RequestAborted).ConfigureAwait(false);
         context.Response.Headers.CacheControl = "no-store";
         return TypedResults.Created($"/api/account/app-passwords/{created.Id}", created);
     }

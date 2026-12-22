@@ -1,3 +1,5 @@
+using Tidhold.Server.Files;
+
 namespace Tidhold.Server.Dav;
 
 /// <summary>A file or folder as a PROPFIND answer describes it.</summary>
@@ -8,7 +10,7 @@ namespace Tidhold.Server.Dav;
 internal sealed record DavResource(string Href, string Name, bool IsCollection, long? Length, DateTimeOffset ModifiedAt, DavQuota? Quota = null)
 {
     /// <summary>Same tag as a download of the file, so a client can tell a changed file from either.</summary>
-    public string EntityTag => $"\"{ModifiedAt.UtcTicks:x}-{Length ?? 0:x}\"";
+    public string EntityTag => FileEntityTag.TextOf(ModifiedAt, Length);
 }
 
 /// <summary>Bytes used by the account and left to it (RFC 4331).</summary>

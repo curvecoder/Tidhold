@@ -155,6 +155,20 @@ voir [Si le serveur a été compromis](operations/emergency.fr.md).
 | `Tidhold:Files:HomeArchiveName` | `Files` | Nom de l'archive, sans `.zip`, quand un utilisateur télécharge tout son dossier personnel. Pour tout autre dossier, l'archive porte le nom du dossier. |
 | `Tidhold:Files:ArchiveCompressionLevel` | `Fastest` | Niveau de compression des archives de dossiers : `Fastest`, `Optimal`, `SmallestSize` ou `NoCompression`. Les photos et les vidéos sont déjà compressées. Avec `Fastest`, l'archive a presque la même taille et coûte peu de calcul. |
 
+## Éditeur de texte
+
+Le bouton **Modifier** d'un fichier l'ouvre dans l'éditeur de texte du navigateur, pour les extensions listées
+ci-dessous (ADR 0044). L'éditeur affiche le fichier en texte brut, et un fichier Markdown peut être prévisualisé.
+L'aperçu n'exécute jamais de HTML ni de script.
+
+À l'enregistrement, l'éditeur envoie l'étiquette de la version ouverte. Si quelqu'un a modifié le fichier entre-temps,
+l'enregistrement est refusé et l'éditeur vous propose de recharger le fichier ou de garder le texte saisi.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:TextEditor:Extensions` | `.txt`, `.text`, `.md`, `.markdown`, `.csv`, `.tsv`, `.log`, `.ini`, `.conf`, `.cfg`, `.json`, `.yaml`, `.yml`, `.toml`, `.xml` | Extensions des fichiers que l'éditeur ouvre, chacune commençant par un point. Seuls `.md` et `.markdown` ont un aperçu. |
+| `Tidhold:TextEditor:MaximumBytes` | `1048576` | Taille maximale d'un fichier ouvert dans l'éditeur, en octets (1 Mio), entre 1 et 67108864. Le fichier entier reste dans le navigateur pendant la modification. |
+
 ## Corbeille
 
 Un fichier ou un dossier supprimé va dans la corbeille de son propriétaire, dans un dossier `trash` de l'emplacement de
@@ -440,13 +454,20 @@ WebDAV permet à un ordinateur ou à une application de téléphone d'ouvrir les
 lecteur réseau, à l'adresse `https://<votre domaine>/dav/` (ADR 0027).
 
 - Le client se connecte avec un mot de passe d'application créé sur la page **Votre compte**, jamais avec le mot de
-  passe du compte. Un mot de passe d'application ne donne accès qu'à `/dav/`.
+  passe du compte. Un mot de passe d'application ne donne accès qu'à `/dav/` et `/dav-shares/`.
+- Un mot de passe d'application limité à un dossier n'ouvre que ce dossier, présenté comme le haut de `/dav/`. Il
+  n'ouvre aucun partage et ne montre pas l'espace occupé par le compte (ADR 0044). Si le dossier est supprimé ou
+  remplacé, le mot de passe n'ouvre plus rien, même si un dossier réapparaît au même emplacement.
 - Un mauvais mot de passe d'application compte contre l'adresse comme une connexion ratée (voir
   la section Protection de la connexion). Il est inscrit au journal sous `app-password-failed`, que
   lit le filtre fail2ban fourni.
 - Les éléments supprimés vont dans la corbeille.
-- Les verrous sont accordés mais pas appliqués. Quand deux clients écrivent le même fichier, c'est la dernière
-  écriture qui est conservée.
+- Un élément verrouillé ne peut pas être modifié par un autre client tant que le verrou n'est pas levé ou expiré
+  (ADR 0029).
+- Chaque fichier porte une étiquette (ETag) qui change avec son contenu. Un client qui envoie `If-Match` avec
+  l'étiquette lue reçoit `412` si le fichier a changé depuis, et `If-None-Match: *` refuse de remplacer un fichier
+  existant. L'étiquette d'un dossier ne change pas quand les fichiers qu'il contient changent : un dossier répond donc
+  `412` à tout `If-Match` autre que `*`.
 - Quand WebDAV est désactivé, le serveur n'expose aucune de ses routes et la page **Votre compte** masque les mots de
   passe d'application.
 

@@ -10,6 +10,10 @@ Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`). Les de
 - [Écrans](user-guide.fr.md#écrans) : une page par écran, avec une capture commentée.
 - [Sauvegarder les photos d'un téléphone](guides/photo-backup.fr.md) : installer Tidhold sur un téléphone et
   sauvegarder ses photos automatiquement par WebDAV.
+- [Synchroniser une base KeePass](guides/keepass.fr.md) : une même base sur un ordinateur et des téléphones, avec un
+  mot de passe d'application limité à son dossier, et ce qui se passe en cas de conflit.
+- [Ouvrir et enregistrer des documents Office](guides/office-documents.fr.md) : un lecteur réseau sous Windows, macOS
+  ou Linux, et la connexion WebDAV propre à LibreOffice.
 
 ## Administrer un serveur
 

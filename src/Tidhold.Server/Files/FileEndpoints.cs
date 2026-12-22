@@ -1,7 +1,6 @@
 using System.Buffers;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
-using Microsoft.Net.Http.Headers;
 using Tidhold.Server.Data;
 using Tidhold.Server.Storage;
 
@@ -86,13 +85,14 @@ internal static partial class FileEndpoints
         }
 
         // Always an attachment of an opaque type: a stored HTML or SVG file must never run in the application's origin.
-        context.Response.Headers.CacheControl = "private, no-cache";
+        // No proxy may recompress or rewrite it: the tag names these exact bytes, which a conditional save compares (ADR 0044).
+        context.Response.Headers.CacheControl = "private, no-cache, no-transform";
         return TypedResults.PhysicalFile(
             file.FullName,
             "application/octet-stream",
             fileDownloadName: relative.Name,
             lastModified: new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero),
-            entityTag: new EntityTagHeaderValue($"\"{file.LastWriteTimeUtc.Ticks:x}-{file.Length:x}\""),
+            entityTag: FileEntityTag.Of(file),
             enableRangeProcessing: true);
     }
 
@@ -156,7 +156,8 @@ internal static partial class FileEndpoints
                 title: "Too many uploads at once.");
         }
 
-        var refusal = CheckTarget(grant, relative, overwrite == true);
+        var preconditions = WritePreconditions.Of(context.Request);
+        var refusal = CheckTarget(grant, relative, overwrite == true, preconditions);
         if (refusal is not null)
         {
             return refusal;
@@ -181,10 +182,14 @@ internal static partial class FileEndpoints
             return refusal;
         }
 
-        var target = new UploadTarget(grant, relative, overwrite == true, versions);
+        var target = new UploadTarget(grant, relative, overwrite == true, versions, preconditions);
         var (result, kept) = await ReceiveAsync(context, target, files.Value, space, loggers).ConfigureAwait(false);
-        if (result is Created<FileEntry> { Value.Size: { } size })
+        if (result is Created<FileEntry> { Value: { Size: { } size } entry })
         {
+            // The new tag lets the client save again without reading the file back first.
+            context.Response.Headers.ETag = FileEntityTag.TextOf(entry.ModifiedAt, entry.Size);
+            context.Response.Headers.CacheControl = "no-store, no-transform";
+
             // Counted before the reservation ends, so that the bytes are never missing from both. A replaced file kept as a
             // version still counts, so only an unversioned replace frees its length.
             quotas.Added(grant.OwnerId, kept ? size : size - replaced);
@@ -220,7 +225,7 @@ internal static partial class FileEndpoints
         }
     }
 
-    private static IResult? CheckTarget(FileAccessGrant grant, RelativePath relative, bool overwrite)
+    private static IResult? CheckTarget(FileAccessGrant grant, RelativePath relative, bool overwrite, WritePreconditions preconditions)
     {
         if (relative.IsRoot || Directory.Exists(grant.FullPath))
         {
@@ -230,6 +235,12 @@ internal static partial class FileEndpoints
         if (!Directory.Exists(Path.GetDirectoryName(grant.FullPath)))
         {
             return FolderNotFound();
+        }
+
+        // Checked before the body is read, so that a stale save fails at once, and again just before the file is replaced.
+        if (!preconditions.Allow(grant.FullPath))
+        {
+            return WritePreconditions.Refusal();
         }
 
         return !overwrite && File.Exists(grant.FullPath) ? Conflict("A file with this name exists already.") : null;
@@ -323,9 +334,15 @@ internal static partial class FileEndpoints
     // The file being replaced becomes a version first. If the new content then cannot take its place, the version goes back.
     private static async Task<(IResult Result, bool Kept)> PublishVersionedAsync(HttpContext context, string staged, UploadTarget target, ILogger logger)
     {
-        var (grant, relative, overwrite, versions) = target;
+        var (grant, relative, overwrite, versions, preconditions) = target;
         var homePath = grant.HomePathOf(relative);
         using var held = overwrite ? await versions.HoldAsync(grant.OwnerId, homePath, context.RequestAborted).ConfigureAwait(false) : null;
+
+        // Another save may have replaced the file while this body arrived. Under the hold, no other replace can come in between.
+        if (!preconditions.IsEmpty && !preconditions.Allow(grant.FullPath))
+        {
+            return (WritePreconditions.Refusal(), false);
+        }
         FileVersion? kept;
         try
         {
@@ -442,5 +459,5 @@ internal sealed record UploadSpace(IFreeSpaceReader Reader, string Folder, long 
     public bool Allows(long bytes) => Reader.GetAvailableBytes(Folder) is not { } available || available - bytes >= MinimumBytes;
 }
 
-/// <summary>Where an upload goes and how a file it replaces is kept.</summary>
-internal sealed record UploadTarget(FileAccessGrant Grant, RelativePath Relative, bool Overwrite, FileVersionStore Versions);
+/// <summary>Where an upload goes, how a file it replaces is kept, and the condition the client set on replacing it.</summary>
+internal sealed record UploadTarget(FileAccessGrant Grant, RelativePath Relative, bool Overwrite, FileVersionStore Versions, WritePreconditions Preconditions);

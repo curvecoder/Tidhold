@@ -140,6 +140,15 @@ request of `tidholdctl allowed-networks clear` too. See [If the server was compr
 | `Tidhold:Files:HomeArchiveName` | `Files` | Name of the archive when a user downloads their whole home, without `.zip`. The archive of any other folder takes the folder's name. |
 | `Tidhold:Files:ArchiveCompressionLevel` | `Fastest` | Compression of folder archives: `Fastest`, `Optimal`, `SmallestSize` or `NoCompression`. Photos and videos are already compressed, so `Fastest` gives nearly the same size for little processor time. |
 
+## Text editor
+
+The **Edit** button of a file opens it in the browser's text editor, for the extensions listed below (ADR 0044). The editor shows the file as plain text, and a Markdown file can be previewed. The preview never runs HTML or scripts. Saving sends the tag of the version that was opened: when someone changed the file meanwhile, the save is refused and the editor asks whether to reload the file or keep the text typed.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:TextEditor:Extensions` | `.txt`, `.text`, `.md`, `.markdown`, `.csv`, `.tsv`, `.log`, `.ini`, `.conf`, `.cfg`, `.json`, `.yaml`, `.yml`, `.toml`, `.xml` | Extensions of the files the editor opens, each starting with a dot. Only `.md` and `.markdown` get a preview. |
+| `Tidhold:TextEditor:MaximumBytes` | `1048576` | Largest file the editor opens, in bytes (1 MiB), between 1 and 67108864. The whole file is held in the browser while it is edited. |
+
 ## Trash
 
 A deleted file or folder goes to its owner's trash, in a `trash` folder of the storage location that held it (ADR 0019). Entries deleted by a user of a share go to the trash of the share's owner.
@@ -387,7 +396,7 @@ The API lets a script or a program such as Home Assistant reach Tidhold under `/
 
 ## WebDAV
 
-WebDAV lets a computer or a phone app mount the files of the account's home as a network drive, at `https://<your domain>/dav/` (ADR 0027). It signs in with an app password made on the Account page, never with the account password, and an app password opens nothing but `/dav/`. A wrong app password counts against the address like a wrong sign-in (see Sign-in protection) and is logged as `app-password-failed`, which the shipped fail2ban filter reads. Deleted entries go to the trash. Locks are handed out but not enforced, so two clients writing the same file keep the last write. Switched off, the module maps no route and the Account page hides app passwords.
+WebDAV lets a computer or a phone app mount the files of the account's home as a network drive, at `https://<your domain>/dav/` (ADR 0027). It signs in with an app password made on the Account page, never with the account password, and an app password opens nothing but `/dav/` and `/dav-shares/`. An app password limited to one folder opens that folder only, shown as the top of `/dav/`, and none of the shares, nor the quota of the account (ADR 0044). If the folder is deleted or replaced, the password opens nothing from then on, even when a folder appears again at the same place. A wrong app password counts against the address like a wrong sign-in (see Sign-in protection) and is logged as `app-password-failed`, which the shipped fail2ban filter reads. Deleted entries go to the trash. A locked entry cannot be changed by another client until the lock is released or expires (ADR 0029). Each file has an entity tag that changes with its content: a client that sends `If-Match` with the tag it read gets `412` when the file changed since, and `If-None-Match: *` refuses to replace an existing file. A folder's tag does not change with the files inside it, so a folder answers `412` to any `If-Match` but `*`. Switched off, the module maps no route and the Account page hides app passwords.
 
 | Setting | Default | Description |
 |---------|---------|-------------|

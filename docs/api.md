@@ -60,6 +60,15 @@ curl -H "Authorization: Bearer $TOKEN" -o report.pdf \
   'https://cloud.example.org/api/v1/files/content?path=Documents/report.pdf'
 ```
 
+A download carries an `ETag` header that changes whenever the file changes. To replace a file only if nobody changed it
+since you read it, send that tag back in `If-Match` with `overwrite=true`. The server answers `412` when the file has
+changed, and keeps the newer version. `If-None-Match: *` refuses to replace a file that exists.
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H 'If-Match: "8de3f2a1b4c5d6e-1a2b"' --data-binary @report.pdf \
+  'https://cloud.example.org/api/v1/files/content?path=Documents/report.pdf&overwrite=true'
+```
+
 Never put a token in an address: addresses end up in logs and browser histories.
 
 What the server answers:
@@ -69,6 +78,7 @@ What the server answers:
 | `401` | The token is unknown, expired, revoked, belongs to a disabled account, or came from a network it does not allow. Each one counts as a failed sign-in for your address, and too many block it for a while. |
 | `403` | The token lacks the right of this route, or the route is not open to tokens. |
 | `400` | The token was sent outside `/api/v1/`, or together with a session cookie. |
+| `412` | The file changed since you read it, or exists already with `If-None-Match: *`. Nothing was written. |
 | `429` | Too many requests from this account. Wait and try again. |
 
 Tokens also follow the allowed networks of the server, and a lockdown of the server revokes every token.

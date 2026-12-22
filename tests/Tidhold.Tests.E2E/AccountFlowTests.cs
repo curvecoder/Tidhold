@@ -46,6 +46,59 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
     }
 
     [Fact]
+    public async Task AppPassword_WhenLimitedToAFolder_OpensThatFolderOnly()
+    {
+        var password = $"Vault-{Guid.NewGuid():N}";
+        await using var context = await fixture.NewContextAsync();
+        var page = await context.NewPageAsync();
+        await fixture.InviteAndChoosePasswordAsync(page, "vaultuser", "Vault user", password);
+        await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("vaultuser", password);
+        await Expect(TidholdE2EFixture.SignedInAs(page, "Vault user")).ToBeVisibleAsync();
+        var files = await FilesPage.OpenAsync(page, fixture.BaseAddress);
+        await files.UploadAsync("diary.txt", [1]);
+        await files.CreateFolderAsync("KeePass");
+        await files.OpenFolderAsync("KeePass");
+        await files.UploadAsync("passwords.kdbx", [2, 2]);
+        var account = await AccountPage.OpenAsync(page, fixture.BaseAddress);
+
+        var appPassword = await account.CreateAppPasswordAsync("Phone", password, "KeePass");
+        var inside = await GetAsync("vaultuser", appPassword, "/dav/passwords.kdbx");
+        var outside = await GetAsync("vaultuser", appPassword, "/dav/diary.txt");
+        var shares = await GetAsync("vaultuser", appPassword, "/dav-shares/");
+
+        await Expect(account.AppPassword("Phone")).ToContainTextAsync("Opens KeePass only");
+        inside.Should().Be(HttpStatusCode.OK);
+        outside.Should().Be(HttpStatusCode.NotFound);
+        shares.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task AppPassword_WhenItsFolderIsDeleted_SaysItOpensNothing()
+    {
+        var password = $"Gone-{Guid.NewGuid():N}";
+        await using var context = await fixture.NewContextAsync();
+        var page = await context.NewPageAsync();
+        page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
+        await fixture.InviteAndChoosePasswordAsync(page, "goneuser", "Gone user", password);
+        await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("goneuser", password);
+        await Expect(TidholdE2EFixture.SignedInAs(page, "Gone user")).ToBeVisibleAsync();
+        var files = await FilesPage.OpenAsync(page, fixture.BaseAddress);
+        await files.CreateFolderAsync("KeePass");
+        var account = await AccountPage.OpenAsync(page, fixture.BaseAddress);
+        var appPassword = await account.CreateAppPasswordAsync("Phone", password, "KeePass");
+
+        files = await FilesPage.OpenAsync(page, fixture.BaseAddress);
+        await files.DeleteAsync("KeePass");
+        await Expect(files.FolderLink("KeePass")).ToHaveCountAsync(0);
+        await files.CreateFolderAsync("KeePass");
+        account = await AccountPage.OpenAsync(page, fixture.BaseAddress);
+        var listing = await PropfindAsync("goneuser", appPassword);
+
+        await Expect(account.AppPassword("Phone")).ToContainTextAsync("KeePass was deleted or replaced. This password opens nothing.");
+        listing.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task HidePresence_WhenTicked_StaysHiddenAfterReloading()
     {
         var (context, page) = await fixture.SignInNewUserAsync($"pres{Guid.NewGuid():N}"[..12]);
@@ -173,6 +226,15 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         await page.GotoAsync(new Uri(fixture.BaseAddress, "#/link/unknown-token").ToString());
 
         await Expect(new LinkPage(page).Heading).ToHaveTextAsync("Link not valid");
+    }
+
+    private async Task<HttpStatusCode> GetAsync(string userName, string appPassword, string path)
+    {
+        using var client = new HttpClient { BaseAddress = fixture.BaseAddress };
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{userName}:{appPassword}")));
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        return response.StatusCode;
     }
 
     private async Task<HttpStatusCode> PropfindAsync(string userName, string appPassword)

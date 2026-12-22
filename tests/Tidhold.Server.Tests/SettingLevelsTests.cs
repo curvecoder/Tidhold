@@ -130,6 +130,8 @@ public sealed class SettingLevelsTests
     [InlineData("Tidhold:Trash:PurgeBatchSize")]
     [InlineData("Tidhold:BlockList:PurgeInterval")]
     [InlineData("Tidhold:Search:MaximumResults")]
+    [InlineData("Tidhold:TextEditor:Extensions")]
+    [InlineData("Tidhold:TextEditor:MaximumBytes")]
     [InlineData("Tidhold:Thumbnails:Quality")]
     [InlineData("Tidhold:Files:FlushToDiskBytes")]
     [InlineData("Tidhold:Passwords:BusyWarningInterval")]

@@ -449,6 +449,10 @@ export interface AppPassword {
   name: string
   createdAt: string
   lastUsedAt: string | null
+  /** The only folder of the account it opens, or null when it opens all the files (ADR 0044). */
+  folder: string | null
+  /** Whether that folder was deleted or replaced since: the password then opens nothing. */
+  folderDetached: boolean
 }
 
 /** A new app password, with the password shown this once. */

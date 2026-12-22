@@ -25,11 +25,29 @@
 | **Download as .zip** | Folders | Downloads the folder as a `.zip` archive. |
 | **Preview** | Office documents, when the server makes previews | Opens a PDF view of the document in a new tab. |
 | **Versions** | Files | Lists the earlier contents of the file. See [Versions](05-versions.md). |
+| **Edit** | Text files | Opens the file in the text editor, with a preview for Markdown. See [Edit a text file](#edit-a-text-file). |
 | **Share with people** | Folders | Gives other accounts access to the folder. See [Share a folder](08-share-panel.md). |
 | **Public link** | Files and folders | Makes a link for people without an account. See [Public links](10-public-links.md). |
 | **Rename** | Files and folders | Changes the name. |
 | **Move** | Files and folders | Moves the entry into another folder. Type the folder path, or leave the field empty for your home. |
 | **Delete** | Files and folders | Moves the entry to the trash, after a confirmation. See [Trash](06-trash.md). |
+
+## Edit a text file
+
+**Edit** opens a text file, such as a `.txt`, `.md`, `.csv` or `.json`, in an editor above the list of files. The administrator
+chooses the extensions and the largest size (1 MiB by default, see
+[the configuration reference](../configuration.md#text-editor)). A Markdown file has **Write** and **Preview** buttons.
+The preview shows headings, lists, quotes, code, emphasis and web links, and shows any HTML as plain text.
+
+**Save** writes the file and keeps its earlier content as a version. If someone changed the file since you opened it,
+from another browser or a device that syncs over WebDAV, the save is refused and the editor says so:
+
+- **Reload the file** shows their version. Your changes are lost.
+- **Keep my text** keeps your changes. The next **Save** replaces their version, which stays among the file's
+  [versions](05-versions.md).
+
+A file that is not UTF-8 text does not open. Download it to open it with another program. In a folder shared with you
+with the right **Can view**, the editor shows the file without letting you change it.
 
 ## Notes
 

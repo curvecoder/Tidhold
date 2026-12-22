@@ -25,11 +25,33 @@
 | **Télécharger en .zip** | Dossiers | Télécharge le dossier dans une archive `.zip`. |
 | **Aperçu** | Documents bureautiques, si le serveur produit des aperçus | Ouvre le document en PDF dans un nouvel onglet. |
 | **Versions** | Fichiers | Affiche les contenus antérieurs du fichier. Voir [Versions](05-versions.fr.md). |
+| **Modifier** | Fichiers texte | Ouvre le fichier dans l'éditeur de texte, avec un aperçu pour le Markdown. Voir [Modifier un fichier texte](#modifier-un-fichier-texte). |
 | **Partager avec des personnes** | Dossiers | Donne accès au dossier à d'autres comptes. Voir [Partager un dossier](08-share-panel.fr.md). |
 | **Lien public** | Fichiers et dossiers | Crée un lien pour des personnes sans compte. Voir [Liens publics](10-public-links.fr.md). |
 | **Renommer** | Fichiers et dossiers | Change le nom. |
 | **Déplacer** | Fichiers et dossiers | Déplace l'élément dans un autre dossier. Saisissez le chemin du dossier, ou laissez le champ vide pour le placer dans votre dossier personnel. |
 | **Supprimer** | Fichiers et dossiers | Place l'élément dans la corbeille, après confirmation. Voir [Corbeille](06-trash.fr.md). |
+
+## Modifier un fichier texte
+
+**Modifier** ouvre un fichier texte, par exemple un `.txt`, un `.md`, un `.csv` ou un `.json`, dans un éditeur placé
+au-dessus de la liste des fichiers. L'administrateur choisit les extensions acceptées et la taille maximale (1 Mio par défaut, voir
+[la référence de configuration](../configuration.fr.md#éditeur-de-texte)). Pour un fichier Markdown, les boutons
+**Écrire** et **Aperçu** permettent de passer du texte à sa mise en page. L'aperçu affiche les titres, les listes, les
+citations, le code, l'emphase et les liens web. Si le fichier contient du HTML, l'aperçu l'affiche tel quel, comme du
+texte.
+
+**Enregistrer** écrit le fichier et conserve son contenu précédent comme version. Si quelqu'un a modifié le fichier
+depuis que vous l'avez ouvert, depuis un autre navigateur ou un appareil synchronisé par WebDAV, l'enregistrement est
+refusé et l'éditeur vous prévient. Deux choix s'offrent alors à vous :
+
+- **Recharger le fichier** affiche sa version. Vos modifications sont perdues.
+- **Garder mon texte** conserve vos modifications. Le prochain **Enregistrer** remplace sa version, qui reste
+  disponible dans les [versions](05-versions.fr.md) du fichier.
+
+Un fichier qui n'est pas du texte UTF-8 ne s'ouvre pas dans l'éditeur. Téléchargez-le pour l'ouvrir avec un autre
+programme. Dans un dossier partagé avec vous en **Peut consulter**, l'éditeur affiche le fichier sans permettre de le
+modifier.
 
 ## Remarques
 

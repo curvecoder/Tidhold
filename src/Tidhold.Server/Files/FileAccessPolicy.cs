@@ -4,13 +4,20 @@ using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Files;
 
-/// <summary>The space a path is resolved in: the user's own home, or a share they were given (ADR 0009).</summary>
+/// <summary>
+/// The space a path is resolved in: the user's own home, one folder of it (an app password limited to it, ADR 0044), or a share
+/// they were given (ADR 0009).
+/// </summary>
 /// <param name="ShareId">Share to open. None for the user's home.</param>
-internal readonly record struct FileSpace(Guid? ShareId)
+/// <param name="Folder">Folder of the home that is the top of the space, as a path from the home. None for the whole home.</param>
+internal readonly record struct FileSpace(Guid? ShareId, string? Folder = null)
 {
     public static FileSpace Home => default;
 
     public static FileSpace Share(Guid shareId) => new(shareId);
+
+    /// <summary>One folder of the user's home, whose entries are resolved below it as those of a share are.</summary>
+    public static FileSpace HomeFolder(string folder) => new(null, folder);
 }
 
 /// <summary>What a user may do in a space. Each level includes the ones before it.</summary>
@@ -92,7 +99,8 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
     /// </summary>
     public async Task<FileAccessDecision> AuthorizeAsync(Guid userId, FileSpace space, RelativePath path, SpaceAccess required, CancellationToken cancellationToken)
     {
-        var (ownerId, spaceFolder, access) = (userId, string.Empty, SpaceAccess.Owner);
+        // A folder of the home is checked below like a share's folder: inside the home, without a link, and existing.
+        var (ownerId, spaceFolder, access) = (userId, space.Folder ?? string.Empty, SpaceAccess.Owner);
         if (space.ShareId is { } shareId)
         {
             if (await shares.FindAsync(userId, shareId, cancellationToken).ConfigureAwait(false) is not { } opened)

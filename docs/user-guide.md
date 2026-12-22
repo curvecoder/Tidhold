@@ -47,7 +47,11 @@ This short walk-through takes about ten minutes. You need the invitation link an
 - **Get an earlier content of a file back:** select **Versions** on its row, then **Restore**. See
   [Versions](screens/05-versions.md).
 - **Open your files from a computer as a network drive:** make an app password on your account page and give the WebDAV
-  address it shows to your computer. See [Your account](screens/14-account.md).
+  address it shows to your computer. See [Open and save Office documents](guides/office-documents.md).
+- **Edit a text or Markdown file in the browser:** select **Edit** on its row. See
+  [Edit a text file](screens/02-files.md#edit-a-text-file).
+- **Keep a KeePass database on all your devices:** make one app password per device, limited to the database's folder.
+  See [Sync a KeePass database](guides/keepass.md).
 
 ### Sharing
 

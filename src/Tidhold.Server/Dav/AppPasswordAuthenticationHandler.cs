@@ -44,16 +44,24 @@ internal sealed class AppPasswordAuthenticationHandler(
             return AuthenticateResult.Fail("The credentials are not valid Basic credentials.");
         }
 
-        var user = await store.VerifyAsync(userName, password, Context.RequestAborted).ConfigureAwait(false);
-        if (user is null)
+        var verified = await store.VerifyAsync(userName, password, Context.RequestAborted).ConfigureAwait(false);
+        if (verified is not { User: var user })
         {
             failures.RecordFailure(Context, SecurityEventKind.AppPasswordFailed);
             return AuthenticateResult.Fail("Wrong user name or app password.");
         }
 
-        var identity = new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Name, user.UserName ?? userName)],
-            SchemeName);
+        List<Claim> claims = [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Name, user.UserName ?? userName)];
+        if (verified.Folder is { } folder)
+        {
+            claims.Add(new Claim(DavFolderLimit.ClaimType, folder));
+            if (verified.FolderDetached)
+            {
+                claims.Add(new Claim(DavFolderLimit.DetachedClaimType, bool.TrueString));
+            }
+        }
+
+        var identity = new ClaimsIdentity(claims, SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }
 

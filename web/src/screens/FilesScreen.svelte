@@ -1,6 +1,7 @@
 <script lang="ts">
   import { apiPath, type ApiClient } from '../lib/api'
   import type { FileEntry, FolderListing, PreviewCapabilities } from '../lib/contracts'
+  import { canEditText, type TextEditorCapabilities } from '../lib/texts'
   import type { Uploads } from '../lib/uploads.svelte'
   import { folderTracks, type Player, type TrackSource } from '../lib/player.svelte'
   import { archiveUrl, breadcrumbs, canWrite, contentUrl, joinPath, listUrl, spaceQuery } from '../lib/files'
@@ -28,6 +29,7 @@
   import LinkPanel from '../components/LinkPanel.svelte'
   import SharePanel from '../components/SharePanel.svelte'
   import VersionsPanel from '../components/VersionsPanel.svelte'
+  import TextEditor from '../components/TextEditor.svelte'
 
   let { api, uploads, player, path, share }: { api: ApiClient; uploads: Uploads; player: Player; path: string; share?: string } = $props()
 
@@ -36,6 +38,8 @@
   let sharing = $state<string | null>(null)
   let linking = $state<{ path: string; name: string; isFolder: boolean } | null>(null)
   let versioning = $state<{ path: string; name: string } | null>(null)
+  let editing = $state<{ path: string; name: string } | null>(null)
+  let editor = $state<TextEditorCapabilities>({ extensions: [], maximumBytes: 0 })
   const writable = $derived(listing !== null && canWrite(listing.access))
   let capabilities = $state<PreviewCapabilities>({ thumbnailExtensions: [], previewExtensions: [], mediaTypes: {} })
   let view = $state<FilesView>(readView(localStorage.getItem(viewStorageKey)))
@@ -99,6 +103,14 @@
     )
   })
 
+  // Without the list, no file has an Edit button. The folder still loads.
+  $effect(() => {
+    void api.get<TextEditorCapabilities>('/api/files/editor').then(
+      (result) => (editor = result),
+      () => undefined,
+    )
+  })
+
   $effect(() => {
     void path
     void share
@@ -106,6 +118,7 @@
     sharing = null
     linking = null
     versioning = null
+    editing = null
     viewing = null
     void load()
   })
@@ -234,6 +247,12 @@
   {/key}
 {/if}
 
+{#if editing !== null}
+  {#key editing.path}
+    <TextEditor {api} path={editing.path} name={editing.name} {share} canWrite={writable} onSaved={load} onClose={() => (editing = null)} />
+  {/key}
+{/if}
+
 {#if versioning !== null}
   {#key versioning.path}
     <VersionsPanel {api} path={versioning.path} name={versioning.name} {share} canWrite={writable} onRestored={load} onClose={() => (versioning = null)} />
@@ -304,6 +323,7 @@
             onEnqueue={trackOf(entry) >= 0 ? () => player.enqueue(tracks[trackOf(entry)]) : undefined}
             onShare={listing.access === 'owner' && share === undefined ? () => (sharing = joinPath(path, entry.name)) : undefined}
             onVersions={() => (versioning = { path: joinPath(path, entry.name), name: entry.name })}
+            onEdit={!entry.isFolder && canEditText(entry.name, entry.size, editor) ? () => (editing = { path: joinPath(path, entry.name), name: entry.name }) : undefined}
             onLink={listing.access === 'owner' && share === undefined
               ? () => (linking = { path: joinPath(path, entry.name), name: entry.name, isFolder: entry.isFolder })
               : undefined}

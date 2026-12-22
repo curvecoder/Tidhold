@@ -108,6 +108,47 @@ describe('ApiClient', () => {
   })
 })
 
+describe('ApiClient for the text editor', () => {
+  it('readFile_WhenTheServerSendsATag_ReturnsTheBytesAndTheTag', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response('abc', { status: 200, headers: { ETag: '"1-3"' } }))
+    const client = new ApiClient(fetcher)
+
+    const file = await client.readFile('notes.txt', 'share-1')
+
+    expect(fetcher.mock.calls[0][0]).toBe('/api/files/content?path=notes.txt&share=share-1')
+    expect(new TextDecoder().decode(file.bytes)).toBe('abc')
+    expect(file.etag).toBe('"1-3"')
+  })
+
+  it('readFile_WhenTheServerRefuses_ThrowsAnApiError', async () => {
+    const client = new ApiClient(vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(404, { title: 'This file does not exist.' })))
+
+    const error = await client.readFile('notes.txt').catch((caught: unknown) => caught)
+
+    expect((error as ApiError).status).toBe(404)
+  })
+
+  it('save_WhenATagIsGiven_SendsItAsIfMatchAndReturnsTheNewTag', async () => {
+    const uploader = vi.fn().mockResolvedValue({ status: 201, body: '{"name":"notes.txt","isFolder":false,"size":3,"modifiedAt":"2026-12-22T10:00:00Z"}', etag: '"2-3"' })
+    const client = new ApiClient(vi.fn<typeof fetch>(), uploader)
+
+    const tag = await client.save('notes.txt', new Blob(['abc']), '"1-3"')
+
+    const request = uploader.mock.calls[0][0] as { url: string; headers: Record<string, string> }
+    expect(request.url).toBe('/api/files/content?path=notes.txt&overwrite=true')
+    expect(request.headers['If-Match']).toBe('"1-3"')
+    expect(tag).toBe('"2-3"')
+  })
+
+  it('save_WhenTheFileChangedSinceItWasRead_ThrowsAnApiErrorWith412', async () => {
+    const client = new ApiClient(vi.fn<typeof fetch>(), () => Promise.resolve({ status: 412, body: '{"title":"The file changed since it was read."}' }))
+
+    const error = await client.save('notes.txt', new Blob(['abc']), '"1-3"').catch((caught: unknown) => caught)
+
+    expect((error as ApiError).status).toBe(412)
+  })
+})
+
 describe('describeError', () => {
   it('describeError_WhenTheProblemHasFieldErrors_ListsThem', () => {
     const error = new ApiError(400, { title: 'One or more validation errors occurred.', errors: { name: ['Give the group a name.'], other: ['Second.'] } })

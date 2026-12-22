@@ -24,6 +24,19 @@ internal static class DavTestClients
         return (body.GetProperty("id").GetGuid(), body.GetProperty("password").GetString() ?? string.Empty);
     }
 
+    /// <summary>Asks for an app password limited to <paramref name="folder"/>, and returns the answer as it comes.</summary>
+    public static Task<HttpResponseMessage> RequestFolderPasswordAsync(ShareTestSession session, string name, string? folder) =>
+        session.Api.PostAsync("/api/account/app-passwords", new { name, currentPassword = AccountSeeder.Password, folder }, Token);
+
+    /// <summary>A client whose app password opens <paramref name="folder"/> of the account only.</summary>
+    public static async Task<HttpClient> FolderDeviceAsync(TidholdServerFactory factory, ShareTestSession session, string userName, string folder)
+    {
+        using var response = await RequestFolderPasswordAsync(session, "KeePass", folder);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var body = await response.ReadJsonAsync(Token);
+        return Client(factory, userName, body.GetProperty("password").GetString() ?? string.Empty);
+    }
+
     /// <summary>A client with its own app password, as a second device of the same account is.</summary>
     public static async Task<HttpClient> DeviceAsync(TidholdServerFactory factory, ShareTestSession session, string userName, string device)
     {
@@ -81,6 +94,13 @@ internal static class DavTestClients
 
     /// <summary>The token of a granted lock, with its angle brackets as the <c>Lock-Token</c> header gives it.</summary>
     public static string LockTokenOf(HttpResponseMessage response) => response.Headers.GetValues("Lock-Token").Single();
+
+    /// <summary>The <c>getetag</c> of each entry of a PROPFIND answer, in its order.</summary>
+    public static async Task<List<string>> EntityTagsAsync(HttpResponseMessage response)
+    {
+        var document = XDocument.Parse(await response.Content.ReadAsStringAsync(Token));
+        return [.. document.Descendants(Dav + "getetag").Select(tag => tag.Value)];
+    }
 
     public static async Task<List<(string Href, bool IsCollection, string? Length)>> MultistatusAsync(HttpResponseMessage response)
     {

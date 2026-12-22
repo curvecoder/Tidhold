@@ -10,6 +10,10 @@ Each page exists in English (`page.md`) and in French (`page.fr.md`), with the s
 - [Screens](user-guide.md#screens): one page per screen, with an annotated screenshot.
 - [Back up a phone's photos](guides/photo-backup.md): installing Tidhold on a phone and backing up its photos over
   WebDAV.
+- [Sync a KeePass database](guides/keepass.md): one database on a computer and phones, with an app password limited to
+  its folder, and what happens on a conflict.
+- [Open and save Office documents](guides/office-documents.md): a network drive on Windows, macOS or Linux, and
+  LibreOffice's own WebDAV connection.
 
 ## Running a server
 

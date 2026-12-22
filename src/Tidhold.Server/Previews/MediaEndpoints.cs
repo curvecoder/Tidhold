@@ -34,7 +34,7 @@ internal static class MediaEndpoints
     {
         context.Response.Headers.CacheControl = cacheControl;
         context.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("inline") { FileNameStar = file.Name }.ToString();
-        var entityTag = new EntityTagHeaderValue($"\"{file.LastWriteTimeUtc.Ticks:x}-{file.Length:x}\"");
+        var entityTag = FileEntityTag.Of(file);
         return TypedResults.PhysicalFile(file.FullName, type, lastModified: new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero), entityTag: entityTag, enableRangeProcessing: true);
     }
 }

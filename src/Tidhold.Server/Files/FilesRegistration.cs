@@ -62,7 +62,23 @@ internal static class FilesRegistration
 
         // Registered after the database, so that the migrations have run when it reads the locations.
         services.AddHostedService<UploadLeftoverStartup>();
-        return services.AddTrash(configuration).AddHomeMoves(configuration).AddQuotas(configuration);
+        return services.AddTrash(configuration).AddHomeMoves(configuration).AddQuotas(configuration).AddTextEditor(configuration);
+    }
+
+    /// <summary>What the interface's text editor may open (ADR 0044).</summary>
+    private static IServiceCollection AddTextEditor(this IServiceCollection services, IConfiguration configuration)
+    {
+        const string editor = TextEditorOptions.SectionName;
+        services.AddOptions<TextEditorOptions>()
+            .Bind(configuration.GetSection(editor))
+            .Validate(
+                options => options.MaximumBytes is >= 1 and <= TextEditorOptions.LargestMaximumBytes,
+                $"The setting {editor}:MaximumBytes must be between 1 and {TextEditorOptions.LargestMaximumBytes}.")
+            .Validate(
+                options => options.Extensions.All(extension => extension.Length > 1 && extension.StartsWith('.') && extension.IndexOfAny(['/', '\\']) < 0),
+                $"The setting {editor}:Extensions must list extensions that start with a dot, such as .txt.")
+            .ValidateOnStart();
+        return services;
     }
 
     /// <summary>Storage limits per account and the cache of what each one uses (ADR 0021).</summary>
@@ -159,6 +175,7 @@ internal static class FilesRegistration
         files.MapPost("/folders", FileEndpoints.CreateFolderAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider)).RequireScope(ApiScopes.FilesWrite).Produces<FileEntry>(StatusCodes.Status201Created);
         files.MapGet("/content", FileEndpoints.DownloadAsync).RequireScope(ApiScopes.FilesRead);
         files.MapGet("/archive", FileEndpoints.ArchiveAsync).RequireScope(ApiScopes.FilesRead);
+        files.MapGet("/editor", (IOptions<TextEditorOptions> editor) => new TextEditorCapabilities(editor.Value.Extensions, editor.Value.MaximumBytes)).CookieOnly();
         files.MapPost("/move", FileOrganizationEndpoints.MoveAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider)).RequireScope(ApiScopes.FilesWrite);
         files.MapDelete(string.Empty, FileOrganizationEndpoints.DeleteAsync).RequireScope(ApiScopes.FilesWrite);
         files.MapPut("/content", FileEndpoints.UploadAsync).WithMetadata(new UploadSizeLimit(endpoints.ServiceProvider)).AddEndpointFilter(ShareUploadActivity.RecordAsync).RequireScope(ApiScopes.FilesWrite);

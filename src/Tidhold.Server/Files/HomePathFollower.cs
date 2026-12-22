@@ -5,7 +5,7 @@ namespace Tidhold.Server.Files;
 
 /// <summary>
 /// Keeps shares and public links on their file or folder when an entry of a home is moved or deleted, through any space
-/// (ADRs 0009, 0010 and 0028). Paths are compared the way the file system compares names, so that an entry Windows sees as the
+/// (ADRs 0009, 0010 and 0028), and folder-limited app passwords on their folder when it moves, detached when it goes (ADR 0044). Paths are compared the way the file system compares names, so that an entry Windows sees as the
 /// same one is followed.
 /// </summary>
 internal sealed class HomePathFollower(TidholdDbContext database, FileVersionStore versions, FileLockStore locks)
@@ -27,6 +27,12 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
             link.Path = to + link.Path[from.Length..];
         }
 
+        // An app password limited to a folder stays on it, so a renamed folder keeps syncing with the same password (ADR 0044).
+        foreach (var password in await AppPasswordsAtOrBelowAsync(ownerId, from, cancellationToken).ConfigureAwait(false))
+        {
+            password.Folder = to + password.Folder?[from.Length..];
+        }
+
         // Versions follow their file, so that a renamed file keeps its history (ADR 0028).
         foreach (var version in await VersionsAtOrBelowAsync(ownerId, from, cancellationToken).ConfigureAwait(false))
         {
@@ -36,12 +42,22 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
         await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Removes the shares, with their grants, the links and the versions at or below an entry that is deleted or replaced.</summary>
+    /// <summary>
+    /// Removes the shares, with their grants, the links and the versions at or below an entry that is deleted or replaced, and
+    /// detaches the app passwords limited to a folder there.
+    /// </summary>
     public async Task ForgetAsync(Guid ownerId, string removed, CancellationToken cancellationToken)
     {
         locks.Forget(ownerId, removed);
         database.Shares.RemoveRange(await SharesAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false));
         database.PublicLinks.RemoveRange(await LinksAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false));
+
+        // Whatever comes to the same path later, a new folder or one moved over it, was never given to the device (ADR 0044).
+        foreach (var password in await AppPasswordsAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false))
+        {
+            password.FolderDetached = true;
+        }
+
         await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         // The versions of a file that is gone must not show on a new file of the same name, which another user may read (ADR 0028).
@@ -71,6 +87,12 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
     {
         var owned = await database.Shares.Where(share => share.OwnerId == ownerId).ToListAsync(cancellationToken).ConfigureAwait(false);
         return [.. owned.Where(share => IsAtOrBelow(share.Path, path))];
+    }
+
+    private async Task<List<Dav.AppPassword>> AppPasswordsAtOrBelowAsync(Guid ownerId, string path, CancellationToken cancellationToken)
+    {
+        var limited = await database.AppPasswords.Where(password => password.UserId == ownerId && password.Folder != null).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. limited.Where(password => password.Folder is { } limit && IsAtOrBelow(limit, path))];
     }
 
     private async Task<List<PublicLink>> LinksAtOrBelowAsync(Guid ownerId, string path, CancellationToken cancellationToken)

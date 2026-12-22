@@ -55,11 +55,17 @@ internal sealed class ApiSession : IDisposable
         SendAsync(HttpMethod.Put, path, body, _antiforgeryToken, cancellationToken);
 
     /// <summary>Sends raw content, as the interface does for an upload.</summary>
-    public async Task<HttpResponseMessage> SendContentAsync(HttpMethod method, string path, HttpContent content, CancellationToken cancellationToken)
+    public Task<HttpResponseMessage> SendContentAsync(HttpMethod method, string path, HttpContent content, CancellationToken cancellationToken) =>
+        SendContentAsync(method, path, content, cancellationToken, _ => { });
+
+    /// <summary>Sends raw content with headers of the test's choosing, such as the If-Match of the interface's editor.</summary>
+    public async Task<HttpResponseMessage> SendContentAsync(
+        HttpMethod method, string path, HttpContent content, CancellationToken cancellationToken, Action<System.Net.Http.Headers.HttpRequestHeaders> headers)
     {
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative)) { Content = content };
         request.Headers.Add("Origin", "https://localhost");
         request.Headers.Add(AntiforgeryHeader, AntiforgeryToken);
+        headers(request.Headers);
         return await _client.SendAsync(request, cancellationToken);
     }
 

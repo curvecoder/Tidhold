@@ -49,16 +49,23 @@ public sealed class AccountPage(IPage page) : BasePage(page)
 
     public ILocator NewAppPassword => Page.GetByTestId("new-app-password");
 
-    /// <summary>Creates an app password and returns it as shown, the one time it is.</summary>
-    public async Task<string> CreateAppPasswordAsync(string name, string currentPassword)
+    /// <summary>Creates an app password, limited to one folder when one is given, and returns it as shown, the one time it is.</summary>
+    public async Task<string> CreateAppPasswordAsync(string name, string currentPassword, string? folder = null)
     {
         var section = AppPasswords;
         await section.GetByLabel("Name", new LocatorGetByLabelOptions { Exact = true }).FillAsync(name);
+        if (folder is not null)
+        {
+            await section.GetByLabel("Folder (optional)").FillAsync(folder);
+        }
+
         await section.GetByLabel("Current password").FillAsync(currentPassword);
         await section.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Create an app password" }).ClickAsync();
         await Assertions.Expect(NewAppPassword).ToBeVisibleAsync();
         return await NewAppPassword.InnerTextAsync();
     }
+
+    public ILocator AppPassword(string name) => AppPasswords.GetByRole(AriaRole.Listitem).Filter(new LocatorFilterOptions { HasText = name });
 
     public async Task RevokeAppPasswordAsync(string name)
     {

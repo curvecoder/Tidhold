@@ -13,6 +13,7 @@
   let passwords = $state<AppPassword[]>([])
   let name = $state('')
   let currentPassword = $state('')
+  let folder = $state('')
   let created = $state<CreatedAppPassword | null>(null)
   let copied = $state(false)
   const loading = new Task()
@@ -32,11 +33,11 @@
     copied = false
     let result: CreatedAppPassword | null = null
     const request = async () => {
-      result = await api.post<CreatedAppPassword>('/api/account/app-passwords', { name, currentPassword })
+      result = await api.post<CreatedAppPassword>('/api/account/app-passwords', { name, currentPassword, folder: folder.trim() === '' ? null : folder.trim() })
     }
     if (await creating.run(request)) {
       created = result
-      name = currentPassword = ''
+      name = currentPassword = folder = ''
       await load()
     }
   }
@@ -80,6 +81,11 @@
       {#each passwords as password (password.id)}
         <li>
           <span class="name">{password.name}</span>
+          {#if password.folder !== null && password.folderDetached}
+            <span class="detached">{t('app-passwords.folder-detached', { folder: password.folder })}</span>
+          {:else}
+            <span class="muted">{password.folder === null ? t('app-passwords.all-files') : t('app-passwords.folder-only', { folder: password.folder })}</span>
+          {/if}
           <span class="muted">
             {password.lastUsedAt === null
               ? t('app-passwords.never-used', { date: formatDateTime(password.createdAt) })
@@ -104,6 +110,8 @@
   {/if}
   <form onsubmit={onSubmit(create)}>
     <label>{t('app-passwords.name')} <input bind:value={name} required maxlength="100" placeholder={t('app-passwords.name-example')} /></label>
+    <label>{t('app-passwords.folder')} <input bind:value={folder} maxlength="4096" placeholder="KeePass" aria-describedby="app-password-folder-hint" /></label>
+    <p class="muted" id="app-password-folder-hint">{t('app-passwords.folder-hint')}</p>
     <label>{t('password.current')} <input type="password" bind:value={currentPassword} required autocomplete="current-password" /></label>
     <ErrorText message={creating.error} />
     <div class="actions"><button disabled={creating.busy}>{t('app-passwords.create')}</button></div>
@@ -136,6 +144,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
+  }
+
+  .detached {
+    color: var(--danger);
   }
 
   .name {

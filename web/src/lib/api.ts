@@ -1,7 +1,7 @@
 import type { FileEntry } from './contracts'
 import { contentUrl } from './files'
 import { currentLanguage, t } from './i18n.svelte'
-import { browserUploader, type Uploader } from './upload'
+import { browserUploader, type Uploader, type UploadResponse } from './upload'
 /** Header that carries the anti-forgery token on every request that changes something (ADR 0006). */
 export const antiforgeryHeader = 'X-XSRF-TOKEN'
 
@@ -69,10 +69,43 @@ export class ApiClient {
 
   /** Sends a file to a path of the home, replacing an existing file only when asked. */
   async upload(path: string, body: Blob, options: UploadOptions = {}): Promise<FileEntry> {
+    const response = await this.#upload(path, body, options, {})
+    return JSON.parse(response.body) as FileEntry
+  }
+
+  /** The bytes of a file with the tag of the version read, which the editor sends back when it saves (ADR 0044). */
+  async readFile(path: string, share?: string): Promise<{ bytes: ArrayBuffer; etag: string | null }> {
+    const response = await this.fetcher(contentUrl(path, share), {
+      method: 'GET',
+      headers: { 'Accept-Language': currentLanguage() },
+      credentials: 'same-origin',
+      cache: 'no-store',
+    })
+    if (!response.ok) {
+      throw new ApiError(response.status, await readProblem(response), secondsOf(response.headers.get('Retry-After')))
+    }
+
+    return { bytes: await response.arrayBuffer(), etag: response.headers.get('ETag') }
+  }
+
+  /**
+   * Replaces a file only if it is still the version whose tag is given, and returns the tag of the new version. A file
+   * changed meanwhile is refused with 412.
+   */
+  async save(path: string, body: Blob, ifMatch: string, share?: string): Promise<string | null> {
+    const response = await this.#upload(path, body, { overwrite: true, share }, { 'If-Match': ifMatch })
+    return response.etag ?? null
+  }
+
+  delete(path: string): Promise<void> {
+    return this.#send<void>('DELETE', path)
+  }
+
+  async #upload(path: string, body: Blob, options: UploadOptions, conditions: Record<string, string>): Promise<UploadResponse> {
     const overwrite = options.overwrite === true ? '&overwrite=true' : ''
     const response = await this.uploader({
       url: `${contentUrl(path, options.share)}${overwrite}`,
-      headers: { Accept: 'application/json', 'Accept-Language': currentLanguage(), [antiforgeryHeader]: this.#antiforgeryToken },
+      headers: { Accept: 'application/json', 'Accept-Language': currentLanguage(), [antiforgeryHeader]: this.#antiforgeryToken, ...conditions },
       body,
       onProgress: options.onProgress ?? (() => undefined),
       signal: options.signal,
@@ -82,11 +115,7 @@ export class ApiClient {
       throw new ApiError(response.status, await readProblem(answer), secondsOf(response.retryAfter))
     }
 
-    return JSON.parse(response.body) as FileEntry
-  }
-
-  delete(path: string): Promise<void> {
-    return this.#send<void>('DELETE', path)
+    return response
   }
 
   async #send<T>(method: string, path: string, body?: unknown): Promise<T> {

@@ -57,6 +57,12 @@ Créez un mot de passe d'application par appareil et donnez-lui un nom. Copiez-l
 mot de passe d'application donne accès à vos fichiers uniquement, jamais à votre compte. **Révoquer** coupe l'accès de
 l'appareil. Pour un exemple complet, voir [Sauvegarder les photos d'un téléphone](../guides/photo-backup.fr.md).
 
+Le champ **Dossier (facultatif)** limite le mot de passe à un seul de vos dossiers, par exemple `KeePass`. L'appareil
+voit alors ce dossier comme la racine de l'adresse WebDAV, et rien d'autre : ni vos autres fichiers, ni les dossiers
+partagés avec vous. La liste indique le dossier ouvert par chaque mot de passe. Si vous renommez ou déplacez ce
+dossier, le mot de passe le suit. Si vous le supprimez, ou le remplacez par un autre dossier, le mot de passe n'ouvre
+plus rien, et la liste vous le signale. Révoquez-le alors et créez-en un nouveau.
+
 ## Jetons d'API
 
 Un jeton d'API permet à un script ou à un programme d'utiliser Tidhold en votre nom. Il ne dispose que des droits que

@@ -44,9 +44,32 @@ internal static class DavWriteEndpoints
         };
     }
 
-    public static Task<IResult> DeleteAsync(
-        HttpContext context, string? path, FileRequestResolver resolver, HomePathFollower follower, TrashStore trash, UserManager<TidholdUser> users, ILoggerFactory loggers) =>
-        FileOrganizationEndpoints.DeleteAsync(context, path, resolver, follower, trash, users, loggers);
+    public static async Task<IResult> DeleteAsync(
+        HttpContext context,
+        string? path,
+        FileRequestResolver resolver,
+        HomePathFollower follower,
+        TrashStore trash,
+        UserManager<TidholdUser> users,
+        FileVersionStore versions,
+        ILoggerFactory loggers)
+    {
+        // A path that cannot be resolved is left to the delete, which answers why.
+        var (grant, relative, _) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
+        if (grant is null)
+        {
+            return await FileOrganizationEndpoints.DeleteAsync(context, path, resolver, follower, trash, users, loggers).ConfigureAwait(false);
+        }
+
+        // Held like a replace, so that a replace cannot slip between the check of the tag and the delete it allows.
+        using var held = await versions.HoldAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
+        if (!WritePreconditions.Of(context.Request).Allow(grant.FullPath))
+        {
+            return WritePreconditions.Refusal();
+        }
+
+        return await FileOrganizationEndpoints.DeleteAsync(context, path, resolver, follower, trash, users, loggers).ConfigureAwait(false);
+    }
 
     public static async Task<IResult> MkcolAsync(HttpContext context, string? path, FileRequestResolver resolver, HomePathFollower follower)
     {
