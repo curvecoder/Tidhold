@@ -9,7 +9,7 @@ namespace Tidhold.Server.Calendars;
 
 /// <summary>
 /// The calendars and address books of the signed-in account, from the Account page (ADR 0045): listed with their addresses,
-/// created, renamed, deleted and shared. Only the owner manages a collection. To anyone else it does not exist.
+/// created, renamed, deleted, shared, and filled from an imported file. Only the owner manages a collection. To anyone else it does not exist.
 /// </summary>
 internal static class PimCollectionEndpoints
 {
@@ -23,6 +23,7 @@ internal static class PimCollectionEndpoints
         collections.MapPost(string.Empty, CreateAsync);
         collections.MapPut("/{id:guid}", ChangeAsync);
         collections.MapDelete("/{id:guid}", DeleteAsync);
+        collections.MapPost("/{id:guid}/import", PimImportEndpoints.ImportAsync).WithMetadata(new PimImportEndpoints.PimImportBodyLimit(endpoints.ServiceProvider));
         collections.MapPut("/{id:guid}/grants", PimGrantEndpoints.GrantAsync);
         collections.MapDelete("/{id:guid}/grants/{kind}/{granteeId:guid}", PimGrantEndpoints.RevokeAsync);
         return endpoints;

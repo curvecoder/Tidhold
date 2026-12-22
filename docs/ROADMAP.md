@@ -55,5 +55,5 @@
 | T42 | Interface finishing: the last browser confirmations replaced by the app's dialog, the administration header fixed in French, "New text file" in the New menu, the interface split into chunks loaded on demand, hidden conversations listed and shown again, a folder picker to move files, calendar rows and the storage table aligned | done |
 | T43 | Public links page: every share and drop link of the account with its expiry and downloads, extended or removed from one place | done (ADR 0047) |
 | T44 | Deleted calendars and address books go to the trash, and a clear page instead of an error when the server is opened in plain HTTP without the proxy | done (ADR 0048) |
-| T45 | vCard 4 accepted for contacts, import of `.ics` and `.vcf` files from the interface | |
+| T45 | vCard 4 accepted for contacts, import of `.ics` and `.vcf` files from the interface | done (ADR 0049) |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

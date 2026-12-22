@@ -439,6 +439,8 @@ module maps no route and the Account page hides it.
 | `Tidhold:Calendars:ObjectsPerRead` | `50` | Events, tasks or cards read from the database at once while an answer is written. A report holds at most this many objects in memory. Between 1 and 500. |
 | `Tidhold:Calendars:ChangeRetentionDays` | `90` | Days a deleted event or card is remembered for the apps that sync changes. An app that comes back later is told to read the whole calendar again. 0 or more. |
 | `Tidhold:Calendars:NameMaximumLength` | `100` | Most characters of the name of a calendar or an address book. Between 1 and 200. |
+| `Tidhold:Calendars:MaximumImportBytes` | `10485760` | Largest `.ics` or `.vcf` file a user may import from the **Calendars and contacts** screen, in bytes. The file is held in memory while it is split. A larger one is refused with 413. At least 1024. Sensitive. |
+| `Tidhold:Calendars:MaximumImportObjects` | `10000` | Most events, tasks or cards one imported file may hold. A file with more is refused with 413 before anything is stored. At least 1. Sensitive. |
 
 ## Activity
 

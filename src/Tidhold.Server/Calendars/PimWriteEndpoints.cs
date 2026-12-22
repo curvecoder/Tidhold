@@ -151,7 +151,11 @@ internal static class PimWriteEndpoints
     private static XElement Answer(string href, IEnumerable<XName> names, int statusCode) =>
         new(WebDav + "response", new XElement(WebDav + "href", href), Propstat(names.Select(name => new XElement(name)), statusCode));
 
-    private static PimParseResult Parse(PimKind kind, string? text, string name)
+    /// <summary>
+    /// The facts of an object of this kind, or the precondition it breaks, with the checks every write applies: a device's
+    /// <c>PUT</c> and an import from the interface.
+    /// </summary>
+    public static PimParseResult Parse(PimKind kind, string? text, string name)
     {
         if (text is null)
         {

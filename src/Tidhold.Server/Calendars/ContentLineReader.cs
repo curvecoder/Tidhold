@@ -78,7 +78,8 @@ internal static class ContentLineReader
         return current.Length == 0 || Add(lines, current.ToString()) ? lines : null;
     }
 
-    private static bool Add(List<ContentLine> lines, string line)
+    /// <summary>One unfolded line split into its name, parameters and value, or null when it has no name or no colon.</summary>
+    public static ContentLine? ReadLine(string line)
     {
         // The name ends at the first semicolon or colon. A colon inside a quoted parameter value, as in CN="Doe: John",
         // does not end the parameters.
@@ -105,11 +106,21 @@ internal static class ContentLineReader
 
         if (nameEnd <= 0 || valueStart < 0)
         {
-            return false;
+            return null;
         }
 
         var parameters = valueStart - 1 > nameEnd ? line[(nameEnd + 1)..(valueStart - 1)] : string.Empty;
-        lines.Add(new ContentLine(line[..nameEnd].ToUpperInvariant(), parameters, line[valueStart..]));
+        return new ContentLine(line[..nameEnd].ToUpperInvariant(), parameters, line[valueStart..]);
+    }
+
+    private static bool Add(List<ContentLine> lines, string line)
+    {
+        if (ReadLine(line) is not { } content)
+        {
+            return false;
+        }
+
+        lines.Add(content);
         return true;
     }
 }

@@ -77,7 +77,7 @@ public sealed class CalendarClientReplayTests
 
         using var collection = await client.SendAsync(Propfind(book, "0", $"""<?xml version='1.0' encoding='UTF-8' ?><propfind xmlns="DAV:" xmlns:CARD="urn:ietf:params:xml:ns:carddav" xmlns:CS="{Server}"><prop><CARD:supported-address-data /><supported-report-set /><CS:getctag /><sync-token /></prop></propfind>"""), Token);
         var data = Found(ResponseOf(await MultistatusAsync(collection), book), CardDav + "supported-address-data");
-        data.Elements(CardDav + "address-data-type").Select(type => type.Attribute("version")?.Value).Should().Equal("3.0");
+        data.Elements(CardDav + "address-data-type").Select(type => type.Attribute("version")?.Value).Should().Equal("3.0", "4.0");
 
         var token = await SyncAsync(client, book, string.Empty, "<getetag />", expected: []);
         using var put = Put($"{book}ana-friend.vcf", Card("friend-1", "Friend"), create: true, mediaType: "text/vcard");

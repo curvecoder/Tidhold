@@ -27,6 +27,7 @@ internal static class PimXml
         StatusCodes.Status200OK => "HTTP/1.1 200 OK",
         StatusCodes.Status403Forbidden => "HTTP/1.1 403 Forbidden",
         StatusCodes.Status404NotFound => "HTTP/1.1 404 Not Found",
+        StatusCodes.Status415UnsupportedMediaType => "HTTP/1.1 415 Unsupported Media Type",
         StatusCodes.Status424FailedDependency => "HTTP/1.1 424 Failed Dependency",
         _ => $"HTTP/1.1 {statusCode}",
     };

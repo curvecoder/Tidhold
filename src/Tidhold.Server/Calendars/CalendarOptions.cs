@@ -54,6 +54,16 @@ internal sealed class CalendarOptions
     /// <summary>The retention of removals as a duration.</summary>
     public TimeSpan ChangeRetention() => TimeSpan.FromDays(ChangeRetentionDays);
 
+    /// <summary>
+    /// Largest <c>.ics</c> or <c>.vcf</c> file imported from the interface, in bytes. The file is held in memory while it is
+    /// split, so this bounds the memory of an import: years of a family's agenda, or a thousand contacts with photos given by
+    /// address, fit well under it.
+    /// </summary>
+    public int MaximumImportBytes { get; init; } = 10485760;
+
+    /// <summary>Most events, tasks or cards one imported file may hold. A file with more is refused before anything is stored.</summary>
+    public int MaximumImportObjects { get; init; } = 10000;
+
     /// <summary>Most characters of the name of a calendar or an address book.</summary>
     public int NameMaximumLength { get; init; } = 100;
 }

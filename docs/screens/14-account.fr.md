@@ -72,8 +72,9 @@ un mot de passe pour les fichiers n'ouvre aucun agenda.
 Vos agendas et carnets d'adresses ont leur propre écran : **Agendas et contacts**, dans la barre latérale ou dans le
 menu du compte, présent quand le serveur les propose. Il liste vos agendas et carnets d'adresses, avec l'adresse à indiquer à vos applications d'agenda et de
 contacts, ainsi que ceux que d'autres comptes partagent avec vous. **Renommer**, **Partager** et **Supprimer**
-s'appliquent à l'un d'eux. Un agenda ou un carnet supprimé part dans la [corbeille](06-trash.fr.md), d'où vous pouvez
-le restaurer. Le formulaire sous la liste crée un nouvel agenda ou carnet d'adresses. Pour configurer les
+s'appliquent à l'un d'eux. **Importer** le remplit à partir d'un fichier `.ics` ou `.vcf` exporté d'un autre service,
+puis indique sous sa ligne le nombre d'éléments ajoutés, remplacés ou refusés, avec le motif de chaque refus. Un agenda
+ou un carnet supprimé part dans la [corbeille](06-trash.fr.md), d'où vous pouvez le restaurer. Le formulaire sous la liste crée un nouvel agenda ou carnet d'adresses. Pour configurer les
 applications, voir [Synchroniser agendas et contacts](../guides/calendars-and-contacts.fr.md).
 
 ## Jetons d'API

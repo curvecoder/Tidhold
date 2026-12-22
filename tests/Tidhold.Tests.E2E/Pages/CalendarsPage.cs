@@ -41,6 +41,21 @@ public sealed class CalendarsPage(IPage page) : BasePage(page)
         await Assertions.Expect(Collection(newName)).ToBeVisibleAsync();
     }
 
+    /// <summary>The report of the last import, shown under the row of the calendar or address book it filled.</summary>
+    public ILocator ImportReport => Calendars.GetByTestId("import-report");
+
+    /// <summary>The objects of the last import that were refused, each with its name and reason.</summary>
+    public ILocator ImportRefusals => ImportReport.GetByRole(AriaRole.List, new LocatorGetByRoleOptions { Name = "Items refused" }).GetByRole(AriaRole.Listitem);
+
+    /// <summary>Imports a file into a collection the account owns, through the file picker its Import button opens, and waits for the report.</summary>
+    public async Task ImportAsync(string name, string fileName, string content)
+    {
+        var import = Collection(name).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Import", Exact = true });
+        var chooser = await Page.RunAndWaitForFileChooserAsync(() => import.ClickAsync());
+        await chooser.SetFilesAsync(new FilePayload { Name = fileName, MimeType = "application/octet-stream", Buffer = System.Text.Encoding.UTF8.GetBytes(content) });
+        await Assertions.Expect(ImportReport).ToBeVisibleAsync();
+    }
+
     /// <summary>Deletes a collection and answers the question the screen asks first.</summary>
     public async Task DeleteCollectionAsync(string name)
     {

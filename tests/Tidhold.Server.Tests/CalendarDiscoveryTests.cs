@@ -232,6 +232,8 @@ public sealed class CalendarDiscoveryTests
     [InlineData("MaximumSyncResults", "0")]
     [InlineData("ObjectsPerRead", "0")]
     [InlineData("ObjectsPerRead", "501")]
+    [InlineData("MaximumImportBytes", "100")]
+    [InlineData("MaximumImportObjects", "0")]
     public void Start_WhenACalendarSettingIsOutOfRange_FailsNamingIt(string name, string value)
     {
         using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { [$"Tidhold:Calendars:{name}"] = value });

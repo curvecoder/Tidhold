@@ -120,6 +120,8 @@ public sealed class SettingLevelsTests
     [InlineData("Tidhold:Calendars:MaximumRequestBytes")]
     [InlineData("Tidhold:Calendars:MaximumMultigetHrefs")]
     [InlineData("Tidhold:Calendars:MaximumSyncResults")]
+    [InlineData("Tidhold:Calendars:MaximumImportBytes")]
+    [InlineData("Tidhold:Calendars:MaximumImportObjects")]
     public void Find_WhenTheSettingWeakensAProtection_IsSensitive(string key)
     {
         var setting = Catalog.Find(key);

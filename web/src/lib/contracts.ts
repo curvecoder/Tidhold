@@ -519,6 +519,28 @@ export interface SharedCollection {
   href: string
 }
 
+/** An object of an imported file that the server did not store, and why. */
+export interface ImportRefusal {
+  /** Its rank in the file, from 1. */
+  position: number
+  /** The name of the card or the summary of the event, empty when it has none. */
+  label: string
+  reason: string
+}
+
+/** What an import of an .ics or a .vcf file did. */
+export interface ImportReport {
+  imported: number
+  /** Objects replaced because the collection held their UID. */
+  updated: number
+  refusedCount: number
+  /** The first refused objects, at most 20. */
+  refused: ImportRefusal[]
+  /** Why the import stopped before the end of the file, or null. */
+  stopped: 'collection-full' | 'quota' | null
+  notImported: number
+}
+
 /** The calendars and address books of the account, and the ones shared with it. */
 export interface CollectionList {
   owned: OwnedCollection[]

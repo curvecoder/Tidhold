@@ -56,6 +56,31 @@ describe('ApiClient', () => {
     expect(response.result).toBe('signed-in')
   })
 
+  it('postFile_WhenAFileIsGiven_SendsItsBytesWithTheAntiforgeryToken', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+    fetcher.mockResolvedValueOnce(jsonResponse(200, { antiforgeryToken: 'token-1' }))
+    fetcher.mockResolvedValueOnce(jsonResponse(200, { imported: 3 }))
+    const client = new ApiClient(fetcher)
+    await client.state()
+    const file = new Blob(['BEGIN:VCARD'], { type: 'text/vcard' })
+
+    const report = await client.postFile<{ imported: number }>('/api/collections/1/import', file)
+
+    const init = fetcher.mock.calls[1][1]
+    expect(init?.method).toBe('POST')
+    expect(init?.body).toBe(file)
+    expect((init?.headers as Record<string, string>)[antiforgeryHeader]).toBe('token-1')
+    expect((init?.headers as Record<string, string>)['Content-Type']).toBe('application/octet-stream')
+    expect(report.imported).toBe(3)
+  })
+
+  it('postFile_WhenTheServerRefuses_ThrowsAnApiErrorWithItsTitle', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(413, { title: 'Too large.' }))
+    const client = new ApiClient(fetcher)
+
+    await expect(client.postFile('/api/collections/1/import', new Blob(['x']))).rejects.toThrow('Too large.')
+  })
+
   it('delete_WhenTheServerAnswersNoContent_ReturnsUndefined', async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
     const client = new ApiClient(fetcher)

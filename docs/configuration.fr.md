@@ -523,6 +523,8 @@ disposition des téléphones, tablettes et ordinateurs en CalDAV et CardDAV (ADR
 | `Tidhold:Calendars:ObjectsPerRead` | `50` | Nombre d'événements, de tâches ou de fiches lus d'un coup dans la base pendant l'écriture d'une réponse. Un rapport ne garde jamais plus d'objets que cela en mémoire. Entre 1 et 500. |
 | `Tidhold:Calendars:ChangeRetentionDays` | `90` | Nombre de jours pendant lesquels le serveur garde la trace d'un événement ou d'une fiche supprimé, pour les applications qui synchronisent les changements. Une application qui revient plus tard doit relire tout l'agenda. 0 ou plus. |
 | `Tidhold:Calendars:NameMaximumLength` | `100` | Nombre maximal de caractères du nom d'un agenda ou d'un carnet d'adresses. Entre 1 et 200. |
+| `Tidhold:Calendars:MaximumImportBytes` | `10485760` | Taille maximale, en octets, d'un fichier `.ics` ou `.vcf` qu'un utilisateur importe depuis l'écran **Agendas et contacts**. Le fichier reste en mémoire pendant son découpage. Au-delà, il est refusé avec 413. Au moins 1024. Sensible. |
+| `Tidhold:Calendars:MaximumImportObjects` | `10000` | Nombre maximal d'événements, de tâches ou de fiches dans un fichier importé. Au-delà, le fichier est refusé avec 413 avant tout enregistrement. Au moins 1. Sensible. |
 
 ## Activité
 

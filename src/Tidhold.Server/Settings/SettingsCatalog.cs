@@ -86,7 +86,7 @@ internal sealed class SettingsCatalog
         "Tidhold:AutoBan:Enabled", "Tidhold:AutoBan:LockoutsBeforeBan", "Tidhold:AutoBan:Window", "Tidhold:AutoBan:Duration",
         "Tidhold:AutoBan:TrackedAddresses", "Tidhold:AutoBan:QueueCapacity", "Tidhold:AutoBan:MaximumEntries",
         "Tidhold:Calendars:MaximumObjectBytes", "Tidhold:Calendars:MaximumRequestBytes", "Tidhold:Calendars:MaximumMultigetHrefs",
-        "Tidhold:Calendars:MaximumSyncResults",
+        "Tidhold:Calendars:MaximumSyncResults", "Tidhold:Calendars:MaximumImportBytes", "Tidhold:Calendars:MaximumImportObjects",
         "Tidhold:Chat:RequestBodyLimit", "Tidhold:Chat:Directory",
         "Tidhold:Passwords:HashMemoryMegabytes", "Tidhold:Passwords:HashIterations", "Tidhold:Passwords:MaximumConcurrentHashes",
         "Tidhold:Passwords:MaximumHashWait", "Tidhold:Passwords:LegacyHashCheckInterval", "Tidhold:Passwords:RefuseLeakedPasswords",

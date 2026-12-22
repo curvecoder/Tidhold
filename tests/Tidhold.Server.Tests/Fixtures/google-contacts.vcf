@@ -1,0 +1,32 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Jeanne Martin
+N:Martin;Jeanne;;;
+EMAIL;TYPE=INTERNET;TYPE=HOME:jeanne.martin@example.org
+TEL;TYPE=CELL:+33 6 00 00 00 01
+ADR;TYPE=HOME:;;12 rue des Lilas;Lyon;;69000;France
+PHOTO:https://photos.example.com/contacts/AKfycbz0123456789abcdefghijklmnopqrstuvw
+ xyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/photo.jpg
+CATEGORIES:myContacts
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Paul Durand
+N:Durand;Paul;;;
+TEL;TYPE=WORK:+33 4 00 00 00 02
+item1.EMAIL;TYPE=INTERNET:paul.durand@example.net
+item1.X-ABLabel:Club
+NOTE:Rencontré au club de randonnée. Aime les longues marches en montagne et l
+ es pique-niques au bord du lac.
+BDAY:1980-05-17
+CATEGORIES:myContacts
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Cabinet médical
+N:;;;;
+ORG:Cabinet médical des Tilleuls
+TEL;TYPE=WORK:+33 4 00 00 00 03
+URL:https://cabinet.example.com
+CATEGORIES:myContacts,Starred in Android
+END:VCARD

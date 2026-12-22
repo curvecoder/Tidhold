@@ -174,7 +174,7 @@ internal sealed class PimPropertyReader(HttpContext context, int maximumObjectBy
             _ when name == SupportedReports => ReportSet(isCalendar),
             _ when name == SyncToken || name == CollectionTag => new XElement(name, SyncTokenOf(collection)),
             _ when name == Components && isCalendar => new XElement(name, new XElement(CalDav + "comp", new XAttribute("name", PimComponents.Event)), new XElement(CalDav + "comp", new XAttribute("name", PimComponents.Task))),
-            _ when name == AddressData && !isCalendar => new XElement(name, new XElement(CardDav + "address-data-type", new XAttribute("content-type", "text/vcard"), new XAttribute("version", "3.0"))),
+            _ when name == AddressData && !isCalendar => new XElement(name, VCardParser.Versions.Select(version => new XElement(CardDav + "address-data-type", new XAttribute("content-type", VCardParser.MediaType), new XAttribute("version", version)))),
             _ when (name == CalendarSize && isCalendar) || (name == CardSize && !isCalendar) => new XElement(name, maximumObjectBytes.ToString(CultureInfo.InvariantCulture)),
             _ when name == Color && isCalendar && collection.Color is { } color => new XElement(name, color),
             _ => null,

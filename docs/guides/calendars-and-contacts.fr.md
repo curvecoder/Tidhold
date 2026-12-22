@@ -71,6 +71,48 @@ demande un type de compte, choisissez le type manuel et donnez l'adresse complè
 - **Contacts** : dans le carnet d'adresses, ajoutez un **carnet d'adresses CardDAV** avec votre nom d'utilisateur et
   l'adresse du serveur, puis le mot de passe d'application quand Thunderbird le demande.
 
+## Reprendre vos agendas et contacts d'un autre service
+
+Un fichier d'agenda (`.ics`) remplit un agenda, et un fichier de contacts (`.vcf`) remplit un carnet d'adresses. Google,
+Nextcloud et la plupart des services savent les exporter. Le nom de leurs menus change d'une version à l'autre.
+
+### Exporter depuis Google
+
+- **Google Agenda** : sur un ordinateur, ouvrez les paramètres de Google Agenda, puis **Importer et exporter** et
+  **Exporter**. Google télécharge un fichier `.zip` qui contient un fichier `.ics` par agenda. Décompressez-le avant
+  l'import.
+- **Google Contacts** : sélectionnez les contacts à exporter, ou aucun pour les prendre tous, cliquez sur **Exporter**,
+  puis choisissez **vCard (pour Contacts iOS)**. Google télécharge un fichier `.vcf`.
+
+### Exporter depuis Nextcloud
+
+- **Agenda** : dans l'application Agenda, ouvrez le menu de l'agenda dans la liste de gauche et choisissez **Exporter**.
+  Nextcloud télécharge un fichier `.ics`.
+- **Contacts** : dans l'application Contacts, ouvrez les paramètres en bas de la liste, puis le menu du carnet
+  d'adresses, et choisissez **Exporter** ou **Télécharger**. Nextcloud télécharge un fichier `.vcf`.
+
+### Importer le fichier ici
+
+1. Ouvrez l'écran **Agendas et contacts**.
+2. Cliquez sur **Importer** sur la ligne de l'agenda ou du carnet d'adresses à remplir. Pour un agenda qu'une autre
+   personne partage avec vous et vous laisse modifier, le bouton se trouve dans la liste **Partagés avec vous**.
+3. Choisissez le fichier. Tidhold affiche sous la ligne le nombre d'éléments ajoutés et remplacés, ainsi que les
+   éléments refusés avec leur motif, dans la limite des 20 premiers.
+
+À quoi s'attendre :
+
+- **Un élément déjà présent**, c'est-à-dire un événement ou une fiche de même identifiant (`UID`), est remplacé par la
+  version du fichier et compté parmi les éléments remplacés. Importer deux fois le même agenda n'ajoute donc rien en
+  double. Les fiches sans identifiant, que certains services exportent ainsi, sont en revanche ajoutées à chaque import.
+- **Les éléments refusés** n'empêchent pas l'import des autres. Les fiches au format vCard 2.1, celui des anciens
+  téléphones et de certains exports d'Outlook, sont refusées : exportez-les à nouveau en vCard 3.0 ou 4.0. Les entrées
+  de journal sont refusées elles aussi, car un agenda ne les conserve pas.
+- **Limites** : par défaut, un fichier fait au plus 10 Mio et contient au plus 10 000 éléments. L'administrateur peut
+  modifier ces deux valeurs. Chaque élément compte dans l'espace de stockage du propriétaire de l'agenda. Si cet espace
+  ou l'agenda se remplit, l'import s'arrête là. Les éléments déjà importés restent, et le compte rendu indique combien
+  ont été laissés de côté.
+- **Les appareils** reçoivent les éléments importés à leur prochaine synchronisation.
+
 ## Partager un agenda ou un carnet d'adresses
 
 Sur l'écran **Agendas et contacts**, cliquez sur **Partager** sur la ligne d'un agenda ou d'un carnet d'adresses,

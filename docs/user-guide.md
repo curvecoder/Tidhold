@@ -68,6 +68,9 @@ This short walk-through takes about ten minutes. You need the invitation link an
 - **Sync your calendars and contacts with a phone or a computer:** make an app password for calendars and contacts, and
   give the address shown on the **Calendars and contacts** screen of the side bar. See
   [Sync calendars and contacts](guides/calendars-and-contacts.md).
+- **Bring your calendars and contacts from Google or Nextcloud:** export them there, then choose **Import** on the
+  **Calendars and contacts** screen. See
+  [Bring calendars and contacts from another service](guides/calendars-and-contacts.md#bring-calendars-and-contacts-from-another-service).
 
 ### Sharing
 

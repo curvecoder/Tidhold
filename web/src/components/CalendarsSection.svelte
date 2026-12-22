@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { apiPath, type ApiClient } from '../lib/api'
-  import { collectionAddress, groupByKind, pimAddress } from '../lib/collections'
-  import type { CollectionList, DirectoryResult, GrantSummary, OwnedCollection } from '../lib/contracts'
+  import { collectionAddress, groupByKind, importAccept, importReasonKey, pimAddress } from '../lib/collections'
+  import type { CollectionList, DirectoryResult, GrantSummary, ImportReport, OwnedCollection } from '../lib/contracts'
   import { onSubmit } from '../lib/forms'
-  import { t } from '../lib/i18n.svelte'
+  import { t, tn } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
   import { PendingQuestion } from '../lib/questions.svelte'
@@ -23,6 +23,11 @@
   let chosen = $state('')
   let right = $state<'read' | 'write'>('read')
   const task = new Task()
+  const importTask = new Task()
+  let picker = $state<HTMLInputElement | null>(null)
+  let importTarget = $state<Pick<OwnedCollection, 'id' | 'kind' | 'name'> | null>(null)
+  let importing = $state<string | null>(null)
+  let imported = $state<{ id: string; file: string; name: string; report: ImportReport } | null>(null)
   const origin = window.location.origin
   const owned = $derived(groupByKind(list?.owned ?? []))
 
@@ -97,6 +102,33 @@
     }
   }
 
+  function chooseImport(collection: Pick<OwnedCollection, 'id' | 'kind' | 'name'>) {
+    if (picker === null) {
+      return
+    }
+
+    importTarget = collection
+    picker.accept = importAccept(collection.kind)
+    picker.value = ''
+    picker.click()
+  }
+
+  async function importFile(event: Event) {
+    const file = (event.currentTarget as HTMLInputElement).files?.[0]
+    const target = importTarget
+    if (file === undefined || target === null) {
+      return
+    }
+
+    imported = null
+    importing = target.id
+    await importTask.run(async () => {
+      const report = await api.postFile<ImportReport>(apiPath('collections', target.id, 'import'), file)
+      imported = { id: target.id, file: file.name, name: target.name, report }
+    })
+    importing = null
+  }
+
   function kindName(collectionKind: OwnedCollection['kind']): string {
     return collectionKind === 'calendar' ? t('calendars.kind.calendar') : t('calendars.kind.addressbook')
   }
@@ -137,11 +169,13 @@
             <code class="address">{collectionAddress(origin, collection.href)}</code>
           </div>
           <span class="buttons">
+            <button type="button" class="secondary" disabled={importing !== null} onclick={() => chooseImport(collection)}>{t('calendars.import')}</button>
             <button type="button" class="secondary" onclick={() => startRenaming(collection)}>{t('calendars.rename')}</button>
             <button type="button" class="secondary" onclick={() => toggleSharing(collection)} aria-expanded={sharing === collection.id}>{t('calendars.share')}</button>
             <button type="button" class="danger" disabled={task.busy} onclick={() => remove(collection)}>{t('calendars.delete')}</button>
           </span>
         </div>
+        {@render importStatus(collection.id)}
         {#if collection.grants.length > 0}
           <ul class="grants" aria-label={t('share-panel.people')}>
             {#each collection.grants as grant (`${grant.kind}:${grant.id}`)}
@@ -220,13 +254,62 @@
             <span class="muted">{kindName(collection.kind)}</span>
             <span class="muted">{t('calendars.shared-by', { owner: collection.ownerName })}</span>
             <span class="muted">{rightName(collection.right)}</span>
+            {#if collection.right === 'write'}
+              <span class="buttons">
+                <button type="button" class="secondary" disabled={importing !== null} onclick={() => chooseImport(collection)}>{t('calendars.import')}</button>
+              </span>
+            {/if}
           </div>
           <code class="address">{collectionAddress(origin, collection.href)}</code>
+          {@render importStatus(collection.id)}
         </li>
       {/each}
     </ul>
   {/if}
+  <input bind:this={picker} class="visually-hidden" type="file" tabindex="-1" aria-label={t('calendars.import.choose')} onchange={importFile} />
 </section>
+
+{#snippet importStatus(id: string)}
+  {#if importing === id}
+    <p class="muted" role="status">{t('calendars.import.running')}</p>
+  {/if}
+  {#if importTarget?.id === id && importing === null}
+    <ErrorText message={importTask.error} />
+  {/if}
+  {#if imported !== null && imported.id === id}
+    {@const report = imported.report}
+    <div class="import-report" data-testid="import-report" role="status">
+      <p class="name">{t('calendars.import.title', { file: imported.file, name: imported.name })}</p>
+      <ul>
+        <li>{tn('calendars.import.added', report.imported)}</li>
+        {#if report.updated > 0}
+          <li>{tn('calendars.import.updated', report.updated)}</li>
+        {/if}
+        {#if report.refusedCount > 0}
+          <li>{tn('calendars.import.refused', report.refusedCount)}</li>
+        {/if}
+      </ul>
+      {#if report.stopped === 'quota'}
+        <p class="error">{tn('calendars.import.stopped-quota', report.notImported)}</p>
+      {:else if report.stopped === 'collection-full'}
+        <p class="error">{tn('calendars.import.stopped-full', report.notImported)}</p>
+      {/if}
+      {#if report.refused.length > 0}
+        <ul class="refusals" aria-label={t('calendars.import.refusals')}>
+          {#each report.refused as refusal (refusal.position)}
+            <li>
+              <span class="name">{refusal.label === '' ? t('calendars.import.item', { position: refusal.position }) : refusal.label}</span>
+              <span class="muted">{t(importReasonKey(refusal.reason))}</span>
+            </li>
+          {/each}
+        </ul>
+        {#if report.refusedCount > report.refused.length}
+          <p class="muted">{tn('calendars.import.more', report.refusedCount - report.refused.length)}</p>
+        {/if}
+      {/if}
+    </div>
+  {/if}
+{/snippet}
 
 <QuestionDialog pending={questions} />
 
@@ -291,6 +374,25 @@
     margin-left: auto;
     display: flex;
     gap: 8px;
+  }
+
+  .import-report {
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-left: 3px solid var(--accent);
+  }
+
+  .import-report p {
+    margin: 0 0 4px;
+  }
+
+  .import-report ul {
+    margin: 0 0 4px;
+    padding-left: 20px;
+  }
+
+  .refusals li {
+    overflow-wrap: anywhere;
   }
 
   .address {

@@ -173,12 +173,52 @@ public sealed class PimObjectParserTests
     [InlineData("BEGIN:VCARD\r\nFN:Ana\r\n")]
     [InlineData("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")]
     [InlineData("BEGIN:VCARD\r\nFN:Ana\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:Bob\r\nEND:VCARD\r\n")]
+    [InlineData("BEGIN:VCARD\r\nFN:Ana\r\nEND:VCARD\r\n")]
+    [InlineData("BEGIN:VCARD\r\nVERSION:3.0\r\nVERSION:4.0\r\nFN:Ana\r\nEND:VCARD\r\n")]
     public void ParseCard_WhenTheTextIsNotOneCard_IsRefusedAsNotValid(string text)
     {
         var parsed = VCardParser.Parse(text, "card.vcf");
 
         parsed.Facts.Should().BeNull();
         parsed.Refusal.Should().Be("valid-address-data");
+    }
+
+    [Fact]
+    public void ParseCard_WhenTheCardIsVersion4WithFoldedLines_KeepsItsUid()
+    {
+        var parsed = VCardParser.Parse("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:\r\n 4fbe8971\r\nFN:Ana\r\n  Lopez\r\nEND:VCARD\r\n", "card.vcf");
+
+        parsed.Refusal.Should().BeNull();
+        parsed.Facts.Should().Be(new PimObjectFacts("urn:uuid:4fbe8971", PimComponents.Card, null, null));
+    }
+
+    [Fact]
+    public void ParseCard_WhenAVersion4CardHasNoFormattedName_IsRefusedAsNotValid()
+    {
+        var parsed = VCardParser.Parse("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:4fbe8971\r\nN:Lopez;Ana;;;\r\nEND:VCARD\r\n", "card.vcf");
+
+        parsed.Facts.Should().BeNull();
+        parsed.Refusal.Should().Be("valid-address-data");
+    }
+
+    [Theory]
+    [InlineData("VERSION:2.1")]
+    [InlineData("VERSION:5.0")]
+    public void ParseCard_WhenTheVersionIsNeither3Nor4_IsRefusedAsNotSupported(string version)
+    {
+        var parsed = VCardParser.Parse($"BEGIN:VCARD\r\n{version}\r\nFN:Ana\r\nEND:VCARD\r\n", "card.vcf");
+
+        parsed.Facts.Should().BeNull();
+        parsed.Refusal.Should().Be("supported-address-data");
+    }
+
+    [Theory]
+    [InlineData("BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Ana\r\nEND:VCARD\r\n", "4.0")]
+    [InlineData("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ana\r\nEND:VCARD\r\n", "3.0")]
+    [InlineData("not a card", null)]
+    public void VersionOf_WhenTheTextIsRead_GivesTheVersionOfTheCard(string text, string? expected)
+    {
+        VCardParser.VersionOf(text).Should().Be(expected);
     }
 
     private static string Calendar(params string[] lines) =>

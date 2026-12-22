@@ -18,3 +18,15 @@ export function groupByKind(collections: readonly OwnedCollection[]): OwnedColle
   const rank = (collection: OwnedCollection) => (collection.kind === 'calendar' ? 0 : 1)
   return [...collections].sort((first, second) => rank(first) - rank(second) || first.name.localeCompare(second.name))
 }
+
+/** The files the picker offers when a file is imported into a calendar or an address book. */
+export function importAccept(kind: OwnedCollection['kind']): string {
+  return kind === 'calendar' ? '.ics,.ical,.ifb,text/calendar' : '.vcf,.vcard,text/vcard,text/x-vcard'
+}
+
+const importReasons = ['not-valid', 'unsupported-component', 'unsupported-version', 'too-large', 'duplicate-uid']
+
+/** The text key of the reason the server gives for an object it did not import. A reason it adds later reads as not valid. */
+export function importReasonKey(reason: string): string {
+  return `calendars.import.reason.${importReasons.includes(reason) ? reason : 'not-valid'}`
+}

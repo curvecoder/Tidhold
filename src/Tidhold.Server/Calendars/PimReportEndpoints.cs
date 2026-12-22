@@ -44,8 +44,14 @@ internal static class PimReportEndpoints
             return Error(StatusCodes.Status403Forbidden, WebDav + "supported-report");
         }
 
-        var report = new PimReport(context, opened, objects, new PimPropertyReader(context, options.Value.MaximumObjectBytes), PimReadEndpoints.AskedProperties(root), options.Value.ObjectsPerRead);
         var isCalendar = opened.Collection.Kind == PimKind.Calendar;
+        if (!TryReadCardVersion(root, isCalendar, out var cardVersion))
+        {
+            return Error(StatusCodes.Status403Forbidden, CardDav + VCardParser.NotSupported);
+        }
+
+        var reader = new PimPropertyReader(context, options.Value.MaximumObjectBytes);
+        var report = new PimReport(context, opened, objects, reader, PimReadEndpoints.AskedProperties(root), options.Value.ObjectsPerRead, cardVersion);
         return root.Name switch
         {
             _ when root.Name == (isCalendar ? CalendarMultiget : CardMultiget) => Multiget(report, root, options.Value.MaximumMultigetHrefs),
@@ -178,6 +184,25 @@ internal static class PimReportEndpoints
         return revision <= collection.Revision && revision >= collection.PrunedRevision ? revision : null;
     }
 
+    /// <summary>
+    /// The vCard version the client names on <c>address-data</c>, or null when it names none: cards are then answered as
+    /// stored, in their own version. False when it asks for a media type or a version the server does not store
+    /// (RFC 6352 8.6, 8.7).
+    /// </summary>
+    private static bool TryReadCardVersion(XElement root, bool isCalendar, out string? version)
+    {
+        version = null;
+        if (isCalendar || root.Element(WebDav + "prop")?.Element(PimPropertyReader.CardData) is not { } asked)
+        {
+            return true;
+        }
+
+        var contentType = asked.Attribute("content-type")?.Value.Trim();
+        version = asked.Attribute("version")?.Value.Trim();
+        return (contentType is null || string.Equals(contentType, VCardParser.MediaType, StringComparison.OrdinalIgnoreCase))
+            && (version is null || VCardParser.Versions.Contains(version, StringComparer.Ordinal));
+    }
+
     private static string? NameOf(XElement filter) => filter.Attribute("name")?.Value.ToUpperInvariant();
 
     // A missing bound is open (RFC 4791 9.9). A bound is a UTC date-time such as 20261201T000000Z.
@@ -210,11 +235,29 @@ internal static class PimReportEndpoints
     }
 
     /// <summary>The collection a report reads, and how it answers each object.</summary>
-    private sealed record PimReport(HttpContext Context, OpenedCollection Opened, PimObjectStore Objects, PimPropertyReader Reader, List<XName>? Asked, int ObjectsPerRead)
+    /// <param name="CardVersion">The vCard version the client asked for, or null to answer each card as stored.</param>
+    private sealed record PimReport(
+        HttpContext Context, OpenedCollection Opened, PimObjectStore Objects, PimPropertyReader Reader, List<XName>? Asked, int ObjectsPerRead, string? CardVersion)
     {
         public string Href(string name) => PimPaths.ObjectHref(Context, Opened.Collection.Kind, Opened.Collection.Id, name);
 
-        public XElement Response(PimObject item) => Reader.Response(new ObjectResource(Href(item.Name), Opened.Collection.Kind, item), Asked);
+        /// <summary>
+        /// The answer for one object. Cards are never converted between vCard versions, so a card stored in another version
+        /// than the one asked is answered 415 with <c>supported-address-data-conversion</c>, as RFC 6352 5.1.1 asks, and the
+        /// client still gets the cards it can read.
+        /// </summary>
+        public XElement Response(PimObject item)
+        {
+            var href = Href(item.Name);
+            if (CardVersion is { } asked && item.Data is { Length: > 0 } data && !string.Equals(VCardParser.VersionOf(data), asked, StringComparison.Ordinal))
+            {
+                var refused = StatusResponse(href, StatusCodes.Status415UnsupportedMediaType);
+                refused.Add(new XElement(WebDav + "error", new XElement(CardDav + "supported-address-data-conversion")));
+                return refused;
+            }
+
+            return Reader.Response(new ObjectResource(href, Opened.Collection.Kind, item), Asked);
+        }
 
         /// <summary>
         /// The answers to <paramref name="entries"/>, in their order, reading the objects they name by batches of

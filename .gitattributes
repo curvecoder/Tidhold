@@ -2,3 +2,6 @@
 *.sh text eol=lf
 deploy/** text eol=lf
 scripts/install-test/** text eol=lf
+
+# Calendar and contact files are written with CRLF line ends, as iCalendar and vCard ask: the import tests read them as is.
+tests/Tidhold.Server.Tests/Fixtures/** -text

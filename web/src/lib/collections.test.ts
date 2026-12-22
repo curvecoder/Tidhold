@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collectionAddress, groupByKind, pimAddress } from './collections'
+import { collectionAddress, groupByKind, importAccept, importReasonKey, pimAddress } from './collections'
 import type { OwnedCollection } from './contracts'
 
 describe('pimAddress', () => {
@@ -23,5 +23,25 @@ describe('groupByKind', () => {
     const grouped = groupByKind([collection('Work', 'calendar'), collection('Friends', 'addressbook'), collection('Family', 'calendar')])
 
     expect(grouped.map((entry) => entry.name)).toEqual(['Family', 'Work', 'Friends'])
+  })
+})
+
+describe('importAccept', () => {
+  it('importAccept_WhenTheCollectionIsACalendar_OffersCalendarFiles', () => {
+    expect(importAccept('calendar')).toBe('.ics,.ical,.ifb,text/calendar')
+  })
+
+  it('importAccept_WhenTheCollectionIsAnAddressBook_OffersContactFiles', () => {
+    expect(importAccept('addressbook')).toBe('.vcf,.vcard,text/vcard,text/x-vcard')
+  })
+})
+
+describe('importReasonKey', () => {
+  it('importReasonKey_WhenTheServerGivesAKnownReason_ReturnsItsKey', () => {
+    expect(importReasonKey('unsupported-version')).toBe('calendars.import.reason.unsupported-version')
+  })
+
+  it('importReasonKey_WhenTheReasonIsUnknown_FallsBackToNotValid', () => {
+    expect(importReasonKey('something-new')).toBe('calendars.import.reason.not-valid')
   })
 })

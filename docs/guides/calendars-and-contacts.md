@@ -65,6 +65,46 @@ choose the manual one and give the full server address.
 - **Contacts**: in the address book, add a **CardDAV address book** with your user name and the server address, then
   the app password when Thunderbird asks for it.
 
+## Bring calendars and contacts from another service
+
+You can fill a calendar from a calendar file (`.ics`) and an address book from a contacts file (`.vcf`), as Google,
+Nextcloud and most services export them. The names of their menus change between versions.
+
+### Export from Google
+
+- **Google Calendar**: on a computer, open the settings of Google Calendar, then **Import & export** and **Export**.
+  Google downloads a `.zip` file holding one `.ics` file for each calendar. Extract it before you import.
+- **Google Contacts**: select the contacts to export, or none for all of them, choose **Export**, then
+  **vCard (for iOS Contacts)**. Google downloads a `.vcf` file.
+
+### Export from Nextcloud
+
+- **Calendar**: in the Calendar app, open the menu of the calendar in the list on the left and choose **Export**.
+  Nextcloud downloads an `.ics` file.
+- **Contacts**: in the Contacts app, open the settings at the bottom of the list, then the menu of the address book,
+  and choose **Export** or **Download**. Nextcloud downloads a `.vcf` file.
+
+### Import the file here
+
+1. Open the **Calendars and contacts** screen.
+2. Choose **Import** on the row of the calendar or address book to fill. For a calendar someone shares with you and
+   lets you edit, the button is in the **Shared with you** list.
+3. Pick the file. Tidhold shows under the row how many items it added, how many it replaced, and the items it refused
+   with the reason for each, the first 20 of them.
+
+What to expect:
+
+- **An item that is already here**, an event or a card with the same identifier (`UID`), is replaced by the version in
+  the file and counted as replaced. Importing the same calendar twice therefore adds nothing twice. Cards without an
+  identifier, as some services export them, are added again by each import.
+- **Refused items** do not stop the others. Cards in vCard 2.1, the format of old phones and of some Outlook exports,
+  are refused: export them again in vCard 3.0 or 4.0. Journal entries are refused too, since a calendar does not keep
+  them.
+- **Limits**: by default, a file holds at most 10 MiB and 10 000 items, and the administrator can change both. Each
+  item counts in the storage of the calendar's owner. When the storage or the calendar becomes full, the import stops
+  there: the items imported before stay, and the report says how many were left out.
+- **Devices** receive the imported items at their next sync.
+
 ## Share a calendar or an address book
 
 On the **Calendars and contacts** screen, choose **Share** on the row of a calendar or an address book, find a person

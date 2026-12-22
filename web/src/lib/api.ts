@@ -107,6 +107,27 @@ export class ApiClient {
     return this.#send<void>('DELETE', path)
   }
 
+  /** Posts a file as the body of the request, such as a calendar to import, and reads the JSON answer. */
+  async postFile<T>(path: string, file: Blob): Promise<T> {
+    const response = await this.fetcher(path, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Accept-Language': currentLanguage(),
+        'Content-Type': 'application/octet-stream',
+        [antiforgeryHeader]: this.#antiforgeryToken,
+      },
+      body: file,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    })
+    if (!response.ok) {
+      throw new ApiError(response.status, await readProblem(response), secondsOf(response.headers.get('Retry-After')))
+    }
+
+    return (await response.json()) as T
+  }
+
   async #upload(path: string, body: Blob, options: UploadOptions, conditions: Record<string, string>): Promise<UploadResponse> {
     const overwrite = options.overwrite === true ? '&overwrite=true' : ''
     const response = await this.uploader({
