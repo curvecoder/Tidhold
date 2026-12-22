@@ -201,3 +201,25 @@
   `DocumentationLinksTests` checks relative links in the docs.
 - Known: in French at 1280 px the administration header wraps the account name to a second line.
 - Next: release v0.7.0 when the maintainer asks.
+
+## 2026-12-22: v0.7.0 released, lots T31 to T41 done
+
+- v0.7.0 (T26 to T30) published on GitHub. Since then, local commits only. The maintainer's server runs 0.7.0.
+- T31 to T37: chat rules, settings in the interface with descriptions, last administrator kept, allowed networks and
+  automatic bans, emergency lockdown and `tidholdctl recover-admin`, API tokens, `/api/v1` with an OpenAPI contract,
+  status for Home Assistant, webhooks and service accounts. T37b: password hashing kept off the request threads.
+  T37c: load tests by configuration, results in `docs/operations/capacity.md`.
+- Sign-in overload answered quickly (`7d0797c`). Sign-ins measured again on 2 and 4 processors after the fix.
+- T38: French documentation rewritten in natural French. The native-writing rule is now in the documentation-writer
+  skill.
+- T39 (ADR 0044): entity tags and conditional writes on WebDAV, folder-limited app passwords, text and Markdown editor,
+  KeePass and Office guides. `scripts/Test-WebDavClient.ps1` runs rclone as a real client (46 checks, outside
+  `verify.ps1`). rclone sends no `If-Match` on its own.
+- T40 (ADR 0045): CalDAV and CardDAV, sharing with accounts and groups, app passwords scoped to files or to calendars.
+  The security review found a stack overflow from deeply nested XML (one request could stop the server), fixed with a
+  depth limit, plus sync paging, quota accounting, batched multigets, date range checks and an atomic collection limit.
+  No real calendar client was tried: integration tests replay their requests.
+- T41 (ADR 0046): side bar layout chosen by the maintainer among three mock-ups, account menu, New menu, coloured SVG
+  icons, drawer on phones. Sizes use the units of the reader's language (Ko, Mo, Go in French).
+- Not checked: the installable app and calendars on a real phone, a real `recover-admin` request file under systemd.
+- Next: propose v0.8.0 and wait for the maintainer before pushing or publishing.
