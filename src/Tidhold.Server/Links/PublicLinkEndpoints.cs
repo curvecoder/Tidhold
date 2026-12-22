@@ -62,7 +62,7 @@ internal static class PublicLinkEndpoints
         await database.PublicLinks.Where(link => link.OwnerId == grant.OwnerId && link.ExpiresAt <= now).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
         if (await database.PublicLinks.CountAsync(link => link.OwnerId == grant.OwnerId, context.RequestAborted).ConfigureAwait(false) >= options.Value.MaximumLinksPerUser)
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "You have too many links. Revoke some first.");
+            return TooManyLinks();
         }
 
         var (token, hash) = RandomToken.Create();
@@ -121,14 +121,22 @@ internal static class PublicLinkEndpoints
         }
 
         var removed = await database.PublicLinks.Where(link => link.Id == id && link.OwnerId == userId).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
-        return removed == 1 ? TypedResults.NoContent() : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such link.");
+        return removed == 1 ? TypedResults.NoContent() : NoSuchLink();
     }
+
+    /// <summary>The refusal of an expiry that has passed or goes beyond the longest lifetime, for a new link and a moved expiry alike.</summary>
+    public static IResult? ExpiryRefusal(DateTimeOffset expiresAt, PublicLinksOptions options, DateTimeOffset now) =>
+        expiresAt <= now || expiresAt > now + options.MaximumLifetime
+            ? Invalid($"The expiry must be in the future and at most {options.MaximumLifetime.TotalDays:0} days away.")
+            : null;
+
+    public static IResult TooManyLinks() => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "You have too many links. Revoke some first.");
 
     private static IResult? Check(LinkRequest request, PublicLinksOptions options, DateTimeOffset now, Func<string, bool> isLeaked)
     {
-        if (request.ExpiresAt <= now || request.ExpiresAt > now + options.MaximumLifetime)
+        if (ExpiryRefusal(request.ExpiresAt, options, now) is { } refusal)
         {
-            return Invalid($"The expiry must be in the future and at most {options.MaximumLifetime.TotalDays:0} days away.");
+            return refusal;
         }
 
         if (request.Password is { } password && (password.Length < options.PasswordMinimumLength || password.Length > options.PasswordMaximumLength))
@@ -155,6 +163,9 @@ internal static class PublicLinkEndpoints
             ? Invalid($"The amount a link may receive must be between 1 and {options.MaximumDropMegabytes} MB, on a link to send files.")
             : null;
     }
+
+    /// <summary>The answer for a link that does not exist and for a link of another account alike, so that neither is told apart.</summary>
+    public static IResult NoSuchLink() => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such link.");
 
     private static IResult Invalid(string title) => TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: title);
 }

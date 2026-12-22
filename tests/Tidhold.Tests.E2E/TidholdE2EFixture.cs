@@ -157,6 +157,22 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         await database.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// Moves the expiry of the links to <paramref name="path"/> into the past, as days going by would. The interface only makes
+    /// links that expire later, and the server keeps an expired link until its owner makes another one.
+    /// </summary>
+    internal async Task ExpireLinksAsync(string path, TimeSpan ago)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<TidholdDbContext>();
+        foreach (var link in await database.PublicLinks.Where(entry => entry.Path == path).ToListAsync())
+        {
+            link.ExpiresAt = DateTimeOffset.UtcNow - ago;
+        }
+
+        await database.SaveChangesAsync();
+    }
+
     /// <summary>The avatar button of the banner that opens the account menu, named after the person signed in.</summary>
     public static ILocator SignedInAs(IPage page, string displayName) =>
         page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = displayName, Exact = true });

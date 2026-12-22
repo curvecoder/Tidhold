@@ -38,7 +38,8 @@ cliquez sur le bouton **Lien public** d'un fichier ou d'un dossier.
 - Une fois le mot de passe saisi, le visiteur n'a pas à le saisir de nouveau pendant une heure dans son navigateur.
   Après 10 mots de passe erronés, le lien refuse toute saisie pendant 15 minutes.
 - Tidhold demande aux moteurs de recherche de ne pas référencer les pages des liens.
-- L'écran **Partagés** rassemble tous vos liens. Voir [Partagés](09-shared.fr.md).
+- La page **Liens publics** rassemble tous vos liens, que vous pouvez y prolonger ou supprimer. Voir
+  [Page des liens publics](24-public-links-page.fr.md).
 
 ---
 

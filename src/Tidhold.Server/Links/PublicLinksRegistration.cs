@@ -20,6 +20,7 @@ internal static class PublicLinksRegistration
             .Validate(options => options.PasswordMaximumLength >= options.PasswordMinimumLength, $"The setting {section}:PasswordMaximumLength must be at least PasswordMinimumLength.")
             .Validate(options => options.MaximumDownloadLimit >= 1, $"The setting {section}:MaximumDownloadLimit must be at least 1.")
             .Validate(options => options.MaximumLinksPerUser >= 1, $"The setting {section}:MaximumLinksPerUser must be at least 1.")
+            .Validate(options => options.MaximumListedLinks >= 1, $"The setting {section}:MaximumListedLinks must be at least 1.")
             .Validate(options => options.UnlockLifetime > TimeSpan.Zero, $"The setting {section}:UnlockLifetime must be greater than zero.")
             .Validate(options => options.UnlockMaxFailures >= 1, $"The setting {section}:UnlockMaxFailures must be at least 1.")
             .Validate(options => options.UnlockLockoutDuration > TimeSpan.Zero, $"The setting {section}:UnlockLockoutDuration must be greater than zero.")
@@ -42,6 +43,9 @@ internal static class PublicLinksRegistration
     {
         endpoints.MapGet("/api/links", PublicLinkEndpoints.ListAsync).RequireAuthorization().RequireScope(ApiScopes.SharesRead).Produces<IReadOnlyList<LinkSummary>>();
         endpoints.MapGet("/api/links/limits", PublicLinkEndpoints.Limits).RequireAuthorization().CookieOnly();
+        endpoints.MapGet("/api/links/overview", PublicLinkOverviewEndpoints.OverviewAsync).RequireAuthorization().CookieOnly();
+        endpoints.MapPut("/api/links/{id:guid}/expiry", PublicLinkOverviewEndpoints.ExtendAsync)
+            .RequireAuthorization().WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider)).CookieOnly();
         endpoints.MapPost("/api/links", PublicLinkEndpoints.CreateAsync).RequireAuthorization().WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider)).CookieOnly();
         endpoints.MapDelete("/api/links/{id:guid}", PublicLinkEndpoints.RevokeAsync).RequireAuthorization().CookieOnly();
 

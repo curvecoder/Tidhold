@@ -1,7 +1,7 @@
 import type { Route } from './router'
 
 /** The item of the side bar a screen belongs to. A search and a missing page belong to none of them. */
-export type Section = 'files' | 'shared' | 'trash' | 'chat' | 'activity' | 'calendars' | 'account' | 'admin' | 'search' | 'none'
+export type Section = 'files' | 'shared' | 'links' | 'trash' | 'chat' | 'activity' | 'calendars' | 'account' | 'admin' | 'search' | 'none'
 
 export function sectionOf(route: Route): Section {
   switch (route.name) {
@@ -10,6 +10,7 @@ export function sectionOf(route: Route): Section {
     case 'files':
       return route.share === undefined ? 'files' : 'shared'
     case 'shared':
+    case 'links':
     case 'trash':
     case 'chat':
     case 'activity':

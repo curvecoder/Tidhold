@@ -59,7 +59,7 @@ public sealed class PublicLinkFlowTests(TidholdE2EFixture fixture) : IClassFixtu
         await using var context = await fixture.NewContextAsync();
         var visitor = new PublicLinkPage(await context.NewPageAsync());
 
-        await (await SharedPage.OpenAsync(page, fixture.BaseAddress)).RevokeLinkAsync(name);
+        await (await PublicLinksPage.OpenAsync(page, fixture.BaseAddress)).DeleteAsync(name);
         await visitor.Page.GotoAsync(url);
 
         await Expect(visitor.Heading).ToHaveTextAsync("This link does not work");

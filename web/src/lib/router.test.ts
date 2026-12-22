@@ -10,6 +10,7 @@ describe('parseRoute', () => {
     ['#/account', 'account'],
     ['#/admin', 'admin'],
     ['#/trash', 'trash'],
+    ['#/links', 'links'],
     ['#/chat', 'chat'],
     ['#/activity', 'activity'],
     ['#/calendars', 'calendars'],

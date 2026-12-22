@@ -38,6 +38,9 @@ internal sealed class PublicLinksOptions
     /// <summary>How long a link refuses passwords after <see cref="UnlockMaxFailures"/>. Failures older than this are forgotten.</summary>
     public TimeSpan UnlockLockoutDuration { get; init; } = TimeSpan.FromMinutes(15);
 
+    /// <summary>Links the public links page shows at most, expired ones included. Those that expire last are kept, so links that still work come first.</summary>
+    public int MaximumListedLinks { get; init; } = 1000;
+
     /// <summary>Links whose password failures are counted at once in memory. Beyond it, new links are not counted until others go quiet.</summary>
     public int TrackedLinks { get; init; } = 10_000;
 

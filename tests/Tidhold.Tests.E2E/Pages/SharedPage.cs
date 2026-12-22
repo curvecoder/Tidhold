@@ -14,15 +14,6 @@ public sealed class SharedPage(IPage page) : BasePage(page)
         return new SharedPage(page);
     }
 
-    public ILocator Links => Page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = "Public links" });
-
-    public async Task RevokeLinkAsync(string name)
-    {
-        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Revoke the link to {name}", Exact = true }).ClickAsync();
-        await ConfirmAsync("Revoke");
-        await Assertions.Expect(Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Revoke the link to {name}", Exact = true })).ToHaveCountAsync(0);
-    }
-
     public async Task<FilesPage> OpenIncomingAsync(string name)
     {
         await Incoming.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = name, Exact = true }).ClickAsync();

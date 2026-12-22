@@ -8,6 +8,8 @@ Each page exists in English (`page.md`) and in French (`page.fr.md`), with the s
 
 - [User guide](user-guide.md): getting started, common tasks, and the list of screens.
 - [Screens](user-guide.md#screens): one page per screen, with an annotated screenshot.
+- [Public links page](screens/24-public-links-page.md): every share link and drop link of your account, extended or
+  deleted from one place.
 - [Back up a phone's photos](guides/photo-backup.md): installing Tidhold on a phone and backing up its photos over
   WebDAV.
 - [Sync a KeePass database](guides/keepass.md): one database on a computer and phones, with an app password limited to

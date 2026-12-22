@@ -48,3 +48,4 @@
 | [0044](0044-entity-tags-folder-app-passwords-and-text-editor.md) | Entity tags and conditional writes, app passwords limited to one folder, and a text editor | accepted | 2026-12-22 |
 | [0045](0045-calendars-and-contacts.md) | Calendars and contacts over CalDAV and CardDAV, in the database | accepted | 2026-12-22 |
 | [0046](0046-side-bar-layout-and-coloured-icons.md) | Side bar layout, account menu and coloured icons drawn in-house | accepted | 2026-12-22 |
+| [0047](0047-public-links-page-and-moved-expiry.md) | Public links page and a link's expiry moved after creation | accepted | 2026-12-22 |

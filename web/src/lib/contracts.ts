@@ -236,6 +236,33 @@ export interface LinkCreated {
   expiresAt: string
 }
 
+/** A public link of the signed-in user on the links page, expired ones included. */
+export interface LinkOverviewEntry {
+  id: string
+  path: string
+  name: string
+  isFolder: boolean
+  createdAt: string
+  expiresAt: string
+  /** Whether the expiry has passed, by the server's clock. */
+  expired: boolean
+  hasPassword: boolean
+  downloadLimit: number | null
+  downloads: number
+  isDrop: boolean
+  dropLimitBytes: number | null
+  droppedBytes: number
+}
+
+/** Every public link of the signed-in user, at most the number the server allows, those that expire last. */
+export interface LinkOverview {
+  links: LinkOverviewEntry[]
+  /** Whether the account has more links than the page shows. */
+  truncated: boolean
+  /** Whether the lockdown keeps every link from working until it is lifted (ADR 0040). */
+  suspended: boolean
+}
+
 /** A public link of the signed-in user, without its token. */
 export interface LinkSummary {
   id: string

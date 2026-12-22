@@ -1,6 +1,6 @@
 # Drop links
 
-[← Public links](10-public-links.md) · [User guide](../user-guide.md) · [Activity →](12-activity.md)
+[← Public links](10-public-links.md) · [User guide](../user-guide.md) · [Public links page →](24-public-links-page.md)
 
 A drop link lets someone without an account send files into one of your folders, without seeing what it holds. It is
 useful to collect the photos of a party from the guests.
@@ -39,4 +39,4 @@ useful to collect the photos of a party from the guests.
 
 ---
 
-[← Public links](10-public-links.md) · [User guide](../user-guide.md) · [Activity →](12-activity.md)
+[← Public links](10-public-links.md) · [User guide](../user-guide.md) · [Public links page →](24-public-links-page.md)

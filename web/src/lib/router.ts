@@ -1,6 +1,6 @@
 /** Screens of the interface. The route lives in the URL fragment, which the browser never sends to the server. */
 export type Route =
-  | { name: 'home' | 'sign-in' | 'setup' | 'account' | 'admin' | 'shared' | 'trash' | 'activity' | 'calendars' | 'not-found' }
+  | { name: 'home' | 'sign-in' | 'setup' | 'account' | 'admin' | 'shared' | 'links' | 'trash' | 'activity' | 'calendars' | 'not-found' }
   | { name: 'link'; token: string }
   | { name: 'files'; path: string; share?: string }
   | { name: 'chat'; conversation?: string }
@@ -13,6 +13,7 @@ const simpleRoutes = new Map<string, Route>([
   ['account', { name: 'account' }],
   ['admin', { name: 'admin' }],
   ['shared', { name: 'shared' }],
+  ['links', { name: 'links' }],
   ['trash', { name: 'trash' }],
   ['chat', { name: 'chat' }],
   ['activity', { name: 'activity' }],

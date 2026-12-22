@@ -225,6 +225,7 @@ An administrator can move a user's home to another storage location (ADR 0013). 
 | `Tidhold:PublicLinks:RobotsTag` | `noindex, nofollow` | Value of the `X-Robots-Tag` header on link pages, so that search engines do not list them. |
 | `Tidhold:PublicLinks:UnlockMaxFailures` | `10` | Wrong passwords on one link, from any addresses, before the link refuses passwords for `UnlockLockoutDuration`. At least 1. |
 | `Tidhold:PublicLinks:UnlockLockoutDuration` | `00:15:00` | How long a link refuses passwords after `UnlockMaxFailures`. Failures older than this are forgotten. Greater than zero. |
+| `Tidhold:PublicLinks:MaximumListedLinks` | `1000` | Links the **Public links** page shows at most, expired ones included. Those that expire last are kept, so links that still work come first. At least 1. |
 | `Tidhold:PublicLinks:TrackedLinks` | `10000` | Links whose password failures are counted at once in memory. Beyond it, new links are counted once others go quiet. At least 1. |
 | `Tidhold:PublicLinks:MaximumDropMegabytes` | `10240` | Most a drop link may receive in all, in megabytes. Also what a drop link gets when its creator sets no amount. At least 1. |
 | `Tidhold:PublicLinks:MaximumDropFiles` | `100` | Files a visitor may send through a drop link at once. At least 1. |

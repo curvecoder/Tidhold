@@ -11,7 +11,7 @@ as how long the trash keeps files, can differ if your administrator changed them
 
 ## Finding your way
 
-- **Side bar:** on the left, the sections of Tidhold in groups. **My files**, **Shared** and **Trash** come first.
+- **Side bar:** on the left, the sections of Tidhold in groups. **My files**, **Shared**, **Public links** and **Trash** come first.
   Under **Communication** are **Chat**, **Activity** and **Calendars and contacts**, each with the number of unread
   entries when there are some. Administrators also see **Administration** under **Server**. At the foot of the
   bar, the gauge shows the space you use, and your limit when you have one.
@@ -78,7 +78,8 @@ This short walk-through takes about ten minutes. You need the invitation link an
 - **Collect files from guests:** make a [drop link](screens/11-drop-links.md) on a folder. Guests send files without
   seeing the others.
 - **See everything you share:** open **Shared**. See [Shared](screens/09-shared.md).
-- **Stop a link:** select **Revoke** on the **Shared** screen or in the link panel. It stops at once.
+- **See, extend or stop your links:** open **Public links** in the side bar. **Extend** gives a link a new expiry, and
+  **Delete** stops it at once. **Revoke** in the link panel also stops it. See [Public links page](screens/24-public-links-page.md).
 - **Know when someone adds files:** open **Activity**, or ask for summaries by e-mail or ntfy on your account page. See
   [Activity](screens/12-activity.md).
 - **Talk with the family:** open **Chat**, select **New conversation** and tick the people to write to. See
@@ -132,6 +133,7 @@ These tasks are for administrators. The administration needs a session opened wi
 | [Shared](screens/09-shared.md) | What you share and what is shared with you. |
 | [Public links](screens/10-public-links.md) | Links for people without an account. |
 | [Drop links](screens/11-drop-links.md) | Receiving files from people without an account. |
+| [Public links page](screens/24-public-links-page.md) | Every link of your account, extended or deleted from one place. |
 | [Activity](screens/12-activity.md) | What happened in your shared folders and links. |
 | [Chat](screens/13-chat.md) | Conversations between accounts. |
 | [Your account](screens/14-account.md) | Language, password, second factors, notifications, app passwords. |

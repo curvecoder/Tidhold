@@ -105,6 +105,11 @@ export const iconShapes = {
     { part: 'fill', d: `${circlePath(9, 8, 3.2)}M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5z` },
     { part: 'soft', d: `${circlePath(17, 9, 2.5)}M15.5 13.8c3 .2 5.5 2 5.5 5.2h-4z` },
   ],
+  // Two links of a chain, each a capsule along the diagonal, overlapping at their ends.
+  link: [
+    { part: 'line', d: 'M7.76 20.76L13.26 15.26A3.2 3.2 0 0 0 8.74 10.74L3.24 16.24A3.2 3.2 0 0 0 7.76 20.76z' },
+    { part: 'line', d: 'M15.26 13.26L20.76 7.76A3.2 3.2 0 0 0 16.24 3.24L10.74 8.74A3.2 3.2 0 0 0 15.26 13.26z' },
+  ],
   trash: [
     { part: 'fill', d: 'M6.5 8h11l-1 11.5a1.5 1.5 0 0 1-1.5 1.5h-6a1.5 1.5 0 0 1-1.5-1.5z' },
     { part: 'line', d: 'M4 5.5h16M9.5 5.5V3.5h5v2', width: 1.8 },
@@ -162,6 +167,7 @@ export const defaultTones: Record<IconName, Tone> = {
   'folder-up': 'yellow',
   upload: 'blue',
   shared: 'green',
+  link: 'teal',
   trash: 'neutral',
   chat: 'green',
   activity: 'orange',

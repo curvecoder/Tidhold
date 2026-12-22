@@ -263,6 +263,7 @@ Un administrateur peut déplacer le dossier personnel d'un utilisateur vers un a
 | `Tidhold:PublicLinks:RobotsTag` | `noindex, nofollow` | Valeur de l'en-tête `X-Robots-Tag` des pages de lien, pour que les moteurs de recherche ne les référencent pas. |
 | `Tidhold:PublicLinks:UnlockMaxFailures` | `10` | Nombre de mauvais mots de passe sur un même lien, toutes adresses confondues, après lequel le lien refuse les mots de passe pendant `UnlockLockoutDuration`. Au moins 1. |
 | `Tidhold:PublicLinks:UnlockLockoutDuration` | `00:15:00` | Durée pendant laquelle un lien refuse les mots de passe après `UnlockMaxFailures` échecs. Les échecs plus anciens sont oubliés. Supérieure à zéro. |
+| `Tidhold:PublicLinks:MaximumListedLinks` | `1000` | Nombre maximal de liens affichés sur la page **Liens publics**, liens expirés compris. Ce sont ceux qui expirent le plus tard qui restent, si bien que les liens encore valides passent toujours en premier. Au moins 1. |
 | `Tidhold:PublicLinks:TrackedLinks` | `10000` | Nombre de liens dont les échecs de mot de passe sont comptés en même temps en mémoire. Au-delà, un nouveau lien n'est compté qu'une fois que d'autres n'ont plus d'échec récent. Au moins 1. |
 | `Tidhold:PublicLinks:MaximumDropMegabytes` | `10240` | Quantité totale maximale, en mégaoctets, qu'un lien de dépôt peut recevoir. C'est aussi la quantité d'un lien de dépôt créé sans en préciser une. Au moins 1. |
 | `Tidhold:PublicLinks:MaximumDropFiles` | `100` | Nombre de fichiers qu'un visiteur peut envoyer en une fois par un lien de dépôt. Au moins 1. |

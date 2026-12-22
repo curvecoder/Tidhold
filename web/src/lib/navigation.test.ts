@@ -9,6 +9,7 @@ describe('sectionOf', () => {
     [{ name: 'files', path: '', share: '0d6e3a39-62f4-4c38-9d3c-3c2a3f4a1b2c' }, 'shared'],
     [{ name: 'shared' }, 'shared'],
     [{ name: 'trash' }, 'trash'],
+    [{ name: 'links' }, 'links'],
     [{ name: 'chat', conversation: '0d6e3a39-62f4-4c38-9d3c-3c2a3f4a1b2c' }, 'chat'],
     [{ name: 'activity' }, 'activity'],
     [{ name: 'calendars' }, 'calendars'],

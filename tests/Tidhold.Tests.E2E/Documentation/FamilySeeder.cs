@@ -21,6 +21,7 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
     public const string Holidays = "Vacances";
     public const string Party = "Photos de la fête";
     public const string ShoppingList = "Liste de courses.txt";
+    public const string InsuranceFile = "Assurance habitation.pdf";
     public const string Group = "Famille Martin";
     public const string Music = "Musique";
     public const string GroupConversation = "Vacances d'été";
@@ -166,7 +167,7 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
         }
 
         files = await FilesPage.OpenAsync(page, fixture.BaseAddress, Papers);
-        await files.UploadAsync("Assurance habitation.pdf", Encoding.ASCII.GetBytes("%PDF-1.4 assurance"));
+        await files.UploadAsync(InsuranceFile, Encoding.ASCII.GetBytes("%PDF-1.4 assurance"));
         await files.UploadAsync("Impôts 2025.pdf", Encoding.ASCII.GetBytes("%PDF-1.4 impots"));
         await files.UploadAsync(ShoppingList, Encoding.UTF8.GetBytes("Pain\nLait\n"));
         await ReplaceAsync(files, ShoppingList, "Pain\nLait\nPommes\n");
@@ -222,6 +223,12 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
         await page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Public link" }).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Close" }).ClickAsync();
         var drop = await files.CreateLinkAsync(Party, password: null, drop: true);
         await page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Public link" }).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Close" }).ClickAsync();
+
+        // Made last and expired by hand: making a link removes the expired links of its owner.
+        var papers = await FilesPage.OpenAsync(page, fixture.BaseAddress, Papers);
+        await papers.CreateLinkAsync(InsuranceFile, password: "Assurance-2026");
+        await page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Public link" }).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Close" }).ClickAsync();
+        await fixture.ExpireLinksAsync($"{Papers}/{InsuranceFile}", TimeSpan.FromDays(3));
         return (read, drop);
     }
 

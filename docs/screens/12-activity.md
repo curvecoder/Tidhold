@@ -1,6 +1,6 @@
 # Activity
 
-[← Drop links](11-drop-links.md) · [User guide](../user-guide.md) · [Chat →](13-chat.md)
+[← Public links page](24-public-links-page.md) · [User guide](../user-guide.md) · [Chat →](13-chat.md)
 
 ![The activity screen with numbered markers](../images/screens/activity-annotated.en.png)
 
@@ -24,4 +24,4 @@ To receive these entries by e-mail or on your phone, see **Notifications** on [y
 
 ---
 
-[← Drop links](11-drop-links.md) · [User guide](../user-guide.md) · [Chat →](13-chat.md)
+[← Public links page](24-public-links-page.md) · [User guide](../user-guide.md) · [Chat →](13-chat.md)

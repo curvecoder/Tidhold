@@ -11,6 +11,7 @@
   const linkScreen = new LazyPart(() => import('./screens/LinkScreen.svelte'))
   const searchScreen = new LazyPart(() => import('./screens/SearchScreen.svelte'))
   const setupScreen = new LazyPart(() => import('./screens/SetupScreen.svelte'))
+  const publicLinksScreen = new LazyPart(() => import('./screens/PublicLinksScreen.svelte'))
   const sharedScreen = new LazyPart(() => import('./screens/SharedScreen.svelte'))
   const trashScreen = new LazyPart(() => import('./screens/TrashScreen.svelte'))
 </script>
@@ -321,6 +322,8 @@
     <LazyView part={adminScreen}>{#snippet children(AdminScreen)}<AdminScreen {api} />{/snippet}</LazyView>
   {:else if route.name === 'shared'}
     <LazyView part={sharedScreen}>{#snippet children(SharedScreen)}<SharedScreen {api} />{/snippet}</LazyView>
+  {:else if route.name === 'links'}
+    <LazyView part={publicLinksScreen}>{#snippet children(PublicLinksScreen)}<PublicLinksScreen {api} />{/snippet}</LazyView>
   {:else if route.name === 'trash'}
     <LazyView part={trashScreen}>{#snippet children(TrashScreen)}<TrashScreen {api} />{/snippet}</LazyView>
   {:else if route.name === 'activity'}

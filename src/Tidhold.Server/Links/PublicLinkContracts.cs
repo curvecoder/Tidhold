@@ -27,3 +27,28 @@ internal sealed record LinkSummary(
     long? DropLimitBytes,
     long DroppedBytes,
     bool Suspended);
+
+/// <summary>Every link of the caller, expired ones included until they are removed, for the page that lists them (T43).</summary>
+/// <param name="Truncated">Whether the account has more links than <c>PublicLinks:MaximumListedLinks</c>: those that expire last are kept.</param>
+/// <param name="Suspended">Whether the lockdown keeps every link from working until it is lifted (ADR 0040).</param>
+internal sealed record LinkOverview(IReadOnlyList<LinkOverviewEntry> Links, bool Truncated, bool Suspended);
+
+/// <summary>A link of the caller on the links page, without its token.</summary>
+/// <param name="Expired">Whether the expiry has passed, by the server's clock.</param>
+internal sealed record LinkOverviewEntry(
+    Guid Id,
+    string Path,
+    string Name,
+    bool IsFolder,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset ExpiresAt,
+    bool Expired,
+    bool HasPassword,
+    int? DownloadLimit,
+    int Downloads,
+    bool IsDrop,
+    long? DropLimitBytes,
+    long DroppedBytes);
+
+/// <summary>A new expiry for a link, checked against the same maximum lifetime as a new link.</summary>
+internal sealed record LinkExpiryChange(DateTimeOffset ExpiresAt);

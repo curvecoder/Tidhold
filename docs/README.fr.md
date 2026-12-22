@@ -8,6 +8,8 @@ Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`). Les de
 
 - [Guide utilisateur](user-guide.fr.md) : pour bien démarrer, réaliser les tâches courantes et trouver chaque écran.
 - [Écrans](user-guide.fr.md#écrans) : une page par écran, avec une capture commentée.
+- [Page des liens publics](screens/24-public-links-page.fr.md) : tous les liens de partage et de dépôt de votre compte,
+  à prolonger ou à supprimer depuis un même endroit.
 - [Sauvegarder les photos d'un téléphone](guides/photo-backup.fr.md) : installer Tidhold sur un téléphone et
   sauvegarder ses photos automatiquement par WebDAV.
 - [Synchroniser une base KeePass](guides/keepass.fr.md) : une même base sur un ordinateur et des téléphones, avec un

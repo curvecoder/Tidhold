@@ -1,22 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { apiPath, type ApiClient } from '../lib/api'
-  import type { IncomingShare, LinkSummary, ShareSummary } from '../lib/contracts'
-  import { formatDateTime } from '../lib/forms'
-  import { linkUseText } from '../lib/links'
+  import type { ApiClient } from '../lib/api'
+  import type { IncomingShare, ShareSummary } from '../lib/contracts'
   import { t } from '../lib/i18n.svelte'
   import { hrefOf } from '../lib/router'
   import { Task } from '../lib/task.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import SharePanel from '../components/SharePanel.svelte'
-  import { PendingQuestion } from '../lib/questions.svelte'
-  import QuestionDialog from '../components/QuestionDialog.svelte'
 
   let { api }: { api: ApiClient } = $props()
 
   let incoming = $state<IncomingShare[]>([])
   let owned = $state<ShareSummary[]>([])
-  let links = $state<LinkSummary[]>([])
   let managing = $state<{ shareId: string; isOwner: boolean } | null>(null)
   const loading = new Task()
 
@@ -24,26 +19,7 @@
 
   async function load() {
     await loading.run(async () => {
-      ;[incoming, owned, links] = await Promise.all([
-        api.get<IncomingShare[]>('/api/shares/incoming'),
-        api.get<ShareSummary[]>('/api/shares'),
-        api.get<LinkSummary[]>('/api/links'),
-      ])
-    })
-  }
-
-  const questions = new PendingQuestion()
-
-  function revoke(link: LinkSummary) {
-    questions.ask({
-      title: t('shared.revoke-confirm', { name: link.name }),
-      message: t('shared.revoke-detail'),
-      confirmLabel: t('shared.revoke'),
-      danger: true,
-      run: async () => {
-        await loading.run(() => api.delete(apiPath('links', link.id)))
-        await load()
-      },
+      ;[incoming, owned] = await Promise.all([api.get<IncomingShare[]>('/api/shares/incoming'), api.get<ShareSummary[]>('/api/shares')])
     })
   }
 
@@ -111,26 +87,5 @@
 
 <section class="card">
   <h3>{t('shared.links-title')}</h3>
-  {#if links.length === 0}
-    <p class="muted">{t('shared.none-links')}</p>
-  {:else}
-    <table aria-label={t('shared.links-title')}>
-      <thead>
-        <tr><th scope="col">{t('shared.column.path')}</th><th scope="col">{t('shared.column.expires')}</th><th scope="col">{t('shared.column.downloads')}</th><th scope="col">{t('shared.column.password')}</th><th scope="col"></th></tr>
-      </thead>
-      <tbody>
-        {#each links as link (link.id)}
-          <tr>
-            <td>{link.path}{link.isFolder ? '/' : ''}</td>
-            <td>{formatDateTime(link.expiresAt)}</td>
-            <td>{linkUseText(link)}{link.isDrop ? ` · ${t('shared.kind-drop')}` : ''}</td>
-            <td>{link.hasPassword ? t('shared.yes') : t('shared.no')}</td>
-            <td><button type="button" class="danger" onclick={() => revoke(link)} aria-label={t('shared.revoke-label', { name: link.name })}>{t('shared.revoke')}</button></td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  {/if}
+  <p class="muted">{t('shared.links-elsewhere')} <a href={hrefOf({ name: 'links' })}>{t('shared.links-open')}</a></p>
 </section>
-
-<QuestionDialog pending={questions} />

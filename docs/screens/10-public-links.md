@@ -38,7 +38,8 @@ button of a file or a folder.
 - With a password, the visitor stays unlocked for one hour in their browser. After 10 wrong passwords, the link refuses
   passwords for 15 minutes.
 - Search engines are asked not to list link pages.
-- The **Shared** screen lists all your links in one place. See [Shared](09-shared.md).
+- The **Public links** page lists all your links in one place, where you can extend or delete them. See
+  [Public links page](24-public-links-page.md).
 
 ---
 

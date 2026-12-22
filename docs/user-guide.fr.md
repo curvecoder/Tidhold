@@ -14,8 +14,8 @@ par exemple la durée de conservation de la corbeille, si votre administrateur l
 
 ## Se repérer
 
-- **Barre latérale :** à gauche, les rubriques de Tidhold, regroupées. **Mes fichiers**, **Partagés** et **Corbeille**
-  viennent en premier. Sous **Communication** se trouvent **Discussion**, **Activité** et **Agendas et contacts**,
+- **Barre latérale :** à gauche, les rubriques de Tidhold, regroupées. **Mes fichiers**, **Partagés**, **Liens publics** et
+  **Corbeille** viennent en premier. Sous **Communication** se trouvent **Discussion**, **Activité** et **Agendas et contacts**,
   chacune avec le nombre d'éléments non lus quand il y en a. Les administrateurs voient en plus **Administration**,
   sous **Serveur**. En bas de la barre, la jauge indique l'espace que vous utilisez, et votre limite si vous en avez
   une.
@@ -98,8 +98,9 @@ Comptez une dizaine de minutes. Vous avez seulement besoin du lien d'invitation 
 - **Recevoir des fichiers d'invités :** créez un [lien de dépôt](screens/11-drop-links.fr.md) sur un dossier. Vos
   invités peuvent y déposer des fichiers, sans voir ceux qui s'y trouvent déjà.
 - **Voir tout ce que vous partagez :** ouvrez **Partagés**. Voir [Partagés](screens/09-shared.fr.md).
-- **Désactiver un lien :** cliquez sur **Révoquer**, dans l'écran **Partagés** ou dans le panneau du lien. Le lien
-  cesse de fonctionner immédiatement.
+- **Voir, prolonger ou désactiver vos liens :** ouvrez **Liens publics** dans la barre latérale. **Prolonger** donne une
+  nouvelle date d'expiration à un lien, **Supprimer** le désactive aussitôt. Le bouton **Révoquer** du panneau du lien le
+  désactive aussi. Voir [Page des liens publics](screens/24-public-links-page.fr.md).
 - **Être prévenu quand quelqu'un ajoute des fichiers :** consultez **Activité**. Vous pouvez aussi recevoir un résumé
   par e-mail ou par ntfy, à activer sur la page de votre compte. Voir [Activité](screens/12-activity.fr.md).
 - **Discuter en famille :** ouvrez **Discussion**, cliquez sur **Nouvelle discussion** et cochez les personnes à qui
@@ -161,6 +162,7 @@ d'accès ou une application d'authentification.
 | [Partagés](screens/09-shared.fr.md) | Ce que vous partagez et ce qui est partagé avec vous. |
 | [Liens publics](screens/10-public-links.fr.md) | Liens pour les personnes sans compte. |
 | [Liens de dépôt](screens/11-drop-links.fr.md) | Recevoir des fichiers de personnes sans compte. |
+| [Page des liens publics](screens/24-public-links-page.fr.md) | Tous les liens de votre compte, à prolonger ou à supprimer depuis un même endroit. |
 | [Activité](screens/12-activity.fr.md) | Ce qui s'est passé dans vos dossiers et liens partagés. |
 | [Discussion](screens/13-chat.fr.md) | Conversations entre comptes. |
 | [Votre compte](screens/14-account.fr.md) | Langue, mot de passe, seconds facteurs, notifications, mots de passe d'application. |

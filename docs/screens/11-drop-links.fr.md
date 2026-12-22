@@ -1,6 +1,6 @@
 # Liens de dépôt
 
-[← Liens publics](10-public-links.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Activité →](12-activity.fr.md)
+[← Liens publics](10-public-links.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Page des liens publics →](24-public-links-page.fr.md)
 
 Un lien de dépôt permet à une personne sans compte de déposer des fichiers dans l'un de vos dossiers, sans voir son
 contenu. Il vous permet par exemple de récupérer les photos d'une fête prises par vos invités.
@@ -41,4 +41,4 @@ contenu. Il vous permet par exemple de récupérer les photos d'une fête prises
 
 ---
 
-[← Liens publics](10-public-links.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Activité →](12-activity.fr.md)
+[← Liens publics](10-public-links.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Page des liens publics →](24-public-links-page.fr.md)

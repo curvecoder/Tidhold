@@ -21,7 +21,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
     private static readonly string[] Screens =
     [
         "sign-in", "files", "new-menu", "move-picker", "gallery", "viewer", "player", "uploads", "share-panel", "link-panel", "drop-link-panel", "public-link-page",
-        "drop-link-page", "shared", "trash", "versions", "search", "activity", "chat", "account", "phone-files", "phone-menu", "phone-account",
+        "drop-link-page", "shared", "links-page", "trash", "versions", "search", "activity", "chat", "account", "phone-files", "phone-menu", "phone-links", "phone-account",
         "admin-users", "user-details", "groups", "storage", "blocked-networks", "allowed-networks", "settings",
         "diagnostics",
     ];
@@ -296,8 +296,27 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         [
             Table(page, texts.T("shared.with-you-title")),
             Button(page, texts.T("shared.manage-label", ("name", FamilySeeder.Holidays))),
-            Table(page, texts.T("shared.links-title")),
-            Button(page, texts.T("shared.revoke-label", ("name", FamilySeeder.Photos))),
+            page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = texts.T("shared.links-open"), Exact = true }),
+        ]);
+
+        await CaptureLinksPageAsync(page, texts, camera);
+    }
+
+    private async Task CaptureLinksPageAsync(IPage page, ScreenTexts texts, ScreenCamera camera)
+    {
+        var links = Table(page, texts.T("public-links.title"));
+        await OpenAsync(page, "#/links", links);
+        var expired = Row(links, FamilySeeder.InsuranceFile);
+        await camera.CaptureAsync(page, "links-page",
+        [
+            SideBar(page, texts).GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = texts.T("app.nav.links"), Exact = true }),
+            Picker(page, texts.T("public-links.show")),
+            page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = texts.T("public-links.open-folder", ("name", FamilySeeder.Photos)), Exact = true }),
+            Row(links, FamilySeeder.Party).GetByRole(AriaRole.Cell).Nth(1),
+            Row(links, FamilySeeder.Photos).GetByRole(AriaRole.Cell).Nth(3),
+            expired.GetByRole(AriaRole.Cell).Nth(6),
+            Button(page, texts.T("public-links.extend-label", ("name", FamilySeeder.Photos))),
+            Button(page, texts.T("public-links.delete-label", ("name", FamilySeeder.Photos))),
         ]);
     }
 
@@ -436,6 +455,16 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         ]);
         await page.Keyboard.PressAsync("Escape");
         await Expect(drawer).ToHaveCountAsync(0);
+
+        // On a phone each link is a card: the cells are found by their place, since a table shown as blocks may lose its roles.
+        await OpenAsync(page, "#/links", Heading(page, texts.T("public-links.title")));
+        var card = page.Locator("table.links tr[data-state]").Filter(new LocatorFilterOptions { HasText = FamilySeeder.Photos });
+        await camera.CaptureAsync(page, "phone-links",
+        [
+            card.Locator("td.target"),
+            card.Locator("td.expiry"),
+            Button(page, texts.T("public-links.extend-label", ("name", FamilySeeder.Photos))),
+        ]);
 
         await OpenAsync(page, "#/account", Heading(page, texts.T("account.title")));
         var install = page.GetByTestId("install-app");

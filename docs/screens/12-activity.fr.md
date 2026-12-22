@@ -1,6 +1,6 @@
 # Activité
 
-[← Liens de dépôt](11-drop-links.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Discussion →](13-chat.fr.md)
+[← Page des liens publics](24-public-links-page.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Discussion →](13-chat.fr.md)
 
 ![L'écran d'activité avec ses repères numérotés](../images/screens/activity-annotated.fr.png)
 
@@ -26,4 +26,4 @@ Pour recevoir ces entrées par e-mail ou sur votre téléphone, voir la partie *
 
 ---
 
-[← Liens de dépôt](11-drop-links.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Discussion →](13-chat.fr.md)
+[← Page des liens publics](24-public-links-page.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Discussion →](13-chat.fr.md)

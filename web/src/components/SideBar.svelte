@@ -37,6 +37,7 @@
   const files = $derived<Item[]>([
     { section: 'files', href: '#/', icon: 'folder', label: t('app.nav.files') },
     { section: 'shared', href: '#/shared', icon: 'shared', label: t('app.nav.shared') },
+    { section: 'links', href: '#/links', icon: 'link', label: t('app.nav.links') },
     { section: 'trash', href: '#/trash', icon: 'trash', label: t('app.nav.trash') },
   ])
 
