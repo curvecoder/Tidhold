@@ -1,3 +1,20 @@
+<script module lang="ts">
+  import { LazyPart } from './lib/lazy.svelte'
+
+  // The files and sign-in screens come with the first page. The others are fetched the first time they open, each in its
+  // own file, so that the first page loads less code. The worker of the installable app keeps them all (ADR 0035).
+  const accountScreen = new LazyPart(() => import('./screens/AccountScreen.svelte'))
+  const activityScreen = new LazyPart(() => import('./screens/ActivityScreen.svelte'))
+  const adminScreen = new LazyPart(() => import('./screens/AdminScreen.svelte'))
+  const calendarsScreen = new LazyPart(() => import('./screens/CalendarsScreen.svelte'))
+  const chatScreen = new LazyPart(() => import('./screens/ChatScreen.svelte'))
+  const linkScreen = new LazyPart(() => import('./screens/LinkScreen.svelte'))
+  const searchScreen = new LazyPart(() => import('./screens/SearchScreen.svelte'))
+  const setupScreen = new LazyPart(() => import('./screens/SetupScreen.svelte'))
+  const sharedScreen = new LazyPart(() => import('./screens/SharedScreen.svelte'))
+  const trashScreen = new LazyPart(() => import('./screens/TrashScreen.svelte'))
+</script>
+
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import { ApiClient, describeError } from './lib/api'
@@ -19,18 +36,9 @@
   import PlayerBar from './components/PlayerBar.svelte'
   import SideBar from './components/SideBar.svelte'
   import UploadPanel from './components/UploadPanel.svelte'
-  import AccountScreen from './screens/AccountScreen.svelte'
-  import ActivityScreen from './screens/ActivityScreen.svelte'
-  import AdminScreen from './screens/AdminScreen.svelte'
-  import CalendarsScreen from './screens/CalendarsScreen.svelte'
-  import ChatScreen from './screens/ChatScreen.svelte'
+  import LazyView from './components/LazyView.svelte'
   import FilesScreen from './screens/FilesScreen.svelte'
-  import LinkScreen from './screens/LinkScreen.svelte'
-  import SearchScreen from './screens/SearchScreen.svelte'
-  import SetupScreen from './screens/SetupScreen.svelte'
-  import SharedScreen from './screens/SharedScreen.svelte'
   import SignInScreen from './screens/SignInScreen.svelte'
-  import TrashScreen from './screens/TrashScreen.svelte'
 
   const labels: Record<Readiness | 'checking', string> = {
     checking: 'app.readiness.checking',
@@ -298,9 +306,9 @@
 {#snippet screen(user: AccountProfile)}
   <UploadPanel {uploads} />
   {#if route.name === 'account'}
-    <AccountScreen {api} {user} {davOn} {chatOn} {calendarsOn} {install} onSessionChanged={refresh} />
+    <LazyView part={accountScreen}>{#snippet children(AccountScreen)}<AccountScreen {api} {user} {davOn} {chatOn} {calendarsOn} {install} onSessionChanged={refresh} />{/snippet}</LazyView>
   {:else if route.name === 'calendars' && calendarsOn}
-    <CalendarsScreen {api} userName={user.userName} />
+    <LazyView part={calendarsScreen}>{#snippet children(CalendarsScreen)}<CalendarsScreen {api} userName={user.userName} />{/snippet}</LazyView>
   {:else if route.name === 'admin' && !user.isAdministrator}
     <p>{t('app.admin.only')}</p>
   {:else if route.name === 'admin' && !user.secondFactorUsed}
@@ -310,17 +318,19 @@
       <p>{t('app.admin.no-second-factor')} <a href="#/account">{t('app.admin.account-page')}</a></p>
     </section>
   {:else if route.name === 'admin'}
-    <AdminScreen {api} />
+    <LazyView part={adminScreen}>{#snippet children(AdminScreen)}<AdminScreen {api} />{/snippet}</LazyView>
   {:else if route.name === 'shared'}
-    <SharedScreen {api} />
+    <LazyView part={sharedScreen}>{#snippet children(SharedScreen)}<SharedScreen {api} />{/snippet}</LazyView>
   {:else if route.name === 'trash'}
-    <TrashScreen {api} />
+    <LazyView part={trashScreen}>{#snippet children(TrashScreen)}<TrashScreen {api} />{/snippet}</LazyView>
   {:else if route.name === 'activity'}
-    <ActivityScreen {api} onRead={() => (activityUnread = 0)} />
+    <LazyView part={activityScreen}>{#snippet children(ActivityScreen)}<ActivityScreen {api} onRead={() => (activityUnread = 0)} />{/snippet}</LazyView>
   {:else if route.name === 'search'}
-    <SearchScreen {api} query={route.query} />
+    {@const query = route.query}
+    <LazyView part={searchScreen}>{#snippet children(SearchScreen)}<SearchScreen {api} {query} />{/snippet}</LazyView>
   {:else if route.name === 'chat' && chatOn}
-    <ChatScreen {chat} conversation={route.conversation} error={chatError} />
+    {@const conversation = route.conversation}
+    <LazyView part={chatScreen}>{#snippet children(ChatScreen)}<ChatScreen {chat} {conversation} error={chatError} />{/snippet}</LazyView>
   {:else if route.name === 'not-found' || route.name === 'calendars'}
     <p>{t('app.not-found')} <a href="#/">{t('app.back-to-files')}</a></p>
   {:else}
@@ -394,9 +404,10 @@
     {:else if session === null}
       <p class="muted">{t('app.loading')}</p>
     {:else if route.name === 'link'}
-      <div class="narrow"><LinkScreen {api} token={route.token} /></div>
+      {@const token = route.token}
+      <div class="narrow"><LazyView part={linkScreen}>{#snippet children(LinkScreen)}<LinkScreen {api} {token} />{/snippet}</LazyView></div>
     {:else if session.setupRequired}
-      <div class="narrow"><SetupScreen {api} onDone={signedIn} /></div>
+      <div class="narrow"><LazyView part={setupScreen}>{#snippet children(SetupScreen)}<SetupScreen {api} onDone={signedIn} />{/snippet}</LazyView></div>
     {:else}
       <div class="narrow"><SignInScreen {api} onSignedIn={signedIn} /></div>
     {/if}

@@ -49,6 +49,19 @@ public sealed class FilesPage(IPage page) : BasePage(page)
         await Assertions.Expect(FolderLink(name)).ToBeVisibleAsync();
     }
 
+    /// <summary>Names a new text file from the New menu. The file opens in the editor once created.</summary>
+    public async Task NameTextFileAsync(string name)
+    {
+        await OpenNewMenuAsync();
+        await NewMenuItem("New text file").ClickAsync();
+        await Page.GetByLabel("File name", new PageGetByLabelOptions { Exact = true }).FillAsync(name);
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create the file", Exact = true }).ClickAsync();
+    }
+
+    /// <summary>Clicks Delete on a row, which asks first in the app's own dialog.</summary>
+    public Task AskToDeleteAsync(string name) =>
+        Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Delete {name}", Exact = true }).ClickAsync();
+
     public async Task OpenFolderAsync(string name)
     {
         await FolderLink(name).ClickAsync();
@@ -113,11 +126,40 @@ public sealed class FilesPage(IPage page) : BasePage(page)
         await Table.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Rename", Exact = true }).ClickAsync();
     }
 
-    public async Task MoveAsync(string name, string folder)
+    /// <summary>The folder picker that opens for <paramref name="name"/>.</summary>
+    public ILocator FolderPicker(string name) => Page.GetByRole(AriaRole.Dialog, new PageGetByRoleOptions { Name = $"Move {name} to…", Exact = true });
+
+    public ILocator MoveHereButton(string name) => FolderPicker(name).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Move here", Exact = true });
+
+    public ILocator PickerFolder(string name, string folder) =>
+        FolderPicker(name).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = $"Open {folder}", Exact = true });
+
+    public async Task<ILocator> OpenFolderPickerAsync(string name)
     {
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Move {name}", Exact = true }).ClickAsync();
-        await Page.GetByLabel($"Folder to move {name} to").FillAsync(folder);
-        await Table.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Move", Exact = true }).ClickAsync();
+        var picker = FolderPicker(name);
+        await Assertions.Expect(picker).ToBeVisibleAsync();
+        return picker;
+    }
+
+    /// <summary>Opens the top of the space in the picker, then each folder of <paramref name="folder"/> in turn.</summary>
+    public async Task BrowseToAsync(string name, string folder)
+    {
+        var picker = FolderPicker(name);
+        await picker.GetByRole(AriaRole.Navigation).GetByRole(AriaRole.Button).First.ClickAsync();
+        foreach (var part in folder.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            await PickerFolder(name, part).ClickAsync();
+            await Assertions.Expect(picker.GetByRole(AriaRole.Navigation).GetByRole(AriaRole.Button).Last).ToHaveTextAsync(part);
+        }
+    }
+
+    public async Task MoveAsync(string name, string folder)
+    {
+        await OpenFolderPickerAsync(name);
+        await BrowseToAsync(name, folder);
+        await MoveHereButton(name).ClickAsync();
+        await Assertions.Expect(FolderPicker(name)).ToHaveCountAsync(0);
     }
 
     public ILocator SharePanel => Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Sharing" });
@@ -182,6 +224,10 @@ public sealed class FilesPage(IPage page) : BasePage(page)
     public Task EnqueueAsync(string name) =>
         Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Add {name} to the queue", Exact = true }).ClickAsync();
 
-    public Task DeleteAsync(string name) =>
-        Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Delete {name}", Exact = true }).ClickAsync();
+    /// <summary>Deletes an entry and answers the question the screen asks first. The entry goes to the trash.</summary>
+    public async Task DeleteAsync(string name)
+    {
+        await AskToDeleteAsync(name);
+        await ConfirmAsync("Delete");
+    }
 }

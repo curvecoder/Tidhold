@@ -39,6 +39,7 @@ function scriptedApi(
   conversations: ConversationSummary[],
   pages: Record<string, { messages: ChatMessage[]; hasMore: boolean }> = {},
   left: LeftConversation[] = [],
+  hidden: ConversationSummary[] = [],
 ) {
   const posted: string[] = []
   const api: ChatApi = {
@@ -49,6 +50,10 @@ function scriptedApi(
 
       if (path === '/api/chat/conversations/left') {
         return Promise.resolve(left)
+      }
+
+      if (path === '/api/chat/conversations/hidden') {
+        return Promise.resolve(hidden)
       }
 
       const page = Object.entries(pages).find(([prefix]) => path.startsWith(prefix))
@@ -125,6 +130,39 @@ describe('Chat', () => {
     expect(posted).toContain(`/api/chat/conversations/${ana}/hide`)
     expect(chat.openId).toBeUndefined()
     expect(chat.conversations.map((conversation) => conversation.id)).toEqual([team])
+  })
+
+  it('hide_WhenTheReaderHidesAConversation_ReadsTheHiddenOnes', async () => {
+    const { api } = scriptedApi([summary(team, 0)], {}, [], [summary(ana, 0)])
+    const chat = new Chat(api, () => new FakeStream())
+
+    await chat.hide(ana)
+
+    expect(chat.hidden.map((conversation) => conversation.id)).toEqual([ana])
+  })
+
+  it('show_WhenTheReaderShowsAHiddenConversation_AsksTheServerAndPutsItBackInTheList', async () => {
+    const { api, posted } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => new FakeStream())
+    chat.hidden = [summary(ana, 0)]
+
+    await chat.show(ana)
+
+    expect(posted).toContain(`/api/chat/conversations/${ana}/show`)
+    expect(chat.hidden).toEqual([])
+    expect(chat.conversations.map((conversation) => conversation.id)).toEqual([ana])
+  })
+
+  it('stream_WhenAMessageArrivesForAHiddenConversation_TakesItOffTheHiddenOnes', async () => {
+    const stream = new FakeStream()
+    const { api } = scriptedApi([summary(team, 0)])
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    chat.hidden = [summary(ana, 0)]
+
+    stream.emit('message', JSON.stringify(message(5, ana, 'back')))
+
+    expect(chat.hidden).toEqual([])
   })
 
   it('stream_WhenAMessageArrivesForAHiddenConversation_ReadsTheListAgain', async () => {

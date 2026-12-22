@@ -18,6 +18,7 @@
   import Pencil from '@lucide/svelte/icons/pencil'
   import Trash from '@lucide/svelte/icons/trash-2'
   import Users from '@lucide/svelte/icons/users'
+  import type { Question } from '../lib/questions.svelte'
 
   type Change = { kind: 'move'; to: string } | { kind: 'delete' }
 
@@ -27,6 +28,8 @@
     share,
     canWrite,
     onChange,
+    onMove,
+    onAsk,
     onShare,
     onLink,
     onVersions,
@@ -42,6 +45,10 @@
     share?: string
     canWrite: boolean
     onChange: (change: Change) => Promise<boolean>
+    /** Opens the folder picker of the screen: a row of the table cannot hold a dialog. */
+    onMove: () => void
+    /** Asks the question in the screen's dialog before a change that cannot be taken back from the row. */
+    onAsk: (question: Question) => void
     onShare?: () => void
     onLink?: () => void
     onVersions?: () => void
@@ -74,28 +81,32 @@
 
   let thumbnailFailed = $state(false)
 
-  let editing = $state<'rename' | 'move' | null>(null)
+  let editing = $state(false)
   let value = $state('')
   const path = $derived(joinPath(folder, entry.name))
 
-  function start(kind: 'rename' | 'move') {
-    editing = kind
-    value = kind === 'rename' ? entry.name : folder
+  function startRename() {
+    editing = true
+    value = entry.name
   }
 
   async function save() {
-    const to = editing === 'rename' ? joinPath(folder, value.trim()) : joinPath(value.trim().replace(/^\/+|\/+$/g, ''), entry.name)
-    if (await onChange({ kind: 'move', to })) {
-      editing = null
+    if (await onChange({ kind: 'move', to: joinPath(folder, value.trim()) })) {
+      editing = false
     }
   }
 
-  async function remove() {
+  // A row of the table cannot hold a dialog: the screen shows the question above the table.
+  function remove() {
     const what = entry.isFolder ? t('entry.folder-and-contents', { name: entry.name }) : entry.name
     const trash = share === undefined ? t('entry.your-trash') : t('entry.sharer-trash')
-    if (confirm(t('entry.delete-confirm', { what, trash }))) {
-      await onChange({ kind: 'delete' })
-    }
+    onAsk({
+      title: t('entry.delete-confirm', { what }),
+      message: t('entry.delete-detail', { trash }),
+      confirmLabel: t('entry.delete'),
+      danger: true,
+      run: () => onChange({ kind: 'delete' }),
+    })
   }
 </script>
 
@@ -127,7 +138,7 @@
   <td class="detail size figure">{entry.size === null ? '' : formatSize(entry.size)}</td>
   <td class="detail figure">{formatDateTime(entry.modifiedAt)}</td>
   <td class="row-actions">
-    {#if editing === null && (canWrite || hasPreview || entry.isFolder || onVersions !== undefined || onEdit !== undefined || onEnqueue !== undefined)}
+    {#if !editing && (canWrite || hasPreview || entry.isFolder || onVersions !== undefined || onEdit !== undefined || onEnqueue !== undefined)}
       <div class="actions">
         {#if onPlayFolder !== undefined}
           <button type="button" class="icon" onclick={onPlayFolder} aria-label={t('entry.play-folder-label', { name: entry.name })} title={t('entry.play-folder')}><ListMusic {...glyph} /></button>
@@ -154,19 +165,19 @@
           {#if onLink !== undefined}
             <button type="button" class="icon" onclick={onLink} aria-label={t('entry.link-label', { name: entry.name })} title={t('entry.link')}><Link {...glyph} /></button>
           {/if}
-          <button type="button" class="icon" onclick={() => start('rename')} aria-label={t('entry.rename-label', { name: entry.name })} title={t('entry.rename')}><Pencil {...glyph} /></button>
-          <button type="button" class="icon" onclick={() => start('move')} aria-label={t('entry.move-label', { name: entry.name })} title={t('entry.move')}><FolderInput {...glyph} /></button>
+          <button type="button" class="icon" onclick={startRename} aria-label={t('entry.rename-label', { name: entry.name })} title={t('entry.rename')}><Pencil {...glyph} /></button>
+          <button type="button" class="icon" onclick={onMove} aria-label={t('entry.move-label', { name: entry.name })} title={t('entry.move')}><FolderInput {...glyph} /></button>
           <button type="button" class="icon danger" onclick={remove} aria-label={t('entry.delete-label', { name: entry.name })} title={t('entry.delete')}><Trash {...glyph} /></button>
         {/if}
       </div>
-    {:else if editing !== null}
+    {:else if editing}
       <form class="inline" onsubmit={onSubmit(save)}>
         <label>
-          {editing === 'rename' ? t('entry.new-name', { name: entry.name }) : t('entry.move-to', { name: entry.name })}
-          <input bind:value required={editing === 'rename'} />
+          {t('entry.new-name', { name: entry.name })}
+          <input bind:value required />
         </label>
-        <button type="submit">{editing === 'rename' ? t('entry.rename') : t('entry.move')}</button>
-        <button type="button" class="secondary" onclick={() => (editing = null)}>{t('entry.cancel')}</button>
+        <button type="submit">{t('entry.rename')}</button>
+        <button type="button" class="secondary" onclick={() => (editing = false)}>{t('entry.cancel')}</button>
       </form>
     {/if}
   </td>

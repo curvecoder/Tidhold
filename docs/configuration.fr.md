@@ -166,7 +166,7 @@ l'enregistrement est refusé et l'éditeur vous propose de recharger le fichier 
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:TextEditor:Extensions` | `.txt`, `.text`, `.md`, `.markdown`, `.csv`, `.tsv`, `.log`, `.ini`, `.conf`, `.cfg`, `.json`, `.yaml`, `.yml`, `.toml`, `.xml` | Extensions des fichiers que l'éditeur ouvre, chacune commençant par un point. Seuls `.md` et `.markdown` ont un aperçu. |
+| `Tidhold:TextEditor:Extensions` | `.txt`, `.text`, `.md`, `.markdown`, `.csv`, `.tsv`, `.log`, `.ini`, `.conf`, `.cfg`, `.json`, `.yaml`, `.yml`, `.toml`, `.xml` | Extensions des fichiers que l'éditeur ouvre, chacune commençant par un point. Seuls `.md` et `.markdown` ont un aperçu. Un nouveau fichier texte nommé sans extension reçoit la première de la liste. |
 | `Tidhold:TextEditor:MaximumBytes` | `1048576` | Taille maximale d'un fichier ouvert dans l'éditeur, en octets (1 Mio), entre 1 et 67108864. Le fichier entier reste dans le navigateur pendant la modification. |
 
 ## Corbeille

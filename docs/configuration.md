@@ -146,7 +146,7 @@ The **Edit** button of a file opens it in the browser's text editor, for the ext
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `Tidhold:TextEditor:Extensions` | `.txt`, `.text`, `.md`, `.markdown`, `.csv`, `.tsv`, `.log`, `.ini`, `.conf`, `.cfg`, `.json`, `.yaml`, `.yml`, `.toml`, `.xml` | Extensions of the files the editor opens, each starting with a dot. Only `.md` and `.markdown` get a preview. |
+| `Tidhold:TextEditor:Extensions` | `.txt`, `.text`, `.md`, `.markdown`, `.csv`, `.tsv`, `.log`, `.ini`, `.conf`, `.cfg`, `.json`, `.yaml`, `.yml`, `.toml`, `.xml` | Extensions of the files the editor opens, each starting with a dot. Only `.md` and `.markdown` get a preview. A new text file named without an extension gets the first one of the list. |
 | `Tidhold:TextEditor:MaximumBytes` | `1048576` | Largest file the editor opens, in bytes (1 MiB), between 1 and 67108864. The whole file is held in the browser while it is edited. |
 
 ## Trash

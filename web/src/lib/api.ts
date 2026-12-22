@@ -97,6 +97,12 @@ export class ApiClient {
     return response.etag ?? null
   }
 
+  /** Creates a file that must not exist yet. A file of that name, even one created meanwhile, is refused with 412. */
+  async create(path: string, body: Blob, share?: string): Promise<FileEntry> {
+    const response = await this.#upload(path, body, { share }, { 'If-None-Match': '*' })
+    return JSON.parse(response.body) as FileEntry
+  }
+
   delete(path: string): Promise<void> {
     return this.#send<void>('DELETE', path)
   }

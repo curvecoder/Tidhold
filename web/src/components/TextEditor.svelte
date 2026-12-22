@@ -6,6 +6,8 @@
   import { decodeText, encodeText, isMarkdown, isStrongTag, type TextFormat } from '../lib/texts'
   import ErrorText from './ErrorText.svelte'
   import MarkdownView from './MarkdownView.svelte'
+  import { PendingQuestion } from '../lib/questions.svelte'
+  import QuestionDialog from './QuestionDialog.svelte'
 
   let {
     api,
@@ -95,10 +97,15 @@
     }
   }
 
+  const questions = new PendingQuestion()
+
   function close() {
-    if (!changed || confirm(t('editor.discard-confirm'))) {
+    if (!changed) {
       onClose()
+      return
     }
+
+    questions.ask({ title: t('editor.discard-confirm'), message: t('editor.discard-detail'), confirmLabel: t('editor.discard'), danger: true, run: onClose })
   }
 
   onMount(() => {
@@ -154,6 +161,8 @@
     <button type="button" class="secondary" onclick={close}>{t('editor.close')}</button>
   </div>
 </section>
+
+<QuestionDialog pending={questions} />
 
 <style>
   .editor textarea {

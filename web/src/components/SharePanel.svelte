@@ -6,6 +6,8 @@
   import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
+  import { PendingQuestion } from '../lib/questions.svelte'
+  import QuestionDialog from './QuestionDialog.svelte'
 
   type Target = { path: string } | { shareId: string }
 
@@ -77,13 +79,25 @@
     }
   }
 
-  async function stopSharing() {
+  const questions = new PendingQuestion()
+
+  function stopSharing() {
     const current = share
-    if (current !== null && confirm(t('share-panel.stop-confirm', { name: current.name }))) {
-      if (await task.run(() => api.delete(apiPath('shares', current.id)))) {
-        onClose()
-      }
+    if (current === null) {
+      return
     }
+
+    questions.ask({
+      title: t('share-panel.stop-confirm', { name: current.name }),
+      message: t('share-panel.stop-detail'),
+      confirmLabel: t('share-panel.stop'),
+      danger: true,
+      run: async () => {
+        if (await task.run(() => api.delete(apiPath('shares', current.id)))) {
+          onClose()
+        }
+      },
+    })
   }
 </script>
 
@@ -157,3 +171,5 @@
     <button type="button" class="secondary" onclick={onClose}>{t('share-panel.close')}</button>
   </div>
 </section>
+
+<QuestionDialog pending={questions} />

@@ -7,6 +7,8 @@
   import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
+  import { PendingQuestion } from '../lib/questions.svelte'
+  import QuestionDialog from './QuestionDialog.svelte'
 
   let { api, userName }: { api: ApiClient; userName: string } = $props()
 
@@ -47,10 +49,20 @@
     }
   }
 
-  async function remove(collection: OwnedCollection) {
-    if (confirm(t('calendars.delete-confirm', { name: collection.name })) && (await task.run(() => api.delete(apiPath('collections', collection.id))))) {
-      await task.run(load)
-    }
+  const questions = new PendingQuestion()
+
+  function remove(collection: OwnedCollection) {
+    questions.ask({
+      title: t('calendars.delete-confirm', { name: collection.name }),
+      message: t('calendars.delete-detail'),
+      confirmLabel: t('calendars.delete'),
+      danger: true,
+      run: async () => {
+        if (await task.run(() => api.delete(apiPath('collections', collection.id)))) {
+          await task.run(load)
+        }
+      },
+    })
   }
 
   function toggleSharing(collection: OwnedCollection) {
@@ -117,15 +129,19 @@
     {#each owned as collection (collection.id)}
       <li data-testid="collection">
         <div class="line">
-          <span class="name">{collection.name}</span>
-          <span class="muted">{kindName(collection.kind)}</span>
+          <div class="label">
+            <div class="title">
+              <span class="name">{collection.name}</span>
+              <span class="muted">{kindName(collection.kind)}</span>
+            </div>
+            <code class="address">{collectionAddress(origin, collection.href)}</code>
+          </div>
           <span class="buttons">
             <button type="button" class="secondary" onclick={() => startRenaming(collection)}>{t('calendars.rename')}</button>
             <button type="button" class="secondary" onclick={() => toggleSharing(collection)} aria-expanded={sharing === collection.id}>{t('calendars.share')}</button>
             <button type="button" class="danger" disabled={task.busy} onclick={() => remove(collection)}>{t('calendars.delete')}</button>
           </span>
         </div>
-        <code class="address">{collectionAddress(origin, collection.href)}</code>
         {#if collection.grants.length > 0}
           <ul class="grants" aria-label={t('share-panel.people')}>
             {#each collection.grants as grant (`${grant.kind}:${grant.id}`)}
@@ -212,6 +228,8 @@
   {/if}
 </section>
 
+<QuestionDialog pending={questions} />
+
 <style>
   .connection {
     display: grid;
@@ -240,11 +258,29 @@
   }
 
   .line,
+  .title,
   .grants li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
+  }
+
+  /* The buttons sit beside the name and the address together, centred on both: centred on the name alone, they hung
+     between the two lines. */
+  .label {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    flex: 1 1 320px;
+  }
+
+  .title {
+    gap: 4px 12px;
+  }
+
+  form + h3 {
+    margin-top: 16px;
   }
 
   .name {

@@ -8,6 +8,8 @@
   import ErrorText from './ErrorText.svelte'
   import ReauthenticationDialog from './ReauthenticationDialog.svelte'
   import LockKeyhole from '@lucide/svelte/icons/lock-keyhole'
+  import { PendingQuestion } from '../lib/questions.svelte'
+  import QuestionDialog from './QuestionDialog.svelte'
 
   let { api }: { api: ApiClient } = $props()
 
@@ -86,22 +88,34 @@
     })
   }
 
-  async function reset(setting: SettingView) {
-    if (confirm(t('settings.reset-confirm', { key: setting.key }))) {
-      await change(async () => {
-        await api.delete(apiPath('admin', 'settings', setting.key))
-        await load()
-      })
-    }
+  const questions = new PendingQuestion()
+
+  function reset(setting: SettingView) {
+    questions.ask({
+      title: t('settings.reset-confirm', { key: setting.key }),
+      message: t('settings.reset-detail'),
+      confirmLabel: t('settings.reset'),
+      danger: false,
+      run: () =>
+        change(async () => {
+          await api.delete(apiPath('admin', 'settings', setting.key))
+          await load()
+        }),
+    })
   }
 
-  async function restart() {
-    if (confirm(t('settings.restart-confirm'))) {
-      await acting.run(async () => {
-        await api.post('/api/admin/restart')
-        restarting = true
-      })
-    }
+  function restart() {
+    questions.ask({
+      title: t('settings.restart-confirm'),
+      message: t('settings.restart-detail'),
+      confirmLabel: t('settings.restart'),
+      danger: true,
+      run: () =>
+        acting.run(async () => {
+          await api.post('/api/admin/restart')
+          restarting = true
+        }),
+    })
   }
 
   onMount(() => {
@@ -188,6 +202,8 @@
 {#if waitingForPassword !== null}
   <ReauthenticationDialog {api} onConfirmed={reauthenticated} onCancel={() => (waitingForPassword = null)} />
 {/if}
+
+<QuestionDialog pending={questions} />
 
 <style>
   h4 {

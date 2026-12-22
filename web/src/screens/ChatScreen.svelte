@@ -32,7 +32,7 @@
   const current = $derived(chat.conversations.find((entry) => entry.id === conversation))
 
   onMount(() => {
-    void task.run(() => chat.loadLeft())
+    void task.run(() => Promise.all([chat.loadLeft(), chat.loadHidden()]).then(() => undefined))
   })
 
   $effect(() => {
@@ -146,6 +146,12 @@
     }
   }
 
+  async function show(id: string) {
+    if (await task.run(() => chat.show(id))) {
+      location.hash = hrefOf({ name: 'chat', conversation: id })
+    }
+  }
+
   async function rejoin(id: string) {
     if (await task.run(() => chat.rejoin(id))) {
       location.hash = hrefOf({ name: 'chat', conversation: id })
@@ -201,6 +207,21 @@
               {#if entry.unread > 0}<span class="badge" aria-label={tn('chat.unread', entry.unread)}>{entry.unread}</span>{/if}
               {#if entry.lastMessage !== null}<span class="preview">{noticeText(entry.lastMessage)}</span>{/if}
             </a>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if chat.hidden.length > 0}
+      <h3 class="left-title">{t('chat.hidden-title')}</h3>
+      <ul aria-label={t('chat.hidden-title')}>
+        {#each chat.hidden as entry (entry.id)}
+          {@const name = conversationName(entry) || t('chat.nobody-left')}
+          <li class="left">
+            <span class="who">{name}</span>
+            <button type="button" class="secondary" aria-label={t('chat.show-label', { name })} onclick={() => show(entry.id)} disabled={task.busy}>
+              {t('chat.show')}
+            </button>
           </li>
         {/each}
       </ul>

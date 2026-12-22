@@ -79,6 +79,7 @@ public sealed class AccountPage(IPage page) : BasePage(page)
     {
         var row = AppPasswords.GetByRole(AriaRole.Listitem).Filter(new LocatorFilterOptions { HasText = name });
         await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Revoke" }).ClickAsync();
+        await ConfirmAsync("Revoke");
         await Assertions.Expect(row).ToHaveCountAsync(0);
     }
 
@@ -104,7 +105,7 @@ public sealed class AccountPage(IPage page) : BasePage(page)
     public async Task RevokeApiTokenAsync(string name)
     {
         await ApiToken(name).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Revoke", Exact = true }).ClickAsync();
-        await Page.GetByRole(AriaRole.Alertdialog).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Revoke", Exact = true }).ClickAsync();
+        await ConfirmAsync("Revoke");
         await Assertions.Expect(ApiToken(name)).ToHaveCountAsync(0);
     }
 

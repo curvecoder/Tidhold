@@ -28,6 +28,7 @@ public sealed class StorageFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         await Expect((await FilesPage.OpenAsync(page, fixture.BaseAddress)).FileLink("moved.txt")).ToBeVisibleAsync();
 
         await administration.Move(userName).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete old copy" }).ClickAsync();
+        await administration.ConfirmAsync("Delete old copy");
 
         await Expect(administration.Move(userName).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete old copy" })).ToHaveCountAsync(0);
     }

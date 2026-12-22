@@ -214,6 +214,56 @@ public sealed class ChatTests
     }
 
     [Fact]
+    public async Task HiddenConversations_WhenAGroupIsHidden_ListsItForThatMemberOnly()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        var eve = await factory.CreateUserAsync("eve");
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId, eve], title: "Trip");
+
+        (await ana.Api.PostAsync($"/api/chat/conversations/{conversation}/hide", null, Token)).Dispose();
+        var anaHidden = await ana.HiddenConversationsAsync();
+        var bobHidden = await bob.HiddenConversationsAsync();
+
+        anaHidden.Should().ContainSingle();
+        anaHidden[0].GetProperty("id").GetGuid().Should().Be(conversation);
+        anaHidden[0].GetProperty("title").GetString().Should().Be("Trip");
+        bobHidden.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Show_WhenAMemberHidItWithoutANewMessage_PutsItBackInTheirList()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        var eve = await factory.CreateUserAsync("eve");
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId, eve], title: "Trip");
+        (await ana.Api.PostAsync($"/api/chat/conversations/{conversation}/hide", null, Token)).Dispose();
+
+        using var shown = await ana.Api.PostAsync($"/api/chat/conversations/{conversation}/show", null, Token);
+
+        shown.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ana.ConversationsAsync()).Should().ContainSingle();
+        (await ana.HiddenConversationsAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Show_WhenNotAMember_Answers404()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        using var eve = await ShareTestSession.SignInAsync(factory, "eve");
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId]);
+
+        using var shown = await eve.Api.PostAsync($"/api/chat/conversations/{conversation}/show", null, Token);
+
+        shown.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task CreateConversation_WhenTheDirectOneIsHidden_ShowsItAgain()
     {
         using var factory = new TidholdServerFactory();

@@ -101,7 +101,9 @@ public sealed class NavigationFlowTests(TidholdE2EFixture fixture) : IClassFixtu
         await files.NewButton.FocusAsync();
         await page.Keyboard.PressAsync("ArrowDown");
         await Expect(files.NewMenuItem("New folder")).ToBeFocusedAsync();
-        await Expect(files.NewMenu.GetByRole(AriaRole.Menuitem)).ToHaveTextAsync(["New folder", "Upload files", "Upload a folder"]);
+        await Expect(files.NewMenu.GetByRole(AriaRole.Menuitem)).ToHaveTextAsync(["New folder", "New text file", "Upload files", "Upload a folder"]);
+        await page.Keyboard.PressAsync("ArrowDown");
+        await Expect(files.NewMenuItem("New text file")).ToBeFocusedAsync();
         await page.Keyboard.PressAsync("ArrowDown");
         await Expect(files.NewMenuItem("Upload files")).ToBeFocusedAsync();
 

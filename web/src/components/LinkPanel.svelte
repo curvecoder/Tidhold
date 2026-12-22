@@ -7,6 +7,8 @@
   import { expiryAfterDays, linkUseText, publicLinkUrl } from '../lib/links'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
+  import { PendingQuestion } from '../lib/questions.svelte'
+  import QuestionDialog from './QuestionDialog.svelte'
 
   let { api, path, name, isFolder, onClose }: { api: ApiClient; path: string; name: string; isFolder: boolean; onClose: () => void } = $props()
 
@@ -34,13 +36,20 @@
     })
   })
 
-  async function revoke(link: LinkSummary) {
-    if (confirm(t('link-panel.revoke-confirm', { name }))) {
-      await task.run(async () => {
-        await api.delete(apiPath('links', link.id))
-        await loadExisting()
-      })
-    }
+  const questions = new PendingQuestion()
+
+  function revoke(link: LinkSummary) {
+    questions.ask({
+      title: t('link-panel.revoke-confirm', { name }),
+      message: t('link-panel.revoke-detail'),
+      confirmLabel: t('link-panel.revoke'),
+      danger: true,
+      run: () =>
+        task.run(async () => {
+          await api.delete(apiPath('links', link.id))
+          await loadExisting()
+        }),
+    })
   }
 
   async function create() {
@@ -139,6 +148,8 @@
     <button type="button" class="secondary" onclick={onClose}>{t('link-panel.close')}</button>
   </div>
 </section>
+
+<QuestionDialog pending={questions} />
 
 <style>
   .suspended {

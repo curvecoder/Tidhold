@@ -20,7 +20,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
 
     private static readonly string[] Screens =
     [
-        "sign-in", "files", "new-menu", "gallery", "viewer", "player", "uploads", "share-panel", "link-panel", "drop-link-panel", "public-link-page",
+        "sign-in", "files", "new-menu", "move-picker", "gallery", "viewer", "player", "uploads", "share-panel", "link-panel", "drop-link-panel", "public-link-page",
         "drop-link-page", "shared", "trash", "versions", "search", "activity", "chat", "account", "phone-files", "phone-menu", "phone-account",
         "admin-users", "user-details", "groups", "storage", "blocked-networks", "allowed-networks", "settings",
         "diagnostics",
@@ -146,15 +146,34 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         await newButton.ClickAsync();
         await camera.CaptureAsync(page, "new-menu",
         [
-            MenuItem(page, texts.T("files.new-folder")), MenuItem(page, texts.T("files.upload-files")), MenuItem(page, texts.T("files.upload-folder")),
+            MenuItem(page, texts.T("files.new-folder")), MenuItem(page, texts.T("files.new-text-file")), MenuItem(page, texts.T("files.upload-files")),
+            MenuItem(page, texts.T("files.upload-folder")),
         ]);
         await page.Keyboard.PressAsync("Escape");
         await Expect(page.GetByRole(AriaRole.Menu)).ToHaveCountAsync(0);
 
+        await CaptureMovePickerAsync(page, texts, camera);
         await CaptureGalleryAsync(page, texts, camera);
         await CapturePlayerAsync(page, texts, camera);
         await CaptureUploadsAsync(page, texts, camera);
         await CaptureVersionsAsync(page, texts, camera);
+    }
+
+    private static async Task CaptureMovePickerAsync(IPage page, ScreenTexts texts, ScreenCamera camera)
+    {
+        await Button(page, texts.T("entry.move-label", ("name", FamilySeeder.Holidays))).ClickAsync();
+        var picker = page.GetByRole(AriaRole.Dialog, new PageGetByRoleOptions { Name = texts.T("picker.title", ("name", FamilySeeder.Holidays)), Exact = true });
+        var folder = picker.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("picker.open", ("name", FamilySeeder.Papers)), Exact = true });
+        await Expect(folder).ToBeVisibleAsync();
+        await camera.CaptureAsync(page, "move-picker",
+        [
+            picker.GetByRole(AriaRole.Navigation),
+            folder,
+            picker.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("files.new-folder"), Exact = true }),
+            picker.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("picker.move-here"), Exact = true }),
+        ]);
+        await page.Keyboard.PressAsync("Escape");
+        await Expect(picker).ToHaveCountAsync(0);
     }
 
     private async Task CaptureGalleryAsync(IPage page, ScreenTexts texts, ScreenCamera camera)

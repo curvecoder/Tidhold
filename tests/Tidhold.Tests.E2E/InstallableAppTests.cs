@@ -56,6 +56,23 @@ public sealed class InstallableAppTests(TidholdE2EFixture fixture) : IClassFixtu
     }
 
     [Fact]
+    public async Task ServiceWorker_WhenTheServerIsOutOfReach_OpensAScreenFetchedOnDemand()
+    {
+        var (context, page) = await fixture.SignInNewUserAsync("shelloffline");
+        await using var _ = context;
+        await page.EvaluateAsync("navigator.serviceWorker.ready");
+        await page.ReloadAsync();
+        await FilesPage.OpenAsync(page, fixture.BaseAddress);
+
+        // The trash screen comes in its own file, never fetched yet by this page: only the worker's copy can open it.
+        await context.SetOfflineAsync(true);
+        await page.EvaluateAsync("location.hash = '#/trash'");
+
+        await Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Trash", Exact = true })).ToBeVisibleAsync();
+        await context.SetOfflineAsync(false);
+    }
+
+    [Fact]
     public async Task PhoneBrowser_WhenSignedIn_OffersThePhotoPickerAndTheHomeScreenSteps()
     {
         var context = await fixture.Browser.NewContextAsync(new BrowserNewContextOptions

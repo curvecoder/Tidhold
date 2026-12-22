@@ -28,6 +28,8 @@ internal static class ChatEndpoints
         chat.MapPost("/conversations/{id:guid}/messages", SendAsync).WithMetadata(bodyLimit).RequireScope(ApiScopes.ChatWrite).Produces<ChatMessageView>(StatusCodes.Status201Created);
         chat.MapPost("/conversations/{id:guid}/read", MarkReadAsync).RequireScope(ApiScopes.ChatWrite);
         chat.MapPost("/conversations/{id:guid}/hide", HideAsync).CookieOnly();
+        chat.MapGet("/conversations/hidden", HiddenAsync).CookieOnly();
+        chat.MapPost("/conversations/{id:guid}/show", ShowAsync).CookieOnly();
         chat.MapGet("/conversations/left", LeftAsync).CookieOnly();
         chat.MapPost("/conversations/{id:guid}/leave", LeaveAsync).CookieOnly();
         chat.MapPost("/conversations/{id:guid}/rejoin", RejoinAsync).CookieOnly();
@@ -69,6 +71,16 @@ internal static class ChatEndpoints
     private static async Task<IResult> HideAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, ChatService chat) =>
         ShareEndpoints.CallerOf(context, users) is { } caller
             ? await chat.HideAsync(caller, id, context.RequestAborted).ConfigureAwait(false)
+            : TypedResults.Unauthorized();
+
+    private static async Task<IResult> HiddenAsync(HttpContext context, UserManager<TidholdUser> users, ChatService chat) =>
+        ShareEndpoints.CallerOf(context, users) is { } caller
+            ? TypedResults.Ok(await chat.HiddenAsync(caller, context.RequestAborted).ConfigureAwait(false))
+            : TypedResults.Unauthorized();
+
+    private static async Task<IResult> ShowAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, ChatService chat) =>
+        ShareEndpoints.CallerOf(context, users) is { } caller
+            ? await chat.ShowAsync(caller, id, context.RequestAborted).ConfigureAwait(false)
             : TypedResults.Unauthorized();
 
     private static async Task<IResult> LeftAsync(HttpContext context, UserManager<TidholdUser> users, ChatMembershipService membership) =>

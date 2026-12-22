@@ -1,7 +1,7 @@
 import { currentLanguage } from './i18n.svelte'
 
 /** Submit handler that keeps the browser on the page and runs the screen's own request instead. */
-export function onSubmit(handler: () => Promise<void>): (event: SubmitEvent) => void {
+export function onSubmit(handler: () => unknown): (event: SubmitEvent) => void {
   return (event) => {
     event.preventDefault()
     void handler()

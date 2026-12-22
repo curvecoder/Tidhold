@@ -41,10 +41,11 @@ public sealed class CalendarsPage(IPage page) : BasePage(page)
         await Assertions.Expect(Collection(newName)).ToBeVisibleAsync();
     }
 
-    /// <summary>Deletes a collection. The page must accept the question the screen asks first.</summary>
+    /// <summary>Deletes a collection and answers the question the screen asks first.</summary>
     public async Task DeleteCollectionAsync(string name)
     {
         await Collection(name).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" }).ClickAsync();
+        await ConfirmAsync("Delete");
         await Assertions.Expect(Collection(name)).ToHaveCountAsync(0);
     }
 }

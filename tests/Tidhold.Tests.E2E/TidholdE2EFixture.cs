@@ -68,10 +68,6 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         var page = await context.NewPageAsync();
         await VirtualAuthenticator.AttachAsync(page);
 
-        // Some screens still ask with the browser's confirm() before removing anything, and the tests accept every question.
-        // The users panel asks in its own dialog, which the tests answer like any other part of the page.
-        page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
-
         await page.GotoAsync(BaseAddress.ToString());
         var setupCode = await File.ReadAllTextAsync(Path.Combine(_factory.DataDirectory, "setup-code"));
         await new SetupPage(page).CreateAdministratorAsync(setupCode.Trim(), AdministratorUserName, AdministratorDisplayName, AdministratorPassword);
@@ -107,7 +103,6 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         var password = $"{userName}-{Guid.NewGuid():N}";
         var context = await NewContextAsync();
         var page = await context.NewPageAsync();
-        page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
         await InviteAndChoosePasswordAsync(page, userName, userName, password);
         await (await SignInPage.OpenAsync(page, BaseAddress)).SignInWithPasswordAsync(userName, password);
         await Assertions.Expect(SignedInAs(page, userName)).ToBeVisibleAsync();

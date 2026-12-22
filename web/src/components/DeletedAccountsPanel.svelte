@@ -48,9 +48,9 @@
             <td><strong>{account.displayName}</strong><br /><span class="muted">{account.userName}</span></td>
             <td>{formatSize(account.sizeBytes)}{#if account.locationName}<br /><span class="muted">{account.locationName}</span>{/if}</td>
             <td class="detail">{formatDateTime(account.deletedAt)}<br /><span class="muted">{t('deleted-accounts.deleted-by', { name: account.deletedBy })}</span></td>
-            <td class="actions">
+            <td><div class="actions">
               <button type="button" class="danger" disabled={acting.busy} onclick={() => (removing = account)}>{t('deleted-accounts.remove-files')}</button>
-            </td>
+            </div></td>
           </tr>
         {/each}
       </tbody>

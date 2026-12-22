@@ -86,8 +86,6 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
     {
         var context = await NewContextAsync("en-US");
         var page = await context.NewPageAsync();
-        // Deleting a file and a few other actions still ask with the browser's confirm(), which the family accepts.
-        page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
         await fixture.InviteAndChoosePasswordAsync(page, userName, displayName, password);
         await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync(userName, password);
         await Expect(TidholdE2EFixture.SignedInAs(page, displayName)).ToBeVisibleAsync();

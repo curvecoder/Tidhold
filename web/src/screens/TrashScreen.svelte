@@ -11,6 +11,8 @@
   import { Task } from '../lib/task.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import KindIcon from '../components/KindIcon.svelte'
+  import { PendingQuestion } from '../lib/questions.svelte'
+  import QuestionDialog from '../components/QuestionDialog.svelte'
 
   let { api }: { api: ApiClient } = $props()
 
@@ -34,20 +36,34 @@
     await load()
   }
 
-  async function deleteForever(entry: TrashEntry) {
+  const questions = new PendingQuestion()
+
+  function deleteForever(entry: TrashEntry) {
     const what = entry.isFolder ? t('trash.folder-and-contents', { name: entry.name }) : entry.name
-    if (confirm(t('trash.delete-confirm', { what }))) {
-      await loading.run(() => api.delete(apiPath('trash', entry.id)))
-      await load()
-    }
+    questions.ask({
+      title: t('trash.delete-confirm', { what }),
+      message: t('confirm.irreversible'),
+      confirmLabel: t('trash.delete'),
+      danger: true,
+      run: async () => {
+        await loading.run(() => api.delete(apiPath('trash', entry.id)))
+        await load()
+      },
+    })
   }
 
-  async function empty() {
-    if (confirm(t('trash.empty-confirm'))) {
-      restored = null
-      await loading.run(() => api.delete('/api/trash'))
-      await load()
-    }
+  function empty() {
+    questions.ask({
+      title: t('trash.empty-confirm'),
+      message: t('confirm.irreversible'),
+      confirmLabel: t('trash.empty'),
+      danger: true,
+      run: async () => {
+        restored = null
+        await loading.run(() => api.delete('/api/trash'))
+        await load()
+      },
+    })
   }
 
   onMount(() => {
@@ -105,6 +121,8 @@
     </table>
   {/if}
 {/if}
+
+<QuestionDialog pending={questions} />
 
 <style>
   .toolbar {

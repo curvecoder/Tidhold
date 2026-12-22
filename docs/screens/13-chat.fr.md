@@ -11,7 +11,7 @@
 | <kbd>3</kbd> | Une discussion | Ouvre la discussion. Le nombre de messages non lus s'affiche à côté. |
 | <kbd>4</kbd> | **Membres** | Les autres membres de la discussion et leur présence. La personne qui a créé une discussion de groupe voit un bouton pour retirer chacun d'eux. |
 | <kbd>5</kbd> | **Inviter** | Ajoute des personnes, ou un groupe entier, à une discussion de groupe. Elles voient tous les messages déjà écrits. |
-| <kbd>6</kbd> | **Masquer** | Retire la discussion de votre liste. Vous en restez membre : elle réapparaît au message suivant, avec tout son historique. |
+| <kbd>6</kbd> | **Masquer** | Retire la discussion de votre liste et la range dans **Discussions masquées**. Vous en restez membre : elle réapparaît au message suivant, avec tout son historique. **Réafficher** la fait revenir tout de suite. |
 | <kbd>7</kbd> | **Quitter** | Vous fait quitter une discussion de groupe. Les autres membres en sont informés, et vous ne recevez plus ses messages. |
 | <kbd>8</kbd> | Un avis | Informe tout le monde qu'une personne est partie, revenue, a été invitée ou retirée, et par qui. |
 | <kbd>9</kbd> | **Message** | Saisissez votre message ici. <kbd>Entrée</kbd> l'envoie, <kbd>Maj</kbd>+<kbd>Entrée</kbd> passe à la ligne. |

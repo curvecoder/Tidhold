@@ -20,6 +20,7 @@ public sealed class SettingsFlowTests(TidholdE2EFixture fixture) : IClassFixture
         await administration.ChangeSettingAsync(SearchResults, "150");
         await Expect(administration.Setting(SearchResults)).ToContainTextAsync("Changed here");
         await administration.Setting(SearchResults).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Reset" }).ClickAsync();
+        await administration.ConfirmAsync("Reset");
 
         await Expect(administration.Setting(SearchResults)).Not.ToContainTextAsync("Changed here");
         await Expect(administration.Setting(SearchResults).GetByLabel(SearchResults, new LocatorGetByLabelOptions { Exact = true })).ToHaveValueAsync("200");

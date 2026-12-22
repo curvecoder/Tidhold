@@ -9,6 +9,8 @@
   import { Task } from '../lib/task.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import SharePanel from '../components/SharePanel.svelte'
+  import { PendingQuestion } from '../lib/questions.svelte'
+  import QuestionDialog from '../components/QuestionDialog.svelte'
 
   let { api }: { api: ApiClient } = $props()
 
@@ -30,11 +32,19 @@
     })
   }
 
-  async function revoke(link: LinkSummary) {
-    if (confirm(t('shared.revoke-confirm', { name: link.name }))) {
-      await loading.run(() => api.delete(apiPath('links', link.id)))
-      await load()
-    }
+  const questions = new PendingQuestion()
+
+  function revoke(link: LinkSummary) {
+    questions.ask({
+      title: t('shared.revoke-confirm', { name: link.name }),
+      message: t('shared.revoke-detail'),
+      confirmLabel: t('shared.revoke'),
+      danger: true,
+      run: async () => {
+        await loading.run(() => api.delete(apiPath('links', link.id)))
+        await load()
+      },
+    })
   }
 
   async function closePanel() {
@@ -122,3 +132,5 @@
     </table>
   {/if}
 </section>
+
+<QuestionDialog pending={questions} />

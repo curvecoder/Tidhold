@@ -8,6 +8,8 @@
   import { Task } from '../lib/task.svelte'
   import { versionContentUrl, versionUrl, versionsUrl } from '../lib/versions'
   import ErrorText from './ErrorText.svelte'
+  import { PendingQuestion } from '../lib/questions.svelte'
+  import QuestionDialog from './QuestionDialog.svelte'
 
   let {
     api,
@@ -30,23 +32,35 @@
     void task.run(load)
   })
 
-  async function restore(id: string, date: string) {
-    if (confirm(t('versions.restore-confirm', { name, date }))) {
-      await task.run(async () => {
-        await api.post(versionUrl(id, path, share, 'restore'))
-        await load()
-        await onRestored()
-      })
-    }
+  const questions = new PendingQuestion()
+
+  function restore(id: string, date: string) {
+    questions.ask({
+      title: t('versions.restore-confirm', { name, date }),
+      message: t('versions.restore-detail'),
+      confirmLabel: t('versions.restore'),
+      danger: false,
+      run: () =>
+        task.run(async () => {
+          await api.post(versionUrl(id, path, share, 'restore'))
+          await load()
+          await onRestored()
+        }),
+    })
   }
 
-  async function remove(id: string, date: string) {
-    if (confirm(t('versions.delete-confirm', { name, date }))) {
-      await task.run(async () => {
-        await api.delete(versionUrl(id, path, share))
-        await load()
-      })
-    }
+  function remove(id: string, date: string) {
+    questions.ask({
+      title: t('versions.delete-confirm', { name, date }),
+      message: t('versions.delete-detail'),
+      confirmLabel: t('versions.delete'),
+      danger: true,
+      run: () =>
+        task.run(async () => {
+          await api.delete(versionUrl(id, path, share))
+          await load()
+        }),
+    })
   }
 </script>
 
@@ -78,6 +92,8 @@
     <button type="button" class="secondary" onclick={onClose}>{t('versions.close')}</button>
   </div>
 </section>
+
+<QuestionDialog pending={questions} />
 
 <style>
   .versions {

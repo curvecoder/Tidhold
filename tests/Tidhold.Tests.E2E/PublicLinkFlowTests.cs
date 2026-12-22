@@ -78,6 +78,7 @@ public sealed class PublicLinkFlowTests(TidholdE2EFixture fixture) : IClassFixtu
 
         var panel = await files.OpenLinkPanelAsync(name);
         await panel.GetByRole(Microsoft.Playwright.AriaRole.Button, new() { Name = "Revoke the link that expires", Exact = false }).ClickAsync();
+        await files.ConfirmAsync("Revoke");
 
         await Expect(panel.GetByText("No public link to this")).ToBeVisibleAsync();
         await visitor.Page.GotoAsync(url);

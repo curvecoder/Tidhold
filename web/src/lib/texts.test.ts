@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canEditText, decodeText, encodeText, isMarkdown, isStrongTag } from './texts'
+import { canEditText, decodeText, encodeText, isMarkdown, isStrongTag, newTextFileName } from './texts'
 
 const capabilities = { extensions: ['.txt', '.md', '.markdown'], maximumBytes: 100 }
 
@@ -67,5 +67,31 @@ describe('encodeText', () => {
 
   it('encodeText_WhenTheFileHadUnixLines_LeavesThem', () => {
     expect([...encodeText('a\r\nb', { byteOrderMark: false, lineBreak: '\n' })]).toEqual([0x61, 0x0a, 0x62])
+  })
+})
+
+describe('newTextFileName', () => {
+  it('newTextFileName_WhenTheNameHasNoExtension_AddsTheFirstExtensionTheEditorOpens', () => {
+    expect(newTextFileName('  shopping list ', [], capabilities)).toEqual({ kind: 'ok', name: 'shopping list.txt' })
+  })
+
+  it('newTextFileName_WhenTheNameHasAnExtensionTheEditorOpens_KeepsIt', () => {
+    expect(newTextFileName('Notes.MD', [], capabilities)).toEqual({ kind: 'ok', name: 'Notes.MD' })
+  })
+
+  it('newTextFileName_WhenTheExtensionIsNotText_RefusesIt', () => {
+    expect(newTextFileName('photo.jpg', [], capabilities)).toEqual({ kind: 'not-text' })
+  })
+
+  it('newTextFileName_WhenTheNameIsBlank_RefusesIt', () => {
+    expect(newTextFileName('   ', [], capabilities)).toEqual({ kind: 'empty' })
+  })
+
+  it('newTextFileName_WhenAnEntryHasTheName_RefusesIt', () => {
+    expect(newTextFileName('todo', ['todo.txt'], capabilities)).toEqual({ kind: 'exists', name: 'todo.txt' })
+  })
+
+  it('newTextFileName_WhenTheEditorOpensNothing_RefusesEveryName', () => {
+    expect(newTextFileName('todo', [], { extensions: [], maximumBytes: 100 })).toEqual({ kind: 'not-text' })
   })
 })

@@ -70,6 +70,11 @@ public sealed class ChatPage(IPage page) : BasePage(page)
     public Task RejoinAsync(string conversationName) =>
         Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Come back to {conversationName}", Exact = true }).ClickAsync();
 
+    public ILocator HiddenConversations => Page.GetByRole(AriaRole.List, new PageGetByRoleOptions { Name = "Hidden conversations", Exact = true });
+
+    public Task ShowAgainAsync(string conversationName) =>
+        HiddenConversations.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = $"Show {conversationName} again", Exact = true }).ClickAsync();
+
     public ILocator Members => Page.GetByRole(AriaRole.List, new PageGetByRoleOptions { Name = "Members", Exact = true });
 
     private static async Task PickAsync(ILocator form, string[] names)
@@ -79,13 +84,6 @@ public sealed class ChatPage(IPage page) : BasePage(page)
             await form.GetByLabel("Filter by name").FillAsync(name);
             await form.GetByRole(AriaRole.Checkbox, new LocatorGetByRoleOptions { Name = name, Exact = true }).CheckAsync();
         }
-    }
-
-    private async Task ConfirmAsync(string label)
-    {
-        var dialog = Page.GetByRole(AriaRole.Alertdialog);
-        await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = label, Exact = true }).ClickAsync();
-        await Assertions.Expect(dialog).ToHaveCountAsync(0);
     }
 
     public async Task SendAsync(string text)

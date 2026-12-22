@@ -38,9 +38,6 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
     /// <summary>The details panel of the account that is open.</summary>
     public ILocator UserPanel => Page.GetByRole(AriaRole.Dialog);
 
-    /// <summary>The question the screen asks before an action on an account.</summary>
-    public ILocator Confirmation => Page.GetByRole(AriaRole.Alertdialog);
-
     /// <summary>Opens the details panel of <paramref name="userName"/> from its row.</summary>
     public async Task OpenUserAsync(string userName)
     {
@@ -57,9 +54,6 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
     /// <summary>Clicks an action of the open panel. The actions that change an account then ask for a confirmation.</summary>
     public Task ClickInPanelAsync(string button) =>
         UserPanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = button, Exact = true }).ClickAsync();
-
-    public Task AnswerConfirmationAsync(string button) =>
-        Confirmation.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = button, Exact = true }).ClickAsync();
 
     /// <summary>Opens the panel of <paramref name="userName"/>, deletes the account and confirms.</summary>
     public async Task DeleteUserAsync(string userName)
@@ -154,6 +148,7 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
         await Page.GetByRole(AriaRole.Combobox, new PageGetByRoleOptions { Name = "User" }).SelectOptionAsync(new SelectOptionValue { Label = $"{userName} ({userName})" });
         await Page.GetByLabel("Move to").SelectOptionAsync(new SelectOptionValue { Label = location });
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Move the files" }).ClickAsync();
+        await ConfirmAsync("Move the files");
     }
 
     /// <summary>The row of the latest move of <paramref name="userName"/> in the moves table.</summary>

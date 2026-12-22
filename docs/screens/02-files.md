@@ -24,8 +24,9 @@
 | Marker | Element | What it does |
 |---|---|---|
 | <kbd>1</kbd> | **New folder** | Shows a **Folder name** field. Type a name, then select **Create folder**. **Cancel** or <kbd>Esc</kbd> closes the field. |
-| <kbd>2</kbd> | **Upload files** | Sends files from your device into this folder. |
-| <kbd>3</kbd> | **Upload a folder** | Sends a whole folder with its subfolders. |
+| <kbd>2</kbd> | **New text file** | Shows a **File name** field. Type a name, then select **Create the file**. The empty file opens in the [text editor](#edit-a-text-file). A name without an extension gets the first extension the editor opens, `.txt` by default. A name already used in the folder is refused. |
+| <kbd>3</kbd> | **Upload files** | Sends files from your device into this folder. |
+| <kbd>4</kbd> | **Upload a folder** | Sends a whole folder with its subfolders. |
 
 On a phone or a tablet, the menu also offers **Upload photos**, which opens the photo library. The arrow keys move
 through the menu and <kbd>Esc</kbd> closes it.
@@ -43,8 +44,23 @@ through the menu and <kbd>Esc</kbd> closes it.
 | **Share with people** | Folders | Gives other accounts access to the folder. See [Share a folder](08-share-panel.md). |
 | **Public link** | Files and folders | Makes a link for people without an account. See [Public links](10-public-links.md). |
 | **Rename** | Files and folders | Changes the name. |
-| **Move** | Files and folders | Moves the entry into another folder. Type the folder path, or leave the field empty for your home. |
+| **Move** | Files and folders | Opens a window to choose the folder. See [Move an entry](#move-an-entry). |
 | **Delete** | Files and folders | Moves the entry to the trash, after a confirmation. See [Trash](06-trash.md). |
+
+## Move an entry
+
+![The window that chooses where to move an entry, with numbered markers](../images/screens/move-picker-annotated.en.png)
+
+The window opens on the folder that holds the entry. It lists the folders only, never the files.
+
+| Marker | Element | What it does |
+|---|---|---|
+| <kbd>1</kbd> | Path | Shows where you are, from your home or the top of the shared folder. Select a name to go back up. |
+| <kbd>2</kbd> | A folder | Opens it. A folder cannot go inside itself, so its own entry is greyed out. |
+| <kbd>3</kbd> | **New folder** | Shows a **Folder name** field to create a folder where you are, then lists it. |
+| <kbd>4</kbd> | **Move here** | Moves the entry into the folder shown. It stays greyed out in the folder that already holds the entry. |
+
+**Cancel** or <kbd>Esc</kbd> closes the window without moving anything.
 
 ## Edit a text file
 
@@ -65,6 +81,8 @@ with the right **Can view**, the editor shows the file without letting you chang
 
 ## Notes
 
+- Before deleting, Tidhold asks in a window of its own. **Cancel** or <kbd>Esc</kbd> leaves everything as it was. The
+  same window asks before you close the editor with unsaved changes.
 - Deleting never destroys a file at once. It goes to your trash. In a folder someone shared with you, it goes to the
   trash of the person who shared it.
 - Names cannot hold `< > : " | ? *` and cannot end with a dot or a space, so that the files can be copied to any disk.

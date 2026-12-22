@@ -24,8 +24,9 @@
 | Repère | Élément | Rôle |
 |---|---|---|
 | <kbd>1</kbd> | **Nouveau dossier** | Affiche un champ **Nom du dossier**. Saisissez un nom, puis cliquez sur **Créer un dossier**. **Annuler** ou <kbd>Échap</kbd> referme le champ. |
-| <kbd>2</kbd> | **Envoyer des fichiers** | Envoie des fichiers de votre appareil dans ce dossier. |
-| <kbd>3</kbd> | **Envoyer un dossier** | Envoie un dossier entier, sous-dossiers compris. |
+| <kbd>2</kbd> | **Nouveau fichier texte** | Affiche un champ **Nom du fichier**. Saisissez un nom, puis cliquez sur **Créer le fichier**. Le fichier vide s'ouvre dans l'[éditeur de texte](#modifier-un-fichier-texte). Un nom sans extension reçoit la première extension acceptée par l'éditeur, `.txt` par défaut. Un nom déjà pris dans le dossier est refusé. |
+| <kbd>3</kbd> | **Envoyer des fichiers** | Envoie des fichiers de votre appareil dans ce dossier. |
+| <kbd>4</kbd> | **Envoyer un dossier** | Envoie un dossier entier, sous-dossiers compris. |
 
 Sur un téléphone ou une tablette, le menu propose aussi **Envoyer des photos**, qui ouvre la galerie. Les flèches du
 clavier passent d'une entrée à l'autre, et <kbd>Échap</kbd> referme le menu.
@@ -43,8 +44,23 @@ clavier passent d'une entrée à l'autre, et <kbd>Échap</kbd> referme le menu.
 | **Partager avec des personnes** | Dossiers | Donne accès au dossier à d'autres comptes. Voir [Partager un dossier](08-share-panel.fr.md). |
 | **Lien public** | Fichiers et dossiers | Crée un lien pour des personnes sans compte. Voir [Liens publics](10-public-links.fr.md). |
 | **Renommer** | Fichiers et dossiers | Change le nom. |
-| **Déplacer** | Fichiers et dossiers | Déplace l'élément dans un autre dossier. Saisissez le chemin du dossier, ou laissez le champ vide pour le placer dans votre dossier personnel. |
+| **Déplacer** | Fichiers et dossiers | Ouvre une fenêtre pour choisir le dossier de destination. Voir [Déplacer un élément](#déplacer-un-élément). |
 | **Supprimer** | Fichiers et dossiers | Place l'élément dans la corbeille, après confirmation. Voir [Corbeille](06-trash.fr.md). |
+
+## Déplacer un élément
+
+![La fenêtre qui choisit où déplacer un élément, avec ses repères numérotés](../images/screens/move-picker-annotated.fr.png)
+
+La fenêtre s'ouvre sur le dossier qui contient l'élément. Elle n'affiche que les dossiers, jamais les fichiers.
+
+| Repère | Élément | Rôle |
+|---|---|---|
+| <kbd>1</kbd> | Chemin | Indique où vous êtes, depuis votre dossier personnel ou le haut du dossier partagé. Cliquez sur un nom pour remonter. |
+| <kbd>2</kbd> | Un dossier | L'ouvre. Un dossier ne peut pas aller dans lui-même, sa propre ligne est donc grisée. |
+| <kbd>3</kbd> | **Nouveau dossier** | Affiche un champ **Nom du dossier** pour créer un dossier à l'endroit affiché, puis l'ajoute à la liste. |
+| <kbd>4</kbd> | **Déplacer ici** | Place l'élément dans le dossier affiché. Le bouton reste grisé dans le dossier qui contient déjà l'élément. |
+
+**Annuler** ou <kbd>Échap</kbd> referme la fenêtre sans rien déplacer.
 
 ## Modifier un fichier texte
 
@@ -69,6 +85,9 @@ modifier.
 
 ## Remarques
 
+- Avant une suppression, Tidhold vous pose la question dans une fenêtre qui lui est propre. **Annuler** ou
+  <kbd>Échap</kbd> laisse tout en l'état. La même fenêtre s'affiche si vous fermez l'éditeur sans avoir enregistré vos
+  modifications.
 - Une suppression ne détruit jamais un fichier sur-le-champ : il part dans votre corbeille. Dans un dossier que l'on a
   partagé avec vous, il part dans la corbeille de la personne qui l'a partagé.
 - Un nom ne peut pas contenir `< > : " | ? *` ni se terminer par un point ou une espace. Ainsi, les fichiers peuvent

@@ -5,8 +5,10 @@
   import type { AppPassword, CreatedAppPassword } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { t } from '../lib/i18n.svelte'
+  import { PendingQuestion } from '../lib/questions.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
+  import QuestionDialog from './QuestionDialog.svelte'
 
   let { api, userName, calendarsOn = false }: { api: ApiClient; userName: string; calendarsOn?: boolean } = $props()
 
@@ -52,14 +54,24 @@
     }
   }
 
-  async function revoke(password: AppPassword) {
-    if (confirm(t('app-passwords.revoke-confirm', { name: password.name })) && (await revoking.run(() => api.delete(`/api/account/app-passwords/${password.id}`)))) {
-      if (created?.id === password.id) {
-        created = null
-      }
+  const questions = new PendingQuestion()
 
-      await load()
-    }
+  function revoke(password: AppPassword) {
+    questions.ask({
+      title: t('app-passwords.revoke-confirm', { name: password.name }),
+      message: t('app-passwords.revoke-detail'),
+      confirmLabel: t('app-passwords.revoke'),
+      danger: true,
+      run: async () => {
+        if (await revoking.run(() => api.delete(`/api/account/app-passwords/${password.id}`))) {
+          if (created?.id === password.id) {
+            created = null
+          }
+
+          await load()
+        }
+      },
+    })
   }
 
   onMount(() => {
@@ -133,6 +145,8 @@
     <div class="actions"><button disabled={creating.busy}>{t('app-passwords.create')}</button></div>
   </form>
 </section>
+
+<QuestionDialog pending={questions} />
 
 <style>
   .connection {

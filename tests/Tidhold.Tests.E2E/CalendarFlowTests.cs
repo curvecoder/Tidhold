@@ -16,7 +16,6 @@ public sealed class CalendarFlowTests(TidholdE2EFixture fixture) : IClassFixture
         var password = $"Cal-{Guid.NewGuid():N}";
         await using var context = await fixture.NewContextAsync();
         var page = await context.NewPageAsync();
-        page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
         await fixture.InviteAndChoosePasswordAsync(page, "caluser", "Cal user", password);
         await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("caluser", password);
         await Expect(TidholdE2EFixture.SignedInAs(page, "Cal user")).ToBeVisibleAsync();

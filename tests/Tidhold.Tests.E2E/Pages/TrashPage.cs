@@ -21,8 +21,17 @@ public sealed class TrashPage(IPage page) : BasePage(page)
     public Task RestoreAsync(string name) =>
         Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Restore {name}", Exact = true }).ClickAsync();
 
-    public Task DeleteForeverAsync(string name) =>
-        Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Delete {name} for good", Exact = true }).ClickAsync();
+    public async Task DeleteForeverAsync(string name)
+    {
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Delete {name} for good", Exact = true }).ClickAsync();
+        await ConfirmAsync("Delete for good");
+    }
 
-    public Task EmptyAsync() => Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Empty trash", Exact = true }).ClickAsync();
+    public ILocator EmptyButton => Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Empty trash", Exact = true });
+
+    public async Task EmptyAsync()
+    {
+        await EmptyButton.ClickAsync();
+        await ConfirmAsync("Empty trash");
+    }
 }

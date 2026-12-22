@@ -28,7 +28,6 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         var password = $"Dav-{Guid.NewGuid():N}";
         await using var context = await fixture.NewContextAsync();
         var page = await context.NewPageAsync();
-        page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
         await fixture.InviteAndChoosePasswordAsync(page, "davuser", "Dav user", password);
         await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("davuser", password);
         await Expect(TidholdE2EFixture.SignedInAs(page, "Dav user")).ToBeVisibleAsync();
@@ -78,7 +77,6 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
         var password = $"Gone-{Guid.NewGuid():N}";
         await using var context = await fixture.NewContextAsync();
         var page = await context.NewPageAsync();
-        page.Dialog += async (_, dialog) => await dialog.AcceptAsync();
         await fixture.InviteAndChoosePasswordAsync(page, "goneuser", "Gone user", password);
         await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("goneuser", password);
         await Expect(TidholdE2EFixture.SignedInAs(page, "Gone user")).ToBeVisibleAsync();

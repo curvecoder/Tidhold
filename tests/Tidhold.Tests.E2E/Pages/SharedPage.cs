@@ -19,6 +19,7 @@ public sealed class SharedPage(IPage page) : BasePage(page)
     public async Task RevokeLinkAsync(string name)
     {
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Revoke the link to {name}", Exact = true }).ClickAsync();
+        await ConfirmAsync("Revoke");
         await Assertions.Expect(Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Revoke the link to {name}", Exact = true })).ToHaveCountAsync(0);
     }
 

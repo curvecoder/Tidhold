@@ -6,6 +6,8 @@
   import { createPasskeyCredential, passkeysSupported } from '../lib/passkeys'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
+  import { PendingQuestion } from '../lib/questions.svelte'
+  import QuestionDialog from './QuestionDialog.svelte'
 
   let { api, security, onChanged }: { api: ApiClient; security: AccountSecurity; onChanged: () => Promise<void> } = $props()
 
@@ -25,10 +27,20 @@
     }
   }
 
-  async function remove(id: string, label: string) {
-    if (confirm(t('passkeys.remove-confirm', { name: label })) && (await task.run(() => api.delete(apiPath('account', 'passkeys', id))))) {
-      await onChanged()
-    }
+  const questions = new PendingQuestion()
+
+  function remove(id: string, label: string) {
+    questions.ask({
+      title: t('passkeys.remove-confirm', { name: label }),
+      message: t('passkeys.remove-detail'),
+      confirmLabel: t('passkeys.remove'),
+      danger: true,
+      run: async () => {
+        if (await task.run(() => api.delete(apiPath('account', 'passkeys', id)))) {
+          await onChanged()
+        }
+      },
+    })
   }
 </script>
 
@@ -62,3 +74,5 @@
     <p>{t('passkeys.unsupported')}</p>
   {/if}
 </section>
+
+<QuestionDialog pending={questions} />

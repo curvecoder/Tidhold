@@ -147,6 +147,18 @@ describe('ApiClient for the text editor', () => {
 
     expect((error as ApiError).status).toBe(412)
   })
+
+  it('create_WhenCalled_AsksTheServerNeverToReplaceAFile', async () => {
+    const uploader = vi.fn().mockResolvedValue({ status: 201, body: '{"name":"notes.txt","isFolder":false,"size":0,"modifiedAt":"2026-12-22T10:00:00Z"}' })
+    const client = new ApiClient(vi.fn<typeof fetch>(), uploader)
+
+    const entry = await client.create('docs/notes.txt', new Blob([]), 'share-1')
+
+    const request = uploader.mock.calls[0][0] as { url: string; headers: Record<string, string> }
+    expect(request.url).toBe('/api/files/content?path=docs%2Fnotes.txt&share=share-1')
+    expect(request.headers['If-None-Match']).toBe('*')
+    expect(entry.name).toBe('notes.txt')
+  })
 })
 
 describe('describeError', () => {

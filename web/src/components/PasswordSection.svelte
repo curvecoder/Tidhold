@@ -4,6 +4,8 @@
   import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
+  import { PendingQuestion } from '../lib/questions.svelte'
+  import QuestionDialog from './QuestionDialog.svelte'
 
   let { api, onSessionChanged }: { api: ApiClient; onSessionChanged: () => Promise<void> } = $props()
 
@@ -28,10 +30,20 @@
     }
   }
 
-  async function signOutEverywhere() {
-    if (confirm(t('password.sign-out-confirm')) && (await everywhere.run(() => api.post('/api/account/sign-out-everywhere')))) {
-      await onSessionChanged()
-    }
+  const questions = new PendingQuestion()
+
+  function signOutEverywhere() {
+    questions.ask({
+      title: t('password.sign-out-confirm'),
+      message: t('password.sign-out-detail'),
+      confirmLabel: t('password.sign-out-everywhere'),
+      danger: true,
+      run: async () => {
+        if (await everywhere.run(() => api.post('/api/account/sign-out-everywhere'))) {
+          await onSessionChanged()
+        }
+      },
+    })
   }
 </script>
 
@@ -51,6 +63,8 @@
   <ErrorText message={everywhere.error} />
   <button type="button" class="danger" disabled={everywhere.busy} onclick={signOutEverywhere}>{t('password.sign-out-everywhere')}</button>
 </section>
+
+<QuestionDialog pending={questions} />
 
 <style>
   .spaced {

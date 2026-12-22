@@ -34,5 +34,8 @@ public sealed class TextEditorPanel(IPage page, string name) : BasePage(page)
 
     public Task ReloadAsync() => Button("Reload the file").ClickAsync();
 
+    /// <summary>Clicks Close. With unsaved changes, the app asks first whether to lose them.</summary>
+    public Task CloseAsync() => Button("Close").ClickAsync();
+
     private ILocator Button(string label) => Panel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = label, Exact = true });
 }

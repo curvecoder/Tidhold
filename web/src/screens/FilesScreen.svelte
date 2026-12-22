@@ -1,7 +1,18 @@
+<script module lang="ts">
+  import { LazyPart } from '../lib/lazy.svelte'
+
+  // Panels opened from a row, fetched the first time one opens rather than with the first page.
+  const linkPanel = new LazyPart(() => import('../components/LinkPanel.svelte'))
+  const mediaViewer = new LazyPart(() => import('../components/MediaViewer.svelte'))
+  const sharePanel = new LazyPart(() => import('../components/SharePanel.svelte'))
+  const textEditor = new LazyPart(() => import('../components/TextEditor.svelte'))
+  const versionsPanel = new LazyPart(() => import('../components/VersionsPanel.svelte'))
+</script>
+
 <script lang="ts">
-  import { apiPath, type ApiClient } from '../lib/api'
+  import { ApiError, apiPath, type ApiClient } from '../lib/api'
   import type { FileEntry, FolderListing, PreviewCapabilities } from '../lib/contracts'
-  import { canEditText, type TextEditorCapabilities } from '../lib/texts'
+  import { canEditText, newTextFileName, type TextEditorCapabilities } from '../lib/texts'
   import type { Uploads } from '../lib/uploads.svelte'
   import { folderTracks, type Player, type TrackSource } from '../lib/player.svelte'
   import { archiveUrl, breadcrumbs, canWrite, contentUrl, joinPath, listUrl, spaceQuery } from '../lib/files'
@@ -12,6 +23,7 @@
   import { mediaKind, readView, viewStorageKey, type FilesView, type MediaItem } from '../lib/media'
   import { hasExtension, thumbnailUrl } from '../lib/previews'
   import { hrefOf } from '../lib/router'
+  import { PendingQuestion } from '../lib/questions.svelte'
   import { Task } from '../lib/task.svelte'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import LayoutGrid from '@lucide/svelte/icons/layout-grid'
@@ -19,17 +31,16 @@
   import FolderDown from '@lucide/svelte/icons/folder-down'
   import { tick } from 'svelte'
   import EntryRow from '../components/EntryRow.svelte'
+  import FolderPicker from '../components/FolderPicker.svelte'
   import Icon from '../components/Icon.svelte'
   import PopupMenu from '../components/PopupMenu.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import KindIcon from '../components/KindIcon.svelte'
-  import MediaViewer from '../components/MediaViewer.svelte'
-  import LinkPanel from '../components/LinkPanel.svelte'
-  import SharePanel from '../components/SharePanel.svelte'
-  import VersionsPanel from '../components/VersionsPanel.svelte'
-  import TextEditor from '../components/TextEditor.svelte'
+  import LazyView from '../components/LazyView.svelte'
+  import QuestionDialog from '../components/QuestionDialog.svelte'
 
   let { api, uploads, player, path, share }: { api: ApiClient; uploads: Uploads; player: Player; path: string; share?: string } = $props()
+  const id = $props.id()
 
   let listing = $state<FolderListing | null>(null)
   let folderName = $state('')
@@ -37,6 +48,7 @@
   let linking = $state<{ path: string; name: string; isFolder: boolean } | null>(null)
   let versioning = $state<{ path: string; name: string } | null>(null)
   let editing = $state<{ path: string; name: string } | null>(null)
+  let moving = $state<FileEntry | null>(null)
   let editor = $state<TextEditorCapabilities>({ extensions: [], maximumBytes: 0 })
   const writable = $derived(listing !== null && canWrite(listing.access))
   let capabilities = $state<PreviewCapabilities>({ thumbnailExtensions: [], previewExtensions: [], mediaTypes: {} })
@@ -74,6 +86,7 @@
   }
   const loading = new Task()
   const acting = new Task()
+  const questions = new PendingQuestion()
 
   async function load() {
     await loading.run(async () => {
@@ -126,20 +139,70 @@
   let photosPicker = $state<HTMLInputElement>()
   let folderPicker = $state<HTMLInputElement>()
   let folderField = $state<HTMLInputElement>()
-  let naming = $state(false)
+  let fileField = $state<HTMLInputElement>()
+  let fileName = $state('')
+  // The New menu names a folder or a text file in a form above the list, one at a time.
+  let naming = $state<'folder' | 'text' | null>(null)
   // A computer's file browser already shows photos. The item is for touch screens, where it opens the gallery.
   const touchScreen = window.matchMedia('(pointer: coarse)').matches
 
   async function startFolder() {
-    naming = true
+    naming = 'folder'
     await tick()
     folderField?.focus()
+  }
+
+  async function startTextFile() {
+    naming = 'text'
+    acting.error = ''
+    await tick()
+    fileField?.focus()
+  }
+
+  function stopNaming(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      naming = null
+    }
+  }
+
+  // An empty file, created only if no file has the name yet, then opened in the editor for the user to write in.
+  async function createTextFile() {
+    const chosen = newTextFileName(fileName, listing?.entries.map((entry) => entry.name) ?? [], editor)
+    if (chosen.kind !== 'ok') {
+      acting.error =
+        chosen.kind === 'exists'
+          ? t('files.text-file-exists', { name: chosen.name })
+          : chosen.kind === 'empty'
+            ? t('files.text-file-empty')
+            : t('files.text-file-not-text', { extensions: editor.extensions.join(', ') })
+      return
+    }
+
+    const target = joinPath(path, chosen.name)
+    const created = await acting.run(async () => {
+      try {
+        await api.create(target, new Blob([]), share)
+      } catch (error) {
+        // The condition sent with the file refuses a name taken since the folder was read, by another device or person.
+        if (error instanceof ApiError && error.status === 412) {
+          throw new Error(t('files.text-file-exists', { name: chosen.name }), { cause: error })
+        }
+
+        throw error
+      }
+    })
+    if (created) {
+      fileName = ''
+      naming = null
+      await load()
+      editing = { path: target, name: chosen.name }
+    }
   }
 
   async function createFolder() {
     if (await acting.run(() => api.post(`/api/files/folders${spaceQuery(share, '?')}`, { path: joinPath(path, folderName.trim()) }))) {
       folderName = ''
-      naming = false
+      naming = null
       await load()
     }
   }
@@ -156,6 +219,17 @@
 
         await load()
       })
+  }
+
+  // The entry is read before the picker closes: once closed, nothing names the entry being moved any more.
+  async function moveTo(target: string) {
+    const entry = moving
+    if (entry === null) {
+      return
+    }
+
+    moving = null
+    await change(entry)({ kind: 'move', to: joinPath(target, entry.name) })
   }
 
   function chooseFiles(event: Event) {
@@ -221,6 +295,9 @@
         {/snippet}
         {#snippet items()}
           <button type="button" role="menuitem" tabindex="-1" onclick={startFolder}><Icon name="folder-plus" />{t('files.new-folder')}</button>
+          {#if editor.extensions.length > 0}
+            <button type="button" role="menuitem" tabindex="-1" onclick={startTextFile}><Icon name="text" />{t('files.new-text-file')}</button>
+          {/if}
           <div role="separator"></div>
           <button type="button" role="menuitem" tabindex="-1" onclick={() => filesPicker?.click()}><Icon name="upload" />{t('files.upload-files')}</button>
           <!-- On a phone, this picker opens the gallery or the camera instead of the file browser. -->
@@ -245,14 +322,24 @@
   </div>
 </div>
 
-{#if writable && naming}
+{#if writable && naming === 'folder'}
   <form class="inline new-folder" onsubmit={onSubmit(createFolder)}>
     <label>
       <span class="visually-hidden">{t('files.folder-name')}</span>
-      <input bind:this={folderField} bind:value={folderName} required placeholder={t('files.folder-name')} onkeydown={(event) => { if (event.key === 'Escape') naming = false }} />
+      <input bind:this={folderField} bind:value={folderName} required placeholder={t('files.folder-name')} onkeydown={stopNaming} />
     </label>
     <button type="submit" disabled={acting.busy}><Icon name="folder-plus" size={16} tone="inherit" />{t('files.create-folder')}</button>
-    <button type="button" class="secondary" onclick={() => (naming = false)}>{t('entry.cancel')}</button>
+    <button type="button" class="secondary" onclick={() => (naming = null)}>{t('entry.cancel')}</button>
+  </form>
+{:else if writable && naming === 'text'}
+  <form class="inline new-folder" onsubmit={onSubmit(createTextFile)}>
+    <label>
+      <span class="visually-hidden">{t('files.text-file-name')}</span>
+      <input bind:this={fileField} bind:value={fileName} required placeholder={t('files.text-file-name')} aria-describedby="{id}-text-hint" onkeydown={stopNaming} />
+    </label>
+    <button type="submit" disabled={acting.busy}><Icon name="text" size={16} tone="inherit" />{t('files.create-text-file')}</button>
+    <button type="button" class="secondary" onclick={() => (naming = null)}>{t('entry.cancel')}</button>
+    <p id="{id}-text-hint" class="muted hint">{t('files.text-file-hint', { extension: editor.extensions[0] })}</p>
   </form>
 {/if}
 
@@ -261,27 +348,31 @@
 {/if}
 
 {#if sharing !== null}
+  {@const target = { path: sharing }}
   {#key sharing}
-    <SharePanel {api} target={{ path: sharing }} isOwner={true} onClose={() => (sharing = null)} />
+    <LazyView part={sharePanel}>{#snippet children(SharePanel)}<SharePanel {api} {target} isOwner={true} onClose={() => (sharing = null)} />{/snippet}</LazyView>
   {/key}
 {/if}
 
 {#if linking !== null}
   <!-- A new panel for each entry: a link shown once for one file must not stay on screen for the next. -->
-  {#key linking.path}
-    <LinkPanel {api} path={linking.path} name={linking.name} isFolder={linking.isFolder} onClose={() => (linking = null)} />
+  {@const link = linking}
+  {#key link.path}
+    <LazyView part={linkPanel}>{#snippet children(LinkPanel)}<LinkPanel {api} path={link.path} name={link.name} isFolder={link.isFolder} onClose={() => (linking = null)} />{/snippet}</LazyView>
   {/key}
 {/if}
 
 {#if editing !== null}
-  {#key editing.path}
-    <TextEditor {api} path={editing.path} name={editing.name} {share} canWrite={writable} onSaved={load} onClose={() => (editing = null)} />
+  {@const edited = editing}
+  {#key edited.path}
+    <LazyView part={textEditor}>{#snippet children(TextEditor)}<TextEditor {api} path={edited.path} name={edited.name} {share} canWrite={writable} onSaved={load} onClose={() => (editing = null)} />{/snippet}</LazyView>
   {/key}
 {/if}
 
 {#if versioning !== null}
-  {#key versioning.path}
-    <VersionsPanel {api} path={versioning.path} name={versioning.name} {share} canWrite={writable} onRestored={load} onClose={() => (versioning = null)} />
+  {@const versioned = versioning}
+  {#key versioned.path}
+    <LazyView part={versionsPanel}>{#snippet children(VersionsPanel)}<VersionsPanel {api} path={versioned.path} name={versioned.name} {share} canWrite={writable} onRestored={load} onClose={() => (versioning = null)} />{/snippet}</LazyView>
   {/key}
 {/if}
 
@@ -342,6 +433,8 @@
             {share}
             canWrite={writable}
             onChange={change(entry)}
+            onMove={() => (moving = entry)}
+            onAsk={(question) => questions.ask(question)}
             hasThumbnail={!entry.isFolder && hasExtension(entry.name, capabilities.thumbnailExtensions)}
             hasPreview={!entry.isFolder && hasExtension(entry.name, capabilities.previewExtensions)}
             onOpen={opener(entry)}
@@ -367,8 +460,24 @@
   <p class="muted">{t('files.loading')}</p>
 {/if}
 
+<QuestionDialog pending={questions} />
+
+{#if moving !== null}
+  {@const entry = moving}
+  <FolderPicker
+    {api}
+    item={{ path: joinPath(path, entry.name), isFolder: entry.isFolder }}
+    name={entry.name}
+    rootName={share === undefined ? t('files.home') : t('files.top')}
+    {share}
+    onPick={moveTo}
+    onCancel={() => (moving = null)}
+  />
+{/if}
+
 {#if viewing !== null && media.length > 0}
-  <MediaViewer items={media} start={Math.min(viewing, media.length - 1)} {share} onClose={() => (viewing = null)} />
+  {@const start = Math.min(viewing, media.length - 1)}
+  <LazyView part={mediaViewer}>{#snippet children(MediaViewer)}<MediaViewer items={media} {start} {share} onClose={() => (viewing = null)} />{/snippet}</LazyView>
 {/if}
 
 </div>
@@ -500,6 +609,12 @@
 
   .new-folder input {
     width: 240px;
+  }
+
+  .new-folder .hint {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 13px;
   }
 
   .listing {

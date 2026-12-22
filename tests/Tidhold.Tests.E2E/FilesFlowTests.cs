@@ -54,6 +54,61 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
     }
 
     [Fact]
+    public async Task Move_WhenTheFolderIsMovedWithThePicker_RefusesItselfAndAcceptsAFolderMadeThere()
+    {
+        var files = await OpenOwnFolderAsync();
+        await files.CreateFolderAsync("Albums");
+        await files.OpenFolderAsync("Albums");
+        await files.CreateFolderAsync("Inside");
+        await files.FolderPath.GetByRole(AriaRole.Link).Nth(-2).ClickAsync();
+
+        var picker = await files.OpenFolderPickerAsync("Albums");
+        await Expect(files.MoveHereButton("Albums")).ToBeDisabledAsync();
+        await Expect(files.PickerFolder("Albums", "Albums")).ToBeDisabledAsync();
+        await picker.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "New folder", Exact = true }).ClickAsync();
+        await picker.GetByLabel("Folder name").FillAsync("Shelf");
+        await picker.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Create folder", Exact = true }).ClickAsync();
+        await files.PickerFolder("Albums", "Shelf").ClickAsync();
+        await files.MoveHereButton("Albums").ClickAsync();
+
+        await Expect(picker).ToHaveCountAsync(0);
+        await Expect(files.FileLink("Albums")).ToHaveCountAsync(0);
+        await files.OpenFolderAsync("Shelf");
+        await Expect(files.FileLink("Albums")).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Move_WhenThePickerIsClosedWithEscape_LeavesTheFileAndGivesTheFocusBack()
+    {
+        var files = await OpenOwnFolderAsync();
+        await files.UploadAsync("stay.txt", [1]);
+
+        await files.OpenFolderPickerAsync("stay.txt");
+        await files.Page.Keyboard.PressAsync("Escape");
+
+        await Expect(files.FolderPicker("stay.txt")).ToHaveCountAsync(0);
+        await Expect(files.Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Move stay.txt", Exact = true })).ToBeFocusedAsync();
+        await Expect(files.FileLink("stay.txt")).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Delete_WhenCancelledInTheDialog_KeepsTheFileAndGivesTheFocusBack()
+    {
+        var files = await OpenOwnFolderAsync();
+        await files.UploadAsync("keep.txt", [1]);
+        var deleteButton = files.Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Delete keep.txt", Exact = true });
+
+        await files.AskToDeleteAsync("keep.txt");
+        await Expect(files.Confirmation).ToContainTextAsync("It goes to your trash, where it can be restored.");
+        await Expect(files.Confirmation.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Cancel", Exact = true })).ToBeFocusedAsync();
+        await files.Page.Keyboard.PressAsync("Escape");
+
+        await Expect(files.Confirmation).ToHaveCountAsync(0);
+        await Expect(deleteButton).ToBeFocusedAsync();
+        await Expect(files.FileLink("keep.txt")).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task Upload_WhenTheNameIsTaken_OffersToReplaceTheFile()
     {
         var files = await OpenOwnFolderAsync();
@@ -78,6 +133,7 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
         var panel = await files.OpenVersionsAsync("notes.txt");
         await Expect(panel.GetByTestId("versions").GetByRole(AriaRole.Listitem)).ToHaveCountAsync(1);
         await panel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Restore" }).ClickAsync();
+        await files.ConfirmAsync("Restore");
         await Expect(files.Table.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = "notes.txt" })).ToContainTextAsync("1 B");
 
         Assert.Equal([1], await files.DownloadAsync("notes.txt"));

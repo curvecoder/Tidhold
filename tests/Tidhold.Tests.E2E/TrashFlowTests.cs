@@ -58,6 +58,24 @@ public sealed class TrashFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
         await Expect(trash.Page.GetByText("The trash is empty.")).ToBeVisibleAsync();
     }
 
+    [Fact]
+    public async Task Empty_WhenCancelledInTheDialog_KeepsTheEntries()
+    {
+        var (files, _) = await OpenOwnFolderAsync();
+        var name = UniqueName();
+        await files.UploadAsync(name, [7]);
+        await DeleteAsync(files, name);
+
+        var trash = await TrashPage.OpenAsync(files.Page, fixture.BaseAddress);
+        await Expect(trash.Row(name)).ToHaveCountAsync(1);
+        await trash.EmptyButton.ClickAsync();
+        await Expect(trash.Confirmation).ToContainTextAsync("Delete everything in the trash for good?");
+        await trash.AnswerConfirmationAsync("Cancel");
+
+        await Expect(trash.Confirmation).ToHaveCountAsync(0);
+        await Expect(trash.Row(name)).ToHaveCountAsync(1);
+    }
+
     // The delete request runs after the click: waiting for the row to leave the list keeps the trash page from opening first.
     private static async Task DeleteAsync(FilesPage files, string name)
     {

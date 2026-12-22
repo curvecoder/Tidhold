@@ -60,6 +60,33 @@ public sealed class ChatFlowTests(TidholdE2EFixture fixture) : IClassFixture<Tid
     }
 
     [Fact]
+    public async Task Hide_WhenAGroupIsHiddenThenShownAgain_ReopensItWithoutANewMessage()
+    {
+        var eli = $"eli{Guid.NewGuid():N}"[..12];
+        var fay = $"fay{Guid.NewGuid():N}"[..12];
+        var gus = $"gus{Guid.NewGuid():N}"[..12];
+        var (eliContext, eliPage) = await fixture.SignInNewUserAsync(eli);
+        await using var _ = eliContext;
+        var (fayContext, _) = await fixture.SignInNewUserAsync(fay);
+        await using var __ = fayContext;
+        var (gusContext, _) = await fixture.SignInNewUserAsync(gus);
+        await using var ___ = gusContext;
+        var title = $"Band {Guid.NewGuid():N}"[..13];
+        var chat = await ChatPage.OpenAsync(eliPage, fixture.BaseAddress);
+        await chat.StartWithAsync([fay, gus], title);
+        await chat.SendAsync("Rehearsal on Friday");
+
+        await chat.HideAsync();
+        await Expect(chat.Conversation(title)).ToHaveCountAsync(0);
+        await Expect(chat.HiddenConversations).ToContainTextAsync(title);
+        await chat.ShowAgainAsync(title);
+
+        await Expect(chat.HiddenConversations).ToHaveCountAsync(0);
+        await Expect(chat.Conversation(title)).ToBeVisibleAsync();
+        await Expect(chat.Messages).ToContainTextAsync("Rehearsal on Friday");
+    }
+
+    [Fact]
     public async Task Leave_WhenAMemberLeavesAGroupThenComesBack_TheOthersReadBothNotices()
     {
         var ana = $"ana{Guid.NewGuid():N}"[..12];

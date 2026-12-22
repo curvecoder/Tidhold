@@ -74,3 +74,27 @@ function extensionOf(name: string): string {
 export function isStrongTag(tag: string | null): tag is string {
   return tag !== null && tag.startsWith('"') && tag.endsWith('"') && tag.length > 2
 }
+
+/** The name a new text file gets, or why the typed name cannot be used. */
+export type NewTextFileName = { kind: 'ok'; name: string } | { kind: 'exists'; name: string } | { kind: 'empty' } | { kind: 'not-text' }
+
+/**
+ * The name of a new text file from what the user typed. A name without extension gets the first one of the editor's list,
+ * so that the administrator chooses it with the same setting. A name the folder already holds is refused before the
+ * request, which still refuses to replace a file created meanwhile.
+ */
+export function newTextFileName(typed: string, existing: readonly string[], capabilities: TextEditorCapabilities): NewTextFileName {
+  const trimmed = typed.trim()
+  if (trimmed === '') {
+    return { kind: 'empty' }
+  }
+
+  const extension = extensionOf(trimmed)
+  const opened = capabilities.extensions.map((listed) => listed.toLowerCase())
+  if (opened.length === 0 || (extension !== '' && !opened.includes(extension))) {
+    return { kind: 'not-text' }
+  }
+
+  const name = extension === '' ? trimmed + capabilities.extensions[0] : trimmed
+  return existing.includes(name) ? { kind: 'exists', name } : { kind: 'ok', name }
+}

@@ -12,6 +12,10 @@ internal sealed class ChatService(
     public Task<List<ConversationSummary>> ListAsync(Guid caller, CancellationToken cancellationToken) =>
         SummariesAsync(caller, null, cancellationToken);
 
+    /// <summary>The conversations the caller hid and in which nobody wrote since, so that the caller can show them again.</summary>
+    public Task<List<ConversationSummary>> HiddenAsync(Guid caller, CancellationToken cancellationToken) =>
+        SummariesAsync(caller, null, cancellationToken, hidden: true);
+
     public async Task<IResult> CreateAsync(Guid caller, CreateConversationRequest request, CancellationToken cancellationToken)
     {
         // A program writes only where a person brought it, so that a stolen service token cannot reach everyone (ADR 0041).
@@ -137,6 +141,16 @@ internal sealed class ChatService(
         return updated == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
+    /// <summary>Puts a hidden conversation back in the caller's list without waiting for its next message.</summary>
+    public async Task<Results<NoContent, NotFound>> ShowAsync(Guid caller, Guid conversationId, CancellationToken cancellationToken)
+    {
+        var updated = await database.ConversationMembers
+            .Where(member => member.ConversationId == conversationId && member.UserId == caller && member.State == ConversationMemberState.Active)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(member => member.IsHidden, false), cancellationToken)
+            .ConfigureAwait(false);
+        return updated == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+    }
+
     private static string DirectKeyOf(Guid first, Guid second) =>
         first.CompareTo(second) < 0 ? $"{first:N}:{second:N}" : $"{second:N}:{first:N}";
 
@@ -204,10 +218,10 @@ internal sealed class ChatService(
                 .ToList());
     }
 
-    private async Task<List<ConversationSummary>> SummariesAsync(Guid caller, Guid? only, CancellationToken cancellationToken)
+    private async Task<List<ConversationSummary>> SummariesAsync(Guid caller, Guid? only, CancellationToken cancellationToken, bool hidden = false)
     {
         var rows = await database.ConversationMembers.AsNoTracking()
-            .Where(member => member.UserId == caller && member.State == ConversationMemberState.Active && (only == null ? !member.IsHidden : member.ConversationId == only))
+            .Where(member => member.UserId == caller && member.State == ConversationMemberState.Active && (only == null ? member.IsHidden == hidden : member.ConversationId == only))
             .Join(database.Conversations, member => member.ConversationId, conversation => conversation.Id, (member, conversation) => new { member, conversation })
             .OrderByDescending(row => row.conversation.LastMessageId)
             .ThenByDescending(row => row.conversation.CreatedAt)

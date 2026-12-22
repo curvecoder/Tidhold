@@ -11,7 +11,7 @@
 | <kbd>3</kbd> | A conversation | Opens it. The number of unread messages shows next to it. |
 | <kbd>4</kbd> | **Members** | The other members of the conversation and their presence. The person who started a group conversation sees a button to remove each one. |
 | <kbd>5</kbd> | **Invite** | Adds people or a whole group to a group conversation. They see everything written before. |
-| <kbd>6</kbd> | **Hide** | Takes the conversation off your list. You stay in it: its next message brings it back, with everything written before. |
+| <kbd>6</kbd> | **Hide** | Takes the conversation off your list and puts it under **Hidden conversations**. You stay in it: its next message brings it back, with everything written before. **Show again** brings it back at once. |
 | <kbd>7</kbd> | **Leave** | Leaves a group conversation. The others see that you left, and you no longer receive its messages. |
 | <kbd>8</kbd> | A notice | Tells everyone who left, came back, was invited or was removed, and by whom. |
 | <kbd>9</kbd> | **Message** | Type here. <kbd>Enter</kbd> sends, <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. |

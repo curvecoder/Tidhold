@@ -7,6 +7,8 @@
   import { canCancel, isRunning, moveStatus } from '../lib/moves'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
+  import { PendingQuestion, type Question } from '../lib/questions.svelte'
+  import QuestionDialog from './QuestionDialog.svelte'
 
   let { api }: { api: ApiClient } = $props()
 
@@ -73,26 +75,37 @@
     }
   }
 
-  async function move() {
+  const questions = new PendingQuestion()
+
+  function move() {
     const user = users.find((entry) => entry.id === movedUser)
     const location = locations.find((entry) => entry.id === target)
-    if (!user || !location || !confirm(t('storage.move-confirm', { user: user.userName, location: location.name }))) {
+    if (!user || !location) {
       return
     }
 
-    await moving.run(async () => {
-      await api.post(apiPath('admin', 'users', user.id, 'home', 'move'), { locationId: location.id })
-      await load()
+    questions.ask({
+      title: t('storage.move-confirm', { user: user.userName, location: location.name }),
+      message: t('storage.move-detail'),
+      confirmLabel: t('storage.move-files'),
+      danger: false,
+      run: () =>
+        moving.run(async () => {
+          await api.post(apiPath('admin', 'users', user.id, 'home', 'move'), { locationId: location.id })
+          await load()
+        }),
     })
   }
 
-  async function act(question: string, work: () => Promise<void>) {
-    if (confirm(question)) {
-      await acting.run(async () => {
-        await work()
-        await load()
-      })
-    }
+  function act(question: Omit<Question, 'run'>, work: () => Promise<unknown>) {
+    questions.ask({
+      ...question,
+      run: () =>
+        acting.run(async () => {
+          await work()
+          await load()
+        }),
+    })
   }
 
   onMount(() => {
@@ -128,20 +141,20 @@
           </td>
           <td><code>{location.rootPath}</code></td>
           <td>{location.homeCount}</td>
-          <td class="actions">
+          <td><div class="actions">
             {#if !location.isDefault}
               <button type="button" class="secondary" disabled={acting.busy || !location.available}
-                onclick={() => act(t('storage.make-default-confirm', { name: location.name }), () => api.post(apiPath('admin', 'storage-locations', location.id, 'default')))}>
+                onclick={() => act({ title: t('storage.make-default-confirm', { name: location.name }), message: t('storage.make-default-detail'), confirmLabel: t('storage.make-default'), danger: false }, () => api.post(apiPath('admin', 'storage-locations', location.id, 'default')))}>
                 {t('storage.make-default')}
               </button>
               {#if location.homeCount === 0}
                 <button type="button" class="danger" disabled={acting.busy}
-                  onclick={() => act(t('storage.remove-confirm', { name: location.name }), () => api.delete(apiPath('admin', 'storage-locations', location.id)))}>
+                  onclick={() => act({ title: t('storage.remove-confirm', { name: location.name }), message: t('storage.remove-detail'), confirmLabel: t('storage.remove'), danger: true }, () => api.delete(apiPath('admin', 'storage-locations', location.id)))}>
                   {t('storage.remove')}
                 </button>
               {/if}
             {/if}
-          </td>
+          </div></td>
         </tr>
       {/each}
     </tbody>
@@ -193,23 +206,25 @@
               {#if entry.error}<br /><span class="error">{entry.error}</span>{/if}
             </td>
             <td>{formatDateTime(entry.requestedAt)}</td>
-            <td class="actions">
+            <td><div class="actions">
               {#if canCancel(entry)}
                 <button type="button" class="secondary" disabled={acting.busy}
-                  onclick={() => act(t('storage.cancel-confirm', { name: entry.userName ?? '' }), () => api.post(apiPath('admin', 'home-moves', entry.id, 'cancel')))}>
+                  onclick={() => act({ title: t('storage.cancel-confirm', { name: entry.userName ?? '' }), message: t('storage.cancel-detail'), confirmLabel: t('storage.cancel-move'), danger: true }, () => api.post(apiPath('admin', 'home-moves', entry.id, 'cancel')))}>
                   {t('storage.cancel')}
                 </button>
               {/if}
               {#if entry.oldCopyKept}
                 <button type="button" class="danger" disabled={acting.busy}
-                  onclick={() => act(t('storage.delete-old-confirm', { name: entry.userName ?? '', location: entry.sourceLocation }), () => api.delete(apiPath('admin', 'home-moves', entry.id, 'old-copy')))}>
+                  onclick={() => act({ title: t('storage.delete-old-confirm', { name: entry.userName ?? '', location: entry.sourceLocation }), message: t('confirm.irreversible'), confirmLabel: t('storage.delete-old'), danger: true }, () => api.delete(apiPath('admin', 'home-moves', entry.id, 'old-copy')))}>
                   {t('storage.delete-old')}
                 </button>
               {/if}
-            </td>
+            </div></td>
           </tr>
         {/each}
       </tbody>
     </table>
   {/if}
 </section>
+
+<QuestionDialog pending={questions} />

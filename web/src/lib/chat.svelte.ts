@@ -81,6 +81,8 @@ export class Chat {
   openId = $state<string | undefined>(undefined)
   /** Group conversations the account left and may come back to. */
   left = $state<LeftConversation[]>([])
+  /** Conversations the account hid, in which nobody wrote since. */
+  hidden = $state<ConversationSummary[]>([])
   /** The people the account may write to, read when a list of them is shown. */
   directory = $state<ChatDirectory | null>(null)
   readonly unread = $derived(this.conversations.reduce((total, conversation) => total + conversation.unread, 0))
@@ -109,6 +111,7 @@ export class Chat {
     this.openId = undefined
     this.hasMore = false
     this.left = []
+    this.hidden = []
     this.directory = null
   }
 
@@ -240,6 +243,18 @@ export class Chat {
   async hide(id: string): Promise<void> {
     await this.api.post(`${conversationsPath}/${id}/hide`)
     this.#drop(id)
+    await this.loadHidden()
+  }
+
+  async loadHidden(): Promise<void> {
+    this.hidden = await this.api.get<ConversationSummary[]>(`${conversationsPath}/hidden`)
+  }
+
+  /** Puts a hidden conversation back in the list without waiting for its next message. */
+  async show(id: string): Promise<void> {
+    await this.api.post(`${conversationsPath}/${id}/show`)
+    this.hidden = this.hidden.filter((conversation) => conversation.id !== id)
+    await this.reload()
   }
 
   #receive(message: ChatMessage) {
@@ -255,7 +270,9 @@ export class Chat {
 
     const known = this.conversations.find((conversation) => conversation.id === message.conversationId)
     if (known === undefined) {
-      // A conversation someone else just started, or one this account hid: the list does not have it.
+      // A conversation someone else just started, or one this account hid: the list does not have it. A new message shows a
+      // hidden conversation again (ADR 0036), so it leaves the hidden ones.
+      this.hidden = this.hidden.filter((conversation) => conversation.id !== message.conversationId)
       void this.reload()
       return
     }

@@ -27,6 +27,9 @@ internal static class ChatRequests
     public static async Task<JsonElement[]> ConversationsAsync(this ShareTestSession session) =>
         [.. (await session.GetJsonAsync("/api/chat/conversations")).EnumerateArray()];
 
+    public static async Task<JsonElement[]> HiddenConversationsAsync(this ShareTestSession session) =>
+        [.. (await session.GetJsonAsync("/api/chat/conversations/hidden")).EnumerateArray()];
+
     public static Task<JsonElement> MessagesAsync(this ShareTestSession session, Guid conversation, long? before = null) =>
         session.GetJsonAsync($"/api/chat/conversations/{conversation}/messages{(before is { } id ? $"?before={id}" : string.Empty)}");
 
