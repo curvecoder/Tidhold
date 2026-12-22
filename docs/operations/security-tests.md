@@ -106,3 +106,46 @@ same finding on your real front still fails the run. The shipped file accepts th
 `-TlsHost local` that come from the development certificate and Windows' TLS library: `cert_chain_of_trust`,
 `cert_revocation`, `overall_grade` and `FS_KEMs`. Acceptances that no finding matches any more are listed at the end of the summary, so that the file
 does not keep stale entries.
+
+## Testing WebDAV with a real client
+
+`scripts/Test-WebDavClient.ps1` runs rclone, a real WebDAV client, against a throwaway server in Docker. It covers what the
+integration tests can only imitate: the requests a client really sends and how it reacts to the answers (ADR 0044). It is
+not part of `verify.ps1`. Run it after any change to the WebDAV routes, the entity tags, the conditional writes or the
+folder limit of app passwords.
+
+```powershell
+./scripts/Test-WebDavClient.ps1
+```
+
+The script publishes the server, starts it on a private Docker network in a container limited to 1 processor and 512 MB,
+and creates an account, a folder `Phone`, a file outside it, and two app passwords: one for the whole account and one
+limited to `Phone`. Then it starts rclone (image `rclone/rclone`) on the same network, with the remote given by the
+environment variables of the `webdav` backend (`vendor` set to `other`, password obscured). The credentials are generated
+for each run and never printed. The containers, the volume and the network are removed at the end, also when a check
+fails. The exit code is 1 when a check fails.
+
+| Part | What it checks |
+|------|----------------|
+| Basic operations | `copyto` uploads a file, `lsjson` lists it with its size, `cat` returns the same bytes, `moveto` renames it, `deletefile` deletes it and the file reaches the trash. |
+| Large file | A file of 50 MB (`-LargeFileMegabytes`) comes back with the same SHA-256, and `rclone check --download` finds no difference. |
+| Folder limit | With the limited password, `lsf` at the root shows only the content of `Phone`. A write lands in `Phone`. `../`, encoded `..` segments and a file outside the folder are refused. `/dav-shares/` answers 404, while it answers 207 to the full password. |
+| Entity tags | `HEAD` and `PROPFIND` give the same strong tag. A `PUT` or a `DELETE` with the tag of an older version answers 412 and changes nothing. `If-None-Match: *` on an existing file answers 412. A `PUT` with the current tag succeeds. The same is done through rclone with `--header-upload "If-Match: <tag>"`. |
+| Detached password | Once `Phone` is deleted through the API, the limited password gets 404 and rclone fails. Creating `Phone` again does not bring it back, and the account lists the password as detached. |
+
+What rclone does is worth knowing. It sends no `If-Match` of its own when it overwrites a file, so a plain `rclone copy`
+replaces a newer version and the replaced content stays among the versions. With `--header-upload` it carries the tag it
+is given. On a 412 it retries the upload twice, then fails with exit code 1, and after each failed attempt it deletes the
+destination, without any precondition. The newer version then goes to the trash. The script checks that and logs it.
+
+| Parameter | Default | Effect |
+|-----------|---------|--------|
+| `-Cpus`, `-MemoryMegabytes` | `1`, `512` | Limits of the server container. |
+| `-ClientCpus`, `-ClientMemoryMegabytes` | `0.5`, `256` | Limits of the rclone container. |
+| `-LargeFileMegabytes` | `50` | Size of the large file. |
+| `-SkipPublish` | off | Reuse the publication of the previous run. |
+| `-OutputRoot` | `<ARTIFACTS_ROOT>/Tidhold/webdav-client` | Folder of the log (`run.log`), the results (`results.json`) and the headers rclone sent (`rclone-*.dump.txt`, without credentials). |
+
+The script downloads nothing. It needs Docker, the .NET SDK, the image `rclone/rclone` and the image
+`tidhold-load-server`, which `scripts/Test-Load.ps1` builds from `tests/load/server/Dockerfile` (the server itself is
+mounted over it, so the image does not have to be rebuilt after a change).

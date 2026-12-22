@@ -82,12 +82,15 @@ linear time: it remembers where each mark comes next and matches every parenthes
 longer than 2,000 characters stays text. A mebibyte of `[` or `**` reads in well under a second. The preview is drawn
 only in its own mode, where the text area is hidden, so typing never parses again.
 
-**No real WebDAV client in the tests.** The lot asked for a test with a real client, without downloading anything.
-The development machine has no rclone, cadaver, davfs2 or litmus, none of the local Docker images holds a WebDAV
-client, and the Windows WebClient service is stopped, with Basic authentication over HTTP refused by its default
-settings: starting it and changing that registry value would change the machine. The conditional writes are therefore
-covered by integration tests that drive the server with the exact requests such clients send (two devices, a stale
-`If-Match`, `If-None-Match: *`, a lock, `MOVE` and `COPY`), and by end-to-end tests of the editor and of a limited app
+**A real WebDAV client in the tests.** `scripts/Test-WebDavClient.ps1` runs rclone, in its official Docker image,
+against a throwaway server limited to 1 CPU and 512 MB: upload, listing, reading, renaming, deleting to the trash, a
+50 MB round trip with the same SHA-256, a folder-limited password that sees only its folder and is refused outside it,
+stale `If-Match` writes and deletes refused with `412`, and a detached password after its folder is deleted. It needs
+Docker and stays outside `verify.ps1`, like the install test. rclone sends no `If-Match` on its own. Given one through
+`--header-upload`, it retries the refused `PUT` and then sends an unconditional `DELETE` to clean up, which moves the
+newer file to the trash. The protection therefore depends on the client: KeePass clients that check the file before
+saving are covered, a plain sync tool is not. Integration tests drive the same requests (two devices, a stale
+`If-Match`, `If-None-Match: *`, a lock, `MOVE` and `COPY`), and end-to-end tests cover the editor and a limited app
 password.
 
 ## Alternatives Considered
@@ -135,5 +138,5 @@ password.
 ### Risks
 
 - A password detached by mistake, for example by a folder deleted and restored at once, has to be made again.
-- The conditional writes were not run against a real WebDAV client in this lot. A client that sends a tag in another
-  form would be refused with `412` rather than allowed, which is the safe side.
+- A client that sends a tag in another form is refused with `412` rather than allowed, which is the safe side. rclone,
+  the real client of the tests, sends no tag on its own.

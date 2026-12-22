@@ -123,3 +123,47 @@ Le fichier livré accepte de cette façon les quatre constats de testssl.sh obte
 certificat de développement et de la bibliothèque TLS de Windows : `cert_chain_of_trust`, `cert_revocation`,
 `overall_grade` et `FS_KEMs`. Les acceptations qui ne correspondent plus à aucun constat sont listées à la fin du
 résumé, pour que le fichier ne conserve pas d'entrées périmées.
+
+## Tester le WebDAV avec un vrai client
+
+`scripts/Test-WebDavClient.ps1` lance rclone, un vrai client WebDAV, contre un serveur jetable dans Docker. Il couvre ce
+que les tests d'intégration ne peuvent qu'imiter : les requêtes qu'un client envoie réellement et sa réaction aux réponses
+(ADR 0044). Il ne fait pas partie de `verify.ps1`. Lancez-le après toute modification des routes WebDAV, des étiquettes
+d'entité, des écritures conditionnelles ou de la limite de dossier des mots de passe d'application.
+
+```powershell
+./scripts/Test-WebDavClient.ps1
+```
+
+Le script publie le serveur, le démarre sur un réseau Docker privé dans un conteneur limité à 1 processeur et 512 Mo, puis
+crée un compte, un dossier `Phone`, un fichier hors de ce dossier et deux mots de passe d'application. L'un ouvre tout le
+compte, l'autre seulement `Phone`. Il démarre ensuite rclone (image `rclone/rclone`) sur le même réseau. Le dépôt distant
+est décrit par les variables d'environnement du backend `webdav` (`vendor` à `other`, mot de passe obscurci). Les
+identifiants sont générés à chaque exécution et jamais affichés. Les conteneurs, le volume et le réseau sont supprimés à la
+fin, même si une vérification échoue. Le code de sortie est 1 dès qu'une vérification échoue.
+
+| Partie | Ce qui est vérifié |
+|--------|--------------------|
+| Opérations de base | `copyto` envoie un fichier, `lsjson` le liste avec sa taille, `cat` rend les mêmes octets, `moveto` le renomme, `deletefile` le supprime et le fichier arrive dans la corbeille. |
+| Gros fichier | Un fichier de 50 Mo (`-LargeFileMegabytes`) revient avec le même SHA-256, et `rclone check --download` ne trouve aucune différence. |
+| Limite de dossier | Avec le mot de passe limité, `lsf` à la racine ne montre que le contenu de `Phone`. Une écriture arrive dans `Phone`. `../`, les segments `..` encodés et un fichier hors du dossier sont refusés. `/dav-shares/` répond 404, alors qu'il répond 207 au mot de passe complet. |
+| Étiquettes d'entité | `HEAD` et `PROPFIND` donnent la même étiquette forte. Un `PUT` ou un `DELETE` avec l'étiquette d'une version plus ancienne répond 412 et ne change rien. `If-None-Match: *` sur un fichier existant répond 412. Un `PUT` avec l'étiquette actuelle réussit. La même vérification passe par rclone avec `--header-upload "If-Match: <étiquette>"`. |
+| Mot de passe détaché | Une fois `Phone` supprimé par l'API, le mot de passe limité reçoit 404 et rclone échoue. Recréer `Phone` ne le ramène pas, et le compte affiche le mot de passe comme détaché. |
+
+Le comportement de rclone mérite d'être connu. Il n'envoie pas de `If-Match` de lui-même quand il écrase un fichier. Un
+simple `rclone copy` remplace donc une version plus récente, dont le contenu remplacé reste parmi les versions. Avec
+`--header-upload`, il porte l'étiquette qu'on lui donne. Sur un 412, il retente l'envoi deux fois puis échoue avec le code 1.
+Après chaque tentative ratée, il supprime la destination, sans aucune condition. La version plus récente part alors dans la
+corbeille. Le script le vérifie et l'écrit dans son journal.
+
+| Paramètre | Défaut | Effet |
+|-----------|--------|-------|
+| `-Cpus`, `-MemoryMegabytes` | `1`, `512` | Limites du conteneur du serveur. |
+| `-ClientCpus`, `-ClientMemoryMegabytes` | `0.5`, `256` | Limites du conteneur de rclone. |
+| `-LargeFileMegabytes` | `50` | Taille du gros fichier. |
+| `-SkipPublish` | désactivé | Réutilise la publication de l'exécution précédente. |
+| `-OutputRoot` | `<ARTIFACTS_ROOT>/Tidhold/webdav-client` | Dossier du journal (`run.log`), des résultats (`results.json`) et des en-têtes envoyés par rclone (`rclone-*.dump.txt`, sans identifiants). |
+
+Le script ne télécharge rien. Il faut Docker, le SDK .NET, l'image `rclone/rclone` et l'image `tidhold-load-server`, que
+`scripts/Test-Load.ps1` construit à partir de `tests/load/server/Dockerfile`. Le serveur y est monté par-dessus, ce qui
+évite de reconstruire l'image après une modification.
