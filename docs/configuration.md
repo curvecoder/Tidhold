@@ -130,6 +130,7 @@ request of `tidholdctl allowed-networks clear` too. See [If the server was compr
 | `Tidhold:Files:MaximumPathLength` | `1024` | Longest path inside a home, in characters, between 1 and 32767. Each name is also limited to 255 bytes. |
 | `Tidhold:Files:MaximumUploadBytes` | `10737418240` | Largest file one upload may send, in bytes (10 GiB by default). Nginx Proxy Manager must accept bodies this large too (`client_max_body_size`). |
 | `Tidhold:Files:TransferBufferBytes` | `81920` | Buffer that moves an upload from the network to the disk, between 4096 and 4194304 bytes. Each running upload holds one. |
+| `Tidhold:Files:FlushToDiskBytes` | `8388608` | While an upload arrives, the server waits for the disk to hold each such number of bytes (8 MiB) before it reads more. Without this wait, a network faster than the disk fills the memory with data waiting for the disk, and a server with little memory is stopped by the system. Between 65536 and 1073741824. |
 | `Tidhold:Files:FreeSpaceCheckBytes` | `67108864` | While an upload arrives, the free space of its disk is read again after each such number of bytes (64 MiB). An upload that would leave less than `Tidhold:Storage:MinimumFreeSpaceMegabytes` stops with 507. |
 | `Tidhold:Files:MaximumConcurrentUploadsPerUser` | `4` | Uploads one user may run at the same time. More are refused with 429. |
 | `Tidhold:Files:MaximumListingEntries` | `10000` | Most entries one folder listing returns, folders first then by name. The listing says when more exist. |

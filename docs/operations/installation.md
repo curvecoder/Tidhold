@@ -20,6 +20,13 @@ The archive also holds `deploy/release-signing.pub`, the public key of the relea
 26ae8788feb0765aed6a17096e3b84ea40e4642737bda65eb6b84eb04d3f6699
 ```
 
+## Hardware
+
+One processor and 512 MB of memory are enough for a family, for example a Proxmox LXC container. The disk and the memory
+left to the file cache matter more than the processor: with a slow disk, give the container 1 GB if photos are browsed
+by many people at once. With 256 MB, the system stops Tidhold under a heavy load. [Capacity and hardware sizing](capacity.md) gives the measured figures and the commands to
+measure your own disk and processor.
+
 ## Installation in one command
 
 As root, on Debian or Ubuntu:

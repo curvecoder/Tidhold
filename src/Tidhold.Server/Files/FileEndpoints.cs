@@ -209,6 +209,7 @@ internal static partial class FileEndpoints
                 CopyOutcome.TooLarge => (TooLarge(files.MaximumUploadBytes), false),
                 CopyOutcome.DiskFull => (DiskFull(), false),
                 CopyOutcome.QuotaUsedUp => (QuotaUsedUp(), false),
+                CopyOutcome.Interrupted => (Interrupted(), false),
                 _ => await PublishVersionedAsync(context, staged, target, loggers.CreateLogger(typeof(FileEndpoints))).ConfigureAwait(false),
             };
         }
@@ -257,12 +258,13 @@ internal static partial class FileEndpoints
         var target = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0, FileOptions.Asynchronous);
         await using (target.ConfigureAwait(false))
         {
+            var writer = new StagedFileWriter(target, files.FlushToDiskBytes);
             try
             {
                 long total = 0;
                 var nextCheck = files.FreeSpaceCheckBytes;
                 int read;
-                while ((read = await body.ReadAsync(buffer.AsMemory(0, files.TransferBufferBytes), cancellationToken).ConfigureAwait(false)) > 0)
+                while ((read = await ReadBodyAsync(body, buffer.AsMemory(0, files.TransferBufferBytes), cancellationToken).ConfigureAwait(false)) > 0)
                 {
                     total += read;
                     if (total > files.MaximumUploadBytes)
@@ -285,15 +287,30 @@ internal static partial class FileEndpoints
                         }
                     }
 
-                    await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    await writer.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 }
 
-                return CopyOutcome.Complete;
+                return read == 0 ? CopyOutcome.Complete : CopyOutcome.Interrupted;
             }
             finally
             {
                 ArrayPool<byte>.Shared.Return(buffer);
             }
+        }
+    }
+
+    // A phone that loses its network in the middle of an upload ends the body early. Kestrel reports it by an exception that,
+    // left to the error handler, was logged as a server error and counted towards the administrator's error alert.
+    // -1 tells the copy that the body stopped before its end.
+    private static async Task<int> ReadBodyAsync(Stream body, Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await body.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+        catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status400BadRequest)
+        {
+            return -1;
         }
     }
 
@@ -397,6 +414,9 @@ internal static partial class FileEndpoints
     private static IResult Conflict(string detail) =>
         TypedResults.Problem(detail, statusCode: StatusCodes.Status409Conflict, title: "The name is taken.");
 
+    private static IResult Interrupted() =>
+        TypedResults.Problem("The upload stopped before its end. Send the file again.", statusCode: StatusCodes.Status400BadRequest, title: "The upload was interrupted.");
+
     private static IResult TooLarge(long maximum) =>
         TypedResults.Problem($"A file cannot be larger than {maximum} bytes.", statusCode: StatusCodes.Status413PayloadTooLarge, title: "The file is too large.");
 }
@@ -408,6 +428,7 @@ internal enum CopyOutcome
     TooLarge,
     DiskFull,
     QuotaUsedUp,
+    Interrupted,
 }
 
 /// <summary>Keeps the free space the readiness check asks for on the disk an upload writes to, and the owner's quota.</summary>

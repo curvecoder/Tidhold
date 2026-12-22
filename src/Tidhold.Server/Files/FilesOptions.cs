@@ -23,6 +23,12 @@ internal sealed class FilesOptions
     /// <summary>Size of the buffer that moves an upload from the network to the disk, in bytes.</summary>
     public int TransferBufferBytes { get; init; } = 80 * 1024;
 
+    /// <summary>
+    /// While an upload arrives, the server waits for the disk to hold each such number of bytes before it reads more, so a
+    /// network faster than the disk does not fill the memory with pages waiting for it.
+    /// </summary>
+    public long FlushToDiskBytes { get; init; } = 8L * 1024 * 1024;
+
     /// <summary>While an upload arrives, the free space is checked again after each such number of bytes.</summary>
     public long FreeSpaceCheckBytes { get; init; } = 64L * 1024 * 1024;
 

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" width="720" height="360" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13">
+<title>Server memory: highest resident size during the runs</title>
+<text x="16" y="24" font-size="15" font-weight="600" fill="#8a8f98">Server memory: highest resident size during the runs</text>
+<text x="360" y="352" text-anchor="middle" fill="#8a8f98">Memory limit of the container</text>
+<text transform="translate(16 180) rotate(-90)" text-anchor="middle" fill="#8a8f98">MB</text>
+<line x1="70" x2="680" y1="308" y2="308" stroke="#8a8f98" stroke-opacity="0.25"/>
+<text x="62" y="312" text-anchor="end" fill="#8a8f98">0</text>
+<line x1="70" x2="680" y1="246" y2="246" stroke="#8a8f98" stroke-opacity="0.25"/>
+<text x="62" y="250" text-anchor="end" fill="#8a8f98">125</text>
+<line x1="70" x2="680" y1="184" y2="184" stroke="#8a8f98" stroke-opacity="0.25"/>
+<text x="62" y="188" text-anchor="end" fill="#8a8f98">250</text>
+<line x1="70" x2="680" y1="122" y2="122" stroke="#8a8f98" stroke-opacity="0.25"/>
+<text x="62" y="126" text-anchor="end" fill="#8a8f98">375</text>
+<line x1="70" x2="680" y1="60" y2="60" stroke="#8a8f98" stroke-opacity="0.25"/>
+<text x="62" y="64" text-anchor="end" fill="#8a8f98">500</text>
+<rect x="111.2" y="159.2" width="70" height="148.8" fill="#8a8f98" rx="2"/>
+<text x="146.2" y="153.2" text-anchor="middle" fill="#8a8f98" font-weight="600">300</text>
+<text x="146.2" y="326" text-anchor="middle" fill="#8a8f98">256 MB</text>
+<rect x="263.8" y="86.8" width="70" height="221.2" fill="#1f8a70" rx="2"/>
+<text x="298.8" y="80.8" text-anchor="middle" fill="#1f8a70" font-weight="600">446</text>
+<text x="298.8" y="326" text-anchor="middle" fill="#8a8f98">512 MB</text>
+<rect x="416.2" y="109.6" width="70" height="198.4" fill="#8a8f98" rx="2"/>
+<text x="451.2" y="103.6" text-anchor="middle" fill="#8a8f98" font-weight="600">400</text>
+<text x="451.2" y="326" text-anchor="middle" fill="#8a8f98">1 GB</text>
+<rect x="568.8" y="101.2" width="70" height="206.8" fill="#8a8f98" rx="2"/>
+<text x="603.8" y="95.2" text-anchor="middle" fill="#8a8f98" font-weight="600">417</text>
+<text x="603.8" y="326" text-anchor="middle" fill="#8a8f98">2 GB</text>
+</svg>

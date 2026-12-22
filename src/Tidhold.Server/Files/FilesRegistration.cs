@@ -17,6 +17,7 @@ internal static class FilesRegistration
             .Validate(options => options.MaximumUploadBytes >= 1, $"The setting {section}:MaximumUploadBytes must be at least 1.")
             .Validate(options => options.TransferBufferBytes is >= 4096 and <= 4194304, $"The setting {section}:TransferBufferBytes must be between 4096 and 4194304.")
             .Validate(options => options.MaximumListingEntries >= 1, $"The setting {section}:MaximumListingEntries must be at least 1.")
+            .Validate(options => options.FlushToDiskBytes is >= 65536 and <= 1073741824, $"The setting {section}:FlushToDiskBytes must be between 65536 and 1073741824.")
             .Validate(options => options.FreeSpaceCheckBytes >= 1, $"The setting {section}:FreeSpaceCheckBytes must be at least 1.")
             .Validate(options => options.MaximumConcurrentUploadsPerUser >= 1, $"The setting {section}:MaximumConcurrentUploadsPerUser must be at least 1.")
             .Validate(

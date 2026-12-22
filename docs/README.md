@@ -25,6 +25,8 @@ Each page exists in English (`page.md`) and in French (`page.fr.md`), with the s
 - [API](api.md): API tokens, the routes of `/api/v1`, the status for Home Assistant, and service accounts.
 - [Previews](operations/previews.md): thumbnails and Office previews in a sandbox.
 - [Run the security tests](operations/security-tests.md): the security checks before a release.
+- [Capacity and hardware sizing](operations/capacity.md): what a server carries on 1 to 4 processors, 256 MB to 4 GB
+  of memory, and slow or fast disks and networks.
 - [Configuration reference](configuration.md): every setting, its default and its effect.
 
 ## How Tidhold is built

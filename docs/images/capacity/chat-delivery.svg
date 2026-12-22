@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" width="720" height="360" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13">
+<title>Chat: 95th percentile delivery time</title>
+<text x="16" y="24" font-size="15" font-weight="600" fill="#8a8f98">Chat: 95th percentile delivery time</text>
+<text x="360" y="352" text-anchor="middle" fill="#8a8f98">Open chat tabs</text>
+<text transform="translate(16 180) rotate(-90)" text-anchor="middle" fill="#8a8f98">Milliseconds</text>
+<line x1="70" x2="570" y1="308" y2="308" stroke="#8a8f98" stroke-opacity="0.25"/>
+<text x="62" y="312" text-anchor="end" fill="#8a8f98">0</text>
+<line x1="70" x2="570" y1="246" y2="246" stroke="#8a8f98" stroke-opacity="0.25"/>
+<text x="62" y="250" text-anchor="end" fill="#8a8f98">500</text>
+<line x1="70" x2="570" y1="184" y2="184" stroke="#8a8f98" stroke-opacity="0.25"/>
+<text x="62" y="188" text-anchor="end" fill="#8a8f98">1000</text>
+<line x1="70" x2="570" y1="122" y2="122" stroke="#8a8f98" stroke-opacity="0.25"/>
+<text x="62" y="126" text-anchor="end" fill="#8a8f98">1500</text>
+<line x1="70" x2="570" y1="60" y2="60" stroke="#8a8f98" stroke-opacity="0.25"/>
+<text x="62" y="64" text-anchor="end" fill="#8a8f98">2000</text>
+<text x="70" y="326" text-anchor="middle" fill="#8a8f98">25</text>
+<text x="195" y="326" text-anchor="middle" fill="#8a8f98">50</text>
+<text x="320" y="326" text-anchor="middle" fill="#8a8f98">100</text>
+<text x="445" y="326" text-anchor="middle" fill="#8a8f98">200</text>
+<text x="570" y="326" text-anchor="middle" fill="#8a8f98">400</text>
+<line x1="70" x2="570" y1="184" y2="184" stroke="#8a8f98" stroke-dasharray="2 4"/>
+<text x="576" y="188" fill="#8a8f98">1 s target</text>
+<polyline fill="none" stroke="#1f8a70" stroke-width="2.5" points="70,305.4 195,305.5 320,307.3 445,307.1 570,307"/>
+<circle cx="70" cy="305.4" r="3.5" fill="#1f8a70"/>
+<circle cx="195" cy="305.5" r="3.5" fill="#1f8a70"/>
+<circle cx="320" cy="307.3" r="3.5" fill="#1f8a70"/>
+<circle cx="445" cy="307.1" r="3.5" fill="#1f8a70"/>
+<circle cx="570" cy="307" r="3.5" fill="#1f8a70"/>
+<text x="578" y="311" fill="#1f8a70" font-weight="600">1 processor</text>
+<polyline fill="none" stroke="#8a8f98" stroke-width="2.5" stroke-dasharray="6 4" points="70,307.1 195,305.8 320,307.3 445,307.3 570,307.1"/>
+<circle cx="70" cy="307.1" r="3.5" fill="#8a8f98"/>
+<circle cx="195" cy="305.8" r="3.5" fill="#8a8f98"/>
+<circle cx="320" cy="307.3" r="3.5" fill="#8a8f98"/>
+<circle cx="445" cy="307.3" r="3.5" fill="#8a8f98"/>
+<circle cx="570" cy="307.1" r="3.5" fill="#8a8f98"/>
+<text x="578" y="325.1" fill="#8a8f98" font-weight="600">2 processors</text>
+<polyline fill="none" stroke="#8a8f98" stroke-width="2.5" stroke-dasharray="2 3" points="70,306.5 195,305.8 320,307.3 445,307.3 570,305.4"/>
+<circle cx="70" cy="306.5" r="3.5" fill="#8a8f98"/>
+<circle cx="195" cy="305.8" r="3.5" fill="#8a8f98"/>
+<circle cx="320" cy="307.3" r="3.5" fill="#8a8f98"/>
+<circle cx="445" cy="307.3" r="3.5" fill="#8a8f98"/>
+<circle cx="570" cy="305.4" r="3.5" fill="#8a8f98"/>
+<text x="578" y="351.4" fill="#8a8f98" font-weight="600">4 processors</text>
+</svg>

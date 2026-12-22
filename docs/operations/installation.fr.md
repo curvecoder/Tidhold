@@ -20,6 +20,13 @@ L'archive contient aussi `deploy/release-signing.pub`, la clé publique de la cl
 26ae8788feb0765aed6a17096e3b84ea40e4642737bda65eb6b84eb04d3f6699
 ```
 
+## Matériel
+
+Un processeur et 512 Mo de mémoire suffisent pour une famille, par exemple dans un conteneur LXC Proxmox. Le disque et la
+mémoire laissée au cache de fichiers comptent plus que le processeur. Avec un disque lent, donnez 1 Go au conteneur si
+beaucoup de monde parcourt les photos en même temps. Avec 256 Mo, le système arrête Tidhold sous une forte charge. La page [Capacité et dimensionnement](capacity.fr.md) donne les
+mesures et les commandes pour mesurer votre propre disque et votre processeur.
+
 ## Installation en une commande
 
 En root, sur Debian ou Ubuntu :

@@ -26,6 +26,8 @@ Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`), avec l
   de service.
 - [Aperçus](operations/previews.fr.md) : miniatures et aperçus de documents Office dans un bac à sable.
 - [Lancer les tests de sécurité](operations/security-tests.fr.md) : les contrôles de sécurité avant une version.
+- [Capacité et dimensionnement](operations/capacity.fr.md) : ce que supporte un serveur selon ses processeurs, sa
+  mémoire, son disque et son réseau.
 - [Référence de la configuration](configuration.fr.md) : chaque réglage, son défaut et son effet.
 
 ## Comment Tidhold est construit

@@ -161,6 +161,7 @@ internal sealed partial class DropReceiver(
         CopyOutcome.TooLarge => DropOutcome.Refused(StatusCodes.Status413RequestEntityTooLarge, "A file is larger than the server accepts."),
         CopyOutcome.QuotaUsedUp when budget.LinkIsSmallest => DropOutcome.Refused(StatusCodes.Status413RequestEntityTooLarge, "These files are more than this link may still receive."),
         CopyOutcome.QuotaUsedUp => DropOutcome.Refused(StatusCodes.Status507InsufficientStorage, "The space of this folder is full. Tell the person who sent the link."),
+        CopyOutcome.Interrupted => DropOutcome.Refused(StatusCodes.Status400BadRequest, "The upload stopped before its end. Send the files again."),
         CopyOutcome.DiskFull => DropOutcome.Refused(StatusCodes.Status507InsufficientStorage, "The server has no room for these files. Tell the person who sent the link."),
         _ => null,
     };
