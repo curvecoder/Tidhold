@@ -51,4 +51,5 @@
 | T38 | French documentation rewritten in natural French from the content, not translated sentence by sentence: user guide, screen pages, architecture and operations guides. Same content as the English | done |
 | T39 | KeePass and documents over WebDAV: ETags and conditional writes (an overwrite is refused when the file changed since it was read), app passwords limited to one folder, a text and Markdown editor in the browser, tests with a real WebDAV client, a guide EN/FR to sync a KeePass database and to open and save Office documents from a computer. | done (ADR 0044) |
 | T40 | Calendars and contacts: CalDAV and CardDAV for each account, sharing a calendar or an address book with other accounts, tested with Thunderbird, DAVx5 and Apple clients, guides EN/FR. | done (ADR 0045) |
+| T41 | Side bar layout: grouped sections on the left with the storage gauge, a top bar with search and the account menu, a "New" menu, coloured file and module icons drawn in SVG, a menu on phones, screenshots redone | |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |
