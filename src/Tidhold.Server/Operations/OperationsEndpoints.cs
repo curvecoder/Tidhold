@@ -26,7 +26,7 @@ internal static class OperationsEndpoints
         if (alerts.ConfiguredChannels().Count == 0)
         {
             return TypedResults.Problem(
-                $"No notification channel is set: fill in {NtfyOptions.SectionName} or {EmailOptions.SectionName}.",
+                $"No notification channel is set: fill in {NtfyOptions.SectionName}, {EmailOptions.SectionName} or {WebhookOptions.SectionName}.",
                 statusCode: StatusCodes.Status400BadRequest);
         }
 

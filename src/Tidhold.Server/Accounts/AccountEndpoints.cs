@@ -101,8 +101,10 @@ internal static class AccountEndpoints
 
         await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
 
-        // Signing out everywhere is what someone does when they fear an intrusion, so the app passwords end too (ADR 0027).
+        // Signing out everywhere is what someone does when they fear an intrusion, so the app passwords and API tokens end too
+        // (ADR 0027, ADR 0041).
         await database.AppPasswords.Where(password => password.UserId == user.Id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
+        await database.ApiTokens.Where(token => token.UserId == user.Id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
         await signIn.SignOutAsync().ConfigureAwait(false);
         return TypedResults.NoContent();
     }

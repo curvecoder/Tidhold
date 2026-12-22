@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Api;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Files;
@@ -32,7 +33,7 @@ internal static partial class TrashEndpoints
 
     public static IEndpointRouteBuilder MapTidholdTrash(this IEndpointRouteBuilder endpoints)
     {
-        var trash = endpoints.MapGroup("/api/trash").RequireAuthorization();
+        var trash = endpoints.MapGroup("/api/trash").RequireAuthorization().CookieOnly();
         trash.MapGet(string.Empty, ListAsync);
         trash.MapPost("/{id:guid}/restore", RestoreAsync);
         trash.MapDelete("/{id:guid}", DeleteAsync);

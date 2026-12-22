@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Api;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Links;
@@ -40,10 +41,10 @@ internal static class PublicLinksRegistration
 
     public static IEndpointRouteBuilder MapTidholdPublicLinks(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/links", PublicLinkEndpoints.ListAsync).RequireAuthorization();
-        endpoints.MapGet("/api/links/limits", PublicLinkEndpoints.Limits).RequireAuthorization();
-        endpoints.MapPost("/api/links", PublicLinkEndpoints.CreateAsync).RequireAuthorization().WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider));
-        endpoints.MapDelete("/api/links/{id:guid}", PublicLinkEndpoints.RevokeAsync).RequireAuthorization();
+        endpoints.MapGet("/api/links", PublicLinkEndpoints.ListAsync).RequireAuthorization().RequireScope(ApiScopes.SharesRead).Produces<IReadOnlyList<LinkSummary>>();
+        endpoints.MapGet("/api/links/limits", PublicLinkEndpoints.Limits).RequireAuthorization().CookieOnly();
+        endpoints.MapPost("/api/links", PublicLinkEndpoints.CreateAsync).RequireAuthorization().WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider)).CookieOnly();
+        endpoints.MapDelete("/api/links/{id:guid}", PublicLinkEndpoints.RevokeAsync).RequireAuthorization().CookieOnly();
 
         // Visitors have no account. These routes are public by design and protected by the token, the password and the
         // password locks. The password form needs no anti-forgery token: there is no session to ride on. It refuses posts

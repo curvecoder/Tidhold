@@ -10,6 +10,7 @@
   import ErrorText from '../components/ErrorText.svelte'
   import PeoplePicker from '../components/PeoplePicker.svelte'
   import PresenceLabel from '../components/PresenceLabel.svelte'
+  import ServiceMark from '../components/ServiceMark.svelte'
   import MessageCircle from '@lucide/svelte/icons/message-circle'
   import Plus from '@lucide/svelte/icons/plus'
   import UserMinus from '@lucide/svelte/icons/user-minus'
@@ -242,7 +243,7 @@
         <ul class="members" aria-label={t('chat.members')}>
           {#each current.members as member (member.id)}
             <li>
-              <span>{member.displayName}</span>
+              <span>{member.displayName}{#if member.isService}<ServiceMark />{/if}</span>
               <PresenceLabel presence={member.presence} />
               {#if current.isCreator}
                 <button

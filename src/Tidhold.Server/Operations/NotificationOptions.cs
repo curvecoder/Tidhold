@@ -69,3 +69,31 @@ internal sealed class EmailOptions
     /// <summary>Addresses that receive the alerts.</summary>
     public string[] To { get; set; } = [];
 }
+
+/// <summary>Webhook channel (<c>Tidhold:Notifications:Webhook</c>): posts each alert as JSON to an address the administrator chose.</summary>
+[AppliesAtOnce]
+internal sealed class WebhookOptions
+{
+    public const string SectionName = NotificationOptions.SectionName + ":Webhook";
+
+    /// <summary>Highest value of <see cref="Attempts"/>, so that one alert cannot keep the channel busy for long.</summary>
+    public const int MaximumAttempts = 10;
+
+    /// <summary>Address the alerts are posted to, for example a Home Assistant webhook. Empty turns the channel off.</summary>
+    public string Url { get; init; } = string.Empty;
+
+    /// <summary>Key of the HMAC-SHA256 signature sent with each alert. Empty sends no signature.</summary>
+    public string SigningSecret { get; init; } = string.Empty;
+
+    /// <summary>Name of this server in the alerts, so that one receiver can tell servers apart. Empty uses the machine name.</summary>
+    public string ServerName { get; init; } = string.Empty;
+
+    /// <summary>Tries for one alert, the first one included.</summary>
+    public int Attempts { get; init; } = 3;
+
+    /// <summary>Wait between two tries.</summary>
+    public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Longest time one try may take.</summary>
+    public TimeSpan AttemptTimeout { get; init; } = TimeSpan.FromSeconds(4);
+}

@@ -59,9 +59,11 @@ internal sealed class LockdownState(
                 await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
             }
 
-            // A stolen app password is a likely way in, and invitation or reset links may have been issued from a stolen
-            // session. Recovery links come from tidholdctl only, and are kept.
+            // A stolen app password or API token is a likely way in, and invitation or reset links may have been issued from
+            // a stolen session. Recovery links come from tidholdctl only, and are kept. Every token goes, administrators'
+            // too: a monitoring token is made again in a minute, a stolen one must not outlive the lockdown (ADR 0041).
             await database.AppPasswords.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            await database.ApiTokens.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await database.AccountLinks.Where(link => link.Purpose != AccountLinkPurpose.AdministratorRecovery).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }

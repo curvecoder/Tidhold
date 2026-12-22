@@ -126,6 +126,31 @@ public sealed class DiagnosticsTests : IDisposable
     }
 
     [Fact]
+    public async Task TestNotification_WhenAWebhookIsSet_PostsASignedAlertToIt()
+    {
+        var webhook = new RecordingHandler();
+        using var factory = new TidholdServerFactory(
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["Tidhold:Notifications:Webhook:Url"] = "http://192.0.2.20:8123/api/webhook/tidhold-test",
+                ["Tidhold:Notifications:Webhook:SigningSecret"] = "webhook-secret-5d1f",
+            },
+            services => services.AddHttpClient(WebhookChannel.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => webhook));
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var response = await administrator.PostAsync("/api/admin/notifications/test", body: null, Token);
+        var results = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var result = results.EnumerateArray().Single();
+        result.GetProperty("channel").GetString().Should().Be("webhook");
+        result.GetProperty("error").ValueKind.Should().Be(JsonValueKind.Null);
+        var request = webhook.Request.Should().BeOfType<HttpRequestMessage>().Which;
+        request.RequestUri.Should().Be(new Uri("http://192.0.2.20:8123/api/webhook/tidhold-test"));
+        request.Headers.GetValues(WebhookChannel.SignatureHeader).Should().ContainSingle().Which.Should().StartWith("sha256=");
+    }
+
+    [Fact]
     public async Task Diagnostics_WhenAClientSendsXOriginalForItself_ReportsTheForwardingAsIgnored()
     {
         using var factory = new TidholdServerFactory();

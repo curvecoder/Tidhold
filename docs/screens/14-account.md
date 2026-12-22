@@ -17,6 +17,7 @@ Open the page with your name at the top right of the screen.
 | <kbd>7</kbd> | **Passkeys** | Adds or removes a passkey. |
 | <kbd>8</kbd> | **Authenticator app** | Turns on a code from an app on your phone after your password. |
 | <kbd>9</kbd> | **App passwords** | Makes a password for a WebDAV app on a computer or a phone. |
+| <kbd>10</kbd> | **API tokens** | Makes a token for a script or a program such as Home Assistant. See [API tokens](#api-tokens). |
 
 ## Protect your account
 
@@ -48,6 +49,14 @@ WebDAV lets a computer or a phone app open your files as a network drive, or bac
 the address and the user name to give the app. Make one app password per device, give it a name, and copy it at once:
 it is not shown again. An app password opens your files only, never your account. **Revoke** cuts the device off.
 [Back up a phone's photos](../guides/photo-backup.md) gives a worked example.
+
+## API tokens
+
+An API token lets a script or a program use Tidhold in your name, with the rights you tick only, until the date you
+choose. Select **Create an API token**, give it a name, tick its rights, choose how many days it lasts, and add the
+networks it may come from if it always runs from home. Type your password to confirm. The token is shown once: copy it
+at once. The list shows the rights, the networks, the end date and the last use of each token. **Revoke** stops it at
+once. [API](../api.md) explains the rights and gives examples.
 
 ## Installable app
 

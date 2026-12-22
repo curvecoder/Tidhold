@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Activity;
+using Tidhold.Server.Api;
 using Tidhold.Server.Chat;
 using Tidhold.Server.Dav;
 using Tidhold.Server.Settings;
@@ -53,6 +54,8 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<AppPassword> AppPasswords => Set<AppPassword>();
 
+    public DbSet<ApiToken> ApiTokens => Set<ApiToken>();
+
     /// <summary>Entries of the users' activity feeds (ADR 0034).</summary>
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
 
@@ -73,6 +76,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new ConversationMemberConfiguration());
         builder.ApplyConfiguration(new ChatMessageConfiguration());
         builder.ApplyConfiguration(new AppPasswordConfiguration());
+        builder.ApplyConfiguration(new ApiTokenConfiguration());
     }
 
     protected override void OnModelCreating(ModelBuilder builder)

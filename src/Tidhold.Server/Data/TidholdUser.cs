@@ -37,4 +37,10 @@ internal sealed class TidholdUser : IdentityUser<Guid>
     /// checked on its next request, whatever <c>SessionValidationInterval</c> says.
     /// </summary>
     public DateTimeOffset? SessionsRevokedAt { get; set; }
+
+    /// <summary>
+    /// An account for a program, such as Home Assistant, made by an administrator (ADR 0041). It has no password, no second
+    /// factor and no files, never signs in to the interface, and writes in the chat with a token an administrator gives it.
+    /// </summary>
+    public bool IsServiceAccount { get; set; }
 }

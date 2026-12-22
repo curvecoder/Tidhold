@@ -92,6 +92,11 @@ internal sealed partial class AdministratorRecoveryRequest(
                 return $"no account is named {order.UserName}.";
             }
 
+            if (user.IsServiceAccount)
+            {
+                return $"{order.UserName} is a service account. It has no password and can never be an administrator.";
+            }
+
             if (await GrantAdministratorAsync(users, user, order.MakeAdministrator).ConfigureAwait(false) is { } refusal)
             {
                 return refusal;
@@ -103,6 +108,7 @@ internal sealed partial class AdministratorRecoveryRequest(
             }
 
             await database.AppPasswords.Where(password => password.UserId == user.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            await database.ApiTokens.Where(token => token.UserId == user.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await database.AccountLinks.Where(link => link.UserId == user.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await services.GetRequiredService<AccountLinkService>()
                 .StoreAsync(user.Id, AccountLinkPurpose.AdministratorRecovery, order.TokenHash, order.ExpiresAt, cancellationToken)

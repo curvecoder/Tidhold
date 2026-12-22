@@ -70,6 +70,29 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
         await Assertions.Expect(UserPanel).ToHaveCountAsync(0);
     }
 
+    /// <summary>Creates a service account from the form above the users table and waits for its row (ADR 0041).</summary>
+    public async Task CreateServiceAccountAsync(string name)
+    {
+        await Page.GetByLabel("Service name").FillAsync(name);
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create the service account", Exact = true }).ClickAsync();
+        await Assertions.Expect(User(name)).ToBeVisibleAsync();
+    }
+
+    /// <summary>The line of the open panel that counts the API tokens of the account.</summary>
+    public ILocator ApiTokenCount => UserPanel.GetByTestId("api-token-count");
+
+    public ILocator NewApiToken => UserPanel.GetByTestId("new-api-token");
+
+    /// <summary>Gives the service account of the open panel a token with one right and returns it as shown, the one time it is.</summary>
+    public async Task<string> CreateServiceTokenAsync(string name, string scope)
+    {
+        await UserPanel.GetByLabel("Name", new LocatorGetByLabelOptions { Exact = true }).FillAsync(name);
+        await UserPanel.GetByLabel(scope).CheckAsync();
+        await UserPanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Create an API token", Exact = true }).ClickAsync();
+        await Assertions.Expect(NewApiToken).ToBeVisibleAsync();
+        return await NewApiToken.InnerTextAsync();
+    }
+
     /// <summary>Types the limits in the form of the open panel and saves them. An empty value follows the default.</summary>
     public async Task SetLimitsAsync(string storage, string unit, string requests)
     {

@@ -5,6 +5,7 @@
   import { usageText } from '../lib/quotas'
   import { languages, t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
+  import ApiTokensSection from '../components/ApiTokensSection.svelte'
   import AppPasswordsSection from '../components/AppPasswordsSection.svelte'
   import AuthenticatorSection from '../components/AuthenticatorSection.svelte'
   import NotificationsSection from '../components/NotificationsSection.svelte'
@@ -115,3 +116,4 @@
 {#if davOn}
   <AppPasswordsSection {api} userName={user.userName} />
 {/if}
+<ApiTokensSection {api} isAdministrator={user.isAdministrator} />

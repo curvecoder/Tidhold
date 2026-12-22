@@ -18,7 +18,7 @@ internal sealed class ChatDirectory(TidholdDbContext database, ChatPresence pres
         var people = await PeopleOf(caller)
             .OrderBy(user => user.DisplayName)
             .Take(options.Value.MaximumListedPeople)
-            .Select(user => new { user.Id, user.DisplayName, user.HidesPresence })
+            .Select(user => new { user.Id, user.DisplayName, user.HidesPresence, user.IsServiceAccount })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var groups = await database.Groups.AsNoTracking()
@@ -27,7 +27,7 @@ internal sealed class ChatDirectory(TidholdDbContext database, ChatPresence pres
             .Select(group => new MemberGroup(group.Id, group.Name))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-        return new ChatDirectoryView([.. people.Select(person => new ChatPerson(person.Id, person.DisplayName, presence.Of(person.Id, person.HidesPresence)))], groups);
+        return new ChatDirectoryView([.. people.Select(person => new ChatPerson(person.Id, person.DisplayName, presence.Of(person.Id, person.HidesPresence), person.IsServiceAccount))], groups);
     }
 
     /// <summary>Those of <paramref name="ids"/> the caller may write to.</summary>
@@ -82,6 +82,10 @@ internal sealed class ChatDirectory(TidholdDbContext database, ChatPresence pres
         return people.Count == 0 ? ([], [], Invalid("userIds", "Choose at least one other person.")) : (people, reachable, null);
     }
 
+    /// <summary>Whether the account belongs to a program. It writes only where a person brought it (ADR 0041).</summary>
+    public Task<bool> IsServiceAccountAsync(Guid caller, CancellationToken cancellationToken) =>
+        database.Users.AnyAsync(user => user.Id == caller && user.IsServiceAccount, cancellationToken);
+
     public static ValidationProblem Invalid(string field, string message) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { [field] = [message] });
 
@@ -95,7 +99,9 @@ internal sealed class ChatDirectory(TidholdDbContext database, ChatPresence pres
             return active;
         }
 
+        // A service account is in no group. Everyone may add it to a conversation, so that a family can bring Home Assistant
+        // into its own (ADR 0041).
         var callerGroups = database.GroupMembers.Where(member => member.UserId == caller).Select(member => member.GroupId);
-        return active.Where(user => database.GroupMembers.Any(member => member.UserId == user.Id && callerGroups.Contains(member.GroupId)));
+        return active.Where(user => user.IsServiceAccount || database.GroupMembers.Any(member => member.UserId == user.Id && callerGroups.Contains(member.GroupId)));
     }
 }

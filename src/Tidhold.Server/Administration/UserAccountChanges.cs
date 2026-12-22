@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Api;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 using Tidhold.Server.Network;
@@ -13,7 +14,7 @@ namespace Tidhold.Server.Administration;
 /// Disabling an account and revoking the role are refused when they would leave no active administrator (ADR 0036).
 /// </summary>
 internal sealed class UserAccountChanges(
-    UserManager<TidholdUser> users, AccountLinkService links, UserRequestLimits requestLimits, LastAdministratorCheck lastAdministrator)
+    UserManager<TidholdUser> users, AccountLinkService links, UserRequestLimits requestLimits, LastAdministratorCheck lastAdministrator, ApiTokenStore apiTokens)
 {
     public Task<IResult> DisableAsync(HttpContext context, Guid id) =>
         ApplyKeepingAnAdministratorAsync(context, id, async user =>
@@ -23,6 +24,9 @@ internal sealed class UserAccountChanges(
 
             // Links handed out before stay dead: enabling the account again must not revive a link given to the wrong person.
             await links.RevokeAllAsync(user.Id, context.RequestAborted).ConfigureAwait(false);
+
+            // The same goes for API tokens: a script must not come back to life with the account (ADR 0041).
+            await apiTokens.RevokeAllAsync(user.Id, context.RequestAborted).ConfigureAwait(false);
 
             // A new security stamp ends the account's sessions at their next check.
             return await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
@@ -35,11 +39,19 @@ internal sealed class UserAccountChanges(
             return users.UpdateAsync(user);
         });
 
-    public Task<IResult> GrantAdministratorAsync(HttpContext context, Guid id) =>
-        ApplyAsync(context, id, refuseOnSelf: false, async user =>
+    public async Task<IResult> GrantAdministratorAsync(HttpContext context, Guid id)
+    {
+        // A service account signs in with a token only, which administration never accepts (ADR 0041).
+        if (await users.FindByIdAsync(id.ToString()).ConfigureAwait(false) is { IsServiceAccount: true })
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "A service account cannot be an administrator.");
+        }
+
+        return await ApplyAsync(context, id, refuseOnSelf: false, async user =>
             await users.IsInRoleAsync(user, AccountRoles.Administrator).ConfigureAwait(false)
                 ? IdentityResult.Success
-                : await users.AddToRoleAsync(user, AccountRoles.Administrator).ConfigureAwait(false));
+                : await users.AddToRoleAsync(user, AccountRoles.Administrator).ConfigureAwait(false)).ConfigureAwait(false);
+    }
 
     public Task<IResult> RevokeAdministratorAsync(HttpContext context, Guid id) =>
         ApplyKeepingAnAdministratorAsync(context, id, async user =>

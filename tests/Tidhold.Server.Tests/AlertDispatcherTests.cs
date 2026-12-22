@@ -26,6 +26,31 @@ public sealed class AlertDispatcherTests
     }
 
     [Fact]
+    public async Task Pending_WhileTheProblemLasts_ListsTheAlertSinceItsFirstRaise()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 22, 8, 0, 0, TimeSpan.Zero));
+        var dispatcher = Dispatcher(clock, new RecordingNotificationChannel("ntfy"));
+
+        await dispatcher.RaiseAsync(DiskAlert, Token);
+        clock.Advance(TimeSpan.FromMinutes(10));
+        await dispatcher.RaiseAsync(DiskAlert, Token);
+
+        dispatcher.Pending().Should().ContainSingle().Which.Should().Be(
+            new PendingAlert("health:free-space", "Disk nearly full", "warning", new DateTimeOffset(2026, 12, 22, 8, 0, 0, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public async Task Pending_AfterTheProblemEnded_IsEmpty()
+    {
+        var dispatcher = Dispatcher(new FakeTimeProvider(), new RecordingNotificationChannel("ntfy"));
+        await dispatcher.RaiseAsync(DiskAlert, Token);
+
+        dispatcher.Clear(DiskAlert.Key);
+
+        dispatcher.Pending().Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task RaiseAsync_WhenEveryChannelFailed_TriesAgainAtTheNextCheck()
     {
         var ntfy = new RecordingNotificationChannel("ntfy", fails: true);
@@ -72,6 +97,17 @@ public sealed class AlertDispatcherTests
         var results = await dispatcher.SendTestAsync(Token);
 
         results.Should().BeEquivalentTo([new ChannelResult("ntfy", "Refused by the test channel."), new ChannelResult("email", null)]);
+    }
+
+    [Fact]
+    public async Task SendTestAsync_WhenAChannelIsSet_SendsAnInformationAlert()
+    {
+        var ntfy = new RecordingNotificationChannel("ntfy");
+        var dispatcher = Dispatcher(new FakeTimeProvider(), ntfy);
+
+        await dispatcher.SendTestAsync(Token);
+
+        ntfy.Sent.Should().ContainSingle().Which.Severity.Should().Be(AlertSeverity.Info);
     }
 
     [Fact]

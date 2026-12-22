@@ -29,6 +29,18 @@ public sealed class OperationsWatchTests : IDisposable
         _channel.Sent.Should().ContainSingle().Which.Message.Should().Contain("120 MB left on the data disk.");
     }
 
+    [Theory]
+    [InlineData(nameof(HealthStatus.Degraded), nameof(AlertSeverity.Warning))]
+    [InlineData(nameof(HealthStatus.Unhealthy), nameof(AlertSeverity.Critical))]
+    public async Task CheckAsync_WhenACheckIsNotHealthy_RaisesAnAlertWhoseSeverityFollowsTheStatus(string status, string severity)
+    {
+        var watch = Watch(new ScriptedHealth(("database", Enum.Parse<HealthStatus>(status), "The database cannot be opened.")));
+
+        await watch.CheckAsync(Token);
+
+        _channel.Sent.Should().ContainSingle().Which.Severity.Should().Be(Enum.Parse<AlertSeverity>(severity));
+    }
+
     [Fact]
     public async Task CheckAsync_WhenEveryCheckIsHealthy_RaisesNothing()
     {
@@ -53,7 +65,9 @@ public sealed class OperationsWatchTests : IDisposable
 
         await watch.CheckAsync(Token);
 
-        _channel.Sent.Should().ContainSingle().Which.Key.Should().Be("errors");
+        var alert = _channel.Sent.Should().ContainSingle().Which;
+        alert.Key.Should().Be("errors");
+        alert.Severity.Should().Be(AlertSeverity.Warning);
     }
 
     [Fact]
@@ -65,7 +79,9 @@ public sealed class OperationsWatchTests : IDisposable
 
         await watch.ReportUpdateFailureAsync(Token);
 
-        _channel.Sent.Should().ContainSingle().Which.Message.Should().Contain("0.5.0").And.Contain("0.4.0");
+        var alert = _channel.Sent.Should().ContainSingle().Which;
+        alert.Message.Should().Contain("0.5.0").And.Contain("0.4.0");
+        alert.Severity.Should().Be(AlertSeverity.Critical);
         File.Exists(report).Should().BeFalse();
         watch.LastUpdateFailure.Should().NotBeNull();
     }

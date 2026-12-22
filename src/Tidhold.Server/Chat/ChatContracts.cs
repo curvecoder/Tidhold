@@ -13,7 +13,8 @@ internal sealed record SendMessageRequest(string? Text);
 
 /// <summary>Another account, as the caller may see it.</summary>
 /// <param name="Presence"><c>online</c>, <c>away</c> or <c>offline</c>, or null when the account hides it or is outside the caller's directory.</param>
-internal sealed record ChatPerson(Guid Id, string DisplayName, string? Presence);
+/// <param name="IsService">True for the account of a program, such as Home Assistant (ADR 0041).</param>
+internal sealed record ChatPerson(Guid Id, string DisplayName, string? Presence, bool IsService = false);
 
 /// <summary>The people the caller may write to, and the groups the caller is in.</summary>
 internal sealed record ChatDirectoryView(IReadOnlyList<ChatPerson> People, IReadOnlyList<MemberGroup> Groups);

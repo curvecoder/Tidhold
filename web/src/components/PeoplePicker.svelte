@@ -3,6 +3,7 @@
   import type { ChatDirectory } from '../lib/contracts'
   import { t } from '../lib/i18n.svelte'
   import PresenceLabel from './PresenceLabel.svelte'
+  import ServiceMark from './ServiceMark.svelte'
 
   let {
     directory,
@@ -24,7 +25,7 @@
   const people = $derived(filterPeople(offered, text))
   const shownGroups = $derived(
     filterPeople(
-      directory.groups.map((group) => ({ id: group.id, displayName: group.name, presence: null })),
+      directory.groups.map((group) => ({ id: group.id, displayName: group.name, presence: null, isService: false })),
       text,
     ),
   )
@@ -46,7 +47,7 @@
       <ul>
         {#each people as person (person.id)}
           <li>
-            <label class="check"><input type="checkbox" checked={users.includes(person.id)} onchange={(event) => (users = toggle(users, person.id, checkedOf(event)))} />{person.displayName}</label>
+            <label class="check"><input type="checkbox" checked={users.includes(person.id)} onchange={(event) => (users = toggle(users, person.id, checkedOf(event)))} />{person.displayName}{#if person.isService}<ServiceMark />{/if}</label>
             <PresenceLabel presence={person.presence} />
           </li>
         {/each}

@@ -35,6 +35,13 @@ A dot and a word next to each name tell whether the person is **online**, **away
 while a Tidhold page of theirs is open and visible, and away for a few minutes after. Someone who chose to hide their
 presence on their [account page](14-account.md) shows no state. You see the presence only of the people you can write to.
 
+## Programs in the chat
+
+A name marked **Service** is a program, such as Home Assistant, that an administrator added. It shows no presence. Start
+a conversation with it, or add it to a group conversation, to receive its messages there: it writes only where someone
+brought it. It cannot start a conversation or invite anyone, and the person who started a group conversation can remove
+it like any member. See [Service accounts](16-admin-users.md#service-accounts).
+
 ## Notes
 
 - New messages arrive without reloading the page. The **Chat** menu entry shows how many are unread.

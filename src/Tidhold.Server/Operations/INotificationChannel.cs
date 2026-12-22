@@ -1,6 +1,6 @@
 namespace Tidhold.Server.Operations;
 
-/// <summary>A way to reach the administrator: ntfy, e-mail.</summary>
+/// <summary>A way to reach the administrator: ntfy, e-mail, webhook.</summary>
 internal interface INotificationChannel
 {
     /// <summary>Name shown in the diagnostics and in the results of a test.</summary>

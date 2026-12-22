@@ -27,7 +27,7 @@ public sealed class ChatPeopleTests
 
         ChatRequests.Names(people).Should().Equal("bob", "cleo");
         people.EnumerateArray().SelectMany(person => person.EnumerateObject().Select(property => property.Name)).Distinct(StringComparer.Ordinal)
-            .Should().BeEquivalentTo("id", "displayName", "presence");
+            .Should().BeEquivalentTo("id", "displayName", "presence", "isService");
     }
 
     [Fact]

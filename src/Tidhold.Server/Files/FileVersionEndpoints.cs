@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Api;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Files;
@@ -27,10 +28,10 @@ internal static partial class FileVersionEndpoints
     public static IEndpointRouteBuilder MapTidholdFileVersions(this IEndpointRouteBuilder endpoints)
     {
         var versions = endpoints.MapGroup("/api/files/versions").RequireAuthorization();
-        versions.MapGet(string.Empty, ListAsync);
-        versions.MapGet("/{id:guid}/content", DownloadAsync);
-        versions.MapPost("/{id:guid}/restore", RestoreAsync);
-        versions.MapDelete("/{id:guid}", DeleteAsync);
+        versions.MapGet(string.Empty, ListAsync).RequireScope(ApiScopes.FilesRead).Produces<FileVersionListing>();
+        versions.MapGet("/{id:guid}/content", DownloadAsync).RequireScope(ApiScopes.FilesRead);
+        versions.MapPost("/{id:guid}/restore", RestoreAsync).CookieOnly();
+        versions.MapDelete("/{id:guid}", DeleteAsync).CookieOnly();
         return endpoints;
     }
 

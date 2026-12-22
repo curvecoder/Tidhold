@@ -78,6 +78,10 @@ export interface UserSummary {
   usedBytes: number
   /** The account's own requests per window, null when it follows the global limit. */
   requestLimit: number | null
+  /** True for the account of a program, which writes in the chat with a token and never signs in (ADR 0041). */
+  isServiceAccount: boolean
+  /** API tokens the account holds. */
+  apiTokenCount: number
 }
 
 /** A setting as the administration shows it (ADR 0024). A secret never carries its value. */
@@ -382,6 +386,8 @@ export interface ChatPerson {
   id: string
   displayName: string
   presence: Presence
+  /** True for the account of a program, such as Home Assistant (ADR 0041). It has no presence. */
+  isService: boolean
 }
 
 /** The people the reader may write to, and the groups the reader is in. */
@@ -448,6 +454,30 @@ export interface AppPassword {
 /** A new app password, with the password shown this once. */
 export interface CreatedAppPassword extends AppPassword {
   password: string
+}
+
+/** An API token as listed: never the token itself (ADR 0041). */
+export interface ApiToken {
+  id: string
+  name: string
+  /** The rights it carries, such as files:read. */
+  scopes: string[]
+  /** The networks it works from, in CIDR form. Empty means any network. */
+  networks: string[]
+  createdAt: string
+  expiresAt: string
+  lastUsedAt: string | null
+}
+
+/** A new API token, with the token shown this once. */
+export interface CreatedApiToken {
+  id: string
+  name: string
+  token: string
+  scopes: string[]
+  networks: string[]
+  createdAt: string
+  expiresAt: string
 }
 
 /** One entry of the activity feed (ADR 0034). */

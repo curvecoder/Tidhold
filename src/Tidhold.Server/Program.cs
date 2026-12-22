@@ -2,6 +2,7 @@ using Tidhold.Server.Access;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Activity;
 using Tidhold.Server.Administration;
+using Tidhold.Server.Api;
 using Tidhold.Server.Blocking;
 using Tidhold.Server.Chat;
 using Tidhold.Server.Data;
@@ -56,6 +57,7 @@ builder.Services.AddTidholdSettings(builder.Configuration);
 builder.Services.AddTidholdChat(builder.Configuration);
 builder.Services.AddTidholdDav(builder.Configuration);
 builder.Services.AddTidholdActivity(builder.Configuration);
+builder.Services.AddTidholdApi(builder.Configuration);
 builder.Services.AddSingleton<EnabledModules>();
 builder.Services.AddTidholdInterface(builder.Configuration);
 
@@ -63,6 +65,11 @@ var app = builder.Build();
 
 // First, so that every later step sees the client address and scheme sent by the trusted proxy.
 app.UseTidholdForwardedHeaders();
+
+// Before routing, so that /api/v1/files/list is matched as /api/files/list (ADR 0041). Routing is placed here explicitly:
+// left implicit, it would run first and match the path as the client wrote it.
+app.UseTidholdApiVersionPaths();
+app.UseRouting();
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     // A body that is not valid JSON, or misses a field, is the client's mistake: ASP.NET Core marks it with a 400 that the
@@ -82,9 +89,10 @@ if (!app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseTidholdDavSignIn();
+app.UseTidholdApiTokens();
 
 // After authentication, so that signed-in requests count against the account (ADR 0024).
-app.UseRateLimiter();
+app.UseTidholdRequestLimit();
 app.UseTidholdInterfaceFiles();
 app.UseAntiforgeryHeaderCheck();
 app.UseAuthorization();
@@ -99,10 +107,11 @@ app.MapTidholdPreviews();
 app.MapTidholdChat();
 app.MapTidholdDav();
 app.MapTidholdActivity();
+app.MapTidholdApi();
 
 // An unknown API route answers 404 in problem+json. Without it the interface fallback would answer 200 with index.html.
 // Both fallbacks are public: every other endpoint requires a session unless it says otherwise.
-app.MapFallback("/api/{**path}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound)).AllowAnonymous();
+app.MapFallback("/api/{**path}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound)).AllowAnonymous().CookieOnly();
 app.MapTidholdInterfaceFallback();
 
 // Not RunAsync: it disposes the host when the start fails, and the test host then reads a disposed container instead of

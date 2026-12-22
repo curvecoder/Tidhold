@@ -65,3 +65,11 @@ limit, or the global one, and anonymous requests per address. The limiter theref
 ### Risks
 - A value that passes validation but breaks the server: `IgnoreStored` in the settings file restores the file's values
   without losing the stored ones, and resetting the setting in the interface removes it.
+
+## Note (T37)
+
+The request limit no longer uses the framework's rate limiting middleware. That middleware also builds a limiter for
+endpoint policies and never disposes it, and the timer of that limiter kept every stopped server in memory. The test
+suite, which starts one server per test class, grew past 40 GB. Tidhold uses no endpoint policies, so
+`RequestLimitMiddleware` applies the same partitioned limiter, owned and disposed by the container, with the same 429
+answer, `Retry-After` header and security event.

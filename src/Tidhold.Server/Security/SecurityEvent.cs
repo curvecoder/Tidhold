@@ -41,6 +41,12 @@ internal enum SecurityEventKind
     AppPasswordFailed,
 
     /// <summary>
+    /// API request with an unknown, expired or revoked token, a token of a disabled account, or one sent from outside its
+    /// networks (ADR 0041).
+    /// </summary>
+    ApiTokenRejected,
+
+    /// <summary>
     /// An administrator changed a sensitive setting (ADR 0037). Logged as a record of who changed what, and left out of the
     /// fail2ban filter, since it is no sign of abuse.
     /// </summary>

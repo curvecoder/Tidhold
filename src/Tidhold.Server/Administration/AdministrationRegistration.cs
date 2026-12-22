@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Access;
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Api;
 using Tidhold.Server.Blocking;
 using Tidhold.Server.Emergency;
 using Tidhold.Server.Files;
@@ -40,6 +41,7 @@ internal static class AdministrationRegistration
     {
         var administration = endpoints.MapGroup("/api/admin")
             .WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider))
+            .CookieOnly()
             .AddEndpointFilter<AdministrationAccess>();
         administration
             .MapUserAdministrationEndpoints()
@@ -50,7 +52,8 @@ internal static class AdministrationRegistration
             .MapStorageLocationEndpoints()
             .MapHomeMoveEndpoints()
             .MapOperationsEndpoints()
-            .MapSettingsEndpoints();
+            .MapSettingsEndpoints()
+            .MapServiceAccountEndpoints();
 
         if (endpoints.ServiceProvider.GetRequiredService<IOptions<ApiDocumentOptions>>().Value.Enabled)
         {

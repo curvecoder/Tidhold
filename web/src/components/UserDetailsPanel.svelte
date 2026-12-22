@@ -9,10 +9,11 @@
   import { limitFields, limitFromFields, limitUnits, parseRequestLimit, usageText, type LimitUnit } from '../lib/quotas'
   import { accountLinkUrl } from '../lib/router'
   import { Task } from '../lib/task.svelte'
-  import { hasSecondFactors, secondFactors, userStatus } from '../lib/users'
+  import { accountLabel, apiTokensText, hasSecondFactors, panelParts, secondFactors, userStatus } from '../lib/users'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import ErrorText from './ErrorText.svelte'
   import LinkBox from './LinkBox.svelte'
+  import ServiceAccountTokens from './ServiceAccountTokens.svelte'
 
   type Question = { title: string; message: string; confirmLabel: string; danger: boolean; run: () => Promise<void> }
 
@@ -33,6 +34,8 @@
   } = $props()
 
   const id = $props.id()
+  const parts = $derived(panelParts(user))
+  const label = $derived(accountLabel(user))
   const acting = new Task()
   let dialog: HTMLDialogElement | undefined = $state()
   let closeButton: HTMLButtonElement | undefined = $state()
@@ -95,7 +98,7 @@
   }
 
   function askRole() {
-    const name = user.userName
+    const name = label
     ask(
       user.isAdministrator
         ? { title: t('users.revoke-admin-confirm', { name }), message: t('users.revoke-admin-detail'), confirmLabel: t('users.revoke-admin'), danger: false, run: post('administrator', 'revoke') }
@@ -105,7 +108,7 @@
 
   function askResetFactors() {
     ask({
-      title: t('users.reset-factors-confirm', { name: user.userName }),
+      title: t('users.reset-factors-confirm', { name: label }),
       message: t('users.reset-factors-detail'),
       confirmLabel: t('users.reset-factors'),
       danger: true,
@@ -114,7 +117,7 @@
   }
 
   function askAccess() {
-    const name = user.userName
+    const name = label
     ask(
       user.isDisabled
         ? { title: t('users.enable-confirm', { name }), message: t('users.enable-detail'), confirmLabel: t('users.enable'), danger: false, run: post('enable') }
@@ -122,9 +125,22 @@
     )
   }
 
+  function askRevokeTokens() {
+    ask({
+      title: t('users.revoke-tokens-confirm', { name: label }),
+      message: t('users.revoke-tokens-detail'),
+      confirmLabel: t('users.revoke-tokens'),
+      danger: true,
+      run: async () => {
+        await api.delete(apiPath('admin', 'users', user.id, 'api-tokens'))
+        await onChanged()
+      },
+    })
+  }
+
   function askDelete() {
     ask({
-      title: t('users.delete-confirm', { name: user.userName }),
+      title: t('users.delete-confirm', { name: label }),
       message: t('users.delete-detail'),
       confirmLabel: t('users.delete'),
       danger: true,
@@ -175,7 +191,9 @@
     <header>
       <div class="identity">
         <h2 id="{id}-title">{user.displayName}</h2>
-        <p class="muted">{user.userName}{#if user.isAdministrator} · {t('users.administrator')}{/if}</p>
+        <p class="muted">
+          {#if user.isServiceAccount}{t('users.service-badge')}{:else}{user.userName}{#if user.isAdministrator} · {t('users.administrator')}{/if}{/if}
+        </p>
       </div>
       <button type="button" class="icon" bind:this={closeButton} onclick={onClose} aria-label={t('users.close-panel')} title={t('users.close-panel')}>
         <X size={18} strokeWidth={1.5} aria-hidden="true" />
@@ -189,81 +207,103 @@
 
     <ErrorText message={acting.error} />
 
-    <section aria-labelledby="{id}-account">
-      <h3 id="{id}-account">{t('users.section.account')}</h3>
-      <div class="row">
-        <div>
-          <p class="name">{t('users.role')}</p>
-          <p class="muted">{user.isAdministrator ? t('users.role.administrator') : t('users.role.user')}</p>
-        </div>
-        <button type="button" class="secondary" disabled={acting.busy} onclick={askRole}>
-          {user.isAdministrator ? t('users.revoke-admin') : t('users.grant-admin')}
-        </button>
-      </div>
-      <div class="row">
-        <div>
-          <p class="name">{t('users.password')}</p>
-          <p class="muted">{t('users.reset-link-detail')}</p>
-        </div>
-        <button type="button" class="secondary" disabled={acting.busy} onclick={issueResetLink}>{t('users.reset-link')}</button>
-      </div>
-      {#if resetLink}
-        <LinkBox label={t('users.reset-link-label', { name: user.userName })} url={accountLinkUrl(location.origin, resetLink.token)} expiresAt={resetLink.expiresAt} />
-      {/if}
-    </section>
-
-    <section aria-labelledby="{id}-limits">
-      <h3 id="{id}-limits">{t('users.section.limits')}</h3>
-      <form class="limits" novalidate onsubmit={onSubmit(saveLimits)} oninput={() => (limitsSaved = false)}>
-        <div class="field">
-          <label for="{id}-amount">{t('users.storage-limit')}</label>
-          <div class="size">
-            <input
-              id="{id}-amount"
-              bind:value={amount}
-              inputmode="decimal"
-              autocomplete="off"
-              aria-invalid={amountError !== ''}
-              aria-describedby="{id}-amount-hint {id}-amount-error"
-            />
-            <select bind:value={unit} aria-label={t('users.limit-unit')}>
-              {#each limitUnits as option (option)}<option value={option}>{option}</option>{/each}
-            </select>
+    {#if parts.role}
+      <section aria-labelledby="{id}-account">
+        <h3 id="{id}-account">{t('users.section.account')}</h3>
+        <div class="row">
+          <div>
+            <p class="name">{t('users.role')}</p>
+            <p class="muted">{user.isAdministrator ? t('users.role.administrator') : t('users.role.user')}</p>
           </div>
-          <p class="hint" id="{id}-amount-hint">{storageHint}</p>
-          {#if amountError}<p class="field-error" id="{id}-amount-error">{amountError}</p>{/if}
+          <button type="button" class="secondary" disabled={acting.busy} onclick={askRole}>
+            {user.isAdministrator ? t('users.revoke-admin') : t('users.grant-admin')}
+          </button>
         </div>
-        <div class="field">
-          <label for="{id}-permits">{t('users.request-limit')}</label>
-          <input
-            id="{id}-permits"
-            bind:value={permits}
-            inputmode="numeric"
-            autocomplete="off"
-            aria-invalid={permitsError !== ''}
-            aria-describedby="{id}-permits-hint {id}-permits-error"
-          />
-          <p class="hint" id="{id}-permits-hint">{requestHint}</p>
-          {#if permitsError}<p class="field-error" id="{id}-permits-error">{permitsError}</p>{/if}
+        <div class="row">
+          <div>
+            <p class="name">{t('users.password')}</p>
+            <p class="muted">{t('users.reset-link-detail')}</p>
+          </div>
+          <button type="button" class="secondary" disabled={acting.busy} onclick={issueResetLink}>{t('users.reset-link')}</button>
         </div>
-        <div class="actions">
-          <button disabled={acting.busy}>{t('users.save-limits')}</button>
-          <span class="muted" role="status">{limitsSaved ? t('users.limits-saved') : ''}</span>
-        </div>
-      </form>
-    </section>
+        {#if resetLink}
+          <LinkBox label={t('users.reset-link-label', { name: user.userName })} url={accountLinkUrl(location.origin, resetLink.token)} expiresAt={resetLink.expiresAt} />
+        {/if}
+      </section>
+    {/if}
 
-    <section aria-labelledby="{id}-security">
-      <h3 id="{id}-security">{t('users.section.security')}</h3>
+    {#if parts.limits}
+      <section aria-labelledby="{id}-limits">
+        <h3 id="{id}-limits">{t('users.section.limits')}</h3>
+        <form class="limits" novalidate onsubmit={onSubmit(saveLimits)} oninput={() => (limitsSaved = false)}>
+          <div class="field">
+            <label for="{id}-amount">{t('users.storage-limit')}</label>
+            <div class="size">
+              <input
+                id="{id}-amount"
+                bind:value={amount}
+                inputmode="decimal"
+                autocomplete="off"
+                aria-invalid={amountError !== ''}
+                aria-describedby="{id}-amount-hint {id}-amount-error"
+              />
+              <select bind:value={unit} aria-label={t('users.limit-unit')}>
+                {#each limitUnits as option (option)}<option value={option}>{option}</option>{/each}
+              </select>
+            </div>
+            <p class="hint" id="{id}-amount-hint">{storageHint}</p>
+            {#if amountError}<p class="field-error" id="{id}-amount-error">{amountError}</p>{/if}
+          </div>
+          <div class="field">
+            <label for="{id}-permits">{t('users.request-limit')}</label>
+            <input
+              id="{id}-permits"
+              bind:value={permits}
+              inputmode="numeric"
+              autocomplete="off"
+              aria-invalid={permitsError !== ''}
+              aria-describedby="{id}-permits-hint {id}-permits-error"
+            />
+            <p class="hint" id="{id}-permits-hint">{requestHint}</p>
+            {#if permitsError}<p class="field-error" id="{id}-permits-error">{permitsError}</p>{/if}
+          </div>
+          <div class="actions">
+            <button disabled={acting.busy}>{t('users.save-limits')}</button>
+            <span class="muted" role="status">{limitsSaved ? t('users.limits-saved') : ''}</span>
+          </div>
+        </form>
+      </section>
+    {/if}
+
+    {#if parts.secondFactors}
+      <section aria-labelledby="{id}-security">
+        <h3 id="{id}-security">{t('users.section.security')}</h3>
+        <div class="row">
+          <div>
+            <p class="name">{t('users.column.second-factors')}</p>
+            <p class="muted">{secondFactors(user)}</p>
+          </div>
+          {#if hasSecondFactors(user)}
+            <button type="button" class="danger" disabled={acting.busy} onclick={askResetFactors}>{t('users.reset-factors')}</button>
+          {/if}
+        </div>
+      </section>
+    {/if}
+
+    <section aria-labelledby="{id}-tokens">
+      <h3 id="{id}-tokens">{t('users.section.api-tokens')}</h3>
       <div class="row">
         <div>
-          <p class="name">{t('users.column.second-factors')}</p>
-          <p class="muted">{secondFactors(user)}</p>
+          <p class="name" data-testid="api-token-count">{apiTokensText(user)}</p>
+          {#if parts.serviceTokens}<p class="muted">{t('users.service-tokens-detail')}</p>{/if}
         </div>
-        {#if hasSecondFactors(user)}
-          <button type="button" class="danger" disabled={acting.busy} onclick={askResetFactors}>{t('users.reset-factors')}</button>
+        {#if user.apiTokenCount > 0}
+          <button type="button" class="danger" disabled={acting.busy} onclick={askRevokeTokens}>{t('users.revoke-tokens')}</button>
         {/if}
       </div>
+      {#if parts.serviceTokens}
+        <ServiceAccountTokens {api} accountId={user.id} tokenCount={user.apiTokenCount} {onChanged} />
+      {/if}
     </section>
 
     <section class="danger-zone" aria-labelledby="{id}-danger">

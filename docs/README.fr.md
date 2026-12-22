@@ -20,8 +20,10 @@ Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`), avec l
 - [fail2ban](operations/fail2ban.fr.md) : bannir les adresses qui échouent sans cesse à se connecter.
 - [Si le serveur a été compromis](operations/emergency.fr.md) : verrouiller le serveur et reprendre un compte
   administrateur.
-- [Diagnostic et notifications](operations/notifications.fr.md) : la page de diagnostic et les alertes par ntfy ou
-  e-mail.
+- [Diagnostic et notifications](operations/notifications.fr.md) : la page de diagnostic et les alertes par ntfy,
+  e-mail ou webhook.
+- [API](api.fr.md) : les jetons d'API, les routes de `/api/v1`, l'état du serveur pour Home Assistant et les comptes
+  de service.
 - [Aperçus](operations/previews.fr.md) : miniatures et aperçus de documents Office dans un bac à sable.
 - [Lancer les tests de sécurité](operations/security-tests.fr.md) : les contrôles de sécurité avant une version.
 - [Référence de la configuration](configuration.fr.md) : chaque réglage, son défaut et son effet.

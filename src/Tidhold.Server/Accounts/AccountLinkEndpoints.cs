@@ -147,8 +147,9 @@ internal static class AccountLinkEndpoints
             var changed = await users.ResetPasswordAsync(user, resetToken, newPassword).ConfigureAwait(false);
             if (changed.Succeeded)
             {
-                // A reset means the password may have leaked: the app passwords made with it end too (ADR 0027).
+                // A reset means the password may have leaked: the app passwords and API tokens made with it end too (ADR 0027, ADR 0041).
                 await database.AppPasswords.Where(password => password.UserId == user.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                await database.ApiTokens.Where(token => token.UserId == user.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
 

@@ -135,7 +135,8 @@ internal static class ShareGrantEndpoints
             case "user":
                 // A disabled account is answered like an active one, so that this route cannot tell which accounts are disabled.
                 // A disabled account cannot sign in, so its grant gives nothing.
-                var exists = await database.Users.AnyAsync(user => user.Id == request.Id, cancellationToken).ConfigureAwait(false);
+                // A service account has no files and is answered as unknown, as the directory leaves it out (ADR 0041).
+                var exists = await database.Users.AnyAsync(user => user.Id == request.Id && !user.IsServiceAccount, cancellationToken).ConfigureAwait(false);
                 return exists ? (request.Id, null, null) : (null, null, NotFound("This account does not exist."));
             case "group":
                 // Only groups the caller belongs to, the same ones the directory shows them.

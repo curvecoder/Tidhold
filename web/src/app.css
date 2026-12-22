@@ -98,7 +98,8 @@ label.check {
 }
 
 input,
-select {
+select,
+textarea {
   font: inherit;
   font-size: 15px;
   color: var(--text);
@@ -111,13 +112,18 @@ select {
   transition: border-color 120ms var(--ease);
 }
 
+textarea {
+  resize: vertical;
+}
+
 input[type='checkbox'] {
   min-height: 0;
   accent-color: var(--accent);
 }
 
 input:hover,
-select:hover {
+select:hover,
+textarea:hover {
   border-color: var(--muted);
 }
 
@@ -127,7 +133,8 @@ select:hover {
 }
 
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
   outline-offset: 0;
   border-color: var(--accent);
 }

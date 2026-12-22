@@ -14,7 +14,7 @@ function notice(id: number, conversationId: string, kind: ChatMessage['kind'], f
 }
 
 function summary(id: string, unread: number, last?: ChatMessage): ConversationSummary {
-  return { id, title: null, members: [{ id: 'u', displayName: 'ana', presence: null }], lastMessage: last ?? null, unread, isGroup: true, isCreator: false }
+  return { id, title: null, members: [{ id: 'u', displayName: 'ana', presence: null, isService: false }], lastMessage: last ?? null, unread, isGroup: true, isCreator: false }
 }
 
 class FakeStream implements EventStream {
@@ -247,7 +247,7 @@ describe('conversationName', () => {
   it('conversationName_WhenItHasATitle_ReturnsTheTitleElseTheMembers', async () => {
     const { conversationName } = await import('./chat.svelte')
     expect(conversationName({ ...summary(ana, 0), title: 'Family' })).toBe('Family')
-    expect(conversationName({ ...summary(ana, 0), members: [{ id: 'a', displayName: 'Bob', presence: null }, { id: 'b', displayName: 'Ana', presence: 'online' }] })).toBe('Bob, Ana')
+    expect(conversationName({ ...summary(ana, 0), members: [{ id: 'a', displayName: 'Bob', presence: null, isService: false }, { id: 'b', displayName: 'Ana', presence: 'online', isService: false }] })).toBe('Bob, Ana')
   })
 })
 
@@ -347,9 +347,9 @@ describe('noticeOf', () => {
 
 describe('filterPeople', () => {
   const people: ChatPerson[] = [
-    { id: '1', displayName: 'Paul Martin', presence: 'online' },
-    { id: '2', displayName: 'Léa Martin', presence: null },
-    { id: '3', displayName: 'Hélène Durand', presence: 'away' },
+    { id: '1', displayName: 'Paul Martin', presence: 'online', isService: false },
+    { id: '2', displayName: 'Léa Martin', presence: null, isService: false },
+    { id: '3', displayName: 'Hélène Durand', presence: 'away', isService: false },
   ]
 
   it('filterPeople_WhenTheTextIsInTheName_KeepsThoseWhateverTheCaseAndAccents', () => {

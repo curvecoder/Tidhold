@@ -29,6 +29,7 @@ internal sealed class SettingsCatalog
         ["Tidhold:MediaTypes"] = FileOnlyReason.Programs,
         ["Tidhold:Notifications:Ntfy"] = FileOnlyReason.Destinations,
         ["Tidhold:Notifications:Email"] = FileOnlyReason.Destinations,
+        ["Tidhold:Notifications:Webhook"] = FileOnlyReason.Destinations,
         [SettingsOptions.SectionName] = FileOnlyReason.SettingsScreen,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
@@ -77,6 +78,7 @@ internal sealed class SettingsCatalog
         "Tidhold:Accounts:SessionLifetime", "Tidhold:Accounts:SessionValidationInterval", "Tidhold:Accounts:RecoveryCodeCount",
         "Tidhold:Accounts:SecondFactorTimeout", "Tidhold:Accounts:InvitationLifetime", "Tidhold:Accounts:ResetLinkLifetime",
         "Tidhold:Activity:EmailConfirmationLifetime", "Tidhold:Activity:EmailConfirmationMaximumAttempts", "Tidhold:Activity:NtfyTopicMinimumLength",
+        "Tidhold:ApiTokens:MaximumPerAccount", "Tidhold:ApiTokens:MaximumLifetimeDays", "Tidhold:ApiTokens:MaximumNetworks",
         "Tidhold:Activity:RetentionDays", "Tidhold:Chat:RetentionDays", "Tidhold:Trash:RetentionDays",
         "Tidhold:Versions:Enabled", "Tidhold:Versions:MaximumPerFile", "Tidhold:Versions:RetentionDays",
         "Tidhold:BlockList:MaximumEntries", "Tidhold:BlockList:MaximumDuration", "Tidhold:AllowedNetworks:MaximumEntries",
@@ -98,7 +100,7 @@ internal sealed class SettingsCatalog
         "Tidhold:Thumbnails:Timeout", "Tidhold:Thumbnails:OutputMaximumBytes", "Tidhold:Thumbnails:LibvipsThreads", "Tidhold:Thumbnails:CacheMaximumBytes",
     }.ToFrozenSet(StringComparer.Ordinal);
 
-    private static readonly string[] SecretSuffixes = ["Password", "AccessToken"];
+    private static readonly string[] SecretSuffixes = ["Password", "AccessToken", "Secret"];
 
     /// <summary>
     /// The sections the level lists name. A misspelled name matches no section and leaves its settings at the plain level

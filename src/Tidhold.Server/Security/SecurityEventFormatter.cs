@@ -40,6 +40,7 @@ internal static class SecurityEventFormatter
         SecurityEventKind.PublicLinkPasswordFailed => "public-link-password-failed",
         SecurityEventKind.AddressBlocked => "address-blocked",
         SecurityEventKind.AppPasswordFailed => "app-password-failed",
+        SecurityEventKind.ApiTokenRejected => "api-token-rejected",
         SecurityEventKind.SettingChanged => "setting-changed",
         SecurityEventKind.AllowedNetworksChanged => "allowed-networks-changed",
         SecurityEventKind.AddressBanned => "address-banned",

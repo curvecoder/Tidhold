@@ -24,6 +24,7 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
   | `link-token-rejected` | Lien d'invitation ou de réinitialisation avec un jeton inconnu, déjà utilisé ou expiré. |
   | `public-link-password-failed` | Mauvais mot de passe sur un lien public. |
   | `app-password-failed` | Nom d'utilisateur ou mot de passe d'application faux sur WebDAV (`/dav/`). |
+  | `api-token-rejected` | Jeton d'API inconnu, expiré ou révoqué, ou envoyé depuis un réseau qu'il n'autorise pas (`/api/v1/`). |
   | `address-blocked` | Requête d'un réseau inscrit sur la liste de blocage, par un administrateur ou par un bannissement automatique. |
 
   Le journal enregistre aussi `public-link-not-found` (lien public avec un jeton inconnu, expiré ou révoqué). Le filtre

@@ -8,7 +8,7 @@
   import { accountDefaults, limitSetting, usageText } from '../lib/quotas'
   import { accountLinkUrl } from '../lib/router'
   import { Task } from '../lib/task.svelte'
-  import { secondFactors, userStatus } from '../lib/users'
+  import { accountLabel, secondFactors, userStatus } from '../lib/users'
   import DeletedAccountsPanel from './DeletedAccountsPanel.svelte'
   import ErrorText from './ErrorText.svelte'
   import LinkBox from './LinkBox.svelte'
@@ -20,6 +20,7 @@
   let userName = $state('')
   let displayName = $state('')
   let isAdministrator = $state(false)
+  let serviceName = $state('')
   let issued = $state<{ label: string; link: IssuedAccountLink } | null>(null)
   let deletions = $state(0)
   let selectedId = $state<string | null>(null)
@@ -27,6 +28,7 @@
   let heading: HTMLHeadingElement | undefined = $state()
   const openers: Record<string, HTMLButtonElement> = {}
   const creating = new Task()
+  const creatingService = new Task()
   const acting = new Task()
   const reading = new Task()
 
@@ -45,6 +47,13 @@
     if (created) {
       userName = displayName = ''
       isAdministrator = false
+      await acting.run(load)
+    }
+  }
+
+  async function createService() {
+    if (await creatingService.run(async () => void (await api.post('/api/admin/service-accounts', { displayName: serviceName })))) {
+      serviceName = ''
       await acting.run(load)
     }
   }
@@ -89,6 +98,16 @@
   {/if}
 </section>
 
+<section class="card" data-testid="new-service-account">
+  <h3>{t('users.new-service-title')}</h3>
+  <p class="muted">{t('users.new-service-explanation')}</p>
+  <form class="inline" onsubmit={onSubmit(createService)}>
+    <label>{t('users.service-name')} <input bind:value={serviceName} required autocomplete="off" placeholder={t('users.service-name-example')} /></label>
+    <button disabled={creatingService.busy}>{t('users.service-create')}</button>
+  </form>
+  <ErrorText message={creatingService.error} />
+</section>
+
 <section class="card">
   <h3 bind:this={heading} tabindex="-1">{t('users.title')}</h3>
   <ErrorText message={acting.error} />
@@ -109,7 +128,8 @@
           <td>
             <span class="name">{user.displayName}</span>
             {#if user.isAdministrator}<span class="role">{t('users.administrator')}</span>{/if}
-            <br /><span class="muted">{user.userName}</span>
+            {#if user.isServiceAccount}<span class="role">{t('users.service-badge')}</span>{/if}
+            <br />{#if !user.isServiceAccount}<span class="muted">{user.userName}</span>{/if}
             <span class="details">{userStatus(user)} · {usageText(user.usedBytes, user.limitBytes)}</span>
           </td>
           <td class="detail">{userStatus(user)}</td>
@@ -126,8 +146,8 @@
               class="icon"
               bind:this={openers[user.id]}
               onclick={() => (selectedId = user.id)}
-              aria-label={t('users.open', { name: user.userName })}
-              title={t('users.open', { name: user.userName })}
+              aria-label={t('users.open', { name: accountLabel(user) })}
+              title={t('users.open', { name: accountLabel(user) })}
             >
               <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
             </button>

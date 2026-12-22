@@ -20,7 +20,9 @@ Each page exists in English (`page.md`) and in French (`page.fr.md`), with the s
 - [fail2ban](operations/fail2ban.md): banning addresses that keep failing to sign in.
 - [If the server was compromised](operations/emergency.md): locking the server down and taking back an administrator
   account.
-- [Diagnostics and notifications](operations/notifications.md): the diagnostics page and alerts by ntfy or e-mail.
+- [Diagnostics and notifications](operations/notifications.md): the diagnostics page and alerts by ntfy, e-mail or
+  webhook.
+- [API](api.md): API tokens, the routes of `/api/v1`, the status for Home Assistant, and service accounts.
 - [Previews](operations/previews.md): thumbnails and Office previews in a sandbox.
 - [Run the security tests](operations/security-tests.md): the security checks before a release.
 - [Configuration reference](configuration.md): every setting, its default and its effect.

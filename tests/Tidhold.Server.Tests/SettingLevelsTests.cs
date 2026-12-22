@@ -48,6 +48,9 @@ public sealed class SettingLevelsTests
     [InlineData("Tidhold:Notifications:Email:Host", "Destinations")]
     [InlineData("Tidhold:Notifications:Email:Password", "Destinations")]
     [InlineData("Tidhold:Notifications:Email:To", "Destinations")]
+    [InlineData("Tidhold:Notifications:Webhook:Url", "Destinations")]
+    [InlineData("Tidhold:Notifications:Webhook:SigningSecret", "Destinations")]
+    [InlineData("Tidhold:Notifications:Webhook:ServerName", "Destinations")]
     [InlineData("Tidhold:Activity:NtfyServer", "Destinations")]
     [InlineData("Tidhold:Settings:IgnoreStored", "SettingsScreen")]
     [InlineData("Tidhold:Settings:ReauthenticationLifetime", "SettingsScreen")]
@@ -68,6 +71,9 @@ public sealed class SettingLevelsTests
     [InlineData("Tidhold:SignInProtection:MaximumLockoutDuration")]
     [InlineData("Tidhold:SignInProtection:TrackedAddresses")]
     [InlineData("Tidhold:RateLimiting:PermitLimit")]
+    [InlineData("Tidhold:ApiTokens:MaximumPerAccount")]
+    [InlineData("Tidhold:ApiTokens:MaximumLifetimeDays")]
+    [InlineData("Tidhold:ApiTokens:MaximumNetworks")]
     [InlineData("Tidhold:RateLimiting:Window")]
     [InlineData("Tidhold:Accounts:PasswordMinimumLength")]
     [InlineData("Tidhold:Accounts:PasswordMaximumLength")]
@@ -133,6 +139,18 @@ public sealed class SettingLevelsTests
         var secrets = Catalog.All.Where(setting => setting.IsSecret).ToList();
 
         secrets.Should().NotBeEmpty().And.OnlyContain(setting => setting.Level == SettingLevel.FileOnly);
+    }
+
+    [Theory]
+    [InlineData("Tidhold:Notifications:Ntfy:AccessToken")]
+    [InlineData("Tidhold:Notifications:Email:Password")]
+    [InlineData("Tidhold:Notifications:Webhook:SigningSecret")]
+    public void Find_WhenTheSettingIsAKeyOrPassword_IsSecret(string key)
+    {
+        var setting = Catalog.Find(key);
+
+        setting.Should().NotBeNull();
+        setting.IsSecret.Should().BeTrue();
     }
 
     [Fact]

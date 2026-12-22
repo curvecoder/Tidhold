@@ -25,13 +25,23 @@ internal sealed class DiagnosticsReader(
     private const string OriginalForHeader = "X-Original-For";
     private const string ForwardedForHeader = "X-Forwarded-For";
 
+    /// <summary>The version of the running server, as the release was tagged.</summary>
+    public static string Version =>
+        typeof(DiagnosticsReader).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+
+    /// <summary>When the server process started.</summary>
+    public static DateTimeOffset StartedAt()
+    {
+        using var process = Process.GetCurrentProcess();
+        return new DateTimeOffset(process.StartTime.ToUniversalTime(), TimeSpan.Zero);
+    }
+
     public async Task<DiagnosticsReport> ReadAsync(HttpContext context, CancellationToken cancellationToken)
     {
         var report = await health.CheckHealthAsync(cancellationToken).ConfigureAwait(false);
-        using var process = Process.GetCurrentProcess();
         return new DiagnosticsReport(
-            typeof(DiagnosticsReader).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown",
-            new DateTimeOffset(process.StartTime.ToUniversalTime(), TimeSpan.Zero),
+            Version,
+            StartedAt(),
             RuntimeInformation.FrameworkDescription,
             RuntimeInformation.OSDescription,
             Environment.WorkingSet,

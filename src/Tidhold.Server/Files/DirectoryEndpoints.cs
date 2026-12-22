@@ -39,7 +39,7 @@ internal static class DirectoryEndpoints
         var upper = text.ToUpperInvariant();
         var pattern = $"{text.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("%", @"\%", StringComparison.Ordinal).Replace("_", @"\_", StringComparison.Ordinal)}%";
         var found = await database.Users.AsNoTracking()
-            .Where(user => user.Id != callerId && !user.IsDisabled
+            .Where(user => user.Id != callerId && !user.IsDisabled && !user.IsServiceAccount
                 && (user.NormalizedUserName == upper || EF.Functions.Like(user.DisplayName, pattern, @"\")))
             .OrderBy(user => user.DisplayName)
             .Take(limits.DirectoryMaximumResults)

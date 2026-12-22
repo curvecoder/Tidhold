@@ -88,9 +88,15 @@ internal static class UserAdministrationEndpoints
 
     private static async Task<IResult> IssueResetLinkAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, AccountLinkService links)
     {
-        if (await users.FindByIdAsync(id.ToString()).ConfigureAwait(false) is null)
+        if (await users.FindByIdAsync(id.ToString()).ConfigureAwait(false) is not { } user)
         {
             return TypedResults.NotFound();
+        }
+
+        // A password would let the program's account sign in to the interface, which it must never do (ADR 0041).
+        if (user.IsServiceAccount)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "A service account has no password.");
         }
 
         // A stolen administrator session must not turn into the account itself: a link to reset one's own password would

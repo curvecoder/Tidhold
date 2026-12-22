@@ -357,6 +357,18 @@ The chat module lets accounts talk to each other and to their groups (ADR 0026).
 | `Tidhold:Chat:PresenceAwayWindow` | `00:15:00` | A person shows as away, past the online window, when a page of theirs reported in within this time, and offline after it. Must be longer than `PresenceOnlineWindow`. |
 | `Tidhold:Chat:PresenceHeartbeatInterval` | `00:01:00` | Time between two reports from a visible page, which marks its account as present. Must be positive and shorter than `PresenceOnlineWindow`, so that an open page never shows as away. |
 
+## API
+
+The API lets a script or a program such as Home Assistant reach Tidhold under `/api/v1/`, with a personal API token sent as `Authorization: Bearer` (ADR 0041, guide in [api.md](api.md)). Each person makes their tokens on the Account page, with the rights they need and an end date. A token never reaches the administration or the security of an account. An administrator makes the tokens of a service account in the user details panel. A wrong, expired or revoked token counts against the address like a wrong sign-in (see Sign-in protection) and is logged as `api-token-rejected`, which the shipped fail2ban filter reads. The lockdown of the server revokes every token.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:ApiTokens:MaximumPerAccount` | `20` | Tokens one account may hold. At least 1. |
+| `Tidhold:ApiTokens:MaximumLifetimeDays` | `365` | Longest lifetime, in days, a token may be given, between 1 and 3650. Every token has an end. |
+| `Tidhold:ApiTokens:NameMaximumLength` | `100` | Most characters of the name of a token, between 1 and 200. |
+| `Tidhold:ApiTokens:MaximumNetworks` | `20` | Most networks one token may be limited to, between 1 and 64. |
+| `Tidhold:ApiTokens:LastUsedUpdateInterval` | `00:05:00` | How often the last use of a token is written, so a script that sends many requests does not write the database each time. Not negative. |
+
 ## WebDAV
 
 WebDAV lets a computer or a phone app mount the files of the account's home as a network drive, at `https://<your domain>/dav/` (ADR 0027). It signs in with an app password made on the Account page, never with the account password, and an app password opens nothing but `/dav/`. A wrong app password counts against the address like a wrong sign-in (see Sign-in protection) and is logged as `app-password-failed`, which the shipped fail2ban filter reads. Deleted entries go to the trash. Locks are handed out but not enforced, so two clients writing the same file keep the last write. Switched off, the module maps no route and the Account page hides app passwords.
@@ -403,7 +415,7 @@ typed the code mailed to it. E-mail digests go through the mail server of
 
 ## Notifications
 
-Alerts reach the administrator by ntfy, by e-mail, or both. With no channel set they are only written to the journal.
+Alerts reach the administrator by ntfy, by e-mail, by a webhook, or by several of them. With no channel set they are only written to the journal.
 
 | Setting | Default | Description |
 |---------|---------|-------------|
@@ -422,6 +434,12 @@ Alerts reach the administrator by ntfy, by e-mail, or both. With no channel set 
 | `Tidhold:Notifications:Email:Password` | empty | Password of that account. Never shown in the diagnostics. |
 | `Tidhold:Notifications:Email:From` | empty | Sender address of the alerts and of the users' activity digests. Required when `Host` is set. |
 | `Tidhold:Notifications:Email:To` | `[]` | Addresses that receive the alerts. At least one is required when `Host` is set. |
+| `Tidhold:Notifications:Webhook:Url` | empty | Address the alerts are posted to as JSON, for example a Home Assistant webhook. Empty turns the webhook off. Must be an absolute http or https address, without a user name, password or fragment. |
+| `Tidhold:Notifications:Webhook:SigningSecret` | empty | Key of the HMAC-SHA256 signature sent in the `X-Tidhold-Signature` header. Empty sends no signature. |
+| `Tidhold:Notifications:Webhook:ServerName` | empty | Name of this server in the `server` field of each alert, so that one receiver can tell servers apart. Empty uses the machine name. |
+| `Tidhold:Notifications:Webhook:Attempts` | `3` | Tries for one alert, the first one included. From 1 to 10. Only a receiver that gives no answer, or answers 408, 429 or 5xx, is tried again. |
+| `Tidhold:Notifications:Webhook:RetryDelay` | `00:00:01` | Wait between two tries. Cannot be negative. |
+| `Tidhold:Notifications:Webhook:AttemptTimeout` | `00:00:04` | Longest time one try may take. Must be positive. `SendTimeout` still bounds all the tries of one alert together. |
 
 ## Settings changed in the administration
 
@@ -438,8 +456,8 @@ over this file and over environment variables. Each setting has one of three lev
   - which programs the server runs and which files they read: `MediaTypes`, `Thumbnails:Loaders`,
     `Thumbnails:Extensions`, `Previews:ConvertedExtensions`, `Previews:PdfExtensions`, and every setting whose name ends
     in `Path` or `Command`;
-  - where alerts and digests go: `Notifications:Ntfy`, `Notifications:Email`, `Activity:NtfyServer`, and every password
-    and token, which are only shown as set or not set;
+  - where alerts and digests go: `Notifications:Ntfy`, `Notifications:Email`, `Notifications:Webhook`,
+    `Activity:NtfyServer`, and every password, token and secret, which are only shown as set or not set;
   - how this screen works: this section.
 - **Sensitive.** The setting weakens a protection when it is loosened: password lengths, session lifetimes, sign-in
   protection, rate limits, the lockout of public link passwords, the size limits and timeouts of thumbnails and

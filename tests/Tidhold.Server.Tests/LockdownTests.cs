@@ -52,6 +52,24 @@ public sealed class LockdownTests
     }
 
     [Fact]
+    public async Task StartRequest_WhenApplied_RevokesTheApiTokensOfEveryAccount()
+    {
+        using var factory = CreateFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var (_, secret) = await ana.Api.CreateTokenAsync(["files:read"]);
+        await administrator.CreateTokenAsync(["status:read"]);
+
+        await StartLockdownAsync(factory);
+        using var client = factory.BearerClient(secret);
+        using var response = await client.GetPathAsync("/api/v1/files/list?path=");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        await using var scope = factory.Services.CreateAsyncScope();
+        (await scope.ServiceProvider.GetRequiredService<TidholdDbContext>().ApiTokens.CountAsync(Token)).Should().Be(0);
+    }
+
+    [Fact]
     public async Task SignIn_WhenLockedDownAndNotAnAdministrator_Answers403SayingTheServerIsClosed()
     {
         using var factory = CreateFactory();

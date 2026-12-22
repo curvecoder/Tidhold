@@ -33,7 +33,11 @@ internal sealed partial class OperationsWatch(
             }
 
             await alerts.RaiseAsync(
-                new Alert(key, $"Tidhold: {name} is {entry.Status}", entry.Description ?? $"The check {name} reports {entry.Status}."),
+                new Alert(
+                    key,
+                    $"Tidhold: {name} is {entry.Status}",
+                    entry.Description ?? $"The check {name} reports {entry.Status}.",
+                    entry.Status == HealthStatus.Unhealthy ? AlertSeverity.Critical : AlertSeverity.Warning),
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -60,7 +64,8 @@ internal sealed partial class OperationsWatch(
             new Alert(
                 "update-failed:" + report.FailedVersion,
                 "Tidhold: an update failed",
-                string.Create(CultureInfo.InvariantCulture, $"Release {report.FailedVersion} did not start, so tidholdctl returned to {report.RunningVersion} at {report.At:u}. Read the journal (journalctl -u tidhold).")),
+                string.Create(CultureInfo.InvariantCulture, $"Release {report.FailedVersion} did not start, so tidholdctl returned to {report.RunningVersion} at {report.At:u}. Read the journal (journalctl -u tidhold)."),
+                AlertSeverity.Critical),
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -75,7 +80,7 @@ internal sealed partial class OperationsWatch(
         }
 
         await alerts.RaiseAsync(
-            new Alert(ErrorsKey, "Tidhold: repeated errors", $"{count} errors or more within {settings.ErrorWindow}. Read the journal (journalctl -u tidhold)."),
+            new Alert(ErrorsKey, "Tidhold: repeated errors", $"{count} errors or more within {settings.ErrorWindow}. Read the journal (journalctl -u tidhold).", AlertSeverity.Warning),
             cancellationToken).ConfigureAwait(false);
     }
 

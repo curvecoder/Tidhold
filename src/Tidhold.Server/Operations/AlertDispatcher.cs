@@ -18,6 +18,7 @@ internal sealed partial class AlertDispatcher(
 {
     private readonly INotificationChannel[] _channels = [.. channels];
     private readonly ConcurrentDictionary<string, DateTimeOffset> _sent = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (Alert Alert, DateTimeOffset Since)> _pending = new(StringComparer.Ordinal);
 
     /// <summary>Names of the channels whose settings are filled in.</summary>
     public IReadOnlyList<string> ConfiguredChannels() => [.. _channels.Where(channel => channel.IsConfigured).Select(channel => channel.Name)];
@@ -25,6 +26,7 @@ internal sealed partial class AlertDispatcher(
     public async Task RaiseAsync(Alert alert, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
+        _pending.AddOrUpdate(alert.Key, (alert, now), (_, pending) => (alert, pending.Since));
         if (_sent.TryGetValue(alert.Key, out var last) && now - last < options.Value.RepeatInterval)
         {
             return;
@@ -46,11 +48,24 @@ internal sealed partial class AlertDispatcher(
     }
 
     /// <summary>Forgets that the alert was sent, once its problem ended, so it is sent at once if it comes back.</summary>
-    public void Clear(string key) => _sent.TryRemove(key, out _);
+    public void Clear(string key)
+    {
+        _sent.TryRemove(key, out _);
+        _pending.TryRemove(key, out _);
+    }
+
+    /// <summary>The alerts raised whose problem has not ended, oldest first, in the language of the alerts.</summary>
+    public IReadOnlyList<PendingAlert> Pending()
+    {
+        var language = options.Value.Language;
+        return [.. _pending.Values
+            .OrderBy(pending => pending.Since)
+            .Select(pending => new PendingAlert(pending.Alert.Key, texts.Translate(pending.Alert.Title, language), AlertSeverityNames.NameOf(pending.Alert.Severity), pending.Since))];
+    }
 
     /// <summary>Sends a test message on every configured channel, whatever was sent before, and reports each one.</summary>
     public Task<IReadOnlyList<ChannelResult>> SendTestAsync(CancellationToken cancellationToken) =>
-        SendToAllAsync(new Alert("test", "Tidhold test notification", "This message checks that Tidhold can reach you."), cancellationToken);
+        SendToAllAsync(new Alert("test", "Tidhold test notification", "This message checks that Tidhold can reach you.", AlertSeverity.Info), cancellationToken);
 
     private async Task<IReadOnlyList<ChannelResult>> SendToAllAsync(Alert english, CancellationToken cancellationToken)
     {

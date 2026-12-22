@@ -17,6 +17,7 @@ Ouvrez la page avec votre nom en haut à droite de l'écran.
 | <kbd>7</kbd> | **Clés d'accès** | Ajoute ou retire une passkey. |
 | <kbd>8</kbd> | **Application d'authentification** | Active un code venant d'une application de votre téléphone après votre mot de passe. |
 | <kbd>9</kbd> | **Mots de passe d'application** | Crée un mot de passe pour une application WebDAV sur un ordinateur ou un téléphone. |
+| <kbd>10</kbd> | **Jetons d'API** | Crée un jeton pour un script ou un programme comme Home Assistant. Voir [Jetons d'API](#jetons-dapi). |
 
 ## Protéger votre compte
 
@@ -51,6 +52,15 @@ sauvegarder des photos seule. La section affiche l'adresse et le nom d'utilisate
 mot de passe d'application par appareil, donnez-lui un nom, et copiez-le tout de suite : il n'est plus affiché ensuite.
 Un mot de passe d'application n'ouvre que vos fichiers, jamais votre compte. **Révoquer** coupe l'accès de l'appareil.
 [Sauvegarder les photos d'un téléphone](../guides/photo-backup.fr.md) en donne un exemple détaillé.
+
+## Jetons d'API
+
+Un jeton d'API permet à un script ou à un programme d'utiliser Tidhold en votre nom. Il n'a que les droits que vous
+cochez, et cesse de fonctionner à la date choisie. Sélectionnez **Créer un jeton d'API**, donnez-lui un nom, cochez ses
+droits et choisissez sa durée en jours. S'il tourne toujours depuis chez vous, ajoutez les réseaux d'où il peut venir.
+Tapez votre mot de passe pour confirmer. Le jeton ne s'affiche qu'une fois : copiez-le tout de suite. La liste montre
+les droits, les réseaux, la date de fin et la dernière utilisation de chaque jeton. **Révoquer** l'arrête aussitôt.
+La page [API](../api.fr.md) détaille les droits et donne des exemples.
 
 ## Application installable
 

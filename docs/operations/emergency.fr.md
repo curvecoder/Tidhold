@@ -23,6 +23,8 @@ La commande redémarre le serveur. Au retour :
 - Tout le monde est déconnecté, administrateurs compris. Chaque session prend fin dès sa requête suivante.
 - Les mots de passe d'application sont révoqués. Les clients WebDAV et les applications de téléphone cessent donc de
   synchroniser.
+- Les jetons d'API sont révoqués, ceux des administrateurs compris. Les scripts et Home Assistant perdent donc leur
+  accès.
 - Les liens d'invitation et de réinitialisation pas encore utilisés ne marchent plus.
 - Les liens publics et les liens de dépôt répondent comme s'ils n'existaient pas. Ils ne sont pas supprimés et
   remarcheront une fois le verrouillage levé. Leurs propriétaires les voient marqués comme suspendus.
@@ -97,8 +99,8 @@ l'administration. Tidhold vous redemande d'abord votre mot de passe et votre sec
 tidholdctl lockdown --lift
 ```
 
-Tout le monde peut de nouveau se connecter, et les liens publics remarchent. Les mots de passe d'application restent
-révoqués : chacun en crée de nouveaux pour ses appareils dans **Votre compte**. Si des mots de passe ont pu fuiter,
+Tout le monde peut de nouveau se connecter, et les liens publics remarchent. Les mots de passe d'application et les jetons
+d'API restent révoqués : chacun en crée de nouveaux pour ses appareils et ses scripts dans **Votre compte**. Si des mots de passe ont pu fuiter,
 demandez à chacun de changer le sien.
 
 Le journal de sécurité note `lockdown-started` et `lockdown-lifted`, et chaque administrateur voit les deux dans son

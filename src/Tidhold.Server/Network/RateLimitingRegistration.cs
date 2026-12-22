@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Security;
 
@@ -27,18 +26,14 @@ internal static class RateLimitingRegistration
 
         services.AddSingleton<UserRequestLimits>();
         services.AddHostedService<UserRequestLimitsLoader>();
-        services.AddRateLimiter(_ => { });
-        services.AddOptions<RateLimiterOptions>()
-            .Configure<IOptionsMonitor<RateLimitingOptions>, UserRequestLimits>((limiter, settings, own) =>
-            {
-                limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => PartitionFor(context, settings.CurrentValue, own));
-                limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-                limiter.OnRejected = (rejection, _) =>
-                {
-                    RecordRejection(rejection.HttpContext, settings.CurrentValue.Window);
-                    return ValueTask.CompletedTask;
-                };
-            });
+        // The container owns the limiter and disposes it with the server. Its timer runs until then, and a limiter nobody
+        // disposes keeps a stopped server in memory.
+        services.AddSingleton(provider =>
+        {
+            var settings = provider.GetRequiredService<IOptionsMonitor<RateLimitingOptions>>();
+            var own = provider.GetRequiredService<UserRequestLimits>();
+            return PartitionedRateLimiter.Create<HttpContext, string>(context => PartitionFor(context, settings.CurrentValue, own));
+        });
 
         return services;
     }
@@ -75,7 +70,10 @@ internal static class RateLimitingRegistration
             _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window, QueueLimit = 0 });
     }
 
-    private static void RecordRejection(HttpContext context, TimeSpan window)
+    /// <summary>Applies the request limit to every request after this point (ADR 0024).</summary>
+    public static IApplicationBuilder UseTidholdRequestLimit(this IApplicationBuilder app) => app.UseMiddleware<RequestLimitMiddleware>();
+
+    internal static void RecordRejection(HttpContext context, TimeSpan window)
     {
         context.Response.Headers.RetryAfter = ((long)Math.Ceiling(window.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
         context.RequestServices.GetRequiredService<ISecurityEventLog>().Record(

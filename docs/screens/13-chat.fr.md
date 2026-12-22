@@ -38,6 +38,14 @@ est en ligne tant qu'une page de Tidhold est ouverte et visible chez elle, puis 
 qui a choisi de masquer sa présence sur la [page de son compte](14-account.fr.md) n'affiche aucun état. Vous ne voyez la
 présence que des personnes à qui vous pouvez écrire.
 
+## Des programmes dans la discussion
+
+Un nom marqué **Service** est un programme, comme Home Assistant, ajouté par un administrateur. Il n'affiche pas de
+présence. Pour recevoir ses messages, commencez une conversation avec lui ou ajoutez-le à une conversation de groupe :
+il n'écrit que là où quelqu'un l'a amené. Il ne peut ni commencer une conversation ni inviter quelqu'un, et la personne
+qui a commencé une conversation de groupe peut le retirer comme n'importe quel membre. Voir
+[Comptes de service](16-admin-users.fr.md#comptes-de-service).
+
 ## Remarques
 
 - Les nouveaux messages arrivent sans recharger la page. L'entrée de menu **Discussion** indique combien sont non lus.

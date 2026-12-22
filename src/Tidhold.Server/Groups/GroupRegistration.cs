@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Tidhold.Server.Api;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Groups;
@@ -19,7 +20,7 @@ internal static class GroupRegistration
 
     public static IEndpointRouteBuilder MapTidholdGroups(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/account/groups", ListOwnAsync).RequireAuthorization();
+        endpoints.MapGet("/api/account/groups", ListOwnAsync).RequireAuthorization().CookieOnly();
         return endpoints;
     }
 

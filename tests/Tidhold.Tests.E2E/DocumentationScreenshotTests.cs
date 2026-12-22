@@ -320,6 +320,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
             Heading(page, texts.T("notifications.title")), Heading(page, texts.T("presence.title")), Heading(page, texts.T("password.title")),
             Button(page, texts.T("password.sign-out-everywhere")), Heading(page, texts.T("passkeys.title")),
             Heading(page, texts.T("authenticator.title")), Heading(page, texts.T("app-passwords.title")),
+            Heading(page, texts.T("api-tokens.title")),
         ], fullPage: true);
     }
 
@@ -397,12 +398,13 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         await Expect(Table(page, texts.T("deleted-accounts.title"))).ToBeVisibleAsync();
         await camera.CaptureAsync(page, "admin-users",
         [
-            page.GetByRole(AriaRole.Tablist), Field(page, texts.T("users.user-name")), Button(page, texts.T("users.create")), users,
+            page.GetByRole(AriaRole.Tablist), Field(page, texts.T("users.user-name")), Button(page, texts.T("users.create")),
+            page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = texts.T("users.new-service-title"), Exact = true }), users,
             Button(page, texts.T("users.open", ("name", "claire"))), Table(page, texts.T("deleted-accounts.title")),
         ], fullPage: true);
 
         // The panel is as high as the window and scrolls. A taller window shows it whole in one picture.
-        await page.SetViewportSizeAsync(FamilySeeder.Desktop.Width, 1180);
+        await page.SetViewportSizeAsync(FamilySeeder.Desktop.Width, 1320);
         await Button(page, texts.T("users.open", ("name", "claire"))).ClickAsync();
         var panel = page.GetByRole(AriaRole.Dialog);
         await camera.CaptureAsync(page, "user-details",
@@ -413,6 +415,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
             panel.GetByLabel(texts.T("users.request-limit"), new LocatorGetByLabelOptions { Exact = true }),
             panel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("users.save-limits"), Exact = true }),
             panel.GetByRole(AriaRole.Heading, new LocatorGetByRoleOptions { Name = texts.T("users.section.security"), Exact = true }),
+            panel.GetByRole(AriaRole.Heading, new LocatorGetByRoleOptions { Name = texts.T("users.section.api-tokens"), Exact = true }),
             panel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("users.disable"), Exact = true }),
             panel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("users.delete"), Exact = true }),
             panel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("users.close-panel"), Exact = true }),

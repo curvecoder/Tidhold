@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Api;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 
@@ -21,22 +22,22 @@ internal static class ChatEndpoints
     {
         var chat = endpoints.MapGroup("/api/chat").RequireAuthorization();
         var bodyLimit = new ChatBodyLimit(endpoints.ServiceProvider);
-        chat.MapGet("/conversations", ListAsync);
-        chat.MapPost("/conversations", CreateAsync).WithMetadata(bodyLimit);
-        chat.MapGet("/conversations/{id:guid}/messages", MessagesAsync);
-        chat.MapPost("/conversations/{id:guid}/messages", SendAsync).WithMetadata(bodyLimit);
-        chat.MapPost("/conversations/{id:guid}/read", MarkReadAsync);
-        chat.MapPost("/conversations/{id:guid}/hide", HideAsync);
-        chat.MapGet("/conversations/left", LeftAsync);
-        chat.MapPost("/conversations/{id:guid}/leave", LeaveAsync);
-        chat.MapPost("/conversations/{id:guid}/rejoin", RejoinAsync);
-        chat.MapPost("/conversations/{id:guid}/members", InviteAsync).WithMetadata(bodyLimit);
-        chat.MapPost("/conversations/{id:guid}/members/{userId:guid}/remove", RemoveAsync);
-        chat.MapGet("/people", PeopleAsync);
-        chat.MapPost("/heartbeat", Heartbeat);
-        chat.MapGet("/presence", PresencePreferenceAsync);
-        chat.MapPut("/presence", SetPresencePreferenceAsync);
-        chat.MapGet("/events", Events);
+        chat.MapGet("/conversations", ListAsync).RequireScope(ApiScopes.ChatRead).Produces<List<ConversationSummary>>();
+        chat.MapPost("/conversations", CreateAsync).WithMetadata(bodyLimit).RequireScope(ApiScopes.ChatWrite).Produces<ConversationSummary>(StatusCodes.Status201Created);
+        chat.MapGet("/conversations/{id:guid}/messages", MessagesAsync).RequireScope(ApiScopes.ChatRead).Produces<MessagePage>();
+        chat.MapPost("/conversations/{id:guid}/messages", SendAsync).WithMetadata(bodyLimit).RequireScope(ApiScopes.ChatWrite).Produces<ChatMessageView>(StatusCodes.Status201Created);
+        chat.MapPost("/conversations/{id:guid}/read", MarkReadAsync).RequireScope(ApiScopes.ChatWrite);
+        chat.MapPost("/conversations/{id:guid}/hide", HideAsync).CookieOnly();
+        chat.MapGet("/conversations/left", LeftAsync).CookieOnly();
+        chat.MapPost("/conversations/{id:guid}/leave", LeaveAsync).CookieOnly();
+        chat.MapPost("/conversations/{id:guid}/rejoin", RejoinAsync).CookieOnly();
+        chat.MapPost("/conversations/{id:guid}/members", InviteAsync).WithMetadata(bodyLimit).CookieOnly();
+        chat.MapPost("/conversations/{id:guid}/members/{userId:guid}/remove", RemoveAsync).CookieOnly();
+        chat.MapGet("/people", PeopleAsync).CookieOnly();
+        chat.MapPost("/heartbeat", Heartbeat).CookieOnly();
+        chat.MapGet("/presence", PresencePreferenceAsync).CookieOnly();
+        chat.MapPut("/presence", SetPresencePreferenceAsync).CookieOnly();
+        chat.MapGet("/events", Events).CookieOnly();
         return endpoints;
     }
 

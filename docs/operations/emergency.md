@@ -21,6 +21,7 @@ The command restarts the server. When it comes back:
 
 - Everybody is signed out, administrators included. Each session ends on its next request.
 - App passwords are revoked, so WebDAV clients and phone apps stop syncing.
+- API tokens are revoked, administrators' included, so scripts and Home Assistant lose access.
 - Invitation and password reset links that were not used yet stop working.
 - Public links and drop links answer as if they did not exist. They are not deleted, and they work again once the
   lockdown is lifted. Their owners see them marked as suspended.
@@ -90,8 +91,8 @@ password and second factor first. You can also run:
 tidholdctl lockdown --lift
 ```
 
-Everybody can sign in again, and public links work again. App passwords stay revoked: each person makes new ones in
-**Your account** for their devices. Ask everybody to change their password if you think passwords leaked.
+Everybody can sign in again, and public links work again. App passwords and API tokens stay revoked: each person makes new
+ones in **Your account** for their devices and scripts. Ask everybody to change their password if you think passwords leaked.
 
 The security log records `lockdown-started` and `lockdown-lifted`, and every administrator sees both in the activity feed.
 These events are left out of the ready-made fail2ban filter.

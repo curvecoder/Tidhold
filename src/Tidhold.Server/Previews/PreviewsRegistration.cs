@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Api;
 
 namespace Tidhold.Server.Previews;
 
@@ -88,10 +89,10 @@ internal static class PreviewsRegistration
 
     public static IEndpointRouteBuilder MapTidholdPreviews(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/files/thumbnail", PreviewEndpoints.ThumbnailAsync).RequireAuthorization();
-        endpoints.MapGet("/api/files/preview", PreviewEndpoints.PreviewAsync).RequireAuthorization();
-        endpoints.MapGet("/api/files/media", MediaEndpoints.MediaAsync).RequireAuthorization();
-        endpoints.MapGet("/api/previews/capabilities", PreviewEndpoints.Capabilities).RequireAuthorization();
+        endpoints.MapGet("/api/files/thumbnail", PreviewEndpoints.ThumbnailAsync).RequireAuthorization().RequireScope(ApiScopes.FilesRead);
+        endpoints.MapGet("/api/files/preview", PreviewEndpoints.PreviewAsync).RequireAuthorization().RequireScope(ApiScopes.FilesRead);
+        endpoints.MapGet("/api/files/media", MediaEndpoints.MediaAsync).RequireAuthorization().RequireScope(ApiScopes.FilesRead);
+        endpoints.MapGet("/api/previews/capabilities", PreviewEndpoints.Capabilities).RequireAuthorization().CookieOnly();
         return endpoints;
     }
 }

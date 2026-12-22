@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Activity;
+using Tidhold.Server.Api;
 using Tidhold.Server.Storage;
 
 namespace Tidhold.Server.Files;
@@ -152,26 +153,26 @@ internal static class FilesRegistration
     public static IEndpointRouteBuilder MapTidholdFiles(this IEndpointRouteBuilder endpoints)
     {
         var files = endpoints.MapGroup("/api/files").RequireAuthorization();
-        files.MapGet("/list", FileEndpoints.ListAsync);
-        files.MapGet("/search", FileSearchEndpoints.SearchAsync);
-        files.MapPost("/folders", FileEndpoints.CreateFolderAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider));
-        files.MapGet("/content", FileEndpoints.DownloadAsync);
-        files.MapGet("/archive", FileEndpoints.ArchiveAsync);
-        files.MapPost("/move", FileOrganizationEndpoints.MoveAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider));
-        files.MapDelete(string.Empty, FileOrganizationEndpoints.DeleteAsync);
-        files.MapPut("/content", FileEndpoints.UploadAsync).WithMetadata(new UploadSizeLimit(endpoints.ServiceProvider)).AddEndpointFilter(ShareUploadActivity.RecordAsync);
+        files.MapGet("/list", FileEndpoints.ListAsync).RequireScope(ApiScopes.FilesRead).Produces<FolderListing>();
+        files.MapGet("/search", FileSearchEndpoints.SearchAsync).RequireScope(ApiScopes.FilesRead).Produces<SearchAnswer>();
+        files.MapPost("/folders", FileEndpoints.CreateFolderAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider)).RequireScope(ApiScopes.FilesWrite).Produces<FileEntry>(StatusCodes.Status201Created);
+        files.MapGet("/content", FileEndpoints.DownloadAsync).RequireScope(ApiScopes.FilesRead);
+        files.MapGet("/archive", FileEndpoints.ArchiveAsync).RequireScope(ApiScopes.FilesRead);
+        files.MapPost("/move", FileOrganizationEndpoints.MoveAsync).WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider)).RequireScope(ApiScopes.FilesWrite);
+        files.MapDelete(string.Empty, FileOrganizationEndpoints.DeleteAsync).RequireScope(ApiScopes.FilesWrite);
+        files.MapPut("/content", FileEndpoints.UploadAsync).WithMetadata(new UploadSizeLimit(endpoints.ServiceProvider)).AddEndpointFilter(ShareUploadActivity.RecordAsync).RequireScope(ApiScopes.FilesWrite);
 
         var bodyLimit = new Accounts.RequestBodyLimit(endpoints.ServiceProvider);
         var shares = endpoints.MapGroup("/api/shares").RequireAuthorization();
-        shares.MapGet(string.Empty, ShareEndpoints.OwnedAsync);
-        shares.MapPost(string.Empty, ShareEndpoints.CreateAsync).WithMetadata(bodyLimit);
-        shares.MapGet("/incoming", ShareEndpoints.IncomingAsync);
-        shares.MapGet("/{id:guid}", ShareEndpoints.DescribeAsync);
-        shares.MapDelete("/{id:guid}", ShareEndpoints.DeleteAsync);
-        shares.MapPut("/{id:guid}/grants", ShareGrantEndpoints.GrantAsync).WithMetadata(bodyLimit);
-        shares.MapDelete("/{id:guid}/grants/{kind}/{granteeId:guid}", ShareGrantEndpoints.RevokeAsync);
-        endpoints.MapGet("/api/directory", DirectoryEndpoints.SearchAsync).RequireAuthorization();
-        endpoints.MapGet("/api/account/storage", StorageQuotaEndpoints.GetOwnAsync).RequireAuthorization();
+        shares.MapGet(string.Empty, ShareEndpoints.OwnedAsync).RequireScope(ApiScopes.SharesRead).Produces<IReadOnlyList<ShareSummary>>();
+        shares.MapPost(string.Empty, ShareEndpoints.CreateAsync).WithMetadata(bodyLimit).CookieOnly();
+        shares.MapGet("/incoming", ShareEndpoints.IncomingAsync).RequireScope(ApiScopes.SharesRead).Produces<IReadOnlyList<IncomingShare>>();
+        shares.MapGet("/{id:guid}", ShareEndpoints.DescribeAsync).RequireScope(ApiScopes.SharesRead).Produces<ShareSummary>();
+        shares.MapDelete("/{id:guid}", ShareEndpoints.DeleteAsync).CookieOnly();
+        shares.MapPut("/{id:guid}/grants", ShareGrantEndpoints.GrantAsync).WithMetadata(bodyLimit).CookieOnly();
+        shares.MapDelete("/{id:guid}/grants/{kind}/{granteeId:guid}", ShareGrantEndpoints.RevokeAsync).CookieOnly();
+        endpoints.MapGet("/api/directory", DirectoryEndpoints.SearchAsync).RequireAuthorization().CookieOnly();
+        endpoints.MapGet("/api/account/storage", StorageQuotaEndpoints.GetOwnAsync).RequireAuthorization().CookieOnly();
         endpoints.MapTidholdFileVersions();
         return endpoints.MapTidholdTrash();
     }

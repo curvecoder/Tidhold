@@ -14,6 +14,12 @@ internal sealed class ChatService(
 
     public async Task<IResult> CreateAsync(Guid caller, CreateConversationRequest request, CancellationToken cancellationToken)
     {
+        // A program writes only where a person brought it, so that a stolen service token cannot reach everyone (ADR 0041).
+        if (await directory.IsServiceAccountAsync(caller, cancellationToken).ConfigureAwait(false))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, detail: "A service account cannot start a conversation.");
+        }
+
         var limits = options.Value;
         var title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
         if (title?.Length > limits.TitleMaximumLength)
@@ -186,14 +192,14 @@ internal sealed class ChatService(
     {
         var rows = await database.ConversationMembers.AsNoTracking()
             .Where(member => conversationIds.Contains(member.ConversationId) && member.UserId != caller && member.State == ConversationMemberState.Active)
-            .Join(database.Users, member => member.UserId, user => user.Id, (member, user) => new { member.ConversationId, user.Id, user.DisplayName, user.HidesPresence })
+            .Join(database.Users, member => member.UserId, user => user.Id, (member, user) => new { member.ConversationId, user.Id, user.DisplayName, user.HidesPresence, user.IsServiceAccount })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var reachable = await directory.ReachableAsync(caller, [.. rows.Select(row => row.Id).Distinct()], cancellationToken).ConfigureAwait(false);
         return conversationIds.ToDictionary(
             id => id,
             id => rows.Where(row => row.ConversationId == id)
-                .Select(row => new ChatPerson(row.Id, row.DisplayName, reachable.Contains(row.Id) ? presence.Of(row.Id, row.HidesPresence) : null))
+                .Select(row => new ChatPerson(row.Id, row.DisplayName, reachable.Contains(row.Id) ? presence.Of(row.Id, row.HidesPresence) : null, row.IsServiceAccount))
                 .OrderBy(member => member.DisplayName, StringComparer.CurrentCultureIgnoreCase)
                 .ToList());
     }

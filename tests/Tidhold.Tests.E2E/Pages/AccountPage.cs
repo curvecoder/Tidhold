@@ -67,6 +67,32 @@ public sealed class AccountPage(IPage page) : BasePage(page)
         await Assertions.Expect(row).ToHaveCountAsync(0);
     }
 
+    public ILocator ApiTokens => Section("API tokens");
+
+    public ILocator NewApiToken => Page.GetByTestId("new-api-token");
+
+    public ILocator ApiToken(string name) => ApiTokens.GetByRole(AriaRole.Listitem).Filter(new LocatorFilterOptions { HasText = name });
+
+    /// <summary>Creates an API token with one right and returns it as shown, the one time it is (ADR 0041).</summary>
+    public async Task<string> CreateApiTokenAsync(string name, string scope, string currentPassword)
+    {
+        var section = ApiTokens;
+        await section.GetByLabel("Name", new LocatorGetByLabelOptions { Exact = true }).FillAsync(name);
+        await section.GetByLabel(scope).CheckAsync();
+        await section.GetByLabel("Current password").FillAsync(currentPassword);
+        await section.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Create an API token" }).ClickAsync();
+        await Assertions.Expect(NewApiToken).ToBeVisibleAsync();
+        return await NewApiToken.InnerTextAsync();
+    }
+
+    /// <summary>Revokes a token of the list and answers the question the screen asks first.</summary>
+    public async Task RevokeApiTokenAsync(string name)
+    {
+        await ApiToken(name).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Revoke", Exact = true }).ClickAsync();
+        await Page.GetByRole(AriaRole.Alertdialog).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Revoke", Exact = true }).ClickAsync();
+        await Assertions.Expect(ApiToken(name)).ToHaveCountAsync(0);
+    }
+
     /// <summary>The box that hides the account's presence in the chat from everyone (ADR 0038).</summary>
     public ILocator HidePresence => Section("Presence in the chat").GetByRole(AriaRole.Checkbox, new LocatorGetByRoleOptions { Name = "Hide my presence" });
 

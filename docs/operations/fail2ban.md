@@ -24,6 +24,7 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
   | `link-token-rejected` | Invitation or password reset link with an unknown, used or expired token. |
   | `public-link-password-failed` | Wrong password on a public link. |
   | `app-password-failed` | Wrong user name or app password on WebDAV (`/dav/`). |
+  | `api-token-rejected` | Unknown, expired or revoked API token, or a token sent from outside its networks (`/api/v1/`). |
   | `address-blocked` | Request from a network on the block list, added by an administrator or by an automatic ban. |
 
   The log also records `public-link-not-found` (a public link with an unknown, expired or revoked token). The ready-made

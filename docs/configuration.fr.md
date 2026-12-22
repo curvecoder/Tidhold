@@ -361,6 +361,18 @@ Le module de discussion permet aux comptes d'échanger entre eux et avec leurs g
 | `Tidhold:Chat:PresenceAwayWindow` | `00:15:00` | Passé le délai précédent, une personne apparaît absente si l'une de ses pages s'est signalée dans ce délai, et hors ligne ensuite. Doit dépasser `PresenceOnlineWindow`. |
 | `Tidhold:Chat:PresenceHeartbeatInterval` | `00:01:00` | Intervalle entre deux signaux envoyés par une page visible pour indiquer que son compte est présent. Doit être positif et plus court que `PresenceOnlineWindow`, pour qu'une page ouverte n'apparaisse jamais absente. |
 
+## API
+
+L'API permet à un script ou à un programme comme Home Assistant d'utiliser Tidhold sous `/api/v1/`. Il s'identifie avec un jeton d'API personnel, envoyé dans l'en-tête `Authorization: Bearer` (ADR 0041, guide dans [api.fr.md](api.fr.md)). Chacun crée ses jetons sur la page Account, avec les seuls droits utiles et une date de fin. Un jeton n'ouvre jamais l'administration ni la sécurité d'un compte. Les jetons d'un compte de service sont créés par un administrateur, depuis le panneau de détails de l'utilisateur. Un jeton faux, expiré ou révoqué compte contre l'adresse comme une connexion ratée (voir Protection de la connexion). Il est journalisé comme `api-token-rejected`, que lit le filtre fail2ban livré. Le verrouillage du serveur révoque tous les jetons.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:ApiTokens:MaximumPerAccount` | `20` | Nombre de jetons qu'un compte peut avoir. Au moins 1. |
+| `Tidhold:ApiTokens:MaximumLifetimeDays` | `365` | Durée de vie maximale d'un jeton, en jours, entre 1 et 3650. Tout jeton a une fin. |
+| `Tidhold:ApiTokens:NameMaximumLength` | `100` | Nombre maximal de caractères du nom d'un jeton, entre 1 et 200. |
+| `Tidhold:ApiTokens:MaximumNetworks` | `20` | Nombre maximal de réseaux auxquels un jeton peut être limité, entre 1 et 64. |
+| `Tidhold:ApiTokens:LastUsedUpdateInterval` | `00:05:00` | Fréquence d'écriture de la dernière utilisation d'un jeton, pour qu'un script qui envoie de nombreuses requêtes n'écrive pas la base à chaque fois. Pas négative. |
+
 ## WebDAV
 
 WebDAV permet à un ordinateur ou à une application de téléphone de monter les fichiers du dossier personnel du compte comme un lecteur réseau, à l'adresse `https://<votre domaine>/dav/` (ADR 0027). Il se connecte avec un mot de passe d'application créé sur la page Account, jamais avec le mot de passe du compte, et un mot de passe d'application n'ouvre rien d'autre que `/dav/`. Un mauvais mot de passe d'application compte contre l'adresse comme une connexion ratée (voir Protection de la connexion) et est journalisé comme `app-password-failed`, que lit le filtre fail2ban livré. Les éléments supprimés vont dans la corbeille. Les verrous sont accordés mais pas appliqués, si bien que deux clients qui écrivent le même fichier gardent la dernière écriture. Désactivé, le module n'expose aucune route et la page Account masque les mots de passe d'application.
@@ -408,7 +420,7 @@ y a été envoyé. Les résumés ntfy vont à
 
 ## Notifications
 
-Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux. Sans canal réglé, elles sont seulement écrites dans le journal.
+Les alertes parviennent à l'administrateur par ntfy, par e-mail, par un webhook, ou par plusieurs de ces canaux. Sans canal réglé, elles sont seulement écrites dans le journal.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
@@ -427,6 +439,12 @@ Les alertes parviennent à l'administrateur par ntfy, par e-mail, ou les deux. S
 | `Tidhold:Notifications:Email:Password` | vide | Mot de passe de ce compte. N'apparaît jamais dans le diagnostic. |
 | `Tidhold:Notifications:Email:From` | vide | Adresse d'expédition des alertes et des résumés d'activité des utilisateurs. Obligatoire quand `Host` est réglé. |
 | `Tidhold:Notifications:Email:To` | `[]` | Adresses qui reçoivent les alertes. Au moins une est obligatoire quand `Host` est réglé. |
+| `Tidhold:Notifications:Webhook:Url` | vide | Adresse qui reçoit les alertes en JSON, par exemple un webhook de Home Assistant. Vide désactive le webhook. Doit être une adresse http ou https complète, sans nom d'utilisateur, mot de passe ni fragment. |
+| `Tidhold:Notifications:Webhook:SigningSecret` | vide | Clé de la signature HMAC-SHA256 envoyée dans l'en-tête `X-Tidhold-Signature`. Vide, aucune signature n'est envoyée. |
+| `Tidhold:Notifications:Webhook:ServerName` | vide | Nom de ce serveur dans le champ `server` de chaque alerte, pour qu'un même récepteur distingue plusieurs serveurs. Vide, c'est le nom de la machine. |
+| `Tidhold:Notifications:Webhook:Attempts` | `3` | Nombre d'essais pour une alerte, le premier compris. De 1 à 10. Tidhold ne réessaie que si le récepteur ne répond pas, ou répond 408, 429 ou 5xx. |
+| `Tidhold:Notifications:Webhook:RetryDelay` | `00:00:01` | Attente entre deux essais. Ne peut pas être négative. |
+| `Tidhold:Notifications:Webhook:AttemptTimeout` | `00:00:04` | Durée maximale d'un essai. Doit être positive. L'ensemble des essais d'une alerte reste limité par `SendTimeout`. |
 
 ## Réglages changés dans l'administration
 
@@ -443,8 +461,8 @@ de données et l'emporte sur ce fichier et sur les variables d'environnement. Ch
   - les programmes lancés par le serveur et les fichiers qu'ils lisent : `MediaTypes`, `Thumbnails:Loaders`,
     `Thumbnails:Extensions`, `Previews:ConvertedExtensions`, `Previews:PdfExtensions`, et tout réglage dont le nom finit
     par `Path` ou `Command` ;
-  - la destination des alertes et des résumés : `Notifications:Ntfy`, `Notifications:Email`, `Activity:NtfyServer`, et
-    tous les mots de passe et jetons, affichés seulement comme définis ou non ;
+  - la destination des alertes et des résumés : `Notifications:Ntfy`, `Notifications:Email`,
+    `Notifications:Webhook`, `Activity:NtfyServer`, et tous les mots de passe, jetons et secrets, affichés seulement comme définis ou non ;
   - le fonctionnement de cet écran : cette section.
 - **Sensible.** Assouplir le réglage affaiblit une protection : longueur des mots de passe, durée des sessions,
   protection des connexions, limites de requêtes, blocage des mots de passe de liens publics, tailles maximales et

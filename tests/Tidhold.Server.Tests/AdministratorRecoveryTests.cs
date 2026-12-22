@@ -79,6 +79,19 @@ public sealed class AdministratorRecoveryTests
     }
 
     [Fact]
+    public async Task RecoveryRequest_WhenTheAccountIsAServiceAccount_RefusesItAndGrantsNothing()
+    {
+        using var factory = CreateFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        var (_, userName) = await administrator.CreateServiceAccountAsync("Home Assistant");
+
+        var (request, _) = await ApplyAsync(factory, userName, makeAdministrator: true);
+
+        File.Exists(request + ".refused").Should().BeTrue();
+        (await IsAdministratorAsync(factory, userName)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task RecoveryRequest_WhenAskedToMakeAnAdministrator_GrantsTheRoleAndEnablesTheAccount()
     {
         using var factory = CreateFactory();
@@ -210,7 +223,7 @@ public sealed class AdministratorRecoveryTests
         new(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Accounts:SessionValidationInterval"] = "00:00:00" }, configureServices);
 
     /// <summary>Writes the request as tidholdctl does, then has the server read it as at its start.</summary>
-    private static async Task<(string Request, string Token)> ApplyAsync(
+    internal static async Task<(string Request, string Token)> ApplyAsync(
         TidholdServerFactory factory, string userName, bool makeAdministrator = false, DateTimeOffset? expiresAt = null)
     {
         var bytes = RandomNumberGenerator.GetBytes(32);

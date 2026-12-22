@@ -9,6 +9,8 @@ namespace Tidhold.Server.Administration;
 /// <param name="LimitBytes">The limit that applies, null when there is none.</param>
 /// <param name="UsedBytes">Bytes of the home and the trash together.</param>
 /// <param name="RequestLimit">The account's own requests per window, null when it follows the global limit.</param>
+/// <param name="IsServiceAccount">True for an account of a program, which writes in the chat with a token (ADR 0041).</param>
+/// <param name="ApiTokenCount">API tokens the account holds.</param>
 internal sealed record UserSummary(
     Guid Id,
     string UserName,
@@ -22,7 +24,9 @@ internal sealed record UserSummary(
     long? QuotaBytes,
     long? LimitBytes,
     long UsedBytes,
-    int? RequestLimit);
+    int? RequestLimit,
+    bool IsServiceAccount,
+    int ApiTokenCount);
 
 /// <summary>An account's own requests per window: null follows <c>Tidhold:RateLimiting:PermitLimit</c>.</summary>
 internal sealed record RequestLimitRequest(int? Permits);

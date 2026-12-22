@@ -30,10 +30,26 @@ internal static class OperationsRegistration
                 $"{EmailOptions.SectionName}:Security cannot be None with a password: it would cross the network in clear.")
             .Validate(settings => settings.Port is > 0 and <= 65535, $"{EmailOptions.SectionName}:Port must be between 1 and 65535.")
             .ValidateOnStart();
+        services.AddOptions<WebhookOptions>()
+            .Bind(configuration.GetSection(WebhookOptions.SectionName))
+            .Validate(
+                settings => IsWebhookAddress(settings.Url),
+                $"{WebhookOptions.SectionName}:Url must be an absolute http or https address, without a user name, password or fragment.")
+            .Validate(
+                settings => settings.Attempts is >= 1 and <= WebhookOptions.MaximumAttempts,
+                $"{WebhookOptions.SectionName}:Attempts must be between 1 and {WebhookOptions.MaximumAttempts}.")
+            .Validate(settings => settings.RetryDelay >= TimeSpan.Zero, $"{WebhookOptions.SectionName}:RetryDelay cannot be negative.")
+            .Validate(settings => settings.AttemptTimeout > TimeSpan.Zero, $"{WebhookOptions.SectionName}:AttemptTimeout must be positive.")
+            .ValidateOnStart();
         services.AddHttpClient(NtfyChannel.HttpClientName);
+
+        // A redirect is answered as a failure and never followed: it would hand the alert, and its signature, to an address
+        // the settings file did not name.
+        services.AddHttpClient(WebhookChannel.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddSingleton<INotificationChannel, NtfyChannel>();
         services.AddSingleton<IMailSubmitter, SmtpSubmitter>();
         services.AddSingleton<INotificationChannel, EmailChannel>();
+        services.AddSingleton<INotificationChannel, WebhookChannel>();
         services.AddSingleton<AlertDispatcher>();
         services.AddSingleton<ErrorCounter>();
         services.AddSingleton<ILoggerProvider, ErrorCountingLoggerProvider>();
@@ -45,6 +61,14 @@ internal static class OperationsRegistration
 
     private static bool IsTopicAddress(string url) =>
         string.IsNullOrEmpty(url) || (Uri.TryCreate(url, UriKind.Absolute, out var address) && (string.Equals(address.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || IsSecureAddress(url)));
+
+    private static bool IsWebhookAddress(string url) =>
+        string.IsNullOrEmpty(url)
+        || (Uri.TryCreate(url, UriKind.Absolute, out var address)
+            && (string.Equals(address.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(address.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+            && address.UserInfo.Length == 0
+            && address.Fragment.Length == 0
+            && !url.Contains('#', StringComparison.Ordinal));
 
     private static bool IsSecureAddress(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var address) && string.Equals(address.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);

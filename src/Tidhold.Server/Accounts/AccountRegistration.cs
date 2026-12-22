@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Api;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Accounts;
@@ -72,7 +73,7 @@ internal static partial class AccountRegistration
 
     public static IEndpointRouteBuilder MapTidholdAccounts(this IEndpointRouteBuilder endpoints)
     {
-        var api = endpoints.MapGroup("/api").WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider));
+        var api = endpoints.MapGroup("/api").WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider)).CookieOnly();
         api.MapAuthEndpoints();
         api.MapSetupEndpoints();
         api.MapAccountEndpoints();

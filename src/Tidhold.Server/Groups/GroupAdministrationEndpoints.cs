@@ -98,10 +98,17 @@ internal static class GroupAdministrationEndpoints
     private static async Task<IResult> AddMemberAsync(HttpContext context, Guid id, Guid userId, TidholdDbContext database)
     {
         var groupExists = await database.Groups.AnyAsync(group => group.Id == id, context.RequestAborted).ConfigureAwait(false);
-        var userExists = await database.Users.AnyAsync(user => user.Id == userId, context.RequestAborted).ConfigureAwait(false);
-        if (!groupExists || !userExists)
+        var user = await database.Users.AsNoTracking().Where(candidate => candidate.Id == userId).Select(candidate => new { candidate.IsServiceAccount }).FirstOrDefaultAsync(context.RequestAborted).ConfigureAwait(false);
+        if (!groupExists || user is null)
         {
             return TypedResults.NotFound();
+        }
+
+        // A group opens shares and the directory of its members. A service account has no files and must not be offered
+        // the shares of a group (ADR 0041).
+        if (user.IsServiceAccount)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "A service account cannot be a member of a group.");
         }
 
         // Adding a member twice changes nothing, so a repeated request from the interface is harmless.

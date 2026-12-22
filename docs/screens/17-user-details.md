@@ -15,13 +15,17 @@ account asks for a confirmation first.
 | <kbd>4</kbd> | **Request limit** | Requests this account may make per window. Empty follows the global limit. |
 | <kbd>5</kbd> | **Save the limits** | Saves both limits. |
 | <kbd>6</kbd> | **Security** | The second factors of the account. **Reset second factors** removes its authenticator app and passkeys, for a person who lost their phone. |
-| <kbd>7</kbd> | **Disable the account** | Ends the sessions at once. The person can no longer sign in until the account is enabled again. |
-| <kbd>8</kbd> | **Delete the account** | Deletes the account. Shares and public links are deleted at once. The files are kept under **Deleted accounts** until you remove them. |
-| <kbd>9</kbd> | **Close the panel** | Comes back to the table. The <kbd>Esc</kbd> key does the same. |
+| <kbd>7</kbd> | **API tokens** | How many API tokens the account holds. **Revoke all tokens** stops every program that uses one, for example after a lost laptop. |
+| <kbd>8</kbd> | **Disable the account** | Ends the sessions at once. The person can no longer sign in until the account is enabled again. |
+| <kbd>9</kbd> | **Delete the account** | Deletes the account. Shares and public links are deleted at once. The files are kept under **Deleted accounts** until you remove them. |
+| <kbd>10</kbd> | **Close the panel** | Comes back to the table. The <kbd>Esc</kbd> key does the same. |
 
 The server keeps at least one active administrator. Removing the role, disabling or deleting the last account that holds
 it and is not disabled is refused with a message: make another account an administrator first. Nobody can do these
 actions on their own account either.
+
+The panel of a [service account](16-admin-users.md#service-accounts) shows only what applies to it: its API tokens,
+with **Create an API token** and **Revoke** for each one, and the actions to disable or delete it.
 
 The default storage limit applies to every account without a limit of its own. See
 [Quotas](../configuration.md#quotas) in the configuration reference.

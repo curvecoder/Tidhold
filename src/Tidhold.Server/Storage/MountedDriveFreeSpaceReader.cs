@@ -6,7 +6,11 @@ namespace Tidhold.Server.Storage;
 /// </summary>
 internal sealed partial class MountedDriveFreeSpaceReader(ILogger<MountedDriveFreeSpaceReader> logger) : IFreeSpaceReader
 {
-    public long? GetAvailableBytes(string directory)
+    public long? GetAvailableBytes(string directory) => Read(directory, drive => drive.AvailableFreeSpace);
+
+    public long? GetTotalBytes(string directory) => Read(directory, drive => drive.TotalSize);
+
+    private long? Read(string directory, Func<DriveInfo, long> measure)
     {
         try
         {
@@ -16,7 +20,7 @@ internal sealed partial class MountedDriveFreeSpaceReader(ILogger<MountedDriveFr
                 .Where(candidate => candidate.IsReady && fullPath.StartsWith(candidate.RootDirectory.FullName, comparison))
                 .MaxBy(candidate => candidate.RootDirectory.FullName.Length);
 
-            return drive?.AvailableFreeSpace;
+            return drive is null ? null : measure(drive);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

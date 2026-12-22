@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Api;
 using Tidhold.Server.Data;
 using Tidhold.Server.Operations;
 
@@ -11,7 +12,7 @@ internal static class ActivityEndpoints
 {
     public static IEndpointRouteBuilder MapActivityEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var activity = endpoints.MapGroup("/api/activity").RequireAuthorization().WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider));
+        var activity = endpoints.MapGroup("/api/activity").RequireAuthorization().WithMetadata(new Accounts.RequestBodyLimit(endpoints.ServiceProvider)).CookieOnly();
         activity.MapGet(string.Empty, ListAsync);
         activity.MapPost("/read", MarkReadAsync);
         activity.MapGet("/delivery", GetDeliveryAsync);

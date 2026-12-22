@@ -58,9 +58,107 @@ toutes les `RepeatInterval` tant que son problème dure. Tous les réglages sont
 `Security` vaut `StartTls` par défaut (port 587). Utilisez `SslOnConnect` pour le port 465. `None` est refusé quand un
 mot de passe est réglé.
 
+### Webhook
+
+Le webhook envoie chaque alerte en JSON à l'adresse de votre choix : Home Assistant, n8n, Node-RED ou un script à vous
+(ADR 0042). Pour lire l'état du serveur à intervalles réguliers, voir [L'état du serveur pour Home Assistant](../api.fr.md#létat-du-serveur-pour-home-assistant).
+
+```json
+"Tidhold": {
+  "Notifications": {
+    "Webhook": {
+      "Url": "http://192.168.1.20:8123/api/webhook/tidhold-5b8e0c41d9a27f63",
+      "SigningSecret": "un long texte aléatoire",
+      "ServerName": "nas-salon"
+    }
+  }
+}
+```
+
+Chaque alerte part dans une requête `POST` dont le corps ressemble à ceci :
+
+```json
+{
+  "kind": "health",
+  "key": "health:free-space",
+  "severity": "warning",
+  "title": "Tidhold: free-space is Degraded",
+  "message": "120 MB left on the data disk.",
+  "time": "2026-12-22T10:30:00Z",
+  "server": "nas-salon"
+}
+```
+
+- `kind` vaut `health`, `errors`, `update-failed` ou `test`. `key` précise le problème, par exemple avec le nom du
+  contrôle, pour distinguer deux alertes du même type.
+- `severity` vaut `critical` quand un contrôle de santé échoue ou qu'une mise à jour a été annulée, `warning` pour un
+  contrôle dégradé ou des erreurs répétées, et `info` pour la notification de test.
+- `title` et `message` sont rédigés dans la langue de `Notifications:Language`.
+- `time` donne l'heure d'envoi, en UTC. `server` reprend `ServerName`, ou le nom de la machine s'il est vide. Un même
+  récepteur peut ainsi reconnaître plusieurs serveurs.
+
+Si `SigningSecret` est réglé, chaque requête porte un en-tête `X-Tidhold-Signature: sha256=<hex>`. C'est le HMAC-SHA256
+du corps, calculé avec le secret comme clé et écrit en hexadécimal minuscule. Le récepteur le recalcule sur les octets
+reçus, avant de lire le JSON, et compare les deux valeurs en temps constant. En Python :
+
+```python
+import hashlib
+import hmac
+
+
+def is_from_tidhold(body: bytes, header: str, secret: str) -> bool:
+    expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header)
+```
+
+Si le récepteur ne répond pas dans le délai `AttemptTimeout`, ou s'il répond 408, 429 ou un code 5xx, Tidhold réessaie
+après `RetryDelay`, jusqu'à `Attempts` essais. Toute autre réponse est un échec immédiat, redirection comprise. Tidhold
+ne suit jamais une redirection, pour qu'une alerte n'arrive jamais à une adresse absente du fichier de réglages. Tous les
+essais d'une même alerte restent de toute façon limités par `SendTimeout`. Avec les valeurs par défaut, trois essais y tiennent. Un message d'erreur ne cite que le nom d'hôte
+du récepteur, car l'adresse d'un webhook contient souvent un secret.
+
+La section `Webhook` ne se règle que dans le fichier de réglages. **Administration > Settings** l'affiche sans permettre
+de la modifier, et indique seulement si `SigningSecret` est défini ou non.
+
+#### Home Assistant
+
+1. Choisissez un identifiant de webhook impossible à deviner, par exemple le résultat de `openssl rand -hex 16`, et
+   réglez `Url` sur `http://<home-assistant>:8123/api/webhook/<identifiant>`.
+2. Ajoutez cette automatisation dans `automations.yaml` ou dans le mode YAML de l'éditeur d'automatisations. Chaque
+   alerte devient une notification dans Home Assistant, et les alertes critiques arrivent aussi sur votre téléphone :
+
+   ```yaml
+   alias: Alerte Tidhold
+   trigger:
+     - platform: webhook
+       webhook_id: tidhold-5b8e0c41d9a27f63
+       allowed_methods:
+         - POST
+       local_only: true
+   action:
+     - action: persistent_notification.create
+       data:
+         title: "{{ trigger.json.title }}"
+         message: "{{ trigger.json.message }}"
+         notification_id: "{{ trigger.json.server }}-{{ trigger.json.key }}"
+     - if: "{{ trigger.json.severity == 'critical' }}"
+       then:
+         - action: notify.mobile_app_votre_telephone
+           data:
+             title: "{{ trigger.json.title }}"
+             message: "{{ trigger.json.message }}"
+   ```
+
+3. Cliquez sur **Send a test notification** dans **Administration > Diagnostics**.
+
+Home Assistant ne sait pas vérifier la signature lui-même. Gardez `local_only: true`, qui refuse les appels venus de
+l'extérieur de votre réseau local, et un identifiant de webhook impossible à deviner : quiconque le connaît peut envoyer
+des alertes.
+
 ### Laisser le service joindre le canal
 
-Le service ne joint que les réseaux locaux. Pour joindre un serveur ntfy ou de messagerie public, autorisez son adresse :
+Le service ne joint que les réseaux locaux. Pour joindre un serveur ntfy, un serveur de messagerie ou un récepteur de
+webhook public, autorisez son adresse :
 
 ```bash
 systemctl edit tidhold
@@ -72,7 +170,8 @@ IPAddressAllow=203.0.113.10
 ```
 
 `IPAddressAllow` prend des adresses, pas des noms : utilisez l'adresse du serveur (`getent hosts ntfy.sh`) et mettez-la à
-jour si elle change. Un relais ntfy ou de messagerie sur votre réseau local n'a besoin de rien.
+jour si elle change. Un serveur ntfy, un relais de messagerie ou un récepteur de webhook comme Home Assistant installé
+sur votre réseau local n'a besoin de rien.
 
 Redémarrez avec `systemctl restart tidhold`, puis cliquez sur **Send a test notification** dans
 **Administration > Diagnostics**. Chaque canal répond `sent` ou la raison de l'échec.

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Api;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Dav;
@@ -12,6 +13,7 @@ internal static class AppPasswordEndpoints
     {
         var passwords = endpoints.MapGroup("/api/account/app-passwords")
             .RequireAuthorization()
+            .CookieOnly()
             .WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider));
         passwords.MapGet(string.Empty, ListAsync);
         passwords.MapPost(string.Empty, CreateAsync);

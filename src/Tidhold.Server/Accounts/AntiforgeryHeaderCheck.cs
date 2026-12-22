@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Antiforgery;
+using Tidhold.Server.Api;
 
 namespace Tidhold.Server.Accounts;
 
@@ -13,7 +14,11 @@ internal static class AntiforgeryHeaderCheck
     public static IApplicationBuilder UseAntiforgeryHeaderCheck(this IApplicationBuilder app) =>
         app.Use(async (context, next) =>
         {
-            if (!context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) || IsSafe(context.Request.Method))
+            // A request signed in with an API token carries no cookie, which the token gate checks, so no other site can make
+            // a browser send it (ADR 0041).
+            if (!context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
+                || IsSafe(context.Request.Method)
+                || ApiTokenAuthenticationHandler.IsTokenRequest(context.User))
             {
                 await next(context).ConfigureAwait(false);
                 return;

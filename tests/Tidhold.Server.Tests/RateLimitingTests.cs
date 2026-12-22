@@ -1,5 +1,7 @@
+using System.Threading.RateLimiting;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Tidhold.Server.Tests;
 
@@ -11,6 +13,19 @@ public sealed class RateLimitingTests
     {
         ["Tidhold:RateLimiting:PermitLimit"] = "2",
     });
+
+    [Fact]
+    public async Task RequestLimiter_WhenTheServerStops_IsDisposed()
+    {
+        var factory = CreateFactory();
+        var limiter = factory.Services.GetRequiredService<PartitionedRateLimiter<HttpContext>>();
+
+        await factory.DisposeAsync();
+        var acquire = () => limiter.AttemptAcquire(new DefaultHttpContext());
+
+        // A limiter left running keeps its timer, and the timer keeps the whole stopped server in memory.
+        acquire.Should().Throw<ObjectDisposedException>();
+    }
 
     [Fact]
     public async Task RateLimiter_WhenClientExceedsLimit_ReturnsTooManyRequestsWithRetryAfter()
