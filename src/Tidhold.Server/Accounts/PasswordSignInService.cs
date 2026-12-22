@@ -28,7 +28,9 @@ internal sealed class PasswordSignInService(
 
     private async Task<SignInOutcome> CheckAsync(HttpContext context, string userName, string password, Func<TidholdUser, Task<SignInResult>> check, bool completesSignIn)
     {
-        using var slot = await gate.EnterAsync(failures.KeyOf(context), userName, context.RequestAborted).ConfigureAwait(false);
+        // Started before the locks, so that a burst is answered busy instead of queueing at one account without end (ADR 0043).
+        var wait = hashing.StartWait();
+        using var slot = await gate.EnterAsync(failures.KeyOf(context), userName, wait, context.RequestAborted).ConfigureAwait(false);
         if (failures.RetryAfter(context) is { } retryAfter)
         {
             failures.RecordBlocked(context);
@@ -41,7 +43,7 @@ internal sealed class PasswordSignInService(
         // same hashing time, so the answer does not tell which accounts exist.
         if (user is null || user.IsDisabled || user.PasswordHash is null || await users.IsLockedOutAsync(user).ConfigureAwait(false))
         {
-            await decoy.VerifyAsync(userName, password, context.RequestAborted).ConfigureAwait(false);
+            await decoy.VerifyAsync(userName, password, wait, context.RequestAborted).ConfigureAwait(false);
             return failures.Fail(context, SecurityEventKind.SignInFailed);
         }
 
@@ -54,6 +56,7 @@ internal sealed class PasswordSignInService(
         var hashBefore = user.PasswordHash;
         var result = await hashing.RunAsync(
             () => closed ? signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true) : check(user),
+            wait,
             context.RequestAborted).ConfigureAwait(false);
         if (result.Succeeded && closed)
         {

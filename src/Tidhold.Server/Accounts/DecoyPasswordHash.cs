@@ -33,13 +33,13 @@ internal sealed class DecoyPasswordHash(
 
     /// <summary>
     /// Checks <paramref name="password"/> against the decoy chosen for <paramref name="userName"/> within the bound on hash
-    /// computations.
+    /// computations and what is left of <paramref name="wait"/>, as a real check would.
     /// </summary>
-    public async Task<PasswordVerificationResult> VerifyAsync(string userName, string password, CancellationToken cancellationToken)
+    public async Task<PasswordVerificationResult> VerifyAsync(string userName, string password, PasswordCheckWait wait, CancellationToken cancellationToken)
     {
         var counts = await census.ReadAsync(cancellationToken).ConfigureAwait(false);
         var hash = counts.Legacy > 0 && IsAnsweredLikeAFormerHash(userName, counts) ? _legacyHash.Value : Current().Hash;
-        return await gate.RunAsync(() => Task.FromResult(hasher.VerifyHashedPassword(_decoyUser, hash, password)), cancellationToken).ConfigureAwait(false);
+        return await gate.RunAsync(() => Task.FromResult(hasher.VerifyHashedPassword(_decoyUser, hash, password)), wait, cancellationToken).ConfigureAwait(false);
     }
 
     private bool IsAnsweredLikeAFormerHash(string userName, StoredHashCounts counts)

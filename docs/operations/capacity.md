@@ -89,7 +89,7 @@ This is a Proxmox LXC container like the one Tidhold was designed for.
 | Scenario | Within the targets | Beyond | First limit reached |
 |----------|-------------------|--------|---------------------|
 | Browsing | 25 people (21 requests per second), 95 % of the pages in 78 ms | 50 people: 0.7 to 4.3 s depending on the run | Memory used as file cache, then disk reads |
-| Sign-ins | 40 per second, 95 % in 19 ms | 80 per second asked, 69 accepted, waiting up to 9 s | Processor (100 %) |
+| Sign-ins | 40 per second, 95 % in 19 ms | 160 per second asked: 47 accepted, the others refused with 503 after 5 s | Processor (100 %) |
 | Uploads | 1 to 8 at once, no error | | Disk writes: 33 to 36 MB/s in total, whatever the number of uploads |
 | Downloads | The same file to 1 or 2 people: 780 MB/s | 4 to 16 different files at once: 30 to 35 MB/s in total | Processor for a file in memory, disk for the others |
 | Sharing | 8 visitors at once: link page in 134 ms, ZIP archive of 19 MB in 2.5 s | 16 visitors: link page in 226 ms, archive in 4.9 s | None full: the archives wait on each other (processor at 43 %) |
@@ -137,9 +137,24 @@ because the photos still come from the same 30 MB/s disk. Sign-ins stop at 136 p
 Tidhold computes at most 2 password hashes at once (`Tidhold:Passwords:MaximumConcurrentHashes`), which keeps a burst of
 sign-ins within 512 MB.
 
-Beyond these rates, the sign-ins were not refused with 503: they waited, up to 24 seconds at 320 asked per second, and
-then succeeded. The wait happens before the password hash limit, which never ran out. A burst of sign-ins on a small
-server therefore slows the other requests down for as long as it lasts.
+Beyond these rates, the first runs refused no sign-in with 503. The sign-ins waited, up to 27 seconds at 320 asked per
+second, and the other requests waited with them. This was fixed (see the end of this page). Since then, on the reference
+profile, the sign-ins beyond what the processor can check are answered 503 with `Retry-After` once
+`Tidhold:Passwords:MaximumHashWait` (5 seconds) has passed, and browsing goes on during the burst. One person listed a
+folder every half second during each burst:
+
+| Sign-ins asked per second | 40 | 160 | 320 |
+|---|---|---|---|
+| Accepted per second, before the fix | 40 | 63 | 38 |
+| Accepted per second, after | 40 | 47 | 43 |
+| Accepted: 95 % in, before the fix | 67 ms | 11 s | 25 s |
+| Accepted: 95 % in, after | 127 ms | 5.0 s | 5.0 s |
+| Refused with 503, after (none before): 95 % in | none refused | 5.0 s | 5.1 s |
+| Folder listing during the burst: 95 % in, before the fix | 50 ms | 9.4 s | 6.9 s |
+| Folder listing during the burst: 95 % in, after | 29 ms | 48 ms | 57 ms |
+
+Under such a burst one processor now accepts about 45 sign-ins per second instead of 63. The rest of its time goes to the
+refused sign-ins and to the other requests. The figures for 2 and 4 processors above come from the runs before the fix.
 
 ### Memory: 256 MB, 512 MB, 1 GB, 2 GB
 
@@ -292,6 +307,12 @@ profile.
 - **An interrupted upload was logged as a server error.** A client that left in the middle of an upload (a phone that
   loses its network, for example) produced an error in the journal, which counted towards the error alert of the
   administrator. It is now answered with 400 and no error is logged.
+- **A burst of sign-ins was never refused and held up every other request.** There were two causes. The wait for a
+  password hash computation started only once the sign-in held the lock of its account. These locks let one sign-in per
+  account at a time reach the computations, so that wait never ran out, while the other sign-ins queued in the locks
+  without limit. And the computations ran on the threads of the .NET thread pool, which keeps two or three threads on one
+  processor. While both computed, every other request waited in its queue, up to 3,500 work items. The wait now counts
+  from the arrival of the sign-in, and each computation runs on a thread of its own (ADR 0043).
 
 ## Run the tests again
 

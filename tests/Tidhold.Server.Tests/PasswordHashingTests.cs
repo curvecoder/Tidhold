@@ -131,6 +131,6 @@ public sealed class PasswordHashingTests
     internal static Argon2idPasswordHasher<TidholdUser> Hasher(int memoryMegabytes = 19, int iterations = 2, ILogger<Argon2idPasswordHasher<TidholdUser>>? logger = null)
     {
         var options = Options.Create(new PasswordStorageOptions { HashMemoryMegabytes = memoryMegabytes, HashIterations = iterations });
-        return new Argon2idPasswordHasher<TidholdUser>(options, Options.Create(new PasswordHasherOptions()), new PasswordHashingGate(options), logger ?? NullLogger<Argon2idPasswordHasher<TidholdUser>>.Instance);
+        return new Argon2idPasswordHasher<TidholdUser>(options, Options.Create(new PasswordHasherOptions()), new PasswordHashingGate(options, TimeProvider.System), logger ?? NullLogger<Argon2idPasswordHasher<TidholdUser>>.Instance);
     }
 }

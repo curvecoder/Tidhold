@@ -475,7 +475,7 @@ function Read-SteppedScenario ([string]$Name, [string]$Levels, [int]$Step, $Samp
             receivedMBps = if ($received) { Get-Round ($received.count / $Step / 1000000) 1 } else { $null }
             sentMBps = if ($sent) { Get-Round ($sent.count / $Step / 1000000) 1 } else { $null }
         }
-        foreach ($extra in @("transfer_bytes", "transfer_file_ms", "signin_accepted", "signin_busy", "signin_ms", "archives_completed", "new_thumbnail_ms")) {
+        foreach ($extra in @("transfer_bytes", "transfer_file_ms", "signin_accepted", "signin_busy", "signin_failed", "signin_ms", "signin_rejected_ms", "signin_browse_ms", "archives_completed", "new_thumbnail_ms")) {
             $values = Get-Values $summary "$extra{level:$level}"
             if (-not $values) { continue }
             switch -Wildcard ($extra) {

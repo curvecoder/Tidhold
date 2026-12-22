@@ -132,6 +132,7 @@ public sealed class SettingLevelsTests
     [InlineData("Tidhold:Search:MaximumResults")]
     [InlineData("Tidhold:Thumbnails:Quality")]
     [InlineData("Tidhold:Files:FlushToDiskBytes")]
+    [InlineData("Tidhold:Passwords:BusyWarningInterval")]
     public void Find_WhenTheSettingProtectsNothing_IsPlain(string key)
     {
         var setting = Catalog.Find(key);

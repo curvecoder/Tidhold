@@ -1,3 +1,5 @@
+using Tidhold.Server.Passwords;
+
 namespace Tidhold.Server.Accounts;
 
 /// <summary>
@@ -28,6 +30,40 @@ internal sealed class CredentialCheckGate
         {
             addressLock.Release();
             throw;
+        }
+
+        return new Slot(addressLock, accountLock);
+    }
+
+    /// <summary>
+    /// For a password check: both locks are taken within what is left of <paramref name="wait"/>, which the hash computation
+    /// then spends from too. A burst of sign-ins at one account queues here, and the ones beyond the allowance are answered
+    /// busy instead of waiting for every check before them (ADR 0043).
+    /// </summary>
+    public async Task<IDisposable> EnterAsync(string addressKey, string accountKey, PasswordCheckWait wait, CancellationToken cancellationToken)
+    {
+        var addressLock = LockFor(_addressLocks, addressKey);
+        var accountLock = LockFor(_accountLocks, accountKey);
+        if (!await addressLock.WaitAsync(wait.Remaining, cancellationToken).ConfigureAwait(false))
+        {
+            throw wait.Exceeded();
+        }
+
+        bool entered;
+        try
+        {
+            entered = await accountLock.WaitAsync(wait.Remaining, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            addressLock.Release();
+            throw;
+        }
+
+        if (!entered)
+        {
+            addressLock.Release();
+            throw wait.Exceeded();
         }
 
         return new Slot(addressLock, accountLock);

@@ -93,7 +93,7 @@ C'est un conteneur LXC Proxmox comme celui pour lequel Tidhold a été conçu.
 | Scénario | Dans les objectifs | Au-delà | Première limite atteinte |
 |----------|--------------------|---------|--------------------------|
 | Navigation | 25 personnes (21 requêtes par seconde), 95 % des pages en 78 ms | 50 personnes : 0,7 à 4,3 s selon la série | La mémoire qui sert de cache, puis les lectures disque |
-| Connexions | 40 par seconde, 95 % en 19 ms | 80 demandées par seconde, 69 acceptées, avec jusqu'à 9 s d'attente | Le processeur (100 %) |
+| Connexions | 40 par seconde, 95 % en 19 ms | 160 demandées par seconde : 47 acceptées, les autres refusées par une 503 au bout de 5 s | Le processeur (100 %) |
 | Envois | 1 à 8 à la fois, sans erreur | | Les écritures disque : 33 à 36 Mo/s au total, quel que soit le nombre d'envois |
 | Téléchargements | Le même fichier pour 1 ou 2 personnes : 780 Mo/s | 4 à 16 fichiers différents à la fois : 30 à 35 Mo/s au total | Le processeur pour un fichier en mémoire, le disque pour les autres |
 | Partage | 8 visiteurs à la fois : page du lien en 134 ms, archive ZIP de 19 Mo en 2,5 s | 16 visiteurs : page du lien en 226 ms, archive en 4,9 s | Aucune ressource saturée : les archives s'attendent (processeur à 43 %) |
@@ -142,10 +142,26 @@ chose à la navigation, car les photos viennent toujours du même disque à 30 M
 seconde sur 4 processeurs parce que Tidhold calcule au plus 2 empreintes de mot de passe à la fois
 (`Tidhold:Passwords:MaximumConcurrentHashes`). C'est ce qui garde une rafale de connexions dans 512 Mo.
 
-Au-delà de ces rythmes, les connexions n'ont pas été refusées avec une erreur 503. Elles ont attendu, jusqu'à
-24 secondes pour 320 demandes par seconde, puis ont abouti. L'attente a lieu avant la limite des calculs d'empreintes,
-qui n'a jamais été épuisée. Sur un petit serveur, une rafale de connexions ralentit donc les autres requêtes tant
-qu'elle dure.
+Au-delà de ces rythmes, les premières séries n'ont refusé aucune connexion avec une erreur 503. Les connexions
+attendaient, jusqu'à 27 secondes pour 320 demandes par seconde, et les autres requêtes attendaient avec elles. C'est
+corrigé (voir la fin de cette page). Désormais, sur le profil de référence, les connexions que le processeur ne peut pas
+vérifier reçoivent une 503 avec `Retry-After` au bout de `Tidhold:Passwords:MaximumHashWait` (5 secondes). La
+navigation continue pendant la rafale. Pour le vérifier, une personne a affiché un dossier toutes les demi-secondes
+pendant chaque rafale :
+
+| Connexions demandées par seconde | 40 | 160 | 320 |
+|---|---|---|---|
+| Acceptées par seconde, avant la correction | 40 | 63 | 38 |
+| Acceptées par seconde, après | 40 | 47 | 43 |
+| Acceptées : 95 % en, avant la correction | 67 ms | 11 s | 25 s |
+| Acceptées : 95 % en, après | 127 ms | 5,0 s | 5,0 s |
+| Refusées avec une 503, après (aucune avant) : 95 % en | aucun refus | 5,0 s | 5,1 s |
+| Affichage d'un dossier pendant la rafale : 95 % en, avant la correction | 50 ms | 9,4 s | 6,9 s |
+| Affichage d'un dossier pendant la rafale : 95 % en, après | 29 ms | 48 ms | 57 ms |
+
+Pendant une telle rafale, un processeur accepte maintenant environ 45 connexions par seconde au lieu de 63. Le reste de
+son temps va aux connexions refusées et aux autres requêtes. Les chiffres à 2 et 4 processeurs du tableau
+ci-dessus datent d'avant la correction.
 
 ### Mémoire : 256 Mo, 512 Mo, 1 Go, 2 Go
 
@@ -306,6 +322,13 @@ Comparez ensuite avec les tableaux ci-dessus. Un disque à 30 Mo/s correspond au
 - **Un envoi interrompu était journalisé comme une erreur du serveur.** Un client qui partait au milieu d'un envoi (un
   téléphone qui perd le réseau, par exemple) laissait une erreur dans le journal, comptée dans l'alerte d'erreurs de
   l'administrateur. Il reçoit maintenant une réponse 400, sans erreur journalisée.
+- **Une rafale de connexions n'était jamais refusée et bloquait toutes les autres requêtes.** Deux causes s'ajoutaient.
+  L'attente d'un calcul d'empreinte ne commençait qu'une fois la connexion entrée dans le verrou de son compte. Ces
+  verrous ne laissent passer qu'une connexion par compte à la fois, si bien que cette attente ne s'épuisait jamais. Les
+  autres connexions s'entassaient dans les verrous, sans limite. Ensuite, les calculs tournaient sur les threads du pool
+  de .NET, qui n'en garde que deux ou trois sur un processeur. Quand les deux calculaient, toutes les autres requêtes
+  patientaient dans sa file, jusqu'à 3 500 tâches. L'attente compte maintenant dès l'arrivée de la connexion, et chaque
+  calcul tourne sur un thread à lui (ADR 0043).
 
 ## Relancer les tests
 

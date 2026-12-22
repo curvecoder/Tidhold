@@ -23,7 +23,7 @@ public sealed class DecoyPasswordHashTests
         var hasher = new RecordingHasher();
         var decoy = Decoy(hasher, new StoredHashCounts(Legacy: 2, Total: 2));
 
-        await decoy.VerifyAsync("unknown", "a password", Token);
+        await decoy.VerifyAsync("unknown", "a password", Wait(), Token);
 
         hasher.Verified.Should().ContainSingle().Which.Should().NotStartWith("$", "a legacy hash is base64 text with no PHC prefix");
     }
@@ -34,7 +34,7 @@ public sealed class DecoyPasswordHashTests
         var hasher = new RecordingHasher();
         var decoy = Decoy(hasher, new StoredHashCounts(Legacy: 0, Total: 3));
 
-        await decoy.VerifyAsync("unknown", "a password", Token);
+        await decoy.VerifyAsync("unknown", "a password", Wait(), Token);
 
         hasher.Verified.Should().ContainSingle().Which.Should().StartWith(RecordingHasher.Argon2idDecoy);
     }
@@ -46,9 +46,9 @@ public sealed class DecoyPasswordHashTests
         var census = new FixedCensus(new StoredHashCounts(Legacy: 1, Total: 1));
         var decoy = Decoy(hasher, census);
 
-        await decoy.VerifyAsync("unknown", "a password", Token);
+        await decoy.VerifyAsync("unknown", "a password", Wait(), Token);
         census.Counts = new StoredHashCounts(Legacy: 0, Total: 1);
-        await decoy.VerifyAsync("unknown", "a password", Token);
+        await decoy.VerifyAsync("unknown", "a password", Wait(), Token);
 
         hasher.Verified.Select(hash => hash.StartsWith('$')).Should().Equal(false, true);
     }
@@ -62,7 +62,7 @@ public sealed class DecoyPasswordHashTests
 
         foreach (var name in names)
         {
-            await decoy.VerifyAsync(name, "a password", Token);
+            await decoy.VerifyAsync(name, "a password", Wait(), Token);
         }
 
         hasher.Verified.Count(hash => !hash.StartsWith('$')).Should().BeInRange(50, 150);
@@ -76,7 +76,7 @@ public sealed class DecoyPasswordHashTests
 
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            await decoy.VerifyAsync("Alice", "a password", Token);
+            await decoy.VerifyAsync("Alice", "a password", Wait(), Token);
         }
 
         hasher.Verified.Select(hash => hash.StartsWith('$')).Distinct().Should().ContainSingle();
@@ -113,12 +113,14 @@ public sealed class DecoyPasswordHashTests
         second.Should().Be(first);
     }
 
+    private static PasswordCheckWait Wait() => new(TimeProvider.System, TimeSpan.FromSeconds(30));
+
     private static DecoyPasswordHash Decoy(RecordingHasher hasher, StoredHashCounts counts) => Decoy(hasher, new FixedCensus(counts));
 
     private static DecoyPasswordHash Decoy(RecordingHasher hasher, FixedCensus census)
     {
         var storage = Options.Create(new PasswordStorageOptions());
-        return new DecoyPasswordHash(hasher, Options.Create(new PasswordHasherOptions()), storage, new PasswordHashingGate(storage), census);
+        return new DecoyPasswordHash(hasher, Options.Create(new PasswordHasherOptions()), storage, new PasswordHashingGate(storage, TimeProvider.System), census);
     }
 
     private static async Task StoreHashAsync(TidholdServerFactory factory, string userName, string hash)

@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Tidhold.Server.Passwords;
 
 namespace Tidhold.Server.Tests;
@@ -43,6 +44,35 @@ public sealed class PasswordHashingGateTests
         (await overflow.Should().ThrowAsync<PasswordHashingBusyException>()).Which.RetryAfter.Should().Be(TimeSpan.FromSeconds(2));
         holder.SetResult(1);
         await held;
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenTheWaitWasSpentBeforehand_ThrowsBusyWithoutWaitingAgain()
+    {
+        var clock = new FakeTimeProvider();
+        var gate = new PasswordHashingGate(Options.Create(new PasswordStorageOptions { MaximumConcurrentHashes = 1, MaximumHashWait = LongWait }), clock);
+        var holder = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var held = gate.RunAsync(() => holder.Task, Token);
+        var wait = gate.StartWait();
+        clock.Advance(LongWait);
+
+        var overflow = gate.RunAsync(() => Task.FromResult(2), wait, Token);
+        var answeredAtOnce = await Task.WhenAny(overflow, Task.Delay(TimeSpan.FromSeconds(5), Token)) == overflow;
+
+        answeredAtOnce.Should().BeTrue("the time spent before the hash, in the locks of the address and the account, counts");
+        await ((Func<Task<int>>)(() => overflow)).Should().ThrowAsync<PasswordHashingBusyException>();
+        holder.SetResult(1);
+        await held;
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenCalledFromAThreadPoolThread_ComputesOutsideTheThreadPool()
+    {
+        var gate = Gate(slots: 1, LongWait);
+
+        var onPoolThread = await Task.Run(() => gate.RunAsync(() => Task.FromResult(Thread.CurrentThread.IsThreadPoolThread), Token), Token);
+
+        onPoolThread.Should().BeFalse("a computation holds its thread for tens of milliseconds, and the pool of a one-processor server has two");
     }
 
     [Fact]
@@ -97,5 +127,5 @@ public sealed class PasswordHashingGateTests
     }
 
     private static PasswordHashingGate Gate(int slots, TimeSpan wait) =>
-        new(Options.Create(new PasswordStorageOptions { MaximumConcurrentHashes = slots, MaximumHashWait = wait }));
+        new(Options.Create(new PasswordStorageOptions { MaximumConcurrentHashes = slots, MaximumHashWait = wait }), TimeProvider.System);
 }

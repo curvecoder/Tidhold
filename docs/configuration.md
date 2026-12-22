@@ -289,8 +289,9 @@ cost applies to new passwords and to each existing one at its next successful ch
 | `Tidhold:Passwords:HashMemoryMegabytes` | `19` | Memory one hash computation fills, between 1 and 1024 megabytes. More memory makes each guess of a stolen hash dearer. |
 | `Tidhold:Passwords:HashIterations` | `2` | Passes of Argon2id over that memory, between 1 and 16. Each pass adds time to every sign-in. |
 | `Tidhold:Passwords:MaximumConcurrentHashes` | `2` | Hash computations that may run at once, at least 1. Each one holds `HashMemoryMegabytes` while it runs: the default keeps a burst of sign-ins under 40 MB. Read at start. |
-| `Tidhold:Passwords:MaximumHashWait` | `00:00:05` | How long a sign-in or a password change waits for a free computation. After it, the server answers `503` with `Retry-After`, and nothing is counted against the account or the address. |
+| `Tidhold:Passwords:MaximumHashWait` | `00:00:05` | How long a sign-in or a password change waits for a free computation, counted from its arrival: the time spent behind other checks of the same account or address counts too. After it, the server answers `503` with `Retry-After`, and nothing is counted against the account or the address. |
 | `Tidhold:Passwords:LegacyHashCheckInterval` | `00:05:00` | How often Tidhold counts the accounts that still hold a password hash written before Argon2id, zero or more. While one remains, the answer to an unknown user name also takes the time of such a check, so response times do not tell which accounts exist. |
+| `Tidhold:Passwords:BusyWarningInterval` | `00:01:00` | Shortest time between two warnings in the journal saying that the server answered `503` because every hash computation stayed taken, greater than zero. The requests refused in between are counted in the next warning, so a flood of sign-ins does not fill the journal. |
 | `Tidhold:Passwords:RefuseLeakedPasswords` | `true` | Refuses a new account or link password found in the list of about 100,000 leaked passwords shipped with Tidhold, whatever its case. No outside service is asked. |
 
 ## Sign-in protection

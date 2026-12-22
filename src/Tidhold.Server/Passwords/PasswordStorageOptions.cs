@@ -27,6 +27,12 @@ internal sealed class PasswordStorageOptions
     /// </summary>
     public TimeSpan LegacyHashCheckInterval { get; init; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// Shortest time between two warnings that the server answered 503 because every computation stayed taken. The requests
+    /// refused in between are counted in the next warning, so a flood of sign-ins does not fill the journal.
+    /// </summary>
+    public TimeSpan BusyWarningInterval { get; init; } = TimeSpan.FromMinutes(1);
+
     /// <summary>Whether a new password found in the list of leaked passwords shipped with Tidhold is refused.</summary>
     public bool RefuseLeakedPasswords { get; init; } = true;
 }

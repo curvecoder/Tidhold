@@ -43,10 +43,25 @@ with the request and lasts `MaximumHashWait` (5 seconds) at most. The hasher its
 by any other path, with the same bounded wait, so the bound holds everywhere. The sign-in takes it inside the address and
 account locks, so parallel guesses at one account hold one computation at most.
 
+The wait counts from the start of the check, not from the moment the check reaches the gate: the time a sign-in spends
+in the address and account locks is taken from the same `MaximumHashWait`. Load tests showed why (see
+`docs/operations/capacity.md`). With the wait counted only at the gate, the account locks let at most one sign-in per
+account reach it, so the queue at the gate never lasted 5 seconds. Bursts of 160 and 320 sign-ins per second on one
+processor then queued in the account locks for up to 11 and 27 seconds, and no request was ever answered busy.
+
+The computation itself runs on a thread started for it, outside the thread pool. Identity calls the hasher
+synchronously, and Argon2id holds its thread for tens of milliseconds of processor work. On one processor the pool keeps
+two or three threads under such a load, so two computations on pool threads left every other request queued behind
+them: the same tests measured up to 3,500 queued work items, and a folder listing took 9 to 15 seconds during the burst.
+Only the part of the work before its first asynchronous wait runs on that thread, which is where Identity checks the
+password. What follows goes back to the pool.
+
 When the wait runs out, the server answers `503` with `Retry-After` and "The server is busy. Try again in a moment.", and
 the link page shows the same in HTML. An overload is not an authentication failure: the password was not checked, so
 nothing is counted against the account or the address, and nothing is written to the security log that fail2ban reads.
-A warning goes to the server log instead.
+A warning goes to the server log instead. It is written once per `BusyWarningInterval` (1 minute) at most and
+reports how many requests were refused since the previous one, because a flood of sign-ins would otherwise write a
+journal line per request to a slow disk.
 
 **Bound on the cost of a stored hash.** A hash read from the database carries its own memory and passes. A corrupted or
 tampered row with `m=4194304` or `t=1000000000` would hold a computation for minutes at each attempt, or take the process

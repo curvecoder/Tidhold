@@ -23,8 +23,10 @@ internal static class PasswordsRegistration
             .Validate(options => options.MaximumConcurrentHashes >= 1, $"The setting {section}:MaximumConcurrentHashes must be at least 1.")
             .Validate(options => options.MaximumHashWait > TimeSpan.Zero, $"The setting {section}:MaximumHashWait must be greater than zero.")
             .Validate(options => options.LegacyHashCheckInterval >= TimeSpan.Zero, $"The setting {section}:LegacyHashCheckInterval cannot be negative.")
+            .Validate(options => options.BusyWarningInterval > TimeSpan.Zero, $"The setting {section}:BusyWarningInterval must be greater than zero.")
             .ValidateOnStart();
         services.AddSingleton<PasswordHashingGate>();
+        services.AddSingleton<BusyWarningThrottle>();
         services.AddSingleton<IStoredHashCensus, StoredHashCensus>();
         services.AddSingleton<LeakedPasswordList>();
         services.AddSingleton<IPasswordHasher<TidholdUser>, Argon2idPasswordHasher<TidholdUser>>();
