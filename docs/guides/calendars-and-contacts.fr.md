@@ -96,14 +96,20 @@ Nextcloud et la plupart des services savent les exporter. Le nom de leurs menus 
 1. Ouvrez l'écran **Agendas et contacts**.
 2. Cliquez sur **Importer** sur la ligne de l'agenda ou du carnet d'adresses à remplir. Pour un agenda qu'une autre
    personne partage avec vous et vous laisse modifier, le bouton se trouve dans la liste **Partagés avec vous**.
-3. Choisissez le fichier. Tidhold affiche sous la ligne le nombre d'éléments ajoutés et remplacés, ainsi que les
-   éléments refusés avec leur motif, dans la limite des 20 premiers.
+3. Choisissez le fichier. Tidhold affiche sous la ligne le nombre d'éléments ajoutés, remplacés et déjà présents à
+   l'identique, ainsi que les éléments refusés avec leur motif, dans la limite des 20 premiers.
 
 À quoi s'attendre :
 
 - **Un élément déjà présent**, c'est-à-dire un événement ou une fiche de même identifiant (`UID`), est remplacé par la
-  version du fichier et compté parmi les éléments remplacés. Importer deux fois le même agenda n'ajoute donc rien en
-  double. Les fiches sans identifiant, que certains services exportent ainsi, sont en revanche ajoutées à chaque import.
+  version du fichier et compté parmi les éléments remplacés. Si les deux versions sont identiques, rien n'est écrit et
+  l'élément est compté comme inchangé : les appareils n'ont rien à récupérer de nouveau. Importer deux fois le même
+  agenda n'ajoute donc rien en double.
+- **Les fiches sans identifiant**, comme celles qu'exporte Google Contacts, en reçoivent un que Tidhold calcule à partir
+  de leur contenu. Importer de nouveau le même fichier les retrouve et n'ajoute rien en double. Une fiche modifiée entre
+  deux imports reçoit un autre identifiant : elle s'ajoute à côté de l'ancienne, qu'il vous reste à supprimer. Une fiche
+  présente deux fois dans le fichier n'est importée qu'une fois. Les événements sans identifiant sont refusés, comme ils
+  le seraient à l'écriture depuis un appareil.
 - **Les éléments refusés** n'empêchent pas l'import des autres. Les fiches au format vCard 2.1, celui des anciens
   téléphones et de certains exports d'Outlook, sont refusées : exportez-les à nouveau en vCard 3.0 ou 4.0. Les entrées
   de journal sont refusées elles aussi, car un agenda ne les conserve pas.

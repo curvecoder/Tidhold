@@ -50,7 +50,19 @@ A refused object does not stop the others. The report lists the first 20 refusal
 (`not-valid`, `unsupported-component`, `unsupported-version`, `too-large`, `duplicate-uid`), and counts them all.
 
 **Same `UID`, same object.** An object whose `UID` the collection already holds replaces it under its existing name,
-and is counted as replaced. A new object takes a random name. Importing the same calendar twice adds nothing twice.
+and is counted as replaced. When the stored text is the same, nothing is written, the object takes no revision and is
+counted as unchanged: devices have nothing to fetch. Only an object of the same size is read back to compare. A new
+object takes a random name. Importing the same calendar twice adds nothing twice.
+
+**A `UID` derived from the content for cards without one (T46).** Google Contacts exports cards without `UID`, and a
+`PUT` gives such a card its resource name as `UID`, so each import of the same file added every card again. At import,
+a card without `UID` now receives `urn:tidhold:import:` followed by the SHA-256, in hexadecimal, of its unfolded lines
+without `REV` and `PRODID`, which an export rewrites each time. The line is written into the stored card before its end
+line, so the card keeps that `UID` in every later import and on every device. Different cards get different `UID`s.
+The same card twice in one file is imported once instead of being refused as `duplicate-uid`. A card edited between two
+imports gets another `UID` and is added beside the old one: without an identifier in the file, nothing tells an edit
+from another contact. Events without `UID` stay refused as `not-valid`: RFC 5545 requires it, a device's `PUT` refuses
+them, and the exports tried always carry one.
 
 **One transaction, one revision per object.** The writes run in one transaction that first raises the revision of the
 collection, as a `PUT` does, so devices writing at the same moment wait for it. Each object takes its own revision, and
@@ -91,6 +103,12 @@ says why it stopped and how many were left out.
 - **Cons**: the file would count twice in the storage, and a file of the home would have to be cleaned up.
 - **Why not**: calendar files are small. A body of 10 MiB at most needs no resumable upload.
 
+### Matching cards without `UID` by their name
+
+- **Pros**: an edited card would replace its old version.
+- **Cons**: two contacts with the same name would become one, and the first would be lost.
+- **Why not**: a duplicate the owner deletes costs less than a contact lost without notice.
+
 ## Consequences
 
 ### Positive
@@ -102,7 +120,7 @@ says why it stopped and how many were left out.
 ### Negative
 
 - A client asking for vCard 4.0 does not receive the cards stored in 3.0, and the other way round.
-- Cards without a `UID`, as some services export them, are added again by each import of the same file.
+- A card without a `UID` that was edited between two imports is added again beside the old version.
 - An import holds up to the whole file in memory, a few times its size as text, for the time it runs.
 
 ### Risks

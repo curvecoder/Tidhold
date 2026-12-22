@@ -271,6 +271,9 @@ Un administrateur peut déplacer le dossier personnel d'un utilisateur vers un a
 | `Tidhold:PublicLinks:MaximumDropFilesPerLink` | `1000` | Nombre total de fichiers qu'un lien de dépôt peut recevoir, quelle que soit leur taille. Au moins égal à `MaximumDropFiles`. |
 | `Tidhold:PublicLinks:MaximumConcurrentDropsPerLink` | `2` | Nombre d'envois simultanés qu'un lien de dépôt accepte. Ces envois ne prennent jamais sur ceux du propriétaire du lien. Au moins 1. |
 | `Tidhold:PublicLinks:UnlockFormMaximumBytes` | `4096` | Taille maximale, en octets, du formulaire de mot de passe envoyé par un visiteur. Au moins 64. |
+| `Tidhold:PublicLinks:ExpiredLinkRetention` | `30.00:00:00` | Durée pendant laquelle un lien expiré reste affiché sur la page **Liens publics**, où son propriétaire peut le prolonger, avant que le serveur ne le supprime. Entre zéro et 3650 jours. Avec zéro, un lien disparaît au premier passage qui suit son expiration. Seul le lien est supprimé : les fichiers du dossier restent, y compris ceux déposés par un lien de dépôt. |
+| `Tidhold:PublicLinks:ExpiredLinkCleanupInterval` | `01:00:00` | Intervalle entre deux suppressions des liens expirés depuis plus de `ExpiredLinkRetention`. Au moins une minute. Lu au démarrage. |
+| `Tidhold:PublicLinks:ExpiredLinkCleanupBatchSize` | `500` | Nombre maximal de liens expirés supprimés par instruction, entre 1 et 100000. Un long arriéré ne bloque ainsi jamais la base longtemps. |
 
 ## Miniatures
 

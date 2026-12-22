@@ -70,7 +70,7 @@ internal sealed class SettingsCatalog
     /// and link lifetimes, request limits, the block list and the automatic bans, the size of the allowed networks lists, the
     /// security log, the limits that bound a hostile file in the
     /// thumbnail and conversion processes, the directory search and the chat directory that could list every account, and the
-    /// alerts. Also the settings that decide how long users' trash, versions, messages and activity are kept: shortening them
+    /// alerts. Also the settings that decide how long users' trash, versions, messages, activity and expired links are kept: shortening them
     /// deletes that data at the next purge. A stolen session alone cannot change them (ADR 0037).
     /// </summary>
     private static readonly FrozenSet<string> SensitiveKeys = new[]
@@ -95,7 +95,7 @@ internal sealed class SettingsCatalog
         "Tidhold:Previews:SourceMaximumBytes", "Tidhold:Previews:OutputMaximumBytes", "Tidhold:Previews:CacheMaximumBytes",
         "Tidhold:PublicLinks:PasswordMinimumLength", "Tidhold:PublicLinks:PasswordMaximumLength", "Tidhold:PublicLinks:UnlockMaxFailures",
         "Tidhold:PublicLinks:UnlockLockoutDuration", "Tidhold:PublicLinks:UnlockLifetime", "Tidhold:PublicLinks:TrackedLinks",
-        "Tidhold:PublicLinks:UnlockFormMaximumBytes", "Tidhold:PublicLinks:MaximumLifetime",
+        "Tidhold:PublicLinks:UnlockFormMaximumBytes", "Tidhold:PublicLinks:MaximumLifetime", "Tidhold:PublicLinks:ExpiredLinkRetention",
         "Tidhold:RateLimiting:PermitLimit", "Tidhold:RateLimiting:Window",
         "Tidhold:Security:EventInterval", "Tidhold:Security:MaximumPathLength", "Tidhold:Security:QueueCapacity", "Tidhold:Security:TrackedClients",
         "Tidhold:Shares:DirectoryQueryMinimumLength", "Tidhold:Shares:DirectorySearchLimit", "Tidhold:Shares:DirectorySearchWindow", "Tidhold:Shares:DirectoryMaximumResults",

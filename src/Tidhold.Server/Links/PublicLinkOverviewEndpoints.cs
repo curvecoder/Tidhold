@@ -17,8 +17,8 @@ internal static class PublicLinkOverviewEndpoints
             return TypedResults.Unauthorized();
         }
 
-        // Expired links are only removed when their owner makes a new link, so their number has no bound of its own. The latest
-        // expiries are kept: every link that still works expires after every expired one, so the working links are never cut.
+        // Expired links stay for the whole retention, so their number has no bound of its own. The latest expiries are kept:
+        // every link that still works expires after every expired one, so the working links are never cut.
         var maximum = options.Value.MaximumListedLinks;
         var links = await database.PublicLinks.AsNoTracking()
             .Where(link => link.OwnerId == userId)

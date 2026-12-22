@@ -71,6 +71,57 @@ public sealed class CalendarImportTests
     }
 
     [Fact]
+    public async Task Import_WhenAGoogleContactsExportIsImportedTwice_StoresEachCardOnceAndCountsThemAsUnchanged()
+    {
+        using var test = await PimTestAccount.StartAsync();
+        var book = await OwnedAsync(test.Session, "addressbook");
+        var file = await File.ReadAllBytesAsync(PimFileSplitterTests.FixturePath("google-contacts.vcf"), Token);
+        (await ImportAsync(test.Session, book.Id, file)).Dispose();
+        var token = await SyncTokenAsync(test.Client, book.Href, string.Empty);
+
+        using var again = await ImportAsync(test.Session, book.Id, file);
+        var report = await ReportOf(again);
+        using var listing = await test.Client.SendAsync(Propfind(book.Href, "1"), Token);
+
+        report.GetProperty("imported").GetInt32().Should().Be(0);
+        report.GetProperty("updated").GetInt32().Should().Be(0);
+        report.GetProperty("unchanged").GetInt32().Should().Be(3);
+        Hrefs(await MultistatusAsync(listing)).Should().HaveCount(4);
+        (await SyncTokenAsync(test.Client, book.Href, string.Empty)).Should().Be(token);
+    }
+
+    [Fact]
+    public async Task Import_WhenAGoogleCalendarExportIsImportedTwice_CountsEveryEventAsUnchanged()
+    {
+        using var test = await PimTestAccount.StartAsync();
+        var calendar = await OwnedAsync(test.Session, "calendar");
+        var file = await File.ReadAllBytesAsync(PimFileSplitterTests.FixturePath("google-calendar.ics"), Token);
+        (await ImportAsync(test.Session, calendar.Id, file)).Dispose();
+
+        using var again = await ImportAsync(test.Session, calendar.Id, file);
+        var report = await ReportOf(again);
+
+        report.GetProperty("imported").GetInt32().Should().Be(0);
+        report.GetProperty("updated").GetInt32().Should().Be(0);
+        report.GetProperty("unchanged").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Import_WhenACardWithoutUidWasEditedSinceTheLastImport_AddsTheEditedCardBesideTheOldOne()
+    {
+        using var test = await PimTestAccount.StartAsync();
+        var book = await OwnedAsync(test.Session, "addressbook");
+        const string card = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ana\r\nN:;Ana;;;\r\nEND:VCARD\r\n";
+        (await ImportAsync(test.Session, book.Id, Encoding.UTF8.GetBytes(card))).Dispose();
+
+        using var again = await ImportAsync(test.Session, book.Id, Encoding.UTF8.GetBytes(card.Replace("END:VCARD", "TEL:+33 6 00 00 00 09\r\nEND:VCARD", StringComparison.Ordinal)));
+        var report = await ReportOf(again);
+
+        report.GetProperty("imported").GetInt32().Should().Be(1);
+        report.GetProperty("unchanged").GetInt32().Should().Be(0);
+    }
+
+    [Fact]
     public async Task Import_WhenOneObjectIsNotValid_RefusesItWithItsReasonAndStoresTheOthers()
     {
         using var test = await PimTestAccount.StartAsync();

@@ -18,10 +18,11 @@ internal enum PimImportStop
 }
 
 /// <summary>
-/// What an import stored: new objects, objects replaced because the collection held their <c>UID</c>, the objects left
-/// unwritten after a stop, and the bytes added to the collection, negative when the replacements are shorter.
+/// What an import stored: new objects, objects replaced because the collection held their <c>UID</c>, objects left as they
+/// were because the collection held them word for word, the objects left unwritten after a stop, and the bytes added to the
+/// collection, negative when the replacements are shorter.
 /// </summary>
-internal sealed record PimImportOutcome(int Imported, int Updated, PimImportStop Stop, int NotImported, long AddedBytes);
+internal sealed record PimImportOutcome(int Imported, int Updated, int Unchanged, PimImportStop Stop, int NotImported, long AddedBytes);
 
 /// <summary>
 /// Stores the objects of an imported file in one transaction, which first raises the revision of the collection, as a
@@ -38,8 +39,9 @@ internal sealed class PimImportWriter(TidholdDbContext database, IOptions<Calend
 
     /// <summary>
     /// Stores <paramref name="objects"/> in their order. An object whose <c>UID</c> the collection already holds replaces it
-    /// under its own name. The import stops before the first object that would pass the collection's limit or
-    /// <paramref name="availableBytes"/>: the objects stored before it stay, and no object is ever written in part.
+    /// under its own name, unless the stored text is the same: then nothing is written and devices have nothing to fetch.
+    /// The import stops before the first object that would pass the collection's limit or <paramref name="availableBytes"/>:
+    /// the objects stored before it stay, and no object is ever written in part.
     /// </summary>
     public async Task<PimImportOutcome> WriteAsync(Guid collectionId, IReadOnlyList<PimImportObject> objects, long availableBytes, CancellationToken cancellationToken)
     {
@@ -49,11 +51,17 @@ internal sealed class PimImportWriter(TidholdDbContext database, IOptions<Calend
             var revision = await RaiseRevisionAsync(collectionId, cancellationToken).ConfigureAwait(false);
             var stored = await StoredAsync(collectionId, cancellationToken).ConfigureAwait(false);
             var count = stored.Count;
-            var (imported, updated, added, pending) = (0, 0, 0L, 0);
+            var (imported, updated, unchanged, added, pending) = (0, 0, 0, 0L, 0);
             var stop = PimImportStop.None;
             foreach (var item in objects)
             {
                 var existing = stored.GetValueOrDefault(item.Facts.Uid);
+                if (existing is not null && await HoldsSameTextAsync(collectionId, existing, item, cancellationToken).ConfigureAwait(false))
+                {
+                    unchanged++;
+                    continue;
+                }
+
                 stop = StopBefore(item, existing, count, added, availableBytes);
                 if (stop != PimImportStop.None)
                 {
@@ -83,7 +91,7 @@ internal sealed class PimImportWriter(TidholdDbContext database, IOptions<Calend
             }
 
             var written = imported + updated;
-            var outcome = new PimImportOutcome(imported, updated, stop, objects.Count - written, added);
+            var outcome = new PimImportOutcome(imported, updated, unchanged, stop, objects.Count - written - unchanged, added);
             if (written == 0)
             {
                 return outcome;
@@ -106,6 +114,22 @@ internal sealed class PimImportWriter(TidholdDbContext database, IOptions<Calend
         }
 
         return added + item.Bytes - (existing?.Size ?? 0) > availableBytes ? PimImportStop.Quota : PimImportStop.None;
+    }
+
+    // Only an object of the same size is read back, so a file of edited objects costs no more than before.
+    private async Task<bool> HoldsSameTextAsync(Guid collectionId, StoredObject existing, PimImportObject item, CancellationToken cancellationToken)
+    {
+        if (existing.Size != item.Bytes)
+        {
+            return false;
+        }
+
+        var text = await database.PimObjects.AsNoTracking()
+            .Where(stored => stored.CollectionId == collectionId && stored.Name == existing.Name)
+            .Select(stored => stored.Data)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return string.Equals(text, item.Text, StringComparison.Ordinal);
     }
 
     private async Task<long> RaiseRevisionAsync(Guid collectionId, CancellationToken cancellationToken)

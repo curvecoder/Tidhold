@@ -110,6 +110,7 @@ public sealed class SettingLevelsTests
     [InlineData("Tidhold:Versions:Enabled")]
     [InlineData("Tidhold:Chat:RetentionDays")]
     [InlineData("Tidhold:Activity:RetentionDays")]
+    [InlineData("Tidhold:PublicLinks:ExpiredLinkRetention")]
     [InlineData("Tidhold:Passwords:HashMemoryMegabytes")]
     [InlineData("Tidhold:Passwords:HashIterations")]
     [InlineData("Tidhold:Passwords:MaximumConcurrentHashes")]

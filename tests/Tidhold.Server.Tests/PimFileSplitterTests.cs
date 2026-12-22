@@ -78,7 +78,61 @@ public sealed class PimFileSplitterTests
         split.Parts.Select(part => (part.Label, part.Refusal)).Should().Equal(("Lost", PimImportReasons.NotValid));
     }
 
+    [Fact]
+    public async Task SplitAsync_WhenCardsHaveNoUid_GivesEachOneAUidDerivedFromItsContent()
+    {
+        using var first = new StreamReader(FixturePath("google-contacts.vcf"));
+        using var second = new StreamReader(FixturePath("google-contacts.vcf"));
+
+        var once = await PimFileSplitter.SplitAsync(first, PimKind.AddressBook, maximumObjects: 100, Token);
+        var twice = await PimFileSplitter.SplitAsync(second, PimKind.AddressBook, maximumObjects: 100, Token);
+
+        var uids = once.Parts.Select(part => UidOf(part.Text)).ToList();
+        uids.Should().OnlyContain(uid => uid.StartsWith(PimDerivedUid.Prefix, StringComparison.Ordinal));
+        uids.Should().OnlyHaveUniqueItems();
+        twice.Parts.Select(part => UidOf(part.Text)).Should().Equal(uids);
+        once.Parts.Select(part => part.Label).Should().Equal("Jeanne Martin", "Paul Durand", "Cabinet médical");
+    }
+
+    [Fact]
+    public async Task SplitAsync_WhenACardWithoutUidDiffersOnlyByItsRevision_GivesItTheSameUid()
+    {
+        const string card = "BEGIN:VCARD\r\nVERSION:3.0\r\nPRODID:{0}\r\nFN:Ana\r\nREV:{1}\r\nEND:VCARD\r\n";
+        using var first = new StringReader(string.Format(System.Globalization.CultureInfo.InvariantCulture, card, "-//One//EN", "20260101T000000Z"));
+        using var second = new StringReader(string.Format(System.Globalization.CultureInfo.InvariantCulture, card, "-//Two//EN", "20261222T000000Z"));
+
+        var once = await PimFileSplitter.SplitAsync(first, PimKind.AddressBook, maximumObjects: 100, Token);
+        var twice = await PimFileSplitter.SplitAsync(second, PimKind.AddressBook, maximumObjects: 100, Token);
+
+        UidOf(twice.Parts.Single().Text).Should().Be(UidOf(once.Parts.Single().Text));
+    }
+
+    [Fact]
+    public async Task SplitAsync_WhenTheFileHoldsTheSameCardWithoutUidTwice_KeepsItOnce()
+    {
+        const string card = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ana\r\nEND:VCARD\r\n";
+        using var reader = new StringReader(card + card + "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Bob\r\nEND:VCARD\r\n");
+
+        var split = await PimFileSplitter.SplitAsync(reader, PimKind.AddressBook, maximumObjects: 100, Token);
+
+        split.Parts.Select(part => part.Label).Should().Equal("Ana", "Bob");
+    }
+
+    [Fact]
+    public async Task SplitAsync_WhenACardHasItsOwnUid_KeepsItAsWritten()
+    {
+        const string card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:urn:uuid:1\r\nFN:Ana\r\nEND:VCARD\r\n";
+        using var reader = new StringReader(card);
+
+        var split = await PimFileSplitter.SplitAsync(reader, PimKind.AddressBook, maximumObjects: 100, Token);
+
+        split.Parts.Single().Text.Should().Be(card);
+    }
+
     internal static string FixturePath(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
+
+    private static string UidOf(string? text) =>
+        (text ?? string.Empty).Split("\r\n").Where(line => line.StartsWith("UID:", StringComparison.Ordinal)).Select(line => line[4..]).Should().ContainSingle().Subject;
 
     private static int CountOf(string text, string line) => text.Split("\r\n").Count(entry => string.Equals(entry, line, StringComparison.Ordinal));
 }

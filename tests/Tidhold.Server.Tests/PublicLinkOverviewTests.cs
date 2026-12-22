@@ -23,7 +23,6 @@ public sealed class PublicLinkOverviewTests
         await ana.CreateFolderAsync("Party");
         await ana.LinkAsync("report.pdf", password: "long enough", downloadLimit: 3, expiresAt: clock.GetUtcNow().AddDays(1));
         await DropLinkAsync(ana, "Party", clock.GetUtcNow().AddDays(2));
-        // Made last: making a link removes the expired links of its owner.
         await ana.LinkAsync("old.pdf", expiresAt: clock.GetUtcNow().AddMinutes(1));
         clock.Advance(TimeSpan.FromMinutes(2));
 
@@ -225,7 +224,7 @@ public sealed class PublicLinkOverviewTests
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
-    // Making a link through the API removes the expired links of its owner: the active one is written directly beside the expired one.
+    // A working link written directly, so that the test does not depend on the checks of a new link.
     private static async Task AddActiveLinkInDatabaseAsync(TidholdServerFactory factory, Guid ownerId, string path, DateTimeOffset expiresAt)
     {
         await using var scope = factory.Services.CreateAsyncScope();

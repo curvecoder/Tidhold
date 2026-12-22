@@ -29,7 +29,8 @@ buttons <kbd>3</kbd>.
 
 - The address of a link is shown only once, when you make it. The page cannot copy it again. To send a link again, make a
   new one from the file or folder. See [Public links](10-public-links.md).
-- An expired link stays on the page until you make a new link, which removes the expired ones.
+- An expired link stays on the page for 30 days, unless the administrator chose another delay, so that you can extend it.
+  The server then removes the link. The file or folder it opened stays, and so do the files received through a drop link.
 - A new expiry follows the same rule as a new link: 90 days at most by default, counted from today. See
   [Public links](../configuration.md#public-links) in the configuration reference.
 - A link to a file or folder deleted outside Tidhold cannot be extended. Delete it and make a new one.

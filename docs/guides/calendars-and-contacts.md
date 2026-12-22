@@ -89,14 +89,18 @@ Nextcloud and most services export them. The names of their menus change between
 1. Open the **Calendars and contacts** screen.
 2. Choose **Import** on the row of the calendar or address book to fill. For a calendar someone shares with you and
    lets you edit, the button is in the **Shared with you** list.
-3. Pick the file. Tidhold shows under the row how many items it added, how many it replaced, and the items it refused
-   with the reason for each, the first 20 of them.
+3. Pick the file. Tidhold shows under the row how many items it added, how many it replaced, how many were already here
+   unchanged, and the items it refused with the reason for each, the first 20 of them.
 
 What to expect:
 
 - **An item that is already here**, an event or a card with the same identifier (`UID`), is replaced by the version in
-  the file and counted as replaced. Importing the same calendar twice therefore adds nothing twice. Cards without an
-  identifier, as some services export them, are added again by each import.
+  the file and counted as replaced. When both versions are identical, nothing is written and the item is counted as
+  unchanged, so devices have nothing to fetch again. Importing the same calendar twice therefore adds nothing twice.
+- **Cards without an identifier**, as Google Contacts exports them, receive one that Tidhold computes from their
+  content. Importing the same file again finds them and adds nothing twice. A card edited in the meantime gets another
+  identifier, so it is added beside the old one, which you delete yourself. A card that appears twice in the file is
+  imported once. Events without an identifier are refused, as a device's write would be.
 - **Refused items** do not stop the others. Cards in vCard 2.1, the format of old phones and of some Outlook exports,
   are refused: export them again in vCard 3.0 or 4.0. Journal entries are refused too, since a calendar does not keep
   them.

@@ -533,6 +533,8 @@ export interface ImportReport {
   imported: number
   /** Objects replaced because the collection held their UID. */
   updated: number
+  /** Objects the collection already held word for word, left as they were. */
+  unchanged: number
   refusedCount: number
   /** The first refused objects, at most 20. */
   refused: ImportRefusal[]

@@ -56,4 +56,5 @@
 | T43 | Public links page: every share and drop link of the account with its expiry and downloads, extended or removed from one place | done (ADR 0047) |
 | T44 | Deleted calendars and address books go to the trash, and a clear page instead of an error when the server is opened in plain HTTP without the proxy | done (ADR 0048) |
 | T45 | vCard 4 accepted for contacts, import of `.ics` and `.vcf` files from the interface | done (ADR 0049) |
+| T46 | Expired public links removed in the background, and contacts without UID no longer duplicated by a second import | done (ADR 0047, ADR 0049) |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

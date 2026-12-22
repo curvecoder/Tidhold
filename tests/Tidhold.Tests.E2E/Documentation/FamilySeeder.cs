@@ -229,7 +229,7 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
         var drop = await files.CreateLinkAsync(Party, password: null, drop: true);
         await page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Public link" }).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Close" }).ClickAsync();
 
-        // Made last and expired by hand: making a link removes the expired links of its owner.
+        // Expired by hand, three days ago: it stays listed for the retention of expired links.
         var papers = await FilesPage.OpenAsync(page, fixture.BaseAddress, Papers);
         await papers.CreateLinkAsync(InsuranceFile, password: "Assurance-2026");
         await page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Public link" }).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Close" }).ClickAsync();

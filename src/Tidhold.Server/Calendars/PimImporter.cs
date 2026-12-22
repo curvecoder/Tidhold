@@ -172,6 +172,7 @@ internal sealed class PimImporter(
     private static ImportReport ReportOf(PimImportOutcome outcome, List<ImportRefusal> refused) => new(
         outcome.Imported,
         outcome.Updated,
+        outcome.Unchanged,
         refused.Count,
         [.. refused.Take(ListedRefusals)],
         outcome.Stop switch

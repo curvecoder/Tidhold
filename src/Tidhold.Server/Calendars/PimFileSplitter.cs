@@ -120,13 +120,14 @@ internal static class PimFileSplitter
         && string.Equals(content.Name, tag, StringComparison.Ordinal)
         && (name is null || string.Equals(content.Value.Trim(), name, StringComparison.OrdinalIgnoreCase));
 
+    // A card without a UID receives one derived from its content, written into its text, so that importing the same file
+    // again finds the cards it added (ADR 0049). The same card twice in a file is kept once: it is one contact.
     private static async Task<PimFileSplit> SplitCardsAsync(TextReader reader, int maximumObjects, CancellationToken cancellationToken)
     {
         var parts = new List<PimFilePart>();
-        var card = new StringBuilder();
-        var depth = 0;
-        string? name = null;
-        string? uid = null;
+        var derivedUids = new HashSet<string>(StringComparer.Ordinal);
+        using var card = new PimFileCard();
+        var (depth, position) = (0, 0);
         await foreach (var line in LinesAsync(reader, cancellationToken).ConfigureAwait(false))
         {
             if (depth == 0)
@@ -142,29 +143,80 @@ internal static class PimFileSplitter
                     return new PimFileSplit(parts, TooMany: true);
                 }
 
-                card.Clear();
-                (name, uid) = (null, null);
+                card.Start(++position);
             }
 
-            card.Append(line.Raw).Append(LineEnd);
             depth += IsBegin(line) ? 1 : 0;
             depth -= IsEnd(line) ? 1 : 0;
-            if (depth == 1 && line.Content is { Name: "FN" or "UID" } content)
+            card.Add(line, depth);
+            if (depth > 0)
             {
-                (name, uid) = string.Equals(content.Name, "FN", StringComparison.Ordinal) ? (content.Value, uid) : (name, content.Value);
+                continue;
             }
 
-            if (depth == 0)
+            var (text, derivedUid) = card.Finish();
+            if (derivedUid is null || derivedUids.Add(derivedUid))
             {
-                parts.Add(new PimFilePart(parts.Count + 1, LabelOf(name ?? uid), card.ToString(), null));
+                parts.Add(new PimFilePart(card.Position, card.Label, text, null));
             }
         }
 
         if (depth > 0)
         {
-            parts.Add(new PimFilePart(parts.Count + 1, LabelOf(name ?? uid), null, PimImportReasons.NotValid));
+            parts.Add(new PimFilePart(card.Position, card.Label, null, PimImportReasons.NotValid));
         }
 
         return new PimFileSplit(parts, TooMany: false);
+    }
+
+    /// <summary>The card being read: its physical lines as written, its name and its <c>UID</c>.</summary>
+    private sealed class PimFileCard : IDisposable
+    {
+        private readonly StringBuilder _text = new();
+        private readonly PimDerivedUid _derived = new();
+        private int _lastLineStart;
+        private string? _name;
+        private string? _uid;
+
+        /// <summary>Its rank among the cards of the file, from 1.</summary>
+        public int Position { get; private set; }
+
+        public string Label => LabelOf(_name ?? _uid);
+
+        public void Start(int position)
+        {
+            _text.Clear();
+            (_name, _uid, Position) = (null, null, position);
+            _derived.Take();
+        }
+
+        /// <summary>Adds a line, with the depth it leaves: 1 for the card's own properties, 0 once the card is closed.</summary>
+        public void Add(PimFileLine line, int depth)
+        {
+            _lastLineStart = _text.Length;
+            _text.Append(line.Raw).Append(LineEnd);
+            _derived.Add(line);
+            if (depth == 1 && line.Content is { Name: "FN" or "UID" } content)
+            {
+                (_name, _uid) = string.Equals(content.Name, "FN", StringComparison.Ordinal) ? (content.Value, _uid) : (_name, content.Value);
+            }
+        }
+
+        /// <summary>
+        /// The text to store and, for a card without a <c>UID</c>, the one derived from its content, written just before its
+        /// last line: vCard 4.0 wants <c>VERSION</c> right after <c>BEGIN</c>, and the end line closes every version.
+        /// </summary>
+        public (string Text, string? DerivedUid) Finish()
+        {
+            var derived = _derived.Take();
+            if (!string.IsNullOrWhiteSpace(_uid))
+            {
+                return (_text.ToString(), null);
+            }
+
+            return (_text.Insert(_lastLineStart, $"UID:{derived}{LineEnd}").ToString(), derived);
+        }
+
+        public void Dispose() => _derived.Dispose();
     }
 }

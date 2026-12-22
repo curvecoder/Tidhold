@@ -8,6 +8,12 @@ internal sealed class PublicLinksOptions
 {
     public const string SectionName = "Tidhold:PublicLinks";
 
+    /// <summary>Longest retention of expired links: ten years, the bound the other retentions of the server share.</summary>
+    public static readonly TimeSpan MaximumExpiredLinkRetention = TimeSpan.FromDays(3650);
+
+    /// <summary>Shortest time between two passes of the cleanup: a shorter one would only keep the database busy.</summary>
+    public static readonly TimeSpan MinimumExpiredLinkCleanupInterval = TimeSpan.FromMinutes(1);
+
     /// <summary>Expiry the interface proposes for a new link. At most <see cref="MaximumLifetime"/>.</summary>
     public TimeSpan DefaultLifetime { get; init; } = TimeSpan.FromDays(7);
 
@@ -58,4 +64,17 @@ internal sealed class PublicLinksOptions
 
     /// <summary>Largest password form a visitor may post, in bytes.</summary>
     public int UnlockFormMaximumBytes { get; init; } = 4096;
+
+    /// <summary>
+    /// How long an expired link stays listed on the public links page, so that its owner can extend it, before the server
+    /// deletes it.
+    /// </summary>
+    public TimeSpan ExpiredLinkRetention { get; init; } = TimeSpan.FromDays(30);
+
+    /// <summary>Time between two passes that delete the links expired for longer than <see cref="ExpiredLinkRetention"/>.</summary>
+    [ReadAtStart]
+    public TimeSpan ExpiredLinkCleanupInterval { get; init; } = TimeSpan.FromHours(1);
+
+    /// <summary>Most expired links deleted in one statement, so that a long backlog never holds the database for long.</summary>
+    public int ExpiredLinkCleanupBatchSize { get; init; } = 500;
 }

@@ -59,8 +59,8 @@ internal static class PublicLinkEndpoints
             return Invalid("A link to send files is made on a folder.");
         }
 
-        await database.PublicLinks.Where(link => link.OwnerId == grant.OwnerId && link.ExpiresAt <= now).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
-        if (await database.PublicLinks.CountAsync(link => link.OwnerId == grant.OwnerId, context.RequestAborted).ConfigureAwait(false) >= options.Value.MaximumLinksPerUser)
+        // Expired links stay for the retention, then the background cleanup deletes them (ADR 0047). They do not count here.
+        if (await database.PublicLinks.CountAsync(link => link.OwnerId == grant.OwnerId && link.ExpiresAt > now, context.RequestAborted).ConfigureAwait(false) >= options.Value.MaximumLinksPerUser)
         {
             return TooManyLinks();
         }

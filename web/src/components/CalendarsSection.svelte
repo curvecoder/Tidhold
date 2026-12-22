@@ -285,6 +285,9 @@
         {#if report.updated > 0}
           <li>{tn('calendars.import.updated', report.updated)}</li>
         {/if}
+        {#if report.unchanged > 0}
+          <li>{tn('calendars.import.unchanged', report.unchanged)}</li>
+        {/if}
         {#if report.refusedCount > 0}
           <li>{tn('calendars.import.refused', report.refusedCount)}</li>
         {/if}

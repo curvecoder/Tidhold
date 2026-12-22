@@ -25,6 +25,17 @@ to last longer had to make a new one and send the new address again. ADR 0010 fi
   new expiry.
 - The address of a link is still shown once, at creation (ADR 0010). The page cannot copy it again and says so.
 
+### Background cleanup (T46)
+
+Expired links were first deleted only when their owner made a new link, so an account that stopped making links kept
+them forever. A background service now deletes, every `PublicLinks:ExpiredLinkCleanupInterval` (one hour), the share
+and drop links expired for longer than `PublicLinks:ExpiredLinkRetention` (30 days), at most
+`PublicLinks:ExpiredLinkCleanupBatchSize` (500) per statement. The retention is the time the owner has to extend an
+expired link from the page. Making a link no longer deletes anything: one rule decides when an expired link goes. Expired
+links do not count against `MaximumLinksPerUser`. Only the link row is deleted. A share link holds no file of its own,
+and the files received through a drop link stay in the owner's folder. Shortening the retention deletes links at the
+next pass, so the setting is sensitive (ADR 0037).
+
 ## Alternatives Considered
 
 ### Keep the token protected by Data Protection so the page can copy the address
@@ -41,6 +52,7 @@ to last longer had to make a new one and send the new address again. ADR 0010 fi
 
 ### Positive
 - One place to see, extend and delete every link, with the expired ones still visible.
+- Expired links no longer pile up in the database: the page and its list stay bounded by the retention.
 - A link sent to many people can last longer without sending a new address.
 
 ### Negative

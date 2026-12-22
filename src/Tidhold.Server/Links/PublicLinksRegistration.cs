@@ -30,12 +30,21 @@ internal static class PublicLinksRegistration
             .Validate(options => options.MaximumDropFilesPerLink >= options.MaximumDropFiles, $"The setting {section}:MaximumDropFilesPerLink must be at least {section}:MaximumDropFiles.")
             .Validate(options => options.MaximumConcurrentDropsPerLink >= 1, $"The setting {section}:MaximumConcurrentDropsPerLink must be at least 1.")
             .Validate(options => options.UnlockFormMaximumBytes >= 64, $"The setting {section}:UnlockFormMaximumBytes must be at least 64.")
+            .Validate(
+                options => options.ExpiredLinkRetention >= TimeSpan.Zero && options.ExpiredLinkRetention <= PublicLinksOptions.MaximumExpiredLinkRetention,
+                $"The setting {section}:ExpiredLinkRetention must be between zero and {PublicLinksOptions.MaximumExpiredLinkRetention.TotalDays} days.")
+            .Validate(
+                options => options.ExpiredLinkCleanupInterval >= PublicLinksOptions.MinimumExpiredLinkCleanupInterval,
+                $"The setting {section}:ExpiredLinkCleanupInterval must be at least one minute.")
+            .Validate(options => options.ExpiredLinkCleanupBatchSize is >= 1 and <= 100000, $"The setting {section}:ExpiredLinkCleanupBatchSize must be between 1 and 100000.")
             .ValidateOnStart();
         services.AddSingleton<PublicLinkUnlock>();
         services.AddSingleton<PublicLinkPasswordGuard>();
         services.AddScoped<PublicLinkReader>();
         services.AddScoped<PublicLinkVisit>();
         services.AddScoped<DropReceiver>();
+        services.AddScoped<ExpiredLinkPurger>();
+        services.AddHostedService<ExpiredLinkCleanupWorker>();
         return services;
     }
 

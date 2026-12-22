@@ -232,6 +232,9 @@ An administrator can move a user's home to another storage location (ADR 0013). 
 | `Tidhold:PublicLinks:MaximumDropFilesPerLink` | `1000` | Files a drop link may receive in all, whatever their size. At least `MaximumDropFiles`. |
 | `Tidhold:PublicLinks:MaximumConcurrentDropsPerLink` | `2` | Sends one drop link receives at once. Visitors never use the owner's own upload slots. At least 1. |
 | `Tidhold:PublicLinks:UnlockFormMaximumBytes` | `4096` | Largest password form a visitor may post, in bytes. At least 64. |
+| `Tidhold:PublicLinks:ExpiredLinkRetention` | `30.00:00:00` | How long an expired link stays on the **Public links** page, where its owner can extend it, before the server deletes it. Between zero and 3650 days. Zero deletes a link at the first pass after it expires. Only the link goes: the files of the folder, those received through a drop link included, stay. |
+| `Tidhold:PublicLinks:ExpiredLinkCleanupInterval` | `01:00:00` | Time between two passes that delete the links expired for longer than `ExpiredLinkRetention`. At least one minute. Read at start. |
+| `Tidhold:PublicLinks:ExpiredLinkCleanupBatchSize` | `500` | Most expired links deleted in one statement, between 1 and 100000, so that a long backlog never holds the database for long. |
 
 ## Thumbnails
 
