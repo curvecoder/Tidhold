@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Data;
+using Tidhold.Server.Passwords;
 
 namespace Tidhold.Server.Accounts;
 
@@ -55,7 +56,8 @@ internal static class AccountEndpoints
         AccountInputLimits limits,
         UserManager<TidholdUser> users,
         SignInManager<TidholdUser> signIn,
-        PasswordSignInService passwords)
+        PasswordSignInService passwords,
+        PasswordHashingGate hashing)
     {
         if (limits.Check(request) is { } tooLong)
         {
@@ -76,7 +78,7 @@ internal static class AccountEndpoints
         }
 
         user = await users.GetUserAsync(context.User).ConfigureAwait(false) ?? user;
-        var changed = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword).ConfigureAwait(false);
+        var changed = await hashing.RunAsync(() => users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword), context.RequestAborted).ConfigureAwait(false);
         if (!changed.Succeeded)
         {
             return TypedResults.ValidationProblem(IdentityErrors.ToDictionary(changed));

@@ -22,4 +22,21 @@ internal static class SessionRenewal
 
         await signIn.SignInAsync(user, isPersistent).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Issues the current session again with the account's present security stamp, keeping its lifetime, its two-factor mark
+    /// and its re-authentication time. Used when a check of the password replaced the stored hash, which renews the stamp:
+    /// without it the session would end at its next validation.
+    /// </summary>
+    public static async Task RefreshAsync(HttpContext context, SignInManager<TidholdUser> signIn, TidholdUser user)
+    {
+        var current = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme).ConfigureAwait(false);
+        if (current.Principal is not { } principal)
+        {
+            return;
+        }
+
+        var kept = principal.Claims.Where(claim => claim.Type is AccountClaims.AuthenticationMethod or AccountClaims.ReauthenticatedAt);
+        await signIn.SignInWithClaimsAsync(user, current.Properties, kept).ConfigureAwait(false);
+    }
 }

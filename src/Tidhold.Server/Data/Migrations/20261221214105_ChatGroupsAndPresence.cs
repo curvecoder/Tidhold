@@ -11,11 +11,11 @@ namespace Tidhold.Server.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<Guid>(
-                name: "CreatorId",
-                table: "Conversations",
-                type: "TEXT",
-                nullable: true);
+            // SQLite adds a foreign key to an existing table only by rebuilding it, which EF Core runs outside the migration's
+            // transaction. A nullable column can carry its foreign key in ADD COLUMN instead, which stays in the transaction.
+            migrationBuilder.Sql(
+                "ALTER TABLE \"Conversations\" ADD \"CreatorId\" TEXT NULL "
+                + "CONSTRAINT \"FK_Conversations_AspNetUsers_CreatorId\" REFERENCES \"AspNetUsers\" (\"Id\") ON DELETE SET NULL;");
 
             migrationBuilder.AddColumn<long>(
                 name: "LeftAt",
@@ -37,11 +37,9 @@ namespace Tidhold.Server.Data.Migrations
                 nullable: false,
                 defaultValue: 0);
 
-            migrationBuilder.AddColumn<Guid>(
-                name: "SubjectId",
-                table: "ChatMessages",
-                type: "TEXT",
-                nullable: true);
+            migrationBuilder.Sql(
+                "ALTER TABLE \"ChatMessages\" ADD \"SubjectId\" TEXT NULL "
+                + "CONSTRAINT \"FK_ChatMessages_AspNetUsers_SubjectId\" REFERENCES \"AspNetUsers\" (\"Id\") ON DELETE SET NULL;");
 
             migrationBuilder.AddColumn<bool>(
                 name: "HidesPresence",
@@ -59,22 +57,6 @@ namespace Tidhold.Server.Data.Migrations
                 name: "IX_ChatMessages_SubjectId",
                 table: "ChatMessages",
                 column: "SubjectId");
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_ChatMessages_AspNetUsers_SubjectId",
-                table: "ChatMessages",
-                column: "SubjectId",
-                principalTable: "AspNetUsers",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.SetNull);
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_Conversations_AspNetUsers_CreatorId",
-                table: "Conversations",
-                column: "CreatorId",
-                principalTable: "AspNetUsers",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.SetNull);
         }
 
         /// <inheritdoc />

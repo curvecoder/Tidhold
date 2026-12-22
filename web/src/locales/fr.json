@@ -381,6 +381,12 @@
   "settings.description.Tidhold:Notifications:Webhook:Url": "Adresse qui reçoit les alertes en JSON. Vide, le webhook est désactivé.",
   "settings.description.Tidhold:Passkeys:AuthenticatorTimeout": "Temps laissé par le navigateur pour répondre sur le téléphone ou la clé de sécurité.",
   "settings.description.Tidhold:Passkeys:MaximumPerUser": "Nombre maximal de clés d'accès par compte.",
+  "settings.description.Tidhold:Passwords:HashMemoryMegabytes": "Mémoire occupée par un calcul d'empreinte de mot de passe, en mégaoctets. Plus elle est grande, plus chaque essai sur une empreinte volée coûte cher. Un changement vaut pour les nouveaux mots de passe, et pour chaque mot de passe existant à sa prochaine connexion.",
+  "settings.description.Tidhold:Passwords:HashIterations": "Nombre de passes du calcul d'empreinte sur sa mémoire. Chaque passe allonge chaque connexion.",
+  "settings.description.Tidhold:Passwords:MaximumConcurrentHashes": "Calculs d'empreinte menés en même temps. Chacun occupe sa mémoire jusqu'à la fin du calcul : ce nombre borne la mémoire prise par une rafale de connexions.",
+  "settings.description.Tidhold:Passwords:MaximumHashWait": "Attente maximale d'une connexion avant qu'un calcul d'empreinte se libère. Au-delà, le serveur répond qu'il est occupé, sans rien compter contre le compte.",
+  "settings.description.Tidhold:Passwords:LegacyHashCheckInterval": "Fréquence à laquelle Tidhold compte les comptes dont l'empreinte de mot de passe date d'avant Argon2id. Tant qu'il en reste un, la réponse à un nom d'utilisateur inconnu prend aussi le temps d'une telle vérification, pour que les temps de réponse ne révèlent pas quels comptes existent.",
+  "settings.description.Tidhold:Passwords:RefuseLeakedPasswords": "Refuse un nouveau mot de passe de compte ou de lien présent dans la liste de mots de passe divulgués livrée avec Tidhold. Aucun service extérieur n'est interrogé.",
   "settings.description.Tidhold:Passkeys:NameMaximumLength": "Longueur maximale du nom d'une clé d'accès.",
   "settings.description.Tidhold:Passkeys:ServerDomain": "Domaine auquel les clés d'accès sont liées. Le changer rend les clés existantes inutilisables.",
   "settings.description.Tidhold:Previews:BusyRetryAfter": "Délai d'attente demandé au client quand le serveur convertit déjà le maximum de documents.",
@@ -1207,5 +1213,9 @@
   "server.a-service-account-cannot-start-a-conversation": "Un compte de service ne peut pas commencer de conversation.",
   "server.a-service-account-cannot-be-a-member-of-a-group": "Un compte de service ne peut pas être membre d'un groupe.",
   "server.administration-is-not-available-from-this-network": "L'administration n'est pas accessible depuis ce réseau.",
-  "server.the-status-of-the-server-is-for-administrators": "L'état du serveur est réservé aux administrateurs."
+  "server.the-status-of-the-server-is-for-administrators": "L'état du serveur est réservé aux administrateurs.",
+  "server.password-leaked": "Ce mot de passe figure dans une liste de mots de passe divulgués. Choisissez-en un autre.",
+  "server.password-is-account-name": "Le mot de passe ne peut pas être le nom d'utilisateur ni le nom affiché.",
+  "server.link-the-server-is-busy": "Le serveur est occupé",
+  "server.link-try-again-in-a-moment": "Réessayez dans un instant."
 }

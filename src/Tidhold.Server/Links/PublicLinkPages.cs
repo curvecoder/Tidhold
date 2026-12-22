@@ -1,8 +1,11 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
+using Tidhold.Server.Passwords;
 using Tidhold.Server.Previews;
 
 namespace Tidhold.Server.Links;
@@ -137,7 +140,9 @@ internal static class PublicLinkPages
         PublicLinkUnlock unlock,
         PublicLinkPasswordGuard guard,
         IPasswordHasher<PublicLink> hasher,
-        IOptions<PublicLinksOptions> options)
+        IOptions<PublicLinksOptions> options,
+        PasswordHashingGate hashing,
+        TidholdDbContext database)
     {
         var t = visit.TextOf(context);
         if (!IsSameSite(context.Request))
@@ -167,7 +172,22 @@ internal static class PublicLinkPages
         }
 
         var password = await ReadPasswordAsync(context, options.Value).ConfigureAwait(false);
-        if (password is not null && hasher.VerifyHashedPassword(link, link.PasswordHash, password) != PasswordVerificationResult.Failed)
+        var verified = PasswordVerificationResult.Failed;
+        try
+        {
+            if (password is not null)
+            {
+                verified = await hashing.RunAsync(() => VerifyAndRehashAsync(link, password, hasher, database, context.RequestAborted), context.RequestAborted).ConfigureAwait(false);
+            }
+        }
+        catch (PasswordHashingBusyException busy)
+        {
+            // The password was not checked: nothing is counted against the link or the address, the visitor is asked to retry.
+            context.Response.Headers.RetryAfter = ((long)busy.RetryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+            return visit.Page(context, StatusCodes.Status503ServiceUnavailable, PublicLinkPageRenderer.Message(t, t.T("The server is busy"), t.T("Try again in a moment.")));
+        }
+
+        if (verified != PasswordVerificationResult.Failed)
         {
             unlock.Open(context, link);
             return Back(token);
@@ -176,6 +196,29 @@ internal static class PublicLinkPages
         guard.RecordFailure(link.Id);
         visit.RecordPasswordFailure(context, token);
         return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.PasswordForm(t, token, t.T("This password is not right.")));
+    }
+
+    // A hash made before Argon2id, or with a lower cost than the settings, is replaced once the right password is known. The
+    // update only applies if nobody changed the hash in the meantime.
+    private static async Task<PasswordVerificationResult> VerifyAndRehashAsync(
+        PublicLink link,
+        string password,
+        IPasswordHasher<PublicLink> hasher,
+        TidholdDbContext database,
+        CancellationToken cancellationToken)
+    {
+        var stored = link.PasswordHash ?? string.Empty;
+        var verified = hasher.VerifyHashedPassword(link, stored, password);
+        if (verified == PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            var replaced = hasher.HashPassword(link, password);
+            await database.PublicLinks
+                .Where(candidate => candidate.Id == link.Id && candidate.PasswordHash == stored)
+                .ExecuteUpdateAsync(set => set.SetProperty(candidate => candidate.PasswordHash, replaced), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return verified;
     }
 
     /// <summary>Name of the file or folder a link opens.</summary>

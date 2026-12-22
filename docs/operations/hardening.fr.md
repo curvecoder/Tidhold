@@ -138,3 +138,23 @@ la machine emportée entière.
 - Mettez à jour le système du conteneur : `apt update && apt full-upgrade`, puis redémarrez le conteneur.
 - Suivez les versions du dépôt sur GitHub (**Watch > Custom > Releases**) pour en être averti.
 - Signalez une faille comme indiqué dans la [politique de sécurité](../../SECURITY.fr.md).
+
+## 9. Mots de passe
+
+Tidhold ne garde aucun mot de passe, seulement son empreinte Argon2id. Quelqu'un qui copie la base doit deviner chaque
+mot de passe en recalculant cette empreinte, et chaque essai occupe 19 Mo de mémoire pendant quelques dizaines de
+millisecondes. Une carte graphique qui teste des milliards d'empreintes simples par seconde n'en teste plus que
+quelques milliers. Un mot de passe enregistré par une version précédente est converti à la prochaine connexion de son
+titulaire. Augmenter `Tidhold:Passwords:HashMemoryMegabytes` ou `HashIterations` renchérit chaque essai, et ralentit
+chaque connexion.
+
+Par défaut, deux calculs d'empreinte tournent en même temps : une rafale de connexions prend environ 40 Mo. Une
+connexion qui attend son tour plus de cinq secondes reçoit « Le serveur est occupé ». Cela ne compte ni contre le
+compte, ni pour fail2ban. Sur un serveur mieux doté en mémoire, augmentez `MaximumConcurrentHashes`.
+
+Une empreinte lente ne sauve pas un mot de passe que les attaquants essaient en premier. Tidhold refuse donc comme
+nouveau mot de passe le nom d'utilisateur ou le nom affiché du compte, ainsi que les 100 000 mots de passe les plus
+fréquents dans les fuites, majuscules ou non. La liste est livrée avec Tidhold : aucun mot de passe ne quitte le
+serveur pour être vérifié. Il s'agit du fichier `100k-most-used-passwords-NCSC.txt` de SecLists (licence MIT), établi
+par le National Cyber Security Centre britannique à partir des données de Have I Been Pwned. Un mot de passe choisi
+avant ce contrôle reste accepté. Si vous en connaissez un de faible, demandez à son titulaire d'en changer.

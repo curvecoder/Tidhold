@@ -17,6 +17,7 @@ using Tidhold.Server.Links;
 using Tidhold.Server.Localization;
 using Tidhold.Server.Network;
 using Tidhold.Server.Operations;
+using Tidhold.Server.Passwords;
 using Tidhold.Server.Previews;
 using Tidhold.Server.Security;
 using Tidhold.Server.Settings;
@@ -38,6 +39,8 @@ builder.Services.AddTidholdStorage(builder.Configuration);
 builder.Services.AddTidholdKeyStorage(builder.Configuration);
 builder.Services.AddTidholdDatabase(builder.Configuration);
 builder.Services.AddTidholdFiles(builder.Configuration);
+// Before the accounts: Identity only adds its own password hasher when none is registered yet.
+builder.Services.AddTidholdPasswords(builder.Configuration);
 builder.Services.AddTidholdPublicLinks(builder.Configuration);
 builder.Services.AddTidholdPreviews(builder.Configuration);
 builder.Services.AddTidholdMediaTypes(builder.Configuration);

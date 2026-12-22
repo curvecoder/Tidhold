@@ -128,3 +128,21 @@ machine taken whole.
 - Update the container system: `apt update && apt full-upgrade`, then restart the container.
 - Watch the repository's releases on GitHub (**Watch > Custom > Releases**) to hear about them.
 - Report a flaw as described in the [security policy](../../SECURITY.md).
+
+## 9. Passwords
+
+Tidhold keeps no password, only an Argon2id hash of it. Someone who copies the database has to guess each password by
+computing that hash again, and each guess fills 19 MB of memory for a few tens of milliseconds. A graphics card that
+tries billions of simple hashes a second manages only a few thousand of these. A password hashed by an earlier version
+is converted the next time its owner signs in. Raising `Tidhold:Passwords:HashMemoryMegabytes` or `HashIterations`
+makes each guess dearer, and each sign-in slower.
+
+Two hash computations run at once by default, so a burst of sign-ins takes about 40 MB. A sign-in that waits more than
+five seconds for its turn is told that the server is busy. This counts neither against the account nor in fail2ban. On a
+server with more memory, raise `MaximumConcurrentHashes`.
+
+A slow hash does not save a password that attackers try first. Tidhold refuses as a new password the account's user name
+or display name, and the 100,000 passwords found most often in leaks, whatever their case. The list ships with Tidhold,
+so no password leaves the server to be checked. It is the file `100k-most-used-passwords-NCSC.txt` of SecLists (MIT
+licence), drawn up by the UK National Cyber Security Centre from the Have I Been Pwned data. A password chosen before
+this check stays accepted: ask the people concerned to change one you know to be weak.

@@ -17,7 +17,8 @@ Ce parcours court prend une dizaine de minutes. Il vous faut le lien d'invitatio
 
 1. **Choisissez votre mot de passe.** Ouvrez le lien d'invitation. La page affiche votre nom d'utilisateur. Tapez deux
    fois un mot de passe d'au moins 12 caractères, puis sélectionnez **Enregistrer le mot de passe**. Une phrase dont
-   vous vous souvenez fait un bon mot de passe.
+   vous vous souvenez fait un bon mot de passe. Tidhold refuse votre nom d'utilisateur et les mots de passe qu'on
+   retrouve le plus souvent dans les fuites, comme `qwertyuiop123`. Dans ce cas, choisissez-en un autre.
 2. **Connectez-vous.** Sur la même page, sélectionnez **connecter**, tapez votre nom d'utilisateur et votre mot de
    passe, puis **Se connecter**. Voir [Connexion](screens/01-sign-in.fr.md).
 3. **Protégez votre compte.** Sélectionnez votre nom en haut à droite pour ouvrir
@@ -154,6 +155,7 @@ la [référence de la configuration](configuration.fr.md).
 | Session sans aucune requête | 14 jours | [`Tidhold:Accounts:SessionLifetime`](configuration.fr.md#comptes) |
 | Lien d'invitation | 7 jours | [`Tidhold:Accounts:InvitationLifetime`](configuration.fr.md#comptes) |
 | Lien de réinitialisation du mot de passe | 1 jour | [`Tidhold:Accounts:ResetLinkLifetime`](configuration.fr.md#comptes) |
+| Refus des mots de passe divulgués | oui | [`Tidhold:Passwords:RefuseLeakedPasswords`](configuration.fr.md#mots-de-passe) |
 | Plus gros fichier envoyé | 10 Gio | [`Tidhold:Files:MaximumUploadBytes`](configuration.fr.md#fichiers) |
 | Jours dans la corbeille | 30 | [`Tidhold:Trash:RetentionDays`](configuration.fr.md#corbeille) |
 | Jours de conservation d'une version | 30 | [`Tidhold:Versions:RetentionDays`](configuration.fr.md#versions) |

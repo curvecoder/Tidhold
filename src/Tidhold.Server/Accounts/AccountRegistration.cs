@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Api;
 using Tidhold.Server.Data;
+using Tidhold.Server.Passwords;
 
 namespace Tidhold.Server.Accounts;
 
@@ -22,7 +23,8 @@ internal static partial class AccountRegistration
         services.AddIdentity<TidholdUser, TidholdRole>()
             .AddUserStore<ProtectedSecretsUserStore>()
             .AddEntityFrameworkStores<TidholdDbContext>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddPasswordValidator<GuessablePasswordValidator>();
         services.AddSingleton<SessionRevocations>();
         services.AddScoped<ISecurityStampValidator, AccountSessionValidator>();
         services.AddHostedService<SecretsAtRestUpgrade>();

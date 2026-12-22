@@ -381,6 +381,12 @@
   "settings.description.Tidhold:Notifications:Webhook:Url": "Address the alerts are posted to as JSON. Empty turns the webhook off.",
   "settings.description.Tidhold:Passkeys:AuthenticatorTimeout": "Time the browser leaves the user to answer on the phone or security key.",
   "settings.description.Tidhold:Passkeys:MaximumPerUser": "Passkeys one account may hold.",
+  "settings.description.Tidhold:Passwords:HashMemoryMegabytes": "Memory one password hash computation fills, in megabytes. More memory makes each guess of a stolen hash dearer. A change applies to new passwords and to each existing one at its next sign-in.",
+  "settings.description.Tidhold:Passwords:HashIterations": "Passes of the password hash over its memory. Each pass adds time to every sign-in.",
+  "settings.description.Tidhold:Passwords:MaximumConcurrentHashes": "Password hash computations that may run at once. Each one holds its memory while it runs, so this bounds the memory a burst of sign-ins takes.",
+  "settings.description.Tidhold:Passwords:MaximumHashWait": "How long a sign-in waits for a free hash computation before the server answers that it is busy. Nothing is counted against the account.",
+  "settings.description.Tidhold:Passwords:LegacyHashCheckInterval": "How often Tidhold counts the accounts that still hold a password hash written before Argon2id. While one remains, the answer to an unknown user name also takes the time of such a check, so response times do not tell which accounts exist.",
+  "settings.description.Tidhold:Passwords:RefuseLeakedPasswords": "Refuses a new account or link password found in the list of leaked passwords shipped with Tidhold. No outside service is asked.",
   "settings.description.Tidhold:Passkeys:NameMaximumLength": "Longest passkey name.",
   "settings.description.Tidhold:Passkeys:ServerDomain": "Domain the passkeys are bound to. Changing it later makes the existing passkeys unusable.",
   "settings.description.Tidhold:Previews:BusyRetryAfter": "Time a client is asked to wait when every conversion slot is busy.",
@@ -1207,5 +1213,9 @@
   "server.a-service-account-cannot-start-a-conversation": "A service account cannot start a conversation.",
   "server.a-service-account-cannot-be-a-member-of-a-group": "A service account cannot be a member of a group.",
   "server.administration-is-not-available-from-this-network": "Administration is not available from this network.",
-  "server.the-status-of-the-server-is-for-administrators": "The status of the server is for administrators."
+  "server.the-status-of-the-server-is-for-administrators": "The status of the server is for administrators.",
+  "server.password-leaked": "This password is in a list of leaked passwords. Choose another one.",
+  "server.password-is-account-name": "The password cannot be the user name or the display name.",
+  "server.link-the-server-is-busy": "The server is busy",
+  "server.link-try-again-in-a-moment": "Try again in a moment."
 }

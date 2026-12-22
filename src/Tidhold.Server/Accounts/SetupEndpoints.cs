@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Data;
+using Tidhold.Server.Passwords;
 using Tidhold.Server.Security;
 
 namespace Tidhold.Server.Accounts;
@@ -24,7 +25,8 @@ internal static class SetupEndpoints
         ClientFailureRecorder failures,
         UserManager<TidholdUser> users,
         SignInManager<TidholdUser> signIn,
-        TidholdDbContext database)
+        TidholdDbContext database,
+        PasswordHashingGate hashing)
     {
         // Once set up, answer at once instead of queueing behind the gate.
         if (!setupCode.IsActive)
@@ -57,7 +59,9 @@ internal static class SetupEndpoints
                 return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, detail: "The setup code is not the one written in the server log and data folder.");
             }
 
-            var (user, created) = await CreateAdministratorAccountAsync(users, database, request, context.RequestAborted).ConfigureAwait(false);
+            var (user, created) = await hashing.RunAsync(
+                () => CreateAdministratorAccountAsync(users, database, request, context.RequestAborted),
+                context.RequestAborted).ConfigureAwait(false);
             if (!created.Succeeded)
             {
                 return TypedResults.ValidationProblem(IdentityErrors.ToDictionary(created));

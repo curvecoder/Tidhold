@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Tidhold.Server.Data;
 using Tidhold.Server.Emergency;
+using Tidhold.Server.Passwords;
 using Tidhold.Server.Security;
 
 namespace Tidhold.Server.Accounts;
@@ -16,7 +17,8 @@ internal sealed class PasswordSignInService(
     ClientFailureRecorder failures,
     CredentialCheckGate gate,
     AccountLockout lockout,
-    LockdownState lockdown)
+    LockdownState lockdown,
+    PasswordHashingGate hashing)
 {
     public Task<SignInOutcome> SignInAsync(HttpContext context, SignInRequest request) =>
         CheckAsync(context, request.UserName, request.Password, user => signIn.PasswordSignInAsync(user, request.Password, request.RememberMe, lockoutOnFailure: true), completesSignIn: true);
@@ -39,16 +41,20 @@ internal sealed class PasswordSignInService(
         // same hashing time, so the answer does not tell which accounts exist.
         if (user is null || user.IsDisabled || user.PasswordHash is null || await users.IsLockedOutAsync(user).ConfigureAwait(false))
         {
-            decoy.Verify(password);
+            await decoy.VerifyAsync(userName, password, context.RequestAborted).ConfigureAwait(false);
             return failures.Fail(context, SecurityEventKind.SignInFailed);
         }
 
         // During a lockdown, an account that is not an administrator has its password checked, and counted, without opening a
         // session. Only a right password learns that the server is closed, so the answer tells nothing about the account.
         var closed = completesSignIn && await lockdown.IsClosedToAsync(user, context.RequestAborted).ConfigureAwait(false);
-        var result = closed
-            ? await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true).ConfigureAwait(false)
-            : await check(user).ConfigureAwait(false);
+
+        // Inside the address and account locks, so that parallel guesses at one account hold one hash computation at most and
+        // cannot take the ones other people need to sign in. A wait that runs out throws before Identity counts anything.
+        var hashBefore = user.PasswordHash;
+        var result = await hashing.RunAsync(
+            () => closed ? signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true) : check(user),
+            context.RequestAborted).ConfigureAwait(false);
         if (result.Succeeded && closed)
         {
             return new SignInOutcome(SignInOutcomeKind.Closed);
@@ -62,6 +68,10 @@ internal sealed class PasswordSignInService(
             {
                 await lockout.ResetAsync(user).ConfigureAwait(false);
             }
+            else if (!string.Equals(user.PasswordHash, hashBefore, StringComparison.Ordinal))
+            {
+                await KeepCurrentSessionAsync(context, user).ConfigureAwait(false);
+            }
 
             return new SignInOutcome(SignInOutcomeKind.SignedIn);
         }
@@ -74,5 +84,15 @@ internal sealed class PasswordSignInService(
 
         await lockout.AfterFailureAsync(user, result).ConfigureAwait(false);
         return failures.Fail(context, SecurityEventKind.SignInFailed);
+    }
+
+    // A check that replaced the stored hash renewed the security stamp, which would end the session this check is made from
+    // (ADR 0043). A sign-in issues its session after the check, so only the check of a password under a session needs this.
+    private async Task KeepCurrentSessionAsync(HttpContext context, TidholdUser user)
+    {
+        if (string.Equals(users.GetUserId(context.User), user.Id.ToString(), StringComparison.Ordinal))
+        {
+            await SessionRenewal.RefreshAsync(context, signIn, user).ConfigureAwait(false);
+        }
     }
 }

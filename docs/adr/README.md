@@ -44,3 +44,4 @@
 | [0040](0040-lockdown-and-administrator-recovery.md) | Lockdown, and taking back an administrator account | accepted | 2026-12-22 |
 | [0041](0041-api-tokens-stable-api-and-service-accounts.md) | API tokens, a stable API, and service accounts | accepted | 2026-12-22 |
 | [0042](0042-alerts-by-webhook.md) | Alerts by webhook | accepted | 2026-12-22 |
+| [0043](0043-argon2id-password-hashing-and-leaked-passwords.md) | Argon2id password hashes, a bound on their computations, and leaked passwords refused | accepted | 2026-12-22 |

@@ -14,7 +14,8 @@ as how long the trash keeps files, can differ if your administrator changed them
 This short walk-through takes about ten minutes. You need the invitation link an administrator sent you.
 
 1. **Choose your password.** Open the invitation link. The page shows your user name. Type a password of at least 12
-   characters twice, then select **Save the password**. A sentence you remember is a good password.
+   characters twice, then select **Save the password**. A sentence you remember is a good password. Tidhold refuses
+   your user name and the passwords found most often in leaks, such as `qwertyuiop123`: if it does, pick another one.
 2. **Sign in.** Select **sign in** on the same page, type your user name and password, then **Sign in**. See
    [Sign in](screens/01-sign-in.md).
 3. **Protect your account.** Select your name at the top right to open [your account](screens/14-account.md). Under
@@ -135,6 +136,7 @@ The values below are the defaults. Each is a setting that an administrator can c
 | Session without any request | 14 days | [`Tidhold:Accounts:SessionLifetime`](configuration.md#accounts) |
 | Invitation link | 7 days | [`Tidhold:Accounts:InvitationLifetime`](configuration.md#accounts) |
 | Password reset link | 1 day | [`Tidhold:Accounts:ResetLinkLifetime`](configuration.md#accounts) |
+| Leaked passwords refused | yes | [`Tidhold:Passwords:RefuseLeakedPasswords`](configuration.md#passwords) |
 | Largest file sent | 10 GiB | [`Tidhold:Files:MaximumUploadBytes`](configuration.md#files) |
 | Days in the trash | 30 | [`Tidhold:Trash:RetentionDays`](configuration.md#trash) |
 | Days a version is kept | 30 | [`Tidhold:Versions:RetentionDays`](configuration.md#versions) |

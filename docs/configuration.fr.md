@@ -282,6 +282,21 @@ LibreOffice. Voir le [guide des aperçus](operations/previews.fr.md).
 | `Tidhold:Passkeys:NameMaximumLength` | `64` | Longueur maximale du nom d'une passkey, par exemple « Téléphone ». |
 | `Tidhold:Passkeys:MaximumPerUser` | `20` | Passkeys qu'un compte peut avoir. |
 
+## Mots de passe
+
+Les mots de passe des comptes et des liens sont hachés avec Argon2id (ADR 0043). Chaque empreinte garde le coût avec
+lequel elle a été calculée. Un changement de coût vaut donc pour les nouveaux mots de passe, et pour chaque mot de passe
+existant à sa prochaine vérification réussie.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Passwords:HashMemoryMegabytes` | `19` | Mémoire occupée par un calcul d'empreinte, entre 1 et 1024 mégaoctets. Plus elle est grande, plus chaque essai sur une empreinte volée coûte cher. |
+| `Tidhold:Passwords:HashIterations` | `2` | Nombre de passes d'Argon2id sur cette mémoire, entre 1 et 16. Chaque passe allonge chaque connexion. |
+| `Tidhold:Passwords:MaximumConcurrentHashes` | `2` | Calculs d'empreinte menés en même temps, au moins 1. Chacun occupe `HashMemoryMegabytes` le temps du calcul : avec la valeur par défaut, une rafale de connexions reste sous 40 Mo. Lu au démarrage. |
+| `Tidhold:Passwords:MaximumHashWait` | `00:00:05` | Attente maximale d'une connexion ou d'un changement de mot de passe avant qu'un calcul se libère. Passé ce délai, le serveur répond `503` avec `Retry-After`, sans rien compter contre le compte ni l'adresse. |
+| `Tidhold:Passwords:LegacyHashCheckInterval` | `00:05:00` | Fréquence à laquelle Tidhold compte les comptes dont l'empreinte date d'avant Argon2id, zéro ou plus. Tant qu'il en reste un, la réponse à un nom d'utilisateur inconnu prend aussi le temps d'une telle vérification, pour que les temps de réponse ne révèlent pas quels comptes existent. |
+| `Tidhold:Passwords:RefuseLeakedPasswords` | `true` | Refuse un nouveau mot de passe de compte ou de lien présent dans la liste d'environ 100 000 mots de passe divulgués livrée avec Tidhold, sans tenir compte de la casse. Aucun service extérieur n'est interrogé. |
+
 ## Protection de la connexion
 
 | Réglage | Défaut | Description |

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Data;
 using Tidhold.Server.Emergency;
+using Tidhold.Server.Passwords;
 using Tidhold.Server.Security;
 
 namespace Tidhold.Server.Accounts;
@@ -56,7 +57,8 @@ internal static class AccountLinkEndpoints
         AccountLockout lockout,
         ClientFailureRecorder failures,
         TidholdDbContext database,
-        AdministratorRecoveryNotice recoveries)
+        AdministratorRecoveryNotice recoveries,
+        PasswordHashingGate hashing)
     {
         if (limits.Check(request) is { } tooLong)
         {
@@ -80,7 +82,9 @@ internal static class AccountLinkEndpoints
             return invalid;
         }
 
-        var changed = await ConsumeAndResetAsync(link, user, request.NewPassword, links, users, database, context.RequestAborted).ConfigureAwait(false);
+        var changed = await hashing.RunAsync(
+            () => ConsumeAndResetAsync(link, user, request.NewPassword, links, users, database, context.RequestAborted),
+            context.RequestAborted).ConfigureAwait(false);
         if (changed is null)
         {
             return UnknownLink();

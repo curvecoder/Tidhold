@@ -20,6 +20,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Previews\LibreOfficeProfile.xcu" LogicalName="Tidhold.Server.Previews.LibreOfficeProfile.xcu" />
+    <!-- The list of leaked passwords comes from SecLists (MIT): its notice ships next to the server (ADR 0043). -->
+    <EmbeddedResource Include="Passwords\leaked-passwords.txt" LogicalName="Tidhold.Server.Passwords.leaked-passwords.txt" />
+    <None Include="Passwords\leaked-passwords.NOTICE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,6 +33,7 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.16" />
+    <PackageReference Include="Geralt" Version="4.5.1" />
     <PackageReference Include="MailKit" Version="5.1.1" />
     <PackageReference Include="NetVips" Version="3.2.0" />
     <PackageReference Include="NetVips.Native" Version="8.18.8" />

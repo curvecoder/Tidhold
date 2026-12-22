@@ -110,6 +110,12 @@ public sealed class SettingLevelsTests
     [InlineData("Tidhold:Versions:Enabled")]
     [InlineData("Tidhold:Chat:RetentionDays")]
     [InlineData("Tidhold:Activity:RetentionDays")]
+    [InlineData("Tidhold:Passwords:HashMemoryMegabytes")]
+    [InlineData("Tidhold:Passwords:HashIterations")]
+    [InlineData("Tidhold:Passwords:MaximumConcurrentHashes")]
+    [InlineData("Tidhold:Passwords:MaximumHashWait")]
+    [InlineData("Tidhold:Passwords:LegacyHashCheckInterval")]
+    [InlineData("Tidhold:Passwords:RefuseLeakedPasswords")]
     public void Find_WhenTheSettingWeakensAProtection_IsSensitive(string key)
     {
         var setting = Catalog.Find(key);

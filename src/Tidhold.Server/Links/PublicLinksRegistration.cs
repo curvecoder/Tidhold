@@ -30,7 +30,6 @@ internal static class PublicLinksRegistration
             .Validate(options => options.MaximumConcurrentDropsPerLink >= 1, $"The setting {section}:MaximumConcurrentDropsPerLink must be at least 1.")
             .Validate(options => options.UnlockFormMaximumBytes >= 64, $"The setting {section}:UnlockFormMaximumBytes must be at least 64.")
             .ValidateOnStart();
-        services.AddSingleton<IPasswordHasher<PublicLink>, PasswordHasher<PublicLink>>();
         services.AddSingleton<PublicLinkUnlock>();
         services.AddSingleton<PublicLinkPasswordGuard>();
         services.AddScoped<PublicLinkReader>();

@@ -65,7 +65,8 @@ internal sealed class SettingsCatalog
     ];
 
     /// <summary>
-    /// Settings that weaken a protection when they are raised or lowered: sign-in and link lockouts, password lengths, session
+    /// Settings that weaken a protection when they are raised or lowered: sign-in and link lockouts, password lengths, the cost of
+    /// password hashes, the bound on their computations and the refusal of leaked passwords, session
     /// and link lifetimes, request limits, the block list and the automatic bans, the size of the allowed networks lists, the
     /// security log, the limits that bound a hostile file in the
     /// thumbnail and conversion processes, the directory search and the chat directory that could list every account, and the
@@ -85,6 +86,8 @@ internal sealed class SettingsCatalog
         "Tidhold:AutoBan:Enabled", "Tidhold:AutoBan:LockoutsBeforeBan", "Tidhold:AutoBan:Window", "Tidhold:AutoBan:Duration",
         "Tidhold:AutoBan:TrackedAddresses", "Tidhold:AutoBan:QueueCapacity", "Tidhold:AutoBan:MaximumEntries",
         "Tidhold:Chat:RequestBodyLimit", "Tidhold:Chat:Directory",
+        "Tidhold:Passwords:HashMemoryMegabytes", "Tidhold:Passwords:HashIterations", "Tidhold:Passwords:MaximumConcurrentHashes",
+        "Tidhold:Passwords:MaximumHashWait", "Tidhold:Passwords:LegacyHashCheckInterval", "Tidhold:Passwords:RefuseLeakedPasswords",
         "Tidhold:Notifications:CheckInterval", "Tidhold:Notifications:RepeatInterval", "Tidhold:Notifications:ErrorThreshold", "Tidhold:Notifications:ErrorWindow",
         "Tidhold:Previews:ConversionTimeout", "Tidhold:Previews:MaximumConcurrentConversions", "Tidhold:Previews:MaximumWaiting",
         "Tidhold:Previews:SourceMaximumBytes", "Tidhold:Previews:OutputMaximumBytes", "Tidhold:Previews:CacheMaximumBytes",

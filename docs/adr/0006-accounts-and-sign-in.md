@@ -10,7 +10,7 @@ Tidhold is reachable from the Internet and holds other people's files. Accounts 
 
 ## Decision
 
-- ASP.NET Core Identity on the SQLite database, schema version 3 (passkeys), password hashing left to Identity.
+- ASP.NET Core Identity on the SQLite database, schema version 3 (passkeys), password hashing left to Identity. Replaced by Argon2id in ADR 0043.
 - Sign-in with an HttpOnly, Secure, SameSite=Strict cookie. Every request that changes state carries an anti-forgery token in a header. Changing a password or using "sign out everywhere" renews the security stamp, which ends the other sessions within a configurable interval.
 - No self-registration. An administrator creates an account and receives a single-use invitation link to hand over. A forgotten password is handled the same way with a reset link. Links carry at least 128 random bits, are stored hashed and expire.
 - First administrator: while no account exists, the server creates a setup code, writes it to the application log and to `setup-code` in the data folder, and requires it to create the first account. The file is deleted once used.

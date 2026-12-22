@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
+using Tidhold.Server.Passwords;
 using Tidhold.Server.Security;
 
 namespace Tidhold.Server.Links;
@@ -19,7 +20,10 @@ internal static class PublicLinkEndpoints
         TidholdDbContext database,
         IPasswordHasher<PublicLink> hasher,
         IOptions<PublicLinksOptions> options,
-        TimeProvider clock)
+        TimeProvider clock,
+        LeakedPasswordList leaked,
+        IOptions<PasswordStorageOptions> passwords,
+        PasswordHashingGate hashing)
     {
         // A link through a share would make another owner's data public without them knowing.
         if (context.Request.Query.ContainsKey("share"))
@@ -28,7 +32,7 @@ internal static class PublicLinkEndpoints
         }
 
         var now = clock.GetUtcNow();
-        if (Check(request, options.Value, now) is { } invalid)
+        if (Check(request, options.Value, now, password => passwords.Value.RefuseLeakedPasswords && leaked.Contains(password)) is { } invalid)
         {
             return invalid;
         }
@@ -76,7 +80,7 @@ internal static class PublicLinkEndpoints
             IsDrop = request.Drop,
             DropLimitBytes = request.Drop ? (long)(request.DropLimitMegabytes ?? options.Value.MaximumDropMegabytes) * BytesPerMegabyte : null,
         };
-        created.PasswordHash = request.Password is null ? null : hasher.HashPassword(created, request.Password);
+        created.PasswordHash = request.Password is { } password ? await hashing.RunAsync(() => Task.FromResult(hasher.HashPassword(created, password)), context.RequestAborted).ConfigureAwait(false) : null;
         database.PublicLinks.Add(created);
         await database.SaveChangesAsync(context.RequestAborted).ConfigureAwait(false);
         return TypedResults.Created($"/api/links/{created.Id}", new LinkCreated(created.Id, token, created.ExpiresAt));
@@ -120,7 +124,7 @@ internal static class PublicLinkEndpoints
         return removed == 1 ? TypedResults.NoContent() : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such link.");
     }
 
-    private static IResult? Check(LinkRequest request, PublicLinksOptions options, DateTimeOffset now)
+    private static IResult? Check(LinkRequest request, PublicLinksOptions options, DateTimeOffset now, Func<string, bool> isLeaked)
     {
         if (request.ExpiresAt <= now || request.ExpiresAt > now + options.MaximumLifetime)
         {
@@ -130,6 +134,11 @@ internal static class PublicLinkEndpoints
         if (request.Password is { } password && (password.Length < options.PasswordMinimumLength || password.Length > options.PasswordMaximumLength))
         {
             return Invalid($"The password must have between {options.PasswordMinimumLength} and {options.PasswordMaximumLength} characters.");
+        }
+
+        if (request.Password is { } chosen && isLeaked(chosen))
+        {
+            return Invalid("This password is in a list of leaked passwords. Choose another one.");
         }
 
         if (request.DownloadLimit is { } limit && (limit < 1 || limit > options.MaximumDownloadLimit))
