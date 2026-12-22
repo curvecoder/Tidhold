@@ -20,6 +20,8 @@ install -d -m 755 "$root" "$root/bin" "$root/releases"
 install -d -m 750 -o tidhold -g tidhold /var/lib/tidhold
 install -d -m 750 -o root -g tidhold /etc/tidhold
 install -m 755 "$here/bin/tidhold-start" "$here/bin/tidholdctl" "$root/bin/"
+# The guides write tidholdctl by its bare name: it must be on the PATH of root.
+ln -sf "$root/bin/tidholdctl" /usr/local/bin/tidholdctl
 
 # The administrator's settings survive every update: never overwrite them.
 [ -f /etc/tidhold/tidhold.json ] || install -m 640 -o root -g tidhold "$here/settings/tidhold.json" /etc/tidhold/tidhold.json

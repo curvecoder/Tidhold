@@ -150,6 +150,9 @@ restart_and_wait() {
 
 # Thumbnails are made in a bubblewrap sandbox when the server can create one (ADR 0018). Without it they are still made in
 # a separate process. This comes after a successful installation, so a refused release changes nothing on the server.
+# Servers installed before 0.8.0 lack this link, which the guides rely on.
+ln -sf /opt/tidhold/bin/tidholdctl /usr/local/bin/tidholdctl
+
 apt-get install -y -qq --no-install-recommends bubblewrap >/dev/null
 install -m 755 "$work/release/deploy/thumbnails/tidhold-thumbnail" /usr/local/bin/tidhold-thumbnail
 install -d -m 755 /etc/systemd/system/tidhold.service.d

@@ -46,6 +46,6 @@ stat -c '%a %U' /var/lib/tidhold/keys
 echo "== running it again changes nothing"
 sh /test/get-tidhold.sh --version "$version" | grep -q "already installed"
 
-echo "== tidholdctl status"
-/opt/tidhold/bin/tidholdctl status
+echo "== tidholdctl status, by its bare name as the guides write it"
+tidholdctl status
 echo "INSTALL TEST PASSED"
