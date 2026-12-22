@@ -12,6 +12,8 @@ Each page exists in English (`page.md`) and in French (`page.fr.md`), with the s
   WebDAV.
 - [Sync a KeePass database](guides/keepass.md): one database on a computer and phones, with an app password limited to
   its folder, and what happens on a conflict.
+- [Sync calendars and contacts](guides/calendars-and-contacts.md): CalDAV and CardDAV with DAVx5 on Android, iPhone,
+  iPad and Mac, and Thunderbird, and sharing a calendar with other accounts.
 - [Open and save Office documents](guides/office-documents.md): a network drive on Windows, macOS or Linux, and
   LibreOffice's own WebDAV connection.
 

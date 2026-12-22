@@ -68,6 +68,9 @@ Comptez une dizaine de minutes. Vous avez seulement besoin du lien d'invitation 
   [Modifier un fichier texte](screens/02-files.fr.md#modifier-un-fichier-texte).
 - **Garder une base KeePass sur tous vos appareils :** créez un mot de passe d'application par appareil, limité au
   dossier de la base. Voir [Synchroniser une base KeePass](guides/keepass.fr.md).
+- **Synchroniser vos agendas et contacts avec un téléphone ou un ordinateur :** créez un mot de passe d'application pour
+  les agendas et contacts, puis indiquez l'adresse affichée dans la partie **Agendas et contacts** de la page de votre
+  compte. Voir [Synchroniser agendas et contacts](guides/calendars-and-contacts.fr.md).
 
 ### Partage
 

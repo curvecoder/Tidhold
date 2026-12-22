@@ -4,7 +4,10 @@ using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Files;
 
-/// <summary>Storage limit of each account and what it uses: the home, the trash and the versions of files together (ADRs 0021, 0028).</summary>
+/// <summary>
+/// Storage limit of each account and what it uses: the home, the trash, the versions of files and the events, tasks and cards
+/// of its calendars and address books together (ADRs 0021, 0028, 0045).
+/// </summary>
 internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsageCache cache, TimeProvider timeProvider, IOptions<QuotaOptions> options)
 {
     /// <summary>
@@ -66,8 +69,13 @@ internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsag
             var homeBytes = home is null ? 0 : FolderSize.Measure(Path.Combine(home.RootPath, home.Folder), cancellationToken);
             var trashBytes = await database.TrashItems.Where(item => item.OwnerId == userId).SumAsync(item => item.Size, cancellationToken).ConfigureAwait(false);
             var versionBytes = await database.FileVersions.Where(version => version.OwnerId == userId).SumAsync(version => version.Size, cancellationToken).ConfigureAwait(false);
-            cache.Set(userId, homeBytes + trashBytes + versionBytes, started);
-            return homeBytes + trashBytes + versionBytes;
+            var calendarBytes = await database.PimObjects
+                .Where(item => database.PimCollections.Any(collection => collection.Id == item.CollectionId && collection.OwnerId == userId))
+                .SumAsync(item => item.Size, cancellationToken)
+                .ConfigureAwait(false);
+            var total = homeBytes + trashBytes + versionBytes + calendarBytes;
+            cache.Set(userId, total, started);
+            return total;
         }
         finally
         {

@@ -52,6 +52,9 @@ This short walk-through takes about ten minutes. You need the invitation link an
   [Edit a text file](screens/02-files.md#edit-a-text-file).
 - **Keep a KeePass database on all your devices:** make one app password per device, limited to the database's folder.
   See [Sync a KeePass database](guides/keepass.md).
+- **Sync your calendars and contacts with a phone or a computer:** make an app password for calendars and contacts, and
+  give the address shown in the **Calendars and contacts** section of your account page. See
+  [Sync calendars and contacts](guides/calendars-and-contacts.md).
 
 ### Sharing
 

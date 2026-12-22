@@ -8,6 +8,7 @@
   import ApiTokensSection from '../components/ApiTokensSection.svelte'
   import AppPasswordsSection from '../components/AppPasswordsSection.svelte'
   import AuthenticatorSection from '../components/AuthenticatorSection.svelte'
+  import CalendarsSection from '../components/CalendarsSection.svelte'
   import NotificationsSection from '../components/NotificationsSection.svelte'
   import PresenceSection from '../components/PresenceSection.svelte'
   import ErrorText from '../components/ErrorText.svelte'
@@ -21,9 +22,18 @@
     user,
     davOn = false,
     chatOn = false,
+    calendarsOn = false,
     install,
     onSessionChanged,
-  }: { api: ApiClient; user: AccountProfile; davOn?: boolean; chatOn?: boolean; install: InstallPrompt; onSessionChanged: () => Promise<void> } = $props()
+  }: {
+    api: ApiClient
+    user: AccountProfile
+    davOn?: boolean
+    chatOn?: boolean
+    calendarsOn?: boolean
+    install: InstallPrompt
+    onSessionChanged: () => Promise<void>
+  } = $props()
 
   let security = $state<AccountSecurity | null>(null)
   let groups = $state<MemberGroup[]>([])
@@ -114,6 +124,9 @@
   <AuthenticatorSection {api} {security} onChanged={securityChanged} />
 {/if}
 {#if davOn}
-  <AppPasswordsSection {api} userName={user.userName} />
+  <AppPasswordsSection {api} userName={user.userName} {calendarsOn} />
+{/if}
+{#if calendarsOn}
+  <CalendarsSection {api} userName={user.userName} />
 {/if}
 <ApiTokensSection {api} isAdministrator={user.isAdministrator} />

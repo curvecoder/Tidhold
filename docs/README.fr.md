@@ -12,6 +12,8 @@ Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`). Les de
   sauvegarder ses photos automatiquement par WebDAV.
 - [Synchroniser une base KeePass](guides/keepass.fr.md) : une même base sur un ordinateur et des téléphones, avec un
   mot de passe d'application limité à son dossier, et ce qui se passe en cas de conflit.
+- [Synchroniser agendas et contacts](guides/calendars-and-contacts.fr.md) : CalDAV et CardDAV avec DAVx5 sur Android,
+  l'iPhone, l'iPad et le Mac, et Thunderbird, et le partage d'un agenda avec d'autres comptes.
 - [Ouvrir et enregistrer des documents Office](guides/office-documents.fr.md) : un lecteur réseau sous Windows, macOS
   ou Linux, et la connexion WebDAV propre à LibreOffice.
 

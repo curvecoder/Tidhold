@@ -18,8 +18,8 @@ describe('davSharesAddress', () => {
 
 describe('newestFirst', () => {
   it('newestFirst_WhenPasswordsAreListed_PutsTheLatestCreatedFirst', () => {
-    const older = { id: '1', name: 'Phone', createdAt: '2026-12-01T10:00:00Z', lastUsedAt: null, folder: null, folderDetached: false }
-    const newer = { id: '2', name: 'Laptop', createdAt: '2026-12-20T10:00:00Z', lastUsedAt: null, folder: null, folderDetached: false }
+    const older = { id: '1', name: 'Phone', createdAt: '2026-12-01T10:00:00Z', lastUsedAt: null, folder: null, folderDetached: false, scope: 'files' as const }
+    const newer = { id: '2', name: 'Laptop', createdAt: '2026-12-20T10:00:00Z', lastUsedAt: null, folder: null, folderDetached: false, scope: 'files' as const }
 
     expect(newestFirst([older, newer]).map((password) => password.name)).toEqual(['Laptop', 'Phone'])
   })

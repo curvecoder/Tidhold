@@ -39,7 +39,7 @@ flowchart LR
 
         subgraph server["Tidhold.Server, un seul processus Kestrel"]
             pipeline["Chaîne de traitement des requêtes<br/>Network, Blocking, Security, Accounts"]
-            features["Points d'accès par fonctionnalité<br/>Accounts, Administration, Groups, Files,<br/>Links, Previews, Chat, Dav, Activity"]
+            features["Points d'accès par fonctionnalité<br/>Accounts, Administration, Groups, Files,<br/>Links, Previews, Chat, Dav, Calendars, Activity"]
             shared["Services partagés<br/>Data, Storage, Settings, Operations,<br/>Health, Localization, Hosting, Interface"]
         end
 
@@ -74,7 +74,7 @@ pages ouvertes par un lien public sont produites par le serveur lui-même, sans 
 Le serveur est un monolithe modulaire ([ADR 0002](adr/0002-modular-monolith.md)). Chaque dossier de
 `src/Tidhold.Server` correspond à une fonctionnalité et regroupe ses points d'accès, ses services, ses classes de
 réglages et ses méthodes d'enregistrement (`AddTidhold...` et `MapTidhold...`), que `Program.cs` appelle tour à tour.
-La messagerie et WebDAV peuvent être désactivés. Un module désactivé n'expose aucune route, et l'interface le masque.
+La messagerie, WebDAV et les agendas peuvent être désactivés. Un module désactivé n'expose aucune route, et l'interface le masque.
 
 | Dossier | Responsabilité |
 |---------|----------------|
@@ -83,6 +83,7 @@ La messagerie et WebDAV peuvent être désactivés. Un module désactivé n'expo
 | `Activity` | Fil d'activité de chaque compte, avis d'expiration des liens, résumés par e-mail ou ntfy. |
 | `Administration` | Gestion des utilisateurs, suppression de compte, règle d'accès à l'administration, document OpenAPI facultatif. |
 | `Blocking` | Liste de blocage de réseaux, gardée en mémoire et modifiée depuis l'administration, bannissements automatiques après des blocages répétés, suppression des entrées expirées. |
+| `Calendars` | Agendas et carnets d'adresses de chaque compte en CalDAV et CardDAV (`/dav-principal/`, `/dav-calendars/`, `/dav-contacts/`), et leur partage avec des comptes et des groupes ([ADR 0045](adr/0045-calendars-and-contacts.md)). |
 | `Chat` | Conversations et messages, livraison en direct par événements envoyés par le serveur (server-sent events). |
 | `Data` | Modèle Entity Framework Core sur SQLite, migrations, migration au démarrage, sauvegardes de la base, contrôle de santé de la base. |
 | `Dav` | WebDAV sur le dossier personnel (`/dav/`) et sur les dossiers partagés (`/dav-shares/`), mots de passe d'application, verrous. |
@@ -124,9 +125,10 @@ ASP.NET Core le place en tête de chaîne. Chaque étape connaît donc déjà le
    `Cache-Control: no-store` aux réponses de l'API qui ne précisent pas leur propre mise en cache.
 5. **HSTS**, sauf dans l'environnement de développement.
 6. **Authentification.** Lit le cookie de session d'ASP.NET Core Identity.
-7. **Connexion WebDAV** (`UseTidholdDavSignIn`), quand WebDAV est activé. Une requête sous `/dav/` n'est authentifiée
-   que par son mot de passe d'application. Un cookie de session envoyé avec elle est ignoré, si bien qu'une session du
-   navigateur ne donne jamais accès à WebDAV.
+7. **Connexion WebDAV** (`UseTidholdDavSignIn`), quand WebDAV est activé. Une requête sous `/dav/`, ou sous les racines
+   des agendas et des contacts, n'est authentifiée que par son mot de passe d'application. Un cookie de session envoyé
+   avec elle est ignoré, si bien qu'une session du navigateur ne donne jamais accès à WebDAV, aux agendas ni aux
+   contacts.
 8. **Limitation de débit.** Elle vient après l'authentification, pour qu'une requête connectée soit comptée pour son
    compte et les autres pour leur adresse.
 9. **Fichiers de l'interface** (`UseTidholdInterfaceFiles`). L'interface compilée est publique et servie avant
@@ -271,6 +273,14 @@ WebDAV n'accepte que l'authentification HTTP Basic avec un mot de passe d'applic
 ([ADR 0027](adr/0027-webdav-with-app-passwords.md)). Un mot de passe d'application compte 160 bits aléatoires. Il n'est
 affiché qu'une fois, il est enregistré sous forme d'empreinte SHA-256 et ne donne accès qu'aux fichiers. Chacun peut
 être révoqué séparément. Un mauvais mot de passe d'application compte contre l'adresse comme une connexion échouée.
+
+Un mot de passe d'application créé pour les agendas et contacts n'ouvre qu'eux, jamais un fichier
+([ADR 0045](adr/0045-calendars-and-contacts.md)). Un mot de passe limité à un dossier n'ouvre aucun agenda. Les
+requêtes CalDAV et CardDAV sont lues avec les DTD interdites et sans résolveur, dans des limites de taille par requête
+et par objet enregistré. Un corps qui imbrique plus de 32 éléments est refusé avant d'être chargé. Les événements et les
+fiches comptent dans le quota de stockage du propriétaire de l'agenda, et les rapports lisent les objets par lots. Chaque agenda ou carnet d'adresses n'est ouvert que par son propriétaire ou par un partage
+accordé à l'appelant ou à l'un de ses groupes. Tout le reste répond 404 : un compte ne peut donc pas savoir qu'un
+agenda d'un autre compte existe.
 
 ### Liens publics et liens de dépôt
 

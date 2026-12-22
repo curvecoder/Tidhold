@@ -454,7 +454,9 @@ WebDAV permet à un ordinateur ou à une application de téléphone d'ouvrir les
 lecteur réseau, à l'adresse `https://<votre domaine>/dav/` (ADR 0027).
 
 - Le client se connecte avec un mot de passe d'application créé sur la page **Votre compte**, jamais avec le mot de
-  passe du compte. Un mot de passe d'application ne donne accès qu'à `/dav/` et `/dav-shares/`.
+  passe du compte. Un mot de passe d'application pour les fichiers ne donne accès qu'à `/dav/` et
+  `/dav-shares/`. Un mot de passe d'application pour les agendas et contacts n'ouvre ni l'un ni l'autre (voir la
+  section Agendas et contacts).
 - Un mot de passe d'application limité à un dossier n'ouvre que ce dossier, présenté comme le haut de `/dav/`. Il
   n'ouvre aucun partage et ne montre pas l'espace occupé par le compte (ADR 0044). Si le dossier est supprimé ou
   remplacé, le mot de passe n'ouvre plus rien, même si un dossier réapparaît au même emplacement.
@@ -481,6 +483,44 @@ lecteur réseau, à l'adresse `https://<votre domaine>/dav/` (ADR 0027).
 | `Tidhold:Dav:LockTimeout` | `01:00:00` | Durée de vie d'un verrou. Tant qu'il dure, ni les autres clients ni l'interface web ne peuvent modifier l'élément verrouillé. Les clients renouvellent leur verrou avant son expiration, et un verrou abandonné expire au bout de ce délai. Au moins une seconde. |
 | `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Nombre de verrous qu'un compte peut détenir en même temps. Au-delà, un nouveau verrou est refusé avec 503. Au moins 1. |
 | `Tidhold:Dav:Realm` | `Tidhold` | Nom que le client affiche quand il demande le nom d'utilisateur et le mot de passe d'application. Caractères ASCII imprimables, sans guillemets ni barres obliques inverses. |
+
+## Agendas et contacts
+
+Chaque compte dispose de ses agendas (événements et tâches) et de ses carnets d'adresses. Le serveur les met à
+disposition des téléphones, tablettes et ordinateurs en CalDAV et CardDAV (ADR 0045).
+
+- Le module demande que WebDAV soit activé, car les applications se connectent avec un mot de passe d'application.
+  Seul un mot de passe créé pour les agendas et contacts les ouvre, et ce mot de passe n'ouvre aucun fichier.
+- À la première utilisation, le serveur crée un agenda et un carnet d'adresses, nommés dans la langue du compte.
+  Les autres se créent, se renomment, se suppriment et se partagent depuis la page **Votre compte**, avec des comptes
+  ou des groupes, en lecture seule ou en lecture et écriture.
+- Les applications partent de `https://<votre domaine>/dav-principal/`. Elles le trouvent aussi à partir de l'adresse
+  du serveur, par `/.well-known/caldav` et `/.well-known/carddav`.
+- Les événements, tâches et fiches sont conservés dans la base de données, tels que les applications les ont envoyés.
+  Ils comptent dans le quota de stockage du propriétaire de l'agenda ou du carnet d'adresses, quel que soit l'auteur de
+  l'écriture. Une écriture qui dépasserait le quota est refusée avec 507.
+- Un événement répété est renvoyé pour toute période postérieure à son début. L'application calcule elle-même quelles
+  occurrences tombent dans la période.
+- Une requête dont le corps imbrique plus de 32 éléments est refusée avec 400, avant d'être lue.
+- Une synchronisation renvoie au plus `MaximumSyncResults` changements, suivis d'un 507 pour l'agenda et d'un jeton.
+  L'application demande la suite avec ce jeton.
+- Les valeurs par défaut conviennent à une famille. 10 000 événements de 256 Kio au plus par agenda, c'est bien plus que
+  des années d'agenda, et une fiche avec photo reste bien en dessous de cette taille. Un compte ne peut pas pour autant
+  remplir le disque avec ses agendas.
+- Désactivé, le module n'expose aucune route et la page **Votre compte** ne le montre plus.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Calendars:Enabled` | `true` | Active les agendas et les contacts. Ils demandent aussi `Tidhold:Dav:Enabled`. Un changement prend effet après un redémarrage. |
+| `Tidhold:Calendars:MaximumCollectionsPerAccount` | `50` | Nombre d'agendas et de carnets d'adresses qu'un compte peut posséder, y compris les deux créés à la première utilisation. Au moins 2. |
+| `Tidhold:Calendars:MaximumObjectsPerCollection` | `10000` | Nombre d'événements, de tâches ou de fiches qu'un agenda ou un carnet d'adresses peut contenir. Au-delà, un nouvel élément est refusé avec 507. Au moins 1. |
+| `Tidhold:Calendars:MaximumObjectBytes` | `262144` | Taille maximale, en octets, d'un événement, d'une tâche ou d'une fiche qu'une application enregistre. Au-delà, il est refusé avec 413. Au moins 1024. Sensible. |
+| `Tidhold:Calendars:MaximumRequestBytes` | `1048576` | Taille maximale, en octets, d'une requête XML (PROPFIND, PROPPATCH, REPORT) envoyée par une application. Au-delà, elle est refusée avec 413. Au moins 1024. Sensible. |
+| `Tidhold:Calendars:MaximumMultigetHrefs` | `1000` | Nombre maximal d'événements ou de fiches demandés dans un seul rapport multiget. Au-delà, le rapport est refusé avec 403. Au moins 1. Sensible. |
+| `Tidhold:Calendars:MaximumSyncResults` | `500` | Nombre maximal de changements dans une réponse de synchronisation, ou moins si l'application en demande moins. L'application demande la suite avec le jeton de la réponse. Au moins 1. Sensible. |
+| `Tidhold:Calendars:ObjectsPerRead` | `50` | Nombre d'événements, de tâches ou de fiches lus d'un coup dans la base pendant l'écriture d'une réponse. Un rapport ne garde jamais plus d'objets que cela en mémoire. Entre 1 et 500. |
+| `Tidhold:Calendars:ChangeRetentionDays` | `90` | Nombre de jours pendant lesquels le serveur garde la trace d'un événement ou d'une fiche supprimé, pour les applications qui synchronisent les changements. Une application qui revient plus tard doit relire tout l'agenda. 0 ou plus. |
+| `Tidhold:Calendars:NameMaximumLength` | `100` | Nombre maximal de caractères du nom d'un agenda ou d'un carnet d'adresses. Entre 1 et 200. |
 
 ## Activité
 

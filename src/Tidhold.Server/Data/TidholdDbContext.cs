@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Activity;
 using Tidhold.Server.Api;
+using Tidhold.Server.Calendars;
 using Tidhold.Server.Chat;
 using Tidhold.Server.Dav;
 using Tidhold.Server.Settings;
@@ -56,6 +57,15 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<ApiToken> ApiTokens => Set<ApiToken>();
 
+    /// <summary>Calendars and address books (ADR 0045).</summary>
+    public DbSet<PimCollection> PimCollections => Set<PimCollection>();
+
+    public DbSet<PimObject> PimObjects => Set<PimObject>();
+
+    public DbSet<PimRemoval> PimRemovals => Set<PimRemoval>();
+
+    public DbSet<PimGrant> PimGrants => Set<PimGrant>();
+
     /// <summary>Entries of the users' activity feeds (ADR 0034).</summary>
     public DbSet<ActivityEntry> ActivityEntries => Set<ActivityEntry>();
 
@@ -77,6 +87,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new ChatMessageConfiguration());
         builder.ApplyConfiguration(new AppPasswordConfiguration());
         builder.ApplyConfiguration(new ApiTokenConfiguration());
+        PimConfiguration.Configure(builder);
     }
 
     protected override void OnModelCreating(ModelBuilder builder)

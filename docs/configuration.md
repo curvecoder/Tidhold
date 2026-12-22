@@ -396,7 +396,7 @@ The API lets a script or a program such as Home Assistant reach Tidhold under `/
 
 ## WebDAV
 
-WebDAV lets a computer or a phone app mount the files of the account's home as a network drive, at `https://<your domain>/dav/` (ADR 0027). It signs in with an app password made on the Account page, never with the account password, and an app password opens nothing but `/dav/` and `/dav-shares/`. An app password limited to one folder opens that folder only, shown as the top of `/dav/`, and none of the shares, nor the quota of the account (ADR 0044). If the folder is deleted or replaced, the password opens nothing from then on, even when a folder appears again at the same place. A wrong app password counts against the address like a wrong sign-in (see Sign-in protection) and is logged as `app-password-failed`, which the shipped fail2ban filter reads. Deleted entries go to the trash. A locked entry cannot be changed by another client until the lock is released or expires (ADR 0029). Each file has an entity tag that changes with its content: a client that sends `If-Match` with the tag it read gets `412` when the file changed since, and `If-None-Match: *` refuses to replace an existing file. A folder's tag does not change with the files inside it, so a folder answers `412` to any `If-Match` but `*`. Switched off, the module maps no route and the Account page hides app passwords.
+WebDAV lets a computer or a phone app mount the files of the account's home as a network drive, at `https://<your domain>/dav/` (ADR 0027). It signs in with an app password made on the Account page, never with the account password, and an app password for files opens nothing but `/dav/` and `/dav-shares/`. An app password for calendars and contacts opens none of them (see Calendars and contacts). An app password limited to one folder opens that folder only, shown as the top of `/dav/`, and none of the shares, nor the quota of the account (ADR 0044). If the folder is deleted or replaced, the password opens nothing from then on, even when a folder appears again at the same place. A wrong app password counts against the address like a wrong sign-in (see Sign-in protection) and is logged as `app-password-failed`, which the shipped fail2ban filter reads. Deleted entries go to the trash. A locked entry cannot be changed by another client until the lock is released or expires (ADR 0029). Each file has an entity tag that changes with its content: a client that sends `If-Match` with the tag it read gets `412` when the file changed since, and `If-None-Match: *` refuses to replace an existing file. A folder's tag does not change with the files inside it, so a folder answers `412` to any `If-Match` but `*`. Switched off, the module maps no route and the Account page hides app passwords.
 
 | Setting | Default | Description |
 |---------|---------|-------------|
@@ -408,6 +408,36 @@ WebDAV lets a computer or a phone app mount the files of the account's home as a
 | `Tidhold:Dav:LockTimeout` | `01:00:00` | Lifetime of a lock: while it lasts, other clients and the web interface cannot change the locked entry. Clients renew it before it ends, and an abandoned lock ends with it. At least one second. |
 | `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Locks one account may hold at once. Past it, a new lock is refused with 503. At least 1. |
 | `Tidhold:Dav:Realm` | `Tidhold` | Name the client shows when it asks for the user name and app password. Printable ASCII without quotes or backslashes. |
+
+## Calendars and contacts
+
+Each account has its calendars (events and tasks) and its address books, served over CalDAV and CardDAV to phones,
+tablets and computers (ADR 0045). The module needs WebDAV switched on, since apps sign in with app passwords: only an
+app password made for calendars and contacts opens them, and such a password opens no file. The first use makes a
+calendar and an address book, named in the language of the account. More are created, renamed, deleted and shared
+with accounts and groups on the Account page, read only or read and write. Apps start from
+`https://<your domain>/dav-principal/`, or find it from the server address through `/.well-known/caldav` and
+`/.well-known/carddav`. Events, tasks and cards are kept in the database, as the apps sent them, and count in the
+storage quota of the owner of their calendar or address book, whoever wrote them. A write past the quota is refused with
+507. A repeating event is answered to every time range after its start, and the app works out which
+occurrences fall inside. A body nested deeper than 32 elements is refused with 400 before it is read. A sync answers at
+most `MaximumSyncResults` changes, then a 507 for the collection and a token from which the app asks for the rest. The
+defaults fit a family: 10 000 events of 256 KiB at most in each calendar is far more than years of agenda, and a card
+with a photo stays well under that size, while an account cannot fill the disk through its calendars. Switched off, the
+module maps no route and the Account page hides it.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Calendars:Enabled` | `true` | Whether calendars and contacts run. They also need `Tidhold:Dav:Enabled`. A change applies after a restart. |
+| `Tidhold:Calendars:MaximumCollectionsPerAccount` | `50` | Calendars and address books one account may own, the two made at first use included. At least 2. |
+| `Tidhold:Calendars:MaximumObjectsPerCollection` | `10000` | Events, tasks or cards one calendar or address book may hold. Past it, a new one is refused with 507. At least 1. |
+| `Tidhold:Calendars:MaximumObjectBytes` | `262144` | Largest event, task or card an app may store, in bytes. A larger one is refused with 413. At least 1024. Sensitive. |
+| `Tidhold:Calendars:MaximumRequestBytes` | `1048576` | Largest XML request (PROPFIND, PROPPATCH, REPORT) an app may send, in bytes. A larger one is refused with 413. At least 1024. Sensitive. |
+| `Tidhold:Calendars:MaximumMultigetHrefs` | `1000` | Most events or cards one multiget report may ask for. Past it, the report is refused with 403. At least 1. Sensitive. |
+| `Tidhold:Calendars:MaximumSyncResults` | `500` | Most changes one sync answer holds, or fewer when the app asks for fewer. The app asks for the rest with the token of the answer. At least 1. Sensitive. |
+| `Tidhold:Calendars:ObjectsPerRead` | `50` | Events, tasks or cards read from the database at once while an answer is written. A report holds at most this many objects in memory. Between 1 and 500. |
+| `Tidhold:Calendars:ChangeRetentionDays` | `90` | Days a deleted event or card is remembered for the apps that sync changes. An app that comes back later is told to read the whole calendar again. 0 or more. |
+| `Tidhold:Calendars:NameMaximumLength` | `100` | Most characters of the name of a calendar or an address book. Between 1 and 200. |
 
 ## Activity
 

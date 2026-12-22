@@ -56,6 +56,17 @@ list says which folder each password opens. If you rename or move the folder, th
 it, or replace it with another folder, the password opens nothing from then on, and the list says so. Revoke it and
 make a new one.
 
+When the server serves calendars and contacts, **What it opens** chooses between **My files** and
+**My calendars and contacts**. A password for calendars and contacts opens no file, and a password for files opens no
+calendar.
+
+## Calendars and contacts
+
+This section lists your calendars and address books, with the address to give your calendar and contacts apps, and
+the ones other accounts share with you. **Rename**, **Share** and **Delete** act on one of them, and the form under the
+list creates a new calendar or address book. [Sync calendars and contacts](../guides/calendars-and-contacts.md)
+explains how to set up the apps.
+
 ## API tokens
 
 An API token lets a script or a program use Tidhold in your name, with the rights you tick only, until the date you

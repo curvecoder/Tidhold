@@ -35,22 +35,31 @@ internal sealed class WritePreconditions
             return true;
         }
 
+        // A folder's tag changes with its own entries only, not with the files deeper down. Matching it would let a client
+        // delete or move content it never saw, so only "*" (the folder exists) passes for a folder.
+        if (_ifMatch is not null && Directory.Exists(fullPath) && !_ifMatch.Any(tag => tag.Equals(EntityTagHeaderValue.Any)))
+        {
+            return false;
+        }
+
+        return Allow(FileEntityTag.Find(fullPath));
+    }
+
+    /// <summary>Whether an entry whose tag is <paramref name="current"/>, or that does not exist when it is null, lets the change go on.</summary>
+    public bool Allow(EntityTagHeaderValue? current)
+    {
+        if (IsEmpty)
+        {
+            return true;
+        }
+
         if (_unreadable)
         {
             return false;
         }
 
-        var current = FileEntityTag.Find(fullPath);
-
         // If-Match compares strongly: a weak tag only says that two versions mean the same, not that they hold the same bytes.
         if (_ifMatch is not null && (current is null || !_ifMatch.Any(tag => Matches(tag, current, strong: true))))
-        {
-            return false;
-        }
-
-        // A folder's tag changes with its own entries only, not with the files deeper down. Matching it would let a client
-        // delete or move content it never saw, so only "*" (the folder exists) passes for a folder.
-        if (_ifMatch is not null && Directory.Exists(fullPath) && !_ifMatch.Any(tag => tag.Equals(EntityTagHeaderValue.Any)))
         {
             return false;
         }

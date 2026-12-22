@@ -61,6 +61,11 @@ internal sealed class AppPasswordAuthenticationHandler(
             }
         }
 
+        if (verified.Scope == AppPasswordScope.Calendars)
+        {
+            claims.Add(new Claim(AppPasswordScopes.ClaimType, AppPasswordScopes.CalendarsText));
+        }
+
         var identity = new ClaimsIdentity(claims, SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }

@@ -9,17 +9,28 @@ namespace Tidhold.Server.Dav;
 /// <summary>The app passwords of the accounts: created, listed, revoked and checked.</summary>
 internal sealed class AppPasswordStore(TidholdDbContext database, UserManager<TidholdUser> users, IOptions<DavOptions> options, TimeProvider time)
 {
-    public Task<List<AppPasswordView>> ListAsync(Guid userId, CancellationToken cancellationToken) =>
-        database.AppPasswords
+    public async Task<List<AppPasswordView>> ListAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var stored = await database.AppPasswords
             .Where(password => password.UserId == userId)
-            .Select(password => new AppPasswordView(password.Id, password.Name, password.CreatedAt, password.LastUsedAt, password.Folder, password.FolderDetached))
-            .ToListAsync(cancellationToken);
+            .Select(password => new { password.Id, password.Name, password.CreatedAt, password.LastUsedAt, password.Folder, password.FolderDetached, password.Scope })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return
+        [
+            .. stored.Select(password => new AppPasswordView(
+                password.Id, password.Name, password.CreatedAt, password.LastUsedAt, password.Folder, password.FolderDetached, AppPasswordScopes.Text(password.Scope))),
+        ];
+    }
 
     public Task<int> CountAsync(Guid userId, CancellationToken cancellationToken) =>
         database.AppPasswords.CountAsync(password => password.UserId == userId, cancellationToken);
 
-    /// <summary>Stores a new password, limited to <paramref name="folder"/> when one is given, and returns it in clear, the only time it is seen.</summary>
-    public async Task<CreatedAppPassword> CreateAsync(Guid userId, string name, string? folder, CancellationToken cancellationToken)
+    /// <summary>
+    /// Stores a new password, limited to <paramref name="folder"/> when one is given, and returns it in clear, the only time it
+    /// is seen.
+    /// </summary>
+    public async Task<CreatedAppPassword> CreateAsync(Guid userId, string name, string? folder, AppPasswordScope scope, CancellationToken cancellationToken)
     {
         var secret = AppPasswordSecret.Create();
         var password = new AppPassword
@@ -30,10 +41,11 @@ internal sealed class AppPasswordStore(TidholdDbContext database, UserManager<Ti
             SecretHash = AppPasswordSecret.Hash(secret),
             CreatedAt = time.GetUtcNow(),
             Folder = folder,
+            Scope = scope,
         };
         database.AppPasswords.Add(password);
         await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return new CreatedAppPassword(password.Id, password.Name, secret, password.CreatedAt, password.Folder);
+        return new CreatedAppPassword(password.Id, password.Name, secret, password.CreatedAt, password.Folder, AppPasswordScopes.Text(scope));
     }
 
     public async Task<bool> RevokeAsync(Guid userId, Guid id, CancellationToken cancellationToken) =>
@@ -51,13 +63,16 @@ internal sealed class AppPasswordStore(TidholdDbContext database, UserManager<Ti
         var owner = user is { IsDisabled: false } ? user.Id : Guid.Empty;
         var stored = await database.AppPasswords
             .Where(candidate => candidate.UserId == owner)
-            .Select(candidate => new { candidate.Id, candidate.SecretHash, candidate.LastUsedAt, candidate.Folder, candidate.FolderDetached })
+            .Select(candidate => new { candidate.Id, candidate.SecretHash, candidate.LastUsedAt, candidate.Folder, candidate.FolderDetached, candidate.Scope })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
         // Every hash is compared, in fixed time, so the answer time tells nothing about which one came close.
-        var match = stored.Aggregate((Matched: (Guid?)null, Last: (DateTimeOffset?)null, Folder: (string?)null, Detached: false), (found, candidate) =>
-            CryptographicOperations.FixedTimeEquals(candidate.SecretHash, hash) ? (candidate.Id, candidate.LastUsedAt, candidate.Folder, candidate.FolderDetached) : found);
+        var match = stored.Aggregate(
+            (Matched: (Guid?)null, Last: (DateTimeOffset?)null, Folder: (string?)null, Detached: false, Scope: AppPasswordScope.Files),
+            (found, candidate) => CryptographicOperations.FixedTimeEquals(candidate.SecretHash, hash)
+                ? (candidate.Id, candidate.LastUsedAt, candidate.Folder, candidate.FolderDetached, candidate.Scope)
+                : found);
         if (user is null || match.Matched is not { } id)
         {
             return null;
@@ -71,6 +86,6 @@ internal sealed class AppPasswordStore(TidholdDbContext database, UserManager<Ti
                 .ConfigureAwait(false);
         }
 
-        return new VerifiedAppPassword(user, match.Folder, match.Detached);
+        return new VerifiedAppPassword(user, match.Folder, match.Detached, match.Scope);
     }
 }

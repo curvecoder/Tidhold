@@ -63,6 +63,17 @@ partagés avec vous. La liste indique le dossier ouvert par chaque mot de passe.
 dossier, le mot de passe le suit. Si vous le supprimez, ou le remplacez par un autre dossier, le mot de passe n'ouvre
 plus rien, et la liste vous le signale. Révoquez-le alors et créez-en un nouveau.
 
+Quand le serveur propose les agendas et contacts, le champ **Ce qu'il ouvre** vous laisse choisir entre
+**Mes fichiers** et **Mes agendas et contacts**. Un mot de passe pour les agendas et contacts n'ouvre aucun fichier, et
+un mot de passe pour les fichiers n'ouvre aucun agenda.
+
+## Agendas et contacts
+
+Cette partie liste vos agendas et carnets d'adresses, avec l'adresse à indiquer à vos applications d'agenda et de
+contacts, ainsi que ceux que d'autres comptes partagent avec vous. **Renommer**, **Partager** et **Supprimer**
+s'appliquent à l'un d'eux. Le formulaire sous la liste crée un nouvel agenda ou carnet d'adresses. Pour configurer les
+applications, voir [Synchroniser agendas et contacts](../guides/calendars-and-contacts.fr.md).
+
 ## Jetons d'API
 
 Un jeton d'API permet à un script ou à un programme d'utiliser Tidhold en votre nom. Il ne dispose que des droits que

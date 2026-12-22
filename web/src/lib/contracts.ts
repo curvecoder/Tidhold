@@ -453,11 +453,41 @@ export interface AppPassword {
   folder: string | null
   /** Whether that folder was deleted or replaced since: the password then opens nothing. */
   folderDetached: boolean
+  /** What it opens: the files, or the calendars and contacts (ADR 0045). */
+  scope: 'files' | 'calendars'
 }
 
 /** A new app password, with the password shown this once. */
 export interface CreatedAppPassword extends AppPassword {
   password: string
+}
+
+/** A calendar or an address book the account owns, with its address for clients and the rights it gave (ADR 0045). */
+export interface OwnedCollection {
+  id: string
+  kind: 'calendar' | 'addressbook'
+  name: string
+  /** Color clients show, #RRGGBB or #RRGGBBAA, or null. */
+  color: string | null
+  /** Path of its address, from the root of the site. */
+  href: string
+  grants: GrantSummary[]
+}
+
+/** A calendar or an address book another account shares with this one. */
+export interface SharedCollection {
+  id: string
+  kind: 'calendar' | 'addressbook'
+  name: string
+  ownerName: string
+  right: 'read' | 'write'
+  href: string
+}
+
+/** The calendars and address books of the account, and the ones shared with it. */
+export interface CollectionList {
+  owned: OwnedCollection[]
+  shared: SharedCollection[]
 }
 
 /** An API token as listed: never the token itself (ADR 0041). */

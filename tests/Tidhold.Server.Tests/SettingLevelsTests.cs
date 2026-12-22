@@ -116,6 +116,10 @@ public sealed class SettingLevelsTests
     [InlineData("Tidhold:Passwords:MaximumHashWait")]
     [InlineData("Tidhold:Passwords:LegacyHashCheckInterval")]
     [InlineData("Tidhold:Passwords:RefuseLeakedPasswords")]
+    [InlineData("Tidhold:Calendars:MaximumObjectBytes")]
+    [InlineData("Tidhold:Calendars:MaximumRequestBytes")]
+    [InlineData("Tidhold:Calendars:MaximumMultigetHrefs")]
+    [InlineData("Tidhold:Calendars:MaximumSyncResults")]
     public void Find_WhenTheSettingWeakensAProtection_IsSensitive(string key)
     {
         var setting = Catalog.Find(key);
@@ -135,6 +139,11 @@ public sealed class SettingLevelsTests
     [InlineData("Tidhold:Thumbnails:Quality")]
     [InlineData("Tidhold:Files:FlushToDiskBytes")]
     [InlineData("Tidhold:Passwords:BusyWarningInterval")]
+    [InlineData("Tidhold:Calendars:MaximumCollectionsPerAccount")]
+    [InlineData("Tidhold:Calendars:MaximumObjectsPerCollection")]
+    [InlineData("Tidhold:Calendars:ChangeRetentionDays")]
+    [InlineData("Tidhold:Calendars:NameMaximumLength")]
+    [InlineData("Tidhold:Calendars:ObjectsPerRead")]
     public void Find_WhenTheSettingProtectsNothing_IsPlain(string key)
     {
         var setting = Catalog.Find(key);

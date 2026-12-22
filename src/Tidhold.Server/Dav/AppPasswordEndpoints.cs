@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Api;
+using Tidhold.Server.Calendars;
 using Tidhold.Server.Data;
+using Tidhold.Server.Hosting;
 
 namespace Tidhold.Server.Dav;
 
@@ -39,6 +41,7 @@ internal static class AppPasswordEndpoints
         AccountInputLimits limits,
         AppPasswordStore store,
         AppPasswordFolderResolver folders,
+        EnabledModules modules,
         IOptions<DavOptions> options)
     {
         var name = request.Name.Trim();
@@ -48,6 +51,12 @@ internal static class AppPasswordEndpoints
             {
                 ["name"] = [$"Give a name of 1 to {options.Value.NameMaximumLength} characters."],
             });
+        }
+
+        var (scope, scopeError) = ReadScope(request, modules);
+        if (scopeError is not null)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["scope"] = [scopeError] });
         }
 
         if (limits.Check(new CurrentPasswordRequest(request.CurrentPassword)) is { } tooLong)
@@ -77,9 +86,27 @@ internal static class AppPasswordEndpoints
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["folder"] = [folderError] });
         }
 
-        var created = await store.CreateAsync(user.Id, name, folder, context.RequestAborted).ConfigureAwait(false);
+        var created = await store.CreateAsync(user.Id, name, folder, scope, context.RequestAborted).ConfigureAwait(false);
         context.Response.Headers.CacheControl = "no-store";
         return TypedResults.Created($"/api/account/app-passwords/{created.Id}", created);
+    }
+
+    // A password for calendars opens no file, so a folder would mean nothing on it: refusing it tells the user at once.
+    private static (AppPasswordScope Scope, string? Error) ReadScope(CreateAppPasswordRequest request, EnabledModules modules)
+    {
+        if (AppPasswordScopes.Parse(request.Scope) is not { } scope)
+        {
+            return (AppPasswordScope.Files, "Choose files or calendars and contacts.");
+        }
+
+        if (scope == AppPasswordScope.Calendars && !modules.List().Contains(CalendarRegistration.ModuleName, StringComparer.Ordinal))
+        {
+            return (scope, "Calendars and contacts are switched off on this server.");
+        }
+
+        return scope == AppPasswordScope.Calendars && !string.IsNullOrWhiteSpace(request.Folder)
+            ? (scope, "A password for calendars and contacts opens no folder.")
+            : (scope, null);
     }
 
     private static async Task<IResult> RevokeAsync(Guid id, HttpContext context, UserManager<TidholdUser> users, AppPasswordStore store)

@@ -36,7 +36,7 @@ flowchart LR
 
         subgraph server["Tidhold.Server, one Kestrel process"]
             pipeline["Request pipeline<br/>Network, Blocking, Security, Accounts"]
-            features["Feature endpoints<br/>Accounts, Administration, Groups, Files,<br/>Links, Previews, Chat, Dav, Activity"]
+            features["Feature endpoints<br/>Accounts, Administration, Groups, Files,<br/>Links, Previews, Chat, Dav, Calendars, Activity"]
             shared["Shared services<br/>Data, Storage, Settings, Operations,<br/>Health, Localization, Hosting, Interface"]
         end
 
@@ -70,7 +70,7 @@ script.
 
 The server is a modular monolith ([ADR 0002](adr/0002-modular-monolith.md)). Each folder of `src/Tidhold.Server` holds
 one feature with its endpoints, services, settings classes and registration methods (`AddTidhold...` and
-`MapTidhold...`), which `Program.cs` calls in turn. Chat and WebDAV can be switched off. A module switched off maps no
+`MapTidhold...`), which `Program.cs` calls in turn. Chat, WebDAV and calendars can be switched off. A module switched off maps no
 route, and the interface hides it.
 
 | Folder | Responsibility |
@@ -80,6 +80,7 @@ route, and the interface hides it.
 | `Activity` | Activity feed of each account, link expiry notices, digests by e-mail or ntfy. |
 | `Administration` | User administration, account deletion, access rule for administration, optional OpenAPI document. |
 | `Blocking` | Block list of networks, kept in memory and edited from administration, automatic bans after repeated lockouts, purge of expired entries. |
+| `Calendars` | Calendars and address books of each account over CalDAV and CardDAV (`/dav-principal/`, `/dav-calendars/`, `/dav-contacts/`), sharing them with accounts and groups ([ADR 0045](adr/0045-calendars-and-contacts.md)). |
 | `Chat` | Conversations and messages, live delivery over server-sent events. |
 | `Data` | Entity Framework Core model on SQLite, migrations, migration at start, database backups, database health check. |
 | `Dav` | WebDAV on the home (`/dav/`) and on shared folders (`/dav-shares/`), app passwords, locks. |
@@ -119,8 +120,9 @@ the start of the pipeline, so every step already knows the endpoint a request is
    no-store` to API answers that set no caching of their own.
 5. **HSTS**, outside the development environment.
 6. **Authentication.** Reads the session cookie of ASP.NET Core Identity.
-7. **WebDAV sign-in** (`UseTidholdDavSignIn`), when WebDAV is on. A request under `/dav/` is signed in with its app
-   password alone, and a session cookie sent along is dropped, so a browser session never opens WebDAV.
+7. **WebDAV sign-in** (`UseTidholdDavSignIn`), when WebDAV is on. A request under `/dav/`, or under the calendar and
+   contact roots, is signed in with its app password alone, and a session cookie sent along is dropped, so a browser
+   session never opens WebDAV, calendars or contacts.
 8. **Rate limiter.** After authentication, so that a signed-in request counts against its account and the others against
    their address.
 9. **Interface files** (`UseTidholdInterfaceFiles`). The compiled interface is public and served before authorization.
@@ -242,6 +244,14 @@ the session was opened with a second factor or a passkey. An administrator witho
 WebDAV accepts HTTP Basic with an app password only ([ADR 0027](adr/0027-webdav-with-app-passwords.md)). An app password
 is 160 random bits, shown once, stored as a SHA-256 hash, and opens the files only. Each one can be revoked on its own.
 A wrong app password counts against the address like a wrong sign-in.
+
+An app password made for calendars and contacts opens those only, and never a file
+([ADR 0045](adr/0045-calendars-and-contacts.md)). A folder-limited password opens no calendar. CalDAV and CardDAV
+requests are parsed with DTDs prohibited and no resolver, within size limits on each request and each stored object,
+and a body nested deeper than 32 elements is refused before it is loaded. Events and cards count in the storage quota
+of the collection's owner, and reports read objects by batches.
+Every collection is opened through its owner or a grant to the caller or one of their groups, and anything else
+answers 404, so an account cannot learn that another account's calendar exists.
 
 ### Public links and drop links
 

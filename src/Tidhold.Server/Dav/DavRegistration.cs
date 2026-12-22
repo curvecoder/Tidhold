@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Activity;
+using Tidhold.Server.Calendars;
 using Tidhold.Server.Files;
 using Tidhold.Server.Hosting;
 
@@ -38,7 +39,7 @@ internal static class DavRegistration
     }
 
     /// <summary>
-    /// Signs <c>/dav/</c> requests in with their app password alone, before the rate limiter so that they count against
+    /// Signs <c>/dav/</c> requests, and those of calendars and address books, in with their app password alone, before the rate limiter so that they count against
     /// their account. A session cookie sent along is dropped, so it never opens WebDAV.
     /// </summary>
     public static IApplicationBuilder UseTidholdDavSignIn(this IApplicationBuilder app)
@@ -50,7 +51,7 @@ internal static class DavRegistration
 
         return app.Use(async (context, next) =>
         {
-            if (DavPaths.IsDav(context.Request.Path))
+            if (DavPaths.IsDav(context.Request.Path) || PimPaths.IsPim(context.Request.Path))
             {
                 var result = await context.AuthenticateAsync(AppPasswordAuthenticationHandler.SchemeName).ConfigureAwait(false);
                 context.User = result.Principal ?? new ClaimsPrincipal(new ClaimsIdentity());
@@ -70,7 +71,11 @@ internal static class DavRegistration
 
         endpoints.ServiceProvider.GetRequiredService<EnabledModules>().Add(ModuleName);
         endpoints.MapAppPasswordEndpoints();
-        var policy = new AuthorizationPolicyBuilder(AppPasswordAuthenticationHandler.SchemeName).RequireAuthenticatedUser().Build();
+        // A password for calendars and contacts opens no file (ADR 0045): it is answered 403, as a password that does not fit.
+        var policy = new AuthorizationPolicyBuilder(AppPasswordAuthenticationHandler.SchemeName)
+            .RequireAuthenticatedUser()
+            .RequireAssertion(authorization => !AppPasswordScopes.OpensCalendars(authorization.User))
+            .Build();
         var dav = endpoints.MapGroup(DavPaths.Root)
             .RequireAuthorization(policy)
             .WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider))

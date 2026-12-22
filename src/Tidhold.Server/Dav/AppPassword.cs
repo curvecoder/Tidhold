@@ -29,4 +29,14 @@ internal sealed class AppPassword
     /// nothing, even when a folder of the same name appears again, so that it never reaches content it was not given (ADR 0044).
     /// </summary>
     public bool FolderDetached { get; set; }
+
+    /// <summary>What it opens: the files, or the calendars and address books (ADR 0045). Never both.</summary>
+    public AppPasswordScope Scope { get; set; }
+}
+
+/// <summary>What an app password opens. A device that syncs calendars has no need to reach the files, and the other way round.</summary>
+internal enum AppPasswordScope
+{
+    Files = 0,
+    Calendars = 1,
 }

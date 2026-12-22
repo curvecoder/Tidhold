@@ -49,11 +49,19 @@ public sealed class AccountPage(IPage page) : BasePage(page)
 
     public ILocator NewAppPassword => Page.GetByTestId("new-app-password");
 
-    /// <summary>Creates an app password, limited to one folder when one is given, and returns it as shown, the one time it is.</summary>
-    public async Task<string> CreateAppPasswordAsync(string name, string currentPassword, string? folder = null)
+    /// <summary>
+    /// Creates an app password, limited to one folder when one is given, opening what <paramref name="opens"/> names when it
+    /// is given, and returns it as shown, the one time it is.
+    /// </summary>
+    public async Task<string> CreateAppPasswordAsync(string name, string currentPassword, string? folder = null, string? opens = null)
     {
         var section = AppPasswords;
         await section.GetByLabel("Name", new LocatorGetByLabelOptions { Exact = true }).FillAsync(name);
+        if (opens is not null)
+        {
+            await section.GetByLabel("What it opens").SelectOptionAsync(new SelectOptionValue { Label = opens });
+        }
+
         if (folder is not null)
         {
             await section.GetByLabel("Folder (optional)").FillAsync(folder);
@@ -72,6 +80,42 @@ public sealed class AccountPage(IPage page) : BasePage(page)
         var row = AppPasswords.GetByRole(AriaRole.Listitem).Filter(new LocatorFilterOptions { HasText = name });
         await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Revoke" }).ClickAsync();
         await Assertions.Expect(row).ToHaveCountAsync(0);
+    }
+
+    /// <summary>The calendars and address books of the account, with the addresses to give apps (ADR 0045).</summary>
+    public ILocator Calendars => Section("Calendars and contacts");
+
+    /// <summary>The row of one calendar or address book the account owns, found by its exact name.</summary>
+    public ILocator Collection(string name) =>
+        Calendars.GetByTestId("collection").Filter(new LocatorFilterOptions
+        {
+            Has = Page.Locator($"span.name:text-is(\"{name}\")"),
+        });
+
+    /// <summary>Creates a calendar or an address book, whose kind is named as the list shows it, and waits until it is listed.</summary>
+    public async Task CreateCollectionAsync(string kind, string name)
+    {
+        var form = Calendars.Locator("form").Filter(new LocatorFilterOptions { Has = Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Create", Exact = true }) });
+        await form.GetByLabel("Kind").SelectOptionAsync(new SelectOptionValue { Label = kind });
+        await form.GetByLabel("Name").FillAsync(name);
+        await form.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Create", Exact = true }).ClickAsync();
+        await Assertions.Expect(Collection(name)).ToBeVisibleAsync();
+    }
+
+    public async Task RenameCollectionAsync(string name, string newName)
+    {
+        var row = Collection(name);
+        await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Rename" }).ClickAsync();
+        await row.GetByLabel("Name").FillAsync(newName);
+        await row.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Save" }).ClickAsync();
+        await Assertions.Expect(Collection(newName)).ToBeVisibleAsync();
+    }
+
+    /// <summary>Deletes a collection. The page must accept the question the screen asks first.</summary>
+    public async Task DeleteCollectionAsync(string name)
+    {
+        await Collection(name).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete" }).ClickAsync();
+        await Assertions.Expect(Collection(name)).ToHaveCountAsync(0);
     }
 
     public ILocator ApiTokens => Section("API tokens");
