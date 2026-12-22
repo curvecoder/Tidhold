@@ -173,7 +173,8 @@ l'enregistrement est refusé et l'éditeur vous propose de recharger le fichier 
 
 Un fichier ou un dossier supprimé va dans la corbeille de son propriétaire, dans un dossier `trash` de l'emplacement de
 stockage qui le contenait (ADR 0019). Ce qu'un utilisateur supprime dans un partage va dans la corbeille du propriétaire
-du partage.
+du partage. Un agenda ou un carnet d'adresses supprimé reste dans la base de données, marqué comme supprimé. Il apparaît
+dans la même corbeille, avec la même durée de conservation et la même purge (ADR 0048).
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|

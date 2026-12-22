@@ -108,6 +108,8 @@ Modifiez ensuite `/etc/tidhold/tidhold.json` (voir la [référence de la configu
   cette adresse dans le même fichier pour ses contrôles. Inutile de la recopier dans `tidholdctl.json`.
 - `Tidhold:ReverseProxy:KnownProxies` : l'adresse de Nginx Proxy Manager (voir le
   [guide](nginx-proxy-manager.fr.md)). Redémarrez ensuite avec `systemctl restart tidhold`.
+  Si vous ouvrez `http://<adresse>:5000` dans un navigateur, une page vous demande l'adresse HTTPS. C'est normal :
+  on ne se connecte que par le proxy.
 
 Une mise à jour ne modifie jamais les réglages de l'administrateur dans `/etc/tidhold`.
 

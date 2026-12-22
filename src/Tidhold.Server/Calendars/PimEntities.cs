@@ -23,8 +23,11 @@ internal sealed class PimCollection
     /// <summary>Color clients show, as <c>#RRGGBB</c> or <c>#RRGGBBAA</c>, or null when none was chosen.</summary>
     public string? Color { get; set; }
 
-    /// <summary>Whether it is the one made at first use. A filtered unique index keeps one per account and kind.</summary>
-    public bool IsDefault { get; init; }
+    /// <summary>
+    /// Whether it is the one made at first use. A filtered unique index keeps one per account and kind. A delete clears it,
+    /// so that the account gets a new one while this one waits in the trash.
+    /// </summary>
+    public bool IsDefault { get; set; }
 
     /// <summary>Raised by every change of one of its objects. The sync token and the collection tag name it.</summary>
     public long Revision { get; set; }
@@ -33,6 +36,9 @@ internal sealed class PimCollection
     public long PrunedRevision { get; set; }
 
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>When its owner deleted it, or null. A deleted collection waits in the trash, out of every listing and share (ADR 0048).</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
 }
 
 /// <summary>An event, a task or a card: the text the client sent, and the fields the server answers queries with.</summary>

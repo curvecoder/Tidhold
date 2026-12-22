@@ -5,7 +5,7 @@ using Tidhold.Server.Localization;
 
 namespace Tidhold.Server.Calendars;
 
-/// <summary>The calendars and address books of the accounts: made at first use, created, renamed and deleted (ADR 0045).</summary>
+/// <summary>The calendars and address books of the accounts: made at first use, created, renamed and moved to the trash (ADRs 0045, 0048).</summary>
 internal sealed class PimCollectionStore(TidholdDbContext database, ServerTexts texts, IOptions<CalendarOptions> options, TimeProvider time, ILogger<PimCollectionStore> logger)
 {
     private static readonly PimKind[] Kinds = [PimKind.Calendar, PimKind.AddressBook];
@@ -16,7 +16,7 @@ internal sealed class PimCollectionStore(TidholdDbContext database, ServerTexts 
     /// </summary>
     public async Task EnsureDefaultsAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var present = await database.PimCollections.Where(collection => collection.OwnerId == userId)
+        var present = await database.PimCollections.Where(collection => collection.OwnerId == userId && collection.DeletedAt == null)
             .Select(collection => collection.Kind)
             .Distinct()
             .ToListAsync(cancellationToken)
@@ -34,8 +34,9 @@ internal sealed class PimCollectionStore(TidholdDbContext database, ServerTexts 
         }
     }
 
+    /// <summary>Collections the account holds, those in the trash left out.</summary>
     public Task<int> CountAsync(Guid userId, CancellationToken cancellationToken) =>
-        database.PimCollections.CountAsync(collection => collection.OwnerId == userId, cancellationToken);
+        database.PimCollections.CountAsync(collection => collection.OwnerId == userId && collection.DeletedAt == null, cancellationToken);
 
     /// <summary>
     /// A new collection, or null when the account owns the most it may. The count and the insert run in one transaction that
@@ -65,7 +66,7 @@ internal sealed class PimCollectionStore(TidholdDbContext database, ServerTexts 
     /// </summary>
     public async Task<bool> ChangeAsync(Guid userId, Guid id, string? name, string? color, CancellationToken cancellationToken)
     {
-        var collection = await database.PimCollections.FirstOrDefaultAsync(entry => entry.Id == id && entry.OwnerId == userId, cancellationToken).ConfigureAwait(false);
+        var collection = await database.PimCollections.FirstOrDefaultAsync(entry => entry.Id == id && entry.OwnerId == userId && entry.DeletedAt == null, cancellationToken).ConfigureAwait(false);
         if (collection is null)
         {
             return false;
@@ -80,9 +81,17 @@ internal sealed class PimCollectionStore(TidholdDbContext database, ServerTexts 
         return true;
     }
 
-    /// <summary>Deletes a collection its owner holds, with its objects and grants. False when there is none.</summary>
-    public async Task<bool> DeleteAsync(Guid userId, Guid id, CancellationToken cancellationToken) =>
-        await database.PimCollections.Where(entry => entry.Id == id && entry.OwnerId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) > 0;
+    /// <summary>
+    /// Moves a collection its owner holds to the trash, with its objects and grants kept for a restore (ADR 0048). False when
+    /// there is none. It is no longer the one made at first use, so that the account gets a new one if it has no other.
+    /// </summary>
+    public async Task<bool> DeleteAsync(Guid userId, Guid id, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        return await database.PimCollections.Where(entry => entry.Id == id && entry.OwnerId == userId && entry.DeletedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.DeletedAt, (DateTimeOffset?)now).SetProperty(entry => entry.IsDefault, false), cancellationToken)
+            .ConfigureAwait(false) > 0;
+    }
 
     /// <summary>Whether a name fits: not blank, and no longer than the setting allows.</summary>
     public bool IsValidName(string name) => name.Length > 0 && name.Length <= options.Value.NameMaximumLength && !name.Any(char.IsControl);

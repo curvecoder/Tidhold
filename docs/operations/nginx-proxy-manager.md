@@ -10,6 +10,11 @@ Set `Tidhold:ReverseProxy:KnownProxies` to the address of the NPM host, as seen 
 `X-Forwarded-For` header, and every request seems to come from NPM: rate limits, lockouts and fail2ban would then target the
 proxy instead of the client.
 
+Until the proxy is declared, Tidhold also sees every request as plain HTTP. Its sign-in cookies are sent over HTTPS only, so a
+browser gets a page titled "Open Tidhold through its HTTPS address", with the status 400, instead of the interface. The same
+page appears when someone opens the address of Tidhold itself, without NPM. `/health/live` and `/health/ready` keep
+answering in plain HTTP for `tidholdctl` and the monitoring.
+
 ## Proxy host settings
 
 1. In NPM, open the proxy host of Tidhold. **Scheme**: `http`, with the address and port of Tidhold (`5000` by default):
@@ -45,3 +50,4 @@ proxy instead of the client.
 | A WebDAV client cannot connect, or every folder looks empty | Something in front of Tidhold refuses the WebDAV methods (`PROPFIND`, `MKCOL`, `MOVE`, `COPY`, `LOCK`) or drops the `Authorization`, `Depth`, `Destination` and `Overwrite` headers. NPM passes them as they are. A CDN or web application firewall in front may not. |
 | Tidhold answers 413 with a JSON problem | The file is larger than `Tidhold:Files:MaximumUploadBytes`. |
 | Tidhold answers 507 | The disk of the storage location has less free space than `Tidhold:Storage:MinimumFreeSpaceMegabytes` would leave. |
+| A page "Open Tidhold through its HTTPS address" with the status 400 | The server was reached in plain HTTP. Either the browser opened its own address, such as `http://192.168.1.20:5000`, instead of the HTTPS address of NPM, or the request came through NPM but NPM is not in `Tidhold:ReverseProxy:KnownProxies` (or `KnownNetworks`), so Tidhold does not read its `X-Forwarded-Proto: https`. Declare the address of NPM as Tidhold sees it, check that NPM sends `X-Forwarded-Proto`, and restart Tidhold. The log names the address of an undeclared proxy that sends `X-Forwarded-For`. Calls of the API answer the same text as a JSON problem. |

@@ -39,7 +39,7 @@ internal static class PimCollectionEndpoints
         var cancellationToken = context.RequestAborted;
         await store.EnsureDefaultsAsync(userId, cancellationToken).ConfigureAwait(false);
         var owned = await database.PimCollections.AsNoTracking()
-            .Where(collection => collection.OwnerId == userId)
+            .Where(collection => collection.OwnerId == userId && collection.DeletedAt == null)
             .OrderBy(collection => collection.Kind).ThenBy(collection => collection.CreatedAt)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);

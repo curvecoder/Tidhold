@@ -151,7 +151,7 @@ The **Edit** button of a file opens it in the browser's text editor, for the ext
 
 ## Trash
 
-A deleted file or folder goes to its owner's trash, in a `trash` folder of the storage location that held it (ADR 0019). Entries deleted by a user of a share go to the trash of the share's owner.
+A deleted file or folder goes to its owner's trash, in a `trash` folder of the storage location that held it (ADR 0019). Entries deleted by a user of a share go to the trash of the share's owner. A deleted calendar or address book stays in the database, marked, and appears in the same trash with the same retention and purge (ADR 0048).
 
 | Setting | Default | Description |
 |---------|---------|-------------|

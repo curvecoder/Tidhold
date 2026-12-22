@@ -98,6 +98,10 @@ app.UseTidholdApiTokens();
 
 // After authentication, so that signed-in requests count against the account (ADR 0024).
 app.UseTidholdRequestLimit();
+
+// After the limits, so that plain HTTP requests still count, and before the interface files and the anti-forgery check,
+// which would serve a page that cannot sign in, or fail on a cookie sent over HTTPS only.
+app.UseTidholdPlainHttpGuard();
 app.UseTidholdInterfaceFiles();
 app.UseAntiforgeryHeaderCheck();
 app.UseAuthorization();

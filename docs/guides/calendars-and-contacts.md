@@ -74,8 +74,10 @@ sharing, choose **Remove** next to their name.
 
 ## What to expect
 
-- **Deleting** a calendar or an address book deletes everything in it, on every device that syncs it. There is no trash
-  for calendars and contacts.
+- **Deleting** a calendar or an address book removes it from every device that syncs it, and puts it in your
+  [trash](../screens/06-trash.md) with everything in it. **Restore** brings it back with its events or contacts and its
+  shares, and the apps download it again in full at their next sync. It is deleted for good when the trash is emptied
+  or after the retention period, 30 days by default.
 - **Two devices that change the same event** before they sync: the first saved wins, and the server refuses the second
   change when the app sends the tag of the version it read. The app then reloads the event.
 - **Repeating events** are sent whole to the apps, which work out each occurrence.

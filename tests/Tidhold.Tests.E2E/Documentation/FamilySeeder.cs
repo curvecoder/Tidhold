@@ -137,6 +137,11 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
 
     private async Task FillHomeAsync(IPage page)
     {
+        // Deleted first, so that the trash lists it last, under the files its screen page describes (ADR 0048).
+        var calendars = await CalendarsPage.OpenAsync(page, fixture.BaseAddress);
+        await calendars.CreateCollectionAsync("Address book", "Anciens voisins");
+        await calendars.DeleteCollectionAsync("Anciens voisins");
+
         var files = await FilesPage.OpenAsync(page, fixture.BaseAddress);
         foreach (var folder in new[] { Photos, Papers, Holidays, Party, "Brouillons" })
         {

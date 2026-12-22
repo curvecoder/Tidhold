@@ -20,7 +20,7 @@ internal static class AuthEndpoints
     public static RouteGroupBuilder MapAuthEndpoints(this RouteGroupBuilder api)
     {
         var auth = api.MapGroup("/auth").AllowAnonymous();
-        auth.MapGet("/state", GetStateAsync);
+        auth.MapGet("/state", GetStateAsync).WithMetadata(Network.AntiforgeryTokenRoute.Instance);
         auth.MapPost("/sign-in", SignInAsync);
         auth.MapPost("/sign-in/second-factor", SecondFactorAsync);
         auth.MapPost("/sign-in/recovery-code", RecoveryCodeAsync);

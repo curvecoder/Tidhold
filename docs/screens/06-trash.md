@@ -20,6 +20,9 @@
   column says who deleted it.
 - **Restore** puts the entry back at its place and recreates the missing folders. If the name was taken in the meantime,
   the entry comes back with a number, such as `Ancien devis (2).pdf`. The line then says where it was restored to.
+- Deleted calendars and address books come to the trash too, with the number of their events or contacts. **Restore**
+  brings one back to **Calendars and contacts** with everything in it and its shares. If you made another one with the
+  same name meanwhile, it comes back with a number, such as `Family (2)`. The apps that sync it download it again in full.
 - The trash counts in your storage. Empty it to free space.
 
 ---

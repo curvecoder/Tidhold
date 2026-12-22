@@ -81,8 +81,11 @@ face de son nom.
 
 ## À quoi s'attendre
 
-- **Supprimer** un agenda ou un carnet d'adresses supprime tout ce qu'il contient, sur tous les appareils qui le
-  synchronisent. Il n'y a pas de corbeille pour les agendas et contacts.
+- **Supprimer** un agenda ou un carnet d'adresses le retire de tous les appareils qui le synchronisent, et le place
+  avec tout son contenu dans votre [corbeille](../screens/06-trash.fr.md). **Restaurer** le fait revenir avec ses
+  événements ou ses contacts et ses partages. Les applications le téléchargent alors en entier à leur prochaine
+  synchronisation. Il disparaît définitivement quand vous videz la corbeille ou à la fin de la durée de conservation,
+  30 jours par défaut.
 - **Deux appareils modifient le même événement** avant de se synchroniser : le premier enregistré l'emporte. Le serveur
   refuse la seconde modification quand l'application envoie l'étiquette de la version qu'elle a lue. L'application
   recharge alors l'événement.

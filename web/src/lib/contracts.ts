@@ -339,12 +339,16 @@ export interface FileVersionListing {
 export interface TrashEntry {
   id: string
   name: string
-  path: string
+  /** Path it had in the home, or null for a calendar or an address book. */
+  path: string | null
   isFolder: boolean
   size: number
   deletedBy: string
   deletedAt: string
   expiresAt: string
+  kind: 'file' | 'folder' | 'calendar' | 'addressbook'
+  /** Events of a calendar or contacts of an address book, null for a file or a folder. */
+  count: number | null
 }
 
 /** A file or folder whose name holds the searched text, in the home (share null) or in a folder shared with the user. */
@@ -370,7 +374,11 @@ export interface TrashListing {
 }
 
 export interface RestoredEntry {
-  path: string
+  /** Path in the home, or null for a calendar or an address book. */
+  path: string | null
+  kind: TrashEntry['kind']
+  /** Name it came back under, with a number when its own was taken. */
+  name: string
 }
 
 export interface HealthCheckView {

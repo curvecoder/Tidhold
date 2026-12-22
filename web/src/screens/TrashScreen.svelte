@@ -7,9 +7,10 @@
   import { kindOf } from '../lib/kinds'
   import { t, tn } from '../lib/i18n.svelte'
   import { hrefOf } from '../lib/router'
-  import { expiryText } from '../lib/trash'
+  import { deletedWhat, expiryText, isCollection, placeText } from '../lib/trash'
   import { Task } from '../lib/task.svelte'
   import ErrorText from '../components/ErrorText.svelte'
+  import Icon from '../components/Icon.svelte'
   import KindIcon from '../components/KindIcon.svelte'
   import { PendingQuestion } from '../lib/questions.svelte'
   import QuestionDialog from '../components/QuestionDialog.svelte'
@@ -19,8 +20,6 @@
   let listing = $state<TrashListing | null>(null)
   let restored = $state<RestoredEntry | null>(null)
   const loading = new Task()
-
-  const folderText = (entry: TrashEntry) => (parentOf(entry.path) === '' ? t('trash.your-files') : parentOf(entry.path))
 
   async function load() {
     await loading.run(async () => {
@@ -39,9 +38,8 @@
   const questions = new PendingQuestion()
 
   function deleteForever(entry: TrashEntry) {
-    const what = entry.isFolder ? t('trash.folder-and-contents', { name: entry.name }) : entry.name
     questions.ask({
-      title: t('trash.delete-confirm', { what }),
+      title: t('trash.delete-confirm', { what: deletedWhat(entry) }),
       message: t('confirm.irreversible'),
       confirmLabel: t('trash.delete'),
       danger: true,
@@ -81,7 +79,11 @@
 
 {#if restored !== null}
   <p class="notice" role="status">
-    {t('trash.restored-to')} <a href={hrefOf({ name: 'files', path: parentOf(restored.path) })}>{restored.path}</a>
+    {#if restored.path === null}
+      {t('trash.collection-restored', { name: restored.name })} <a href={hrefOf({ name: 'calendars' })}>{t('trash.calendars')}</a>
+    {:else}
+      {t('trash.restored-to')} <a href={hrefOf({ name: 'files', path: parentOf(restored.path) })}>{restored.path}</a>
+    {/if}
   </p>
 {/if}
 
@@ -100,10 +102,17 @@
         {#each listing.items as entry (entry.id)}
           <tr>
             <td>
-              <span class="name"><KindIcon kind={kindOf(entry.name, entry.isFolder)} size={20} />{entry.name}</span>
-              <span class="details">{folderText(entry)} · <span class="figure">{formatSize(entry.size)}</span></span>
+              <span class="name">
+                {#if isCollection(entry)}
+                  <span class="tile kind" aria-hidden="true"><Icon name={entry.kind === 'calendar' ? 'calendar' : 'contact'} size={20} /></span>
+                {:else}
+                  <KindIcon kind={kindOf(entry.name, entry.isFolder)} size={20} />
+                {/if}
+                {entry.name}
+              </span>
+              <span class="details">{placeText(entry)} · <span class="figure">{formatSize(entry.size)}</span></span>
             </td>
-            <td class="detail">{folderText(entry)}</td>
+            <td class="detail">{placeText(entry)}</td>
             <td class="detail figure">{formatSize(entry.size)}</td>
             <td>
               {t('trash.deleted-by', { date: formatDateTime(entry.deletedAt), name: entry.deletedBy })}

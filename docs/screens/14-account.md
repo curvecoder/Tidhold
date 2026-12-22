@@ -65,7 +65,8 @@ calendar.
 Your calendars and address books have their own screen: **Calendars and contacts** in the side bar or in the account
 menu, shown when the server serves them. It lists your calendars and address books, with the address to give your calendar and contacts apps, and
 the ones other accounts share with you. **Rename**, **Share** and **Delete** act on one of them, and the form under the
-list creates a new calendar or address book. [Sync calendars and contacts](../guides/calendars-and-contacts.md)
+list creates a new calendar or address book. A deleted one goes to the [trash](06-trash.md), from which you can restore it.
+[Sync calendars and contacts](../guides/calendars-and-contacts.md)
 explains how to set up the apps.
 
 ## API tokens

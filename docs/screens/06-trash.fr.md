@@ -20,6 +20,10 @@
   dossier vous appartient. La colonne **Supprimé** indique qui l'a supprimé.
 - **Restaurer** remet l'élément à son emplacement et recrée les dossiers manquants. Si son nom a été repris entre-temps,
   l'élément revient avec un numéro, par exemple `Ancien devis (2).pdf`. La ligne indique alors où il a été restauré.
+- Les agendas et carnets d'adresses supprimés arrivent aussi dans la corbeille, avec leur nombre d'événements ou de
+  contacts. **Restaurer** les remet dans **Agendas et contacts** avec tout leur contenu et leurs partages. Si vous en avez
+  créé un autre du même nom entre-temps, celui que vous restaurez revient avec un numéro, par exemple `Famille (2)`. Les
+  applications qui le synchronisent le téléchargent de nouveau en entier.
 - La corbeille compte dans votre espace de stockage. Videz-la pour libérer de la place.
 
 ---

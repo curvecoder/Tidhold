@@ -102,7 +102,7 @@ internal static class PimGrantEndpoints
     }
 
     private static Task<bool> OwnsAsync(TidholdDbContext database, Guid userId, Guid id, CancellationToken cancellationToken) =>
-        database.PimCollections.AnyAsync(collection => collection.Id == id && collection.OwnerId == userId, cancellationToken);
+        database.PimCollections.AnyAsync(collection => collection.Id == id && collection.OwnerId == userId && collection.DeletedAt == null, cancellationToken);
 
     // The same checks as a share's grantee (ADR 0009): an existing account other than the owner, or a group the owner belongs to.
     private static async Task<(Guid? UserId, Guid? GroupId, IResult? Problem)> FindGranteeAsync(GrantRequest request, Guid ownerId, TidholdDbContext database, CancellationToken cancellationToken)

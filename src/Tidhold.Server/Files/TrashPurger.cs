@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Calendars;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Files;
@@ -9,6 +10,7 @@ namespace Tidhold.Server.Files;
 internal sealed partial class TrashPurger(
     TidholdDbContext database,
     TrashStore trash,
+    PimCollectionTrash collections,
     FileVersionStore versions,
     IOptions<TrashOptions> options,
     IOptions<VersionsOptions> versionOptions,
@@ -46,6 +48,13 @@ internal sealed partial class TrashPurger(
         }
 
         await PurgeExpiredVersionsAsync(locations, cancellationToken).ConfigureAwait(false);
+
+        // Calendars and address books live in the database: no disk can be missing, they expire on the same retention (ADR 0048).
+        var purged = await collections.PurgeExpiredAsync(expiry, settings.PurgeBatchSize, cancellationToken).ConfigureAwait(false);
+        if (purged > 0)
+        {
+            LogExpiredCollectionsDeleted(purged);
+        }
     }
 
     // Versions are kept in the trash folders and expire the same way, on their own retention (ADR 0028).
@@ -170,6 +179,9 @@ internal sealed partial class TrashPurger(
             return false;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} calendars and address books expired in the trash and were deleted.")]
+    private partial void LogExpiredCollectionsDeleted(int count);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Version {Id} of {Path} expired and was deleted.")]
     private partial void LogVersionExpired(Guid id, string path);

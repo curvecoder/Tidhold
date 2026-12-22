@@ -54,6 +54,6 @@
 | T41 | Side bar layout: grouped sections on the left with the storage gauge, a top bar with search and the account menu, a "New" menu, coloured file and module icons drawn in SVG, a menu on phones, screenshots redone | done (ADR 0046) |
 | T42 | Interface finishing: the last browser confirmations replaced by the app's dialog, the administration header fixed in French, "New text file" in the New menu, the interface split into chunks loaded on demand, hidden conversations listed and shown again, a folder picker to move files, calendar rows and the storage table aligned | done |
 | T43 | Public links page: every share and drop link of the account with its expiry and downloads, extended or removed from one place | done (ADR 0047) |
-| T44 | Deleted calendars and address books go to the trash, and a clear page instead of an error when the server is opened in plain HTTP without the proxy | |
+| T44 | Deleted calendars and address books go to the trash, and a clear page instead of an error when the server is opened in plain HTTP without the proxy | done (ADR 0048) |
 | T45 | vCard 4 accepted for contacts, import of `.ics` and `.vcf` files from the interface | |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

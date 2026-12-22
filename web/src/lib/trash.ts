@@ -1,3 +1,5 @@
+import type { TrashEntry } from './contracts'
+import { parentOf } from './files'
 import { t, tn } from './i18n.svelte'
 
 const day = 24 * 60 * 60 * 1000
@@ -16,4 +18,33 @@ export function expiryText(expiresAt: string, now: Date): string {
   }
 
   return tn('trash.expires-in', days)
+}
+
+/** Whether the entry is a calendar or an address book, which comes back to Calendars and contacts rather than to the files. */
+export function isCollection(entry: TrashEntry): boolean {
+  return entry.kind === 'calendar' || entry.kind === 'addressbook'
+}
+
+/** Where the entry was: its folder, or Calendars and contacts with the number of events or contacts it holds. */
+export function placeText(entry: TrashEntry): string {
+  if (isCollection(entry)) {
+    return `${t('trash.calendars')} · ${tn(entry.kind === 'calendar' ? 'trash.events' : 'trash.contacts', entry.count ?? 0)}`
+  }
+
+  const folder = parentOf(entry.path ?? '')
+  return folder === '' ? t('trash.your-files') : folder
+}
+
+/** What a delete for good removes, named for its confirmation. */
+export function deletedWhat(entry: TrashEntry): string {
+  switch (entry.kind) {
+    case 'folder':
+      return t('trash.folder-and-contents', { name: entry.name })
+    case 'calendar':
+      return t('trash.calendar-and-contents', { name: entry.name })
+    case 'addressbook':
+      return t('trash.addressbook-and-contents', { name: entry.name })
+    default:
+      return entry.name
+  }
 }

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using AwesomeAssertions;
+using Microsoft.Playwright;
 using Tidhold.Tests.E2E.Pages;
 using static Microsoft.Playwright.Assertions;
 
@@ -37,6 +38,29 @@ public sealed class CalendarFlowTests(TidholdE2EFixture fixture) : IClassFixture
         home.Status.Should().Be(HttpStatusCode.MultiStatus);
         home.Body.Should().Contain("<d:displayname>Office</d:displayname>");
         files.Status.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Calendar_WhenDeletedThenRestoredFromTheTrash_ComesBackToItsScreen()
+    {
+        var password = $"Cal-{Guid.NewGuid():N}";
+        await using var context = await fixture.NewContextAsync();
+        var page = await context.NewPageAsync();
+        await fixture.InviteAndChoosePasswordAsync(page, "caltrash", "Cal trash", password);
+        await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("caltrash", password);
+        await Expect(TidholdE2EFixture.SignedInAs(page, "Cal trash")).ToBeVisibleAsync();
+        var calendars = await CalendarsPage.OpenAsync(page, fixture.BaseAddress);
+        await calendars.CreateCollectionAsync("Calendar", "Holidays");
+
+        await calendars.DeleteCollectionAsync("Holidays");
+        var trash = await TrashPage.OpenAsync(page, fixture.BaseAddress);
+        await Expect(trash.Row("Holidays")).ToContainTextAsync("Calendars and contacts · 0 events");
+        await trash.RestoreAsync("Holidays");
+        await Expect(trash.CollectionRestored).ToContainTextAsync("Holidays is back in");
+        await Expect(trash.Row("Holidays")).ToHaveCountAsync(0);
+        await trash.CollectionRestored.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "Calendars and contacts" }).ClickAsync();
+
+        await Expect(new CalendarsPage(page).Collection("Holidays")).ToBeVisibleAsync();
     }
 
     private async Task<(HttpStatusCode Status, string Body)> PropfindAsync(string userName, string appPassword, string path)

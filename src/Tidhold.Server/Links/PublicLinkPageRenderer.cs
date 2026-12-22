@@ -11,7 +11,9 @@ namespace Tidhold.Server.Links;
 /// </summary>
 internal static class PublicLinkPageRenderer
 {
-    public static string Message(LinkPageText t, string title, string text) => Page(t, title, $"<p>{Html(text)}</p>");
+    /// <summary>A page that says one thing, in one paragraph or more. The server's other pages, such as the one of plain HTTP, use it too.</summary>
+    public static string Message(LinkPageText t, string title, params string[] paragraphs) =>
+        Page(t, title, string.Concat(paragraphs.Select(paragraph => $"<p>{Html(paragraph)}</p>")));
 
     public static string PasswordForm(LinkPageText t, string token, string? error) =>
         Page(

@@ -28,7 +28,11 @@ internal static class PimConfiguration
             collection.Property(entity => entity.Name).HasMaxLength(StoredNameMaximumLength);
             collection.Property(entity => entity.Color).HasMaxLength(StoredColorMaximumLength);
             collection.Property(entity => entity.CreatedAt).HasConversion(new DateTimeOffsetToBinaryConverter());
+            collection.Property(entity => entity.DeletedAt).HasConversion(new DateTimeOffsetToBinaryConverter());
             collection.HasIndex(entity => entity.OwnerId);
+
+            // The purge reads the collections whose time in the trash has passed.
+            collection.HasIndex(entity => entity.DeletedAt);
 
             // One calendar and one address book made at first use, even when two clients ask at the same moment.
             collection.HasIndex(entity => new { entity.OwnerId, entity.Kind }).IsUnique().HasFilter("\"IsDefault\" = 1").HasDatabaseName("IX_PimCollections_OneDefault");

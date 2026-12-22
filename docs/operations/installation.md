@@ -85,7 +85,7 @@ sh deploy/install.sh "$PWD/tidhold-<version>-linux-x64.tar.gz"
 Then edit `/etc/tidhold/tidhold.json` (see the [configuration reference](../configuration.md)):
 
 - `Urls`: the server listens on `http://127.0.0.1:5000` by default, reachable from this machine only. If Nginx Proxy Manager runs on another machine or container, set the address of this container on the network they share (for example `http://192.168.1.20:5000`), and let only the proxy reach that port (Proxmox firewall or `nftables`): the proxy is what brings HTTPS and the security filters. `tidholdctl` reads this address from the same file for its checks. There is nothing to repeat in `tidholdctl.json`.
-- `Tidhold:ReverseProxy:KnownProxies`: the address of Nginx Proxy Manager ([guide](nginx-proxy-manager.md)). Restart with `systemctl restart tidhold`.
+- `Tidhold:ReverseProxy:KnownProxies`: the address of Nginx Proxy Manager ([guide](nginx-proxy-manager.md)). Restart with `systemctl restart tidhold`. Opening `http://<address>:5000` in a browser shows a page that asks for the HTTPS address: that is expected, people sign in through the proxy only.
 
 The administrator's settings in `/etc/tidhold` are never touched by an update.
 

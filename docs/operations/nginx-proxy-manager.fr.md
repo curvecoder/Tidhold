@@ -14,6 +14,11 @@ Dans `Tidhold:ReverseProxy:KnownProxies`, indiquez l'adresse de la machine NPM t
 réglage, Tidhold ignore l'en-tête `X-Forwarded-For` et toutes les requêtes semblent venir de NPM. La limitation de
 débit, le verrouillage des comptes et fail2ban viseraient alors le proxy au lieu du client.
 
+Tant que le proxy n'est pas déclaré, Tidhold voit aussi chaque requête comme du HTTP simple. Ses cookies de connexion ne
+circulent qu'en HTTPS : au lieu de l'interface, le navigateur reçoit une page intitulée « Ouvrez Tidhold par son adresse
+HTTPS », avec le code 400. La même page s'affiche quand on ouvre l'adresse de Tidhold lui-même, sans passer par NPM.
+`/health/live` et `/health/ready` restent joignables en HTTP simple pour `tidholdctl` et la supervision.
+
 ## Réglages de l'hôte proxy
 
 1. Dans NPM, ouvrez l'hôte proxy de Tidhold. Dans **Scheme**, choisissez `http`, avec l'adresse et le port de Tidhold
@@ -51,3 +56,4 @@ débit, le verrouillage des comptes et fail2ban viseraient alors le proxy au lie
 | Un client WebDAV ne parvient pas à se connecter, ou tous les dossiers semblent vides | Un intermédiaire placé devant Tidhold refuse les méthodes WebDAV (`PROPFIND`, `MKCOL`, `MOVE`, `COPY`, `LOCK`) ou supprime les en-têtes `Authorization`, `Depth`, `Destination` et `Overwrite`. NPM les transmet tels quels, mais un CDN ou un pare-feu applicatif placé devant peut les bloquer. |
 | Tidhold répond 413 avec un problème au format JSON | Le fichier dépasse `Tidhold:Files:MaximumUploadBytes`. |
 | Tidhold répond 507 | Une fois le fichier écrit, il resterait sur le disque de l'emplacement de stockage moins d'espace libre que `Tidhold:Storage:MinimumFreeSpaceMegabytes`. |
+| Une page « Ouvrez Tidhold par son adresse HTTPS » avec le code 400 | Le serveur a reçu la requête en HTTP simple. Soit le navigateur a ouvert l'adresse propre de Tidhold, comme `http://192.168.1.20:5000`, au lieu de l'adresse HTTPS de NPM. Soit la requête est bien passée par NPM, mais NPM ne figure pas dans `Tidhold:ReverseProxy:KnownProxies` (ni dans `KnownNetworks`) : Tidhold ignore alors son `X-Forwarded-Proto: https`. Déclarez l'adresse de NPM telle que Tidhold la voit, vérifiez que NPM envoie `X-Forwarded-Proto`, puis redémarrez Tidhold. Le journal donne l'adresse d'un proxy non déclaré qui envoie `X-Forwarded-For`. Les appels de l'API reçoivent le même texte sous forme de problème JSON. |

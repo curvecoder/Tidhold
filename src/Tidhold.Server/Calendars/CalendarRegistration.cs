@@ -35,6 +35,7 @@ internal static class CalendarRegistration
             .ValidateOnStart();
         services.AddScoped<PimAccessReader>();
         services.AddScoped<PimCollectionStore>();
+        services.AddScoped<PimCollectionTrash>();
         services.AddScoped<PimObjectStore>();
         services.AddScoped<PimTargetResolver>();
         return services;
