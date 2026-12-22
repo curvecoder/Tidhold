@@ -223,3 +223,22 @@
   icons, drawer on phones. Sizes use the units of the reader's language (Ko, Mo, Go in French).
 - Not checked: the installable app and calendars on a real phone, a real `recover-admin` request file under systemd.
 - Next: propose v0.8.0 and wait for the maintainer before pushing or publishing.
+
+## 2026-12-22: v0.8.0 released, lots T42 to T46 done
+
+- v0.8.0 published (tag on `a1a1e0c`). The update test from 0.7.0 under systemd found that `tidholdctl` was not on the
+  PATH: install and update now link `/usr/local/bin/tidholdctl`. A real `recover-admin` worked in that test.
+- T42 (`d495271`): every confirmation uses the app's dialog, a folder picker for moves, hidden conversations and left
+  groups listed and shown again, "New text file", ten screens loaded on demand (main chunk 145 to 110 kB gzip),
+  aligned calendars rows, storage table and French administration header. The New menu E2E test
+  `NewMenu_WhenUploadFilesIsChosen_OpensTheFilePickerAndSendsTheFiles` failed once in a full run (file chooser not
+  opened) and passed in every rerun: watch it.
+- T43 (`ffef847`, ADR 0047): Public links page, extend and delete. The address is still shown only at creation, a
+  decision the maintainer confirmed (only a hash of the token is stored).
+- T44 (`a59791f`, ADR 0048): deleted calendars and address books go to the trash. Plain HTTP outside a declared proxy
+  answers 400 with a translated page.
+- T45 (`0f26125`, ADR 0049): vCard 4.0 accepted, import of `.ics` and `.vcf` files.
+- T46 (`17bbef3`): expired links removed in the background after `ExpiredLinkRetention` (30 days), and a contact
+  without UID gets one derived from its content, so a second import reports it unchanged.
+- Not verified on real devices: calendars and contacts clients, the installable app, a Google export imported by hand.
+- Next: release v0.9.0 when the maintainer asks.
