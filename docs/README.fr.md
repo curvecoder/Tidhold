@@ -2,39 +2,39 @@
 
 [English version](README.md)
 
-Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`), avec le même contenu.
+Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`). Les deux versions disent la même chose.
 
 ## Utiliser Tidhold
 
-- [Guide utilisateur](user-guide.fr.md) : premiers pas, tâches courantes et liste des écrans.
-- [Écrans](user-guide.fr.md#écrans) : une page par écran, avec une capture annotée.
+- [Guide utilisateur](user-guide.fr.md) : pour bien démarrer, réaliser les tâches courantes et trouver chaque écran.
+- [Écrans](user-guide.fr.md#écrans) : une page par écran, avec une capture commentée.
 - [Sauvegarder les photos d'un téléphone](guides/photo-backup.fr.md) : installer Tidhold sur un téléphone et
-  sauvegarder ses photos par WebDAV.
+  sauvegarder ses photos automatiquement par WebDAV.
 
-## Faire tourner un serveur
+## Administrer un serveur
 
 - [Installer, mettre à jour et revenir en arrière](operations/installation.fr.md) : le script d'installation, les
-  archives de version et `tidholdctl`.
-- [Nginx Proxy Manager](operations/nginx-proxy-manager.fr.md) : placer Tidhold derrière un reverse proxy.
-- [Durcir un serveur Tidhold](operations/hardening.fr.md) : le conteneur, le proxy et les sauvegardes.
-- [fail2ban](operations/fail2ban.fr.md) : bannir les adresses qui échouent sans cesse à se connecter.
-- [Si le serveur a été compromis](operations/emergency.fr.md) : verrouiller le serveur et reprendre un compte
-  administrateur.
+  archives de chaque version et l'outil `tidholdctl`.
+- [Nginx Proxy Manager](operations/nginx-proxy-manager.fr.md) : mettre Tidhold derrière un reverse proxy.
+- [Durcir un serveur Tidhold](operations/hardening.fr.md) : sécuriser le conteneur, le proxy et les sauvegardes.
+- [fail2ban](operations/fail2ban.fr.md) : bannir les adresses qui multiplient les échecs de connexion.
+- [Si le serveur a été compromis](operations/emergency.fr.md) : verrouiller le serveur et reprendre la main
+  sur un compte administrateur.
 - [Diagnostic et notifications](operations/notifications.fr.md) : la page de diagnostic et les alertes par ntfy,
-  e-mail ou webhook.
+  par e-mail ou par webhook.
 - [API](api.fr.md) : les jetons d'API, les routes de `/api/v1`, l'état du serveur pour Home Assistant et les comptes
   de service.
-- [Aperçus](operations/previews.fr.md) : miniatures et aperçus de documents Office dans un bac à sable.
-- [Lancer les tests de sécurité](operations/security-tests.fr.md) : les contrôles de sécurité avant une version.
-- [Capacité et dimensionnement](operations/capacity.fr.md) : ce que supporte un serveur selon ses processeurs, sa
+- [Aperçus](operations/previews.fr.md) : les miniatures, et les aperçus des documents Office produits dans un bac à sable.
+- [Lancer les tests de sécurité](operations/security-tests.fr.md) : les contrôles de sécurité à faire avant chaque version.
+- [Capacité et dimensionnement](operations/capacity.fr.md) : ce qu'un serveur peut supporter selon ses processeurs, sa
   mémoire, son disque et son réseau.
-- [Référence de la configuration](configuration.fr.md) : chaque réglage, son défaut et son effet.
+- [Référence de la configuration](configuration.fr.md) : chaque réglage, sa valeur par défaut et son effet.
 
-## Comment Tidhold est construit
+## Fonctionnement interne
 
-- [Architecture](architecture.fr.md) : composants, chaîne de traitement des requêtes, stockage, modèle de sécurité,
-  services d'arrière-plan, mises à jour et tests.
-- [Décisions d'architecture](adr/README.md) (en anglais) : les raisons de chaque choix.
-- [Feuille de route](ROADMAP.md) (en anglais) : ce qui est fait et ce qui vient ensuite.
-- [Ajouter ou corriger une langue](translating.fr.md) : traduire l'interface.
-- [Politique de sécurité](../SECURITY.fr.md) : signaler une vulnérabilité.
+- [Architecture](architecture.fr.md) : les composants, le traitement des requêtes, le stockage, la sécurité,
+  les tâches de fond, les mises à jour et les tests.
+- [Décisions d'architecture](adr/README.md) (en anglais) : pourquoi chaque choix a été fait.
+- [Feuille de route](ROADMAP.md) (en anglais) : ce qui est fait et ce qui reste à venir.
+- [Ajouter ou corriger une langue](translating.fr.md) : traduire l'interface dans une autre langue.
+- [Politique de sécurité](../SECURITY.fr.md) : signaler une faille de sécurité.

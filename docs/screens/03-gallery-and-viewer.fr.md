@@ -9,11 +9,11 @@
 | Repère | Élément | Rôle |
 |---|---|---|
 | <kbd>1</kbd> | **Liste** | Revient à la liste des fichiers. |
-| <kbd>2</kbd> | Une miniature | Ouvre la photo ou la vidéo dans la visionneuse. Un morceau de musique se joue dans le lecteur. Un dossier s'ouvre, et les autres fichiers se téléchargent. |
-| <kbd>3</kbd> | **Chemin du dossier** | Indique où vous êtes, comme dans la liste. |
+| <kbd>2</kbd> | Une miniature | Ouvre la photo ou la vidéo dans la visionneuse. Un morceau de musique se lance dans le lecteur, un dossier s'ouvre et les autres fichiers sont téléchargés. |
+| <kbd>3</kbd> | **Chemin du dossier** | Indique où vous vous trouvez, comme dans la liste. |
 
-Le navigateur retient l'affichage que vous avez choisi. Le serveur fabrique la miniature d'une photo la première fois
-qu'elle est affichée, donc un gros dossier peut mettre un moment à se remplir à la première visite.
+Le navigateur retient l'affichage choisi. Le serveur crée la miniature d'une photo la première fois qu'elle s'affiche.
+Un dossier volumineux peut donc mettre un moment à se remplir lors de votre première visite.
 
 ## Visionneuse
 
@@ -21,43 +21,42 @@ qu'elle est affichée, donc un gros dossier peut mettre un moment à se remplir 
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | Nom et position | Le nom du fichier et sa place parmi les photos et les vidéos du dossier, ici 3 sur 6. |
+| <kbd>1</kbd> | Nom et position | Le nom du fichier et son rang parmi les photos et vidéos du dossier, ici 3 sur 6. |
 | <kbd>2</kbd> | **Télécharger** | Télécharge le fichier d'origine. |
-| <kbd>3</kbd> | **Fermer la visionneuse** | Revient au dossier. La touche <kbd>Échap</kbd> fait la même chose. |
-| <kbd>4</kbd> | **Fichier précédent** | Affiche le fichier précédent. La flèche gauche fait la même chose. |
-| <kbd>5</kbd> | **Fichier suivant** | Affiche le fichier suivant. La flèche droite fait la même chose. |
+| <kbd>3</kbd> | **Fermer la visionneuse** | Revient au dossier. La touche <kbd>Échap</kbd> a le même effet. |
+| <kbd>4</kbd> | **Fichier précédent** | Affiche le fichier précédent. La flèche gauche du clavier a le même effet. |
+| <kbd>5</kbd> | **Fichier suivant** | Affiche le fichier suivant. La flèche droite du clavier a le même effet. |
 
-Sur un écran tactile, glissez vers la gauche ou la droite pour changer de fichier. La visionneuse s'ouvre aussi depuis
-la liste, quand vous sélectionnez le nom d'une photo ou d'une vidéo.
+Sur un écran tactile, faites glisser votre doigt vers la gauche ou vers la droite pour changer de fichier. Vous pouvez
+aussi ouvrir la visionneuse depuis la liste, en cliquant sur le nom d'une photo ou d'une vidéo.
 
 ## Lecteur de musique
 
 ![Le lecteur de musique avec ses repères numérotés](../images/screens/player-annotated.fr.png)
 
-Sélectionnez le nom d'un fichier de musique : il se joue dans une barre en bas de l'écran. La barre reste là quand vous
-changez de page. Vous pouvez donc ranger vos fichiers, partager un dossier ou discuter sans couper la musique.
+Cliquez sur le nom d'un fichier de musique pour l'écouter dans une barre, en bas de l'écran. Cette barre reste en place
+quand vous changez de page : la musique continue pendant que vous rangez vos fichiers, partagez un dossier ou discutez.
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Écouter le dossier à partir d'ici** | Joue les morceaux du dossier dans l'ordre, en commençant par celui-ci. |
-| <kbd>2</kbd> | **Ajouter à la file d'attente** | Ajoute le morceau à la fin de la file d'attente. Si rien ne joue, il démarre tout de suite. |
-| <kbd>3</kbd> | Le morceau en cours | Il est mis en valeur dans la file d'attente. Sélectionnez un autre morceau pour l'écouter, ou sa croix pour le retirer de la file. |
-| <kbd>4</kbd> | **Ne garder que le morceau en cours** | Vide la file d'attente, sauf le morceau qui joue. |
-| <kbd>5</kbd> | **Morceau précédent**, **Lecture** ou **Pause**, **Morceau suivant** | Pilotent la lecture. Sur le premier morceau, **Morceau précédent** le reprend au début. |
-| <kbd>6</kbd> | Morceau et dossier | Le nom du morceau, son dossier et sa place dans la file d'attente. |
-| <kbd>7</kbd> | **Position dans le morceau** | Indique le temps écoulé et la durée du morceau. Faites glisser le curseur pour avancer ou revenir en arrière. |
+| <kbd>1</kbd> | **Écouter le dossier à partir d'ici** | Joue les morceaux du dossier dans l'ordre, à partir de celui-ci. |
+| <kbd>2</kbd> | **Ajouter à la file d'attente** | Ajoute le morceau à la fin de la file d'attente. Si rien n'est en cours de lecture, il démarre aussitôt. |
+| <kbd>3</kbd> | Le morceau en cours | Il est mis en évidence dans la file d'attente. Cliquez sur un autre morceau pour l'écouter, ou sur sa croix pour le retirer de la file. |
+| <kbd>4</kbd> | **Ne garder que le morceau en cours** | Vide la file d'attente, à l'exception du morceau en cours. |
+| <kbd>5</kbd> | **Morceau précédent**, **Lecture** ou **Pause**, **Morceau suivant** | Commandent la lecture. Sur le premier morceau, **Morceau précédent** le reprend au début. |
+| <kbd>6</kbd> | Morceau et dossier | Le titre du morceau, son dossier et son rang dans la file d'attente. |
+| <kbd>7</kbd> | **Position dans le morceau** | Affiche le temps écoulé et la durée du morceau. Faites glisser le curseur pour avancer ou reculer. |
 | <kbd>8</kbd> | **File d'attente** | Affiche ou masque la liste des morceaux. |
 | <kbd>9</kbd> | **Arrêter la musique et fermer le lecteur** | Arrête la musique, vide la file d'attente et ferme la barre. |
 
-**Couper le son** rend le lecteur muet sans arrêter le morceau. À la fin de la file d'attente, la musique s'arrête et le
-dernier morceau reste affiché dans la barre. Quand vous vous déconnectez, la musique s'arrête et la file d'attente se
-vide.
+**Couper le son** coupe le son sans interrompre le morceau. Une fois la file d'attente terminée, la musique s'arrête et
+le dernier morceau reste affiché dans la barre. La déconnexion arrête la musique et vide la file d'attente.
 
-Sur un téléphone, l'écran de verrouillage et les écouteurs affichent le morceau. Ils permettent de le mettre en pause,
-de passer au suivant ou au précédent, ou d'arrêter la musique, si le navigateur le prend en charge.
+Sur un téléphone, si le navigateur le permet, le morceau s'affiche aussi sur l'écran de verrouillage et se commande
+depuis les écouteurs : pause, morceau suivant ou précédent, arrêt.
 
-La visionneuse montre les photos et les vidéos. La musique ne se joue que dans la barre. Les pages des liens publics
-gardent leur propre lecteur.
+La visionneuse affiche les photos et les vidéos. La musique, elle, ne se joue que dans la barre. Les pages des liens
+publics ont leur propre lecteur.
 
 ---
 

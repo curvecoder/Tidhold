@@ -6,57 +6,58 @@
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Nouvelle discussion** | Affiche les personnes à qui vous pouvez écrire. Cochez-en une pour discuter à deux, ou plusieurs personnes et groupes pour une discussion de groupe. Le nom est facultatif. |
-| <kbd>2</kbd> | **Personnes** | Les personnes à qui vous pouvez écrire, avec leur présence. Tapez un nom dans **Filtrer par nom** pour trouver quelqu'un rapidement. |
-| <kbd>3</kbd> | Une conversation | L'ouvre. Le nombre de messages non lus s'affiche à côté. |
-| <kbd>4</kbd> | **Membres** | Les autres participants et leur présence. Celui qui a lancé une discussion de groupe a un bouton pour retirer chacun d'eux. |
-| <kbd>5</kbd> | **Inviter** | Ajoute des personnes, ou tout un groupe, à une discussion de groupe. Elles voient tout ce qui a été écrit avant leur arrivée. |
-| <kbd>6</kbd> | **Masquer** | Retire la conversation de votre liste. Vous y restez : son prochain message la fait revenir, avec tout ce qui a été écrit avant. |
-| <kbd>7</kbd> | **Quitter** | Vous fait sortir d'une discussion de groupe. Les autres en sont prévenus et vous ne recevez plus ses messages. |
-| <kbd>8</kbd> | Un avis | Indique à tous qui est parti, revenu, invité ou retiré, et par qui. |
-| <kbd>9</kbd> | **Message** | Tapez ici. <kbd>Entrée</kbd> envoie, <kbd>Maj</kbd>+<kbd>Entrée</kbd> passe à la ligne. |
+| <kbd>1</kbd> | **Nouvelle discussion** | Affiche les personnes à qui vous pouvez écrire. Cochez une personne pour discuter en tête à tête, ou plusieurs personnes et groupes pour créer une discussion de groupe. Le nom de la discussion est facultatif. |
+| <kbd>2</kbd> | **Personnes** | Les personnes à qui vous pouvez écrire, avec leur présence. Pour trouver quelqu'un, saisissez son nom dans **Filtrer par nom**. |
+| <kbd>3</kbd> | Une discussion | Ouvre la discussion. Le nombre de messages non lus s'affiche à côté. |
+| <kbd>4</kbd> | **Membres** | Les autres membres de la discussion et leur présence. La personne qui a créé une discussion de groupe voit un bouton pour retirer chacun d'eux. |
+| <kbd>5</kbd> | **Inviter** | Ajoute des personnes, ou un groupe entier, à une discussion de groupe. Elles voient tous les messages déjà écrits. |
+| <kbd>6</kbd> | **Masquer** | Retire la discussion de votre liste. Vous en restez membre : elle réapparaît au message suivant, avec tout son historique. |
+| <kbd>7</kbd> | **Quitter** | Vous fait quitter une discussion de groupe. Les autres membres en sont informés, et vous ne recevez plus ses messages. |
+| <kbd>8</kbd> | Un avis | Informe tout le monde qu'une personne est partie, revenue, a été invitée ou retirée, et par qui. |
+| <kbd>9</kbd> | **Message** | Saisissez votre message ici. <kbd>Entrée</kbd> l'envoie, <kbd>Maj</kbd>+<kbd>Entrée</kbd> passe à la ligne. |
 | <kbd>10</kbd> | **Envoyer** | Envoie le message. |
 
 ## Discussions de groupe
 
-- **Quitter** demande d'abord confirmation. La discussion passe ensuite dans **Discussions quittées**, sous votre liste.
-  Si vous êtes parti par erreur, choisissez **Revenir** : vous retrouvez tous les messages, y compris ceux écrits pendant
-  votre absence.
-- Seule la personne qui a lancé une discussion de groupe peut en retirer quelqu'un, et elle seule peut l'y inviter de
-  nouveau. Inviter tout un groupe n'y fait pas revenir ceux de ses membres qui ont été retirés. Personne ne peut
-  retirer celui qui a lancé la discussion, et tant qu'il n'y est plus, personne ne peut en retirer un autre ni faire
-  revenir quelqu'un qui a été retiré.
-- **Revenir** n'est possible que si vous pouvez encore écrire à au moins un participant. L'administrateur a peut-être
-  changé entre-temps les personnes qui apparaissent dans la liste.
-- On ne quitte pas une discussion à deux, et on ne peut pas y inviter une troisième personne. Masquez-la, ou lancez une
-  discussion de groupe avec tout le monde.
+- **Quitter** vous demande d'abord de confirmer. La discussion passe alors dans **Discussions quittées**, sous votre
+  liste. Si vous l'avez quittée par erreur, cliquez sur **Revenir**. Vous retrouvez tous les messages, y compris ceux
+  écrits pendant votre absence.
+- Seule la personne qui a créé une discussion de groupe peut en retirer un membre, et elle seule peut l'inviter de
+  nouveau. Si l'on invite un groupe entier, ses membres qui avaient été retirés ne sont pas ajoutés.
+- Personne ne peut retirer la personne qui a créé la discussion. Tant qu'elle l'a quittée, personne ne peut retirer un
+  membre ni faire revenir quelqu'un qui a été retiré.
+- **Revenir** n'est possible que si vous pouvez encore écrire à au moins un membre. En effet, l'administrateur a pu
+  modifier depuis votre départ les personnes qui apparaissent dans la liste.
+- On ne peut ni quitter une discussion en tête à tête, ni y inviter quelqu'un. Masquez-la plutôt, ou créez une
+  discussion de groupe avec toutes les personnes concernées.
 
 ## Présence
 
-Un point et un mot à côté de chaque nom donnent l'état de la personne : **en ligne**, **absent** ou **hors ligne**. Elle
-est en ligne tant qu'une page de Tidhold est ouverte et visible chez elle, puis absente pendant quelques minutes. Quelqu'un
-qui a choisi de masquer sa présence sur la [page de son compte](14-account.fr.md) n'affiche aucun état. Vous ne voyez la
-présence que des personnes à qui vous pouvez écrire.
+À côté de chaque nom, un point et un mot indiquent si la personne est **en ligne**, **absent** ou **hors ligne**. Une
+personne est en ligne tant qu'elle a une page de Tidhold ouverte et visible, puis absente pendant quelques minutes. Si
+quelqu'un a choisi de masquer sa présence sur la [page de son compte](14-account.fr.md), aucun état ne s'affiche. Vous
+ne voyez la présence que des personnes à qui vous pouvez écrire.
 
 ## Des programmes dans la discussion
 
-Un nom marqué **Service** est un programme, comme Home Assistant, ajouté par un administrateur. Il n'affiche pas de
-présence. Pour recevoir ses messages, commencez une conversation avec lui ou ajoutez-le à une conversation de groupe :
-il n'écrit que là où quelqu'un l'a amené. Il ne peut ni commencer une conversation ni inviter quelqu'un, et la personne
-qui a commencé une conversation de groupe peut le retirer comme n'importe quel membre. Voir
-[Comptes de service](16-admin-users.fr.md#comptes-de-service).
+Un nom accompagné de la mention **Service** désigne un programme ajouté par un administrateur, par exemple Home
+Assistant. Aucune présence ne s'affiche pour lui. Pour recevoir ses messages, créez une discussion avec lui ou
+ajoutez-le à une discussion de groupe : il n'écrit que là où quelqu'un l'a ajouté. Il ne peut ni créer une discussion,
+ni inviter qui que ce soit. La personne qui a créé une discussion de groupe peut le retirer comme n'importe quel membre.
+Voir [Comptes de service](16-admin-users.fr.md#comptes-de-service).
 
 ## Remarques
 
-- Les nouveaux messages arrivent sans recharger la page. L'entrée de menu **Discussion** indique combien sont non lus.
-- L'administrateur choisit qui apparaît dans la liste : tous les comptes, ou seulement les personnes avec qui vous
-  partagez un groupe. Un compte désactivé n'y apparaît jamais.
-- Un message contient au plus 4 000 caractères, et une conversation au plus 50 personnes. Voir
+- Les nouveaux messages s'affichent sans que vous ayez à recharger la page. L'entrée **Discussion** du menu indique le
+  nombre de messages non lus.
+- L'administrateur décide qui apparaît dans la liste : tous les comptes, ou seulement les personnes qui font partie d'un
+  même groupe que vous. Les comptes désactivés n'y apparaissent jamais.
+- Un message compte au plus 4 000 caractères, et une discussion au plus 50 personnes. Voir
   [Discussion](../configuration.fr.md#discussion) dans la référence de la configuration.
-- Personne ne peut supprimer un message ou une conversation, pas même son auteur. Les messages sont gardés jusqu'à ce que
-  l'administrateur fixe une durée de conservation, après laquelle le serveur supprime les plus anciens. Voir
-  `Tidhold:Chat:RetentionDays` dans [Discussion](../configuration.fr.md#discussion).
-- La discussion n'est affichée que tant que l'administrateur la laisse activée.
+- Personne ne peut supprimer un message ou une discussion, pas même son auteur. Les messages sont conservés tant que
+  l'administrateur n'a pas fixé de durée de conservation. Une fois cette durée fixée, le serveur supprime les messages
+  plus anciens. Voir `Tidhold:Chat:RetentionDays` dans [Discussion](../configuration.fr.md#discussion).
+- La discussion n'apparaît que si l'administrateur la laisse activée.
 
 ---
 

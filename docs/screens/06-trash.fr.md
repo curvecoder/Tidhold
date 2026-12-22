@@ -6,21 +6,21 @@
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Vider la corbeille** | Supprime définitivement tout le contenu de la corbeille, après une confirmation. Cela ne peut pas être annulé. |
-| <kbd>2</kbd> | Conservation | Combien de jours les éléments supprimés restent dans la corbeille. |
-| <kbd>3</kbd> | **Restaurer** | Remet l'élément à sa place. |
-| <kbd>4</kbd> | **Supprimer définitivement** | Supprime cet élément pour de bon, après une confirmation. Cela ne peut pas être annulé. |
-| <kbd>5</kbd> | Temps restant | Quand l'élément sera supprimé définitivement. |
+| <kbd>1</kbd> | **Vider la corbeille** | Supprime définitivement tout le contenu de la corbeille, après confirmation. Cette action est irréversible. |
+| <kbd>2</kbd> | Conservation | Le nombre de jours pendant lesquels les éléments supprimés restent dans la corbeille. |
+| <kbd>3</kbd> | **Restaurer** | Remet l'élément à son emplacement d'origine. |
+| <kbd>4</kbd> | **Supprimer définitivement** | Supprime définitivement cet élément, après confirmation. Cette action est irréversible. |
+| <kbd>5</kbd> | Temps restant | Le moment où l'élément sera supprimé définitivement. |
 
 ## Remarques
 
-- Les fichiers et dossiers supprimés restent 30 jours par défaut, puis ils sont supprimés définitivement. Voir
-  [Corbeille](../configuration.fr.md#corbeille) dans la référence de la configuration.
-- Un élément supprimé par quelqu'un avec qui vous partagez un dossier arrive dans votre corbeille, puisque vous êtes
-  propriétaire du dossier. La colonne **Supprimé** indique qui l'a supprimé.
-- **Restaurer** remet l'élément à sa place et recrée les dossiers manquants. Si le nom a été pris entre-temps,
-  l'élément revient avec un numéro, tel que `Ancien devis (2).pdf`. La ligne indique alors où il a été restauré.
-- La corbeille compte dans votre stockage. Videz-la pour libérer de la place.
+- Par défaut, les fichiers et dossiers supprimés restent 30 jours dans la corbeille, puis sont supprimés
+  définitivement. Voir [Corbeille](../configuration.fr.md#corbeille) dans la référence de la configuration.
+- Si une personne avec qui vous partagez un dossier y supprime un élément, celui-ci arrive dans votre corbeille, car le
+  dossier vous appartient. La colonne **Supprimé** indique qui l'a supprimé.
+- **Restaurer** remet l'élément à son emplacement et recrée les dossiers manquants. Si son nom a été repris entre-temps,
+  l'élément revient avec un numéro, par exemple `Ancien devis (2).pdf`. La ligne indique alors où il a été restauré.
+- La corbeille compte dans votre espace de stockage. Videz-la pour libérer de la place.
 
 ---
 

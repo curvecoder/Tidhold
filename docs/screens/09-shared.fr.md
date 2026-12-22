@@ -4,16 +4,16 @@
 
 ![L'écran des partages avec ses repères numérotés](../images/screens/shared-annotated.fr.png)
 
-L'écran **Partagés** rassemble ce que vous partagez et ce qui est partagé avec vous.
+L'écran **Partagés** réunit ce que vous partagez et ce que l'on partage avec vous.
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Partagés avec vous** | Les dossiers que d'autres personnes ont partagés avec vous, avec leur propriétaire et votre droit. Sélectionnez le nom d'un dossier pour l'ouvrir. |
-| <kbd>2</kbd> | **Gérer l'accès** | Ouvre le panneau de partage d'un dossier que vous partagez. Il est aussi affiché pour un dossier partagé avec vous avec le droit **Peut modifier et partager**. |
-| <kbd>3</kbd> | **Liens publics** | Vos liens publics et liens de dépôt qui fonctionnent encore, avec leur expiration, leurs téléchargements et la présence d'un mot de passe. |
-| <kbd>4</kbd> | **Révoquer** | Arrête un lien aussitôt, après une confirmation. |
+| <kbd>1</kbd> | **Partagés avec vous** | Les dossiers que d'autres personnes partagent avec vous, avec leur propriétaire et votre droit. Cliquez sur le nom d'un dossier pour l'ouvrir. |
+| <kbd>2</kbd> | **Gérer l'accès** | Ouvre le panneau de partage d'un dossier que vous partagez. Ce bouton apparaît aussi pour un dossier partagé avec vous en **Peut modifier et partager**. |
+| <kbd>3</kbd> | **Liens publics** | Vos liens publics et vos liens de dépôt encore actifs, avec leur date d'expiration, leur nombre de téléchargements et la présence ou non d'un mot de passe. |
+| <kbd>4</kbd> | **Révoquer** | Désactive un lien immédiatement, après confirmation. |
 
-Le tableau **Partagés par vous**, entre les deux, liste les dossiers que vous partagez et avec qui.
+Entre ces deux tableaux, le tableau **Partagés par vous** indique les dossiers que vous partagez et avec qui.
 
 ---
 

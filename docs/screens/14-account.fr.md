@@ -4,68 +4,77 @@
 
 ![La page du compte avec ses repères numérotés](../images/screens/account-annotated.fr.png)
 
-Ouvrez la page avec votre nom en haut à droite de l'écran.
+Pour ouvrir cette page, cliquez sur votre nom, en haut à droite de l'écran.
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Langue** | La langue de l'interface sur tous vos appareils. **Langue du navigateur** suit le navigateur. |
-| <kbd>2</kbd> | **Stockage** | L'espace que vous utilisez, corbeille comprise, et votre limite si vous en avez une. |
-| <kbd>3</kbd> | **Notifications** | Recevoir un résumé de votre [activité](12-activity.fr.md) par e-mail ou avec l'application ntfy. |
-| <kbd>4</kbd> | **Présence dans la discussion** | Cache à tout le monde si vous êtes en ligne. Voir [Présence](#présence). |
-| <kbd>5</kbd> | **Mot de passe** | Change votre mot de passe. Vos autres appareils sont déconnectés. |
-| <kbd>6</kbd> | **Se déconnecter partout** | Termine toutes les sessions, y compris celle-ci. |
-| <kbd>7</kbd> | **Clés d'accès** | Ajoute ou retire une passkey. |
-| <kbd>8</kbd> | **Application d'authentification** | Active un code venant d'une application de votre téléphone après votre mot de passe. |
-| <kbd>9</kbd> | **Mots de passe d'application** | Crée un mot de passe pour une application WebDAV sur un ordinateur ou un téléphone. |
-| <kbd>10</kbd> | **Jetons d'API** | Crée un jeton pour un script ou un programme comme Home Assistant. Voir [Jetons d'API](#jetons-dapi). |
+| <kbd>1</kbd> | **Langue** | La langue de l'interface, sur tous vos appareils. **Langue du navigateur** reprend celle du navigateur. |
+| <kbd>2</kbd> | **Stockage** | L'espace que vous occupez, corbeille comprise, et votre limite si vous en avez une. |
+| <kbd>3</kbd> | **Notifications** | Vous permet de recevoir un résumé de votre [activité](12-activity.fr.md) par e-mail ou dans l'application ntfy. |
+| <kbd>4</kbd> | **Présence dans la discussion** | Empêche tout le monde de voir si vous êtes en ligne. Voir [Présence](#présence). |
+| <kbd>5</kbd> | **Mot de passe** | Change votre mot de passe. Vos autres appareils sont alors déconnectés. |
+| <kbd>6</kbd> | **Se déconnecter partout** | Ferme toutes vos sessions, y compris celle-ci. |
+| <kbd>7</kbd> | **Clés d'accès** | Ajoute ou supprime une clé d'accès. |
+| <kbd>8</kbd> | **Application d'authentification** | Ajoute, après le mot de passe, un code fourni par une application de votre téléphone. |
+| <kbd>9</kbd> | **Mots de passe d'application** | Crée un mot de passe pour une application WebDAV, sur un ordinateur ou un téléphone. |
+| <kbd>10</kbd> | **Jetons d'API** | Crée un jeton pour un script ou un programme, par exemple Home Assistant. Voir [Jetons d'API](#jetons-dapi). |
 
 ## Protéger votre compte
 
-Un second facteur protège vos fichiers si quelqu'un apprend votre mot de passe. Les administrateurs en ont besoin pour
-ouvrir l'administration.
+Si quelqu'un découvre votre mot de passe, un second facteur protège encore vos fichiers. Les administrateurs doivent en
+avoir un pour accéder à l'administration.
 
-- Une **passkey** vous connecte avec votre empreinte, votre visage ou le code PIN de l'appareil, et compte pour deux
-  facteurs. Donnez-lui un nom, tel que `Téléphone`, tapez votre mot de passe actuel et sélectionnez
-  **Ajouter une clé d'accès**.
-- Une **application d'authentification** demande un code venant de votre téléphone après votre mot de passe.
-  Sélectionnez **Configurer une application d'authentification**, ajoutez la clé dans l'application, puis tapez le code
-  qu'elle affiche. Gardez en lieu sûr les 10 codes de récupération affichés à ce moment : chacun vous connecte une fois
-  si vous perdez votre téléphone. Ils ne sont affichés qu'une fois.
+- Une **clé d'accès** vous connecte avec votre empreinte, votre visage ou le code de l'appareil. Elle compte à elle
+  seule pour deux facteurs. Donnez-lui un nom, par exemple `Téléphone`, saisissez votre mot de passe actuel, puis
+  cliquez sur **Ajouter une clé d'accès**.
+- Une **application d'authentification** vous demande, après votre mot de passe, un code affiché sur votre téléphone.
+  Cliquez sur **Configurer une application d'authentification**, ajoutez la clé dans l'application, puis saisissez le
+  code qu'elle affiche. Tidhold vous donne alors 10 codes de récupération. Conservez-les en lieu sûr : si vous perdez
+  votre téléphone, chacun vous permet de vous connecter une fois. Ils ne s'affichent qu'à ce moment-là.
 
 ## Notifications
 
-Tapez une adresse e-mail ou un sujet ntfy, puis sélectionnez **Enregistrer**. Une adresse e-mail reçoit d'abord un code.
-Tapez-le pour confirmer l'adresse. Tant que ce n'est pas fait, rien d'autre n'y est envoyé. Quiconque connaît un sujet
-ntfy peut lire vos résumés, donc utilisez un sujet difficile à deviner, ou sélectionnez **Générer**. Laissez un champ
-vide pour arrêter. Quand le serveur ne peut pas envoyer d'e-mails ou de messages ntfy, la section l'indique.
+Saisissez une adresse e-mail ou un sujet ntfy, puis cliquez sur **Enregistrer**. Une adresse e-mail reçoit d'abord un
+code. Saisissez-le pour confirmer l'adresse. Tant qu'elle n'est pas confirmée, rien d'autre ne lui est envoyé.
+
+Toute personne qui connaît un sujet ntfy peut lire vos résumés. Choisissez donc un sujet difficile à deviner, ou
+cliquez sur **Générer**. Pour ne plus rien recevoir, videz le champ. Si le serveur ne peut pas envoyer d'e-mails ou de
+messages ntfy, cette partie vous le signale.
 
 ## Présence
 
 Dans la [discussion](13-chat.fr.md), les personnes qui peuvent vous écrire voient si vous êtes en ligne, absent ou hors
-ligne. Cochez **Masquer ma présence** pour n'afficher aucun état, à personne. Le choix est enregistré aussitôt, et vous
-voyez toujours la présence des autres. Cette section n'apparaît que si la discussion est activée.
+ligne. Cochez **Masquer ma présence** pour que plus personne ne voie votre état. Ce choix est enregistré immédiatement,
+et vous continuez de voir la présence des autres. Cette partie n'apparaît que si la discussion est activée.
 
 ## Mots de passe d'application
 
 WebDAV permet à un ordinateur ou à une application de téléphone d'ouvrir vos fichiers comme un lecteur réseau, ou de
-sauvegarder des photos seule. La section affiche l'adresse et le nom d'utilisateur à donner à l'application. Créez un
-mot de passe d'application par appareil, donnez-lui un nom, et copiez-le tout de suite : il n'est plus affiché ensuite.
-Un mot de passe d'application n'ouvre que vos fichiers, jamais votre compte. **Révoquer** coupe l'accès de l'appareil.
-[Sauvegarder les photos d'un téléphone](../guides/photo-backup.fr.md) en donne un exemple détaillé.
+sauvegarder vos photos automatiquement. Cette partie affiche l'adresse et le nom d'utilisateur à indiquer à
+l'application.
+
+Créez un mot de passe d'application par appareil et donnez-lui un nom. Copiez-le aussitôt : il ne s'affichera plus. Un
+mot de passe d'application donne accès à vos fichiers uniquement, jamais à votre compte. **Révoquer** coupe l'accès de
+l'appareil. Pour un exemple complet, voir [Sauvegarder les photos d'un téléphone](../guides/photo-backup.fr.md).
 
 ## Jetons d'API
 
-Un jeton d'API permet à un script ou à un programme d'utiliser Tidhold en votre nom. Il n'a que les droits que vous
-cochez, et cesse de fonctionner à la date choisie. Sélectionnez **Créer un jeton d'API**, donnez-lui un nom, cochez ses
-droits et choisissez sa durée en jours. S'il tourne toujours depuis chez vous, ajoutez les réseaux d'où il peut venir.
-Tapez votre mot de passe pour confirmer. Le jeton ne s'affiche qu'une fois : copiez-le tout de suite. La liste montre
-les droits, les réseaux, la date de fin et la dernière utilisation de chaque jeton. **Révoquer** l'arrête aussitôt.
-La page [API](../api.fr.md) détaille les droits et donne des exemples.
+Un jeton d'API permet à un script ou à un programme d'utiliser Tidhold en votre nom. Il ne dispose que des droits que
+vous cochez, et seulement jusqu'à la date choisie. Pour en créer un :
+
+1. Cliquez sur **Créer un jeton d'API** et donnez-lui un nom.
+2. Cochez ses droits et choisissez sa durée de validité en jours.
+3. Si le programme fonctionne toujours depuis chez vous, ajoutez les réseaux d'où il peut se connecter.
+4. Saisissez votre mot de passe pour confirmer.
+
+Le jeton ne s'affiche qu'une fois : copiez-le aussitôt. La liste indique, pour chaque jeton, ses droits, ses réseaux,
+sa date de fin et sa dernière utilisation. **Révoquer** le désactive immédiatement. La page [API](../api.fr.md) détaille
+les droits et donne des exemples.
 
 ## Application installable
 
-Sur un téléphone, une tablette ou un ordinateur dont le navigateur le permet, la section **Application sur cet
-appareil** installe Tidhold sur l'écran d'accueil, dans sa propre fenêtre. Voir
+Sur un téléphone, une tablette ou un ordinateur dont le navigateur le permet, la partie **Application sur cet appareil**
+installe Tidhold sur l'écran d'accueil, dans une fenêtre à part. Voir
 [Téléphone et application installable](15-phone-app.fr.md).
 
 ---

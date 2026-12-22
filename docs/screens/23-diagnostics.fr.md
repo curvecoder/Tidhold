@@ -6,19 +6,20 @@
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | Faits | Version, heure de démarrage, mémoire, environnement d'exécution, dossier de données, façon dont les requêtes atteignent le serveur à travers le proxy, aperçus et erreurs récentes. |
+| <kbd>1</kbd> | Informations | La version, l'heure de démarrage, la mémoire, l'environnement d'exécution, le dossier de données, le chemin des requêtes jusqu'au serveur via le proxy, les aperçus et les erreurs récentes. |
 | <kbd>2</kbd> | **Contrôles** | Les contrôles d'état du serveur : dossier de données, base de données, espace libre et emplacements de stockage. |
-| <kbd>3</kbd> | **Télécharger le rapport** | Télécharge ces faits sous forme de fichier. Le rapport ne contient aucun mot de passe ni jeton : vous pouvez le joindre à une question. |
+| <kbd>3</kbd> | **Télécharger le rapport** | Télécharge ces informations dans un fichier. Le rapport ne contient ni mot de passe ni jeton : vous pouvez le joindre à une demande d'aide. |
 | <kbd>4</kbd> | **Actualiser** | Relance les contrôles. |
-| <kbd>5</kbd> | **Notifications** | Où vont les alertes. **Envoyer une notification de test** vérifie chaque canal. |
+| <kbd>5</kbd> | **Notifications** | La destination des alertes. **Envoyer une notification de test** vérifie chaque canal. |
 
 ## Remarques
 
-- La ligne **Proxy** indique si le serveur fait confiance au reverse proxy placé devant lui. Quand elle dit qu'un proxy
-  n'est pas approuvé, tous les clients partagent une même adresse, ce qui affaiblit la protection contre les essais de
-  mots de passe. Voir [Reverse proxy](../configuration.fr.md#reverse-proxy) dans la référence de la configuration.
-- Quand une mise à jour a échoué et que le serveur est revenu à la version précédente, une ligne **Dernière mise à
-  jour** l'indique.
+- La ligne **Proxy** indique si le serveur fait confiance au reverse proxy placé devant lui. Si elle signale un proxy
+  non approuvé, tous les clients apparaissent sous une seule et même adresse. La protection contre les essais de mots de
+  passe en est affaiblie. Voir [Reverse proxy](../configuration.fr.md#reverse-proxy) dans la référence de la
+  configuration.
+- Si une mise à jour a échoué et que le serveur est revenu à la version précédente, une ligne **Dernière mise à jour**
+  le signale.
 - Les alertes et leurs canaux sont décrits dans [Diagnostic et notifications](../operations/notifications.fr.md).
 
 ---

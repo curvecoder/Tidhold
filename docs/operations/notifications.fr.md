@@ -2,31 +2,36 @@
 
 ## Diagnostic
 
-**Administration > Diagnostics** montre ce que voit le serveur :
+La page **Administration > Diagnostic** montre ce que voit le serveur :
 
-- la version, l'heure de démarrage, la mémoire utilisée, l'environnement d'exécution et le dossier des données ;
-- chaque contrôle de santé : `database`, `data-directory`, `free-space` et `storage-locations` (un emplacement de stockage
-  injoignable ou presque plein apparaît en Degraded) ;
-- comment les requêtes arrivent au serveur : `the proxy is trusted` signifie que l'adresse du client est la vraie.
-  `a proxy sends X-Forwarded-For but is not trusted` signifie qu'il manque l'adresse du proxy dans
+- la version, l'heure de démarrage, la mémoire utilisée, l'environnement d'exécution et le dossier de données ;
+- le résultat de chaque contrôle de santé : `database`, `data-directory`, `free-space` et `storage-locations` (un
+  emplacement de stockage injoignable ou presque plein apparaît à l'état `Degraded`) ;
+- la façon dont les requêtes arrivent au serveur. « le proxy est approuvé » signifie que l'adresse du client est la
+  vraie. « un proxy envoie X-Forwarded-For mais n'est pas approuvé » signifie que l'adresse du proxy manque dans
   `Tidhold:ReverseProxy:KnownProxies` ;
-- si les miniatures sont faites dans le bac à sable et si les aperçus Office sont activés ;
-- les erreurs journalisées récemment et la dernière mise à jour ratée.
+- si les miniatures sont produites dans le bac à sable, et si les aperçus Office sont activés ;
+- les erreurs journalisées récemment et la dernière mise à jour qui a échoué.
 
-**Download report** enregistre ces mêmes informations dans un fichier texte. Il ne contient ni mot de passe, ni jeton, ni
-nom de fichier d'un utilisateur : vous pouvez le joindre à une question.
+Le bouton **Télécharger le rapport** enregistre ces mêmes informations dans un fichier texte. Ce fichier ne contient
+aucun mot de passe, aucun jeton, ni aucun nom de fichier d'un utilisateur : vous pouvez le joindre à une question.
 
 ## Alertes
 
-Tidhold envoie une alerte quand un contrôle de santé n'est pas Healthy, quand plus de `ErrorThreshold` erreurs sont
-journalisées pendant `ErrorWindow`, et quand `tidholdctl` a annulé une mise à jour. La même alerte est renvoyée au plus
-toutes les `RepeatInterval` tant que son problème dure. Tous les réglages sont dans
-[la référence de configuration](../configuration.fr.md#notifications).
+Tidhold envoie une alerte dans les cas suivants :
+
+- un contrôle de santé n'est pas à l'état `Healthy` ;
+- plus de `ErrorThreshold` erreurs sont journalisées pendant la durée `ErrorWindow` ;
+- `tidholdctl` a annulé une mise à jour.
+
+Tant que le problème persiste, la même alerte est renvoyée au plus une fois par intervalle `RepeatInterval`. Tous ces
+réglages sont décrits dans [la référence de la configuration](../configuration.fr.md#notifications).
 
 ### ntfy
 
-1. Choisissez un nom de sujet difficile à deviner, par exemple `tidhold-3f9a1c`, et abonnez-vous-y dans l'application ntfy.
-2. Dans `/etc/tidhold/appsettings.Production.json` :
+1. Choisissez un nom de sujet difficile à deviner, par exemple `tidhold-3f9a1c`, et abonnez-vous à ce sujet dans
+   l'application ntfy.
+2. Dans `/etc/tidhold/appsettings.Production.json`, ajoutez :
 
    ```json
    "Tidhold": {
@@ -36,7 +41,7 @@ toutes les `RepeatInterval` tant que son problème dure. Tous les réglages sont
    }
    ```
 
-   Pour un sujet protégé, ajoutez `"AccessToken": "tk_..."`.
+   Si le sujet est protégé, ajoutez `"AccessToken": "tk_..."`.
 
 ### E-mail
 
@@ -55,13 +60,14 @@ toutes les `RepeatInterval` tant que son problème dure. Tous les réglages sont
 }
 ```
 
-`Security` vaut `StartTls` par défaut (port 587). Utilisez `SslOnConnect` pour le port 465. `None` est refusé quand un
-mot de passe est réglé.
+Par défaut, `Security` vaut `StartTls` (port 587). Pour le port 465, utilisez `SslOnConnect`. La valeur `None` est
+refusée si un mot de passe est renseigné.
 
 ### Webhook
 
-Le webhook envoie chaque alerte en JSON à l'adresse de votre choix : Home Assistant, n8n, Node-RED ou un script à vous
-(ADR 0042). Pour lire l'état du serveur à intervalles réguliers, voir [L'état du serveur pour Home Assistant](../api.fr.md#létat-du-serveur-pour-home-assistant).
+Le webhook envoie chaque alerte au format JSON à l'adresse de votre choix : Home Assistant, n8n, Node-RED ou un script
+que vous avez écrit (ADR 0042). Si vous préférez interroger régulièrement l'état du serveur, voir
+[L'état du serveur pour Home Assistant](../api.fr.md#létat-du-serveur-pour-home-assistant).
 
 ```json
 "Tidhold": {
@@ -75,7 +81,7 @@ Le webhook envoie chaque alerte en JSON à l'adresse de votre choix : Home Assis
 }
 ```
 
-Chaque alerte part dans une requête `POST` dont le corps ressemble à ceci :
+Chaque alerte est envoyée par une requête `POST` dont le corps ressemble à ceci :
 
 ```json
 {
@@ -89,17 +95,18 @@ Chaque alerte part dans une requête `POST` dont le corps ressemble à ceci :
 }
 ```
 
-- `kind` vaut `health`, `errors`, `update-failed` ou `test`. `key` précise le problème, par exemple avec le nom du
-  contrôle, pour distinguer deux alertes du même type.
-- `severity` vaut `critical` quand un contrôle de santé échoue ou qu'une mise à jour a été annulée, `warning` pour un
-  contrôle dégradé ou des erreurs répétées, et `info` pour la notification de test.
-- `title` et `message` sont rédigés dans la langue de `Notifications:Language`.
-- `time` donne l'heure d'envoi, en UTC. `server` reprend `ServerName`, ou le nom de la machine s'il est vide. Un même
-  récepteur peut ainsi reconnaître plusieurs serveurs.
+- `kind` vaut `health`, `errors`, `update-failed` ou `test`. `key` précise ce qui distingue deux problèmes du même
+  type, par exemple le nom du contrôle.
+- `severity` vaut `critical` pour un contrôle de santé en échec ou une mise à jour annulée, `warning` pour un contrôle
+  dégradé ou des erreurs répétées, et `info` pour la notification de test.
+- `title` et `message` sont rédigés dans la langue choisie dans `Notifications:Language`.
+- `time` est l'heure d'envoi, en UTC. `server` reprend `ServerName`, ou le nom de la machine si ce réglage est vide :
+  un même récepteur peut ainsi distinguer plusieurs serveurs.
 
-Si `SigningSecret` est réglé, chaque requête porte un en-tête `X-Tidhold-Signature: sha256=<hex>`. C'est le HMAC-SHA256
-du corps, calculé avec le secret comme clé et écrit en hexadécimal minuscule. Le récepteur le recalcule sur les octets
-reçus, avant de lire le JSON, et compare les deux valeurs en temps constant. En Python :
+Si `SigningSecret` est renseigné, chaque requête porte un en-tête `X-Tidhold-Signature: sha256=<hex>`. Sa valeur est
+le HMAC-SHA256 du corps de la requête, calculé avec le secret comme clé et écrit en hexadécimal minuscule. Le récepteur
+recalcule cette valeur sur les octets reçus, avant de lire le JSON, et compare les deux en temps constant. Par exemple,
+en Python :
 
 ```python
 import hashlib
@@ -112,20 +119,22 @@ def is_from_tidhold(body: bytes, header: str, secret: str) -> bool:
 ```
 
 Si le récepteur ne répond pas dans le délai `AttemptTimeout`, ou s'il répond 408, 429 ou un code 5xx, Tidhold réessaie
-après `RetryDelay`, jusqu'à `Attempts` essais. Toute autre réponse est un échec immédiat, redirection comprise. Tidhold
-ne suit jamais une redirection, pour qu'une alerte n'arrive jamais à une adresse absente du fichier de réglages. Tous les
-essais d'une même alerte restent de toute façon limités par `SendTimeout`. Avec les valeurs par défaut, trois essais y tiennent. Un message d'erreur ne cite que le nom d'hôte
-du récepteur, car l'adresse d'un webhook contient souvent un secret.
+après `RetryDelay`, dans la limite de `Attempts` essais. Toute autre réponse, y compris une redirection, est un échec
+immédiat. Tidhold ne suit jamais une redirection : une alerte ne peut donc pas aboutir à une adresse absente du fichier
+de réglages. L'ensemble des essais d'une même alerte reste limité par `SendTimeout`, et les valeurs par défaut
+permettent trois essais dans ce délai. Un message d'erreur ne cite que le nom d'hôte du récepteur, car l'adresse d'un
+webhook contient souvent un secret.
 
-La section `Webhook` ne se règle que dans le fichier de réglages. **Administration > Settings** l'affiche sans permettre
-de la modifier, et indique seulement si `SigningSecret` est défini ou non.
+La section `Webhook` ne se règle que dans le fichier de réglages. La page **Administration > Réglages** l'affiche sans
+permettre de la modifier, et indique seulement si `SigningSecret` est renseigné ou non.
 
 #### Home Assistant
 
 1. Choisissez un identifiant de webhook impossible à deviner, par exemple le résultat de `openssl rand -hex 16`, et
    réglez `Url` sur `http://<home-assistant>:8123/api/webhook/<identifiant>`.
-2. Ajoutez cette automatisation dans `automations.yaml` ou dans le mode YAML de l'éditeur d'automatisations. Chaque
-   alerte devient une notification dans Home Assistant, et les alertes critiques arrivent aussi sur votre téléphone :
+2. Ajoutez l'automatisation suivante, dans `automations.yaml` ou dans le mode YAML de l'éditeur d'automatisations.
+   Chaque alerte devient une notification dans Home Assistant, et les alertes critiques arrivent aussi sur votre
+   téléphone :
 
    ```yaml
    alias: Alerte Tidhold
@@ -149,51 +158,55 @@ de la modifier, et indique seulement si `SigningSecret` est défini ou non.
              message: "{{ trigger.json.message }}"
    ```
 
-3. Cliquez sur **Send a test notification** dans **Administration > Diagnostics**.
+3. Dans **Administration > Diagnostic**, cliquez sur **Envoyer une notification de test**.
 
-Home Assistant ne sait pas vérifier la signature lui-même. Gardez `local_only: true`, qui refuse les appels venus de
-l'extérieur de votre réseau local, et un identifiant de webhook impossible à deviner : quiconque le connaît peut envoyer
-des alertes.
+Home Assistant ne sait pas vérifier lui-même la signature. Gardez donc `local_only: true`, qui refuse les appels venant
+de l'extérieur de votre réseau local, et un identifiant de webhook impossible à deviner : toute personne qui le connaît
+peut envoyer des alertes.
 
-### Laisser le service joindre le canal
+### Autoriser le service à joindre le canal
 
-Le service ne joint que les réseaux locaux. Pour joindre un serveur ntfy, un serveur de messagerie ou un récepteur de
-webhook public, autorisez son adresse :
+Le service ne peut joindre que les réseaux locaux. Pour qu'il puisse joindre un serveur ntfy, un serveur de messagerie
+ou un récepteur de webhook public, autorisez l'adresse de ce serveur :
 
 ```bash
-systemctl edit tidhold
+install -d -m 755 /etc/systemd/system/tidhold.service.d
+printf '[Service]\nIPAddressAllow=203.0.113.10\n' > /etc/systemd/system/tidhold.service.d/notifications.conf
+systemctl daemon-reload
 ```
 
-```ini
-[Service]
-IPAddressAllow=203.0.113.10
-```
+`IPAddressAllow` accepte des adresses, pas des noms. Indiquez l'adresse du serveur (donnée par
+`getent hosts ntfy.sh`), et mettez-la à jour si elle change. Rien n'est nécessaire pour un serveur ntfy, un relais de
+messagerie ou un récepteur de webhook comme Home Assistant installé sur votre réseau local.
 
-`IPAddressAllow` prend des adresses, pas des noms : utilisez l'adresse du serveur (`getent hosts ntfy.sh`) et mettez-la à
-jour si elle change. Un serveur ntfy, un relais de messagerie ou un récepteur de webhook comme Home Assistant installé
-sur votre réseau local n'a besoin de rien.
-
-Redémarrez avec `systemctl restart tidhold`, puis cliquez sur **Send a test notification** dans
-**Administration > Diagnostics**. Chaque canal répond `sent` ou la raison de l'échec.
+Redémarrez avec `systemctl restart tidhold`, puis cliquez sur **Envoyer une notification de test** dans
+**Administration > Diagnostic**. Chaque canal affiche « envoyée » ou la raison de l'échec.
 
 ## Résumés d'activité des utilisateurs
 
-Chaque utilisateur a un écran **Activité** qui liste les dossiers partagés avec lui, les fichiers ajoutés par quelqu'un
-d'autre dans ses dossiers partagés, les fichiers reçus par ses liens de dépôt et ses liens sur le point d'expirer. Dans
-**Votre compte > Notifications**, un utilisateur peut aussi indiquer une adresse e-mail, un sujet ntfy, ou les deux, pour
-recevoir un résumé des nouvelles entrées. Toutes les `Activity:DeliveryInterval` (cinq minutes par défaut), le serveur
-envoie à chacun de ces utilisateurs un résumé par canal, dans la langue de son compte. Un résumé qu'aucun canal n'a pris
-est réessayé à la tournée suivante. Les entrées des utilisateurs qui n'ont choisi aucun canal ne sont jamais envoyées
-plus tard.
+Chaque utilisateur dispose d'un écran **Activité**, qui liste :
+
+- les dossiers partagés avec lui ;
+- les fichiers que d'autres personnes ont ajoutés dans ses dossiers partagés ;
+- les fichiers reçus par ses liens de dépôt ;
+- ses liens sur le point d'expirer.
+
+Dans **Votre compte > Notifications**, il peut aussi indiquer une adresse e-mail, un sujet ntfy, ou les deux, pour
+recevoir un résumé des nouvelles entrées. À chaque intervalle `Activity:DeliveryInterval` (cinq minutes par défaut), le
+serveur envoie à chacun de ces utilisateurs un résumé par canal, dans la langue de son compte. Si aucun canal n'a pu
+transmettre un résumé, il est renvoyé au passage suivant. Les entrées des utilisateurs qui n'ont choisi aucun canal ne
+sont jamais envoyées par la suite.
 
 - **E-mail** passe par le serveur de messagerie réglé plus haut dans `Notifications:Email`. Le champ n'apparaît qu'une
-  fois `Host` rempli. Quand un utilisateur enregistre une adresse, le serveur y envoie un code à six chiffres et n'y
-  envoie rien d'autre tant que l'utilisateur n'a pas saisi ce code dans le même écran. L'adresse confirmée auparavant
-  continue de recevoir les résumés en attendant. Un compte peut faire envoyer au plus `Activity:ConfirmationEmailsPerDay`
-  codes par jour, pour que personne ne puisse se servir du serveur pour remplir la boîte d'un inconnu.
-- **ntfy** envoie à `Tidhold:Activity:NtfyServer` suivi du sujet de l'utilisateur. Les utilisateurs ne donnent jamais
-  d'adresse, seulement un nom de sujet fait de lettres, de chiffres, de `-` et de `_` : on ne peut pas faire envoyer de
-  requêtes ailleurs au serveur. Le champ n'apparaît qu'une fois le réglage rempli :
+  fois `Host` renseigné. Quand un utilisateur enregistre une adresse, le serveur y envoie un code à six chiffres. Il
+  n'envoie rien d'autre à cette adresse tant que l'utilisateur n'a pas saisi ce code dans le même écran. En attendant,
+  l'adresse confirmée précédemment continue de recevoir les résumés. Un compte ne peut pas faire envoyer plus de
+  `Activity:ConfirmationEmailsPerDay` codes par jour : personne ne peut ainsi se servir du serveur pour remplir la
+  boîte aux lettres d'un inconnu.
+- **ntfy** envoie les résumés à l'adresse `Tidhold:Activity:NtfyServer`, suivie du sujet de l'utilisateur. Les
+  utilisateurs ne saisissent jamais d'adresse, seulement un nom de sujet composé de lettres, de chiffres, de `-` et de
+  `_`. Personne ne peut donc amener le serveur à envoyer des requêtes ailleurs. Le champ n'apparaît qu'une fois ce
+  réglage renseigné :
 
   ```json
   "Tidhold": {
@@ -201,15 +214,15 @@ plus tard.
   }
   ```
 
-  **Quiconque connaît un sujet sur un serveur ntfy public peut lire les notifications qui y sont envoyées**, et un résumé
-  nomme des dossiers et des personnes. Tidhold refuse donc les sujets de moins de `Activity:NtfyTopicMinimumLength`
-  caractères (20 par défaut), et son bouton **Générer** remplit un sujet aléatoire de lettres et de chiffres. Pour plus
-  de confidentialité, faites tourner votre propre serveur ntfy avec contrôle d'accès. Autorisez l'adresse du serveur dans
-  le service comme expliqué plus haut.
+  **Sur un serveur ntfy public, toute personne qui connaît un sujet peut lire les notifications qui y sont envoyées.**
+  Or un résumé cite des noms de dossiers et de personnes. Tidhold refuse donc les sujets de moins de
+  `Activity:NtfyTopicMinimumLength` caractères (20 par défaut), et son bouton **Générer** remplit le champ avec un sujet
+  aléatoire composé de lettres et de chiffres. Pour davantage de confidentialité, hébergez votre propre serveur ntfy
+  avec un contrôle d'accès. Autorisez l'adresse de ce serveur dans le service, comme expliqué plus haut.
 
-Chaque canal envoie au plus `Activity:DigestsPerDay` résumés par jour à un compte. Quand un canal échoue
-`Activity:MaximumDeliveryAttempts` fois d'affilée, les entrées qu'il n'a pas pu livrer sont abandonnées et le journal le
-signale une fois.
+Chaque canal envoie au plus `Activity:DigestsPerDay` résumés par jour à un même compte. Quand un canal échoue
+`Activity:MaximumDeliveryAttempts` fois de suite, les entrées qu'il n'a pas pu transmettre sont abandonnées, et le
+journal le signale une fois.
 
-`NtfyServer` ne se change pas dans **Administration > Settings**. Les autres réglages sont dans
-[la référence de configuration](../configuration.fr.md#activité).
+`NtfyServer` ne peut pas être modifié dans **Administration > Réglages**. Les autres réglages sont décrits dans
+[la référence de la configuration](../configuration.fr.md#activité).

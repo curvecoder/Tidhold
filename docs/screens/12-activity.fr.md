@@ -6,22 +6,22 @@
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Activité** | L'entrée du menu. Un nombre indique les entrées que vous n'avez pas encore lues. |
-| <kbd>2</kbd> | Une entrée | Ce qui s'est passé. Les nouvelles entrées sont marquées **Nouveau** et en gras. |
-| <kbd>3</kbd> | Date | Quand cela s'est passé. |
+| <kbd>1</kbd> | **Activité** | L'entrée du menu. Un nombre indique combien d'entrées vous n'avez pas encore lues. |
+| <kbd>2</kbd> | Une entrée | Ce qui s'est passé. Les nouvelles entrées apparaissent en gras avec la mention **Nouveau**. |
+| <kbd>3</kbd> | Date | Le moment où cela s'est passé. |
 
-## Ce qui apparaît ici
+## Ce que vous y trouvez
 
-- Un dossier partagé avec vous.
-- Des fichiers qu'une autre personne a ajoutés à un dossier que vous partagez.
+- Un dossier que l'on a partagé avec vous.
+- Des fichiers ajoutés par une autre personne dans un dossier que vous partagez.
 - Des fichiers reçus par l'un de vos liens de dépôt.
-- Un lien qui expire dans la journée.
+- Un lien qui expire dans moins d'un jour.
 
-Les fichiers ajoutés par la même personne au même dossier en moins d'une heure forment une seule entrée avec un nombre,
-pour qu'un gros envoi ne remplisse pas l'écran. Ouvrir l'écran marque les entrées comme lues. Les entrées sont gardées
-90 jours.
+Quand une même personne ajoute plusieurs fichiers au même dossier en moins d'une heure, ils sont regroupés en une seule
+entrée avec leur nombre. Ainsi, un gros envoi n'envahit pas l'écran. Les entrées sont marquées comme lues dès que vous
+ouvrez l'écran. Elles sont conservées 90 jours.
 
-Pour recevoir ces entrées par e-mail ou sur votre téléphone, voir **Notifications** sur
+Pour recevoir ces entrées par e-mail ou sur votre téléphone, voir la partie **Notifications** de
 [la page de votre compte](14-account.fr.md).
 
 ---

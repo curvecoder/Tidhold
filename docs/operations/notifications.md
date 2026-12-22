@@ -156,12 +156,9 @@ The service only reaches local networks. To reach a public ntfy server, mail ser
 address:
 
 ```bash
-systemctl edit tidhold
-```
-
-```ini
-[Service]
-IPAddressAllow=203.0.113.10
+install -d -m 755 /etc/systemd/system/tidhold.service.d
+printf '[Service]\nIPAddressAllow=203.0.113.10\n' > /etc/systemd/system/tidhold.service.d/notifications.conf
+systemctl daemon-reload
 ```
 
 `IPAddressAllow` takes addresses, not names: use the address of the server (`getent hosts ntfy.sh`) and update it if it

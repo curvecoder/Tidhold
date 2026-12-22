@@ -4,20 +4,20 @@
 
 ![L'onglet des groupes avec ses repères numérotés](../images/screens/groups-annotated.fr.png)
 
-Un groupe permet de partager un dossier avec plusieurs comptes à la fois, par exemple toute la famille.
+Un groupe permet de partager un dossier avec plusieurs comptes en une seule fois, par exemple avec toute la famille.
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Nom du groupe** | Le nom d'un nouveau groupe. |
-| <kbd>2</kbd> | **Créer le groupe** | Crée le groupe, sans membre pour l'instant. |
+| <kbd>1</kbd> | **Nom du groupe** | Le nom du groupe à créer. |
+| <kbd>2</kbd> | **Créer le groupe** | Crée le groupe, encore sans membres. |
 | <kbd>3</kbd> | Nom du groupe | Le nom d'un groupe existant. |
 | <kbd>4</kbd> | **Renommer** | Change le nom du groupe. |
-| <kbd>5</kbd> | **Supprimer** | Supprime le groupe, après une confirmation. Ses membres gardent leur compte. Ce qui était partagé avec le groupe ne l'est plus avec lui. |
-| <kbd>6</kbd> | **Retirer** | Retire un membre du groupe. Il perd l'accès donné par le groupe. |
+| <kbd>5</kbd> | **Supprimer** | Supprime le groupe, après confirmation. Ses membres conservent leur compte. Les partages faits avec le groupe prennent fin. |
+| <kbd>6</kbd> | **Retirer** | Retire un membre du groupe. Il perd les accès qu'il tenait du groupe. |
 | <kbd>7</kbd> | **Ajouter un membre** | Choisissez un compte. |
-| <kbd>8</kbd> | **Ajouter** | Ajoute le compte au groupe. |
+| <kbd>8</kbd> | **Ajouter** | Ajoute ce compte au groupe. |
 
-Seuls les membres d'un groupe le trouvent quand ils partagent un dossier ou démarrent une conversation.
+Un groupe n'est proposé qu'à ses membres, quand ils partagent un dossier ou créent une discussion.
 
 ---
 

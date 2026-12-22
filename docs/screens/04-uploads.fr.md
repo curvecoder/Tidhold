@@ -4,31 +4,31 @@
 
 ![Le panneau des envois avec ses repères numérotés](../images/screens/uploads-annotated.fr.png)
 
-Le panneau s'ouvre en bas de l'écran pendant l'envoi de fichiers. Il liste les fichiers en cours d'envoi, ceux qui ont
-échoué et ceux dont le nom est déjà pris.
+Ce panneau s'ouvre en bas de l'écran pendant l'envoi de fichiers. Il affiche les fichiers en cours d'envoi, ceux dont
+l'envoi a échoué et ceux dont le nom existe déjà.
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | Résumé | Les fichiers envoyés sur le total, la quantité envoyée, et le nombre de fichiers en échec ou de noms pris. |
-| <kbd>2</kbd> | Barre de progression | La progression de tous les envois ensemble. |
-| <kbd>3</kbd> | Un fichier dont le nom est pris | Un fichier du même nom existe déjà dans le dossier. Rien n'a été remplacé. |
-| <kbd>4</kbd> | **Remplacer** | Envoie de nouveau le fichier par-dessus l'existant. Le contenu précédent est gardé comme version. |
-| <kbd>5</kbd> | **Effacer les envois terminés** | Retire du panneau les lignes terminées, en échec ou dont le nom est pris. |
+| <kbd>1</kbd> | Résumé | Le nombre de fichiers envoyés sur le total, le volume déjà envoyé, et le nombre d'échecs ou de noms déjà pris. |
+| <kbd>2</kbd> | Barre de progression | L'avancement de l'ensemble des envois. |
+| <kbd>3</kbd> | Un fichier dont le nom est déjà pris | Le dossier contient déjà un fichier de ce nom. Rien n'a été remplacé. |
+| <kbd>4</kbd> | **Remplacer** | Envoie le fichier à la place de celui qui existe. L'ancien contenu est conservé sous forme de version. |
+| <kbd>5</kbd> | **Effacer les envois terminés** | Retire du panneau les lignes terminées, en échec ou dont le nom est déjà pris. |
 
 ## Autres boutons
 
-- **Annuler** à côté d'un fichier, ou **Tout annuler**, arrête l'envoi.
-- **Réessayer les échecs** renvoie les fichiers en échec.
-- **Tout remplacer** remplace chaque fichier dont le nom était pris.
+- **Annuler**, à côté d'un fichier, ou **Tout annuler** interrompt l'envoi.
+- **Réessayer les échecs** envoie de nouveau les fichiers en échec.
+- **Tout remplacer** remplace tous les fichiers dont le nom était déjà pris.
 
 ## Remarques
 
-- Un fichier peut peser jusqu'à 10 Gio par défaut. Votre administrateur peut avoir fixé une autre limite (voir
+- Par défaut, un fichier peut peser jusqu'à 10 Gio. Votre administrateur a pu fixer une autre limite (voir
   [Fichiers](../configuration.fr.md#fichiers) dans la référence de la configuration).
-- Un envoi s'arrête quand votre limite de stockage serait dépassée, ou quand le disque du serveur serait presque plein.
-- Quand le serveur demande au navigateur de ralentir, le panneau l'indique et les envois reprennent d'eux-mêmes
-  quelques secondes plus tard.
-- Sur un téléphone ou une tablette, un bouton **Envoyer des photos** ouvre directement la photothèque. Voir
+- Un envoi s'arrête s'il vous ferait dépasser votre limite de stockage, ou si le disque du serveur est presque plein.
+- Si le serveur demande au navigateur de ralentir, le panneau vous l'indique. Les envois reprennent d'eux-mêmes quelques
+  secondes plus tard.
+- Sur un téléphone ou une tablette, le bouton **Envoyer des photos** ouvre directement votre galerie de photos. Voir
   [Téléphone et application installable](15-phone-app.fr.md).
 
 ---
