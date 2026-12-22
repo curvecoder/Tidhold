@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Data;
+using Tidhold.Server.Emergency;
 using Tidhold.Server.Hosting;
 
 namespace Tidhold.Server.Accounts;
@@ -89,6 +90,8 @@ internal static class AuthEndpoints
             case SignInOutcomeKind.AddressLocked:
                 context.Response.Headers.RetryAfter = ((long)Math.Ceiling(outcome.RetryAfter?.TotalSeconds ?? 0)).ToString(CultureInfo.InvariantCulture);
                 return TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests, detail: "Too many failed sign-ins from this address.");
+            case SignInOutcomeKind.Closed:
+                return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Server closed", detail: LockdownState.ClosedDetail);
             case SignInOutcomeKind.Expired:
                 return TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Sign-in expired", detail: "Enter your user name and password again.");
             default:

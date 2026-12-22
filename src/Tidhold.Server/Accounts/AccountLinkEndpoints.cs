@@ -2,11 +2,14 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Data;
+using Tidhold.Server.Emergency;
 using Tidhold.Server.Security;
 
 namespace Tidhold.Server.Accounts;
 
-/// <summary>The page opened from an invitation or password reset link: show who it is for, then set the password.</summary>
+/// <summary>
+/// The page opened from an invitation, password reset or administrator recovery link: show who it is for, then set the password.
+/// </summary>
 internal static class AccountLinkEndpoints
 {
     private const string UnknownLinkDetail = "This link is unknown, already used or expired. Ask the administrator for a new one.";
@@ -52,7 +55,8 @@ internal static class AccountLinkEndpoints
         UserManager<TidholdUser> users,
         AccountLockout lockout,
         ClientFailureRecorder failures,
-        TidholdDbContext database)
+        TidholdDbContext database,
+        AdministratorRecoveryNotice recoveries)
     {
         if (limits.Check(request) is { } tooLong)
         {
@@ -89,6 +93,11 @@ internal static class AccountLinkEndpoints
 
         // The owner proved who they are without the old password, so guesses against it no longer keep them out.
         await lockout.LiftAsync(user).ConfigureAwait(false);
+        if (link.Purpose == AccountLinkPurpose.AdministratorRecovery)
+        {
+            await recoveries.RecordUsedAsync(context, user).ConfigureAwait(false);
+        }
+
         return TypedResults.NoContent();
     }
 
@@ -159,8 +168,12 @@ internal static class AccountLinkEndpoints
         return errors.Count == 0 ? null : TypedResults.ValidationProblem(IdentityErrors.ToDictionary(IdentityResult.Failed([.. errors])));
     }
 
-    private static string PurposeName(AccountLinkPurpose purpose) =>
-        purpose == AccountLinkPurpose.Invitation ? "invitation" : "password-reset";
+    private static string PurposeName(AccountLinkPurpose purpose) => purpose switch
+    {
+        AccountLinkPurpose.Invitation => "invitation",
+        AccountLinkPurpose.AdministratorRecovery => "administrator-recovery",
+        _ => "password-reset",
+    };
 
     private static ProblemHttpResult UnknownLink() =>
         TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: UnknownLinkDetail);

@@ -41,6 +41,10 @@ Tidhold écrit un journal de sécurité, à raison d'une ligne par événement s
   en plus compterait deux fois les mêmes échecs. Il écarte de même `automatic-ban-limit-reached`, écrit une fois quand
   les bannissements automatiques atteignent `Tidhold:AutoBan:MaximumEntries`.
 
+  `lockdown-started`, `lockdown-lifted`, `admin-recovery-requested` et `admin-recovery-used` notent ce qu'un
+  administrateur du serveur a fait avec `tidholdctl lockdown` et `tidholdctl recover-admin` (voir
+  [Si le serveur a été compromis](emergency.fr.md)). Le filtre les écarte aussi.
+
   Les événements d'accès refusé arriveront avec les fonctionnalités qui les produisent.
 - Le chemin est encodé en pourcentage : un client ne peut ajouter ni une ligne ni un faux champ `client=` par l'URL.
 - `rate-limit-exceeded`, `sign-in-blocked` et `address-blocked` sont écrits une fois par client et par minute (`Tidhold:Security:EventInterval`), pour qu'un afflux ne remplisse pas le disque : la jail par défaut bannit un tel client après 5 minutes d'abus sur 10 minutes. Les autres événements sont écrits à chaque fois, donc 5 mots de passe faux bannissent l'adresse aussitôt.

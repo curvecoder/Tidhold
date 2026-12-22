@@ -16,7 +16,11 @@
       "DatabaseFile": "/var/lib/tidhold/tidhold.db",
       "BackupDirectory": "/var/lib/tidhold/backups",
       "SigningKeyFile": "/etc/tidhold/release-signing.pub",
-      "AllowedNetworksClearFile": "/var/lib/tidhold/clear-allowed-networks"
+      "AllowedNetworksClearFile": "/var/lib/tidhold/clear-allowed-networks",
+      "LockdownRequestFile": "/var/lib/tidhold/lockdown",
+      "AdministratorRecoveryRequestFile": "/var/lib/tidhold/recover-administrator",
+      "RecoveryLinkLifetime": "00:30:00",
+      "PublicAddress": ""
     }
   }
 }

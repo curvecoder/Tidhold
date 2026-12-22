@@ -49,7 +49,8 @@ export interface MemberGroup {
 }
 
 export interface AccountLinkDetails {
-  purpose: 'invitation' | 'password-reset'
+  /** administrator-recovery comes from tidholdctl recover-admin (ADR 0040). */
+  purpose: 'invitation' | 'password-reset' | 'administrator-recovery'
   userName: string
   displayName: string
   expiresAt: string
@@ -151,6 +152,13 @@ export interface BlockedNetworkSummary {
 }
 
 /** The allowed networks lists of the administration (ADR 0039). */
+/** Whether the server is in lockdown, started by tidholdctl lockdown (ADR 0040). */
+export interface LockdownView {
+  active: boolean
+  startedAt: string | null
+  startedBy: string | null
+}
+
 export interface AllowedNetworksView {
   administration: string[]
   /** True when the settings file names the administration networks, which then cannot be changed here. */
@@ -239,6 +247,8 @@ export interface LinkSummary {
   isDrop: boolean
   dropLimitBytes: number | null
   droppedBytes: number
+  /** Whether the lockdown keeps the link from working until it is lifted (ADR 0040). */
+  suspended: boolean
 }
 
 /** File name extensions that have a thumbnail or a preview on this server. */
@@ -443,7 +453,7 @@ export interface CreatedAppPassword extends AppPassword {
 /** One entry of the activity feed (ADR 0034). */
 export interface ActivityEntry {
   id: number
-  /** shared, files-added, drop-received, link-expiring, setting-changed, allowed-networks-changed or address-banned. A kind the interface does not know yet is shown in general terms. */
+  /** shared, files-added, drop-received, link-expiring, setting-changed, allowed-networks-changed, address-banned, lockdown-started, lockdown-lifted or administrator-recovered. A kind the interface does not know yet is shown in general terms. */
   kind: string
   actor: string | null
   target: string

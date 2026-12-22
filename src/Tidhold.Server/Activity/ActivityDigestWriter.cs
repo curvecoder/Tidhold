@@ -39,6 +39,9 @@ internal sealed class ActivityDigestWriter(ServerTexts texts)
             $"{entry.Actor} changed the networks allowed to reach administration.",
         ActivityKind.AllowedNetworksChanged => $"{entry.Actor} changed the networks allowed to reach the signed-in area.",
         ActivityKind.AddressBanned => $"The network {entry.Target} was banned after repeated sign-in lockouts.",
+        ActivityKind.LockdownStarted => "The server was put in lockdown. Only administrators can sign in.",
+        ActivityKind.LockdownLifted => $"{entry.Actor} lifted the lockdown.",
+        ActivityKind.AdministratorRecovered => $"The administrator account {entry.Target} was taken back with a recovery link.",
         _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "An activity kind without a sentence."),
     };
 }

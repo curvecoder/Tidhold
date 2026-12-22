@@ -124,6 +124,9 @@ Cette commande arrête le service, met la base actuelle de côté (`tidhold.db.r
 | `tidholdctl status` | Affiche les versions courante, précédente et installées, et si le serveur répond à `/health/ready`. |
 | `tidholdctl prune` | Supprime les anciennes versions au-delà de `Tidhold:Releases:ReleasesToKeep`, jamais la courante ni la précédente. |
 | `tidholdctl allowed-networks clear [--administration \| --signed-in-area \| --all]` | Vide les listes de **Administration > Réseaux autorisés**, les deux par défaut, puis redémarre le serveur. Sert à l'administrateur qui n'a plus accès depuis une nouvelle adresse. Les réseaux indiqués dans le fichier de réglages ne sont pas touchés. |
+| `tidholdctl lockdown` | Redémarre le serveur verrouillé. Tout le monde est déconnecté, les mots de passe d'application sont révoqués, les liens publics sont suspendus et seuls les administrateurs peuvent se connecter. Voir [Si le serveur a été compromis](emergency.fr.md). |
+| `tidholdctl lockdown --lift` | Redémarre le serveur et lève le verrouillage. |
+| `tidholdctl recover-admin <nom-utilisateur> [--make-administrator]` | Redémarre le serveur, efface le mot de passe, les seconds facteurs et les mots de passe d'application du compte, puis affiche un lien qui permet de choisir un nouveau mot de passe, une seule fois. Sans `--make-administrator`, le compte doit déjà être administrateur. |
 
 Codes de sortie : `0` succès, `1` échec de l'opération, `2` ligne de commande erronée ou réglages invalides.
 

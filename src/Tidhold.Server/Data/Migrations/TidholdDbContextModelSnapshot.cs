@@ -627,6 +627,24 @@ namespace Tidhold.Server.Data.Migrations
                     b.ToTable("PublicLinks");
                 });
 
+            modelBuilder.Entity("Tidhold.Server.Data.ServerLockdown", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("StartedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("StartedBy")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Lockdown", (string)null);
+                });
+
             modelBuilder.Entity("Tidhold.Server.Data.Share", b =>
                 {
                     b.Property<Guid>("Id")
@@ -834,6 +852,9 @@ namespace Tidhold.Server.Data.Migrations
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("TEXT");
+
+                    b.Property<long?>("SessionsRevokedAt")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("INTEGER");

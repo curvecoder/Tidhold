@@ -64,6 +64,26 @@ internal enum SecurityEventKind
     /// client written in the line.
     /// </summary>
     AutomaticBanLimitReached,
+
+    /// <summary>
+    /// tidholdctl put the server in lockdown for a suspected compromise (ADR 0040). A record of what the operator did, left out
+    /// of the fail2ban filter.
+    /// </summary>
+    LockdownStarted,
+
+    /// <summary>An administrator, or tidholdctl, lifted the lockdown (ADR 0040). Left out of the fail2ban filter.</summary>
+    LockdownLifted,
+
+    /// <summary>
+    /// tidholdctl reset an administrator account and issued its recovery link (ADR 0040). Left out of the fail2ban filter.
+    /// </summary>
+    AdministratorRecoveryRequested,
+
+    /// <summary>
+    /// Someone set a new password with a recovery link (ADR 0040). Left out of the fail2ban filter: the link was right, and a
+    /// wrong one is written as link-token-rejected.
+    /// </summary>
+    AdministratorRecoveryUsed,
 }
 
 /// <summary>One line of the security log.</summary>

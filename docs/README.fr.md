@@ -18,6 +18,8 @@ Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`), avec l
 - [Nginx Proxy Manager](operations/nginx-proxy-manager.fr.md) : placer Tidhold derrière un reverse proxy.
 - [Durcir un serveur Tidhold](operations/hardening.fr.md) : le conteneur, le proxy et les sauvegardes.
 - [fail2ban](operations/fail2ban.fr.md) : bannir les adresses qui échouent sans cesse à se connecter.
+- [Si le serveur a été compromis](operations/emergency.fr.md) : verrouiller le serveur et reprendre un compte
+  administrateur.
 - [Diagnostic et notifications](operations/notifications.fr.md) : la page de diagnostic et les alertes par ntfy ou
   e-mail.
 - [Aperçus](operations/previews.fr.md) : miniatures et aperçus de documents Office dans un bac à sable.

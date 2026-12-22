@@ -11,6 +11,20 @@ internal sealed class AccountLinkService(TidholdDbContext database, TimeProvider
     /// <summary>Creates a link, replacing any earlier link of the same purpose for this account.</summary>
     public async Task<IssuedAccountLink> IssueAsync(Guid userId, AccountLinkPurpose purpose, CancellationToken cancellationToken)
     {
+        var (token, hash) = RandomToken.Create();
+        var lifetime = purpose == AccountLinkPurpose.Invitation ? options.Value.InvitationLifetime : options.Value.ResetLinkLifetime;
+        var expiresAt = timeProvider.GetUtcNow() + lifetime;
+        await StoreAsync(userId, purpose, hash, expiresAt, cancellationToken).ConfigureAwait(false);
+        return new IssuedAccountLink(token, expiresAt);
+    }
+
+    /// <summary>
+    /// Stores a link whose token was made elsewhere, by tidholdctl for a recovery (ADR 0040), replacing any earlier link of the
+    /// same purpose for this account.
+    /// </summary>
+    /// <param name="tokenHash">SHA-256 of the token, as <see cref="RandomToken.HashOf"/> computes it.</param>
+    public async Task StoreAsync(Guid userId, AccountLinkPurpose purpose, byte[] tokenHash, DateTimeOffset expiresAt, CancellationToken cancellationToken)
+    {
         var now = timeProvider.GetUtcNow();
 
         // Only the newest link works, so a link handed to the wrong person is cancelled by issuing another. Expired rows go too.
@@ -19,13 +33,8 @@ internal sealed class AccountLinkService(TidholdDbContext database, TimeProvider
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var (token, hash) = RandomToken.Create();
-        var lifetime = purpose == AccountLinkPurpose.Invitation ? options.Value.InvitationLifetime : options.Value.ResetLinkLifetime;
-        var link = new AccountLink { Id = Guid.NewGuid(), UserId = userId, Purpose = purpose, TokenHash = hash, CreatedAt = now, ExpiresAt = now + lifetime };
-        database.AccountLinks.Add(link);
+        database.AccountLinks.Add(new AccountLink { Id = Guid.NewGuid(), UserId = userId, Purpose = purpose, TokenHash = tokenHash, CreatedAt = now, ExpiresAt = expiresAt });
         await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-        return new IssuedAccountLink(token, link.ExpiresAt);
     }
 
     /// <summary>The link a token opens, or null when the token is unknown, used or expired.</summary>

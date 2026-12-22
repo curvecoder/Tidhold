@@ -40,6 +40,10 @@ Tidhold writes a security log with one line per suspicious event. fail2ban reads
   failures twice. The same goes for `automatic-ban-limit-reached`, written once when the automatic bans reach
   `Tidhold:AutoBan:MaximumEntries`.
 
+  `lockdown-started`, `lockdown-lifted`, `admin-recovery-requested` and `admin-recovery-used` record what an operator
+  did with `tidholdctl lockdown` and `tidholdctl recover-admin` (see [If the server was compromised](emergency.md)). The
+  filter leaves them out as well.
+
   Denied access events will be added with the features that raise them.
 - The path is percent-encoded: a client cannot add a line or a fake `client=` field through the URL.
 - `rate-limit-exceeded`, `sign-in-blocked` and `address-blocked` are written once per client and per minute (`Tidhold:Security:EventInterval`), so a flood cannot fill the disk: the default jail bans such a client after 5 minutes of abuse within 10 minutes. The other events are written each time, so 5 wrong passwords ban the address at once.

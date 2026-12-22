@@ -57,17 +57,19 @@ public sealed class ServerSettingsTests
         (await ListAsync(administrator))[PermitLimit].GetProperty("source").GetString().Should().Be("administration");
     }
 
-    [Fact]
-    public async Task Set_WhenTheValueFailsTheStartValidation_Answers400WithItsMessage()
+    [Theory]
+    [InlineData(PermitLimit, "0", "PermitLimit must be greater than zero")]
+    [InlineData("Tidhold:Accounts:SessionValidationInterval", "01:00:00", "SessionValidationInterval cannot be longer than")]
+    public async Task Set_WhenTheValueFailsTheStartValidation_Answers400WithItsMessage(string key, string value, string message)
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
         await administrator.ReauthenticateAsync(Token);
 
-        using var response = await SetAsync(administrator, PermitLimit, "0");
+        using var response = await SetAsync(administrator, key, value);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync(Token)).Should().Contain("PermitLimit must be greater than zero");
+        (await response.Content.ReadAsStringAsync(Token)).Should().Contain(message);
     }
 
     [Theory]

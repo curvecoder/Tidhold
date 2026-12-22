@@ -126,6 +126,9 @@
             {:else}
               {t(link.hasPassword ? 'link-panel.summary-password' : 'link-panel.summary', { date: formatDateTime(link.expiresAt), downloads: linkUseText(link) })}
             {/if}
+            {#if link.suspended}
+              <strong class="suspended">{t('link-panel.suspended')}</strong>
+            {/if}
           </span>
           <button type="button" class="danger" onclick={() => revoke(link)} aria-label={t('link-panel.revoke-label', { date: formatDateTime(link.expiresAt) })}>{t('link-panel.revoke')}</button>
         </li>
@@ -138,6 +141,11 @@
 </section>
 
 <style>
+  .suspended {
+    display: block;
+    color: var(--danger);
+  }
+
   .kind {
     border: 0;
     margin: 0 0 12px;

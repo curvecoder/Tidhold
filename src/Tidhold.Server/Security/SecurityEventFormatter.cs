@@ -44,6 +44,10 @@ internal static class SecurityEventFormatter
         SecurityEventKind.AllowedNetworksChanged => "allowed-networks-changed",
         SecurityEventKind.AddressBanned => "address-banned",
         SecurityEventKind.AutomaticBanLimitReached => "automatic-ban-limit-reached",
+        SecurityEventKind.LockdownStarted => "lockdown-started",
+        SecurityEventKind.LockdownLifted => "lockdown-lifted",
+        SecurityEventKind.AdministratorRecoveryRequested => "admin-recovery-requested",
+        SecurityEventKind.AdministratorRecoveryUsed => "admin-recovery-used",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Every security event kind needs a name in the log format."),
     };
 

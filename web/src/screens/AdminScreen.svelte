@@ -5,6 +5,7 @@
   import BlockListPanel from '../components/BlockListPanel.svelte'
   import DiagnosticsPanel from '../components/DiagnosticsPanel.svelte'
   import GroupsPanel from '../components/GroupsPanel.svelte'
+  import LockdownBanner from '../components/LockdownBanner.svelte'
   import SettingsPanel from '../components/SettingsPanel.svelte'
   import StoragePanel from '../components/StoragePanel.svelte'
   import UsersPanel from '../components/UsersPanel.svelte'
@@ -25,6 +26,7 @@
 </script>
 
 <h2>{t('admin.title')}</h2>
+<LockdownBanner {api} />
 <div class="tabs" role="tablist">
   {#each tabs as entry (entry.id)}
     <button type="button" role="tab" aria-selected={tab === entry.id} onclick={() => (tab = entry.id)}>

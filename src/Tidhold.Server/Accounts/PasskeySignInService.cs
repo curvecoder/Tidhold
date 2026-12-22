@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Tidhold.Server.Data;
+using Tidhold.Server.Emergency;
 using Tidhold.Server.Security;
 
 namespace Tidhold.Server.Accounts;
@@ -14,6 +15,7 @@ internal sealed partial class PasskeySignInService(
     ClientFailureRecorder failures,
     CredentialCheckGate gate,
     AccountLockout lockout,
+    LockdownState lockdown,
     ILogger<PasskeySignInService> logger)
 {
     public async Task<SignInOutcome> SignInAsync(HttpContext context, PasskeySignInRequest request)
@@ -49,6 +51,11 @@ internal sealed partial class PasskeySignInService(
         if (user.IsDisabled)
         {
             return failures.Fail(context, SecurityEventKind.PasskeyFailed);
+        }
+
+        if (await lockdown.IsClosedToAsync(user, context.RequestAborted).ConfigureAwait(false))
+        {
+            return new SignInOutcome(SignInOutcomeKind.Closed);
         }
 
         // The stored passkey keeps the authenticator's signature counter, which reveals a cloned authenticator.

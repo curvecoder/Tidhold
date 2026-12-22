@@ -14,6 +14,9 @@ const texts: Record<string, string> = {
   'activity.allowed-networks-changed.administration': '{actor} changed the networks allowed to reach administration.',
   'activity.allowed-networks-changed.signed-in-area': '{actor} changed the networks allowed to reach the signed-in area.',
   'activity.address-banned': 'The network {target} was banned after repeated sign-in lockouts.',
+  'activity.lockdown-started': 'The server was put in lockdown. Only administrators can sign in.',
+  'activity.lockdown-lifted': '{actor} lifted the lockdown.',
+  'activity.administrator-recovered': 'The administrator account {target} was taken back with a recovery link.',
   'activity.other': 'Something happened in {target}.',
 }
 
@@ -40,6 +43,9 @@ describe('activitySentence', () => {
     [entry('allowed-networks-changed', 1, 'tidholdctl', 'signed-in-area'), 'tidholdctl changed the networks allowed to reach the signed-in area.'],
     [entry('allowed-networks-changed', 1, 'ana', 'elsewhere'), 'Something happened in elsewhere.'],
     [entry('address-banned', 1, null, '203.0.113.9/32'), 'The network 203.0.113.9/32 was banned after repeated sign-in lockouts.'],
+    [entry('lockdown-started', 1, 'tidholdctl', ''), 'The server was put in lockdown. Only administrators can sign in.'],
+    [entry('lockdown-lifted', 1, 'ana', ''), 'ana lifted the lockdown.'],
+    [entry('administrator-recovered', 1, null, 'root'), 'The administrator account root was taken back with a recovery link.'],
     [entry('shared', 1, null), 'Someone shared Holidays with you.'],
     [entry('renamed'), 'Something happened in Holidays.'],
   ])('activitySentence_WhenTheEntryIs%#_ReturnsItsSentence', (given, sentence) => {

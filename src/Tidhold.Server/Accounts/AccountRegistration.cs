@@ -22,6 +22,7 @@ internal static partial class AccountRegistration
             .AddUserStore<ProtectedSecretsUserStore>()
             .AddEntityFrameworkStores<TidholdDbContext>()
             .AddDefaultTokenProviders();
+        services.AddSingleton<SessionRevocations>();
         services.AddScoped<ISecurityStampValidator, AccountSessionValidator>();
         services.AddHostedService<SecretsAtRestUpgrade>();
         services.AddOptions<IdentityOptions>()
@@ -103,6 +104,9 @@ internal static partial class AccountRegistration
             .Validate(options => options.RequestBodyLimit >= 1024, $"The setting {accounts}:RequestBodyLimit must be at least 1024 bytes.")
             .Validate(options => options.SessionLifetime > TimeSpan.Zero, $"The setting {accounts}:SessionLifetime must be greater than zero.")
             .Validate(options => options.SessionValidationInterval >= TimeSpan.Zero, $"The setting {accounts}:SessionValidationInterval cannot be negative.")
+            .Validate(
+                options => options.SessionValidationInterval <= AccountOptions.MaximumSessionValidationInterval,
+                $"The setting {accounts}:SessionValidationInterval cannot be longer than 00:05:00.")
             .Validate(
                 options => CookieNamePattern().IsMatch(options.CookieNamePrefix),
                 $"The setting {accounts}:CookieNamePrefix must contain only letters, digits, '-' and '_'.")

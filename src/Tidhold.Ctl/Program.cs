@@ -45,6 +45,10 @@ try
         ControlVerb.Rollback => await deployer.RollbackAsync(command.RestoreDatabase, stop.Token).ConfigureAwait(false),
         ControlVerb.Prune => await deployer.PruneAsync(stop.Token).ConfigureAwait(false),
         ControlVerb.ClearAllowedNetworks => await services.GetRequiredService<AllowedNetworksClearer>().ClearAsync(command.NetworkLists, stop.Token).ConfigureAwait(false),
+        ControlVerb.Lockdown or ControlVerb.LiftLockdown =>
+            await services.GetRequiredService<LockdownRequester>().RequestAsync(command.Verb == ControlVerb.Lockdown, stop.Token).ConfigureAwait(false),
+        ControlVerb.RecoverAdministrator =>
+            await services.GetRequiredService<AdministratorRecoverer>().RecoverAsync(command.UserName ?? string.Empty, command.MakeAdministrator, stop.Token).ConfigureAwait(false),
         _ => await ShowStatusAsync(deployer, stop.Token).ConfigureAwait(false),
     };
     return succeeded ? 0 : 1;

@@ -7,7 +7,7 @@ public sealed class AllowedNetworksClearerTests : IDisposable
 {
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("tidholdctl-networks-");
     private readonly StringWriter output = new();
-    private readonly ConsumingService service = new();
+    private readonly RequestReadingService service = new();
 
     private string RequestFile => Path.Combine(directory.FullName, "clear-allowed-networks");
 
@@ -40,7 +40,7 @@ public sealed class AllowedNetworksClearerTests : IDisposable
     [Fact]
     public async Task ClearAsync_WhenTheServerLeavesTheRequest_FailsAndSaysSo()
     {
-        service.Consumes = false;
+        service.Answer = ServerAnswer.Ignores;
         var clearer = Clearer(new ReadyServer(isReady: true));
 
         var cleared = await clearer.ClearAsync(NetworkLists.All, TestContext.Current.CancellationToken);
@@ -97,44 +97,5 @@ public sealed class AllowedNetworksClearerTests : IDisposable
     {
         service.RequestFile = RequestFile;
         return new AllowedNetworksClearer(Options.Create(new ReleasesOptions { AllowedNetworksClearFile = RequestFile }), service, probe, output);
-    }
-
-    /// <summary>A service manager whose restart reads the request as the server does at its start, then removes it.</summary>
-    private sealed class ConsumingService : IServiceControl
-    {
-        public List<ServiceAction> Actions { get; } = [];
-
-        public string RequestFile { get; set; } = string.Empty;
-
-        public string? RequestSeenAtRestart { get; private set; }
-
-        public bool Consumes { get; set; } = true;
-
-        public string? Failure { get; set; }
-
-        public async Task<string?> RunAsync(ServiceAction action, CancellationToken cancellationToken)
-        {
-            Actions.Add(action);
-            if (Failure is not null || !File.Exists(RequestFile))
-            {
-                return Failure;
-            }
-
-            RequestSeenAtRestart = (await File.ReadAllTextAsync(RequestFile, cancellationToken)).ReplaceLineEndings("\n");
-            if (Consumes)
-            {
-                File.Delete(RequestFile);
-            }
-
-            return null;
-        }
-    }
-
-    private sealed class ReadyServer(bool isReady) : IServerProbe
-    {
-        public Task<IReadOnlyList<string>> CheckAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<string>>(isReady ? [] : ["/health/ready answered 503."]);
-
-        public Task<bool> IsReadyAsync(CancellationToken cancellationToken) => Task.FromResult(isReady);
     }
 }

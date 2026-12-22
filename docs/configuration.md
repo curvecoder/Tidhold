@@ -37,7 +37,7 @@ Durations use the `[d.]hh:mm:ss` format: `00:01:00` is one minute, `365.00:00:00
 | `Tidhold:Accounts:DisplayNameMaximumLength` | `100` | Longest display name accepted. |
 | `Tidhold:Accounts:RequestBodyLimit` | `16384` | Largest request body, in bytes, accepted by the sign-in, setup and account endpoints. A larger request gets `413`. At least `1024`. |
 | `Tidhold:Accounts:SessionLifetime` | `14.00:00:00` | A session ends after this time without any request. Each request extends it. |
-| `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | How often a session is checked against its account, so a password change or "sign out everywhere" ends the other sessions within this delay. `00:00:00` checks every request. |
+| `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | How often a session is checked against its account, so a password change or "sign out everywhere" ends the other sessions within this delay. `00:00:00` checks every request. Five minutes at most, so that a stolen administrator session cannot raise it to outlive "sign out everywhere". A session older than a lockdown or the recovery of its account is checked on its next request whatever this value (ADR 0040). |
 | `Tidhold:Accounts:CookieNamePrefix` | `__Host-tidhold` | Start of the cookie names. Two instances on the same host name (different ports) need different prefixes. Letters, digits, `-` and `_` only. Keep `__Host-` so browsers enforce secure cookies. |
 | `Tidhold:Accounts:AuthenticatorIssuer` | `Tidhold` | Name the authenticator app shows next to the account. |
 | `Tidhold:Accounts:RecoveryCodeCount` | `10` | Single-use recovery codes given when the authenticator app is turned on or the codes are renewed. |
@@ -107,6 +107,20 @@ from a new address runs `tidholdctl allowed-networks clear` on the server (see [
 |---------|---------|-------------|
 | `Tidhold:AllowedNetworks:MaximumEntries` | `100` | Networks one list may hold. At least 1. |
 | `Tidhold:AllowedNetworks:ClearRequestFile` | `clear-allowed-networks` | File that `tidholdctl allowed-networks clear` writes. At its start, the server empties the lists the file names, writes it to the security log, then deletes the file. A relative path is inside the data directory. |
+
+## Emergency
+
+`tidholdctl lockdown` and `tidholdctl recover-admin` leave a request in the data directory and restart the server, which
+applies it at its start, then deletes it. A request the server cannot apply, such as a recovery for an account that does
+not exist, is renamed with the `.refused` extension and the server log says why. On Linux, the server also refuses a
+request that is a link, that root does not own, or that its group or other accounts can change. This applies to the
+request of `tidholdctl allowed-networks clear` too. See [If the server was compromised](operations/emergency.md).
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Emergency:LockdownRequestFile` | `lockdown` | Name of the file that `tidholdctl lockdown` writes in the data directory. It holds `start` or `lift`. A file name only, without a folder. |
+| `Tidhold:Emergency:AdministratorRecoveryRequestFile` | `recover-administrator` | Name of the file that `tidholdctl recover-admin` writes in the data directory. It names the account and holds the hash of the link and its end. A file name only, without a folder. |
+| `Tidhold:Emergency:MaximumRecoveryLinkLifetime` | `1.00:00:00` (one day) | Longest time a recovery link may still work when the server reads its request. A longer link is refused. Longer than zero. |
 
 ## Files
 
@@ -507,3 +521,7 @@ Sent on HTTPS responses outside the `Development` environment.
 | `Tidhold:Releases:BackupDirectory` | `/var/lib/tidhold/backups` | Folder where the server writes its backups before a migration, read by `rollback --restore-database`. |
 | `Tidhold:Releases:SigningKeyFile` | `/etc/tidhold/release-signing.pub` | Public key that must have signed `SHA256SUMS.txt`. `update` refuses any other release. The installation script writes it from the first archive and never replaces it. |
 | `Tidhold:Releases:AllowedNetworksClearFile` | `/var/lib/tidhold/clear-allowed-networks` | Request that `allowed-networks clear` writes before restarting the server. It must match the server's data directory and `Tidhold:AllowedNetworks:ClearRequestFile`. |
+| `Tidhold:Releases:LockdownRequestFile` | `/var/lib/tidhold/lockdown` | Request that `lockdown` writes before restarting the server. It must match the server's data directory and `Tidhold:Emergency:LockdownRequestFile`. |
+| `Tidhold:Releases:AdministratorRecoveryRequestFile` | `/var/lib/tidhold/recover-administrator` | Request that `recover-admin` writes before restarting the server. It must match the server's data directory and `Tidhold:Emergency:AdministratorRecoveryRequestFile`. |
+| `Tidhold:Releases:RecoveryLinkLifetime` | `00:30:00` | Time the link of `recover-admin` works, counted from when the command runs. Longer than zero and one day at most, the default of `Tidhold:Emergency:MaximumRecoveryLinkLifetime`. |
+| `Tidhold:Releases:PublicAddress` | empty | Address people open Tidhold with, such as `https://cloud.example.org`. `recover-admin` prints its link after it. Empty prints the link without it, and you add the address yourself. |

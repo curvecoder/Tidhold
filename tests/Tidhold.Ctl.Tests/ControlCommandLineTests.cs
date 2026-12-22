@@ -38,7 +38,32 @@ public sealed class ControlCommandLineTests
     }
 
     [Theory]
+    [InlineData("lockdown", "Lockdown")]
+    [InlineData("lockdown --lift", "LiftLockdown")]
+    public void Parse_WhenLockdownIsAsked_ReturnsTheCommand(string line, string verb)
+    {
+        var command = ControlCommandLine.Parse(line.Split(' '));
+
+        command.Should().Be(new ControlCommand(Enum.Parse<ControlVerb>(verb), null, RestoreDatabase: false));
+    }
+
+    [Theory]
+    [InlineData("recover-admin ana", false)]
+    [InlineData("recover-admin ana --make-administrator", true)]
+    public void Parse_WhenAnAdministratorIsRecovered_NamesTheAccount(string line, bool makeAdministrator)
+    {
+        var command = ControlCommandLine.Parse(line.Split(' '));
+
+        command.Should().Be(new ControlCommand(ControlVerb.RecoverAdministrator, null, RestoreDatabase: false, UserName: "ana", MakeAdministrator: makeAdministrator));
+    }
+
+    [Theory]
     [InlineData("")]
+    [InlineData("lockdown --now")]
+    [InlineData("lockdown --lift --now")]
+    [InlineData("recover-admin")]
+    [InlineData("recover-admin --make-administrator")]
+    [InlineData("recover-admin ana bob")]
     [InlineData("allowed-networks")]
     [InlineData("allowed-networks clear --everything")]
     [InlineData("update")]

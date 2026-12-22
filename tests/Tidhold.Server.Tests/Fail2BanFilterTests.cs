@@ -14,12 +14,14 @@ public sealed class Fail2BanFilterTests
 
     // Kinds that anyone can cause in a visitor's browser, from another site, are logged but must never lead to a ban (ADR 0010).
     // A setting changed by an administrator is a record of who did what, never a sign of abuse (ADR 0037). An automatic ban
-    // follows failures fail2ban has already counted, so counting the ban too would count them twice (ADR 0039).
+    // follows failures fail2ban has already counted, so counting the ban too would count them twice (ADR 0039). The lockdown and
+    // the recovery of an administrator are records of what the operator did (ADR 0040).
     private static readonly string[] LoggedOnlyKinds =
     [
         nameof(SecurityEventKind.PublicLinkNotFound), nameof(SecurityEventKind.SettingChanged),
         nameof(SecurityEventKind.AllowedNetworksChanged), nameof(SecurityEventKind.AddressBanned),
-        nameof(SecurityEventKind.AutomaticBanLimitReached),
+        nameof(SecurityEventKind.AutomaticBanLimitReached), nameof(SecurityEventKind.LockdownStarted), nameof(SecurityEventKind.LockdownLifted),
+        nameof(SecurityEventKind.AdministratorRecoveryRequested), nameof(SecurityEventKind.AdministratorRecoveryUsed),
     ];
 
     // Names rather than values: the enum is internal to the server and cannot appear in a public test signature.

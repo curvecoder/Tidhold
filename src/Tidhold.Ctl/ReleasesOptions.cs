@@ -60,4 +60,31 @@ internal sealed class ReleasesOptions
     /// (ADR 0039). It must match the server's data folder and Tidhold:AllowedNetworks:ClearRequestFile.
     /// </summary>
     public string AllowedNetworksClearFile { get; init; } = "/var/lib/tidhold/clear-allowed-networks";
+
+    /// <summary>
+    /// File that lockdown writes, which the server reads at its start to start or lift the lockdown (ADR 0040). It must match
+    /// the server's data folder and Tidhold:Emergency:LockdownRequestFile.
+    /// </summary>
+    public string LockdownRequestFile { get; init; } = "/var/lib/tidhold/lockdown";
+
+    /// <summary>
+    /// File that recover-admin writes, which the server reads at its start to issue the recovery link (ADR 0040). It must
+    /// match the server's data folder and Tidhold:Emergency:AdministratorRecoveryRequestFile.
+    /// </summary>
+    public string AdministratorRecoveryRequestFile { get; init; } = "/var/lib/tidhold/recover-administrator";
+
+    /// <summary>
+    /// Bound of <see cref="RecoveryLinkLifetime"/>, the default of the server's <c>Tidhold:Emergency:MaximumRecoveryLinkLifetime</c>:
+    /// a longer link would be refused at the server's start, after the restart.
+    /// </summary>
+    public static readonly TimeSpan MaximumRecoveryLinkLifetime = TimeSpan.FromDays(1);
+
+    /// <summary>Time the link of recover-admin works, counted from when tidholdctl writes the request.</summary>
+    public TimeSpan RecoveryLinkLifetime { get; init; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Address people open Tidhold with, such as https://cloud.example.org, put before the link recover-admin prints. Empty
+    /// prints the link without it. The server itself does not know this address (ADR 0010).
+    /// </summary>
+    public string PublicAddress { get; init; } = string.Empty;
 }

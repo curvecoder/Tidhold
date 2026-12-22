@@ -129,6 +129,27 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
     public Task RecordAddressBannedAsync(string network, CancellationToken cancellationToken) =>
         RecordForAdministratorsAsync(actorId: null, actorName: null, ActivityKind.AddressBanned, network, cancellationToken);
 
+    /// <summary>Tells every active administrator that tidholdctl put the server in lockdown (ADR 0040).</summary>
+    public Task RecordLockdownStartedAsync(CancellationToken cancellationToken) =>
+        RecordForAdministratorsAsync(actorId: null, ControlToolName, ActivityKind.LockdownStarted, string.Empty, cancellationToken);
+
+    /// <summary>
+    /// Tells every active administrator but the actor that the lockdown was lifted (ADR 0040). <paramref name="actorId"/> is
+    /// null when tidholdctl lifted it.
+    /// </summary>
+    public async Task RecordLockdownLiftedAsync(Guid? actorId, CancellationToken cancellationToken)
+    {
+        var actor = actorId is null ? ControlToolName : await DisplayNameAsync(actorId, cancellationToken).ConfigureAwait(false);
+        await RecordForAdministratorsAsync(actorId, actor, ActivityKind.LockdownLifted, string.Empty, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Tells every other active administrator that the account <paramref name="userName"/> was taken back with a recovery link
+    /// (ADR 0040), so that a recovery nobody asked for does not go unseen.
+    /// </summary>
+    public Task RecordAdministratorRecoveredAsync(Guid userId, string userName, CancellationToken cancellationToken) =>
+        RecordForAdministratorsAsync(userId, actorName: null, ActivityKind.AdministratorRecovered, userName, cancellationToken);
+
     private async Task RecordForAdministratorsAsync(Guid? actorId, string? actorName, ActivityKind kind, string target, CancellationToken cancellationToken)
     {
         var administratorRole = AccountRoles.Administrator.ToUpperInvariant();

@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Tidhold.Server.Hosting;
 
 namespace Tidhold.Server.Tests;
 
@@ -59,6 +61,10 @@ public sealed class TidholdServerFactory(
         }
 
         builder.ConfigureTestServices(services => services.AddTransient<IStartupFilter, TestClientAddressFilter>());
+
+        // The tests write request files as their own account, which the Linux check refuses for not being root.
+        // RequestFileAuthorCheckTests covers that check, and the tests that need a refusal put their own check in place.
+        builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<IRequestFileAuthorCheck, PortableRequestFileAuthorCheck>()));
         if (configureServices is not null)
         {
             builder.ConfigureTestServices(configureServices);

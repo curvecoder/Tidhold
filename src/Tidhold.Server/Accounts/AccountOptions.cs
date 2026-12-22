@@ -20,6 +20,12 @@ internal sealed class AccountOptions
     /// <summary>How long a session lasts without activity. Each request extends it.</summary>
     public TimeSpan SessionLifetime { get; init; } = TimeSpan.FromDays(14);
 
+    /// <summary>
+    /// Bound of <see cref="SessionValidationInterval"/>, not a choice: a stolen administrator session could otherwise raise the
+    /// interval and outlive "sign out everywhere" for as long as it set (ADR 0040).
+    /// </summary>
+    public static readonly TimeSpan MaximumSessionValidationInterval = TimeSpan.FromMinutes(5);
+
     /// <summary>How often a session is checked against the account, so a password change or "sign out everywhere" ends it.</summary>
     public TimeSpan SessionValidationInterval { get; init; } = TimeSpan.FromMinutes(1);
 

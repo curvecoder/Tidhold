@@ -173,6 +173,7 @@ public sealed class SignInTests
     [InlineData("Tidhold:Accounts:PasswordMinimumLength", "7")]
     [InlineData("Tidhold:Accounts:SessionLifetime", "00:00:00")]
     [InlineData("Tidhold:Accounts:SessionValidationInterval", "-00:00:01")]
+    [InlineData("Tidhold:Accounts:SessionValidationInterval", "00:05:01")]
     [InlineData("Tidhold:Accounts:CookieNamePrefix", "")]
     [InlineData("Tidhold:Accounts:CookieNamePrefix", "bad name;")]
     public void Start_WhenAccountSettingIsInvalid_FailsWithMessageNamingTheSetting(string key, string value)

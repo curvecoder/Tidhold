@@ -1,3 +1,5 @@
+using Tidhold.Server.Hosting;
+
 namespace Tidhold.Server.Access;
 
 /// <summary>Settings, services and middleware of the allowed networks (ADR 0039).</summary>
@@ -15,6 +17,7 @@ internal static class AccessRegistration
         services.AddScoped<AllowedNetworksEditor>();
 
         // Registered after the database migration, so that the lists it empties exist.
+        services.AddRequestFileAuthorCheck();
         services.AddSingleton<AllowedNetworksClearRequest>();
         services.AddHostedService(provider => provider.GetRequiredService<AllowedNetworksClearRequest>());
         return services;

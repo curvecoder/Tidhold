@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { ApiError, type ApiClient } from '../lib/api'
+  import { accountLinkTitle } from '../lib/accountlinks'
   import type { AccountLinkDetails } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { t } from '../lib/i18n.svelte'
@@ -12,6 +13,7 @@
   let details = $state<AccountLinkDetails | null>(null)
   let invalid = $state(false)
   let done = $state(false)
+  let recovered = $state(false)
   let newPassword = $state('')
   let confirmation = $state('')
   const opening = new Task()
@@ -44,6 +46,7 @@
 
     if (await task.run(() => api.post('/api/auth/link/password', { token, newPassword }))) {
       newPassword = confirmation = ''
+      recovered = details?.purpose === 'administrator-recovery'
       done = true
     }
   }
@@ -56,8 +59,11 @@
   {:else if done}
     <h2>{t('link-screen.saved-title')}</h2>
     <p>{t('link-screen.saved-before')} <a href="#/sign-in">{t('link-screen.saved-link')}</a> {t('link-screen.saved-after')}</p>
+    {#if recovered}
+      <p>{t('link-screen.recovery-note')}</p>
+    {/if}
   {:else if details}
-    <h2>{details.purpose === 'invitation' ? t('link-screen.welcome', { name: details.displayName }) : t('link-screen.choose-password')}</h2>
+    <h2>{accountLinkTitle(details, t)}</h2>
     <p>
       {t('link-screen.user-name')} <strong>{details.userName}</strong>. {t('link-screen.valid-until', { date: formatDateTime(details.expiresAt) })}
     </p>

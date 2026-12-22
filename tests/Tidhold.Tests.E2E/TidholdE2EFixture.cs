@@ -150,6 +150,18 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         throw new TimeoutException($"No automatic ban of {address} was written.");
     }
 
+    /// <summary>
+    /// Stores a lockdown as <c>tidholdctl lockdown</c> leaves it (ADR 0040), without the restart and without signing
+    /// anybody out, so the administrator page of the fixture stays signed in and sees the banner.
+    /// </summary>
+    internal async Task StoreLockdownAsync()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<TidholdDbContext>();
+        database.Lockdowns.Add(new ServerLockdown { StartedAt = DateTimeOffset.UtcNow, StartedBy = "tidholdctl" });
+        await database.SaveChangesAsync();
+    }
+
     /// <summary>The link to the account page in the banner, named after the person signed in.</summary>
     public static ILocator SignedInAs(IPage page, string displayName) =>
         page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = displayName, Exact = true });

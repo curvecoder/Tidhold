@@ -274,6 +274,21 @@ public sealed class AllowedNetworksTests
         (await StoredAsync(factory)).Should().Equal((AllowedNetworkList.SignedInArea, "10.0.0.0/8"));
     }
 
+    [Fact]
+    public async Task ClearRequest_WhenTheFileWasNotWrittenByRoot_RefusesItAndKeepsTheLists()
+    {
+        using var factory = new TidholdServerFactory(configureServices: UntrustedRequestFiles.Use);
+        await RestrictSignedInAreaAsync(factory, "10.0.0.0/8");
+        var request = Path.Combine(factory.DataDirectory, "clear-allowed-networks");
+        await File.WriteAllTextAsync(request, "signed-in-area\n", Token);
+
+        await factory.Services.GetRequiredService<AllowedNetworksClearRequest>().ApplyAsync(Token);
+
+        File.Exists(request).Should().BeFalse();
+        File.Exists(request + ".refused").Should().BeTrue();
+        (await StoredAsync(factory)).Should().Equal((AllowedNetworkList.SignedInArea, "10.0.0.0/8"));
+    }
+
     private static Dictionary<string, string> ProxySettings() => new(StringComparer.Ordinal) { ["Tidhold:ReverseProxy:KnownProxies:0"] = ProxyAddress };
 
     private static async Task<System.Text.Json.JsonElement> ViewAsync(ApiSession administrator)

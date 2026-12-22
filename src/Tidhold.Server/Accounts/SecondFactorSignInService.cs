@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Tidhold.Server.Data;
+using Tidhold.Server.Emergency;
 using Tidhold.Server.Security;
 
 namespace Tidhold.Server.Accounts;
@@ -10,7 +11,8 @@ internal sealed class SecondFactorSignInService(
     ClientFailureRecorder failures,
     CredentialCheckGate gate,
     AccountLockout lockout,
-    TidholdDbContext database)
+    TidholdDbContext database,
+    LockdownState lockdown)
 {
     public Task<SignInOutcome> AuthenticatorCodeAsync(HttpContext context, SecondFactorSignInRequest request) =>
         CheckAsync(context, () => signIn.TwoFactorAuthenticatorSignInAsync(Compact(request.Code), request.RememberMe, rememberClient: false));
@@ -41,6 +43,12 @@ internal sealed class SecondFactorSignInService(
         if (user.IsDisabled)
         {
             return failures.Fail(context, SecurityEventKind.SecondFactorFailed);
+        }
+
+        // A password step taken just before the lockdown started does not let an account that is not an administrator finish.
+        if (await lockdown.IsClosedToAsync(user, context.RequestAborted).ConfigureAwait(false))
+        {
+            return new SignInOutcome(SignInOutcomeKind.Closed);
         }
 
         var result = await check().ConfigureAwait(false);

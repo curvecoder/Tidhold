@@ -124,6 +124,9 @@ This stops the service, sets the current database aside (`tidhold.db.replaced-<d
 | `tidholdctl status` | Shows the current, previous and installed releases, and whether the server answers `/health/ready`. |
 | `tidholdctl prune` | Deletes old releases beyond `Tidhold:Releases:ReleasesToKeep`, never the current or previous one. |
 | `tidholdctl allowed-networks clear [--administration \| --signed-in-area \| --all]` | Empties the allowed networks lists of **Administration > Allowed networks**, both by default, then restarts the server. For an administrator locked out after moving to a new address. The lists in the settings file are not touched. |
+| `tidholdctl lockdown` | Restarts the server in lockdown: everybody is signed out, app passwords are revoked, public links are suspended and only administrators can sign in. See [If the server was compromised](emergency.md). |
+| `tidholdctl lockdown --lift` | Restarts the server and ends the lockdown. |
+| `tidholdctl recover-admin <user-name> [--make-administrator]` | Restarts the server, resets the account's password, second factors and app passwords, then prints a link that sets a new password once. Without `--make-administrator`, the account must already be an administrator. |
 
 Exit codes: `0` success, `1` the operation failed, `2` wrong command line or invalid settings.
 

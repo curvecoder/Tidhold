@@ -31,4 +31,10 @@ internal sealed class TidholdUser : IdentityUser<Guid>
 
     /// <summary>Set by the user: the chat shows no presence for this account to anyone (ADR 0038).</summary>
     public bool HidesPresence { get; set; }
+
+    /// <summary>
+    /// When the lockdown or the recovery of the account last ended all its sessions (ADR 0040). A session issued before is
+    /// checked on its next request, whatever <c>SessionValidationInterval</c> says.
+    /// </summary>
+    public DateTimeOffset? SessionsRevokedAt { get; set; }
 }

@@ -41,3 +41,4 @@
 | [0037](0037-setting-levels-and-reauthentication.md) | Three levels of settings, and a new confirmation for the sensitive ones | accepted | 2026-12-21 |
 | [0038](0038-chat-directory-presence-and-group-membership.md) | People one can write to, presence, and the states of a group membership | accepted | 2026-12-21 |
 | [0039](0039-allowed-networks-and-automatic-bans.md) | Allowed networks in the database, and automatic bans | accepted | 2026-12-22 |
+| [0040](0040-lockdown-and-administrator-recovery.md) | Lockdown, and taking back an administrator account | accepted | 2026-12-22 |

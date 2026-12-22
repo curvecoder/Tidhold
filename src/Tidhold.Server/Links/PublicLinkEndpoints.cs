@@ -94,10 +94,11 @@ internal static class PublicLinkEndpoints
             .Where(link => link.OwnerId == userId && link.ExpiresAt > now)
             .ToListAsync(context.RequestAborted)
             .ConfigureAwait(false);
+        var suspended = await database.Lockdowns.AnyAsync(context.RequestAborted).ConfigureAwait(false);
         return TypedResults.Ok(links
             .OrderByDescending(link => link.CreatedAt)
             .Select(link => new LinkSummary(
-                link.Id, link.Path, link.Path[(link.Path.LastIndexOf('/') + 1)..], link.IsFolder, link.CreatedAt, link.ExpiresAt, link.PasswordHash is not null, link.DownloadLimit, link.Downloads, link.IsDrop, link.DropLimitBytes, link.DroppedBytes))
+                link.Id, link.Path, link.Path[(link.Path.LastIndexOf('/') + 1)..], link.IsFolder, link.CreatedAt, link.ExpiresAt, link.PasswordHash is not null, link.DownloadLimit, link.Downloads, link.IsDrop, link.DropLimitBytes, link.DroppedBytes, suspended))
             .ToList());
     }
 

@@ -45,6 +45,7 @@ internal sealed class SettingsCatalog
         ["Tidhold:RateLimiting:ExemptPaths"] = FileOnlyReason.Access,
         ["Tidhold:RateLimiting:Ipv6PrefixLength"] = FileOnlyReason.Access,
         ["Tidhold:PublicLinks:RobotsTag"] = FileOnlyReason.Access,
+        ["Tidhold:Emergency:MaximumRecoveryLinkLifetime"] = FileOnlyReason.Access,
         ["Tidhold:Files:DefaultLocationFolder"] = FileOnlyReason.DataLocation,
         ["Tidhold:Thumbnails:Loaders"] = FileOnlyReason.Programs,
         ["Tidhold:Thumbnails:Extensions"] = FileOnlyReason.Programs,

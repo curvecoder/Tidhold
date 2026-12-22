@@ -8,6 +8,9 @@ internal enum ControlVerb
     Status,
     Prune,
     ClearAllowedNetworks,
+    Lockdown,
+    LiftLockdown,
+    RecoverAdministrator,
 }
 
 /// <summary>The allowed networks lists that allowed-networks clear empties (ADR 0039).</summary>
@@ -21,7 +24,14 @@ internal enum NetworkLists
 }
 
 /// <summary>A parsed command line.</summary>
-internal sealed record ControlCommand(ControlVerb Verb, string? Archive, bool RestoreDatabase, bool AllowDowngrade = false, NetworkLists NetworkLists = NetworkLists.None);
+internal sealed record ControlCommand(
+    ControlVerb Verb,
+    string? Archive,
+    bool RestoreDatabase,
+    bool AllowDowngrade = false,
+    NetworkLists NetworkLists = NetworkLists.None,
+    string? UserName = null,
+    bool MakeAdministrator = false);
 
 /// <summary>Reads the command line of tidholdctl.</summary>
 internal static class ControlCommandLine
@@ -41,6 +51,13 @@ internal static class ControlCommandLine
           allowed-networks clear [--administration | --signed-in-area | --all]
                                          Empty the allowed networks lists kept in the database, both by default,
                                          and restart the server. For an administrator locked out from a new address.
+          lockdown [--lift]              For a suspected compromise: sign everyone out, revoke app passwords and
+                                         pending account links, suspend public links and let only administrators
+                                         sign in, then restart the server. --lift ends the lockdown.
+          recover-admin <user-name> [--make-administrator]
+                                         Remove the password, second factors and passkeys of an administrator account,
+                                         sign it out everywhere and print a one-time link to choose a new password.
+                                         --make-administrator also makes the account an administrator.
         """;
 
     public static ControlCommand? Parse(IReadOnlyList<string> arguments) => arguments switch
@@ -54,8 +71,15 @@ internal static class ControlCommandLine
         ["allowed-networks", "clear"] or ["allowed-networks", "clear", "--all"] => ClearNetworks(NetworkLists.All),
         ["allowed-networks", "clear", "--administration"] => ClearNetworks(NetworkLists.Administration),
         ["allowed-networks", "clear", "--signed-in-area"] => ClearNetworks(NetworkLists.SignedInArea),
+        ["lockdown"] => new ControlCommand(ControlVerb.Lockdown, null, RestoreDatabase: false),
+        ["lockdown", "--lift"] => new ControlCommand(ControlVerb.LiftLockdown, null, RestoreDatabase: false),
+        ["recover-admin", var userName] when !userName.StartsWith('-') => Recover(userName, makeAdministrator: false),
+        ["recover-admin", var userName, "--make-administrator"] when !userName.StartsWith('-') => Recover(userName, makeAdministrator: true),
         _ => null,
     };
+
+    private static ControlCommand Recover(string userName, bool makeAdministrator) =>
+        new(ControlVerb.RecoverAdministrator, null, RestoreDatabase: false, UserName: userName, MakeAdministrator: makeAdministrator);
 
     private static ControlCommand ClearNetworks(NetworkLists lists) =>
         new(ControlVerb.ClearAllowedNetworks, null, RestoreDatabase: false, NetworkLists: lists);

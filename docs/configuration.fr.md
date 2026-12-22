@@ -37,7 +37,7 @@ Les durées s'écrivent au format `[j.]hh:mm:ss` : `00:01:00` vaut une minute, `
 | `Tidhold:Accounts:DisplayNameMaximumLength` | `100` | Longueur maximale d'un nom affiché. |
 | `Tidhold:Accounts:RequestBodyLimit` | `16384` | Taille maximale, en octets, du corps des requêtes de connexion, d'installation et de compte. Une requête plus grosse reçoit `413`. Au moins `1024`. |
 | `Tidhold:Accounts:SessionLifetime` | `14.00:00:00` | Une session se termine après ce délai sans aucune requête. Chaque requête la prolonge. |
-| `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | Fréquence à laquelle une session est vérifiée auprès de son compte, pour qu'un changement de mot de passe ou « déconnecter partout » ferme les autres sessions dans ce délai. `00:00:00` vérifie chaque requête. |
+| `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | Fréquence à laquelle une session est vérifiée auprès de son compte, pour qu'un changement de mot de passe ou « déconnecter partout » ferme les autres sessions dans ce délai. `00:00:00` vérifie chaque requête. Cinq minutes au plus, pour qu'une session d'administrateur volée ne puisse pas l'allonger et survivre à « déconnecter partout ». Une session antérieure à un verrouillage ou à la récupération de son compte est vérifiée dès sa requête suivante, quelle que soit cette valeur (ADR 0040). |
 | `Tidhold:Accounts:CookieNamePrefix` | `__Host-tidhold` | Début du nom des cookies. Deux instances sur le même nom d'hôte (ports différents) doivent avoir des préfixes différents. Lettres, chiffres, `-` et `_` seulement. Garder `__Host-` pour que les navigateurs imposent des cookies sécurisés. |
 | `Tidhold:Accounts:AuthenticatorIssuer` | `Tidhold` | Nom que l'application d'authentification affiche à côté du compte. |
 | `Tidhold:Accounts:RecoveryCodeCount` | `10` | Codes de secours à usage unique donnés à l'activation de l'application d'authentification ou au renouvellement des codes. |
@@ -110,6 +110,21 @@ l'administrateur est refusée. Un administrateur qui n'a plus accès depuis une 
 |---------|--------|-------------|
 | `Tidhold:AllowedNetworks:MaximumEntries` | `100` | Nombre maximal de réseaux dans une liste. Au moins 1. |
 | `Tidhold:AllowedNetworks:ClearRequestFile` | `clear-allowed-networks` | Fichier écrit par `tidholdctl allowed-networks clear`. À son démarrage, le serveur vide les listes que le fichier nomme, l'inscrit dans le journal de sécurité, puis supprime le fichier. Un chemin relatif part du dossier de données. |
+
+## Urgence
+
+`tidholdctl lockdown` et `tidholdctl recover-admin` déposent une demande dans le dossier de données, puis redémarrent le
+serveur. Celui-ci l'applique au démarrage et la supprime. S'il ne peut pas l'appliquer, par exemple parce que le compte
+à récupérer n'existe pas, il la renomme avec l'extension `.refused` et explique pourquoi dans son journal. Sous Linux, il
+refuse aussi une demande qui est un lien, qui n'appartient pas à root, ou que son groupe ou d'autres comptes peuvent
+modifier. La demande de `tidholdctl allowed-networks clear` est soumise à la même règle. Voir
+[Si le serveur a été compromis](operations/emergency.fr.md).
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Emergency:LockdownRequestFile` | `lockdown` | Nom du fichier que `tidholdctl lockdown` dépose dans le dossier de données. Il contient `start` ou `lift`. Un nom de fichier seul, sans dossier. |
+| `Tidhold:Emergency:AdministratorRecoveryRequestFile` | `recover-administrator` | Nom du fichier que `tidholdctl recover-admin` dépose dans le dossier de données. Il nomme le compte et contient l'empreinte du lien et sa date de fin. Un nom de fichier seul, sans dossier. |
+| `Tidhold:Emergency:MaximumRecoveryLinkLifetime` | `1.00:00:00` (un jour) | Durée maximale pendant laquelle un lien de récupération peut encore servir quand le serveur lit sa demande. Un lien plus long est refusé. Plus longue que zéro. |
 
 ## Fichiers
 
@@ -514,3 +529,7 @@ Envoyé sur les réponses HTTPS hors de l'environnement `Development`.
 | `Tidhold:Releases:BackupDirectory` | `/var/lib/tidhold/backups` | Dossier où le serveur écrit ses sauvegardes avant une migration, lu par `rollback --restore-database`. |
 | `Tidhold:Releases:SigningKeyFile` | `/etc/tidhold/release-signing.pub` | Clé publique qui doit avoir signé `SHA256SUMS.txt`. `update` refuse toute autre version. Le script d'installation l'écrit depuis la première archive et ne la remplace jamais. |
 | `Tidhold:Releases:AllowedNetworksClearFile` | `/var/lib/tidhold/clear-allowed-networks` | Demande écrite par `allowed-networks clear` avant de redémarrer le serveur. Elle doit correspondre au dossier de données du serveur et à `Tidhold:AllowedNetworks:ClearRequestFile`. |
+| `Tidhold:Releases:LockdownRequestFile` | `/var/lib/tidhold/lockdown` | Demande écrite par `lockdown` avant de redémarrer le serveur. Elle doit correspondre au dossier de données du serveur et à `Tidhold:Emergency:LockdownRequestFile`. |
+| `Tidhold:Releases:AdministratorRecoveryRequestFile` | `/var/lib/tidhold/recover-administrator` | Demande écrite par `recover-admin` avant de redémarrer le serveur. Elle doit correspondre au dossier de données du serveur et à `Tidhold:Emergency:AdministratorRecoveryRequestFile`. |
+| `Tidhold:Releases:RecoveryLinkLifetime` | `00:30:00` | Durée de validité du lien de `recover-admin`, à partir du lancement de la commande. Plus longue que zéro, et un jour au plus, la valeur par défaut de `Tidhold:Emergency:MaximumRecoveryLinkLifetime`. |
+| `Tidhold:Releases:PublicAddress` | vide | Adresse à laquelle on ouvre Tidhold, par exemple `https://cloud.example.org`. `recover-admin` l'affiche devant son lien. Vide, la commande affiche le lien seul et vous ajoutez l'adresse vous-même. |

@@ -63,6 +63,9 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
     /// <summary>Settings changed in the administration (ADR 0024).</summary>
     public DbSet<ServerSetting> ServerSettings => Set<ServerSetting>();
 
+    /// <summary>The lockdown, while it lasts (ADR 0040).</summary>
+    public DbSet<ServerLockdown> Lockdowns => Set<ServerLockdown>();
+
     // The optional modules (ADR 0002) keep their tables, even when switched off, so that switching one on again finds its data.
     private static void ApplyModuleConfigurations(ModelBuilder builder)
     {

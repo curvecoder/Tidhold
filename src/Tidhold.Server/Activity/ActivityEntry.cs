@@ -26,6 +26,18 @@ internal enum ActivityKind
 
     /// <summary>The server banned an address after repeated sign-in lockouts (ADR 0039). The target is the banned network.</summary>
     AddressBanned = 7,
+
+    /// <summary>tidholdctl put the server in lockdown (ADR 0040). The actor is tidholdctl, the target is empty.</summary>
+    LockdownStarted = 8,
+
+    /// <summary>Another administrator, or tidholdctl, lifted the lockdown (ADR 0040). The target is empty.</summary>
+    LockdownLifted = 9,
+
+    /// <summary>
+    /// Someone took back an administrator account with the recovery link of tidholdctl (ADR 0040). The target is the user name
+    /// of that account.
+    /// </summary>
+    AdministratorRecovered = 10,
 }
 
 /// <summary>One line of a user's activity feed.</summary>
@@ -67,6 +79,9 @@ internal static class ActivityKindName
         ActivityKind.SettingChanged => "setting-changed",
         ActivityKind.AllowedNetworksChanged => "allowed-networks-changed",
         ActivityKind.AddressBanned => "address-banned",
+        ActivityKind.LockdownStarted => "lockdown-started",
+        ActivityKind.LockdownLifted => "lockdown-lifted",
+        ActivityKind.AdministratorRecovered => "administrator-recovered",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "An activity kind without a name in the API."),
     };
 }

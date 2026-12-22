@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Tidhold.Server.Data;
+using Tidhold.Server.Emergency;
 using Tidhold.Server.Security;
 
 namespace Tidhold.Server.Accounts;
@@ -14,7 +15,8 @@ internal sealed class PasswordSignInService(
     DecoyPasswordHash decoy,
     ClientFailureRecorder failures,
     CredentialCheckGate gate,
-    AccountLockout lockout)
+    AccountLockout lockout,
+    LockdownState lockdown)
 {
     public Task<SignInOutcome> SignInAsync(HttpContext context, SignInRequest request) =>
         CheckAsync(context, request.UserName, request.Password, user => signIn.PasswordSignInAsync(user, request.Password, request.RememberMe, lockoutOnFailure: true), completesSignIn: true);
@@ -41,7 +43,17 @@ internal sealed class PasswordSignInService(
             return failures.Fail(context, SecurityEventKind.SignInFailed);
         }
 
-        var result = await check(user).ConfigureAwait(false);
+        // During a lockdown, an account that is not an administrator has its password checked, and counted, without opening a
+        // session. Only a right password learns that the server is closed, so the answer tells nothing about the account.
+        var closed = completesSignIn && await lockdown.IsClosedToAsync(user, context.RequestAborted).ConfigureAwait(false);
+        var result = closed
+            ? await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true).ConfigureAwait(false)
+            : await check(user).ConfigureAwait(false);
+        if (result.Succeeded && closed)
+        {
+            return new SignInOutcome(SignInOutcomeKind.Closed);
+        }
+
         if (result.Succeeded)
         {
             // A current password checked before a change or a re-authentication is only the first factor: the escalating

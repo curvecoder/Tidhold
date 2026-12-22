@@ -12,6 +12,7 @@ internal sealed record LinkCreated(Guid Id, string Token, DateTimeOffset Expires
 internal sealed record LinkLimits(int DefaultDays, int MaximumDays, int PasswordMinimumLength, int PasswordMaximumLength, int MaximumDownloadLimit, int MaximumDropMegabytes);
 
 /// <summary>A link of the caller, without its token.</summary>
+/// <param name="Suspended">Whether the lockdown keeps the link from working until it is lifted (ADR 0040).</param>
 internal sealed record LinkSummary(
     Guid Id,
     string Path,
@@ -24,4 +25,5 @@ internal sealed record LinkSummary(
     int Downloads,
     bool IsDrop,
     long? DropLimitBytes,
-    long DroppedBytes);
+    long DroppedBytes,
+    bool Suspended);

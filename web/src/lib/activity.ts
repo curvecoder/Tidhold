@@ -32,6 +32,12 @@ export function activitySentence(entry: ActivityEntry, t: Translate, tn: Transla
       return allowedNetworkLists.includes(entry.target) ? t(`activity.allowed-networks-changed.${entry.target}`, values) : t('activity.other', values)
     case 'address-banned':
       return t('activity.address-banned', values)
+    case 'lockdown-started':
+      return t('activity.lockdown-started', values)
+    case 'lockdown-lifted':
+      return t('activity.lockdown-lifted', values)
+    case 'administrator-recovered':
+      return t('activity.administrator-recovered', values)
     default:
       // A kind added to the server before the interface knows it is still shown, without its details.
       return t('activity.other', values)
