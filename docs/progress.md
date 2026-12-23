@@ -51,7 +51,7 @@
 
 ## 2026-12-20: first deployment and requests from use
 
-- v0.2.0 runs on the user's LXC behind Nginx Proxy Manager (`tidhold.example.org`). TLS 96/100 by testssl, passive ZAP clean, CAA record set by the user.
+- v0.2.0 runs on the maintainer's LXC behind Nginx Proxy Manager. TLS 96/100 by testssl, passive ZAP clean, CAA record set by the user.
 - `robots.txt` and cache headers for the interface (`Tidhold:Interface:AssetCacheDuration`).
 - Folder upload: a folder button and drops of folders on the files screen create the tree (`POST /api/files/folders` with `keepExisting`) then send the files. "Replace all" for names taken.
 - The public link panel of an entry lists its links and revokes them. The panels are recreated for each entry (one showed the previous entry's link).
