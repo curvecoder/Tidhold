@@ -325,6 +325,8 @@
   "settings.description.Tidhold:Emergency:LockdownRequestFile": "Nom du fichier que tidholdctl lockdown dépose dans le dossier de données pour que le serveur se verrouille, ou se déverrouille, à son prochain démarrage.",
   "settings.description.Tidhold:Emergency:AdministratorRecoveryRequestFile": "Nom du fichier que tidholdctl recover-admin dépose dans le dossier de données pour que le serveur réinitialise un compte administrateur à son prochain démarrage.",
   "settings.description.Tidhold:Emergency:MaximumRecoveryLinkLifetime": "Durée de validité maximale d'un lien de récupération créé par tidholdctl recover-admin. Le serveur refuse une demande dont le lien reste valable plus longtemps.",
+  "settings.description.Tidhold:Migration:NextcloudImportRequestFile": "Nom du fichier que tidholdctl import-nextcloud dépose dans le dossier de données pour que le serveur crée le compte et importe ses agendas et carnets d'adresses à son prochain démarrage.",
+  "settings.description.Tidhold:Migration:MaximumRequestBytes": "Taille maximale, en octets, d'une demande d'import de tidholdctl import-nextcloud lue par le serveur, agendas et carnets d'adresses compris. tidholdctl doit utiliser la même valeur.",
   "settings.description.Tidhold:Calendars:Enabled": "Active les agendas et les contacts, en CalDAV et CardDAV. Ils demandent aussi WebDAV. Prend effet après un redémarrage.",
   "settings.description.Tidhold:Calendars:MaximumCollectionsPerAccount": "Nombre d'agendas et de carnets d'adresses qu'un compte peut posséder, les deux premiers compris.",
   "settings.description.Tidhold:Calendars:MaximumObjectsPerCollection": "Nombre d'événements, de tâches ou de fiches qu'un agenda ou un carnet d'adresses peut contenir.",

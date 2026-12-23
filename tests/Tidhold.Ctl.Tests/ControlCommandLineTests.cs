@@ -105,4 +105,33 @@ public sealed class ControlCommandLineTests
 
         command.Should().Be(new ControlCommand(Enum.Parse<ControlVerb>(verb), null, RestoreDatabase: false, Copy: "20261223-033000", Force: force));
     }
+
+    [Theory]
+    [InlineData("import-nextcloud https://cloud.example.org ana", "ImportNextcloud", null, false)]
+    [InlineData("import-nextcloud https://cloud.example.org ana --into ana.martin", "ImportNextcloud", "ana.martin", false)]
+    [InlineData("import-nextcloud http://192.168.1.20 ana --allow-http", "ImportNextcloud", null, true)]
+    [InlineData("import-nextcloud http://192.168.1.20 ana --allow-http --into ana.martin", "ImportNextcloud", "ana.martin", true)]
+    [InlineData("import-nextcloud-files http://192.168.1.20 ana --into ana.martin --allow-http", "ImportNextcloudFiles", "ana.martin", true)]
+    public void Parse_WhenANextcloudAccountIsImported_NamesTheServerTheAccountAndTheTarget(string line, string verb, string? into, bool allowHttp)
+    {
+        var arguments = line.Split(' ');
+
+        var command = ControlCommandLine.Parse(arguments);
+
+        command.Should().Be(new ControlCommand(
+            Enum.Parse<ControlVerb>(verb), null, RestoreDatabase: false, UserName: "ana", Address: arguments[1], Into: into, AllowHttp: allowHttp));
+    }
+
+    [Theory]
+    [InlineData("import-nextcloud")]
+    [InlineData("import-nextcloud https://cloud.example.org")]
+    [InlineData("import-nextcloud https://cloud.example.org ana --into")]
+    [InlineData("import-nextcloud https://cloud.example.org ana --into --allow-http")]
+    [InlineData("import-nextcloud https://cloud.example.org ana --allow-http --allow-http")]
+    [InlineData("import-nextcloud https://cloud.example.org ana --password secret")]
+    [InlineData("import-nextcloud --allow-http https://cloud.example.org ana")]
+    public void Parse_WhenANextcloudImportIsIncomplete_ReturnsNull(string line)
+    {
+        ControlCommandLine.Parse(line.Split(' ')).Should().BeNull();
+    }
 }

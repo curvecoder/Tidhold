@@ -17,6 +17,8 @@ internal enum ControlVerb
     DisableBackups,
     Restore,
     RestoreFiles,
+    ImportNextcloud,
+    ImportNextcloudFiles,
 }
 
 /// <summary>The allowed networks lists that allowed-networks clear empties (ADR 0039).</summary>
@@ -39,7 +41,10 @@ internal sealed record ControlCommand(
     string? UserName = null,
     bool MakeAdministrator = false,
     string? Copy = null,
-    bool Force = false);
+    bool Force = false,
+    string? Address = null,
+    string? Into = null,
+    bool AllowHttp = false);
 
 /// <summary>Reads the command line of tidholdctl.</summary>
 internal static class ControlCommandLine
@@ -74,6 +79,12 @@ internal static class ControlCommandLine
           restore <copy> [--force]       Stop the server, put the copy back, keeping what it replaces aside, then
                                          start the server and check it. A copy that failed its check is refused
                                          unless --force is given.
+          import-nextcloud <address> <nextcloud-user> [--into <user-name>] [--allow-http]
+                                         Create the Tidhold account of a Nextcloud account, or fill the one named by
+                                         --into, with its calendars, address books and files. Asks for an app
+                                         password of the account, or reads TIDHOLD_NEXTCLOUD_PASSWORD. Prints a
+                                         one-time link to choose the password of a new account. Runs again without
+                                         copying twice. --allow-http accepts a Nextcloud reached over plain http.
         """;
 
     public static ControlCommand? Parse(IReadOnlyList<string> arguments) => arguments switch
@@ -101,8 +112,37 @@ internal static class ControlCommandLine
         // The part of a restore that runs as the service account, started by restore. Left out of the usage on purpose.
         ["restore-files", var copy] when !copy.StartsWith('-') => Restore(ControlVerb.RestoreFiles, copy, force: false),
         ["restore-files", var copy, "--force"] when !copy.StartsWith('-') => Restore(ControlVerb.RestoreFiles, copy, force: true),
+        ["import-nextcloud", var address, var user, ..] when !address.StartsWith('-') && !user.StartsWith('-') =>
+            Import(ControlVerb.ImportNextcloud, address, user, arguments.Skip(3)),
+        ["import-nextcloud-files", var address, var user, ..] when !address.StartsWith('-') && !user.StartsWith('-') =>
+            Import(ControlVerb.ImportNextcloudFiles, address, user, arguments.Skip(3)),
         _ => null,
     };
+
+    // The part of an import that runs as the service account, import-nextcloud-files, is started by import-nextcloud and left
+    // out of the usage on purpose. No option takes the password: a command line is visible to every account of the machine.
+    private static ControlCommand? Import(ControlVerb verb, string address, string user, IEnumerable<string> options)
+    {
+        string? into = null;
+        var allowHttp = false;
+        var remaining = new Queue<string>(options);
+        while (remaining.TryDequeue(out var option))
+        {
+            switch (option)
+            {
+                case "--allow-http" when !allowHttp:
+                    allowHttp = true;
+                    break;
+                case "--into" when into is null && remaining.TryPeek(out var name) && !name.StartsWith('-'):
+                    into = remaining.Dequeue();
+                    break;
+                default:
+                    return null;
+            }
+        }
+
+        return new ControlCommand(verb, null, RestoreDatabase: false, UserName: user, Address: address, Into: into, AllowHttp: allowHttp);
+    }
 
     private static ControlCommand Plain(ControlVerb verb) => new(verb, null, RestoreDatabase: false);
 

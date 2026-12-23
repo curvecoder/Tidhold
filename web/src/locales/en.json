@@ -325,6 +325,8 @@
   "settings.description.Tidhold:Emergency:LockdownRequestFile": "Name of the file that tidholdctl lockdown writes in the data directory so the server starts or lifts the lockdown at its next start.",
   "settings.description.Tidhold:Emergency:AdministratorRecoveryRequestFile": "Name of the file that tidholdctl recover-admin writes in the data directory so the server resets an administrator account at its next start.",
   "settings.description.Tidhold:Emergency:MaximumRecoveryLinkLifetime": "Longest time a recovery link of tidholdctl recover-admin may work. The server refuses a request whose link lasts longer.",
+  "settings.description.Tidhold:Migration:NextcloudImportRequestFile": "Name of the file that tidholdctl import-nextcloud writes in the data directory so the server creates the account and imports its calendars and address books at its next start.",
+  "settings.description.Tidhold:Migration:MaximumRequestBytes": "Largest import request from tidholdctl import-nextcloud the server reads, in bytes, calendars and address books included. tidholdctl must use the same value.",
   "settings.description.Tidhold:Calendars:Enabled": "Whether calendars and contacts run, over CalDAV and CardDAV. They also need WebDAV. Applies after a restart.",
   "settings.description.Tidhold:Calendars:MaximumCollectionsPerAccount": "Calendars and address books one account may own, the first two included.",
   "settings.description.Tidhold:Calendars:MaximumObjectsPerCollection": "Events, tasks or cards one calendar or address book may hold.",

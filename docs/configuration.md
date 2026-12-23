@@ -122,6 +122,18 @@ request of `tidholdctl allowed-networks clear` too. See [If the server was compr
 | `Tidhold:Emergency:AdministratorRecoveryRequestFile` | `recover-administrator` | Name of the file that `tidholdctl recover-admin` writes in the data directory. It names the account and holds the hash of the link and its end. A file name only, without a folder. |
 | `Tidhold:Emergency:MaximumRecoveryLinkLifetime` | `1.00:00:00` (one day) | Longest time a recovery link may still work when the server reads its request. A longer link is refused. Longer than zero. |
 
+## Migration from Nextcloud
+
+`tidholdctl import-nextcloud` leaves a request in the data directory and restarts the server, which creates the account
+and its invitation link, imports the calendars and address books the request carries, then writes what it did next to the
+request, with the `.result` extension, and deletes the request. The server checks the request as it checks those of
+`tidholdctl recover-admin`. See [Move from Nextcloud](guides/nextcloud-migration.md).
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Migration:NextcloudImportRequestFile` | `import-nextcloud` | Name of the file that `tidholdctl import-nextcloud` writes in the data directory. A file name only, without a folder. |
+| `Tidhold:Migration:MaximumRequestBytes` | `67108864` (64 MiB) | Largest request the server reads, in bytes, with the calendars and address books it carries. A larger request is refused. Above zero. |
+
 ## Files
 
 | Setting | Default | Description |
@@ -621,3 +633,17 @@ Sent on HTTPS responses outside the `Development` environment.
 | `Tidhold:Backups:ServiceAccountCommand` | `["/usr/sbin/runuser", "-u", "tidhold", "--"]` | Program and arguments through which `backup` and `restore`, run by root, start their work again as the `tidhold` account. Copies and restored files thus belong to that account, and a link in the data can never make root write elsewhere. |
 | `Tidhold:Backups:SystemdDirectory` | `/etc/systemd/system` | Folder where `backup --enable` writes the drop-ins of `tidhold-backup.timer` (schedule) and `tidhold-backup.service` (destination). |
 | `Tidhold:Backups:SystemctlPath` | `/usr/bin/systemctl` | `systemctl`, by its full path, run by `backup --enable` and `backup --disable`. |
+
+## Nextcloud import
+
+`tidholdctl import-nextcloud` reads an account of a Nextcloud with one of its app passwords, asks the server to create the
+Tidhold account and import its calendars and address books, then copies its files as the service account.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Migration:NextcloudImportRequestFile` | `/var/lib/tidhold/import-nextcloud` | Request that `import-nextcloud` writes before restarting the server. It must match the server's data directory and `Tidhold:Migration:NextcloudImportRequestFile`. The server's result is read next to it, with the `.result` extension. |
+| `Tidhold:Migration:MaximumRequestBytes` | `67108864` (64 MiB) | Largest request, in bytes, with the calendars and address books it carries. The same as on the server. A calendar or address book that would pass it is left out and named. |
+| `Tidhold:Migration:InvitationLinkLifetime` | `7.00:00:00` | Time the invitation link of a new account works. Longer than zero and no longer than the server's `Tidhold:Accounts:InvitationLifetime`, which refuses a longer link. |
+| `Tidhold:Migration:RequestTimeout` | `00:02:00` | Longest wait for Nextcloud to start answering one call. A download then goes on as long as data arrives. |
+| `Tidhold:Migration:MaximumListingBytes` | `16777216` (16 MiB) | Largest answer of Nextcloud, in bytes, to a listing: the account, its calendars and address books, or one folder. A larger answer stops the import. Above zero. |
+| `Tidhold:Migration:MaximumFolderDepth` | `64` | Deepest folder copied below the home. Deeper folders are listed as skipped. Above zero. |

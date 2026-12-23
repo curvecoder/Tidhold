@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Tidhold.Ctl.Backups;
+using Tidhold.Ctl.Nextcloud;
 
 namespace Tidhold.Ctl;
 
@@ -36,6 +37,7 @@ internal static class ControlServices
                 $"The setting {section}:RecoveryLinkLifetime must be longer than zero and one day at most, as the server refuses longer links by default.")
             .Validate(options => options.PublicAddress.Length == 0 || IsWebAddress(options.PublicAddress), $"The setting {section}:PublicAddress must be empty or an http or https address.");
         AddBackupsOptions(services, configuration);
+        AddMigrationOptions(services, configuration);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(output);
         services.AddSingleton(provider => new HttpClient { BaseAddress = ServerAddressResolver.Resolve(provider.GetRequiredService<IOptions<ReleasesOptions>>().Value) });
@@ -59,7 +61,27 @@ internal static class ControlServices
         services.AddSingleton<BackupScheduler>();
         services.AddSingleton<IServiceAccountRunner, ServiceAccountRunner>();
         services.AddSingleton<RestoreCoordinator>();
+
+        // Redirects are not followed: the app password would go along to wherever Nextcloud sends, and the message of the
+        // client gives the administrator the address to use instead.
+        services.AddSingleton<HttpMessageHandler>(_ => new SocketsHttpHandler { AllowAutoRedirect = false });
+        services.AddSingleton<NextcloudClientFactory>();
+        services.AddSingleton<NextcloudImporter>();
+        services.AddSingleton<NextcloudFileCopier>();
         return services.BuildServiceProvider();
+    }
+
+    private static void AddMigrationOptions(ServiceCollection services, IConfiguration configuration)
+    {
+        const string migration = MigrationOptions.SectionName;
+        services.AddOptions<MigrationOptions>()
+            .Bind(configuration.GetSection(migration))
+            .Validate(options => Path.IsPathFullyQualified(options.NextcloudImportRequestFile), $"The setting {migration}:NextcloudImportRequestFile must be a full path.")
+            .Validate(options => options.MaximumRequestBytes > 0, $"The setting {migration}:MaximumRequestBytes must be a number of bytes above zero.")
+            .Validate(options => options.InvitationLinkLifetime > TimeSpan.Zero, $"The setting {migration}:InvitationLinkLifetime must be longer than zero.")
+            .Validate(options => options.RequestTimeout > TimeSpan.Zero, $"The setting {migration}:RequestTimeout must be longer than zero.")
+            .Validate(options => options.MaximumListingBytes > 0, $"The setting {migration}:MaximumListingBytes must be a number of bytes above zero.")
+            .Validate(options => options.MaximumFolderDepth > 0, $"The setting {migration}:MaximumFolderDepth must be above zero.");
     }
 
     private static void AddBackupsOptions(ServiceCollection services, IConfiguration configuration)

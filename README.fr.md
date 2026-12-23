@@ -57,6 +57,8 @@ Pour aller plus loin :
   ntfy ou par e-mail.
 - [Sauvegarder les photos d'un téléphone](docs/guides/photo-backup.fr.md) explique comment installer Tidhold sur un
   téléphone et sauvegarder ses photos automatiquement.
+- [Passer de Nextcloud à Tidhold](docs/guides/nextcloud-migration.fr.md) explique comment transférer les comptes, leurs
+  fichiers, leurs agendas et leurs contacts.
 - [Lancer les tests de sécurité](docs/operations/security-tests.fr.md) décrit les contrôles à faire avant chaque
   version.
 - Pour signaler une faille de sécurité, consultez [la politique de sécurité](SECURITY.fr.md).

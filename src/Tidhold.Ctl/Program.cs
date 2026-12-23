@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Tidhold.Ctl;
 using Tidhold.Ctl.Backups;
+using Tidhold.Ctl.Nextcloud;
 
 // Composition root and presentation of the tool: the only place that touches the console (charter Rule 9).
 var command = ControlCommandLine.Parse(args);
@@ -27,6 +28,12 @@ try
     if (command.Verb is ControlVerb.Backup or ControlVerb.ListBackups or ControlVerb.EnableBackups or ControlVerb.DisableBackups or ControlVerb.Restore or ControlVerb.RestoreFiles)
     {
         _ = services.GetRequiredService<IOptions<BackupsOptions>>().Value;
+    }
+
+    if (command.Verb is ControlVerb.ImportNextcloud or ControlVerb.ImportNextcloudFiles)
+    {
+        _ = services.GetRequiredService<IOptions<BackupsOptions>>().Value;
+        _ = services.GetRequiredService<IOptions<MigrationOptions>>().Value;
     }
 }
 catch (OptionsValidationException exception)
@@ -66,6 +73,11 @@ if ((command.Verb is ControlVerb.Restore or ControlVerb.EnableBackups or Control
 {
     await Console.Error.WriteLineAsync("This command changes the service and must run as root, with sudo.").ConfigureAwait(false);
     return 2;
+}
+
+if (command.Verb is ControlVerb.ImportNextcloud or ControlVerb.ImportNextcloudFiles)
+{
+    return await ImportNextcloudAsync(command, args, services, asRoot, stop.Token).ConfigureAwait(false);
 }
 
 var deployer = services.GetRequiredService<ReleaseDeployer>();
@@ -110,4 +122,99 @@ static async Task<bool> ListBackupsAsync(BackupCatalog catalog, CancellationToke
 {
     await catalog.ListAsync(cancellationToken).ConfigureAwait(false);
     return true;
+}
+
+// import-nextcloud reads Nextcloud and asks the server as root, then copies the files as the service account, which owns the
+// homes (ADR 0052). The password and the token go to the child in its environment, which only root and that account can
+// read, never on a command line, which every account sees.
+static async Task<int> ImportNextcloudAsync(ControlCommand command, string[] args, ServiceProvider services, bool asRoot, CancellationToken cancellationToken)
+{
+    const string passwordVariable = "TIDHOLD_NEXTCLOUD_PASSWORD";
+    const string tokenVariable = "TIDHOLD_IMPORT_TOKEN";
+    var (address, error) = NextcloudAddress.Parse(command.Address ?? string.Empty, command.AllowHttp);
+    if (address is null)
+    {
+        await Console.Error.WriteLineAsync(error).ConfigureAwait(false);
+        return 2;
+    }
+
+    var userName = command.UserName ?? string.Empty;
+    if (command.Verb == ControlVerb.ImportNextcloudFiles)
+    {
+        if (asRoot)
+        {
+            await Console.Error.WriteLineAsync("import-nextcloud-files runs as the service account. Run tidholdctl import-nextcloud instead.").ConfigureAwait(false);
+            return 2;
+        }
+
+        TerminalSession.Leave();
+        if (Environment.GetEnvironmentVariable(passwordVariable) is not { Length: > 0 } childPassword || Environment.GetEnvironmentVariable(tokenVariable) is not { Length: > 0 } childToken)
+        {
+            await Console.Error.WriteLineAsync("import-nextcloud-files is started by tidholdctl import-nextcloud. Run that command instead.").ConfigureAwait(false);
+            return 2;
+        }
+
+        var copied = await services.GetRequiredService<NextcloudFileCopier>().CopyAsync(new NextcloudServer(address, userName, childPassword), childToken, cancellationToken).ConfigureAwait(false);
+        return copied ? 0 : 1;
+    }
+
+    if (OperatingSystem.IsLinux() && !asRoot)
+    {
+        await Console.Error.WriteLineAsync("This command restarts the service and must run as root, with sudo.").ConfigureAwait(false);
+        return 2;
+    }
+
+    var password = await ReadAppPasswordAsync(passwordVariable, userName).ConfigureAwait(false);
+    if (password.Length == 0)
+    {
+        await Console.Error.WriteLineAsync("No app password was given. Create one in Nextcloud, under Personal settings, Security.").ConfigureAwait(false);
+        return 2;
+    }
+
+    var server = new NextcloudServer(address, userName, password);
+    if (await services.GetRequiredService<NextcloudImporter>().RequestAsync(server, command.Into, cancellationToken).ConfigureAwait(false) is not { } token)
+    {
+        return 1;
+    }
+
+    if (!asRoot)
+    {
+        // Outside Linux there is no service account to switch to: the files are copied by this process.
+        return await services.GetRequiredService<NextcloudFileCopier>().CopyAsync(server, token, cancellationToken).ConfigureAwait(false) ? 0 : 1;
+    }
+
+    Environment.SetEnvironmentVariable(passwordVariable, password);
+    Environment.SetEnvironmentVariable(tokenVariable, token);
+    return await services.GetRequiredService<IServiceAccountRunner>().RunAsync(["import-nextcloud-files", .. args.Skip(1)], cancellationToken).ConfigureAwait(false);
+}
+
+// From the environment for a script, from the standard input when it is piped, otherwise typed without being shown.
+static async Task<string> ReadAppPasswordAsync(string variable, string userName)
+{
+    if (Environment.GetEnvironmentVariable(variable) is { Length: > 0 } fromEnvironment)
+    {
+        return fromEnvironment;
+    }
+
+    if (Console.IsInputRedirected)
+    {
+        return (await Console.In.ReadLineAsync().ConfigureAwait(false) ?? string.Empty).Trim();
+    }
+
+    await Console.Error.WriteAsync($"App password of {userName} in Nextcloud: ").ConfigureAwait(false);
+    var typed = new System.Text.StringBuilder();
+    for (var key = Console.ReadKey(intercept: true); key.Key != ConsoleKey.Enter; key = Console.ReadKey(intercept: true))
+    {
+        if (key.Key == ConsoleKey.Backspace)
+        {
+            typed.Length = Math.Max(0, typed.Length - 1);
+        }
+        else if (!char.IsControl(key.KeyChar))
+        {
+            typed.Append(key.KeyChar);
+        }
+    }
+
+    await Console.Error.WriteLineAsync().ConfigureAwait(false);
+    return typed.ToString().Trim();
 }

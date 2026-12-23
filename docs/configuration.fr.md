@@ -137,6 +137,18 @@ voir [Si le serveur a été compromis](operations/emergency.fr.md).
 | `Tidhold:Emergency:AdministratorRecoveryRequestFile` | `recover-administrator` | Nom du fichier que `tidholdctl recover-admin` dépose dans le dossier de données. Il nomme le compte et contient l'empreinte du lien et sa date d'expiration. Un nom de fichier seul, sans dossier. |
 | `Tidhold:Emergency:MaximumRecoveryLinkLifetime` | `1.00:00:00` (un jour) | Durée de validité restante maximale d'un lien de récupération au moment où le serveur lit la demande. Un lien valable plus longtemps est refusé. Supérieure à zéro. |
 
+## Migration depuis Nextcloud
+
+`tidholdctl import-nextcloud` dépose une demande dans le dossier de données et redémarre le serveur. Celui-ci crée le
+compte et son lien d'invitation, importe les agendas et carnets d'adresses joints à la demande, écrit le compte rendu à côté
+de la demande avec l'extension `.result`, puis supprime la demande. Il la contrôle comme celles de
+`tidholdctl recover-admin`. Voir [Passer de Nextcloud à Tidhold](guides/nextcloud-migration.fr.md).
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Migration:NextcloudImportRequestFile` | `import-nextcloud` | Nom du fichier que `tidholdctl import-nextcloud` dépose dans le dossier de données. Un nom de fichier seul, sans dossier. |
+| `Tidhold:Migration:MaximumRequestBytes` | `67108864` (64 Mio) | Taille maximale, en octets, d'une demande lue par le serveur, agendas et carnets d'adresses compris. Une demande plus grosse est refusée. Supérieure à zéro. |
+
 ## Fichiers
 
 | Réglage | Défaut | Description |
@@ -736,3 +748,17 @@ Si une valeur manque ou n'est pas valide, l'outil s'arrête avec le code de sort
 | `Tidhold:Backups:ServiceAccountCommand` | `["/usr/sbin/runuser", "-u", "tidhold", "--"]` | Programme et arguments par lesquels `backup` et `restore`, lancés par root, poursuivent leur travail sous le compte `tidhold`. Les copies et les fichiers restaurés appartiennent ainsi à ce compte, et un lien placé dans les données ne peut jamais faire écrire root ailleurs. |
 | `Tidhold:Backups:SystemdDirectory` | `/etc/systemd/system` | Dossier où `backup --enable` écrit les fichiers complémentaires de `tidhold-backup.timer` (planification) et de `tidhold-backup.service` (destination). |
 | `Tidhold:Backups:SystemctlPath` | `/usr/bin/systemctl` | Chemin complet de `systemctl`, lancé par `backup --enable` et `backup --disable`. |
+
+## Import depuis Nextcloud
+
+`tidholdctl import-nextcloud` lit un compte Nextcloud avec l'un de ses mots de passe d'application, demande au serveur de
+créer le compte Tidhold et d'importer ses agendas et carnets d'adresses, puis copie ses fichiers sous le compte du service.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Migration:NextcloudImportRequestFile` | `/var/lib/tidhold/import-nextcloud` | Demande écrite par `import-nextcloud` avant le redémarrage du serveur. Elle doit correspondre au dossier de données du serveur et à `Tidhold:Migration:NextcloudImportRequestFile`. Le compte rendu du serveur est lu à côté, avec l'extension `.result`. |
+| `Tidhold:Migration:MaximumRequestBytes` | `67108864` (64 Mio) | Taille maximale, en octets, de la demande, agendas et carnets d'adresses compris. La même que sur le serveur. Un agenda ou un carnet qui la dépasserait est laissé de côté, et son nom est affiché. |
+| `Tidhold:Migration:InvitationLinkLifetime` | `7.00:00:00` | Durée de validité du lien d'invitation d'un nouveau compte. Supérieure à zéro, et pas plus longue que `Tidhold:Accounts:InvitationLifetime` sur le serveur, qui refuse un lien plus long. |
+| `Tidhold:Migration:RequestTimeout` | `00:02:00` | Attente maximale avant que Nextcloud commence à répondre à un appel. Un téléchargement continue ensuite tant que des données arrivent. |
+| `Tidhold:Migration:MaximumListingBytes` | `16777216` (16 Mio) | Taille maximale, en octets, d'une réponse de Nextcloud à une liste : le compte, ses agendas et carnets d'adresses, ou un dossier. Une réponse plus grosse arrête l'import. Supérieure à zéro. |
+| `Tidhold:Migration:MaximumFolderDepth` | `64` | Profondeur maximale des dossiers copiés sous le dossier personnel. Les dossiers plus profonds sont signalés comme ignorés. Supérieure à zéro. |

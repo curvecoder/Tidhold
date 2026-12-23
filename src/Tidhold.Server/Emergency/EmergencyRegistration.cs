@@ -10,9 +10,9 @@ internal static class EmergencyRegistration
         const string section = EmergencyOptions.SectionName;
         services.AddOptions<EmergencyOptions>()
             .Bind(configuration.GetSection(section))
-            .Validate(options => IsPlainFileName(options.LockdownRequestFile), $"The setting {section}:LockdownRequestFile must be a file name, without a folder, inside the data directory.")
+            .Validate(options => RequestFileName.IsPlain(options.LockdownRequestFile), $"The setting {section}:LockdownRequestFile must be a file name, without a folder, inside the data directory.")
             .Validate(
-                options => IsPlainFileName(options.AdministratorRecoveryRequestFile),
+                options => RequestFileName.IsPlain(options.AdministratorRecoveryRequestFile),
                 $"The setting {section}:AdministratorRecoveryRequestFile must be a file name, without a folder, inside the data directory.")
             .Validate(options => options.MaximumRecoveryLinkLifetime > TimeSpan.Zero, $"The setting {section}:MaximumRecoveryLinkLifetime must be greater than zero.")
             .ValidateOnStart();
@@ -28,12 +28,4 @@ internal static class EmergencyRegistration
         services.AddHostedService(provider => provider.GetRequiredService<AdministratorRecoveryRequest>());
         return services;
     }
-
-    // The requests sit in the data directory itself, which the installation creates for the server's account alone. A folder
-    // in the name would let a setting move them somewhere tidholdctl and the server do not agree on, or out of that directory.
-    private static bool IsPlainFileName(string name) =>
-        !string.IsNullOrWhiteSpace(name)
-        && name is not ("." or "..")
-        && name.IndexOfAny(['/', '\\']) < 0
-        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
 }

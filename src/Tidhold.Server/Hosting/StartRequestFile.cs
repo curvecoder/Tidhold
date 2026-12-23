@@ -13,7 +13,13 @@ internal sealed partial class StartRequestFile(string path, IRequestFileAuthorCh
     /// The lines of the request, or null when there is none, it cannot be read, or it was not written by root. A request from
     /// anyone else is moved aside as refused.
     /// </summary>
-    public async Task<string[]?> ReadAsync(CancellationToken cancellationToken)
+    public Task<string[]?> ReadAsync(CancellationToken cancellationToken) => ReadAsync(long.MaxValue, string.Empty, cancellationToken);
+
+    /// <summary>
+    /// The lines of the request, as <see cref="ReadAsync(CancellationToken)"/> reads them, or null when the request is larger
+    /// than <paramref name="maximumBytes"/>, which is then moved aside as refused with <paramref name="tooLarge"/> as reason.
+    /// </summary>
+    public async Task<string[]?> ReadAsync(long maximumBytes, string tooLarge, CancellationToken cancellationToken)
     {
         if (!File.Exists(path) && new FileInfo(path).LinkTarget is null)
         {
@@ -21,12 +27,17 @@ internal sealed partial class StartRequestFile(string path, IRequestFileAuthorCh
         }
 
         string? refusal;
+        string? tooLargeRefusal = null;
         List<string> lines = [];
         try
         {
             using var file = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             refusal = authors.Refusal(path, file);
-            if (refusal is null)
+            if (refusal is null && RandomAccess.GetLength(file) > maximumBytes)
+            {
+                tooLargeRefusal = tooLarge;
+            }
+            else if (refusal is null)
             {
                 await ReadLinesAsync(file, lines, cancellationToken).ConfigureAwait(false);
             }
@@ -42,6 +53,12 @@ internal sealed partial class StartRequestFile(string path, IRequestFileAuthorCh
         if (refusal is not null)
         {
             Refuse($"it was not written by root: {refusal}");
+            return null;
+        }
+
+        if (tooLargeRefusal is not null)
+        {
+            Refuse(tooLargeRefusal);
             return null;
         }
 

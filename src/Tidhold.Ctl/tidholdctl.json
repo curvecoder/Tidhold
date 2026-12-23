@@ -32,6 +32,14 @@
       "ServiceAccountCommand": [ "/usr/sbin/runuser", "-u", "tidhold", "--" ],
       "SystemdDirectory": "/etc/systemd/system",
       "SystemctlPath": "/usr/bin/systemctl"
+    },
+    "Migration": {
+      "NextcloudImportRequestFile": "/var/lib/tidhold/import-nextcloud",
+      "MaximumRequestBytes": 67108864,
+      "InvitationLinkLifetime": "7.00:00:00",
+      "RequestTimeout": "00:02:00",
+      "MaximumListingBytes": 16777216,
+      "MaximumFolderDepth": 64
     }
   }
 }
