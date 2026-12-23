@@ -253,6 +253,20 @@ public sealed class PasskeyTests
             "a server fault refused as a failed sign-in must still reach the administrator");
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task PasskeySignIn_WhenTheCredentialIsEmpty_AnswersAValidationProblem(string credential)
+    {
+        using var factory = new TidholdServerFactory();
+        var session = await ApiSession.StartAsync(factory, Token);
+
+        using var response = await session.PostAsync("/api/auth/passkey/sign-in", new { credential, rememberMe = false }, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "found by Schemathesis: an empty credential made Identity throw, which answered 500");
+        (await response.Content.ReadAsStringAsync(Token)).Should().Contain("\"credential\"");
+    }
+
     private static async Task<int> PasskeyCountAsync(TidholdServerFactory factory)
     {
         await using var scope = factory.Services.CreateAsyncScope();

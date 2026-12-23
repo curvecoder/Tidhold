@@ -110,7 +110,7 @@ internal sealed class BackupCatalog(IOptions<BackupsOptions> options, TextWriter
         }
     }
 
-    private static string Describe(BackupCopy copy)
+    internal static string Describe(BackupCopy copy)
     {
         if (copy.Manifest is not { } manifest)
         {
@@ -123,6 +123,10 @@ internal sealed class BackupCatalog(IOptions<BackupsOptions> options, TextWriter
             $"{copy.Name}  {manifest.FinishedAt.UtcDateTime:yyyy-MM-dd HH:mm} UTC  {ByteSizeFormatter.Format(manifest.Totals.Bytes)} ({ByteSizeFormatter.Format(manifest.Totals.CopiedBytes)} new)  {manifest.Totals.Files} files  {check}");
     }
 
+    /// <summary>The manifest <paramref name="content"/> holds, or null when it lacks a part. Throws <see cref="JsonException"/> when it is not JSON.</summary>
+    internal static BackupManifest? ManifestOf(byte[] content) =>
+        JsonSerializer.Deserialize<BackupManifest>(content, BackupManifest.Json) is { } manifest && manifest.IsWellFormed() ? manifest : null;
+
     // The destination can be written by the service account, so its files are read with care: no link, no pipe, a bounded size.
     private static BackupCopy Read(string folder)
     {
@@ -130,7 +134,7 @@ internal sealed class BackupCatalog(IOptions<BackupsOptions> options, TextWriter
         try
         {
             var content = NoFollowFile.ReadRegular(Path.Combine(folder, BackupManifest.FileName), BackupManifest.MaximumBytes);
-            return new BackupCopy(name, folder, content is null ? null : JsonSerializer.Deserialize<BackupManifest>(content, BackupManifest.Json));
+            return new BackupCopy(name, folder, content is null ? null : ManifestOf(content));
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {

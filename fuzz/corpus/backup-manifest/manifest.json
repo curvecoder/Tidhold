@@ -1,0 +1,1 @@
+{"format":1,"startedAt":"2026-12-23T03:00:00Z","finishedAt":"2026-12-23T03:10:00Z","databaseFile":"tidhold.db","keysDirectory":"keys","locations":[],"settingsPaths":[],"totals":{"files":3,"bytes":1024,"copiedBytes":10},"check":{"passed":true,"databaseIntegrity":"ok","sampledFiles":3,"problems":[],"problemCount":0}}

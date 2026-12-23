@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/fuzz/">
+    <Project Path="fuzz/Tidhold.Fuzz/Tidhold.Fuzz.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Tidhold.Ctl/Tidhold.Ctl.csproj" />
     <Project Path="src/Tidhold.Server/Tidhold.Server.csproj" />
@@ -6,6 +9,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Tidhold.Architecture.Tests/Tidhold.Architecture.Tests.csproj" />
     <Project Path="tests/Tidhold.Ctl.Tests/Tidhold.Ctl.Tests.csproj" />
+    <Project Path="tests/Tidhold.Fuzz.Tests/Tidhold.Fuzz.Tests.csproj" />
     <Project Path="tests/Tidhold.SecurityScan.Tests/Tidhold.SecurityScan.Tests.csproj" />
     <Project Path="tests/Tidhold.Server.Tests/Tidhold.Server.Tests.csproj" />
     <Project Path="tests/Tidhold.Tests.E2E/Tidhold.Tests.E2E.csproj" />

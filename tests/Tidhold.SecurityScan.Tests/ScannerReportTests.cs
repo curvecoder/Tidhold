@@ -57,4 +57,65 @@ public sealed class ScannerReportTests
             new Finding("testssl", "BREACH", "potentially VULNERABLE, gzip", Risk.Medium, "cloud.example.com/203.0.113.4:443"),
         ]);
     }
+
+    [Fact]
+    public void ReadSchemathesis_WhenChecksFailed_ReturnsOneFindingPerCheckRatedByWhatItMeans()
+    {
+        const string report = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <testsuites errors="1" failures="3" tests="4">
+              <testsuite name="schemathesis">
+                <testcase name="POST /api/account/api-tokens">
+                  <failure type="failure" message="ST103, ST202">1. Test Case ID: eKqVUJ
+
+            - ST202 Schema-valid request rejected
+
+                Valid data should have been accepted
+
+            - ST103 Undocumented status code
+
+                Received: 400</failure>
+                </testcase>
+                <testcase name="GET /api/files">
+                  <failure type="failure" message="ST101">- ST101 Server error</failure>
+                </testcase>
+                <testcase name="GET /api/admin/users">
+                  <failure type="failure" message="ST401">- ST401 Authentication declared but not enforced</failure>
+                </testcase>
+                <testcase name="GET /api/files/content"><skipped /></testcase>
+                <testcase name="GET /dav/{path}">
+                  <error type="error">Schema Error
+
+            Path parameter 'path' is not defined</error>
+                </testcase>
+              </testsuite>
+            </testsuites>
+            """;
+
+        var findings = ScannerReport.ReadSchemathesis(report);
+
+        findings.Should().BeEquivalentTo([
+            new Finding("schemathesis", "ST202", "Schema-valid request rejected", Risk.Low, "POST /api/account/api-tokens"),
+            new Finding("schemathesis", "ST103", "Undocumented status code", Risk.Low, "POST /api/account/api-tokens"),
+            new Finding("schemathesis", "ST101", "Server error", Risk.High, "GET /api/files"),
+            new Finding("schemathesis", "ST401", "Authentication declared but not enforced", Risk.Critical, "GET /api/admin/users"),
+            new Finding("schemathesis", "schema-error", "Schema Error", Risk.Info, "GET /dav/{path}"),
+        ]);
+    }
+
+    [Fact]
+    public void ReadSchemathesis_WhenTheServerStoppedAnswering_ReturnsAHighFinding()
+    {
+        const string report = """
+            <testsuites><testsuite name="schemathesis">
+              <testcase name="Server"><error type="error">Server Unavailable
+
+            https://host.docker.internal:5001 stopped responding.</error></testcase>
+            </testsuite></testsuites>
+            """;
+
+        var findings = ScannerReport.ReadSchemathesis(report);
+
+        findings.Should().ContainSingle().Which.Should().Be(new Finding("schemathesis", "server-unavailable", "Server Unavailable", Risk.High, "Server"));
+    }
 }

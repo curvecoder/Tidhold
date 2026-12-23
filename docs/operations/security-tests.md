@@ -1,8 +1,9 @@
 # Running the security test suite
 
-`scripts/Test-Security.ps1` attacks a throwaway copy of Tidhold with OWASP ZAP and Nuclei, and, when asked, checks the TLS
-set-up of your deployed front with testssl.sh. Run it before each release and after changes to sign-in, headers or public
-pages. The decision is recorded in ADR 0014.
+`scripts/Test-Security.ps1` attacks a throwaway copy of Tidhold with OWASP ZAP, Nuclei and Schemathesis, and, when asked,
+checks the TLS set-up of your deployed front with testssl.sh. Run it before each release and after changes to sign-in,
+headers or public pages. The decisions are recorded in ADR 0014 and ADR 0053. `scripts/Test-Fuzz.ps1` fuzzes the parsers
+themselves (see [Fuzzing the parsers](#fuzzing-the-parsers)).
 
 ## What it does
 
@@ -15,14 +16,18 @@ pages. The decision is recorded in ADR 0014.
    every route.
 3. Runs the scanners:
    - **ZAP API scan**: active attacks on every route of the OpenAPI document, signed in as the administrator. Excluded:
-     routes that would end the scanner's own session (sign-out, password, authenticator, recovery codes, passkeys), and
-     storage locations and home moves, which accept any folder of the machine and would let the attacks write outside the
+     routes that would end the scanner's own session (sign-out, password, authenticator, recovery codes, passkeys), the
+     restart of the server, which would end every scan, and storage locations and home moves, which accept any folder of the machine and would let the attacks write outside the
      throwaway data folder. The integration tests cover those routes. The list, with a reason for each route, is in
      `security/excluded-routes.json`: the seeding removes those routes from the API document ZAP imports, since ZAP's own
      exclusion list does not reliably stop its API scan, and the same list keeps ZAP's spiders off them.
    - **ZAP baseline scans**: passive checks of the interface and of the public link page.
    - **Nuclei**: its templates, except denial of service, against the interface and the public link page, without the
      interaction server (`-ni`), so that nothing leaves the machine.
+   - **Schemathesis**: requests generated from the same API document, valid and invalid, signed in as the administrator.
+     Its checks report server errors, invalid data accepted, authentication not enforced, one user's object returned to
+     another, and answers that do not match the document. WebDAV routes are left out: the document gives their paths
+     without their parameters, and the integration tests and litmus cover them.
    - **testssl.sh**, only with `-TlsHost`: protocols, ciphers, certificate and known TLS flaws of the given host.
 4. Checks that the administrator session still works, so that the scans did not test only the sign-in wall, and that no
    storage location outside the data folder was registered. Either failure stops the run.
@@ -40,8 +45,8 @@ check those protections.
   address from its containers: the run then stops when the first scanner cannot connect.
 - The .NET SDK and Node.js, as for building the server.
 - The .NET development certificate, trusted: `dotnet dev-certs https --trust`.
-- The images `zaproxy/zap-stable`, `projectdiscovery/nuclei` and `ghcr.io/testssl/testssl.sh:3.2`. Docker downloads them on
-  the first run (about 5 GB). Nuclei also downloads its templates from GitHub on its first run and keeps them in the Docker
+- The images `zaproxy/zap-stable`, `projectdiscovery/nuclei`, `schemathesis/schemathesis:stable` and
+  `ghcr.io/testssl/testssl.sh:3.2`. Docker downloads them on the first run (about 5 GB). Nuclei also downloads its templates from GitHub on its first run and keeps them in the Docker
   volume `tidhold-nuclei`.
 
 ## Running it
@@ -72,7 +77,9 @@ visitors reach.
 | `-NucleiImage` | `projectdiscovery/nuclei` | Nuclei image. |
 | `-TestsslImage` | `ghcr.io/testssl/testssl.sh:3.2` | testssl.sh image. |
 | `-NucleiVolume` | `tidhold-nuclei` | Docker volume that keeps the Nuclei templates between runs. |
-| `-SkipZap`, `-SkipNuclei` | off | Leave a scanner out. |
+| `-SchemathesisImage` | `schemathesis/schemathesis:stable` | Schemathesis image. |
+| `-SchemathesisMaxExamples` | `50` | Requests Schemathesis generates for each operation and phase. |
+| `-SkipZap`, `-SkipNuclei`, `-SkipSchemathesis` | off | Leave a scanner out. |
 
 ## Reading the result
 
@@ -81,10 +88,11 @@ The script ends with a summary, also written to `summary.md` in the report folde
 - **PASSED** (exit code 0): no finding at or above `-FailOn` is left unaccepted.
 - **FAILED** (exit code 1): the **Blocking** table lists the findings to fix or to accept.
 - **INCOMPLETE** (exit code 1): a scanner ran but wrote no report, so what it covers was not tested.
-- **NOT RUN** (exit code 3): no report was found, for example with both `-SkipZap` and `-SkipNuclei`. Nothing was scanned.
+- **NOT RUN** (exit code 3): no report was found, for example with `-SkipZap`, `-SkipNuclei` and `-SkipSchemathesis`.
+  Nothing was scanned.
 
 The full reports stay beside it: `zap-api.html`, `zap-baseline.html`, `zap-public.html` (open them in a browser),
-`nuclei.jsonl`, `testssl.json`, and `server.log` and `security.log` from the instance.
+`nuclei.jsonl`, `schemathesis.xml`, `testssl.json`, and `server.log` and `security.log` from the instance.
 
 ## Accepting a finding
 
@@ -99,13 +107,46 @@ When a finding is not a flaw in Tidhold (a scanner rule that does not apply, a h
 }
 ```
 
-`tool` is `zap`, `nuclei` or `testssl`. `id` is the ZAP plugin id, the Nuclei template id or the testssl.sh check id, as
-shown in the summary. An optional `where` limits the acceptance to findings whose location contains it. Use it for what
+`tool` is `zap`, `nuclei`, `schemathesis` or `testssl`. `id` is the ZAP plugin id, the Nuclei template id, the
+Schemathesis check code (`ST101` and so on) or the testssl.sh check id, as shown in the summary. Schemathesis findings
+are rated by what the check means: authentication not enforced or another user's object (`ST401`, `ST402`) critical,
+server errors (`ST101`, `ST102`, `ST121`) and a server that stopped answering high, invalid data accepted (`ST201`,
+`ST203`, `ST301`) medium, and answers that differ from the document low. An optional `where` limits the acceptance to findings whose location contains it. Use it for what
 only concerns the throwaway instance, such as its development certificate (`"where": "host.docker.internal"`), so that the
 same finding on your real front still fails the run. The shipped file accepts that way the four testssl.sh findings of
 `-TlsHost local` that come from the development certificate and Windows' TLS library: `cert_chain_of_trust`,
 `cert_revocation`, `overall_grade` and `FS_KEMs`. Acceptances that no finding matches any more are listed at the end of the summary, so that the file
 does not keep stale entries.
+
+## Fuzzing the parsers
+
+`scripts/Test-Fuzz.ps1` feeds the parsers of Tidhold with inputs that AFL++ generates and mutates, guided by the code each
+input reaches. The targets are the parsers that read bytes chosen by others: calendar objects and contacts (`icalendar`,
+`vcard`), calendar and contacts files (`calendar-file`, `contacts-file`), CalDAV and WebDAV request bodies (`pim-xml`,
+`dav-xml`), paths (`relative-path`), the request files tidholdctl hands the server (`recovery-order`, `nextcloud-order`),
+what the server answers to tidholdctl (`nextcloud-result`), backups (`backup-status`, `backup-manifest`) and version
+numbers (`release-version`).
+
+```powershell
+./scripts/Test-Fuzz.ps1
+./scripts/Test-Fuzz.ps1 -Target vcard,icalendar -Seconds 900
+```
+
+The script publishes `fuzz/Tidhold.Fuzz` for Linux, builds the image of `fuzz/Dockerfile` (AFL++ with .NET and SharpFuzz,
+about 11 GB the first time), then fuzzes each target in turn, starting from its seeds in `fuzz/corpus/<target>`.
+
+| Parameter | Default | Effect |
+|-----------|---------|--------|
+| `-Target` | every target | Targets to fuzz. |
+| `-Seconds` | `300` | Time spent on each target. |
+| `-TimeoutMilliseconds` | `5000` | Time after which an input counts as a hang. |
+| `-Image` | `tidhold-fuzz` | Name of the image built from `fuzz/Dockerfile`. |
+| `-OutputDirectory` | `<ARTIFACTS_ROOT>/Tidhold/fuzz/<date-time>` | Folder of the AFL++ output. |
+
+An input that made a parser throw an exception it does not handle, or run past the time limit, is copied to
+`fuzz/findings/<target>` and the script exits with 1. `tests/Tidhold.Fuzz.Tests` replays every seed and every finding in
+each build, so a finding fails `verify.ps1` until its parser is fixed. Keep the file once the parser is fixed: it stays
+as the regression test. A seed that reaches a part of a parser the others do not can be added to `fuzz/corpus/<target>`.
 
 ## Testing WebDAV with a real client
 

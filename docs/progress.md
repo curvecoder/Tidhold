@@ -242,3 +242,20 @@
   without UID gets one derived from its content, so a second import reports it unchanged.
 - Not verified on real devices: calendars and contacts clients, the installable app, a Google export imported by hand.
 - Next: release v0.9.0 when the maintainer asks.
+
+## 2026-12-23: v0.9.0 and v0.10.0 released, lots T47 to T51 done
+
+- v0.9.0, then v0.10.0 built without paths of the build machine (`ea32345`). v0.10.0 is the only release left on GitHub.
+- T47 (`d4b965c`, ADR 0050): `tidholdctl backup` and `restore`, hard-linked copies, check of each copy, systemd timer.
+- T47b (`9b72683`, ADR 0051): `get-tidhold.sh` probes bubblewrap under the service restrictions and relaxes only what it
+  needs in `sandbox.conf`. Running the script again repairs the sandbox. Failed previews are reported as failures.
+  Not verified under systemd: the test container has none.
+- T48 (`74a6c33`, ADR 0052): `tidholdctl import-nextcloud` over the network, one account at a time. Tested against a
+  fake Nextcloud only.
+- T51 (ADR 0053): `scripts/Test-Fuzz.ps1` runs SharpFuzz and AFL++ in Docker on 13 parser targets, and
+  `tests/Tidhold.Fuzz.Tests` replays seeds and findings in each build. Schemathesis runs in `Test-Security.ps1`.
+  Found: a backup manifest without `check` crashed `tidholdctl backup list`, an empty passkey credential answered 500,
+  invalid bytes in an XML declaration made .NET's reader throw `ArgumentOutOfRangeException` (500 on WebDAV and CalDAV,
+  a crash of the Nextcloud import), and the restart route stopped the scanned instance (now excluded). Below the threshold, Schemathesis reports that the
+  API document lists only the success answers of most routes and none of their validation rules (ST103, ST202).
+- Next: T50 (preparation of 1.0), then T49 (Web Push).

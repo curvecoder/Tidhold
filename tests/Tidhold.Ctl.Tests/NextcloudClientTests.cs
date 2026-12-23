@@ -67,6 +67,19 @@ public sealed class NextcloudClientTests
     }
 
     [Fact]
+    public async Task ListFolderAsync_WhenTheXmlDeclarationHoldsInvalidBytes_SaysNextcloudAnsweredSomethingElse()
+    {
+        // These bytes make .NET's XML reader throw ArgumentOutOfRangeException (found by AFL++, fuzz/findings/dav-xml).
+        var answer = Convert.FromHexString("3C3F786D6C2076657273696F6E3D22312E308B8B8B8B8B8B8BCECECECECECECECECECECECECECECECECECECECECECECECECECECECECECE8B8B8B223F3E3C446F6E3D22312E306E733A443D22726E3A78223E3C443E3C444E70726F703E3C5A3A6F723E41");
+        using var nextcloud = new FakeNextcloud { PropFindAnswer = answer };
+        using var http = new HttpClient(nextcloud);
+
+        var listing = () => Client(http).ListFolderAsync("ana", string.Empty, Token);
+
+        (await listing.Should().ThrowAsync<NextcloudException>()).Which.Message.Should().Contain("other than WebDAV");
+    }
+
+    [Fact]
     public async Task ListFolderAsync_WhenNamesAreEscaped_ReadsThemDecodedWithTheirSizesAndDates()
     {
         using var nextcloud = new FakeNextcloud();

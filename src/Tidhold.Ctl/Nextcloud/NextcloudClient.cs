@@ -217,8 +217,10 @@ internal sealed class NextcloudClient(HttpClient http, NextcloudServer server, l
                 .Select(entry => (Href: (string?)entry.Element(Dav + "href") ?? string.Empty, Properties: Found(entry)))
                 .Where(entry => entry.Href.Length > 0)];
         }
-        catch (XmlException exception)
+        catch (Exception exception) when (exception is XmlException or ArgumentOutOfRangeException)
         {
+            // .NET's reader throws ArgumentOutOfRangeException instead of XmlException on some invalid bytes in the XML
+            // declaration (found by AFL++, fuzz/findings/dav-xml).
             throw new NextcloudException($"Nextcloud answered something other than WebDAV for {what}: {exception.Message}");
         }
     }

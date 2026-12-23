@@ -79,6 +79,12 @@ internal static class PimRequestBody
             return new PimXmlBody(null, body.RefusalStatus);
         }
 
+        return ParseXml(bytes, maximumBytes);
+    }
+
+    /// <summary>The XML document <paramref name="bytes"/> hold, as <see cref="ReadXmlAsync"/> reads a body.</summary>
+    public static PimXmlBody ParseXml(byte[] bytes, int maximumBytes)
+    {
         if (bytes.All(value => value is (byte)' ' or (byte)'\r' or (byte)'\n' or (byte)'\t'))
         {
             return new PimXmlBody(null, null);
@@ -103,9 +109,11 @@ internal static class PimRequestBody
             using var reader = XmlReader.Create(stream, settings);
             return new PimXmlBody(XDocument.Load(reader, LoadOptions.None), null);
         }
-        catch (XmlException)
+        catch (Exception exception) when (exception is XmlException or ArgumentOutOfRangeException)
         {
             // A malformed body, or one with a document type, is the client's mistake: the request is refused with 400.
+            // .NET's reader throws ArgumentOutOfRangeException instead of XmlException on some invalid bytes in the XML
+            // declaration (found by AFL++, fuzz/findings/dav-xml).
             return new PimXmlBody(null, StatusCodes.Status400BadRequest);
         }
     }

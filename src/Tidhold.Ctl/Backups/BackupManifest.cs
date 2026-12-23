@@ -30,6 +30,18 @@ internal sealed record BackupManifest(
     public const long MaximumBytes = 1 << 20;
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    /// <summary>
+    /// Whether every part a manifest holds is there. The destination can be written by the service account, and JSON leaves
+    /// out what it does not name, so a manifest read back may lack parts that its type says are never null.
+    /// </summary>
+    public bool IsWellFormed() =>
+        DatabaseFile is not null
+        && KeysDirectory is not null
+        && Locations is not null && Locations.All(location => location is { Id: not null, Name: not null, RootPath: not null })
+        && SettingsPaths is not null && SettingsPaths.All(path => path is not null)
+        && Totals is not null
+        && Check is { DatabaseIntegrity: not null, Problems: not null } && Check.Problems.All(problem => problem is not null);
 }
 
 /// <summary>A storage location of the copied database, by the identifier that names its folder in the copy.</summary>

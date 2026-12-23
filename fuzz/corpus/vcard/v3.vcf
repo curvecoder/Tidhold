@@ -1,0 +1,8 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:ben-1@seed
+FN:Ben Martin
+N:Martin;Ben;;;
+TEL;TYPE=CELL:+33 6 00 00 00 00
+EMAIL:ben@example.org
+END:VCARD

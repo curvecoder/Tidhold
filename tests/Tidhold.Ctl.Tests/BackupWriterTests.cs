@@ -237,6 +237,22 @@ public sealed class BackupWriterTests
         lines.Should().Contain(line => line.StartsWith(first, StringComparison.Ordinal) && line.Contains(" B", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"check":null}""")]
+    [InlineData("""{"format":1,"databaseFile":"tidhold.db","keysDirectory":"keys","locations":[null],"settingsPaths":[],"totals":{},"check":{"databaseIntegrity":"ok","problems":[]}}""")]
+    public async Task ListAsync_WhenTheManifestLacksAPart_ListsTheCopyWithoutManifest(string content)
+    {
+        using var fixture = new BackupFixture();
+        var copy = await fixture.BackUpAsync();
+        await File.WriteAllTextAsync(Path.Combine(fixture.CopyFolder(copy), "manifest.json"), content, Token);
+
+        await fixture.Catalog.ListAsync(Token);
+
+        fixture.Catalog.Find(copy).Should().BeOfType<BackupCopy>().Which.Manifest.Should().BeNull("a manifest the service account may have written is read with care");
+        fixture.Output.ToString().Should().Contain(copy);
+    }
+
     [Fact]
     public async Task Find_WhenTheManifestIsALinkToAFileOverTheLimit_GivesACopyWithoutManifest()
     {

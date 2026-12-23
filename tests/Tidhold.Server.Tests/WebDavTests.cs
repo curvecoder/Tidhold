@@ -482,6 +482,20 @@ public sealed class WebDavTests
     }
 
     [Fact]
+    public async Task Proppatch_WhenTheXmlDeclarationHoldsInvalidBytes_IsRefusedWith400()
+    {
+        using var factory = new TidholdServerFactory();
+        using var client = await SignedInDavClientAsync(factory, "ana");
+        (await client.PutAsync(new Uri("/dav/a.txt", UriKind.Relative), new StringContent("a"), Token)).Dispose();
+        // Found by AFL++ (fuzz/findings/dav-xml): .NET's asynchronous XML reader throws ArgumentOutOfRangeException on it.
+        var body = Convert.FromHexString("3C3F786D6C2076657273696F6E3D22312E308B8B8B8B8B8B8BCECECECECECECECECECECECECECECECECECECECECECECECECECECECECECE8B8B8B223F3E3C446F6E3D22312E306E733A443D22726E3A78223E3C443E3C444E70726F703E3C5A3A6F723E41");
+
+        using var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod("PROPPATCH"), "/dav/a.txt") { Content = new ByteArrayContent(body) }, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Post_OnAPath_IsRefusedWith405()
     {
         using var factory = new TidholdServerFactory();

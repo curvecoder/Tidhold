@@ -1132,6 +1132,7 @@
   "server.tidhold-is-not-available-from-this": "Tidhold n'est pas accessible depuis ce réseau.",
   "server.enter-your-user-name-and-password-again": "Saisissez de nouveau votre nom d'utilisateur et votre mot de passe.",
   "server.give-a-name-of-1-to-characters": "Donnez un nom de 1 à {nameMaximumLength} caractères.",
+  "server.sign-in-with-the-passkey-your-browser": "Connectez-vous avec la clé d'accès que propose votre navigateur.",
   "server.give-the-passkey-a-name-such-as": "Donnez un nom à la clé d'accès, par exemple celui de l'appareil qui la porte.",
   "server.its-files-are-no-longer-on-the": "Ses fichiers ne sont plus sur le disque. Il a été retiré de la corbeille.",
   "server.links-are-made-on-your-own-files": "Les liens ne se créent que sur vos propres fichiers.",

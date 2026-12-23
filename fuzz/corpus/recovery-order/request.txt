@@ -1,0 +1,4 @@
+user-name=ana
+make-administrator=true
+expires-at=2026-12-30T09:00:00.0000000+00:00
+token-hash=eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg

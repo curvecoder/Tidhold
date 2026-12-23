@@ -31,9 +31,11 @@ internal static class DavRequestBody
                 }
             }
         }
-        catch (XmlException)
+        catch (Exception exception) when (exception is XmlException or ArgumentOutOfRangeException)
         {
             // A malformed body, or one with a document type, is the client's mistake: the request is refused with 400.
+            // .NET's asynchronous reader throws ArgumentOutOfRangeException instead of XmlException on some invalid bytes
+            // in the XML declaration (found by AFL++, fuzz/findings/dav-xml).
             return null;
         }
 

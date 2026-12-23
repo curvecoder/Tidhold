@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Tidhold.Ctl.Tests" />
+    <InternalsVisibleTo Include="Tidhold.Fuzz" />
   </ItemGroup>
 
   <ItemGroup>

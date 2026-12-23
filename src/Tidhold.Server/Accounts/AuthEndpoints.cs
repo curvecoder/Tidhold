@@ -71,7 +71,9 @@ internal static class AuthEndpoints
         TypedResults.Content(await signIn.MakePasskeyRequestOptionsAsync(user: null).ConfigureAwait(false), "application/json");
 
     private static async Task<IResult> PasskeySignInAsync(HttpContext context, PasskeySignInRequest request, PasskeySignInService signIn) =>
-        ToResponse(context, await signIn.SignInAsync(context, request).ConfigureAwait(false), PasskeyFailureDetail);
+        AccountInputLimits.Check(request) is { } empty
+            ? TypedResults.ValidationProblem(empty)
+            : ToResponse(context, await signIn.SignInAsync(context, request).ConfigureAwait(false), PasskeyFailureDetail);
 
     private static async Task<NoContent> SignOutAsync(SignInManager<TidholdUser> signIn)
     {

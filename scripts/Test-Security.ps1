@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-Runs the security test suite (ADR 0014): OWASP ZAP and Nuclei against a throwaway local instance, testssl.sh against the
-owner's deployed front when -TlsHost is given.
+Runs the security test suite (ADR 0014): OWASP ZAP, Nuclei and Schemathesis (ADR 0053) against a throwaway local instance,
+testssl.sh against the owner's deployed front when -TlsHost is given.
 
 .DESCRIPTION
 Publishes the server, starts it on the loopback address with a temporary data folder, seeds it with an administrator signed
@@ -22,11 +22,16 @@ param (
     [string]$NucleiImage = "projectdiscovery/nuclei",
     [string]$TestsslImage = "ghcr.io/testssl/testssl.sh:3.2",
     [string]$NucleiVolume = "tidhold-nuclei",
+    [string]$SchemathesisImage = "schemathesis/schemathesis:stable",
+    [int]$SchemathesisMaxExamples = 50,
     [switch]$SkipZap,
-    [switch]$SkipNuclei
+    [switch]$SkipNuclei,
+    [switch]$SkipSchemathesis
 )
 
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 does not load this assembly, and the wait for the instance catches one of its exceptions.
+Add-Type -AssemblyName System.Net.Http
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
@@ -126,7 +131,7 @@ $sessionFile = $null
 $expectedReports = @()
 $savedEnvironment = @{}
 try {
-    Write-Step "1/6 Checking Docker and building the server and the scan tool"
+    Write-Step "1/7 Checking Docker and building the server and the scan tool"
     docker version --format "{{.Server.Version}}" | Out-Null
     Assert-LastExitCode "Docker is not running. Start Docker Desktop (or the Docker service), then try again."
     New-Item -ItemType Directory -Force $ReportDirectory | Out-Null
@@ -142,7 +147,7 @@ try {
     dotnet build $scanTool -c Release -v q -nologo
     Assert-LastExitCode "Failed to build the scan tool."
 
-    Write-Step "2/6 Starting a throwaway instance on the loopback address"
+    Write-Step "2/7 Starting a throwaway instance on the loopback address"
     $port = Get-FreePort
     $url = "https://localhost:$port"
     # Under the artifacts folder rather than the shared temporary folder: the setup code written there claims the instance.
@@ -169,7 +174,7 @@ try {
         -RedirectStandardOutput $logFile -RedirectStandardError (Join-Path $ReportDirectory "server-errors.log")
     Wait-Ready $url $server $logFile
 
-    Write-Step "3/6 Seeding the instance"
+    Write-Step "3/7 Seeding the instance"
     dotnet run --project $scanTool -c Release --no-build --no-launch-profile -- seed --url $url --data $dataDirectory --output $ReportDirectory --timeout $RequestTimeoutSeconds --excluded $excludedRoutesFile
     Assert-LastExitCode "Failed to seed the test instance."
     $sessionFile = Join-Path $ReportDirectory "session.json"
@@ -178,7 +183,7 @@ try {
     # Containers reach the host loopback through this name (Docker Desktop, or --add-host on Linux).
     $target = "https://host.docker.internal:$port"
 
-    Write-Step "4/6 OWASP ZAP"
+    Write-Step "4/7 OWASP ZAP"
     if ($SkipZap) {
         Write-Host "Skipped (-SkipZap)." -ForegroundColor Yellow
     }
@@ -190,7 +195,7 @@ try {
         $expectedReports += "zap-api.json", "zap-baseline.json", "zap-public.json"
     }
 
-    Write-Step "5/6 Nuclei"
+    Write-Step "5/7 Nuclei"
     if ($SkipNuclei) {
         Write-Host "Skipped (-SkipNuclei)." -ForegroundColor Yellow
     }
@@ -202,7 +207,26 @@ try {
         $expectedReports += "nuclei.jsonl"
     }
 
-    Write-Step "6/6 testssl.sh"
+    Write-Step "6/7 Schemathesis"
+    if ($SkipSchemathesis) {
+        Write-Host "Skipped (-SkipSchemathesis)." -ForegroundColor Yellow
+    }
+    else {
+        # Generates requests from the API document, valid and invalid, signed in as the seeded administrator. The checks
+        # that judge the answers are read by the evaluation from the JUnit report. Its exit code only says a check failed.
+        # WebDAV routes are left out: the document gives their path without its parameters, and litmus and the integration
+        # tests cover them.
+        docker run --rm -v "${ReportDirectory}:/out" $SchemathesisImage run /out/openapi.json --url $target --exclude-path-regex "^/dav" `
+            -H "Cookie: $($session.cookieHeader)" -H "$($session.antiforgeryHeader): $($session.antiforgeryToken)" `
+            --checks all --max-examples $SchemathesisMaxExamples --request-timeout $RequestTimeoutSeconds --tls-verify false `
+            --report junit --report-junit-path /out/schemathesis.xml
+        if (-not (Test-Path (Join-Path $ReportDirectory "schemathesis.xml"))) {
+            throw "Schemathesis wrote no report (exit code: $LASTEXITCODE)."
+        }
+        $expectedReports += "schemathesis.xml"
+    }
+
+    Write-Step "7/7 testssl.sh"
     if ($TlsHost) {
         # "local" tests the throwaway instance itself, which checks the plumbing and Kestrel's own TLS defaults.
         $tlsTarget = if ($TlsHost -eq "local") { "host.docker.internal:$port" } else { $TlsHost }

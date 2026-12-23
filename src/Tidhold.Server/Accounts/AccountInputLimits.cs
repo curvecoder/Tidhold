@@ -26,6 +26,12 @@ internal sealed class AccountInputLimits(IOptions<AccountOptions> options, IOpti
 
     public static Dictionary<string, string[]>? Check(SecondFactorSignInRequest request) => Errors(Field("code", request.Code, CodeMaximumLength));
 
+    // Identity throws on an empty assertion rather than refusing it, which would answer a server error.
+    public static Dictionary<string, string[]>? Check(PasskeySignInRequest request) =>
+        string.IsNullOrWhiteSpace(request.Credential)
+            ? new Dictionary<string, string[]>(StringComparer.Ordinal) { ["credential"] = ["Sign in with the passkey your browser offers."] }
+            : null;
+
     public static Dictionary<string, string[]>? Check(RecoveryCodeSignInRequest request) => Errors(Field("code", request.Code, CodeMaximumLength));
 
     public Dictionary<string, string[]>? Check(CurrentPasswordRequest request) => Errors(Password("currentPassword", request.CurrentPassword));

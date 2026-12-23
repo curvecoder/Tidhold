@@ -1,9 +1,10 @@
 # Lancer les tests de sécurité
 
-Le script `scripts/Test-Security.ps1` attaque une copie jetable de Tidhold avec OWASP ZAP et Nuclei. Si vous le lui
-demandez, il vérifie aussi avec testssl.sh la configuration TLS du frontal de votre serveur en production. Lancez-le
-avant chaque version, ainsi qu'après toute modification de la connexion, des en-têtes ou des pages publiques. Ce choix
-est justifié dans l'ADR 0014.
+Le script `scripts/Test-Security.ps1` attaque une copie jetable de Tidhold avec OWASP ZAP, Nuclei et Schemathesis. Si
+vous le lui demandez, il vérifie aussi avec testssl.sh la configuration TLS du frontal de votre serveur en production.
+Lancez-le avant chaque version, ainsi qu'après toute modification de la connexion, des en-têtes ou des pages publiques.
+Ces choix sont justifiés dans les ADR 0014 et 0053. Le script `scripts/Test-Fuzz.ps1` soumet quant à lui les analyseurs
+eux-mêmes à du fuzzing (voir [Fuzzing des analyseurs](#fuzzing-des-analyseurs)).
 
 ## Ce que fait le script
 
@@ -19,6 +20,7 @@ est justifié dans l'ADR 0014.
      l'administrateur. Certaines routes sont exclues :
      - celles qui mettraient fin à la session du scanner (déconnexion, mot de passe, application d'authentification,
        codes de secours, clés d'accès) ;
+     - celle qui redémarre le serveur, ce qui interromprait toutes les analyses ;
      - celles des emplacements de stockage et du déplacement des dossiers personnels : elles acceptent n'importe quel
        dossier de la machine, et les attaques pourraient alors écrire hors du dossier de données jetable.
 
@@ -29,6 +31,11 @@ est justifié dans l'ADR 0014.
    - **Analyses de base ZAP** : contrôles passifs de l'interface et de la page d'un lien public.
    - **Nuclei** : tous ses modèles sauf ceux de déni de service, sur l'interface et la page du lien public. Le serveur
      d'interaction est désactivé (`-ni`) pour que rien ne sorte de la machine.
+   - **Schemathesis** : des requêtes, valides ou non, construites à partir du même document d'API et envoyées avec la
+     session de l'administrateur. Ses contrôles signalent les erreurs du serveur, les données invalides acceptées,
+     l'authentification non exigée, l'objet d'un utilisateur renvoyé à un autre et les réponses qui s'écartent du
+     document. Les routes WebDAV sont laissées de côté : le document donne leurs chemins sans leurs paramètres, et elles
+     sont couvertes par les tests d'intégration et par litmus.
    - **testssl.sh**, seulement avec `-TlsHost` : protocoles, suites de chiffrement, certificat et failles TLS connues
      de l'hôte indiqué.
 4. Il vérifie que la session de l'administrateur fonctionne toujours, pour s'assurer que les analyses n'ont pas
@@ -50,8 +57,8 @@ bloqués. Ces protections sont vérifiées par les tests d'intégration.
   échoue à se connecter.
 - Le SDK .NET et Node.js, comme pour compiler le serveur.
 - Le certificat de développement .NET, approuvé : `dotnet dev-certs https --trust`.
-- Les images `zaproxy/zap-stable`, `projectdiscovery/nuclei` et `ghcr.io/testssl/testssl.sh:3.2`. Docker les télécharge
-  au premier lancement (environ 5 Go). Lors de son premier lancement, Nuclei télécharge aussi ses modèles depuis GitHub
+- Les images `zaproxy/zap-stable`, `projectdiscovery/nuclei`, `schemathesis/schemathesis:stable` et
+  `ghcr.io/testssl/testssl.sh:3.2`. Docker les télécharge au premier lancement (environ 5 Go). Lors de son premier lancement, Nuclei télécharge aussi ses modèles depuis GitHub
   et les conserve dans le volume Docker `tidhold-nuclei`.
 
 ## Lancement
@@ -82,7 +89,9 @@ Kestrel. Derrière Nginx Proxy Manager, c'est toutefois le frontal que les visit
 | `-NucleiImage` | `projectdiscovery/nuclei` | Image de Nuclei. |
 | `-TestsslImage` | `ghcr.io/testssl/testssl.sh:3.2` | Image de testssl.sh. |
 | `-NucleiVolume` | `tidhold-nuclei` | Volume Docker qui conserve les modèles de Nuclei d'une exécution à l'autre. |
-| `-SkipZap`, `-SkipNuclei` | désactivés | Écartent un scanner. |
+| `-SchemathesisImage` | `schemathesis/schemathesis:stable` | Image de Schemathesis. |
+| `-SchemathesisMaxExamples` | `50` | Nombre de requêtes que Schemathesis construit pour chaque opération et chaque phase. |
+| `-SkipZap`, `-SkipNuclei`, `-SkipSchemathesis` | désactivés | Écartent un scanner. |
 
 ## Lire le résultat
 
@@ -92,11 +101,11 @@ Le script se termine par un résumé, également écrit dans le fichier `summary
 - **FAILED** (code de sortie 1) : le tableau **Blocking** liste les constats à corriger ou à accepter.
 - **INCOMPLETE** (code de sortie 1) : un scanner s'est exécuté sans écrire de rapport. Ce qu'il couvre n'a donc pas été
   testé.
-- **NOT RUN** (code de sortie 3) : aucun rapport n'a été trouvé, par exemple si vous avez passé à la fois `-SkipZap` et
-  `-SkipNuclei`. Rien n'a été analysé.
+- **NOT RUN** (code de sortie 3) : aucun rapport n'a été trouvé, par exemple si vous avez passé à la fois `-SkipZap`,
+  `-SkipNuclei` et `-SkipSchemathesis`. Rien n'a été analysé.
 
 Les rapports complets se trouvent dans le même dossier : `zap-api.html`, `zap-baseline.html`, `zap-public.html` (à
-ouvrir dans un navigateur), `nuclei.jsonl`, `testssl.json`, ainsi que `server.log` et `security.log`, produits par
+ouvrir dans un navigateur), `nuclei.jsonl`, `schemathesis.xml`, `testssl.json`, ainsi que `server.log` et `security.log`, produits par
 l'instance.
 
 ## Accepter un constat
@@ -113,8 +122,13 @@ commit avec autant de soin que du code :
 }
 ```
 
-`tool` vaut `zap`, `nuclei` ou `testssl`. `id` est l'identifiant du plugin ZAP, du modèle Nuclei ou du contrôle
-testssl.sh, tel qu'il apparaît dans le résumé. Le champ facultatif `where` limite l'acceptation aux constats dont
+`tool` vaut `zap`, `nuclei`, `schemathesis` ou `testssl`. `id` est l'identifiant du plugin ZAP, du modèle Nuclei, le
+code du contrôle Schemathesis (`ST101`, etc.) ou l'identifiant du contrôle testssl.sh, tel qu'il apparaît dans le
+résumé. Les constats de Schemathesis sont classés selon ce que vérifie le contrôle :
+- critiques : authentification non exigée ou objet d'un autre utilisateur (`ST401`, `ST402`) ;
+- élevés : erreurs du serveur (`ST101`, `ST102`, `ST121`) et serveur qui ne répond plus ;
+- moyens : données invalides acceptées (`ST201`, `ST203`, `ST301`) ;
+- faibles : réponses qui s'écartent du document. Le champ facultatif `where` limite l'acceptation aux constats dont
 l'emplacement contient la valeur indiquée. Utilisez-le pour ce qui ne concerne que l'instance jetable, comme son
 certificat de développement (`"where": "host.docker.internal"`) : le même constat relevé sur votre vrai frontal fera
 toujours échouer l'exécution.
@@ -123,6 +137,43 @@ Le fichier livré accepte de cette façon les quatre constats de testssl.sh obte
 certificat de développement et de la bibliothèque TLS de Windows : `cert_chain_of_trust`, `cert_revocation`,
 `overall_grade` et `FS_KEMs`. Les acceptations qui ne correspondent plus à aucun constat sont listées à la fin du
 résumé, pour que le fichier ne conserve pas d'entrées périmées.
+
+## Fuzzing des analyseurs
+
+Le script `scripts/Test-Fuzz.ps1` soumet les analyseurs de Tidhold à des entrées qu'AFL++ génère et transforme, en
+s'orientant d'après le code que chaque entrée atteint. Les cibles sont les analyseurs qui lisent des octets choisis par
+d'autres :
+- les objets d'agenda et les contacts (`icalendar`, `vcard`) ;
+- les fichiers d'agenda et de contacts (`calendar-file`, `contacts-file`) ;
+- les corps des requêtes CalDAV et WebDAV (`pim-xml`, `dav-xml`) ;
+- les chemins (`relative-path`) ;
+- les fichiers de demande que tidholdctl remet au serveur (`recovery-order`, `nextcloud-order`) et la réponse du
+  serveur à tidholdctl (`nextcloud-result`) ;
+- les sauvegardes (`backup-status`, `backup-manifest`) ;
+- les numéros de version (`release-version`).
+
+```powershell
+./scripts/Test-Fuzz.ps1
+./scripts/Test-Fuzz.ps1 -Target vcard,icalendar -Seconds 900
+```
+
+Le script publie `fuzz/Tidhold.Fuzz` pour Linux et construit l'image de `fuzz/Dockerfile` (AFL++ avec .NET et SharpFuzz,
+environ 11 Go la première fois). Il passe ensuite les cibles une par une, chacune à partir de ses exemples de départ
+rangés dans `fuzz/corpus/<cible>`.
+
+| Paramètre | Défaut | Effet |
+|-----------|--------|-------|
+| `-Target` | toutes les cibles | Cibles à traiter. |
+| `-Seconds` | `300` | Durée consacrée à chaque cible. |
+| `-TimeoutMilliseconds` | `5000` | Délai au-delà duquel une entrée est considérée comme bloquante. |
+| `-Image` | `tidhold-fuzz` | Nom de l'image construite à partir de `fuzz/Dockerfile`. |
+| `-OutputDirectory` | `<ARTIFACTS_ROOT>/Tidhold/fuzz/<date-heure>` | Dossier de sortie d'AFL++. |
+
+Une entrée qui a fait lever à un analyseur une exception qu'il ne traite pas, ou qui l'a fait tourner au-delà du délai,
+est copiée dans `fuzz/findings/<cible>`, et le script se termine avec le code 1. Le projet `tests/Tidhold.Fuzz.Tests`
+rejoue à chaque compilation tous les exemples de départ et toutes ces entrées : tant que l'analyseur n'est pas corrigé,
+`verify.ps1` échoue. Une fois la correction faite, gardez le fichier, qui sert alors de test de non-régression. Un
+exemple qui atteint une partie d'un analyseur que les autres n'atteignent pas peut être ajouté à `fuzz/corpus/<cible>`.
 
 ## Tester le WebDAV avec un vrai client
 

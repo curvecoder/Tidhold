@@ -12,6 +12,7 @@ internal static class ReportFolder
         ("zap-public.json", ScannerReport.ReadZap),
         ("nuclei.jsonl", text => ScannerReport.ReadNuclei(text.Split('\n'))),
         ("testssl.json", ScannerReport.ReadTestssl),
+        ("schemathesis.xml", ScannerReport.ReadSchemathesis),
     ];
 
     public static async Task<(IReadOnlyList<Finding> Findings, IReadOnlyList<string> Read, IReadOnlyList<string> Missing)> ReadAsync(

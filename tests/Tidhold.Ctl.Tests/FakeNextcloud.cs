@@ -52,6 +52,9 @@ internal sealed class FakeNextcloud : HttpMessageHandler
 
     public List<string> Requests { get; } = [];
 
+    /// <summary>When set, the bytes every PROPFIND answers, in place of a listing, to stand for a broken or hostile server.</summary>
+    public byte[]? PropFindAnswer { get; init; }
+
     public void AddFile(string path, string content, DateTimeOffset modified, string permissions = "RGDNVW")
     {
         Files[path] = (Encoding.UTF8.GetBytes(content), modified, permissions);
@@ -81,6 +84,11 @@ internal sealed class FakeNextcloud : HttpMessageHandler
 
         var local = path[Root.Length..];
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+        if (PropFindAnswer is { } answer && string.Equals(request.Method.Method, "PROPFIND", StringComparison.Ordinal))
+        {
+            return new HttpResponseMessage((HttpStatusCode)207) { Content = new ByteArrayContent(answer) };
+        }
+
         return (request.Method.Method, local) switch
         {
             ("GET", "ocs/v2.php/cloud/user") when request.Headers.Contains("OCS-APIRequest") => Json(new

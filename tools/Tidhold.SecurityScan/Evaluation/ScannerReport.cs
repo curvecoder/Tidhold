@@ -1,10 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace Tidhold.SecurityScan.Evaluation;
 
-/// <summary>Reads the reports of ZAP (JSON), Nuclei (JSON lines) and testssl.sh (JSON) into findings.</summary>
-internal static class ScannerReport
+/// <summary>Reads the reports of ZAP (JSON), Nuclei (JSON lines), testssl.sh (JSON) and Schemathesis (JUnit XML) into findings.</summary>
+internal static partial class ScannerReport
 {
     public static IReadOnlyList<Finding> ReadZap(string json)
     {
@@ -45,6 +48,41 @@ internal static class ScannerReport
             .ToList();
     }
 
+    /// <summary>
+    /// One finding per failed check of each operation, named by its Schemathesis code (ST101 and so on), and one per error,
+    /// such as an operation the document describes in a way Schemathesis cannot test, or the server no longer answering.
+    /// </summary>
+    public static IReadOnlyList<Finding> ReadSchemathesis(string xml)
+    {
+        using var reader = XmlReader.Create(new StringReader(xml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+        var findings = new List<Finding>();
+        foreach (var testCase in XDocument.Load(reader).Descendants("testcase"))
+        {
+            var operation = (string?)testCase.Attribute("name") ?? string.Empty;
+            foreach (var failure in testCase.Elements("failure"))
+            {
+                var codes = ((string?)failure.Attribute("message") ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                // The message lists the codes, the text gives each one's title in the order Schemathesis reported them.
+                var titled = CheckTitleRegex().Matches(failure.Value)
+                    .Select(match => (Code: match.Groups["code"].Value, Title: match.Groups["title"].Value.Trim()))
+                    .Where(check => codes.Contains(check.Code, StringComparer.Ordinal))
+                    .DistinctBy(check => check.Code, StringComparer.Ordinal)
+                    .ToList();
+                var untitled = codes.Where(code => !titled.Exists(check => string.Equals(check.Code, code, StringComparison.Ordinal))).Select(code => (Code: code, Title: code));
+                findings.AddRange(titled.Concat(untitled).Select(check => new Finding("schemathesis", check.Code, check.Title, CheckRisk(check.Code), operation)));
+            }
+
+            findings.AddRange(testCase.Elements("error").Select(error =>
+            {
+                var title = error.Value.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Error";
+                var id = title.ToLowerInvariant().Replace(' ', '-');
+                return new Finding("schemathesis", id, title, string.Equals(id, "server-unavailable", StringComparison.Ordinal) ? Risk.High : Risk.Info, operation);
+            }));
+        }
+
+        return findings;
+    }
+
     private static string Text(JsonElement element, string property) =>
         element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
 
@@ -74,6 +112,19 @@ internal static class ScannerReport
         "CRITICAL" => Risk.Critical,
         _ => Risk.Info,
     };
+
+    // Schemathesis numbers its checks by family: ST1xx judge the answer against the document, ST2xx how requests are
+    // handled, ST3xx resources across requests, ST4xx authentication and access to other users' objects.
+    private static Risk CheckRisk(string code) => code switch
+    {
+        "ST401" or "ST402" => Risk.Critical,
+        "ST101" or "ST102" or "ST121" => Risk.High,
+        "ST201" or "ST203" or "ST301" => Risk.Medium,
+        _ => Risk.Low,
+    };
+
+    [GeneratedRegex(@"^- (?<code>ST\d{3}) (?<title>.+)$", RegexOptions.Multiline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex CheckTitleRegex();
 
     private static bool IsPassedCheck(string severity) =>
         string.Equals(severity, "OK", StringComparison.OrdinalIgnoreCase) || string.Equals(severity, "DEBUG", StringComparison.OrdinalIgnoreCase);
