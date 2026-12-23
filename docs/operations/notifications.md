@@ -5,8 +5,9 @@
 **Administration > Diagnostics** shows what the server sees:
 
 - the version, start time, memory used, runtime and data folder;
-- each health check: `database`, `data-directory`, `free-space` and `storage-locations` (an unreachable or nearly full
-  storage location shows as Degraded);
+- each health check: `database`, `data-directory`, `free-space`, `storage-locations` (an unreachable or nearly full
+  storage location shows as Degraded) and `backup` (the last backup failed or is too old, see [Backups](backups.md));
+- the last backup: its date, size and destination, or why it failed;
 - how requests reach the server: `the proxy is trusted` means the client address is the real one. `a proxy sends
   X-Forwarded-For but is not trusted` means `Tidhold:ReverseProxy:KnownProxies` is missing the proxy's address;
 - whether thumbnails run in the sandbox and Office previews are on;

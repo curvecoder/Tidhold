@@ -486,6 +486,7 @@ Alerts reach the administrator by ntfy, by e-mail, by a webhook, or by several o
 | `Tidhold:Notifications:ErrorWindow` | `00:10:00` | Time over which errors are counted. Must be positive. |
 | `Tidhold:Notifications:Language` | `en` | Language of the alerts, a tag such as `en` or `fr`. English when there is no translation file for it (ADR 0031). |
 | `Tidhold:Notifications:SendTimeout` | `00:00:15` | Longest time one channel may take to send an alert. Must be positive. |
+| `Tidhold:Notifications:BackupMaximumAge` | `2.00:00:00` | Time without a backup that passed its check before the `backup` health check turns Degraded and raises an alert. 0 turns this alert off. A failed backup, or one whose check failed, is reported at once whatever this value (ADR 0050). |
 | `Tidhold:Notifications:Ntfy:Url` | empty | Address of the ntfy topic, for example `https://ntfy.sh/my-topic`. Empty turns ntfy off. Must use https when `AccessToken` is set. |
 | `Tidhold:Notifications:Ntfy:AccessToken` | empty | Access token of a protected topic. Never shown in the diagnostics. |
 | `Tidhold:Notifications:Email:Host` | empty | Name of the mail server. Empty turns e-mail off. |
@@ -604,3 +605,19 @@ Sent on HTTPS responses outside the `Development` environment.
 | `Tidhold:Releases:AdministratorRecoveryRequestFile` | `/var/lib/tidhold/recover-administrator` | Request that `recover-admin` writes before restarting the server. It must match the server's data directory and `Tidhold:Emergency:AdministratorRecoveryRequestFile`. |
 | `Tidhold:Releases:RecoveryLinkLifetime` | `00:30:00` | Time the link of `recover-admin` works, counted from when the command runs. Longer than zero and one day at most, the default of `Tidhold:Emergency:MaximumRecoveryLinkLifetime`. |
 | `Tidhold:Releases:PublicAddress` | empty | Address people open Tidhold with, such as `https://cloud.example.org`. `recover-admin` prints its link after it. Empty prints the link without it, and you add the address yourself. |
+
+## Backups
+
+`tidholdctl backup` copies the database, the files of every storage location, the session keys and the settings to a backup folder, checks the copy, then removes the oldest ones (ADR 0050, [Backups](operations/backups.md)). These settings sit in the same files as those of the release control tool. They are checked by `backup`, `backup --list`, `backup --enable`, `backup --disable` and `restore` only.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Backups:Destination` | empty | Folder of the copies, preferably on another disk, such as `/mnt/backup/tidhold`. It must belong to the `tidhold` account. Empty turns backups off. A full path without spaces, quotes, backslashes or percent signs, since `backup --enable` writes it into a systemd file. It may not overlap the data folder, the keys, the settings or a storage location. |
+| `Tidhold:Backups:CopiesToKeep` | `7` | Copies that passed their check kept in the destination. Older ones are removed after each new copy that passes. A copy that failed its check never removes one. At least 1. |
+| `Tidhold:Backups:CheckSampleSize` | `20` | Copied files, drawn at random, whose SHA-256 hash is compared with the source after each copy. 0 checks only the database. |
+| `Tidhold:Backups:Schedule` | `*-*-* 03:30:00` | When the timer runs the backup, as a systemd calendar event (`daily`, `Mon..Fri 02:00`). `backup --enable` writes it into the timer. Run it again after a change. |
+| `Tidhold:Backups:KeysDirectory` | `/var/lib/tidhold/keys` | Session keys (Data Protection). It must match `Tidhold:DataProtection:KeysDirectory`. Without them, sessions and second factors stored before a restore can no longer be read. |
+| `Tidhold:Backups:SettingsPaths` | `["/etc/tidhold", "/etc/systemd/system/tidhold.service.d"]` | Files and folders of settings copied under `settings/` in each copy. A restore leaves them alone: they serve to set up a new server. A path that does not exist is skipped. |
+| `Tidhold:Backups:ServiceAccountCommand` | `["/usr/sbin/runuser", "-u", "tidhold", "--"]` | Program and arguments through which `backup` and `restore`, run by root, start their work again as the `tidhold` account. Copies and restored files thus belong to that account, and a link in the data can never make root write elsewhere. |
+| `Tidhold:Backups:SystemdDirectory` | `/etc/systemd/system` | Folder where `backup --enable` writes the drop-ins of `tidhold-backup.timer` (schedule) and `tidhold-backup.service` (destination). |
+| `Tidhold:Backups:SystemctlPath` | `/usr/bin/systemctl` | `systemctl`, by its full path, run by `backup --enable` and `backup --disable`. |

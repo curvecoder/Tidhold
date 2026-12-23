@@ -71,8 +71,38 @@ public sealed class ControlCommandLineTests
     [InlineData("rollback --force")]
     [InlineData("install a.tar.gz")]
     [InlineData("status now")]
+    [InlineData("backup now")]
+    [InlineData("backup --list --enable")]
+    [InlineData("restore")]
+    [InlineData("restore 20261223-033000 --now")]
+    [InlineData("restore-files")]
     public void Parse_WhenTheArgumentsAreInvalid_ReturnsNull(string line)
     {
         ControlCommandLine.Parse(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("backup", "Backup")]
+    [InlineData("backup --list", "ListBackups")]
+    [InlineData("backups", "ListBackups")]
+    [InlineData("backup --enable", "EnableBackups")]
+    [InlineData("backup --disable", "DisableBackups")]
+    public void Parse_WhenABackupCommandIsGiven_ReturnsIt(string line, string verb)
+    {
+        var command = ControlCommandLine.Parse(line.Split(' '));
+
+        command.Should().BeEquivalentTo(new { Verb = Enum.Parse<ControlVerb>(verb), Copy = (string?)null, Force = false });
+    }
+
+    [Theory]
+    [InlineData("restore 20261223-033000", "Restore", false)]
+    [InlineData("restore 20261223-033000 --force", "Restore", true)]
+    [InlineData("restore-files 20261223-033000", "RestoreFiles", false)]
+    [InlineData("restore-files 20261223-033000 --force", "RestoreFiles", true)]
+    public void Parse_WhenACopyIsRestored_NamesItAndTheForce(string line, string verb, bool force)
+    {
+        var command = ControlCommandLine.Parse(line.Split(' '));
+
+        command.Should().Be(new ControlCommand(Enum.Parse<ControlVerb>(verb), null, RestoreDatabase: false, Copy: "20261223-033000", Force: force));
     }
 }

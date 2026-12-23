@@ -105,11 +105,15 @@ An administrator can make a monitoring token: a token with the `status:read` rig
   "dataDisk": { "name": "data", "reachable": true, "freeBytes": 412000000000, "totalBytes": 1000000000000, "usedBytes": 588000000000 },
   "storageLocations": [{ "name": "Archive", "reachable": true, "freeBytes": 812000000000, "totalBytes": 2000000000000, "usedBytes": 1188000000000 }],
   "accounts": { "people": 5, "active": 4, "serviceAccounts": 1 },
-  "alerts": [{ "key": "health:free-space", "title": "...", "severity": "warning", "since": "2026-12-22T08:00:00+00:00" }]
+  "alerts": [{ "key": "health:free-space", "title": "...", "severity": "warning", "since": "2026-12-22T08:00:00+00:00" }],
+  "backup": { "finishedAt": "2026-12-22T03:41:00+00:00", "result": "succeeded", "lastSuccessAt": "2026-12-22T03:41:00+00:00", "sizeBytes": 588000000000, "copy": "20261222-033000" }
 }
 ```
 
 `status` is `Healthy`, `Degraded` or `Unhealthy`. `alerts` lists the alerts raised whose problem has not ended.
+`backup` describes the last run of `tidholdctl backup`, and is `null` until one has run. Its `result` is `succeeded`,
+`failed` or `check-failed`, and `lastSuccessAt` is the end of the last copy that passed its check. The destination of
+the copies is left out: only the administration shows it. See [Backups](operations/backups.md).
 
 In Home Assistant, put the token in `secrets.yaml`:
 
@@ -133,6 +137,8 @@ rest:
         unit_of_measurement: "GB"
       - name: "Tidhold alerts"
         value_template: "{{ value_json.alerts | count }}"
+      - name: "Tidhold last backup"
+        value_template: "{{ value_json.backup.lastSuccessAt if value_json.backup else 'never' }}"
 ```
 
 To be told at once rather than every five minutes, send the alerts to Home Assistant by webhook, as

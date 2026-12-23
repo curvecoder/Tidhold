@@ -103,7 +103,9 @@ Keep at least one copy that the Tidhold container cannot reach:
 - Try a restore once, into a new container number, to know how long it takes.
 
 Tidhold copies its database when a new release first starts (`backups` in the data folder), but those copies sit on the
-same disk: they protect against a failed update, not against a lost disk or an attack.
+same disk: they protect against a failed update, not against a lost disk or an attack. `tidholdctl backup` makes nightly
+copies on another disk ([Backups](backups.md)). The `tidhold` account can still write there, so they do not replace a
+copy the container cannot reach.
 
 ## 7. Encrypt the disk
 

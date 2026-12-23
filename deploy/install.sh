@@ -25,7 +25,8 @@ ln -sf "$root/bin/tidholdctl" /usr/local/bin/tidholdctl
 
 # The administrator's settings survive every update: never overwrite them.
 [ -f /etc/tidhold/tidhold.json ] || install -m 640 -o root -g tidhold "$here/settings/tidhold.json" /etc/tidhold/tidhold.json
-[ -f /etc/tidhold/tidholdctl.json ] || install -m 640 "$here/settings/tidholdctl.json" /etc/tidhold/tidholdctl.json
+# The group lets the backup service, which runs as tidhold, read the destination of the copies (ADR 0050).
+[ -f /etc/tidhold/tidholdctl.json ] || install -m 640 -o root -g tidhold "$here/settings/tidholdctl.json" /etc/tidhold/tidholdctl.json
 
 # The key that checks every later release (ADR 0017). It is never replaced: a forged archive cannot bring its own.
 # This script comes from the archive it installs, so it cannot prove the archive genuine: get-tidhold.sh, or the
@@ -36,6 +37,8 @@ if [ ! -f /etc/tidhold/release-signing.pub ]; then
 fi
 
 install -m 644 "$here/systemd/tidhold.service" /etc/systemd/system/tidhold.service
+# Installed but not enabled: "tidholdctl backup --enable" starts the timer once a destination is set (ADR 0050).
+install -m 644 "$here/systemd/tidhold-backup.service" "$here/systemd/tidhold-backup.timer" /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable tidhold
 

@@ -5,8 +5,10 @@
 La page **Administration > Diagnostic** montre ce que voit le serveur :
 
 - la version, l'heure de démarrage, la mémoire utilisée, l'environnement d'exécution et le dossier de données ;
-- le résultat de chaque contrôle de santé : `database`, `data-directory`, `free-space` et `storage-locations` (un
-  emplacement de stockage injoignable ou presque plein apparaît à l'état `Degraded`) ;
+- le résultat de chaque contrôle de santé : `database`, `data-directory`, `free-space`, `storage-locations` (un
+  emplacement de stockage injoignable ou presque plein apparaît à l'état `Degraded`) et `backup` (la dernière
+  sauvegarde a échoué ou date trop, voir [Sauvegardes](backups.fr.md)) ;
+- la dernière sauvegarde : sa date, sa taille et sa destination, ou la raison de son échec ;
 - la façon dont les requêtes arrivent au serveur. « le proxy est approuvé » signifie que l'adresse du client est la
   vraie. « un proxy envoie X-Forwarded-For mais n'est pas approuvé » signifie que l'adresse du proxy manque dans
   `Tidhold:ReverseProxy:KnownProxies` ;

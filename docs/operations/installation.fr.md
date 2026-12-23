@@ -179,6 +179,8 @@ de continuer si aucune sauvegarde n'a été écrite depuis la bascule.
 | `tidholdctl allowed-networks clear [--administration \| --signed-in-area \| --all]` | Vide les listes de **Administration > Réseaux autorisés** (les deux par défaut), puis redémarre le serveur. Utile à un administrateur qui n'a plus accès après un changement d'adresse. Les réseaux indiqués dans le fichier de réglages ne sont pas modifiés. |
 | `tidholdctl lockdown` | Redémarre le serveur en mode verrouillé. Tout le monde est déconnecté, les mots de passe d'application sont révoqués, les liens publics sont suspendus et seuls les administrateurs peuvent se connecter. Voir [Si le serveur a été compromis](emergency.fr.md). |
 | `tidholdctl lockdown --lift` | Redémarre le serveur et lève le verrouillage. |
+| `tidholdctl backup [--list \| --enable \| --disable]` | Copie le serveur dans `Tidhold:Backups:Destination` et vérifie la copie, liste les copies, ou active et désactive le minuteur nocturne. Voir [Sauvegardes](backups.fr.md). |
+| `tidholdctl restore <copie> [--force]` | Arrête le serveur, remet une copie en place en gardant de côté ce qu'elle remplace, puis redémarre le serveur et le contrôle. Voir [Sauvegardes](backups.fr.md). |
 | `tidholdctl recover-admin <nom-utilisateur> [--make-administrator]` | Redémarre le serveur, efface le mot de passe, les seconds facteurs et les mots de passe d'application du compte, puis affiche un lien à usage unique pour choisir un nouveau mot de passe. Sans `--make-administrator`, le compte doit déjà être administrateur. |
 
 Codes de sortie : `0` en cas de succès, `1` si l'opération a échoué, `2` si la ligne de commande est erronée ou les

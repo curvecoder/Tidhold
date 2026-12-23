@@ -627,6 +627,46 @@
           }
         }
       },
+      "BackupView": {
+        "required": [
+          "finishedAt",
+          "result",
+          "lastSuccessAt",
+          "sizeBytes",
+          "copy"
+        ],
+        "type": "object",
+        "properties": {
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "type": "string"
+          },
+          "lastSuccessAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "sizeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "copy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ChatMessageView": {
         "required": [
           "id",
@@ -1295,7 +1335,8 @@
           "dataDisk",
           "storageLocations",
           "accounts",
-          "alerts"
+          "alerts",
+          "backup"
         ],
         "type": "object",
         "properties": {
@@ -1340,6 +1381,16 @@
             "items": {
               "$ref": "#/components/schemas/PendingAlert"
             }
+          },
+          "backup": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BackupView"
+              }
+            ]
           }
         }
       },

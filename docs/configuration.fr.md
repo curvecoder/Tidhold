@@ -577,6 +577,7 @@ aucun canal n'est configuré, elles sont seulement inscrites au journal.
 | `Tidhold:Notifications:ErrorWindow` | `00:10:00` | Période sur laquelle les erreurs sont comptées. Doit être positive. |
 | `Tidhold:Notifications:Language` | `en` | Langue des alertes, sous forme d'étiquette comme `en` ou `fr`. Les alertes sont en anglais quand cette langue n'a pas de fichier de traduction (ADR 0031). |
 | `Tidhold:Notifications:SendTimeout` | `00:00:15` | Durée maximale d'envoi d'une alerte par un canal. Doit être positive. |
+| `Tidhold:Notifications:BackupMaximumAge` | `2.00:00:00` | Durée sans sauvegarde vérifiée au bout de laquelle le contrôle de santé `backup` passe à Degraded et déclenche une alerte. 0 coupe cette alerte. Une sauvegarde en échec, ou dont la vérification a échoué, est signalée tout de suite, quelle que soit cette valeur (ADR 0050). |
 | `Tidhold:Notifications:Ntfy:Url` | vide | Adresse du sujet ntfy, par exemple `https://ntfy.sh/mon-sujet`. Vide désactive ntfy. Doit être en https quand `AccessToken` est renseigné. |
 | `Tidhold:Notifications:Ntfy:AccessToken` | vide | Jeton d'accès d'un sujet protégé. N'apparaît jamais dans le diagnostic. |
 | `Tidhold:Notifications:Email:Host` | vide | Nom du serveur de messagerie. Vide désactive l'e-mail. |
@@ -719,3 +720,19 @@ Si une valeur manque ou n'est pas valide, l'outil s'arrête avec le code de sort
 | `Tidhold:Releases:AdministratorRecoveryRequestFile` | `/var/lib/tidhold/recover-administrator` | Demande écrite par `recover-admin` avant le redémarrage du serveur. Elle doit correspondre au dossier de données du serveur et à `Tidhold:Emergency:AdministratorRecoveryRequestFile`. |
 | `Tidhold:Releases:RecoveryLinkLifetime` | `00:30:00` | Durée de validité du lien de `recover-admin`, à partir du lancement de la commande. Supérieure à zéro, et d'un jour au plus, qui est la valeur par défaut de `Tidhold:Emergency:MaximumRecoveryLinkLifetime`. |
 | `Tidhold:Releases:PublicAddress` | vide | Adresse à laquelle on ouvre Tidhold, par exemple `https://cloud.example.org`. `recover-admin` l'affiche devant son lien. Si le réglage est vide, la commande affiche le lien seul et vous ajoutez l'adresse vous-même. |
+
+## Sauvegardes
+
+`tidholdctl backup` copie la base de données, les fichiers de chaque emplacement de stockage, les clés de session et les réglages dans un dossier de sauvegarde, vérifie la copie, puis supprime les plus anciennes (ADR 0050, [Sauvegardes](operations/backups.fr.md)). Ces réglages se trouvent dans les mêmes fichiers que ceux de l'outil de gestion des versions. Seules les commandes `backup`, `backup --list`, `backup --enable`, `backup --disable` et `restore` les contrôlent.
+
+| Réglage | Par défaut | Description |
+|---------|------------|-------------|
+| `Tidhold:Backups:Destination` | vide | Dossier des copies, de préférence sur un autre disque, par exemple `/mnt/backup/tidhold`. Il doit appartenir au compte `tidhold`. Vide, les sauvegardes sont coupées. Chemin complet sans espace, guillemet, barre oblique inverse ni signe pour cent, car `backup --enable` l'écrit dans un fichier systemd. Il ne doit chevaucher ni le dossier de données, ni les clés, ni les réglages, ni un emplacement de stockage. |
+| `Tidhold:Backups:CopiesToKeep` | `7` | Nombre de copies vérifiées conservées dans la destination. Les plus anciennes sont supprimées après chaque nouvelle copie vérifiée. Une copie dont la vérification échoue n'en supprime aucune. Au moins 1. |
+| `Tidhold:Backups:CheckSampleSize` | `20` | Nombre de fichiers copiés, tirés au hasard, dont l'empreinte SHA-256 est comparée à celle de la source après chaque copie. Avec 0, seule la base de données est vérifiée. |
+| `Tidhold:Backups:Schedule` | `*-*-* 03:30:00` | Moment où le minuteur lance la sauvegarde, au format des événements calendaires de systemd (`daily`, `Mon..Fri 02:00`). `backup --enable` l'écrit dans le minuteur. Relancez cette commande après chaque modification. |
+| `Tidhold:Backups:KeysDirectory` | `/var/lib/tidhold/keys` | Clés de session (Data Protection). Doit correspondre à `Tidhold:DataProtection:KeysDirectory`. Sans elles, les sessions et les seconds facteurs enregistrés avant une restauration deviennent illisibles. |
+| `Tidhold:Backups:SettingsPaths` | `["/etc/tidhold", "/etc/systemd/system/tidhold.service.d"]` | Fichiers et dossiers de réglages copiés sous `settings/` dans chaque copie. Une restauration n'y touche pas : ils servent à remonter un nouveau serveur. Un chemin absent est ignoré. |
+| `Tidhold:Backups:ServiceAccountCommand` | `["/usr/sbin/runuser", "-u", "tidhold", "--"]` | Programme et arguments par lesquels `backup` et `restore`, lancés par root, poursuivent leur travail sous le compte `tidhold`. Les copies et les fichiers restaurés appartiennent ainsi à ce compte, et un lien placé dans les données ne peut jamais faire écrire root ailleurs. |
+| `Tidhold:Backups:SystemdDirectory` | `/etc/systemd/system` | Dossier où `backup --enable` écrit les fichiers complémentaires de `tidhold-backup.timer` (planification) et de `tidhold-backup.service` (destination). |
+| `Tidhold:Backups:SystemctlPath` | `/usr/bin/systemctl` | Chemin complet de `systemctl`, lancé par `backup --enable` et `backup --disable`. |

@@ -11,6 +11,12 @@ internal enum ControlVerb
     Lockdown,
     LiftLockdown,
     RecoverAdministrator,
+    Backup,
+    ListBackups,
+    EnableBackups,
+    DisableBackups,
+    Restore,
+    RestoreFiles,
 }
 
 /// <summary>The allowed networks lists that allowed-networks clear empties (ADR 0039).</summary>
@@ -31,7 +37,9 @@ internal sealed record ControlCommand(
     bool AllowDowngrade = false,
     NetworkLists NetworkLists = NetworkLists.None,
     string? UserName = null,
-    bool MakeAdministrator = false);
+    bool MakeAdministrator = false,
+    string? Copy = null,
+    bool Force = false);
 
 /// <summary>Reads the command line of tidholdctl.</summary>
 internal static class ControlCommandLine
@@ -58,6 +66,14 @@ internal static class ControlCommandLine
                                          Remove the password, second factors and passkeys of an administrator account,
                                          sign it out everywhere and print a one-time link to choose a new password.
                                          --make-administrator also makes the account an administrator.
+          backup                         Copy the database, the files of every storage location, the keys and the
+                                         settings to Tidhold:Backups:Destination, check the copy and remove the
+                                         oldest copies beyond Tidhold:Backups:CopiesToKeep.
+          backup --list | backups        Show the copies with their date, size and check result.
+          backup --enable | --disable    Turn the scheduled backup on (Tidhold:Backups:Schedule) or off.
+          restore <copy> [--force]       Stop the server, put the copy back, keeping what it replaces aside, then
+                                         start the server and check it. A copy that failed its check is refused
+                                         unless --force is given.
         """;
 
     public static ControlCommand? Parse(IReadOnlyList<string> arguments) => arguments switch
@@ -75,8 +91,23 @@ internal static class ControlCommandLine
         ["lockdown", "--lift"] => new ControlCommand(ControlVerb.LiftLockdown, null, RestoreDatabase: false),
         ["recover-admin", var userName] when !userName.StartsWith('-') => Recover(userName, makeAdministrator: false),
         ["recover-admin", var userName, "--make-administrator"] when !userName.StartsWith('-') => Recover(userName, makeAdministrator: true),
+        ["backup"] => Plain(ControlVerb.Backup),
+        ["backup", "--list"] or ["backups"] => Plain(ControlVerb.ListBackups),
+        ["backup", "--enable"] => Plain(ControlVerb.EnableBackups),
+        ["backup", "--disable"] => Plain(ControlVerb.DisableBackups),
+        ["restore", var copy] when !copy.StartsWith('-') => Restore(ControlVerb.Restore, copy, force: false),
+        ["restore", var copy, "--force"] when !copy.StartsWith('-') => Restore(ControlVerb.Restore, copy, force: true),
+
+        // The part of a restore that runs as the service account, started by restore. Left out of the usage on purpose.
+        ["restore-files", var copy] when !copy.StartsWith('-') => Restore(ControlVerb.RestoreFiles, copy, force: false),
+        ["restore-files", var copy, "--force"] when !copy.StartsWith('-') => Restore(ControlVerb.RestoreFiles, copy, force: true),
         _ => null,
     };
+
+    private static ControlCommand Plain(ControlVerb verb) => new(verb, null, RestoreDatabase: false);
+
+    private static ControlCommand Restore(ControlVerb verb, string copy, bool force) =>
+        new(verb, null, RestoreDatabase: false, Copy: copy, Force: force);
 
     private static ControlCommand Recover(string userName, bool makeAdministrator) =>
         new(ControlVerb.RecoverAdministrator, null, RestoreDatabase: false, UserName: userName, MakeAdministrator: makeAdministrator);

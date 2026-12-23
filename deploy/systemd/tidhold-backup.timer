@@ -1,0 +1,13 @@
+[Unit]
+Description=Scheduled Tidhold backup
+
+[Timer]
+# The schedule of Tidhold:Backups:Schedule. "tidholdctl backup --enable" writes the one of the settings in
+# /etc/systemd/system/tidhold-backup.timer.d/schedule.conf, which replaces this line.
+OnCalendar=*-*-* 03:30:00
+# A backup missed while the server was off runs at the next start.
+Persistent=true
+Unit=tidhold-backup.service
+
+[Install]
+WantedBy=timers.target

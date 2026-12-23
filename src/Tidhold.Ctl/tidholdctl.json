@@ -21,6 +21,17 @@
       "AdministratorRecoveryRequestFile": "/var/lib/tidhold/recover-administrator",
       "RecoveryLinkLifetime": "00:30:00",
       "PublicAddress": ""
+    },
+    "Backups": {
+      "Destination": "",
+      "CopiesToKeep": 7,
+      "CheckSampleSize": 20,
+      "Schedule": "*-*-* 03:30:00",
+      "KeysDirectory": "/var/lib/tidhold/keys",
+      "SettingsPaths": [ "/etc/tidhold", "/etc/systemd/system/tidhold.service.d" ],
+      "ServiceAccountCommand": [ "/usr/sbin/runuser", "-u", "tidhold", "--" ],
+      "SystemdDirectory": "/etc/systemd/system",
+      "SystemctlPath": "/usr/bin/systemctl"
     }
   }
 }

@@ -1,0 +1,51 @@
+[Unit]
+Description=Tidhold backup
+After=tidhold.service
+
+[Service]
+Type=oneshot
+User=tidhold
+Group=tidhold
+ExecStart=/opt/tidhold/bin/tidholdctl backup
+Environment=TIDHOLDCTL_SETTINGS=/etc/tidhold/tidholdctl.json
+Environment=DOTNET_gcServer=0
+# A family server has one slow processor and disk: the backup gives way to the server.
+Nice=10
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+# A first copy of a large photo library can take hours on a USB disk.
+TimeoutStartSec=infinity
+
+# The backup writes the status the server reads in its data folder. "tidholdctl backup --enable" adds the destination
+# with a drop-in, /etc/systemd/system/tidhold-backup.service.d/destination.conf. Every other folder is read-only, so the
+# storage locations on other disks are read without any line of their own.
+ReadWritePaths=/var/lib/tidhold
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+SystemCallArchitectures=native
+ProtectProc=invisible
+ProtectKernelLogs=true
+ProtectClock=true
+ProtectHostname=true
+RestrictRealtime=true
+PrivateMounts=true
+SystemCallFilter=@system-service
+SystemCallFilter=~@clock @cpu-emulation @debug @module @mount @obsolete @raw-io @reboot @swap
+SystemCallErrorNumber=EPERM
+IPAddressDeny=any
+# Not set: RemoveIPC, which would remove the shared memory of the server running under the same account, and
+# MemoryDenyWriteExecute (the .NET JIT).
+UMask=0077

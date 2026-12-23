@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Network;
@@ -12,11 +13,12 @@ using Tidhold.Server.Storage;
 namespace Tidhold.Server.Operations;
 
 /// <summary>Gathers the diagnostics of the administration page and writes them as a text report (ADR 0023).</summary>
-internal sealed class DiagnosticsReader(
+internal sealed partial class DiagnosticsReader(
     HealthCheckService health,
     AlertDispatcher alerts,
     OperationsWatch watch,
     ErrorCounter errors,
+    BackupStatusReader backups,
     IOptions<StorageOptions> storage,
     IOptions<ReverseProxyOptions> proxy,
     IOptions<ThumbnailsOptions> thumbnails,
@@ -39,6 +41,7 @@ internal sealed class DiagnosticsReader(
     public async Task<DiagnosticsReport> ReadAsync(HttpContext context, CancellationToken cancellationToken)
     {
         var report = await health.CheckHealthAsync(cancellationToken).ConfigureAwait(false);
+        var backup = await backups.ReadAsync(cancellationToken).ConfigureAwait(false);
         return new DiagnosticsReport(
             Version,
             StartedAt(),
@@ -51,7 +54,8 @@ internal sealed class DiagnosticsReader(
             new PreviewsView(!string.IsNullOrEmpty(thumbnails.Value.SandboxCommand), !string.IsNullOrEmpty(previews.Value.LibreOfficePath)),
             alerts.ConfiguredChannels(),
             errors.Count,
-            watch.LastUpdateFailure);
+            watch.LastUpdateFailure,
+            backup.Report);
     }
 
     /// <summary>The report as plain text, for a download an administrator can attach to a question.</summary>
@@ -80,6 +84,11 @@ internal sealed class DiagnosticsReader(
             Line(text, $"Last failed update: {failure.FailedVersion}, back to {failure.RunningVersion} at {failure.At:u}");
         }
 
+        if (report.LastBackup is { } backup)
+        {
+            Line(text, $"Last backup: {backup.Result} at {backup.FinishedAt:u}, copy {backup.Copy ?? "none"} in {OnOneLine(backup.Destination ?? string.Empty)}, {backup.SizeBytes} bytes{(backup.Problem is null ? string.Empty : " (" + OnOneLine(backup.Problem) + ")")}");
+        }
+
         return text.ToString();
     }
 
@@ -106,6 +115,13 @@ internal sealed class DiagnosticsReader(
     }
 
     private static string OnOff(bool on) => on ? "on" : "off";
+
+    // tidholdctl writes the status in a folder the service can write. A line break in its text would add lines of its own
+    // to the report, so every run of control characters becomes one space.
+    private static string OnOneLine(string text) => ControlCharacters().Replace(text, " ");
+
+    [GeneratedRegex(@"\p{Cc}+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ControlCharacters();
 
     private static void Line(StringBuilder text, string line) => text.Append(line).Append('\n');
 }

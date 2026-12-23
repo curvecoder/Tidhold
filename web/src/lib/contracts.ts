@@ -406,6 +406,19 @@ export interface Diagnostics {
   channels: string[]
   recentErrors: number
   lastUpdateFailure: UpdateFailure | null
+  lastBackup: BackupStatus | null
+}
+
+/** The last run of tidholdctl backup, read from the status it leaves beside the database (ADR 0050). */
+export interface BackupStatus {
+  finishedAt: string
+  result: 'succeeded' | 'failed' | 'check-failed'
+  copy: string | null
+  destination: string | null
+  sizeBytes: number
+  copiedBytes: number
+  lastSuccessAt: string | null
+  problem: string | null
 }
 
 export interface ChannelResult {

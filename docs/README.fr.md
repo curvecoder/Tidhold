@@ -28,6 +28,8 @@ Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`). Les de
 - [fail2ban](operations/fail2ban.fr.md) : bannir les adresses qui multiplient les échecs de connexion.
 - [Si le serveur a été compromis](operations/emergency.fr.md) : verrouiller le serveur et reprendre la main
   sur un compte administrateur.
+- [Sauvegardes](operations/backups.fr.md) : des copies planifiées et vérifiées sur un autre disque, et leur
+  restauration.
 - [Diagnostic et notifications](operations/notifications.fr.md) : la page de diagnostic et les alertes par ntfy,
   par e-mail ou par webhook.
 - [API](api.fr.md) : les jetons d'API, les routes de `/api/v1`, l'état du serveur pour Home Assistant et les comptes

@@ -13,7 +13,8 @@ internal sealed record DiagnosticsReport(
     PreviewsView Previews,
     IReadOnlyList<string> Channels,
     int RecentErrors,
-    UpdateFailureReport? LastUpdateFailure);
+    UpdateFailureReport? LastUpdateFailure,
+    BackupStatusReport? LastBackup);
 
 /// <summary>Result of one health check.</summary>
 internal sealed record CheckView(string Name, string Status, string? Description);

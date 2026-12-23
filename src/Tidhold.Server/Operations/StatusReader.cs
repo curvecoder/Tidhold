@@ -18,6 +18,7 @@ internal sealed class StatusReader(
     IFreeSpaceReader disks,
     IOptions<StorageOptions> storage,
     IOptions<HealthSettings> healthSettings,
+    BackupStatusReader backups,
     TimeProvider clock)
 {
     public async Task<ServerStatus> ReadAsync(CancellationToken cancellationToken)
@@ -32,6 +33,7 @@ internal sealed class StatusReader(
             .ConfigureAwait(false);
         var people = accounts.Where(group => !group.IsServiceAccount).ToList();
 
+        var backup = (await backups.ReadAsync(cancellationToken).ConfigureAwait(false)).Report;
         var locationStatuses = new List<DiskStatus>(locations.Count);
         foreach (var location in locations)
         {
@@ -47,7 +49,8 @@ internal sealed class StatusReader(
             await MeasureAsync("data", storage.Value.DataDirectory, cancellationToken).ConfigureAwait(false),
             locationStatuses,
             new AccountCounts(people.Sum(group => group.Count), people.Where(group => !group.IsDisabled).Sum(group => group.Count), accounts.Where(group => group.IsServiceAccount).Sum(group => group.Count)),
-            alerts.Pending());
+            alerts.Pending(),
+            backup is null ? null : new BackupView(backup.FinishedAt, backup.Result, backup.LastSuccessAt, backup.SizeBytes, backup.Copy));
     }
 
     // An unplugged disk can make the reads hang: they run aside and are given up after the probe timeout of the health checks.
@@ -78,6 +81,7 @@ internal sealed class StatusReader(
 /// <param name="DataDisk">The disk of the data folder, which holds the database.</param>
 /// <param name="StorageLocations">The disk of each storage location, by its name.</param>
 /// <param name="Alerts">The alerts raised whose problem has not ended.</param>
+/// <param name="Backup">The last run of <c>tidholdctl backup</c>, or null when none has run (ADR 0050).</param>
 internal sealed record ServerStatus(
     string Version,
     string Status,
@@ -87,7 +91,8 @@ internal sealed record ServerStatus(
     DiskStatus DataDisk,
     IReadOnlyList<DiskStatus> StorageLocations,
     AccountCounts Accounts,
-    IReadOnlyList<PendingAlert> Alerts);
+    IReadOnlyList<PendingAlert> Alerts,
+    BackupView? Backup);
 
 /// <summary>Space on one disk. The values are null when the disk cannot be reached or the system cannot tell.</summary>
 internal sealed record DiskStatus(string Name, bool Reachable, long? FreeBytes, long? TotalBytes)
@@ -97,3 +102,10 @@ internal sealed record DiskStatus(string Name, bool Reachable, long? FreeBytes, 
 
 /// <summary>Accounts of people, of which <paramref name="Active"/> are not disabled, and service accounts apart.</summary>
 internal sealed record AccountCounts(int People, int Active, int ServiceAccounts);
+
+/// <summary>
+/// The last backup, without its destination, which only the administration shows: <paramref name="Result"/> is
+/// <c>succeeded</c>, <c>failed</c> or <c>check-failed</c>, and <paramref name="LastSuccessAt"/> the end of the last copy
+/// that passed its check.
+/// </summary>
+internal sealed record BackupView(DateTimeOffset FinishedAt, string Result, DateTimeOffset? LastSuccessAt, long SizeBytes, string? Copy);

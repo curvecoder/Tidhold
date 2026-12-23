@@ -91,6 +91,7 @@ internal sealed class SettingsCatalog
         "Tidhold:Passwords:HashMemoryMegabytes", "Tidhold:Passwords:HashIterations", "Tidhold:Passwords:MaximumConcurrentHashes",
         "Tidhold:Passwords:MaximumHashWait", "Tidhold:Passwords:LegacyHashCheckInterval", "Tidhold:Passwords:RefuseLeakedPasswords",
         "Tidhold:Notifications:CheckInterval", "Tidhold:Notifications:RepeatInterval", "Tidhold:Notifications:ErrorThreshold", "Tidhold:Notifications:ErrorWindow",
+        "Tidhold:Notifications:BackupMaximumAge",
         "Tidhold:Previews:ConversionTimeout", "Tidhold:Previews:MaximumConcurrentConversions", "Tidhold:Previews:MaximumWaiting",
         "Tidhold:Previews:SourceMaximumBytes", "Tidhold:Previews:OutputMaximumBytes", "Tidhold:Previews:CacheMaximumBytes",
         "Tidhold:PublicLinks:PasswordMinimumLength", "Tidhold:PublicLinks:PasswordMaximumLength", "Tidhold:PublicLinks:UnlockMaxFailures",

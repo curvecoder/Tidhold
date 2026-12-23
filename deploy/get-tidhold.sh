@@ -113,6 +113,10 @@ if [ -x /opt/tidhold/bin/tidholdctl ] && [ -f /opt/tidhold/current-release ]; th
   # The service file of the new release, so that its restrictions reach existing servers. The administrator's own lines
   # live in tidhold.service.d and are kept. A rollback keeps this file: older releases run under it too.
   install -m 644 "$work/release/deploy/systemd/tidhold.service" /etc/systemd/system/tidhold.service
+  # The backup units. An update leaves them enabled or not, as the administrator chose (ADR 0050).
+  install -m 644 "$work/release/deploy/systemd/tidhold-backup.service" "$work/release/deploy/systemd/tidhold-backup.timer" /etc/systemd/system/
+  # The backup service runs as tidhold and reads its destination there. Older installations made the file root's alone.
+  [ -f /etc/tidhold/tidholdctl.json ] && chgrp tidhold /etc/tidhold/tidholdctl.json
   command -v systemctl >/dev/null 2>&1 && systemctl daemon-reload
   # Installations made before releases were signed (0.1.0) have no key: give them the one this script trusts.
   if [ ! -f /etc/tidhold/release-signing.pub ]; then

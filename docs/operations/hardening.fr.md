@@ -130,7 +130,9 @@ les sauvegardes stockées sur la même machine. Gardez au moins une copie hors d
 
 Tidhold copie sa base de données au premier démarrage de chaque nouvelle version (dossier `backups` du dossier de
 données). Mais ces copies se trouvent sur le même disque : elles protègent contre une mise à jour ratée, pas contre la
-perte du disque ni contre une attaque.
+perte du disque ni contre une attaque. `tidholdctl backup` fait chaque nuit des copies sur un autre disque
+([Sauvegardes](backups.fr.md)). Le compte `tidhold` peut toutefois y écrire : elles ne remplacent pas une copie hors de
+portée du conteneur.
 
 ## 7. Chiffrer le disque
 

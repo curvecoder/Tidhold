@@ -27,6 +27,12 @@ internal sealed class NotificationOptions
 
     /// <summary>Longest time one channel may take to send an alert.</summary>
     public TimeSpan SendTimeout { get; init; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// Time without a backup that passed its check before the backup check reports it (ADR 0050), and zero turns this
+    /// alert off. A failed backup is reported at once, whatever this setting.
+    /// </summary>
+    public TimeSpan BackupMaximumAge { get; init; } = TimeSpan.FromDays(2);
 }
 
 /// <summary>ntfy channel (<c>Tidhold:Notifications:Ntfy</c>).</summary>

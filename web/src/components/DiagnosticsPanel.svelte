@@ -69,6 +69,26 @@
           })}
         </dd>
       {/if}
+      <dt>{t('diagnostics.last-backup')}</dt>
+      {#if !diagnostics.lastBackup}
+        <dd class="muted">{t('diagnostics.backup-never')}</dd>
+      {:else if diagnostics.lastBackup.result === 'succeeded'}
+        <dd>
+          {t('diagnostics.backup-succeeded', {
+            date: formatDateTime(diagnostics.lastBackup.finishedAt),
+            size: formatSize(diagnostics.lastBackup.sizeBytes),
+            destination: diagnostics.lastBackup.destination ?? '',
+          })}
+        </dd>
+      {:else}
+        <dd class="problem">
+          {t(diagnostics.lastBackup.result === 'failed' ? 'diagnostics.backup-failed' : 'diagnostics.backup-check-failed', {
+            date: formatDateTime(diagnostics.lastBackup.finishedAt),
+            destination: diagnostics.lastBackup.destination ?? '',
+            problem: diagnostics.lastBackup.problem ?? '',
+          })}
+        </dd>
+      {/if}
     </dl>
 
     <table aria-label={t('diagnostics.checks')}>

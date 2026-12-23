@@ -111,12 +111,16 @@ jeton ne permet de lire que `GET /api/v1/status`, et seulement depuis les résea
   "dataDisk": { "name": "data", "reachable": true, "freeBytes": 412000000000, "totalBytes": 1000000000000, "usedBytes": 588000000000 },
   "storageLocations": [{ "name": "Archive", "reachable": true, "freeBytes": 812000000000, "totalBytes": 2000000000000, "usedBytes": 1188000000000 }],
   "accounts": { "people": 5, "active": 4, "serviceAccounts": 1 },
-  "alerts": [{ "key": "health:free-space", "title": "...", "severity": "warning", "since": "2026-12-22T08:00:00+00:00" }]
+  "alerts": [{ "key": "health:free-space", "title": "...", "severity": "warning", "since": "2026-12-22T08:00:00+00:00" }],
+  "backup": { "finishedAt": "2026-12-22T03:41:00+00:00", "result": "succeeded", "lastSuccessAt": "2026-12-22T03:41:00+00:00", "sizeBytes": 588000000000, "copy": "20261222-033000" }
 }
 ```
 
 `status` vaut `Healthy`, `Degraded` ou `Unhealthy`. `alerts` liste les alertes émises dont le problème n'est pas encore
-résolu.
+résolu. `backup` décrit la dernière exécution de `tidholdctl backup` et reste à `null` tant qu'aucune n'a eu lieu. Son
+`result` vaut `succeeded`, `failed` ou `check-failed`, et `lastSuccessAt` donne la fin de la dernière copie dont la
+vérification a réussi. Le dossier de destination n'y figure pas : seule l'administration l'affiche. Voir
+[Sauvegardes](operations/backups.fr.md).
 
 Dans Home Assistant, placez le jeton dans `secrets.yaml` :
 
@@ -140,6 +144,8 @@ rest:
         unit_of_measurement: "GB"
       - name: "Tidhold alerts"
         value_template: "{{ value_json.alerts | count }}"
+      - name: "Tidhold last backup"
+        value_template: "{{ value_json.backup.lastSuccessAt if value_json.backup else 'never' }}"
 ```
 
 Pour être prévenu immédiatement plutôt que toutes les cinq minutes, envoyez les alertes à Home Assistant par webhook,

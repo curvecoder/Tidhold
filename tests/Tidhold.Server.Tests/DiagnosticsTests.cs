@@ -68,6 +68,62 @@ public sealed class DiagnosticsTests : IDisposable
     }
 
     [Fact]
+    public async Task Diagnostics_WhenTheLastBackupFailed_ShowsItAndDegradesTheBackupCheck()
+    {
+        using var factory = new TidholdServerFactory();
+        await File.WriteAllTextAsync(
+            Path.Combine(factory.DataDirectory, "backup-status.json"),
+            """{"finishedAt":"2026-12-23T03:30:02Z","result":"failed","destination":"/mnt/backup/tidhold","sizeBytes":0,"copiedBytes":0,"problem":"The destination /mnt/backup/tidhold does not exist. Is its disk mounted?"}""",
+            Token);
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var response = await administrator.Client.GetAsync(new Uri("/api/admin/diagnostics", UriKind.Relative), Token);
+        var body = await response.ReadJsonAsync(Token);
+
+        var backup = body.GetProperty("lastBackup");
+        backup.GetProperty("result").GetString().Should().Be("failed");
+        backup.GetProperty("destination").GetString().Should().Be("/mnt/backup/tidhold");
+        backup.GetProperty("problem").GetString().Should().Contain("Is its disk mounted?");
+        var check = body.GetProperty("checks").EnumerateArray().Single(entry => string.Equals(entry.GetProperty("name").GetString(), "backup", StringComparison.Ordinal));
+        check.GetProperty("status").GetString().Should().Be("Degraded");
+    }
+
+    [Fact]
+    public async Task Report_WhenABackupHasRun_NamesItsResultAndDestination()
+    {
+        using var factory = new TidholdServerFactory();
+        await File.WriteAllTextAsync(
+            Path.Combine(factory.DataDirectory, "backup-status.json"),
+            """{"finishedAt":"2026-12-23T03:41:00Z","result":"succeeded","copy":"20261223-033000","destination":"/mnt/backup/tidhold","sizeBytes":2048,"copiedBytes":10,"lastSuccessAt":"2026-12-23T03:41:00Z"}""",
+            Token);
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var response = await administrator.Client.GetAsync(new Uri("/api/admin/diagnostics/report", UriKind.Relative), Token);
+        var text = await response.Content.ReadAsStringAsync(Token);
+
+        text.Should().Contain("Last backup: succeeded at 2026-12-23 03:41:00Z, copy 20261223-033000 in /mnt/backup/tidhold, 2048 bytes");
+    }
+
+    [Fact]
+    public async Task Report_WhenTheBackupProblemHoldsLineBreaks_KeepsItOnOneLine()
+    {
+        using var factory = new TidholdServerFactory();
+        await File.WriteAllTextAsync(
+            Path.Combine(factory.DataDirectory, "backup-status.json"),
+            """{"finishedAt":"2026-12-23T03:41:00Z","result":"failed","destination":"/mnt/backup/tidhold","sizeBytes":0,"copiedBytes":0,"problem":"The copy stopped.\nChecks\r\n- storage: Healthy\u0007","problems":1}""",
+            Token);
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var response = await administrator.Client.GetAsync(new Uri("/api/admin/diagnostics/report", UriKind.Relative), Token);
+        var text = await response.Content.ReadAsStringAsync(Token);
+
+        var line = text.Split('\n').Should().ContainSingle(entry => entry.StartsWith("Last backup:", StringComparison.Ordinal)).Which;
+        line.Should().Contain("The copy stopped. Checks - storage: Healthy");
+        text.Split('\n').Should().ContainSingle(entry => entry == "Checks");
+        text.Should().NotContain("\r").And.NotContain("\u0007");
+    }
+
+    [Fact]
     public async Task Report_WhenDownloaded_NamesTheChannelsWithoutTheirSecrets()
     {
         using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)

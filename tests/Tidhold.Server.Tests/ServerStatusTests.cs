@@ -38,6 +38,65 @@ public sealed class ServerStatusTests
     }
 
     [Fact]
+    public async Task Get_WhenABackupHasRun_ReportsItsTimeAndResultWithoutTheDestination()
+    {
+        using var factory = new TidholdServerFactory();
+        await File.WriteAllTextAsync(
+            Path.Combine(factory.DataDirectory, "backup-status.json"),
+            """{"finishedAt":"2026-12-23T03:41:00Z","result":"succeeded","copy":"20261223-033000","destination":"/mnt/backup/tidhold","sizeBytes":2048,"copiedBytes":10,"lastSuccessAt":"2026-12-23T03:41:00Z"}""",
+            Token);
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        var (_, secret) = await administrator.CreateTokenAsync(["status:read"]);
+        using var client = factory.BearerClient(secret);
+
+        using var response = await client.GetPathAsync(StatusPath);
+        var text = await response.Content.ReadAsStringAsync(Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, text);
+        var backup = JsonDocument.Parse(text).RootElement.GetProperty("backup");
+        backup.GetProperty("result").GetString().Should().Be("succeeded");
+        backup.GetProperty("finishedAt").GetDateTimeOffset().Should().Be(new DateTimeOffset(2026, 12, 23, 3, 41, 0, TimeSpan.Zero));
+        backup.GetProperty("lastSuccessAt").GetDateTimeOffset().Should().Be(new DateTimeOffset(2026, 12, 23, 3, 41, 0, TimeSpan.Zero));
+        backup.GetProperty("sizeBytes").GetInt64().Should().Be(2048);
+        text.Should().NotContain("/mnt/backup");
+    }
+
+    [Fact]
+    public async Task Get_WhenTheLastBackupFailed_KeepsItsProblemAndPathsOutOfTheStatus()
+    {
+        using var factory = new TidholdServerFactory();
+        await File.WriteAllTextAsync(
+            Path.Combine(factory.DataDirectory, "backup-status.json"),
+            """{"finishedAt":"2026-12-23T03:41:00Z","result":"check-failed","copy":"20261223-033000","destination":"/mnt/backup/tidhold","sizeBytes":2048,"copiedBytes":10,"lastSuccessAt":"2026-12-22T03:41:00Z","problem":"medical-report.pdf differs from its source.","problems":1}""",
+            Token);
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        var (_, secret) = await administrator.CreateTokenAsync(["status:read"]);
+        using var client = factory.BearerClient(secret);
+
+        using var response = await client.GetPathAsync(StatusPath);
+        var text = await response.Content.ReadAsStringAsync(Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, text);
+        JsonDocument.Parse(text).RootElement.GetProperty("backup").GetProperty("result").GetString().Should().Be("check-failed");
+        text.Should().NotContain("medical-report").And.NotContain("/mnt/backup");
+    }
+
+    [Fact]
+    public async Task Get_WhenNoBackupHasRun_ReportsNoBackup()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        var (_, secret) = await administrator.CreateTokenAsync(["status:read"]);
+        using var client = factory.BearerClient(secret);
+
+        using var response = await client.GetPathAsync(StatusPath);
+        var status = await response.ReadJsonAsync(Token);
+
+        status.GetProperty("backup").ValueKind.Should().Be(JsonValueKind.Null);
+        status.GetProperty("checks").EnumerateArray().Select(check => check.GetProperty("name").GetString()).Should().Contain("backup");
+    }
+
+    [Fact]
     public async Task Get_WithTheSessionOfAPerson_IsForbidden()
     {
         using var factory = new TidholdServerFactory();
