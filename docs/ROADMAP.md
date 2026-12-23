@@ -57,4 +57,8 @@
 | T44 | Deleted calendars and address books go to the trash, and a clear page instead of an error when the server is opened in plain HTTP without the proxy | done (ADR 0048) |
 | T45 | vCard 4 accepted for contacts, import of `.ics` and `.vcf` files from the interface | done (ADR 0049) |
 | T46 | Expired public links removed in the background, and contacts without UID no longer duplicated by a second import | done (ADR 0047, ADR 0049) |
+| T47 | Scheduled backups: `tidholdctl backup` and `restore` copy the database, the files and the settings in a consistent state to another disk, on a systemd timer, keep a set number of copies, check each copy by restoring it on the side, and send an alert when a backup fails | |
+| T48 | Migration from Nextcloud: a guide and a command that bring over the accounts, the files with their dates, the calendars and the contacts of an existing Nextcloud | |
+| T50 | Preparation of 1.0: the New menu upload test made stable, the full security scans run again, the whole documentation read again in both languages, the API and the data format frozen | |
+| T49 | Notifications on the phone: new messages, shares and drops sent to the installed app by Web Push, with an encrypted content | |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |
