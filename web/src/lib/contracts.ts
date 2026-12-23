@@ -402,7 +402,12 @@ export interface Diagnostics {
   dataDirectory: string
   checks: HealthCheckView[]
   proxy: { clientAddress: string; scheme: string; forwarding: 'applied' | 'ignored' | 'direct'; knownProxies: number; knownNetworks: number }
-  previews: { thumbnailSandbox: boolean; officePreviews: boolean }
+  previews: {
+    thumbnailSandbox: boolean
+    officePreviews: boolean
+    /** The last thumbnail or document preview that failed for a reason of the server, since it started. */
+    lastFailure: { at: string; kind: 'document' | 'thumbnail'; reason: string } | null
+  }
   channels: string[]
   recentErrors: number
   lastUpdateFailure: UpdateFailure | null

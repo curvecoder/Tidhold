@@ -91,7 +91,7 @@ public sealed class PreviewTests
     }
 
     [Fact]
-    public async Task Preview_WhenTheConvertedPdfIsLargerThanTheLimit_Answers415()
+    public async Task Preview_WhenTheConvertedPdfIsLargerThanTheLimit_Answers422()
     {
         using var factory = WithOffice(FakeOffice.Behaviour.Converts, ("Tidhold:Previews:OutputMaximumBytes", "10"));
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
@@ -99,11 +99,11 @@ public sealed class PreviewTests
 
         using var response = await PreviewAsync(ana, "letter.docx");
 
-        response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableContent);
     }
 
     [Fact]
-    public async Task Preview_WhenTheDiskIsNearlyFull_Answers415WithoutConverting()
+    public async Task Preview_WhenTheDiskIsNearlyFull_Answers422WithoutConverting()
     {
         var disk = new SettableFreeSpaceReader();
         using var factory = WithOffice(FakeOffice.Behaviour.Converts, services => services.Replace(ServiceDescriptor.Singleton<IFreeSpaceReader>(disk)));
@@ -113,7 +113,7 @@ public sealed class PreviewTests
 
         using var response = await PreviewAsync(ana, "letter.docx");
 
-        response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableContent);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class PreviewTests
     [Theory]
     [InlineData(FakeOffice.Behaviour.WritesNothing)]
     [InlineData(FakeOffice.Behaviour.Hangs)]
-    public async Task Preview_WhenTheConversionFails_Answers415(FakeOffice.Behaviour behaviour)
+    public async Task Preview_WhenTheConversionFails_Answers422(FakeOffice.Behaviour behaviour)
     {
         using var factory = WithOffice(behaviour);
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
@@ -137,7 +137,53 @@ public sealed class PreviewTests
 
         using var response = await PreviewAsync(ana, "letter.docx");
 
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableContent);
+    }
+
+    [Fact]
+    public async Task Preview_WhenABrowserOpensAPreviewThatFailed_AnswersAPageThatSaysSo()
+    {
+        using var factory = WithOffice(FakeOffice.Behaviour.WritesNothing);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("letter.docx", [1, 2, 3]);
+
+        using var response = await BrowserPreviewAsync(ana, "letter.docx");
+        var page = await response.Content.ReadAsStringAsync(Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableContent);
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("text/html");
+        page.Should().Contain("The preview could not be made");
+    }
+
+    [Fact]
+    public async Task Preview_WhenABrowserOpensAFileWithoutPreview_AnswersAPageThatSaysSo()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("letter.docx", [1, 2, 3]);
+
+        using var response = await BrowserPreviewAsync(ana, "letter.docx");
+        var page = await response.Content.ReadAsStringAsync(Token);
+
         response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("text/html");
+        page.Should().Contain("This file has no preview");
+    }
+
+    [Fact]
+    public async Task Diagnostics_WhenAConversionFailed_ShowsTheReasonLibreOfficeGave()
+    {
+        using var factory = WithOffice(FakeOffice.Behaviour.WritesNothing);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("letter.docx", [1, 2, 3]);
+        (await PreviewAsync(ana, "letter.docx")).Dispose();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+
+        using var response = await administrator.Client.GetAsync(new Uri("/api/admin/diagnostics", UriKind.Relative), Token);
+        var failure = (await response.ReadJsonAsync(Token)).GetProperty("previews").GetProperty("lastFailure");
+
+        failure.GetProperty("kind").GetString().Should().Be("document");
+        failure.GetProperty("reason").GetString().Should().Contain(FakeOffice.Complaint);
     }
 
     [Theory]
@@ -177,6 +223,13 @@ public sealed class PreviewTests
 
     private static Task<HttpResponseMessage> PreviewAsync(ShareTestSession session, string path) =>
         session.Api.Client.GetAsync(new Uri($"/api/files/preview?path={Uri.EscapeDataString(path)}", UriKind.Relative), Token);
+
+    private static async Task<HttpResponseMessage> BrowserPreviewAsync(ShareTestSession session, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"/api/files/preview?path={Uri.EscapeDataString(path)}", UriKind.Relative));
+        request.Headers.Accept.ParseAdd("text/html,application/xhtml+xml,*/*;q=0.8");
+        return await session.Api.Client.SendAsync(request, Token);
+    }
 
     private sealed class SettableFreeSpaceReader : IFreeSpaceReader
     {

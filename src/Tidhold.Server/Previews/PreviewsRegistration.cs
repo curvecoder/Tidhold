@@ -8,6 +8,31 @@ internal static class PreviewsRegistration
 {
     public static IServiceCollection AddTidholdPreviews(this IServiceCollection services, IConfiguration configuration)
     {
+        AddThumbnailsSettings(services, configuration);
+        AddPreviewsSettings(services, configuration);
+        services.AddSingleton<PreviewCache>();
+        services.AddKeyedSingleton(ThumbnailMaker.GateKey, (provider, _) =>
+        {
+            var settings = provider.GetRequiredService<IOptions<ThumbnailsOptions>>().Value;
+            return new WorkGate(settings.MaximumConcurrent, settings.MaximumWaiting);
+        });
+        services.AddSingleton<PreviewFailureRecord>();
+        services.AddSingleton<ThumbnailProcess>();
+        services.AddSingleton<ThumbnailMaker>();
+        services.AddKeyedSingleton(DocumentPreviewer.GateKey, (provider, _) =>
+        {
+            var settings = provider.GetRequiredService<IOptions<PreviewsOptions>>().Value;
+            return new WorkGate(settings.MaximumConcurrentConversions, settings.MaximumWaiting);
+        });
+        services.AddSingleton<IDocumentConverter, LibreOfficeConverter>();
+        services.AddSingleton<DocumentPreviewer>();
+        services.AddHostedService<PreviewCacheTrimmer>();
+        return services;
+    }
+
+    /// <summary>Settings of the thumbnails, checked at start.</summary>
+    private static void AddThumbnailsSettings(IServiceCollection services, IConfiguration configuration)
+    {
         const string section = ThumbnailsOptions.SectionName;
         services.AddOptions<ThumbnailsOptions>()
             .Bind(configuration.GetSection(section))
@@ -28,7 +53,11 @@ internal static class PreviewsRegistration
                 options => string.IsNullOrWhiteSpace(options.SandboxCommand) || (Path.IsPathFullyQualified(options.SandboxCommand) && File.Exists(options.SandboxCommand)),
                 $"The setting {section}:SandboxCommand must be the full path of the sandbox wrapper, or be empty to run the thumbnail process without one.")
             .ValidateOnStart();
+    }
 
+    /// <summary>Settings of the document previews, checked at start.</summary>
+    private static void AddPreviewsSettings(IServiceCollection services, IConfiguration configuration)
+    {
         const string previews = PreviewsOptions.SectionName;
         services.AddOptions<PreviewsOptions>()
             .Bind(configuration.GetSection(previews))
@@ -49,24 +78,6 @@ internal static class PreviewsRegistration
             .Validate(options => options.OutputMaximumBytes >= 1, $"The setting {previews}:OutputMaximumBytes must be at least 1.")
             .Validate(options => options.CacheMaximumBytes >= 0, $"The setting {previews}:CacheMaximumBytes must be at least 0.")
             .ValidateOnStart();
-
-        services.AddSingleton<PreviewCache>();
-        services.AddKeyedSingleton(ThumbnailMaker.GateKey, (provider, _) =>
-        {
-            var settings = provider.GetRequiredService<IOptions<ThumbnailsOptions>>().Value;
-            return new WorkGate(settings.MaximumConcurrent, settings.MaximumWaiting);
-        });
-        services.AddSingleton<ThumbnailProcess>();
-        services.AddSingleton<ThumbnailMaker>();
-        services.AddKeyedSingleton(DocumentPreviewer.GateKey, (provider, _) =>
-        {
-            var settings = provider.GetRequiredService<IOptions<PreviewsOptions>>().Value;
-            return new WorkGate(settings.MaximumConcurrentConversions, settings.MaximumWaiting);
-        });
-        services.AddSingleton<IDocumentConverter, LibreOfficeConverter>();
-        services.AddSingleton<DocumentPreviewer>();
-        services.AddHostedService<PreviewCacheTrimmer>();
-        return services;
     }
 
     // Bound like the security headers: the defaults stay unless a key replaces or removes one.

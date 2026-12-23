@@ -171,6 +171,7 @@ Les copies ne sont pas chiffrées. Chiffrez le disque de sauvegarde, ou la copie
 | `The destination /mnt/backup/tidhold does not exist. Is its disk mounted?` | Montez le disque. La prochaine exécution fera une copie et l'alerte prendra fin. |
 | `No destination is set` | Renseignez `Tidhold:Backups:Destination`, comme indiqué plus haut. |
 | `Another backup or restore is using ...` | Attendez la fin de l'autre exécution. |
+| `Tidhold cannot write in ...` | Le disque est monté en lecture seule, ou le compte `tidhold` n'a pas le droit d'y écrire. Remontez-le en lecture et écriture, ou corrigez le propriétaire de la destination. Une restauration depuis un disque en lecture seule fonctionne. |
 | `The copy stopped: No space left on device` | Libérez de la place sur le disque de sauvegarde, ou baissez `Tidhold:Backups:CopiesToKeep`. La copie à moitié écrite a été supprimée. |
 | `... differs from its source` | La copie d'un fichier ne correspond pas. Examinez le disque de sauvegarde (`dmesg`, `smartctl`), puis relancez `tidholdctl backup`. |
 | `The copied database fails its integrity check` | Relancez `tidholdctl backup`. Si l'échec se répète, la base du serveur est peut-être abîmée : consultez son journal. |

@@ -37,10 +37,16 @@ internal sealed class BackupWriter(
             return await FailAsync(destination, overlap, cancellationToken).ConfigureAwait(false);
         }
 
-        using var held = TryLock(destination);
-        if (held is null)
+        using var held = DestinationLock.Take(destination);
+        if (held.Unwritable is { } unwritable)
         {
-            await output.WriteLineAsync($"Another backup or restore is using {destination}. Nothing was copied.").ConfigureAwait(false);
+            return await FailAsync(destination, unwritable, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!held.Held)
+        {
+            // Not a failure of the backup: the other run is making or using a copy right now.
+            await output.WriteLineAsync($"{held.Busy} Nothing was copied.").ConfigureAwait(false);
             return false;
         }
 
@@ -49,20 +55,6 @@ internal sealed class BackupWriter(
     }
 
     private string DataFolder => Path.GetDirectoryName(releases.Value.DatabaseFile) ?? releases.Value.DatabaseFile;
-
-    /// <summary>Takes the lock of the destination, or returns null when a backup or a restore holds it.</summary>
-    public static FileStream? TryLock(string destination)
-    {
-        try
-        {
-            return new FileStream(Path.Combine(destination, BackupLayout.LockFile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        }
-        catch (IOException)
-        {
-            // Another backup or restore holds the file: the caller says so and changes nothing.
-            return null;
-        }
-    }
 
     private async Task<bool> WriteCopyAsync(string destination, CancellationToken cancellationToken)
     {

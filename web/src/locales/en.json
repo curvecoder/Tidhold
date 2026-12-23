@@ -107,6 +107,9 @@
   "diagnostics.recent-errors.other": "{count} recently logged",
   "diagnostics.last-update": "Last update",
   "diagnostics.update-failed": "{failed} failed on {date}, back to {running}",
+  "diagnostics.last-preview-failure": "Last failed preview",
+  "diagnostics.document-preview-failed": "A document preview failed on {date}:",
+  "diagnostics.thumbnail-failed": "A thumbnail failed on {date}:",
   "diagnostics.last-backup": "Last backup",
   "diagnostics.backup-never": "None yet. Set Tidhold:Backups:Destination in /etc/tidhold/tidholdctl.json, then run tidholdctl backup --enable.",
   "diagnostics.backup-succeeded": "Succeeded on {date}, {size} in {destination}",
@@ -1438,5 +1441,13 @@
   "server.plain-http-proxy": "If this request comes from the reverse proxy itself, declare the address of the proxy in the setting Tidhold:ReverseProxy:KnownProxies and make the proxy send the header X-Forwarded-Proto.",
   "server.plain-http-detail": "This address reaches the server directly, in plain HTTP. Tidhold signs people in through HTTPS only, behind its reverse proxy. Open its HTTPS address instead, the one that starts with https://. If this request comes from the reverse proxy itself, declare the address of the proxy in the setting Tidhold:ReverseProxy:KnownProxies and make the proxy send the header X-Forwarded-Proto.",
   "server.no-free-name-is-left-for-this-calendar": "No free name is left for it: rename the calendars or address books that take its name, then restore again.",
-  "size.units": "B, KB, MB, GB, TB"
+  "size.units": "B, KB, MB, GB, TB",
+  "server.other-previews-are-being-made": "Other previews are being made. Reload this page in a moment.",
+  "server.the-preview-could-not-be-made": "The preview could not be made",
+  "server.tidhold-could-not-turn-this-document-into-a-pdf": "Tidhold could not turn this document into a PDF. You can still download it and open it on your device.",
+  "server.an-administrator-finds-the-reason-in-diagnostics": "An administrator finds the reason in Administration, Diagnostics.",
+  "server.this-file-has-no-preview": "This file has no preview",
+  "server.the-preview-could-not-be-made-problem": "The preview could not be made.",
+  "server.this-file-has-no-preview-problem": "This file has no preview.",
+  "server.download-it-to-open-it-on-your-device": "Download it to open it on your device."
 }

@@ -90,6 +90,17 @@ In an unprivileged Proxmox container, it needs the container option **Options > 
 on, restart the container and run `get-tidhold.sh` again so it sets the sandbox up. See
 [previews.md](previews.md).
 
+A sandbox that starts in a shell may still fail inside the service, whose restrictions are tighter. `get-tidhold.sh`
+therefore tests it under the restrictions of `tidhold.service`. In some unprivileged containers, bubblewrap needs two of
+them relaxed: `PrivateDevices` (to mount `/proc`) and `RestrictSUIDSGID` (to open `/usr`). The script then writes the
+fewest it needs to `/etc/systemd/system/tidhold.service.d/sandbox.conf` and says so. It runs the test again at each run,
+and removes the file when it is no longer needed. The documents converted in the sandbox still have no device and no
+network (ADR 0051).
+
+If the script reports that the sandbox does not start inside the service even with both relaxed, thumbnails are made
+without a sandbox and Office previews fail. Administration, Diagnostics then shows the last failed preview and the error
+bubblewrap gave.
+
 ## 6. Backups that an attack cannot erase
 
 An attacker or a faulty update that can write to the data can also delete it, and backups on the same machine with it.

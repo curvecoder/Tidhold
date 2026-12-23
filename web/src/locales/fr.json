@@ -107,6 +107,9 @@
   "diagnostics.recent-errors.other": "{count} enregistrées récemment",
   "diagnostics.last-update": "Dernière mise à jour",
   "diagnostics.update-failed": "{failed} a échoué le {date}, retour à {running}",
+  "diagnostics.last-preview-failure": "Dernier aperçu en échec",
+  "diagnostics.document-preview-failed": "L'aperçu d'un document a échoué le {date} :",
+  "diagnostics.thumbnail-failed": "Une miniature a échoué le {date} :",
   "diagnostics.last-backup": "Dernière sauvegarde",
   "diagnostics.backup-never": "Aucune pour l'instant. Renseignez Tidhold:Backups:Destination dans /etc/tidhold/tidholdctl.json, puis lancez tidholdctl backup --enable.",
   "diagnostics.backup-succeeded": "Réussie le {date}, {size} dans {destination}",
@@ -1438,5 +1441,13 @@
   "server.plain-http-proxy": "Si cette requête vient du proxy inverse lui-même, déclarez l'adresse du proxy dans le réglage Tidhold:ReverseProxy:KnownProxies et faites-lui envoyer l'en-tête X-Forwarded-Proto.",
   "server.plain-http-detail": "Cette adresse joint le serveur en direct, en HTTP simple. Tidhold n'accepte les connexions qu'en HTTPS, derrière son proxy inverse. Ouvrez plutôt son adresse HTTPS, celle qui commence par https://. Si cette requête vient du proxy inverse lui-même, déclarez l'adresse du proxy dans le réglage Tidhold:ReverseProxy:KnownProxies et faites-lui envoyer l'en-tête X-Forwarded-Proto.",
   "server.no-free-name-is-left-for-this-calendar": "Aucun nom libre ne reste pour lui : renommez les agendas ou carnets d'adresses qui portent son nom, puis restaurez-le de nouveau.",
-  "size.units": "o, Ko, Mo, Go, To"
+  "size.units": "o, Ko, Mo, Go, To",
+  "server.other-previews-are-being-made": "D'autres aperçus sont en cours de préparation. Rechargez cette page dans un instant.",
+  "server.the-preview-could-not-be-made": "L'aperçu n'a pas pu être créé",
+  "server.tidhold-could-not-turn-this-document-into-a-pdf": "Tidhold n'a pas réussi à convertir ce document en PDF. Vous pouvez toujours le télécharger et l'ouvrir sur votre appareil.",
+  "server.an-administrator-finds-the-reason-in-diagnostics": "Un administrateur en trouve la raison dans Administration, Diagnostic.",
+  "server.this-file-has-no-preview": "Ce fichier n'a pas d'aperçu",
+  "server.the-preview-could-not-be-made-problem": "L'aperçu n'a pas pu être créé.",
+  "server.this-file-has-no-preview-problem": "Ce fichier n'a pas d'aperçu.",
+  "server.download-it-to-open-it-on-your-device": "Téléchargez-le pour l'ouvrir sur votre appareil."
 }

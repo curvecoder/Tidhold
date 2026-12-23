@@ -167,6 +167,7 @@ The copies are not encrypted. Encrypt the backup disk, or the off-site copy, if 
 | `The destination /mnt/backup/tidhold does not exist. Is its disk mounted?` | Mount the disk. The next run makes a copy, and the alert ends. |
 | `No destination is set` | Set `Tidhold:Backups:Destination`, as above. |
 | `Another backup or restore is using ...` | Wait for the other run to end. |
+| `Tidhold cannot write in ...` | The disk is mounted read-only, or the `tidhold` account may not write there. Remount it read-write, or fix the owner of the destination. A restore from a read-only disk works. |
 | `The copy stopped: No space left on device` | Free room on the backup disk, or lower `Tidhold:Backups:CopiesToKeep`. The half-written copy was removed. |
 | `... differs from its source` | The copy of a file does not match. Look at the backup disk (`dmesg`, `smartctl`), then run `tidholdctl backup` again. |
 | `The copied database fails its integrity check` | Run `tidholdctl backup` again. If it fails again, the database of the server may be damaged: look at its journal. |

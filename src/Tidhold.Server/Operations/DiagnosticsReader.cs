@@ -22,7 +22,8 @@ internal sealed partial class DiagnosticsReader(
     IOptions<StorageOptions> storage,
     IOptions<ReverseProxyOptions> proxy,
     IOptions<ThumbnailsOptions> thumbnails,
-    IOptions<PreviewsOptions> previews)
+    IOptions<PreviewsOptions> previews,
+    PreviewFailureRecord previewFailures)
 {
     private const string OriginalForHeader = "X-Original-For";
     private const string ForwardedForHeader = "X-Forwarded-For";
@@ -51,7 +52,7 @@ internal sealed partial class DiagnosticsReader(
             storage.Value.DataDirectory,
             [.. report.Entries.Select(entry => new CheckView(entry.Key, entry.Value.Status.ToString(), entry.Value.Description)).OrderBy(check => check.Name, StringComparer.Ordinal)],
             ProxyOf(context),
-            new PreviewsView(!string.IsNullOrEmpty(thumbnails.Value.SandboxCommand), !string.IsNullOrEmpty(previews.Value.LibreOfficePath)),
+            new PreviewsView(!string.IsNullOrEmpty(thumbnails.Value.SandboxCommand), !string.IsNullOrEmpty(previews.Value.LibreOfficePath), previewFailures.Last),
             alerts.ConfiguredChannels(),
             errors.Count,
             watch.LastUpdateFailure,
@@ -77,6 +78,11 @@ internal sealed partial class DiagnosticsReader(
         Line(text, string.Empty);
         Line(text, $"Proxy: forwarding {report.Proxy.Forwarding}, client {report.Proxy.ClientAddress}, scheme {report.Proxy.Scheme}, {report.Proxy.KnownProxies} known proxies, {report.Proxy.KnownNetworks} known networks");
         Line(text, $"Previews: thumbnail sandbox {OnOff(report.Previews.ThumbnailSandbox)}, Office previews {OnOff(report.Previews.OfficePreviews)}");
+        if (report.Previews.LastFailure is { } previewFailure)
+        {
+            Line(text, $"Last failed preview: {previewFailure.Kind} at {previewFailure.At:u} ({OnOneLine(previewFailure.Reason)})");
+        }
+
         Line(text, $"Notifications: {(report.Channels.Count == 0 ? "none" : string.Join(", ", report.Channels))}");
         Line(text, $"Errors in the last window: {report.RecentErrors}");
         if (report.LastUpdateFailure is { } failure)

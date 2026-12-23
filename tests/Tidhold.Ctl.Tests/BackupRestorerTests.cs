@@ -25,6 +25,27 @@ public sealed class BackupRestorerTests
     }
 
     [Fact]
+    public async Task Restore_WhenTheBackupDiskIsReadOnly_RestoresFromIt()
+    {
+        using var fixture = new BackupFixture();
+        var copy = await fixture.BackUpAsync();
+        File.Delete(Path.Combine(fixture.PhotosRoot, "ben", "beach.jpg"));
+        var lockFile = Path.Combine(fixture.Destination, ".lock");
+        File.SetAttributes(lockFile, FileAttributes.ReadOnly);
+        try
+        {
+            var restored = await fixture.Restorer.RestoreAsync(copy, force: false, Token);
+
+            restored.Should().BeTrue(fixture.Output.ToString());
+            (await File.ReadAllTextAsync(Path.Combine(fixture.PhotosRoot, "ben", "beach.jpg"), Token)).Should().Be("sand and sea");
+        }
+        finally
+        {
+            File.SetAttributes(lockFile, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
     public async Task Restore_WhenFilesChangedOrAppearedSinceTheCopy_PutsTheCopiedOnesBackAndKeepsTheOthersAside()
     {
         using var fixture = new BackupFixture();

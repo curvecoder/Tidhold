@@ -23,7 +23,8 @@ systemctl show tidhold -p Environment
 ```
 
 If thumbnails stop appearing, `journalctl -u tidhold` names the image and the reason (time limit, sandbox that cannot
-start, unsupported file).
+start, unsupported file). Administration, Diagnostics shows the last failed thumbnail or document preview with its
+reason.
 
 ## Photos, videos and music in the browser
 
@@ -75,7 +76,12 @@ install -m 755 deploy/libreoffice/tidhold-soffice /usr/local/bin/tidhold-soffice
 
 then set `"LibreOfficePath": "/usr/local/bin/tidhold-soffice"` and open the preview of a `.docx` to check. In an
 unprivileged LXC container, if bubblewrap reports that it cannot create a namespace, turn on the container option
-`nesting=1` in Proxmox.
+`nesting=1` in Proxmox. `get-tidhold.sh` does all of this, and tests the sandbox inside the service
+([hardening](hardening.md#5-sandboxes-for-thumbnails-and-office-previews)).
+
+When a conversion fails, the preview page says that the preview could not be made, and the reason (with the last lines
+LibreOffice or bubblewrap wrote) goes to the journal and to Administration, Diagnostics. A file type without a preview
+says so instead. Through the API, the first answers `422` and the second `415`.
 
 As a second layer, forbid new outbound connections to the user Tidhold runs as. Tidhold itself opens none. With nftables,
 for a user named `tidhold`:

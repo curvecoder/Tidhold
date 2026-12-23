@@ -10,7 +10,8 @@ internal sealed class DocumentPreviewer(
     [FromKeyedServices(DocumentPreviewer.GateKey)] WorkGate gate,
     IDocumentConverter converter,
     IFreeSpaceReader freeSpace,
-    IOptions<StorageOptions> storage)
+    IOptions<StorageOptions> storage,
+    PreviewFailureRecord failures)
 {
     public const string GateKey = "conversions";
 
@@ -55,9 +56,15 @@ internal sealed class DocumentPreviewer(
             return PreviewResult.Ready(target);
         }
 
-        if (!HasRoomFor(settings.OutputMaximumBytes) || !await converter.ConvertAsync(source, target, cancellationToken).ConfigureAwait(false))
+        if (!HasRoomFor(settings.OutputMaximumBytes))
         {
-            return PreviewResult.Unsupported;
+            failures.Record(PreviewFailureRecord.Document, "The disk of the data folder has too little free space left for a preview.");
+            return PreviewResult.Failed;
+        }
+
+        if (!await converter.ConvertAsync(source, target, cancellationToken).ConfigureAwait(false))
+        {
+            return PreviewResult.Failed;
         }
 
         // Trimmed at once rather than at the next round: conversions of changed files would otherwise fill the disk that

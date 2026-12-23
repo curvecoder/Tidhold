@@ -22,7 +22,8 @@ grep -q "does not match its checksum" /tmp/tampered.log
 echo "== checksums that the release key did not sign are refused"
 rm -rf /tampered && mkdir -p /tampered/v"$version"
 cp /releases/v"$version"/* /tampered/v"$version"/
-sed -i '1s/^./0/' /tampered/v"$version"/SHA256SUMS.txt
+# Changes the first digit, to 1 when it is already 0, so the file always differs from the signed one.
+sed -i '1{s/^0/1/;t;s/^./0/}' /tampered/v"$version"/SHA256SUMS.txt
 if TIDHOLD_RELEASES_URL=file:///tampered sh /test/get-tidhold.sh --version "$version" >/tmp/forged.log 2>&1; then
   echo "FAIL: unsigned checksums were accepted"; exit 1
 fi
@@ -43,7 +44,7 @@ echo
 grep -q "setup code" /tmp/install.log
 stat -c '%a %U' /var/lib/tidhold/keys
 
-echo "== running it again changes nothing"
+echo "== running it again downloads nothing and checks the sandbox again"
 sh /test/get-tidhold.sh --version "$version" | grep -q "already installed"
 
 echo "== tidholdctl status, by its bare name as the guides write it"

@@ -25,5 +25,5 @@ internal sealed record CheckView(string Name, string Status, string? Description
 /// </summary>
 internal sealed record ProxyView(string ClientAddress, string Scheme, string Forwarding, int KnownProxies, int KnownNetworks);
 
-/// <summary>Whether thumbnails run in a sandbox and Office documents can be previewed.</summary>
-internal sealed record PreviewsView(bool ThumbnailSandbox, bool OfficePreviews);
+/// <summary>Whether thumbnails run in a sandbox and Office documents can be previewed, and the last preview that failed.</summary>
+internal sealed record PreviewsView(bool ThumbnailSandbox, bool OfficePreviews, Previews.PreviewFailure? LastFailure);

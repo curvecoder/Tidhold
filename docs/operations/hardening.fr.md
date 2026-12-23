@@ -113,6 +113,18 @@ Dans un conteneur Proxmox non privilégié, il faut activer l'option **Options >
 Redémarrez ensuite le conteneur et relancez `get-tidhold.sh` pour qu'il mette en place le bac à sable. Voir
 [previews.fr.md](previews.fr.md).
 
+Un bac à sable qui démarre dans un shell peut quand même échouer dans le service, plus restreint. C'est pourquoi
+`get-tidhold.sh` le teste avec les restrictions de `tidhold.service`. Dans certains conteneurs non privilégiés,
+bubblewrap a besoin que deux d'entre elles soient levées : `PrivateDevices`, pour monter `/proc`, et `RestrictSUIDSGID`,
+pour ouvrir `/usr`. Le script écrit alors le strict nécessaire dans
+`/etc/systemd/system/tidhold.service.d/sandbox.conf` et vous le signale. Il refait le test à chaque passage et supprime
+le fichier dès qu'il ne sert plus. Les documents convertis dans le bac à sable restent sans périphérique ni réseau
+(ADR 0051).
+
+Si le script indique que le bac à sable ne démarre pas dans le service, même avec ces deux restrictions levées, les
+miniatures sont faites sans bac à sable et les aperçus Office échouent. Administration, Diagnostic affiche alors le
+dernier aperçu en échec, avec l'erreur renvoyée par bubblewrap.
+
 ## 6. Des sauvegardes qu'une attaque ne peut pas effacer
 
 Un attaquant, ou une mise à jour défaillante, qui peut écrire dans les données peut aussi les supprimer, et avec elles

@@ -58,7 +58,9 @@ Le script :
 5. lance `deploy/install.sh` pour une première installation, ou `tidholdctl update` si Tidhold est déjà installé ;
 6. affiche l'adresse du serveur et, lors d'une première installation, le code de création du premier administrateur.
 
-Pour mettre à jour, relancez simplement le script. Ses options et réglages :
+Pour mettre à jour, relancez simplement le script. Si la dernière version est déjà installée, il vérifie le bac à
+sable et les aperçus Office et les répare, par exemple après l'activation de nesting dans le conteneur. Ses options et
+réglages :
 
 | Option | Variable d'environnement | Défaut | Effet |
 |--------|-------------------------|--------|-------|

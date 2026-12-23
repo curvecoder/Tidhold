@@ -1,7 +1,10 @@
 using System.Globalization;
+using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 using Tidhold.Server.Files;
+using Tidhold.Server.Links;
+using Tidhold.Server.Localization;
 
 namespace Tidhold.Server.Previews;
 
@@ -39,7 +42,11 @@ internal static class PreviewEndpoints
         var result = await previewer.GetAsync(source, context.RequestAborted).ConfigureAwait(false);
         if (result is not { Outcome: PreviewOutcome.Ready, Path: { } preview })
         {
-            return Refuse(context, result, options.Value.BusyRetryAfter, "This file has no preview.");
+            // The interface opens a preview in a new tab, so a browser shows this answer to the person: a page that says
+            // what happened reads better than the problem details an application gets.
+            return AcceptsHtml(context.Request)
+                ? RefusalPage(context, result, options.Value.BusyRetryAfter)
+                : Refuse(context, result, options.Value.BusyRetryAfter, "This file has no preview.");
         }
 
         // Shown by the browser's own PDF viewer. Only content that starts like a PDF gets here, sent as application/pdf with
@@ -74,14 +81,53 @@ internal static class PreviewEndpoints
 
     private static IResult Refuse(HttpContext context, PreviewResult result, TimeSpan retryAfter, string unsupported)
     {
-        if (result.Outcome != PreviewOutcome.Busy)
+        switch (result.Outcome)
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType, title: unsupported);
+            case PreviewOutcome.Busy:
+                SetRetryAfter(context, retryAfter);
+                return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The server is busy. Try again in a moment.");
+            case PreviewOutcome.Failed:
+                // 422 and not 500: the request is right and the server keeps working. The diagnostics give the reason.
+                return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "The preview could not be made.");
+            default:
+                return TypedResults.Problem(statusCode: StatusCodes.Status415UnsupportedMediaType, title: unsupported);
+        }
+    }
+
+    private static IResult RefusalPage(HttpContext context, PreviewResult result, TimeSpan retryAfter)
+    {
+        var texts = context.RequestServices.GetRequiredService<ServerTexts>();
+        var t = new LinkPageText(texts, texts.LanguageOf(context.Request));
+        context.Response.Headers.CacheControl = "no-store";
+        var (status, html) = result.Outcome switch
+        {
+            PreviewOutcome.Busy => (StatusCodes.Status503ServiceUnavailable, PublicLinkPageRenderer.Message(
+                t,
+                t.T("The server is busy"),
+                t.T("Other previews are being made. Reload this page in a moment."))),
+            PreviewOutcome.Failed => (StatusCodes.Status422UnprocessableEntity, PublicLinkPageRenderer.Message(
+                t,
+                t.T("The preview could not be made"),
+                t.T("Tidhold could not turn this document into a PDF. You can still download it and open it on your device."),
+                t.T("An administrator finds the reason in Administration, Diagnostics."))),
+            _ => (StatusCodes.Status415UnsupportedMediaType, PublicLinkPageRenderer.Message(
+                t,
+                t.T("This file has no preview"),
+                t.T("Download it to open it on your device."))),
+        };
+        if (result.Outcome == PreviewOutcome.Busy)
+        {
+            SetRetryAfter(context, retryAfter);
         }
 
-        context.Response.Headers.RetryAfter = ((long)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-        return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The server is busy. Try again in a moment.");
+        return Results.Content(html, "text/html; charset=utf-8", Encoding.UTF8, status);
     }
+
+    private static void SetRetryAfter(HttpContext context, TimeSpan retryAfter) =>
+        context.Response.Headers.RetryAfter = ((long)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+
+    private static bool AcceptsHtml(HttpRequest request) =>
+        request.GetTypedHeaders().Accept.Any(media => media.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase) && media.Quality is not 0);
 
     private static DateTimeOffset LastModified(FileInfo source) => new(source.LastWriteTimeUtc, TimeSpan.Zero);
 

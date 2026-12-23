@@ -26,10 +26,17 @@ internal sealed class BackupRestorer(
     public async Task<bool> RestoreAsync(string name, bool force, CancellationToken cancellationToken)
     {
         var destination = backups.Value.Destination;
-        using var held = destination.Length > 0 && Directory.Exists(destination) ? BackupWriter.TryLock(destination) : null;
-        if (held is null)
+        if (destination.Length == 0 || !Directory.Exists(destination))
         {
-            return await FailAsync($"The destination {destination} cannot be reached, or a backup is using it.").ConfigureAwait(false);
+            return await FailAsync($"The destination {destination} cannot be reached. Is its disk mounted?").ConfigureAwait(false);
+        }
+
+        // A disk nothing can write to needs no lock: no backup can change its copies while they are read. A restore from a
+        // disk mounted read-only, the safe way to bring one back after a loss, goes on.
+        using var held = DestinationLock.Take(destination);
+        if (held.Busy is { } busy)
+        {
+            return await FailAsync($"{busy} Nothing was changed.").ConfigureAwait(false);
         }
 
         if (catalog.Find(name) is not { } copy)

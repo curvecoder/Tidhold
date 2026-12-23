@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.Options;
 
 namespace Tidhold.Server.Previews;
@@ -7,7 +8,7 @@ namespace Tidhold.Server.Previews;
 /// Starts the thumbnail process (ADR 0018): the server's own program in thumbnail mode, through the sandbox wrapper set in
 /// <c>Tidhold:Thumbnails:SandboxCommand</c> when there is one, with none of the server's environment.
 /// </summary>
-internal sealed partial class ThumbnailProcess(IOptions<ThumbnailsOptions> options, ILogger<ThumbnailProcess> logger)
+internal sealed partial class ThumbnailProcess(IOptions<ThumbnailsOptions> options, PreviewFailureRecord failures, ILogger<ThumbnailProcess> logger)
 {
     // Variables the .NET runtime needs to start. Everything else, settings given as environment variables included, stays
     // with the server.
@@ -28,9 +29,11 @@ internal sealed partial class ThumbnailProcess(IOptions<ThumbnailsOptions> optio
         {
             case TimedProcessState.NotStarted:
                 LogCannotStart(logger, start.FileName, outcome.Error);
+                failures.Record(PreviewFailureRecord.Thumbnail, $"The thumbnail process could not be started with {start.FileName}: {outcome.Error}");
                 return false;
             case TimedProcessState.TimedOut:
                 LogTimedOut(logger, source, settings.Timeout);
+                failures.Record(PreviewFailureRecord.Thumbnail, string.Create(CultureInfo.InvariantCulture, $"The thumbnail process took longer than {settings.Timeout}, set in Tidhold:Thumbnails:Timeout."));
                 return false;
             case TimedProcessState.Exited when outcome.ExitCode == ThumbnailWorker.Made:
                 return true;
@@ -39,6 +42,7 @@ internal sealed partial class ThumbnailProcess(IOptions<ThumbnailsOptions> optio
                 return false;
             default:
                 LogFailed(logger, source, outcome.ExitCode, reason);
+                failures.Record(PreviewFailureRecord.Thumbnail, string.Create(CultureInfo.InvariantCulture, $"The thumbnail process failed with exit code {outcome.ExitCode}: {reason}"));
                 return false;
         }
     }

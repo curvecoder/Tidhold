@@ -131,6 +131,42 @@ public sealed class BackupWriterTests
     }
 
     [Fact]
+    public async Task Write_WhenAnotherBackupHoldsTheDestination_SaysSoAndCopiesNothing()
+    {
+        using var fixture = new BackupFixture();
+        Directory.CreateDirectory(fixture.Destination);
+        using var other = new FileStream(Path.Combine(fixture.Destination, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+        var written = await fixture.Writer.WriteAsync(Token);
+
+        written.Should().BeFalse();
+        fixture.Output.ToString().Should().Contain("Another backup or restore is using");
+        Directory.EnumerateDirectories(fixture.Destination).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Write_WhenTheDestinationCannotBeWritten_RecordsThatRatherThanABusyDestination()
+    {
+        using var fixture = new BackupFixture();
+        Directory.CreateDirectory(fixture.Destination);
+        var lockFile = Path.Combine(fixture.Destination, ".lock");
+        await File.WriteAllTextAsync(lockFile, string.Empty, Token);
+        File.SetAttributes(lockFile, FileAttributes.ReadOnly);
+        try
+        {
+            var written = await fixture.Writer.WriteAsync(Token);
+
+            written.Should().BeFalse();
+            fixture.Output.ToString().Should().NotContain("Another backup");
+            Status(fixture).GetProperty("problem").GetString().Should().Contain("cannot write in " + fixture.Destination);
+        }
+        finally
+        {
+            File.SetAttributes(lockFile, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
     public async Task Write_WhenTheDestinationIsInsideAStorageLocation_RefusesToCopyItIntoItself()
     {
         using var fixture = new BackupFixture();

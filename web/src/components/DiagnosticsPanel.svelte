@@ -58,6 +58,15 @@
           office: diagnostics.previews.officePreviews ? t('diagnostics.on') : t('diagnostics.off'),
         })}
       </dd>
+      {#if diagnostics.previews.lastFailure}
+        <dt>{t('diagnostics.last-preview-failure')}</dt>
+        <dd class="problem">
+          {t(diagnostics.previews.lastFailure.kind === 'document' ? 'diagnostics.document-preview-failed' : 'diagnostics.thumbnail-failed', {
+            date: formatDateTime(diagnostics.previews.lastFailure.at),
+          })}
+          <code class="reason">{diagnostics.previews.lastFailure.reason}</code>
+        </dd>
+      {/if}
       <dt>{t('diagnostics.errors')}</dt><dd class:problem={diagnostics.recentErrors > 0}>{tn('diagnostics.recent-errors', diagnostics.recentErrors)}</dd>
       {#if diagnostics.lastUpdateFailure}
         <dt>{t('diagnostics.last-update')}</dt>
@@ -146,6 +155,13 @@
 
   .facts dd {
     margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .reason {
+    display: block;
+    margin-top: 4px;
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
 

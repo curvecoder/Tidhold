@@ -77,16 +77,13 @@ case $version in
   *[!0-9A-Za-z.+-]* | *..*) fail "'$version' is not a release version." ;;
 esac
 
-if [ -f /opt/tidhold/current-release ] && [ "$(cat /opt/tidhold/current-release)" = "$version" ] \
-  && systemctl is-active --quiet tidhold 2>/dev/null; then
-  echo "Tidhold $version is already installed: nothing to do."
-  exit 0
-fi
-
 work=$(mktemp -d)
 ctl=
 trap 'rm -rf -- "$work" ${ctl:+"$ctl"}' EXIT
 trap 'exit 130' INT TERM
+
+# Downloads the release, checks it and installs it. The deploy files used after it come from the checked archive.
+install_release() {
 archive=tidhold-$version-$runtime.tar.gz
 echo "Downloading Tidhold $version for $runtime..."
 for file in "$archive" SHA256SUMS.txt SHA256SUMS.txt.sig; do
@@ -138,6 +135,19 @@ if [ -x /opt/tidhold/bin/tidholdctl ] && [ -f /opt/tidhold/current-release ]; th
 else
   sh "$work/release/deploy/install.sh" "$work/$archive"
 fi
+deploy=$work/release/deploy
+}
+
+# A release that runs already is not downloaded again. The steps after the installation still run, from the files of
+# the installed release: running the script again repairs the sandbox and the Office previews, for example after
+# nesting was turned on in the container.
+if [ -f /opt/tidhold/current-release ] && [ "$(cat /opt/tidhold/current-release)" = "$version" ] \
+  && [ -d "/opt/tidhold/releases/$version/deploy" ] && systemctl is-active --quiet tidhold 2>/dev/null; then
+  echo "Tidhold $version is already installed: checking its sandbox and its Office previews."
+  deploy=/opt/tidhold/releases/$version/deploy
+else
+  install_release
+fi
 
 # Restarts the server after a change of its drop-ins and waits until it answers again, so that the script ends on a
 # working server. tidholdctl knows the address the server listens on.
@@ -158,21 +168,87 @@ restart_and_wait() {
 ln -sf /opt/tidhold/bin/tidholdctl /usr/local/bin/tidholdctl
 
 apt-get install -y -qq --no-install-recommends bubblewrap >/dev/null
-install -m 755 "$work/release/deploy/thumbnails/tidhold-thumbnail" /usr/local/bin/tidhold-thumbnail
-install -d -m 755 /etc/systemd/system/tidhold.service.d
-# Tried as the service account, which is the one that runs the sandbox: root may create namespaces where it cannot.
-sandbox_works() { runuser -u tidhold -- bwrap --ro-bind / / --unshare-all true 2>/dev/null; }
-if sandbox_works; then
+install -m 755 "$deploy/thumbnails/tidhold-thumbnail" /usr/local/bin/tidhold-thumbnail
+dropins=/etc/systemd/system/tidhold.service.d
+install -d -m 755 "$dropins"
+
+# The restrictions of tidhold.service and of its drop-ins, sandbox.conf aside, one per line, as systemd-run takes them.
+service_restrictions() {
+  for file in /etc/systemd/system/tidhold.service "$dropins"/*.conf; do
+    [ -f "$file" ] && [ "$file" != "$dropins/sandbox.conf" ] || continue
+    grep -E '^(User|Group|Protect|Private|Restrict|NoNewPrivileges|LockPersonality|CapabilityBoundingSet|AmbientCapabilities|SystemCall|RemoveIPC|UMask)[A-Za-z]*=' "$file" || true
+  done
+}
+
+# Builds a sandbox the way the wrappers do, under the restrictions of the service plus the lines given, which relax
+# some of them. A sandbox can start for tidhold in a shell and still fail inside the service: in an unprivileged
+# Proxmox container, PrivateDevices and RestrictSUIDSGID stop bubblewrap from mounting /proc and /usr.
+sandbox_works_in_service() {
+  restrictions=$(service_restrictions; printf '%s\n' "$1")
+  set --
+  while IFS= read -r line; do
+    [ -z "$line" ] || set -- "$@" -p "$line"
+  done <<RESTRICTIONS
+$restrictions
+RESTRICTIONS
+  systemd-run --quiet --wait --pipe --collect "$@" -- \
+    /usr/bin/bwrap --unshare-all --die-with-parent --new-session --ro-bind /usr /usr \
+    --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --proc /proc --dev /dev --tmpfs /tmp \
+    /usr/bin/true >/dev/null 2>&1
+}
+
+# Writes sandbox.conf with the fewest relaxed restrictions that let the sandbox start inside the service, and removes it
+# when none is needed. Returns 1 when no sandbox can start at all.
+configure_sandbox() {
+  # Tried first as the service account in a shell: when even that fails, nesting is off and no drop-in can help.
+  if ! runuser -u tidhold -- bwrap --ro-bind / / --unshare-all true 2>/dev/null; then
+    rm -f "$dropins/sandbox.conf"
+    echo "Note: bubblewrap cannot create a sandbox here, so thumbnails are made in a separate process without one. In an" >&2
+    echo "unprivileged Proxmox container, turn on the option nesting=1, restart the container and run this script again." >&2
+    return 1
+  fi
+
+  # Without systemd (a test container), nothing tighter than the shell can be tried.
+  if [ ! -d /run/systemd/system ] || sandbox_works_in_service ""; then
+    rm -f "$dropins/sandbox.conf"
+    return 0
+  fi
+
+  for relaxed in "PrivateDevices=false" "RestrictSUIDSGID=false" "PrivateDevices=false
+RestrictSUIDSGID=false"; do
+    if sandbox_works_in_service "$relaxed"; then
+      {
+        echo "# Written by get-tidhold.sh, which runs this test again at each run (ADR 0051): the sandbox of thumbnails and"
+        echo "# Office previews does not start in this container under every restriction of tidhold.service."
+        echo "[Service]"
+        printf '%s\n' "$relaxed"
+      } >"$dropins/sandbox.conf"
+      echo "Note: the sandbox starts here only with $(printf '%s' "$relaxed" | tr '\n' ' ')set. This is written in $dropins/sandbox.conf." >&2
+      return 0
+    fi
+  done
+
+  rm -f "$dropins/sandbox.conf"
+  echo "Note: bubblewrap starts in a shell but not inside the service, even with PrivateDevices and RestrictSUIDSGID" >&2
+  echo "relaxed. Thumbnails are made without a sandbox and Office previews fail. Read docs/operations/hardening.md." >&2
+  return 1
+}
+
+sandbox=no
+if configure_sandbox; then
+  sandbox=yes
   printf '[Service]\nEnvironment=Tidhold__Thumbnails__SandboxCommand=/usr/local/bin/tidhold-thumbnail\n' \
-    >/etc/systemd/system/tidhold.service.d/thumbnails.conf
+    >"$dropins/thumbnails.conf"
 else
-  rm -f /etc/systemd/system/tidhold.service.d/thumbnails.conf
-  echo "Note: bubblewrap cannot create a sandbox here, so thumbnails are made in a separate process without one. In an" >&2
-  echo "unprivileged Proxmox container, turn on the option nesting=1, restart the container and run this script again." >&2
+  rm -f "$dropins/thumbnails.conf"
 fi
 restart_and_wait
 
 # Office previews come after a successful installation, so a refused release changes nothing on the server.
+# A run again keeps the Office previews set up by an earlier run, without asking.
+if [ "$office" = ask ] && [ -f "$dropins/office.conf" ]; then
+  office=yes
+fi
 if [ "$office" = ask ]; then
   office=no
   # /dev/tty exists even without a terminal (pct exec, ssh without -t): only opening it tells.
@@ -186,18 +262,18 @@ fi
 if [ "$office" = yes ]; then
   echo "Installing LibreOffice..."
   apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress >/dev/null
-  install -m 755 "$work/release/deploy/libreoffice/tidhold-soffice" /usr/local/bin/tidhold-soffice
+  install -m 755 "$deploy/libreoffice/tidhold-soffice" /usr/local/bin/tidhold-soffice
   # Tidhold refuses to start when this path names no file. The drop-in survives the updates of the service file.
   printf '[Service]\nEnvironment=Tidhold__Previews__LibreOfficePath=/usr/local/bin/tidhold-soffice\n' \
-    >/etc/systemd/system/tidhold.service.d/office.conf
+    >"$dropins/office.conf"
   if grep -q '"LibreOfficePath": *"[^"]' /etc/tidhold/tidhold.json; then
-    echo "Note: the LibreOfficePath of /etc/tidhold/tidhold.json is replaced by /usr/local/bin/tidhold-soffice;" >&2
-    echo "remove /etc/systemd/system/tidhold.service.d/office.conf to keep yours." >&2
+    echo "Note: the LibreOfficePath of /etc/tidhold/tidhold.json is replaced by /usr/local/bin/tidhold-soffice. Remove" >&2
+    echo "$dropins/office.conf to keep yours." >&2
   fi
   restart_and_wait
-  if ! sandbox_works; then
-    echo "Note: Office previews need the bubblewrap sandbox, which cannot be created here (see the note above);" >&2
-    echo "until then they fail and the rest works." >&2
+  if [ "$sandbox" = no ]; then
+    echo "Note: Office previews need the bubblewrap sandbox, which cannot start here (see the note above). Until then" >&2
+    echo "they fail and the rest works." >&2
   fi
 fi
 

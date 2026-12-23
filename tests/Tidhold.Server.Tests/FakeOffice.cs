@@ -9,6 +9,7 @@ public static class FakeOffice
     public enum Behaviour
     {
         Converts,
+        /// <summary>Writes no PDF and gives <see cref="Complaint"/> on its error output, as a sandbox that cannot start does.</summary>
         WritesNothing,
         Hangs,
 
@@ -18,6 +19,9 @@ public static class FakeOffice
 
     /// <summary>An environment variable of the test process that LibreOffice must not inherit.</summary>
     public const string Marker = "TIDHOLD_TEST_MARKER";
+
+    /// <summary>What <see cref="Behaviour.WritesNothing"/> writes on its error output.</summary>
+    public const string Complaint = "bwrap: Can't mount proc on /proc: Operation not permitted";
 
     public static string Create(string directory, Behaviour behaviour)
     {
@@ -37,7 +41,7 @@ public static class FakeOffice
         var action = behaviour switch
         {
             Behaviour.Converts => """> "%outdir%\%name%.pdf" echo %%PDF-1.4 converted""",
-            Behaviour.WritesNothing => "exit /b 1",
+            Behaviour.WritesNothing => $"echo {Complaint} 1>&2\r\nexit /b 1",
             Behaviour.Reports => $"""> "%outdir%\%name%.pdf" echo %%PDF-1.4 source=%source% marker=%{Marker}%""",
             _ => "ping -n 60 127.0.0.1 >nul",
         };
@@ -65,7 +69,7 @@ public static class FakeOffice
         var action = behaviour switch
         {
             Behaviour.Converts => """printf '%%PDF-1.4 converted\n' > "$outdir/$name.pdf" """,
-            Behaviour.WritesNothing => "exit 1",
+            Behaviour.WritesNothing => $"echo '{Complaint}' >&2\nexit 1",
             Behaviour.Reports => $$"""printf '%%PDF-1.4 source=%s marker=%s\n' "$source" "${{{Marker}}}" > "$outdir/$name.pdf" """,
             _ => "sleep 60",
         };

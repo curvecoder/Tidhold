@@ -25,7 +25,8 @@ systemctl show tidhold -p Environment
 ```
 
 Si les miniatures n'apparaissent plus, `journalctl -u tidhold` indique l'image concernée et la raison : délai dépassé,
-bac à sable qui ne démarre pas ou fichier non pris en charge.
+bac à sable qui ne démarre pas ou fichier non pris en charge. Administration, Diagnostic affiche le dernier aperçu ou la
+dernière miniature en échec, avec sa raison.
 
 ## Photos, vidéos et musique dans le navigateur
 
@@ -83,7 +84,12 @@ install -m 755 deploy/libreoffice/tidhold-soffice /usr/local/bin/tidhold-soffice
 
 Réglez ensuite `"LibreOfficePath": "/usr/local/bin/tidhold-soffice"`, puis ouvrez l'aperçu d'un fichier `.docx` pour
 vérifier. Dans un conteneur LXC non privilégié, si bubblewrap signale qu'il ne peut pas créer d'espace de noms, activez
-l'option `nesting=1` du conteneur dans Proxmox.
+l'option `nesting=1` du conteneur dans Proxmox. `get-tidhold.sh` fait tout cela et teste le bac à sable
+dans le service ([durcissement](hardening.fr.md#5-bacs-à-sable-des-miniatures-et-des-aperçus-office)).
+
+Quand une conversion échoue, la page d'aperçu indique que l'aperçu n'a pas pu être créé. La raison, avec les dernières
+lignes écrites par LibreOffice ou bubblewrap, va dans le journal et dans Administration, Diagnostic. Pour un type de
+fichier sans aperçu, la page le dit simplement. Par l'API, le premier cas répond `422` et le second `415`.
 
 Comme seconde protection, interdisez les nouvelles connexions sortantes au compte sous lequel s'exécute Tidhold.
 Tidhold lui-même n'en ouvre aucune. Avec nftables, pour un compte nommé `tidhold` :

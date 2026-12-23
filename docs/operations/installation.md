@@ -45,7 +45,8 @@ The script:
 5. runs `deploy/install.sh` (first installation) or `tidholdctl update` (Tidhold already installed);
 6. prints the address of the server and, on a first installation, the setup code of the first administrator.
 
-Run it again to update. Options and settings:
+Run it again to update. When the release is already the latest, running it again checks the sandbox and the Office
+previews and repairs them, for example after nesting was turned on in the container. Options and settings:
 
 | Option | Environment variable | Default | Effect |
 |--------|---------------------|---------|--------|

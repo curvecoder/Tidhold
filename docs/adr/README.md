@@ -52,3 +52,4 @@
 | [0048](0048-calendars-in-the-trash-and-plain-http-page.md) | Calendars and address books in the trash, and a page for plain HTTP | accepted | 2026-12-22 |
 | [0049](0049-vcard-4-and-calendar-file-import.md) | vCard 4.0 stored as sent, and the import of calendar and contacts files | accepted | 2026-12-22 |
 | [0050](0050-scheduled-backups-with-tidholdctl.md) | Scheduled backups with tidholdctl, hard-linked copies and a status the server reads | accepted | 2026-12-23 |
+| [0051](0051-sandbox-probed-under-the-service-restrictions.md) | Sandbox probed under the service restrictions, and failed previews reported as failures | accepted | 2026-12-23 |
