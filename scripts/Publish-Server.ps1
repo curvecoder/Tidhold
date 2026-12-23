@@ -47,6 +47,15 @@ Assert-LastExitCode "npm ci failed"
 npm --prefix web run build
 Assert-LastExitCode "The interface build failed"
 
+# A release names no folder of the machine that built it: its parent folders, the user profile and the words of an
+# optional private list (one per line, kept next to the signing key and never in the repository) must not appear in
+# any file of the archive.
+$traceTerms = @((Split-Path $root), $env:USERPROFILE)
+$privateTerms = Join-Path (Split-Path $SigningKey) "release-private-terms.txt"
+if (Test-Path $privateTerms) {
+    $traceTerms += @(Get-Content $privateTerms | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 # The checksum file lists the archives of this run only: a line left by an earlier build would point to an archive
 # that is not part of the release.
@@ -56,15 +65,19 @@ foreach ($rid in $RuntimeIdentifiers) {
     $staging = Join-Path $work $rid
     if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
 
-    dotnet publish src/Tidhold.Server/Tidhold.Server.csproj -c Release -r $rid --self-contained -o (Join-Path $staging "server") -nologo -v q
+    # TidholdRelease maps the source and build folders to /_/ in binaries and debug files (Directory.Build.props).
+    dotnet publish src/Tidhold.Server/Tidhold.Server.csproj -c Release -r $rid --self-contained -o (Join-Path $staging "server") -nologo -v q -p:TidholdRelease=true
     Assert-LastExitCode "Publishing the server for $rid failed"
-    dotnet publish src/Tidhold.Ctl/Tidhold.Ctl.csproj -c Release -r $rid --self-contained -o (Join-Path $staging "ctl") -nologo -v q
+    dotnet publish src/Tidhold.Ctl/Tidhold.Ctl.csproj -c Release -r $rid --self-contained -o (Join-Path $staging "ctl") -nologo -v q -p:TidholdRelease=true
     Assert-LastExitCode "Publishing tidholdctl for $rid failed"
 
     Copy-Item -Recurse (Join-Path $root "deploy") (Join-Path $staging "deploy")
     Copy-Item (Join-Path $root "README.md"), (Join-Path $root "README.fr.md"), (Join-Path $root "LICENSE") $staging
     Copy-Item -Recurse (Join-Path $root "docs") (Join-Path $staging "docs")
     [System.IO.File]::WriteAllText((Join-Path $staging "release.json"), "{`"version`":`"$version`",`"runtime`":`"$rid`"}")
+
+    dotnet run --project tools/Tidhold.Packaging -c Release -- traces $staging @traceTerms
+    Assert-LastExitCode "The release for $rid holds a path or word of this machine (listed above). Nothing was written"
 
     $archive = Join-Path $OutputDirectory "tidhold-$version-$rid.tar.gz"
     dotnet run --project tools/Tidhold.Packaging -c Release -- $staging $archive `
