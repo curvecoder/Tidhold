@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Installs Tidhold with deploy/get-tidhold.sh in a throwaway Debian container, from signed release files built by
 Publish-Server.ps1, and checks that it starts. Nothing is installed on this machine.
@@ -26,10 +26,14 @@ try {
     # The latest-release answer of the GitHub API, reduced to the field get-tidhold.sh reads.
     [IO.File]::WriteAllText((Join-Path $api "latest"), "{`n  `"tag_name`": `"v$version`"`n}`n")
     $test = Join-Path $root "scripts\install-test"
+    # Windows PowerShell 5.1 turns each line a native command writes on stderr into an error, which "Stop" makes fatal.
+    # The install script writes its notes there, so only the exit code decides.
+    $ErrorActionPreference = "Continue"
     docker run --rm --user root --entrypoint sh `
         -v "${stage}\releases:/releases:ro" -v "${stage}\api:/api:ro" `
         -v "${test}:/test-stubs:ro" -v "$(Join-Path $root 'deploy\get-tidhold.sh'):/test-stubs-get/get-tidhold.sh:ro" `
-        $Image -c "mkdir /test && cp /test-stubs/* /test-stubs-get/* /test/ && sh /test/run.sh $version"
+        $Image -c "mkdir /test && cp /test-stubs/* /test-stubs-get/* /test/ && sh /test/run.sh $version" 2>&1 | ForEach-Object { "$_" }
+    $ErrorActionPreference = "Stop"
     if ($LASTEXITCODE -ne 0) { throw "The installation test failed (exit $LASTEXITCODE)." }
 }
 finally {
