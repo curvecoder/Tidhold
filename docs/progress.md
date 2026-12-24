@@ -308,3 +308,15 @@
 - Stryker must run from `tests/Tidhold.Server.Tests` (from the root it runs the E2E tests too and stops).
 - Not pushed: T47b, T48, T51, T50, T49, T52 and T53 are local commits.
 
+
+## 2026-12-24: v0.11.0 prepared, not pushed
+
+- French documentation read again as native French (`a2f6154`): 36 pages, facts, links, headings and code unchanged.
+- GitHub: private vulnerability reporting turned on. The orphan `SHA256SUMS.txt` of the SocketForge v2.0.0 release was
+  removed. The Forge repositories ignore `.codegraph/` and `nupkg/` (local commits). The stored NuGet token answers 401
+  and must be renewed by the maintainer.
+- v0.11.0 tagged locally on `a2f6154`. Signed archives in `<ARTIFACTS_ROOT>\Tidhold\dist-0.11.0`, with the release notes.
+  Fresh install test passed. Update test from 0.10.0 under systemd passed: release switch, health, recover-admin,
+  security exposure 2.3. Name composition at first start is covered by the automated tests only.
+- `Test-Install.ps1` now judges Docker by its exit code (Windows PowerShell 5.1 made stderr fatal).
+- Not pushed: T47b to T53, the French documentation and the v0.11.0 tag.
