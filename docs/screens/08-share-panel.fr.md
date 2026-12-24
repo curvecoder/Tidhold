@@ -23,8 +23,8 @@ partagent avec d'autres comptes. Pour envoyer un fichier isolé, créez un [lien
 | Droit | Ce que la personne peut faire |
 |---|---|
 | **Peut consulter** | Ouvrir et télécharger les fichiers. |
-| **Peut modifier** | En plus, ajouter, renommer, déplacer et supprimer des fichiers et des dossiers. |
-| **Peut modifier et partager** | En plus, donner accès à d'autres personnes et modifier leurs droits. |
+| **Peut modifier** | Peut aussi ajouter, renommer, déplacer et supprimer des fichiers et des dossiers. |
+| **Peut modifier et partager** | Peut aussi donner accès à d'autres personnes et modifier leurs droits. |
 
 ## Trouver une personne
 

@@ -7,11 +7,11 @@
 | Repère | Élément | Rôle |
 |---|---|---|
 | <kbd>1</kbd> | **Chemin du dossier** | Indique où vous vous trouvez. Cliquez sur **Accueil** ou sur un nom de dossier pour remonter. |
-| <kbd>2</kbd> | **Nouveau** | Ouvre le menu qui crée un dossier ou envoie des fichiers à cet endroit, décrit plus bas. Vous pouvez aussi faire glisser des fichiers et des dossiers sur la liste. |
+| <kbd>2</kbd> | **Nouveau** | Ouvre le menu pour créer un dossier ou envoyer des fichiers ici (voir plus bas). Vous pouvez aussi faire glisser des fichiers et des dossiers sur la liste. |
 | <kbd>3</kbd> | **Télécharger ce dossier** | Télécharge ce dossier dans une archive `.zip`. |
 | <kbd>4</kbd> | **Galerie** | Affiche le dossier en miniatures. **Liste** revient à l'affichage en liste. Voir [Galerie et visionneuse](03-gallery-and-viewer.fr.md). |
-| <kbd>5</kbd> | Un nom de dossier | Ouvre le dossier. Un clic sur un nom de fichier le télécharge, l'ouvre dans la visionneuse s'il s'agit d'une photo ou d'une vidéo, ou le joue dans le [lecteur de musique](03-gallery-and-viewer.fr.md#lecteur-de-musique) s'il s'agit d'un morceau. |
-| <kbd>6</kbd> | Actions d'une ligne | Boutons propres à un fichier ou à un dossier, décrits plus bas. Laissez le pointeur sur un bouton pour afficher son nom. |
+| <kbd>5</kbd> | Un nom de dossier | Ouvre le dossier. Un clic sur un nom de fichier télécharge le fichier, ouvre une photo ou une vidéo dans la visionneuse, ou joue un morceau dans le [lecteur de musique](03-gallery-and-viewer.fr.md#lecteur-de-musique). |
+| <kbd>6</kbd> | Actions d'une ligne | Boutons propres à un fichier ou à un dossier, décrits plus bas. Passez le pointeur sur un bouton pour voir son nom. |
 | <kbd>7</kbd> | **Rechercher** | Trouve des fichiers et des dossiers d'après leur nom. Voir [Recherche](07-search.fr.md). |
 | <kbd>8</kbd> | Vos initiales | Ouvrent le menu du compte : **Mon compte**, **Agendas et contacts**, **Administration** pour les administrateurs, et **Se déconnecter**. |
 | <kbd>9</kbd> | Barre latérale | Les rubriques de Tidhold. Celle qui est ouverte est mise en évidence. **Discussion** et **Activité** indiquent combien d'éléments vous n'avez pas lus. |
@@ -29,7 +29,7 @@
 | <kbd>4</kbd> | **Envoyer un dossier** | Envoie un dossier entier, sous-dossiers compris. |
 
 Sur un téléphone ou une tablette, le menu propose aussi **Envoyer des photos**, qui ouvre la galerie. Les flèches du
-clavier passent d'une entrée à l'autre, et <kbd>Échap</kbd> referme le menu.
+clavier déplacent la sélection dans le menu, et <kbd>Échap</kbd> referme le menu.
 
 ## Actions d'une ligne
 
@@ -56,7 +56,7 @@ La fenêtre s'ouvre sur le dossier qui contient l'élément. Elle n'affiche que 
 | Repère | Élément | Rôle |
 |---|---|---|
 | <kbd>1</kbd> | Chemin | Indique où vous êtes, depuis votre dossier personnel ou le haut du dossier partagé. Cliquez sur un nom pour remonter. |
-| <kbd>2</kbd> | Un dossier | L'ouvre. Un dossier ne peut pas aller dans lui-même, sa propre ligne est donc grisée. |
+| <kbd>2</kbd> | Un dossier | L'ouvre. Un dossier ne peut pas se déplacer dans lui-même : sa propre ligne est donc grisée. |
 | <kbd>3</kbd> | **Nouveau dossier** | Affiche un champ **Nom du dossier** pour créer un dossier à l'endroit affiché, puis l'ajoute à la liste. |
 | <kbd>4</kbd> | **Déplacer ici** | Place l'élément dans le dossier affiché. Le bouton reste grisé dans le dossier qui contient déjà l'élément. |
 
@@ -68,15 +68,15 @@ La fenêtre s'ouvre sur le dossier qui contient l'élément. Elle n'affiche que 
 au-dessus de la liste des fichiers. L'administrateur choisit les extensions acceptées et la taille maximale (1 Mio par défaut, voir
 [la référence de configuration](../configuration.fr.md#éditeur-de-texte)). Pour un fichier Markdown, les boutons
 **Écrire** et **Aperçu** permettent de passer du texte à sa mise en page. L'aperçu affiche les titres, les listes, les
-citations, le code, l'emphase et les liens web. Si le fichier contient du HTML, l'aperçu l'affiche tel quel, comme du
+citations, le code, l'italique, le gras et les liens web. Si le fichier contient du HTML, l'aperçu l'affiche tel quel, comme du
 texte.
 
 **Enregistrer** écrit le fichier et conserve son contenu précédent comme version. Si quelqu'un a modifié le fichier
 depuis que vous l'avez ouvert, depuis un autre navigateur ou un appareil synchronisé par WebDAV, l'enregistrement est
-refusé et l'éditeur vous prévient. Deux choix s'offrent alors à vous :
+refusé et l'éditeur vous prévient. Vous avez alors deux choix :
 
-- **Recharger le fichier** affiche sa version. Vos modifications sont perdues.
-- **Garder mon texte** conserve vos modifications. Le prochain **Enregistrer** remplace sa version, qui reste
+- **Recharger le fichier** affiche la version de l'autre personne. Vos modifications sont perdues.
+- **Garder mon texte** conserve vos modifications. Le prochain **Enregistrer** remplace cette version, qui reste
   disponible dans les [versions](05-versions.fr.md) du fichier.
 
 Un fichier qui n'est pas du texte UTF-8 ne s'ouvre pas dans l'éditeur. Téléchargez-le pour l'ouvrir avec un autre
@@ -85,13 +85,13 @@ modifier.
 
 ## Remarques
 
-- Avant une suppression, Tidhold vous pose la question dans une fenêtre qui lui est propre. **Annuler** ou
+- Avant une suppression, Tidhold demande confirmation dans une fenêtre qui lui est propre. **Annuler** ou
   <kbd>Échap</kbd> laisse tout en l'état. La même fenêtre s'affiche si vous fermez l'éditeur sans avoir enregistré vos
   modifications.
 - Une suppression ne détruit jamais un fichier sur-le-champ : il part dans votre corbeille. Dans un dossier que l'on a
   partagé avec vous, il part dans la corbeille de la personne qui l'a partagé.
-- Un nom ne peut pas contenir `< > : " | ? *` ni se terminer par un point ou une espace. Ainsi, les fichiers peuvent
-  être copiés sur n'importe quel disque.
+- Un nom ne peut pas contenir `< > : " | ? *` ni se terminer par un point ou une espace. Ainsi, vous pouvez copier
+  les fichiers sur n'importe quel disque.
 - Dans un dossier partagé avec vous en **Peut consulter**, les boutons de modification sont masqués et l'écran indique
   que vous ne pouvez rien modifier.
 - Un dossier affiche au plus 10 000 éléments. Au-delà, l'écran vous le signale.

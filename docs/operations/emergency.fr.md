@@ -25,7 +25,7 @@ tidholdctl lockdown
 
 La commande redémarre le serveur. Une fois qu'il a redémarré :
 
-- Tout le monde est déconnecté, administrateurs compris. Chaque session prend fin à sa requête suivante.
+- Tout le monde est déconnecté, administrateurs compris. Chaque session prend fin à sa prochaine requête.
 - Les mots de passe d'application sont révoqués : les clients WebDAV et les applications de téléphone cessent de
   synchroniser.
 - Les jetons d'API sont révoqués, y compris ceux des administrateurs : les scripts et Home Assistant perdent leur
@@ -63,7 +63,7 @@ système sain, puis restaurez vos données depuis une sauvegarde antérieure à 
 
 ## 3. Reprendre un compte administrateur
 
-Cette commande vous sert si un administrateur a perdu son mot de passe et ses seconds facteurs, ou si quelqu'un d'autre
+Utilisez cette commande si un administrateur a perdu son mot de passe et ses seconds facteurs, ou si quelqu'un d'autre
 s'est emparé de son compte :
 
 ```sh
@@ -73,8 +73,8 @@ tidholdctl recover-admin <nom-utilisateur>
 La commande redémarre le serveur. Ensuite :
 
 - le compte est déconnecté partout ;
-- son mot de passe, son application d'authentification, ses clés d'accès et ses mots de passe d'application sont
-  supprimés ;
+- son mot de passe, son application d'authentification, ses clés d'accès, ses mots de passe d'application et ses
+  jetons d'API sont supprimés ;
 - s'il était désactivé, il est réactivé.
 
 La commande affiche un lien à usage unique, valable 30 minutes (`Tidhold:Releases:RecoveryLinkLifetime`, un jour au

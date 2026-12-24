@@ -26,7 +26,19 @@ curl -fsSLO https://raw.githubusercontent.com/curvecoder/Tidhold/main/deploy/get
 sh get-tidhold.sh
 ```
 
-The script checks the release signature before it installs anything, and updates Tidhold when run again. Release archives and their installation are described in [Install, update and roll back](docs/operations/installation.md). Settings are listed in [the configuration reference](docs/configuration.md). Most of them can also be changed in Administration > Settings. The interface is in English and French. [Add or correct a language](docs/translating.md) explains how to add another. Hardening the container, the proxy and the backups is described in [Harden a Tidhold server](docs/operations/hardening.md). The diagnostics page and alerts by ntfy or e-mail are described in [Diagnostics and notifications](docs/operations/notifications.md). Installing Tidhold on a phone and backing up its photos automatically are described in [Back up a phone's photos](docs/guides/photo-backup.md). Moving accounts, their files, calendars and contacts from Nextcloud is described in [Move from Nextcloud](docs/guides/nextcloud-migration.md). Security tests before a release are described in [Run the security tests](docs/operations/security-tests.md). To report a vulnerability, see [the security policy](SECURITY.md).
+The script checks the release signature before it installs anything. Run again later, it updates Tidhold.
+
+For more:
+
+- [Install, update and roll back](docs/operations/installation.md) describes the release archives and their installation.
+- [The configuration reference](docs/configuration.md) lists every setting. Most of them can also be changed in Administration > Settings.
+- The interface is in English and French. [Add or correct a language](docs/translating.md) explains how to add another.
+- [Harden a Tidhold server](docs/operations/hardening.md) covers the container, the proxy and the backups.
+- [Diagnostics and notifications](docs/operations/notifications.md) describes the diagnostics page and the alerts by ntfy or e-mail.
+- [Back up a phone's photos](docs/guides/photo-backup.md) explains how to install Tidhold on a phone and back up its photos automatically.
+- [Move from Nextcloud](docs/guides/nextcloud-migration.md) explains how to move accounts, their files, calendars and contacts.
+- [Run the security tests](docs/operations/security-tests.md) describes the checks to make before a release.
+- To report a vulnerability, see [the security policy](SECURITY.md).
 
 ## Build from source
 

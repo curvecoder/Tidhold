@@ -55,8 +55,8 @@ Use this when an administrator lost their password and second factors, or when s
 tidholdctl recover-admin <user-name>
 ```
 
-The command restarts the server. The account is then signed out everywhere, its password, authenticator, passkeys and
-app passwords are removed, and it is enabled again if it was disabled. The command prints a link that works once, for
+The command restarts the server. The account is then signed out everywhere, and its password, authenticator, passkeys,
+app passwords and API tokens are removed. It is enabled again if it was disabled. The command prints a link that works once, for
 30 minutes (`Tidhold:Releases:RecoveryLinkLifetime`, one day at most):
 
 ```

@@ -5,7 +5,7 @@ reference: every other file has the same keys.
 
 ## Choose the language shown
 
-Each person chooses in **Account > Language**. **Browser language** follows the browser's preferred languages and
+Each person chooses in **Your account > Language**. **Browser language** follows the browser's preferred languages and
 falls back to English when none of them has a file.
 
 ## Add a language

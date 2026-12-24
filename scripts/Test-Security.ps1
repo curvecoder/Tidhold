@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Runs the security test suite (ADR 0014): OWASP ZAP, Nuclei and Schemathesis (ADR 0053) against a throwaway local instance,
 testssl.sh against the owner's deployed front when -TlsHost is given.
@@ -111,8 +111,16 @@ function Get-ZapOptions ($session) {
     return $options -join ' '
 }
 
+# The scanners write their progress to stderr. Windows PowerShell 5.1 turns each such line of a native command into an
+# error record when the output is redirected, which ErrorActionPreference Stop makes fatal: the scan would stop at its first
+# message. The preference is lowered for this call only, and the exit code is still read by the caller.
+function Invoke-Docker {
+    $ErrorActionPreference = 'Continue'
+    docker @args 2>&1 | ForEach-Object { "$_" }
+}
+
 function Invoke-Zap ($script, $arguments) {
-    docker run --rm -v "${ReportDirectory}:/zap/wrk:rw" $ZapImage $script @arguments
+    Invoke-Docker run --rm -v "${ReportDirectory}:/zap/wrk:rw" $ZapImage $script @arguments
     # 0: no alert, 1: an alert set to fail, 2: warnings. The evaluation judges them. 3 and more: ZAP itself failed.
     if ($LASTEXITCODE -gt 2) {
         throw "ZAP ($script) failed (exit code: $LASTEXITCODE)."
@@ -201,7 +209,7 @@ try {
     }
     else {
         # -ni: no interaction server, so nothing leaves the machine. Templates are kept in a volume between runs.
-        docker run --rm -v "${NucleiVolume}:/root" -v "${ReportDirectory}:/out" $NucleiImage `
+        Invoke-Docker run --rm -v "${NucleiVolume}:/root" -v "${ReportDirectory}:/out" $NucleiImage `
             -u "$target/" -u "$target$($session.publicLinkPath)" -etags dos -ni -silent -jle /out/nuclei.jsonl
         Assert-LastExitCode "Nuclei failed."
         $expectedReports += "nuclei.jsonl"
@@ -216,7 +224,7 @@ try {
         # that judge the answers are read by the evaluation from the JUnit report. Its exit code only says a check failed.
         # WebDAV routes are left out: the document gives their path without its parameters, and litmus and the integration
         # tests cover them.
-        docker run --rm -v "${ReportDirectory}:/out" $SchemathesisImage run /out/openapi.json --url $target --exclude-path-regex "^/dav" `
+        Invoke-Docker run --rm -v "${ReportDirectory}:/out" $SchemathesisImage run /out/openapi.json --url $target --exclude-path-regex "^/dav" `
             -H "Cookie: $($session.cookieHeader)" -H "$($session.antiforgeryHeader): $($session.antiforgeryToken)" `
             --checks all --max-examples $SchemathesisMaxExamples --request-timeout $RequestTimeoutSeconds --tls-verify false `
             --report junit --report-junit-path /out/schemathesis.xml
@@ -230,7 +238,7 @@ try {
     if ($TlsHost) {
         # "local" tests the throwaway instance itself, which checks the plumbing and Kestrel's own TLS defaults.
         $tlsTarget = if ($TlsHost -eq "local") { "host.docker.internal:$port" } else { $TlsHost }
-        docker run --rm -v "${ReportDirectory}:/out" $TestsslImage --quiet --color 0 --warnings off --jsonfile /out/testssl.json $tlsTarget
+        Invoke-Docker run --rm -v "${ReportDirectory}:/out" $TestsslImage --quiet --color 0 --warnings off --jsonfile /out/testssl.json $tlsTarget
         # testssl.sh exits with the number of findings it rated. Only a failure to run is an error here.
         if ($LASTEXITCODE -ge 245) {
             throw "testssl.sh failed (exit code: $LASTEXITCODE)."

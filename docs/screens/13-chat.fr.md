@@ -23,25 +23,21 @@
   liste. Si vous l'avez quittée par erreur, cliquez sur **Revenir**. Vous retrouvez tous les messages, y compris ceux
   écrits pendant votre absence.
 - Seule la personne qui a créé une discussion de groupe peut en retirer un membre, et elle seule peut l'inviter de
-  nouveau. Si l'on invite un groupe entier, ses membres qui avaient été retirés ne sont pas ajoutés.
-- Personne ne peut retirer la personne qui a créé la discussion. Tant qu'elle l'a quittée, personne ne peut retirer un
-  membre ni faire revenir quelqu'un qui a été retiré.
-- **Revenir** n'est possible que si vous pouvez encore écrire à au moins un membre. En effet, l'administrateur a pu
-  modifier depuis votre départ les personnes qui apparaissent dans la liste.
+  nouveau. Quand vous invitez un groupe entier, les membres qui avaient été retirés ne sont pas ajoutés.
+- Personne ne peut retirer la personne qui a créé la discussion. Si elle a quitté la discussion, plus personne ne peut retirer un membre ni faire revenir quelqu'un qui a été retiré.
+- **Revenir** n'est possible que si vous pouvez encore écrire à au moins un membre. L'administrateur a pu modifier, depuis votre départ, la liste des personnes à qui vous pouvez écrire.
 - On ne peut ni quitter une discussion en tête à tête, ni y inviter quelqu'un. Masquez-la plutôt, ou créez une
   discussion de groupe avec toutes les personnes concernées.
 
 ## Présence
 
-À côté de chaque nom, un point et un mot indiquent si la personne est **en ligne**, **absent** ou **hors ligne**. Une
-personne est en ligne tant qu'elle a une page de Tidhold ouverte et visible, puis absente pendant quelques minutes. Si
+À côté de chaque nom, un point et un mot indiquent si la personne est **en ligne**, **absent** ou **hors ligne**. Une personne est en ligne tant qu'une page de Tidhold est ouverte et visible chez elle, puis absente pendant 15 minutes au plus. Si
 quelqu'un a choisi de masquer sa présence sur la [page de son compte](14-account.fr.md), aucun état ne s'affiche. Vous
 ne voyez la présence que des personnes à qui vous pouvez écrire.
 
 ## Des programmes dans la discussion
 
-Un nom accompagné de la mention **Service** désigne un programme ajouté par un administrateur, par exemple Home
-Assistant. Aucune présence ne s'affiche pour lui. Pour recevoir ses messages, créez une discussion avec lui ou
+Un nom suivi de **Service** est un programme, comme Home Assistant, ajouté par un administrateur. Aucune présence ne s'affiche pour lui. Pour recevoir ses messages, créez une discussion avec lui ou
 ajoutez-le à une discussion de groupe : il n'écrit que là où quelqu'un l'a ajouté. Il ne peut ni créer une discussion,
 ni inviter qui que ce soit. La personne qui a créé une discussion de groupe peut le retirer comme n'importe quel membre.
 Voir [Comptes de service](16-admin-users.fr.md#comptes-de-service).

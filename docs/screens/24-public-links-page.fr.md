@@ -29,8 +29,7 @@ d'expiration <kbd>2</kbd> et les boutons <kbd>3</kbd>.
 
 - L'adresse d'un lien ne s'affiche qu'une fois, au moment de sa création. La page ne peut donc pas la copier de nouveau.
   Pour renvoyer un lien, créez-en un nouveau depuis le fichier ou le dossier. Voir [Liens publics](10-public-links.fr.md).
-- Un lien expiré reste affiché 30 jours, sauf si l'administrateur a choisi un autre délai, afin que vous puissiez le
-  prolonger. Le serveur supprime ensuite le lien. Le fichier ou le dossier qu'il ouvrait reste en place, tout comme les
+- Un lien expiré reste affiché 30 jours, sauf si l'administrateur a choisi un autre délai, pour que vous puissiez le prolonger. Le serveur supprime ensuite le lien. Le fichier ou le dossier qu'il ouvrait reste en place, tout comme les
   fichiers reçus par un lien de dépôt.
 - Une nouvelle date d'expiration obéit à la même règle qu'un nouveau lien : 90 jours au plus par défaut, à compter
   d'aujourd'hui. Voir [Liens publics](../configuration.fr.md#liens-publics) dans la référence de configuration.

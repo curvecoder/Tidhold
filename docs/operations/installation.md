@@ -38,20 +38,22 @@ sh get-tidhold.sh
 
 The script:
 
-1. installs the packages Tidhold needs (`ca-certificates`, `curl`, `openssl`);
+1. installs the packages Tidhold needs (`ca-certificates`, `curl`, `openssl`, `tar`, `coreutils`);
 2. downloads the latest release for this processor, with `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`;
 3. checks the signature with the release key written in the script itself, then the archive against its checksum, before it runs anything from the archive;
-4. asks whether to preview Office documents and, if so, installs LibreOffice (about 400 MB) and bubblewrap, and sets `Tidhold:Previews:LibreOfficePath` to the sandboxed wrapper ([previews](previews.md));
-5. runs `deploy/install.sh` (first installation) or `tidholdctl update` (Tidhold already installed);
-6. prints the address of the server and, on a first installation, the setup code of the first administrator.
+4. runs `deploy/install.sh` (first installation) or `tidholdctl update` (Tidhold already installed);
+5. installs bubblewrap and tests whether it can create a sandbox inside the service. When the service restrictions have to be relaxed for that, it writes `/etc/systemd/system/tidhold.service.d/sandbox.conf`. It then restarts the server ([sandboxes](hardening.md#5-sandboxes-for-thumbnails-and-office-previews));
+6. asks whether to preview Office documents and, if so, installs LibreOffice (about 400 MB) and sets `Tidhold:Previews:LibreOfficePath` to the sandboxed wrapper ([previews](previews.md));
+7. prints the address of the server and, on a first installation, the setup code of the first administrator.
 
-Run it again to update. When the release is already the latest, running it again checks the sandbox and the Office
-previews and repairs them, for example after nesting was turned on in the container. Options and settings:
+Run it again to update. When the release is already installed and running, it is not downloaded again. The script
+checks the sandbox and the Office previews and repairs them, for example after nesting was turned on in the container.
+Options and settings:
 
 | Option | Environment variable | Default | Effect |
 |--------|---------------------|---------|--------|
 | `--version <x.y.z>` | `TIDHOLD_VERSION` | `latest` | Release to install. |
-| `--with-office`, `--without-office` | `TIDHOLD_OFFICE` (`ask`, `yes`, `no`) | `ask` | Office document previews. Without a terminal to ask, `ask` means no. |
+| `--with-office`, `--without-office` | `TIDHOLD_OFFICE` (`ask`, `yes`, `no`) | `ask` | Office document previews. Without a terminal to ask, `ask` means no, unless an earlier run already set up the previews. |
 | | `TIDHOLD_REPOSITORY` | `curvecoder/Tidhold` | GitHub repository of the releases. |
 | | `TIDHOLD_RELEASES_URL` | `https://github.com/<repository>/releases/download` | Where release files are downloaded from (`<url>/v<version>/<file>`). |
 | | `TIDHOLD_API_URL` | `https://api.github.com` | GitHub API used to find the latest release. |
@@ -63,7 +65,7 @@ As root:
 ```sh
 mkdir /tmp/tidhold && cd /tmp/tidhold
 # Copy tidhold-<version>-linux-x64.tar.gz, SHA256SUMS.txt and SHA256SUMS.txt.sig here, and release-signing.pub
-# from the repository; check its fingerprint against the one above:
+# from the repository. Check its fingerprint against the one above:
 sha256sum release-signing.pub
 base64 -d SHA256SUMS.txt.sig > SHA256SUMS.txt.der
 openssl dgst -sha256 -verify release-signing.pub -signature SHA256SUMS.txt.der SHA256SUMS.txt
@@ -80,8 +82,9 @@ sh deploy/install.sh "$PWD/tidhold-<version>-linux-x64.tar.gz"
 2. creates `/opt/tidhold` (releases), `/var/lib/tidhold` (data, readable by `tidhold` only) and `/etc/tidhold` (settings);
 3. copies the example settings to `/etc/tidhold/tidhold.json` and `/etc/tidhold/tidholdctl.json`, only if they do not exist yet;
 4. installs the release public key to `/etc/tidhold/release-signing.pub`, only if it does not exist yet;
-5. installs and enables the `tidhold` systemd service;
-6. runs `tidholdctl update`, which installs the release, starts the service and checks it.
+5. links `tidholdctl` into `/usr/local/bin`, so that the guides can use its bare name;
+6. installs and enables the `tidhold` systemd service, and installs the backup units without enabling them ([Backups](backups.md));
+7. runs `tidholdctl update`, which installs the release, starts the service and checks it.
 
 Then edit `/etc/tidhold/tidhold.json` (see the [configuration reference](../configuration.md)):
 
@@ -136,7 +139,8 @@ This stops the service, sets the current database aside (`tidhold.db.replaced-<d
 | `tidholdctl lockdown --lift` | Restarts the server and ends the lockdown. |
 | `tidholdctl backup [--list \| --enable \| --disable]` | Copies the server to `Tidhold:Backups:Destination` and checks the copy, lists the copies, or turns the nightly timer on or off. See [Backups](backups.md). |
 | `tidholdctl restore <copy> [--force]` | Stops the server, puts a copy back while keeping what it replaces aside, then starts the server and checks it. See [Backups](backups.md). |
-| `tidholdctl recover-admin <user-name> [--make-administrator]` | Restarts the server, resets the account's password, second factors and app passwords, then prints a link that sets a new password once. Without `--make-administrator`, the account must already be an administrator. |
+| `tidholdctl recover-admin <user-name> [--make-administrator]` | Restarts the server, removes the account's password, second factors, passkeys, app passwords and API tokens, then prints a link that sets a new password once. Without `--make-administrator`, the account must already be an administrator. |
+| `tidholdctl import-nextcloud <address> <nextcloud-user> [--into <user-name>] [--allow-http]` | Copies the calendars, address books and files of a Nextcloud account into a Tidhold account. See [Move from Nextcloud](../guides/nextcloud-migration.md). |
 
 Exit codes: `0` success, `1` the operation failed, `2` wrong command line or invalid settings.
 
@@ -168,6 +172,7 @@ The last line must list the new folder beside `/var/lib/tidhold`. A file in `tid
 ## Trash
 
 A deleted file or folder goes to the trash of its owner, in a `trash` folder at the root of its storage location, beside `homes`. It stays there `Tidhold:Trash:RetentionDays` days (30 by default), then the server deletes it for good. Until then it still takes disk space and is part of your backups. A storage location cannot be removed while its trash holds entries: users restore or delete them, or they expire.
+
 ## Deleted accounts and quotas
 
 Deleting an account in the administration sets its files aside instead of deleting them: its home and its trash move to a `deleted/<record>` folder at the root of their storage location, beside `homes`. The account, its shares and its public links are gone. The user name is free again. The **Deleted accounts** list of the administration shows what is kept and how much space it takes. **Remove files** deletes it for good. Until then you can copy the files from `deleted/<record>/home` on the disk, for example to hand them over. A storage location cannot be removed while it holds files of a deleted account. Deleting an account, and removing its files, wait until every storage location that may hold them can be reached.

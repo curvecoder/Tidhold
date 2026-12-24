@@ -137,11 +137,11 @@ and needs little room. Once the server works as expected, remove these folders. 
 (`systemctl stop tidhold`), move the content of each `.tidhold-replaced-<time>` folder back over the restored one, then
 start it again.
 
-A restore checks every storage location named by the copied database before it changes anything. A location whose
-folder does not exist (a disk not mounted), is a link or a system folder stops it. So does a location that holds the
-data folder, or overlaps the keys folder or the destination, since the restore would set aside what it has just put
-back. Mount the disk, or create the folder for the `tidhold` account, then run the restore again. A location that the copy does not hold, because it could not be
-reached when the copy was made, is left as it is.
+Before it changes anything, a restore checks every storage location named by the copied database. It stops when the
+folder of a location does not exist (a disk not mounted), or is a link or a system folder. It also stops when a location
+holds the data folder or overlaps the keys folder or the destination, since the restore would set aside what it has just
+put back. Mount the disk, or create the folder for the `tidhold` account, then run the restore again. A location that
+the copy does not hold, because it could not be reached when the copy was made, is left as it is.
 
 The settings are not restored, since a restore must not change how the server you are repairing starts. To set up a
 new server from a copy, install Tidhold, copy back the files of `settings/` by hand (`settings/etc/tidhold/` goes to

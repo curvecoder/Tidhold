@@ -25,7 +25,7 @@ l'envoi a échoué et ceux dont le nom existe déjà.
 
 - Par défaut, un fichier peut peser jusqu'à 10 Gio. Votre administrateur a pu fixer une autre limite (voir
   [Fichiers](../configuration.fr.md#fichiers) dans la référence de la configuration).
-- Un envoi s'arrête s'il vous ferait dépasser votre limite de stockage, ou si le disque du serveur est presque plein.
+- Un envoi s'arrête quand il ferait dépasser votre limite de stockage, ou quand le disque du serveur est presque plein.
 - Si le serveur demande au navigateur de ralentir, le panneau vous l'indique. Les envois reprennent d'eux-mêmes quelques
   secondes plus tard.
 - Sur un téléphone ou une tablette, l'entrée **Envoyer des photos** du menu **Nouveau** ouvre directement votre galerie

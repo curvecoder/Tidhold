@@ -12,6 +12,12 @@
       "reason": "False positive. The path parameter names a file on disk and never reaches SQL: the server has no raw SQL and EF Core parameterises every query. The download answers the file when one of that exact name exists and 404 otherwise, and the scan uploads files during the same run, so one payload can name an existing file and the other not. Seen once, in the run of 2026-12-20. Earlier runs did not report it."
     },
     {
+      "tool": "zap",
+      "id": "40018",
+      "where": "/api/files?path=",
+      "reason": "False positive. DELETE /api/files removes the file the path names, so the first request of the scan deletes it and every later one answers 404: the two boolean probes compare a deletion with a 404, not two SQL results. The path never reaches SQL, the server has no raw SQL and EF Core parameterises every query."
+    },
+    {
       "tool": "testssl",
       "id": "BREACH",
       "reason": "The only secret in a response body is the antiforgery token of GET /api/auth/state, which reflects no request input. Every Tidhold cookie is SameSite=Strict, so another site cannot make a signed-in browser repeat requests with the cookie, which BREACH needs. Compression is the reverse proxy's choice."

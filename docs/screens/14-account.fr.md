@@ -15,7 +15,7 @@ Pour ouvrir cette page, cliquez sur vos initiales, en haut à droite de l'écran
 | <kbd>5</kbd> | **Mot de passe** | Change votre mot de passe. Vos autres appareils sont alors déconnectés. |
 | <kbd>6</kbd> | **Se déconnecter partout** | Ferme toutes vos sessions, y compris celle-ci. |
 | <kbd>7</kbd> | **Clés d'accès** | Ajoute ou supprime une clé d'accès. |
-| <kbd>8</kbd> | **Application d'authentification** | Ajoute, après le mot de passe, un code fourni par une application de votre téléphone. |
+| <kbd>8</kbd> | **Application d'authentification** | Demande, après le mot de passe, un code affiché par une application de votre téléphone. |
 | <kbd>9</kbd> | **Mots de passe d'application** | Crée un mot de passe pour une application WebDAV, sur un ordinateur ou un téléphone. |
 | <kbd>10</kbd> | **Jetons d'API** | Crée un jeton pour un script ou un programme, par exemple Home Assistant. Voir [Jetons d'API](#jetons-dapi). |
 
@@ -69,12 +69,9 @@ un mot de passe pour les fichiers n'ouvre aucun agenda.
 
 ## Agendas et contacts
 
-Vos agendas et carnets d'adresses ont leur propre écran : **Agendas et contacts**, dans la barre latérale ou dans le
-menu du compte, présent quand le serveur les propose. Il liste vos agendas et carnets d'adresses, avec l'adresse à indiquer à vos applications d'agenda et de
-contacts, ainsi que ceux que d'autres comptes partagent avec vous. **Renommer**, **Partager** et **Supprimer**
+Vos agendas et carnets d'adresses ont leur propre écran, **Agendas et contacts**. Vous le trouvez dans la barre latérale ou dans le menu du compte, quand le serveur propose ces services. Il liste vos agendas et carnets d'adresses, ceux que d'autres comptes partagent avec vous, et l'adresse à indiquer à vos applications d'agenda et de contacts. **Renommer**, **Partager** et **Supprimer**
 s'appliquent à l'un d'eux. **Importer** le remplit à partir d'un fichier `.ics` ou `.vcf` exporté d'un autre service,
-puis indique sous sa ligne le nombre d'éléments ajoutés, remplacés ou refusés, avec le motif de chaque refus. Un agenda
-ou un carnet supprimé part dans la [corbeille](06-trash.fr.md), d'où vous pouvez le restaurer. Le formulaire sous la liste crée un nouvel agenda ou carnet d'adresses. Pour configurer les
+puis indique sous sa ligne le nombre d'éléments ajoutés, remplacés ou refusés, avec le motif de chaque refus. Un agenda ou un carnet supprimé va dans la [corbeille](06-trash.fr.md), d'où vous pouvez le restaurer. Le formulaire sous la liste crée un nouvel agenda ou carnet d'adresses. Pour configurer les
 applications, voir [Synchroniser agendas et contacts](../guides/calendars-and-contacts.fr.md).
 
 ## Jetons d'API
@@ -93,8 +90,7 @@ les droits et donne des exemples.
 
 ## Application installable
 
-Sur un téléphone, une tablette ou un ordinateur dont le navigateur le permet, la partie **Application sur cet appareil**
-installe Tidhold sur l'écran d'accueil, dans une fenêtre à part. Voir
+Si votre navigateur le permet, la partie **Application sur cet appareil** installe Tidhold sur l'écran d'accueil d'un téléphone, d'une tablette ou d'un ordinateur. Tidhold s'ouvre alors dans sa propre fenêtre. Voir
 [Téléphone et application installable](15-phone-app.fr.md).
 
 ---

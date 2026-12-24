@@ -15,7 +15,7 @@
 
 - La recherche porte uniquement sur les noms, pas sur le contenu des fichiers. Elle ne tient pas compte des majuscules.
 - Elle parcourt votre dossier personnel et les dossiers partagés avec vous.
-- Saisissez au moins 2 caractères. Au plus 200 résultats s'affichent. Si l'écran indique que la recherche s'est arrêtée
+- Saisissez au moins 2 caractères. L'écran affiche 200 résultats au maximum. Si l'écran indique que la recherche s'est arrêtée
   avant la fin, précisez le nom. Voir [Recherche](../configuration.fr.md#recherche) dans la référence de la
   configuration.
 

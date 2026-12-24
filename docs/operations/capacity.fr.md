@@ -2,9 +2,7 @@
 
 Cette page indique la charge qu'un serveur Tidhold peut tenir sur une machine donnée, et quelle ressource de la
 machine s'épuise en premier. Les chiffres proviennent de tests de charge réalisés le 22 décembre 2026 sur Tidhold
-0.7.1-alpha.0.13 (commit c104263, avec les corrections décrites en fin de page). Ce sont des mesures, pas des
-estimations. La méthode et ses limites sont décrites plus bas : vous pourrez ainsi juger dans quelle mesure ces
-chiffres s'appliquent à votre machine.
+0.7.1-alpha.0.13 (commit c104263, avec les corrections décrites en fin de page). Ce sont des mesures, pas des estimations. La méthode et ses limites sont décrites plus bas, pour que vous puissiez juger si ces chiffres valent pour votre machine.
 
 ## L'essentiel
 
@@ -25,19 +23,13 @@ chiffres s'appliquent à votre machine.
   inférieurs à 300 ms au lieu de 8 secondes.
 - **Le processeur fixe la limite des connexions et des fichiers envoyés depuis la mémoire.** Un processeur vérifie
   environ 70 mots de passe par seconde (Argon2id) et envoie environ 780 Mo/s d'un fichier qu'il a déjà en mémoire.
-- **La machine de test dispose de bien plus de mémoire, mais chaque serveur était limité.** Chaque serveur s'exécutait
-  dans un conteneur doté de sa propre limite de mémoire, vérifiée avant chaque série. La mémoire de la machine de test
-  n'intervient pas dans ces chiffres.
+- **La machine de test a bien plus de mémoire, mais chaque serveur était bridé.** Chaque serveur tournait dans un conteneur avec sa propre limite de mémoire, vérifiée avant chaque série. La mémoire de la machine de test n'entre pas dans ces chiffres.
 
 ## Méthode
 
 ### La machine de test
 
-Un AMD Ryzen 7 5700X (8 cœurs, 16 threads), avec 32 Go de mémoire et un disque NVMe, sous Docker Desktop sur
-Windows 11 (WSL 2, Linux 6.18, cgroup v2). Le serveur s'exécutait dans un conteneur Debian 12, installé à partir de
-l'archive Linux autonome, comme le fait `get-tidhold.sh`. La charge était produite par [k6](https://k6.io) 2.4.0, dans
-un autre conteneur et sur d'autres processeurs que ceux du serveur : le générateur de charge ne prenait ainsi jamais de
-temps de calcul au serveur. La discussion a été mesurée par un petit programme Node.js, car k6 ne sait pas lire les
+Les tests ont tourné sur un AMD Ryzen 7 5700X (8 cœurs, 16 threads) avec 32 Go de mémoire et un disque NVMe, sous Docker Desktop sur Windows 11 (WSL 2, Linux 6.18, cgroup v2). Le serveur tournait dans un conteneur Debian 12, installé à partir de l'archive Linux autonome, comme le fait `get-tidhold.sh`. [k6](https://k6.io) 2.4.0 produisait la charge depuis un autre conteneur, sur d'autres processeurs que ceux du serveur, pour ne jamais lui prendre de temps de calcul. La discussion a été mesurée par un petit programme Node.js, car k6 ne sait pas lire les
 événements envoyés par le serveur (server-sent events) sans extension.
 
 ### Les données
@@ -74,28 +66,25 @@ dans le délai visé (500 ms pour les pages, 1 seconde pour la remise d'un messa
 | Disque | `docker run --device-read-bps` et `--device-write-bps` sur le disque des données | `io.max` du conteneur, puis `dd` en E/S directes dans le dossier de données : 31 Mo/s en écriture et 32 Mo/s en lecture pour une limite de 30 Mo/s |
 | Réseau | Seau à jetons `tc` sur l'interface réseau du serveur et sur celle du générateur de charge | Téléchargement d'un fichier de 100 Mo par un lien public, chronométré avec `curl` |
 
-Une limite impossible à vérifier aurait été retirée de cette page. Les quatre limites ont bien été appliquées.
+Une limite impossible à vérifier aurait été retirée de cette page. Les quatre ont été appliquées.
 
-### Les différences avec un vrai serveur
+### Ce qui diffère d'un vrai serveur
 
 - **Pas de TLS.** Le générateur de charge communique avec Tidhold comme le ferait Nginx Proxy Manager, en HTTP simple
-  avec l'en-tête `X-Forwarded-Proto`. Le coût du chiffrement revient au proxy, qui n'a pas été mesuré. Si le proxy
-  s'exécute sur le même processeur que Tidhold, prévoyez un peu de temps de calcul pour lui pendant les gros
-  transferts.
-- **Un processeur plus rapide.** Limiter un conteneur à un processeur lui donne un processeur de la machine de test,
-  un modèle de bureau récent. Cela ne reproduit pas un processeur plus lent. Avant d'appliquer à votre machine les
+  avec l'en-tête `X-Forwarded-Proto`. Le chiffrement est à la charge du proxy, qui n'a pas été mesuré. Si le proxy tourne sur le même processeur que Tidhold, réservez-lui un peu de puissance de calcul pendant les gros transferts.
+- **Un processeur plus rapide.** Un conteneur limité à un processeur reçoit un cœur de la machine de test, un processeur de bureau récent. Un processeur plus lent n'est pas simulé. Avant d'appliquer à votre machine les
   chiffres qui dépendent du processeur, comparez votre processeur avec la commande donnée plus bas.
 - **Une limite de requêtes relevée.** Toutes les personnes simulées viennent d'un petit nombre de comptes et
   d'adresses : `Tidhold:RateLimiting:PermitLimit` a donc été relevé pour les tests. Avec la limite par défaut, une
   personne réelle n'en approche jamais.
 - **Des miniatures sans bac à sable.** Comme bubblewrap n'est pas installé dans le conteneur de test, les miniatures ont
-  été produites sans bac à sable, ce qui coûte un peu moins cher.
+  été produites sans bac à sable, ce qui demande un peu moins de calcul.
 - **Pas de mesure des aperçus Office.** LibreOffice n'était pas installé : les conversions des
   [aperçus](previews.fr.md) ne sont donc pas prises en compte.
 
 ## Profil de référence : 1 processeur, 512 Mo, disque à 30 Mo/s
 
-Ce profil correspond à un conteneur LXC Proxmox comme celui pour lequel Tidhold a été conçu.
+C'est un conteneur LXC sous Proxmox, le type de machine pour lequel Tidhold a été conçu.
 
 | Scénario | Dans les objectifs | Au-delà | Première limite atteinte |
 |----------|--------------------|---------|--------------------------|
@@ -106,7 +95,7 @@ Ce profil correspond à un conteneur LXC Proxmox comme celui pour lequel Tidhold
 | Partage | 8 visiteurs à la fois : page du lien en 134 ms, archive ZIP de 19 Mo en 2,5 s | 16 visiteurs : page du lien en 226 ms, archive en 4,9 s | Aucune ressource saturée : les archives s'attendent les unes les autres (processeur à 43 %) |
 | WebDAV | 200 clients, 95 % en 286 ms | 400 clients : 546 ms | Non atteinte : le processeur reste à 21 % |
 | Discussion | 400 onglets ouverts, 95 % des messages remis en 8 ms, aucun perdu | Non atteint | |
-| Mixte | 5 personnes : pages en 298 ms. 10 personnes : 533 ms | 20 personnes : pages en 957 ms | Les lectures disque, accaparées par les gros téléchargements |
+| Mixte | 5 personnes : pages en 298 ms. 10 personnes : 533 ms | 20 personnes : pages en 957 ms | Les lectures disque, monopolisées par les gros téléchargements |
 
 Pendant ces séries, le processus Tidhold occupait entre 260 et 450 Mo de mémoire résidente. Le conteneur utilisait la
 totalité de ses 512 Mo, le reste étant du cache de fichiers que le système libère dès que le processus en a besoin.
@@ -152,7 +141,7 @@ de chose à la navigation, car les photos viennent toujours du même disque à 3
 connexions plafonnent à 122 par seconde, car Tidhold calcule au plus 2 empreintes de mot de passe à la fois
 (`Tidhold:Passwords:MaximumConcurrentHashes`). C'est ce qui permet à une rafale de connexions de tenir dans 512 Mo.
 
-Au-delà de ces rythmes, les premières séries ne refusaient aucune connexion avec une 503. Les connexions attendaient,
+Au-delà de ces rythmes, les premières séries ne refusaient aucune connexion : pas de 503. Les connexions attendaient,
 jusqu'à 27 secondes pour 320 demandes par seconde, et les autres requêtes attendaient avec elles. Ce problème a été
 corrigé (voir la fin de cette page). Désormais, sur le profil de référence, les connexions que le processeur n'a pas le
 temps de vérifier reçoivent une 503 avec `Retry-After` une fois écoulé le délai `Tidhold:Passwords:MaximumHashWait`
@@ -214,8 +203,7 @@ processeur.
 ![Gros fichiers selon la vitesse du disque](../images/capacity/transfer-by-disk.svg)
 
 Le disque est la première limite du profil de référence. À 100 Mo/s, un seul processeur sert 100 personnes qui
-naviguent et 80 personnes sur le scénario mixte. Sans limite de disque, ce sont les envois et les téléchargements qui
-butent sur le processeur : un processeur reçoit environ 250 Mo/s et envoie de 700 à 900 Mo/s.
+naviguent et 80 personnes sur le scénario mixte. Sans limite de disque, les envois et les téléchargements sont limités par le processeur : un processeur reçoit environ 250 Mo/s et envoie de 700 à 900 Mo/s.
 
 ### Réseau : 10, 100 et 1000 Mbit/s
 
@@ -262,7 +250,7 @@ Pour que la campagne reste courte, les scénarios de connexion, de partage et We
 profils. Leurs chiffres figurent dans la section consacrée aux processeurs.
 
 Au-delà de 100 personnes sur le VPS et de 200 sur le NAS, la navigation ralentit, alors que le processeur ne travaille
-qu'un quart du temps et que le disque ne lit presque rien. Ces tests n'ont pas permis de trouver ce qui attend. En
+qu'un quart du temps et que le disque ne lit presque rien. Ces tests n'ont pas permis de trouver ce qui fait attendre les requêtes. En
 dessous de ces nombres, les réponses restent rapides.
 
 ## Ce qui s'épuise en premier
@@ -307,8 +295,7 @@ dd if=ddtest of=/dev/null bs=1M iflag=direct status=progress
 rm ddtest
 ```
 
-`fio` donne une image plus fidèle de la navigation dans les photos, qui lit de nombreux fichiers de quelques
-mégaoctets :
+`fio` reproduit mieux la navigation dans les photos, qui lit de nombreux fichiers de quelques mégaoctets :
 
 ```sh
 apt install fio

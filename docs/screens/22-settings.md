@@ -20,7 +20,7 @@ from. The full reference of each setting is in the [configuration reference](../
 - Settings that decide where data lives, who reaches the server, which programs run and where alerts go can only be
   changed in the settings file. The reason is shown next to them.
 - A sensitive setting loosens a protection or deletes users' data when it is changed, such as the sign-in lockout,
-  the rate limit or the trash retention shown here. The first time you save or reset one, a dialog asks for your password and the code of your authenticator app, or your
+  the rate limit or the trash retention. The first time you save or reset one, a dialog asks for your password and the code of your authenticator app, or your
   passkey. The confirmation lasts five minutes by default. The other administrators see each change in their
   activity feed. See [Settings changed in the administration](../configuration.md#settings-changed-in-the-administration).
 - Some changes apply after a restart. The tab then shows **Restart the server**. A restart cuts the uploads and

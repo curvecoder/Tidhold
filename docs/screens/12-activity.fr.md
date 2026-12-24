@@ -18,8 +18,8 @@
 - Un lien qui expire dans moins d'un jour.
 
 Quand une même personne ajoute plusieurs fichiers au même dossier en moins d'une heure, ils sont regroupés en une seule
-entrée avec leur nombre. Ainsi, un gros envoi n'envahit pas l'écran. Les entrées sont marquées comme lues dès que vous
-ouvrez l'écran. Elles sont conservées 90 jours.
+entrée avec leur nombre. Ainsi, un gros envoi n'envahit pas l'écran. Ouvrir l'écran marque les
+entrées comme lues. Tidhold les garde 90 jours.
 
 Pour recevoir ces entrées par e-mail ou sur votre téléphone, voir la partie **Notifications** de
 [la page de votre compte](14-account.fr.md).

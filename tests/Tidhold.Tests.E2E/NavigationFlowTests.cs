@@ -107,7 +107,7 @@ public sealed class NavigationFlowTests(TidholdE2EFixture fixture) : IClassFixtu
         await page.Keyboard.PressAsync("ArrowDown");
         await Expect(files.NewMenuItem("Upload files")).ToBeFocusedAsync();
 
-        var chooser = await page.RunAndWaitForFileChooserAsync(() => page.Keyboard.PressAsync("Enter"));
+        var chooser = await page.ChooseFilesAfterAsync(() => page.Keyboard.PressAsync("Enter"));
         await chooser.SetFilesAsync(new FilePayload { Name = "picked.txt", MimeType = "text/plain", Buffer = [1, 2, 3] });
 
         await Expect(files.FileLink("picked.txt")).ToBeVisibleAsync();

@@ -51,7 +51,7 @@ public sealed class CalendarsPage(IPage page) : BasePage(page)
     public async Task ImportAsync(string name, string fileName, string content)
     {
         var import = Collection(name).GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Import", Exact = true });
-        var chooser = await Page.RunAndWaitForFileChooserAsync(() => import.ClickAsync());
+        var chooser = await Page.ChooseFilesAfterAsync(() => import.ClickAsync());
         await chooser.SetFilesAsync(new FilePayload { Name = fileName, MimeType = "application/octet-stream", Buffer = System.Text.Encoding.UTF8.GetBytes(content) });
         await Assertions.Expect(ImportReport).ToBeVisibleAsync();
     }

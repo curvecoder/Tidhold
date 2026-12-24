@@ -57,7 +57,7 @@ This short walk-through takes about ten minutes. You need the invitation link an
 - **Download a whole folder:** select **Download this folder** inside it, or **Download as .zip** on its row.
 - **Find a file:** type part of its name in **Search** at the top of the screen. See [Search](screens/07-search.md).
 - **Get a deleted file back:** open **Trash** and select **Restore**. See [Trash](screens/06-trash.md).
-- **Get an earlier content of a file back:** select **Versions** on its row, then **Restore**. See
+- **Get an earlier version of a file back:** select **Versions** on its row, then **Restore**. See
   [Versions](screens/05-versions.md).
 - **Open your files from a computer as a network drive:** make an app password on your account page and give the WebDAV
   address it shows to your computer. See [Open and save Office documents](guides/office-documents.md).
@@ -114,8 +114,9 @@ These tasks are for administrators. The administration needs a session opened wi
   [Administration: blocked networks](screens/20-blocked-networks.md).
 - **Limit the networks Tidhold answers from:** **Administration** > **Allowed networks**. See
   [Administration: allowed networks](screens/21-allowed-networks.md).
-- **Choose who appears in the chat:** set `Tidhold:Chat:Directory` to `Everyone` or `SharedGroups` under
-  **Administration** > **Settings**.
+- **Choose who appears in the chat:** set `Tidhold:Chat:Directory` under
+  **Administration** > **Settings**. `Everyone` lists every account, and `SharedGroups` lists only the people who share a
+  group with the reader.
 - **Change a setting:** **Administration** > **Settings**. See [Administration: settings](screens/22-settings.md) and the
   [configuration reference](configuration.md).
 - **Check the server:** **Administration** > **Diagnostics**. See

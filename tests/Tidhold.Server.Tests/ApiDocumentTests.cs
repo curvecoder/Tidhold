@@ -37,6 +37,19 @@ public sealed class ApiDocumentTests
     }
 
     [Fact]
+    public async Task GetDocument_WhenEnabled_DescribesTheProblemsOfSignedInAndAnonymousRoutes()
+    {
+        await using var factory = new TidholdServerFactory(Enabled);
+        var administrator = await AdministratorSession.StartAsync(factory, TestContext.Current.CancellationToken);
+
+        using var response = await administrator.Client.GetAsync(new Uri(DocumentPath, UriKind.Relative), TestContext.Current.CancellationToken);
+
+        var paths = (await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("paths");
+        Codes(paths, "/api/admin/users/{id}/disable", "post").Should().Contain(["401", "403", "404", "429"]);
+        Codes(paths, "/api/auth/sign-in", "post").Should().Contain(["400", "413", "429"]).And.NotContain("401", "anyone may try to sign in");
+    }
+
+    [Fact]
     public async Task GetDocument_WhenEnabledForAUserWhoIsNotAnAdministrator_IsForbidden()
     {
         await using var factory = new TidholdServerFactory(Enabled);
@@ -57,4 +70,7 @@ public sealed class ApiDocumentTests
 
         response.StatusCode.Should().BeOneOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden);
     }
+
+    private static List<string> Codes(JsonElement paths, string path, string method) =>
+        paths.GetProperty(path).GetProperty(method).GetProperty("responses").EnumerateObject().Select(response => response.Name).ToList();
 }

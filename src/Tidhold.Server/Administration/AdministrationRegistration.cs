@@ -26,7 +26,7 @@ internal static class AdministrationRegistration
 
         // The document generator is always registered and only mapped when the setting allows it, so the two never disagree.
         services.AddOptions<ApiDocumentOptions>().Bind(configuration.GetSection(ApiDocumentOptions.SectionName));
-        services.AddOpenApi();
+        services.AddOpenApi(options => options.AddOperationTransformer<Api.ProblemResponses>());
 
         services.AddSingleton(provider => new AdministrationNetworks(provider.GetRequiredService<IOptions<AdministrationOptions>>().Value.AllowedNetworks));
         services.AddScoped<AdministrationAccess>();

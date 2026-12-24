@@ -2,15 +2,16 @@
 
 [Documentation](README.fr.md) · [English version](user-guide.md)
 
-Tidhold vous permet de garder vos fichiers sur votre propre serveur, chez vous ou chez un hébergeur, et de les
-partager en famille. Chacun a son compte et son dossier personnel. Vous pouvez partager un dossier avec d'autres
-membres, envoyer un lien à quelqu'un qui n'a pas de compte, et discuter entre vous.
+Tidhold range les fichiers d'une famille sur un serveur que vous hébergez chez vous ou que vous louez. Chacun a son
+compte et son dossier personnel, peut partager un dossier avec les autres, envoyer un lien à quelqu'un qui n'a pas
+de compte, et discuter avec eux.
 
-Ce guide explique comment utiliser Tidhold au quotidien. Pour installer et entretenir le serveur, consultez
+Ce guide présente l'usage de Tidhold au quotidien. Pour installer et gérer le serveur, voir
 [Installer, mettre à jour et revenir en arrière](operations/installation.fr.md).
 
-Les captures d'écran montrent une famille fictive, les Martin. Chez vous, certaines valeurs peuvent être différentes,
-par exemple la durée de conservation de la corbeille, si votre administrateur les a modifiées.
+Les captures d'écran montrent une famille fictive, les Martin, et des fichiers d'exemple. Vos écrans montrent vos
+propres fichiers. Certaines valeurs, comme la durée de conservation de la corbeille, peuvent aussi différer si votre
+administrateur les a changées.
 
 ## Se repérer
 
@@ -29,14 +30,14 @@ par exemple la durée de conservation de la corbeille, si votre administrateur l
 
 ## Pour commencer
 
-Comptez une dizaine de minutes. Vous avez seulement besoin du lien d'invitation envoyé par votre administrateur.
+Comptez une dizaine de minutes. Il vous faut seulement le lien d'invitation que votre administrateur vous a envoyé.
 
 1. **Choisissez votre mot de passe.** Ouvrez le lien d'invitation : votre nom d'utilisateur s'affiche. Saisissez deux
    fois un mot de passe d'au moins 12 caractères, puis cliquez sur **Enregistrer le mot de passe**. Une phrase facile
    à retenir fait un bon mot de passe. Tidhold refuse votre nom d'utilisateur et les mots de passe les plus courants
    dans les fuites de données, comme `qwertyuiop123`. Si le vôtre est refusé, choisissez-en un autre.
 2. **Connectez-vous.** Sur la même page, cliquez sur **connecter**. Saisissez votre nom d'utilisateur et votre mot de
-   passe, puis cliquez sur **Se connecter**. Pour en savoir plus, voir [Connexion](screens/01-sign-in.fr.md).
+   passe, puis cliquez sur **Se connecter**. Voir [Connexion](screens/01-sign-in.fr.md).
 3. **Protégez votre compte.** Cliquez sur vos initiales, en haut à droite, puis sur **Mon compte**, pour ouvrir
    [votre compte](screens/14-account.fr.md).
    Dans la partie **Clés d'accès**, donnez un nom à votre appareil, par exemple `Téléphone`. Saisissez votre mot de
@@ -118,22 +119,22 @@ Comptez une dizaine de minutes. Vous avez seulement besoin du lien d'invitation 
   appareils.
 - **Changer de mot de passe :** sur la page de votre compte, dans la partie **Mot de passe**. Vos autres appareils
   seront déconnectés.
-- **Bloquer un téléphone perdu :** cliquez sur **Se déconnecter partout** sur la page de votre compte. Si ce téléphone
+- **Déconnecter un téléphone perdu :** cliquez sur **Se déconnecter partout** sur la page de votre compte. Si ce téléphone
   avait un mot de passe d'application, cliquez aussi sur **Révoquer** à côté de celui-ci.
 - **Mot de passe oublié :** demandez à votre administrateur de vous envoyer un lien de réinitialisation.
 - **Ne pas montrer que vous êtes en ligne :** cochez **Masquer ma présence** sur la page de votre compte.
 
 ### Administration
 
-Cette partie concerne les administrateurs. Pour accéder à l'administration, vous devez vous être connecté avec une clé
-d'accès ou une application d'authentification.
+Cette partie concerne les administrateurs. Pour ouvrir l'administration, connectez-vous avec une clé d'accès ou une
+application d'authentification.
 
 - **Ajouter un membre de la famille :** dans **Administration** > **Utilisateurs**, saisissez un nom d'utilisateur et
   cliquez sur **Créer et obtenir un lien d'invitation**. Envoyez ensuite ce lien à la personne. Voir
   [Administration : utilisateurs](screens/16-admin-users.fr.md).
 - **Réinitialiser un mot de passe, limiter l'espace de stockage, désactiver ou supprimer un compte :** cliquez sur
-  l'utilisateur pour ouvrir le [panneau de détails](screens/17-user-details.fr.md). Il doit toujours rester au moins
-  un administrateur actif : le dernier ne peut pas être désactivé, supprimé ou perdre son rôle.
+  l'utilisateur pour ouvrir le [panneau de détails](screens/17-user-details.fr.md). Il doit toujours rester un
+  administrateur actif : le dernier ne peut être ni désactivé ni supprimé, et il garde son rôle.
 - **Créer un groupe :** dans **Administration** > **Groupes**. Voir
   [Administration : groupes](screens/18-groups.fr.md).
 - **Ajouter un disque :** dans **Administration** > **Stockage**. Vous pouvez ensuite y déplacer des dossiers
@@ -143,8 +144,8 @@ d'accès ou une application d'authentification.
 - **N'accepter que certains réseaux :** dans **Administration** > **Réseaux autorisés**. Voir
   [Administration : réseaux autorisés](screens/21-allowed-networks.fr.md).
 - **Choisir qui apparaît dans la discussion :** dans **Administration** > **Réglages**, réglez
-  `Tidhold:Chat:Directory` sur `Everyone` pour afficher tous les comptes, ou sur `SharedGroups` pour n'afficher que
-  les personnes qui partagent un groupe.
+  `Tidhold:Chat:Directory` sur `Everyone` pour lister tous les comptes, ou sur `SharedGroups` pour ne lister que les
+  personnes qui partagent un groupe avec le lecteur.
 - **Modifier un réglage :** dans **Administration** > **Réglages**. Voir
   [Administration : réglages](screens/22-settings.fr.md) et la [référence de la configuration](configuration.fr.md).
 - **Vérifier l'état du serveur :** dans **Administration** > **Diagnostic**. Voir

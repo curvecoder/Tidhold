@@ -20,9 +20,7 @@ cette valeur. Chaque réglage est décrit en détail dans la [référence de la 
 - Certains réglages ne se modifient que dans le fichier de réglages, avec la raison affichée à côté. Ce sont ceux qui
   déterminent l'emplacement des données, qui peut joindre le serveur, quels programmes sont lancés et où partent les
   alertes.
-- Modifier un réglage sensible affaiblit une protection ou supprime des données des utilisateurs. C'est le cas du
-  verrouillage après des échecs de connexion, de la limite de requêtes ou de la durée de conservation de la corbeille,
-  visibles ici. La première fois que vous enregistrez ou rétablissez l'un d'eux, une fenêtre vous demande votre mot de
+- Modifier un réglage sensible peut affaiblir une protection ou supprimer des données d'utilisateurs. Le verrouillage après des échecs de connexion, la limite de requêtes et la durée de conservation de la corbeille en font partie. La première fois que vous enregistrez ou rétablissez l'un d'eux, une fenêtre vous demande votre mot de
   passe et le code de votre application d'authentification, ou votre clé d'accès. Par défaut, cette confirmation reste
   valable cinq minutes. Les autres administrateurs voient chaque modification dans leur fil d'activité. Voir
   [Réglages changés dans l'administration](../configuration.fr.md#réglages-changés-dans-ladministration).

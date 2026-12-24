@@ -10,7 +10,7 @@
 | <kbd>2</kbd> | **Mot de passe** | Votre mot de passe. |
 | <kbd>3</kbd> | **Rester connecté sur cet appareil** | La session reste ouverte après la fermeture du navigateur. Ne cochez pas cette case sur un ordinateur partagé. |
 | <kbd>4</kbd> | **Se connecter** | Vous connecte avec votre nom d'utilisateur et votre mot de passe. Si vous avez activé une application d'authentification, une seconde étape vous demande son code. |
-| <kbd>5</kbd> | **Se connecter avec une clé d'accès** | Vous connecte avec votre empreinte, votre visage ou le code de l'appareil, sans saisir de mot de passe. Il faut d'abord avoir ajouté une clé d'accès sur la page de votre compte. |
+| <kbd>5</kbd> | **Se connecter avec une clé d'accès** | Vous connecte avec votre empreinte, votre visage ou le code de l'appareil, sans saisir de mot de passe. Ajoutez d'abord une clé d'accès sur la page de votre compte. |
 
 ## Votre premier mot de passe
 

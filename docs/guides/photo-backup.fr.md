@@ -18,9 +18,7 @@ L'application du téléphone se connecte avec un mot de passe d'application, jam
 Ce mot de passe ne donne accès à vos fichiers que par WebDAV. Vous pouvez le révoquer à tout moment, par exemple si vous
 perdez votre téléphone.
 
-1. Ouvrez la page de votre compte en cliquant sur vos initiales, en haut de l'écran, puis sur **Mon compte**, et
-   rendez-vous dans la partie
-   **Mots de passe d'application**.
+1. Ouvrez la page de votre compte en cliquant sur vos initiales, en haut de l'écran, puis sur **Mon compte**, et allez à la partie **Mots de passe d'application**.
 2. Saisissez un nom qui identifie l'appareil, par exemple `Photos du téléphone`, puis cliquez sur
    **Créer un mot de passe d'application**.
 3. Copiez aussitôt le mot de passe : il ne s'affichera plus.

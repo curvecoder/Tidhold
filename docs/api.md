@@ -81,6 +81,11 @@ What the server answers:
 | `412` | The file changed since you read it, or exists already with `If-None-Match: *`. Nothing was written. |
 | `429` | Too many requests from this account. Wait and try again. |
 
+The problems that the OpenAPI document lists for each route (`400`, `401`, `403`, `404`, `413` and `429`) share one JSON
+shape, `ProblemDetails`, sent as `application/problem+json` as RFC 9457 describes it. Its fields are `type`, `title`,
+`status`, `detail`, `instance` and, for an invalid input, `errors`. A `429` also carries a `Retry-After` header, in
+seconds.
+
 Tokens also follow the allowed networks of the server, and a lockdown of the server revokes every token.
 
 ## The description of the API
@@ -88,7 +93,7 @@ Tokens also follow the allowed networks of the server, and a lockdown of the ser
 The routes of `/api/v1/`, their parameters and their answers are described in an OpenAPI document at
 `https://<your domain>/api/v1/openapi.json`, readable without signing in. A copy is in
 [api/openapi-v1.json](api/openapi-v1.json). Within `/api/v1/`, routes and fields are only added, never removed or
-changed, so a script written today keeps working.
+changed, so a script written today keeps working. A test compares the served document with this copy (ADR 0054).
 
 ## Server status for Home Assistant
 

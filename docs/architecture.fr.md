@@ -9,14 +9,14 @@ décrits dans la [référence de configuration](configuration.fr.md), et l'utili
 ## 1. Objectif et contraintes
 
 Tidhold est un cloud de fichiers auto-hébergé pour une famille. Il offre le stockage de fichiers, le partage entre
-comptes, les liens publics, une messagerie et un accès WebDAV. Il fonctionne dans un petit conteneur Linux, derrière un
+comptes, les liens publics, un espace de discussion et un accès WebDAV. Il fonctionne dans un petit conteneur Linux, derrière un
 reverse proxy. Quelques contraintes guident sa conception :
 
 - **Un seul processus.** Un serveur ASP.NET Core (.NET 10) sert l'API, l'interface Svelte compilée, WebDAV et les pages
   des liens publics. Il n'y a ni PHP, ni Redis, ni cron, ni serveur de base de données séparé. Les tâches
   d'arrière-plan s'exécutent dans ce même processus.
-- **Peu de mémoire.** Le service utilise le ramasse-miettes de poste de travail (`DOTNET_gcServer=0`). Les traitements
-  coûteux, comme les miniatures et les conversions de documents, sont limités en nombre. La messagerie et WebDAV
+- **Peu de mémoire.** Le service utilise le ramasse-miettes en mode station de travail (`DOTNET_gcServer=0`). Les traitements
+  coûteux, comme les miniatures et les conversions de documents, sont limités en nombre. La discussion et WebDAV
   peuvent être désactivés si vous ne vous en servez pas.
 - **SQLite pour les métadonnées, le disque pour les fichiers.** Les fichiers restent des fichiers ordinaires rangés
   dans des dossiers. Vous pouvez les lire et les sauvegarder sans Tidhold.
@@ -74,7 +74,7 @@ pages ouvertes par un lien public sont produites par le serveur lui-même, sans 
 Le serveur est un monolithe modulaire ([ADR 0002](adr/0002-modular-monolith.md)). Chaque dossier de
 `src/Tidhold.Server` correspond à une fonctionnalité et regroupe ses points d'accès, ses services, ses classes de
 réglages et ses méthodes d'enregistrement (`AddTidhold...` et `MapTidhold...`), que `Program.cs` appelle tour à tour.
-La messagerie, WebDAV et les agendas peuvent être désactivés. Un module désactivé n'expose aucune route, et l'interface le masque.
+La discussion, WebDAV et les agendas peuvent être désactivés. Un module désactivé n'expose aucune route, et l'interface le masque.
 
 | Dossier | Responsabilité |
 |---------|----------------|
@@ -88,7 +88,7 @@ La messagerie, WebDAV et les agendas peuvent être désactivés. Un module désa
 | `Data` | Modèle Entity Framework Core sur SQLite, migrations, migration au démarrage, sauvegardes de la base, contrôle de santé de la base. |
 | `Dav` | WebDAV sur le dossier personnel (`/dav/`) et sur les dossiers partagés (`/dav-shares/`), mots de passe d'application, verrous. |
 | `Files` | Dossiers personnels, dossiers, envois, téléchargements, partages, corbeille, versions, quotas, recherche par nom, emplacements de stockage, déplacement d'un dossier personnel d'un emplacement à un autre. |
-| `Groups` | Groupes de comptes, utilisés par les partages et la messagerie. |
+| `Groups` | Groupes de comptes, utilisés par les partages et la discussion. |
 | `Health` | `/health/live` et `/health/ready`, et les contrôles sur lesquels ils reposent. |
 | `Hosting` | Fichier de réglages de l'administrateur désigné par `TIDHOLD_SETTINGS`, liste des modules activés. |
 | `Interface` | Distribution de l'interface compilée et de sa page de repli. |
@@ -141,7 +141,7 @@ ASP.NET Core le place en tête de chaîne. Chaque étape connaît donc déjà le
 11. **Autorisation.** Par défaut, chaque point d'accès exige un utilisateur connecté, sauf indication contraire.
 12. **Cache de sortie.** Seul le contrôle de disponibilité l'utilise.
 13. **Points d'accès**, déclarés fonctionnalité par fonctionnalité : santé, comptes, administration, groupes,
-    fichiers, liens publics, aperçus, messagerie, WebDAV, activité. Une route `/api/` inconnue renvoie une erreur 404
+    fichiers, liens publics, aperçus, discussion, WebDAV, activité. Une route `/api/` inconnue renvoie une erreur 404
     au format `problem+json`. Tout autre chemin inconnu affiche le fichier `index.html` de l'interface.
 
 ## 4. Modèle de stockage
@@ -184,7 +184,7 @@ fournis), avec les réglages par défaut :
 Tous les emplacements de stockage ont la même organisation sous leur racine. La corbeille et les versions précédentes
 d'un fichier restent dans l'emplacement du dossier personnel d'où elles viennent. Une suppression se résume donc à un
 renommage sur le même disque ([ADR 0019](adr/0019-trash.md), [ADR 0028](adr/0028-file-versions.md)). Un envoi est
-d'abord écrit dans `.uploads`, puis mis en place une fois terminé. Un transfert interrompu ne laisse ainsi jamais de
+d'abord écrit dans `.uploads`, puis déplacé à sa destination une fois terminé. Un transfert interrompu ne laisse jamais de
 fichier à moitié écrit dans un dossier personnel. Le dossier personnel et la corbeille d'un compte supprimé sont mis de
 côté sous `deleted/` jusqu'à ce qu'un administrateur les retire ([ADR 0020](adr/0020-account-deletion.md)). Le quota
 d'un compte inclut son dossier personnel et sa corbeille ([ADR 0021](adr/0021-storage-quotas.md)).
@@ -213,7 +213,7 @@ signaler une vulnérabilité, suivez la [politique de sécurité](../SECURITY.fr
 Les comptes reposent sur ASP.NET Core Identity ([ADR 0006](adr/0006-accounts-and-sign-in.md)). Les mots de passe ont
 une longueur minimale, sans règle de composition. Le premier administrateur ne peut être créé qu'avec un code
 d'installation à usage unique. Tant qu'aucun compte n'existe, ce code est écrit dans le dossier de données et dans le
-journal : personne d'autre ne peut donc s'approprier une instance neuve. Les autres comptes sont créés par un
+journal : personne d'autre ne peut donc prendre possession d'une instance neuve. Les autres comptes sont créés par un
 administrateur, et leur titulaire choisit son mot de passe à partir d'un lien d'invitation.
 
 Le cookie de session et les autres cookies sont `Secure`, `HttpOnly` et `SameSite=Strict`, et leur nom commence par
@@ -285,8 +285,8 @@ agenda d'un autre compte existe.
 ### Liens publics et liens de dépôt
 
 Un lien public contient un jeton de 256 bits aléatoires. Seule son empreinte SHA-256 est enregistrée, et le jeton n'est
-affiché qu'une fois. Chaque lien a une date d'expiration. Il peut aussi avoir un mot de passe, haché par le hacheur de
-mots de passe d'Identity, et une limite de téléchargements ([ADR 0010](adr/0010-public-links.md)). Après plusieurs
+affiché qu'une fois. Chaque lien a une date d'expiration. Il peut aussi avoir un mot de passe, haché par le service de hachage
+d'Identity, et une limite de téléchargements ([ADR 0010](adr/0010-public-links.md)). Après plusieurs
 mauvais mots de passe, le lien est verrouillé un moment, quelles que soient les adresses d'où viennent les essais.
 
 Un lien de dépôt permet à des visiteurs d'envoyer des fichiers dans un dossier, jusqu'à une taille totale
@@ -332,7 +332,7 @@ Une image ou un document piégé ne doit jamais atteindre la mémoire du serveur
   chaque résultat, la durée de chaque exécution et le nombre d'exécutions simultanées.
 
 L'unité systemd ajoute ses propres limites : un compte `tidhold` dédié et sans privilège, un système en lecture seule à
-l'exception du dossier de données, un jeu réduit d'appels système, et aucune connexion sortante hors des réseaux
+l'exception du dossier de données, une liste restreinte d'appels système, et aucune connexion sortante hors des réseaux
 locaux.
 
 ### Clés et secrets au repos
@@ -377,8 +377,8 @@ requête. Leurs réglages sont décrits dans la [référence de configuration](c
 | `StoredSettingsNotice` | `Settings` | Au démarrage | Indique dans le journal que les valeurs modifiées dans l'administration sont ignorées, quand le fichier de réglages le demande. |
 | `ActivityWorker` | `Activity` | À chaque intervalle `Tidhold:Activity:ScanInterval` et `Tidhold:Activity:DeliveryInterval` | Prévient les propriétaires des liens sur le point d'expirer, supprime les entrées dont la durée de conservation est écoulée et envoie les résumés. |
 
-Quand un passage échoue parce que la base est occupée ou qu'un dossier est illisible, l'erreur est inscrite au journal
-et le passage est retenté à l'intervalle suivant. Il n'arrête jamais le serveur.
+Quand un cycle échoue parce que la base est occupée ou qu'un dossier est illisible, l'erreur est inscrite au journal
+et le cycle est retenté à l'intervalle suivant. Il n'arrête jamais le serveur.
 
 ## 7. Mise à jour et retour arrière
 
@@ -394,7 +394,7 @@ Les versions sont installées côte à côte, et un fichier désigne la version 
 ```
 
 `tidhold-start` lit `current-release` et lance le serveur de cette version. Changer de version revient donc à réécrire
-un fichier et à redémarrer le service. Chaque fichier de pointage est remplacé par un renommage, si bien qu'un lecteur
+un fichier et à redémarrer le service. Chaque fichier indiquant la version est remplacé par un renommage, si bien qu'un lecteur
 ne voit jamais un numéro à moitié écrit. Un fichier verrou empêche deux opérations de `tidholdctl` de s'exécuter en
 même temps.
 
@@ -423,6 +423,16 @@ la base migrée.
 `tidholdctl` installer la première version. `deploy/get-tidhold.sh` télécharge, vérifie, puis installe ou met à jour
 Tidhold en une seule commande. Les deux scripts sont décrits dans
 [Installer, mettre à jour et revenir en arrière](operations/installation.fr.md).
+
+À partir de la version 1.0, une mise à jour garde quatre choses compatibles tout au long de la version 1
+([ADR 0054](adr/0054-what-1-0-keeps-compatible.md)). Pour chacune, un test fait échouer la compilation :
+
+- l'API sous `/api/v1`, comparée à sa copie publiée `docs/api/openapi-v1.json` ;
+- les migrations de la base, listées avec leur empreinte dans `compatibility/migrations.txt` : une migration enregistrée
+  ne change plus ;
+- les noms des réglages, listés dans `compatibility/settings.txt`, pour que le fichier de réglages d'un serveur installé
+  continue de fonctionner ;
+- le format des sauvegardes, dont le `manifest.json` porte un numéro de format.
 
 ## 8. Stratégie de test
 
@@ -461,7 +471,7 @@ installe une version signée avec `get-tidhold.sh` dans un conteneur Debian jeta
 | Comptes et sécurité | [0005](adr/0005-security-baseline.md), [0006](adr/0006-accounts-and-sign-in.md), [0016](adr/0016-data-protection-keys.md), [0020](adr/0020-account-deletion.md), [0022](adr/0022-secrets-at-rest.md) |
 | Aperçus et médias | [0011](adr/0011-thumbnails-and-previews.md), [0018](adr/0018-thumbnails-in-a-separate-process.md), [0033](adr/0033-media-in-the-browser.md) |
 | WebDAV | [0027](adr/0027-webdav-with-app-passwords.md), [0029](adr/0029-webdav-shares-and-locks.md) |
-| Messagerie et activité | [0026](adr/0026-chat-module.md), [0034](adr/0034-activity-and-notifications.md) |
+| Discussion et activité | [0026](adr/0026-chat-module.md), [0034](adr/0034-activity-and-notifications.md) |
 | Exploitation et réglages | [0023](adr/0023-diagnostics-and-notifications.md), [0024](adr/0024-settings-from-the-administration.md) |
 | Langues | [0025](adr/0025-interface-languages.md), [0031](adr/0031-server-texts-in-the-accounts-language.md) |
 | Versions et mises à jour | [0004](adr/0004-updates-and-rollback.md), [0012](adr/0012-release-control-tool.md), [0017](adr/0017-signed-releases.md) |

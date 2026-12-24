@@ -14,9 +14,7 @@ dossier de la base.
 
 ## Créer un mot de passe d'application par appareil
 
-1. Ouvrez la page de votre compte, en cliquant sur vos initiales en haut de l'écran puis sur **Mon compte**, et allez
-   à la partie
-   **Mots de passe d'application**.
+1. Ouvrez la page de votre compte, en cliquant sur vos initiales en haut de l'écran puis sur **Mon compte**, et allez à la partie **Mots de passe d'application**.
 2. Saisissez un nom qui désigne l'appareil, par exemple `KeePass téléphone`.
 3. Dans **Dossier (facultatif)**, saisissez le dossier de la base, par exemple `KeePass`.
 4. Cliquez sur **Créer un mot de passe d'application** et copiez-le aussitôt : il ne s'affichera plus.
@@ -55,10 +53,7 @@ de leurs réglages varie d'une application et d'une version à l'autre.
 
 ## En cas de conflit
 
-Il y a conflit quand deux appareils modifient la base avant d'avoir reçu les modifications de l'autre. Par exemple, un
-téléphone hors connexion et l'ordinateur, au même moment. Tidhold ne fusionne jamais deux bases : un fichier `.kdbx`
-est chiffré, le serveur ne peut donc pas le lire. Son comportement dépend de ce que l'application envoie à
-l'enregistrement :
+Il y a conflit quand deux appareils modifient la base avant d'avoir reçu les modifications de l'autre. C'est le cas, par exemple, d'un téléphone hors connexion et de l'ordinateur qui modifient la base en même temps. Tidhold ne fusionne jamais deux bases : le fichier `.kdbx` est chiffré et le serveur ne peut pas le lire. Ce qui se passe dépend de ce que l'application envoie à l'enregistrement :
 
 - **L'application envoie l'étiquette de la version qu'elle a lue** (`If-Match`) : si le fichier a changé depuis, le
   serveur refuse l'enregistrement avec `412`. Le fichier le plus récent reste intact, et l'application peut le recharger

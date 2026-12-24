@@ -77,7 +77,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H 'If-Match: "8de3f2a1b4c5d6e-1a2
 Ne placez jamais un jeton dans une adresse : les adresses finissent dans les journaux et dans l'historique des
 navigateurs.
 
-Les réponses possibles du serveur :
+Réponses possibles du serveur :
 
 | Réponse | Signification |
 |---------|---------------|
@@ -87,6 +87,11 @@ Les réponses possibles du serveur :
 | `412` | Le fichier a changé depuis votre lecture, ou il existe déjà alors que la requête portait `If-None-Match: *`. Rien n'a été écrit. |
 | `429` | Ce compte envoie trop de requêtes. Attendez un peu avant de réessayer. |
 
+Les erreurs que le document OpenAPI décrit pour chaque route (`400`, `401`, `403`, `404`, `413` et `429`) ont toutes la
+même forme JSON, `ProblemDetails`, envoyée en `application/problem+json` selon la RFC 9457. Ses champs sont `type`,
+`title`, `status`, `detail`, `instance` et, pour une saisie invalide, `errors`. Une réponse `429` porte aussi un en-tête
+`Retry-After`, en secondes.
+
 Les jetons sont aussi soumis aux réseaux autorisés du serveur. Le verrouillage du serveur révoque tous les jetons.
 
 ## La description de l'API
@@ -94,7 +99,7 @@ Les jetons sont aussi soumis aux réseaux autorisés du serveur. Le verrouillage
 Les routes de `/api/v1/`, leurs paramètres et leurs réponses sont décrits dans un document OpenAPI, consultable sans
 connexion à l'adresse `https://<votre domaine>/api/v1/openapi.json`. Une copie se trouve dans
 [api/openapi-v1.json](api/openapi-v1.json). Sous `/api/v1/`, les routes et les champs peuvent être ajoutés, mais
-jamais supprimés ni modifiés : un script écrit aujourd'hui continuera de fonctionner.
+jamais supprimés ni modifiés : un script écrit aujourd'hui continuera de fonctionner. Un test compare le document servi à cette copie (ADR 0054).
 
 ## L'état du serveur pour Home Assistant
 
@@ -151,9 +156,9 @@ rest:
 Pour être prévenu immédiatement plutôt que toutes les cinq minutes, envoyez les alertes à Home Assistant par webhook,
 comme l'explique [Diagnostic et notifications](operations/notifications.fr.md).
 
-## Des messages envoyés par Home Assistant
+## Envoyer des messages depuis Home Assistant
 
-Un compte de service permet à un programme d'écrire dans la messagerie, sans aucun accès aux fichiers.
+Un compte de service permet à un programme d'écrire dans la discussion, sans aucun accès aux fichiers.
 
 1. Dans **Administration > Utilisateurs**, créez un compte de service, par exemple nommé « Home Assistant ».
 2. Ouvrez ce compte et créez un jeton avec le droit `chat:write`, ainsi que `chat:read` s'il doit retrouver ses

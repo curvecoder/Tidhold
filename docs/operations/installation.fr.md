@@ -48,24 +48,26 @@ sh get-tidhold.sh
 
 Le script :
 
-1. installe les paquets nécessaires à Tidhold (`ca-certificates`, `curl`, `openssl`) ;
+1. installe les paquets dont Tidhold a besoin (`ca-certificates`, `curl`, `openssl`, `tar`, `coreutils`) ;
 2. télécharge la dernière version pour ce processeur, avec `SHA256SUMS.txt` et `SHA256SUMS.txt.sig` ;
 3. vérifie la signature avec la clé de publication inscrite dans le script lui-même, puis l'empreinte de l'archive,
-   avant d'exécuter quoi que ce soit qui provienne de l'archive ;
-4. vous demande si vous voulez l'aperçu des documents Office. Si vous répondez oui, il installe LibreOffice (environ
-   400 Mo) et bubblewrap, et règle `Tidhold:Previews:LibreOfficePath` sur l'enveloppe isolée (voir
-   [Aperçus](previews.fr.md)) ;
-5. lance `deploy/install.sh` pour une première installation, ou `tidholdctl update` si Tidhold est déjà installé ;
-6. affiche l'adresse du serveur et, lors d'une première installation, le code de création du premier administrateur.
+   avant d'exécuter quoi que ce soit venant de l'archive ;
+4. lance `deploy/install.sh` pour une première installation, ou `tidholdctl update` si Tidhold est déjà installé ;
+5. installe bubblewrap et teste s'il peut créer un bac à sable dans le service. Si les restrictions du service doivent
+   être assouplies pour cela, il écrit `/etc/systemd/system/tidhold.service.d/sandbox.conf`. Il redémarre ensuite le
+   serveur (voir [bacs à sable](hardening.fr.md#5-bacs-à-sable-des-miniatures-et-des-aperçus-office)) ;
+6. vous demande si vous voulez l'aperçu des documents Office. Si vous répondez oui, il installe LibreOffice (environ
+   400 Mo) et règle `Tidhold:Previews:LibreOfficePath` sur l'enveloppe isolée (voir [Aperçus](previews.fr.md)) ;
+7. affiche l'adresse du serveur et, lors d'une première installation, le code de création du premier administrateur.
 
-Pour mettre à jour, relancez simplement le script. Si la dernière version est déjà installée, il vérifie le bac à
-sable et les aperçus Office et les répare, par exemple après l'activation de nesting dans le conteneur. Ses options et
-réglages :
+Pour mettre à jour, relancez le script. Si la version est déjà installée et en service, il ne la télécharge pas de
+nouveau. Il vérifie le bac à sable et les aperçus Office et les répare, par exemple après l'activation de `nesting`
+dans le conteneur. Options et réglages :
 
 | Option | Variable d'environnement | Défaut | Effet |
 |--------|-------------------------|--------|-------|
 | `--version <x.y.z>` | `TIDHOLD_VERSION` | `latest` | Version à installer. |
-| `--with-office`, `--without-office` | `TIDHOLD_OFFICE` (`ask`, `yes`, `no`) | `ask` | Aperçu des documents Office. Si aucun terminal ne permet de poser la question, `ask` équivaut à non. |
+| `--with-office`, `--without-office` | `TIDHOLD_OFFICE` (`ask`, `yes`, `no`) | `ask` | Aperçu des documents Office. Sans terminal pour poser la question, `ask` équivaut à non, sauf si un passage précédent a déjà installé les aperçus. |
 | | `TIDHOLD_REPOSITORY` | `curvecoder/Tidhold` | Dépôt GitHub des versions. |
 | | `TIDHOLD_RELEASES_URL` | `https://github.com/<dépôt>/releases/download` | Adresse de téléchargement des fichiers de version (`<adresse>/v<version>/<fichier>`). |
 | | `TIDHOLD_API_URL` | `https://api.github.com` | API GitHub interrogée pour connaître la dernière version. |
@@ -98,8 +100,10 @@ que celle-ci est authentique : ce sont ces vérifications qui le garantissent.
    n'existent pas encore ;
 4. installe la clé publique de publication dans `/etc/tidhold/release-signing.pub`, seulement si elle n'existe pas
    encore ;
-5. installe et active le service systemd `tidhold` ;
-6. lance `tidholdctl update`, qui installe la version, démarre le service et vérifie qu'il fonctionne.
+5. crée un lien vers `tidholdctl` dans `/usr/local/bin`, pour que les guides puissent l'appeler par son seul nom ;
+6. installe et active le service systemd `tidhold`, et installe les unités de sauvegarde sans les activer
+   (voir [Sauvegardes](backups.fr.md)) ;
+7. lance `tidholdctl update`, qui installe la version, démarre le service et vérifie qu'il fonctionne.
 
 Modifiez ensuite `/etc/tidhold/tidhold.json` (voir la [référence de la configuration](../configuration.fr.md)) :
 
@@ -183,7 +187,8 @@ de continuer si aucune sauvegarde n'a été écrite depuis la bascule.
 | `tidholdctl lockdown --lift` | Redémarre le serveur et lève le verrouillage. |
 | `tidholdctl backup [--list \| --enable \| --disable]` | Copie le serveur dans `Tidhold:Backups:Destination` et vérifie la copie, liste les copies, ou active et désactive le minuteur nocturne. Voir [Sauvegardes](backups.fr.md). |
 | `tidholdctl restore <copie> [--force]` | Arrête le serveur, remet une copie en place en gardant de côté ce qu'elle remplace, puis redémarre le serveur et le contrôle. Voir [Sauvegardes](backups.fr.md). |
-| `tidholdctl recover-admin <nom-utilisateur> [--make-administrator]` | Redémarre le serveur, efface le mot de passe, les seconds facteurs et les mots de passe d'application du compte, puis affiche un lien à usage unique pour choisir un nouveau mot de passe. Sans `--make-administrator`, le compte doit déjà être administrateur. |
+| `tidholdctl recover-admin <nom-utilisateur> [--make-administrator]` | Redémarre le serveur, supprime le mot de passe, les seconds facteurs, les clés d'accès, les mots de passe d'application et les jetons d'API du compte, puis affiche un lien à usage unique pour choisir un nouveau mot de passe. Sans `--make-administrator`, le compte doit déjà être administrateur. |
+| `tidholdctl import-nextcloud <adresse> <utilisateur-nextcloud> [--into <nom-utilisateur>] [--allow-http]` | Copie les agendas, les carnets d'adresses et les fichiers d'un compte Nextcloud dans un compte Tidhold. Voir [Passer de Nextcloud à Tidhold](../guides/nextcloud-migration.fr.md). |
 
 Codes de sortie : `0` en cas de succès, `1` si l'opération a échoué, `2` si la ligne de commande est erronée ou les
 réglages invalides.
@@ -225,8 +230,8 @@ n'enregistre rien si les lignes restent dans la partie commentée de son éditeu
 Un fichier ou un dossier supprimé va dans la corbeille de son propriétaire : un dossier `trash` à la racine de son
 emplacement de stockage, à côté de `homes`. Il y reste `Tidhold:Trash:RetentionDays` jours (30 par défaut), puis le
 serveur le supprime définitivement. D'ici là, il occupe toujours de la place sur le disque et figure dans vos
-sauvegardes. Un emplacement de stockage ne peut pas être retiré tant que sa corbeille n'est pas vide : les
-utilisateurs doivent restaurer ou supprimer les éléments, à moins qu'ils n'arrivent à expiration.
+sauvegardes. Un emplacement de stockage ne peut pas être retiré tant que sa corbeille contient des éléments : les
+utilisateurs les restaurent ou les suppriment, ou ils finissent par expirer.
 
 ## Comptes supprimés et quotas
 
@@ -238,8 +243,8 @@ d'utilisateur redevient disponible.
 La liste **Comptes supprimés** de l'administration indique ce qui est conservé et la place occupée. Cliquez sur
 **Supprimer les fichiers** pour les supprimer définitivement. En attendant, vous pouvez copier les fichiers depuis
 `deleted/<enregistrement>/home` sur le disque, par exemple pour les remettre à quelqu'un. Un emplacement de stockage
-ne peut pas être retiré tant qu'il contient des fichiers d'un compte supprimé. La suppression d'un compte, comme celle
-de ses fichiers, n'a lieu que lorsque tous les emplacements de stockage susceptibles de les contenir sont accessibles.
+ne peut pas être retiré tant qu'il contient des fichiers d'un compte supprimé. Supprimer un compte, ou ses fichiers,
+n'est possible que si tous les emplacements de stockage qui peuvent les contenir sont accessibles.
 
 Une limite d'espace par compte évite qu'une seule personne remplisse le disque au détriment de tous. Fixez une valeur
 par défaut avec `Tidhold:Quotas:DefaultBytes`. Dans l'administration, vous pouvez ensuite donner à un compte une

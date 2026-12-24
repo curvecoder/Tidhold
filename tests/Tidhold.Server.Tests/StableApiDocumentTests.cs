@@ -35,6 +35,37 @@ public sealed class StableApiDocumentTests
     }
 
     [Fact]
+    public async Task Document_ForEachRoute_DescribesTheProblemsItCanAnswer()
+    {
+        using var factory = new TidholdServerFactory();
+        using var client = factory.CreateClient();
+
+        var document = await (await client.GetAsync(new Uri(DocumentPath, UriKind.Relative), Token)).ReadJsonAsync(Token);
+
+        foreach (var (path, method, operation) in Operations(document))
+        {
+            var codes = operation.GetProperty("responses").EnumerateObject().Select(response => response.Name).ToList();
+            var expected = new List<string> { "400", "401", "403", "429" };
+            if (operation.TryGetProperty("requestBody", out _))
+            {
+                expected.Add("413");
+            }
+
+            if (path.Contains('{', StringComparison.Ordinal))
+            {
+                expected.Add("404");
+            }
+
+            codes.Should().Contain(expected, $"{method} {path} can answer each of them, and a client needs to know their shape");
+            operation.GetProperty("responses").GetProperty("401").GetProperty("content").GetProperty("application/problem+json")
+                .GetProperty("schema").GetProperty("$ref").GetString().Should().Be("#/components/schemas/ProblemDetails");
+        }
+
+        document.GetProperty("components").GetProperty("schemas").GetProperty("ProblemDetails").GetProperty("properties")
+            .EnumerateObject().Select(property => property.Name).Should().Contain(["title", "status", "detail", "errors"]);
+    }
+
+    [Fact]
     public async Task Document_ComparedWithThePublishedCopy_BreaksNothing()
     {
         using var factory = new TidholdServerFactory();
@@ -51,6 +82,12 @@ public sealed class StableApiDocumentTests
         OpenApiCompatibility.Breaks(Parse(published), Parse(current)).Should().BeEmpty(
             $"a client written against /api/v1 must keep working. Add a new route or field instead, or publish /api/v2");
     }
+
+    private static IEnumerable<(string Path, string Method, JsonElement Operation)> Operations(JsonElement document) =>
+        document.GetProperty("paths").EnumerateObject()
+            .SelectMany(path => path.Value.EnumerateObject()
+                .Where(entry => entry.Name is "get" or "post" or "put" or "patch" or "delete")
+                .Select(entry => (path.Name, entry.Name, entry.Value)));
 
     private static string Indented(string json)
     {

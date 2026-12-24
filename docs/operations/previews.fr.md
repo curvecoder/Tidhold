@@ -59,7 +59,7 @@ nouveau tentées.
 3. Redémarrez Tidhold. Si le chemin ne mène à aucun fichier, Tidhold refuse de démarrer et indique le réglage en cause.
 
 Chaque conversion occupe 100 à 200 Mo de mémoire pendant son exécution. Par défaut, les conversions se font une par une
-(`MaximumConcurrentConversions`). Un conteneur doté de 1 Go de mémoire suffit.
+(`MaximumConcurrentConversions`). Un conteneur de 1 Go de mémoire suffit.
 
 ## Isoler LibreOffice
 
@@ -106,5 +106,5 @@ plus haut la ferme pour LibreOffice.
 
 ## Tenir libvips et LibreOffice à jour
 
-Ces deux logiciels lisent des fichiers que tout titulaire d'un compte peut envoyer. libvips est mis à jour en même
+Ces deux logiciels lisent des fichiers que toute personne qui a un compte peut envoyer. libvips est mis à jour en même
 temps que Tidhold. Mettez à jour LibreOffice avec le reste du système (`apt upgrade`), au moins une fois par mois.

@@ -80,7 +80,7 @@ public sealed partial class ConfigurationRulesTests
         violations.Should().BeEmpty("durations and addresses are settings: declare them in a *Options or *Settings class");
     }
 
-    private static List<string> EnumerateSettingKeys() =>
+    internal static List<string> EnumerateSettingKeys() =>
         EnumerateSettings().Select(setting => setting.Key).Order(StringComparer.Ordinal).ToList();
 
     private static IEnumerable<(string Key, string File)> EnumerateSettings() =>
@@ -118,6 +118,6 @@ public sealed partial class ConfigurationRulesTests
     [GeneratedRegex(@"TimeSpan\.From|""https?://", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HardCodedValueRegex();
 
-    [GeneratedRegex(@"`(?<key>Tidhold:[A-Za-z:]+)`", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"`(?<key>Tidhold:[A-Za-z0-9:]+)`", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex DocumentedKeyRegex();
 }

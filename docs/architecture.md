@@ -379,6 +379,14 @@ beyond `Tidhold:Releases:ReleasesToKeep`.
 `tidholdctl` install the first release. `deploy/get-tidhold.sh` downloads, checks and installs or updates in one
 command. Both are described in [Install, update and roll back](operations/installation.md).
 
+From version 1.0, an update keeps four things compatible within version 1 ([ADR 0054](adr/0054-what-1-0-keeps-compatible.md)),
+each held by a test that fails the build:
+
+- the API under `/api/v1`, compared with its published copy `docs/api/openapi-v1.json`;
+- the database migrations, listed with their fingerprint in `compatibility/migrations.txt`, so a recorded one never changes;
+- the setting names, listed in `compatibility/settings.txt`, so the settings file of an installed server keeps working;
+- the layout of backups, whose `manifest.json` carries a format number.
+
 ## 8. Testing strategy
 
 `./verify.ps1` is the gate for every change. Its steps:

@@ -258,4 +258,11 @@
   invalid bytes in an XML declaration made .NET's reader throw `ArgumentOutOfRangeException` (500 on WebDAV and CalDAV,
   a crash of the Nextcloud import), and the restart route stopped the scanned instance (now excluded). Below the threshold, Schemathesis reports that the
   API document lists only the success answers of most routes and none of their validation rules (ST103, ST202).
-- Next: T50 (preparation of 1.0), then T49 (Web Push).
+- T50: preparation of 1.0 (ADR 0054). `compatibility/migrations.txt` (each migration with a SHA-256 of its code) and
+  `compatibility/settings.txt` (every setting name) are checked by `CompatibilityRulesTests`: a new migration or setting
+  adds a line, a recorded one never changes. The API documents describe the problem answers of each route
+  (`ProblemResponses` operation transformer), and `docs/api/openapi-v1.json` was written again, additions only. The file
+  picker E2E waits go through `FileChooserWait`, which removes the race of `RunAndWaitForFileChooserAsync` (not
+  reproduced in 12 runs, fixed from the cause). `Test-Security.ps1` runs its containers through `Invoke-Docker`, since
+  ZAP's stderr stopped the script under Windows PowerShell 5.1. The whole documentation was read again in both languages.
+- Next: T49 (Web Push).

@@ -55,3 +55,4 @@
 | [0051](0051-sandbox-probed-under-the-service-restrictions.md) | Sandbox probed under the service restrictions, and failed previews reported as failures | accepted | 2026-12-23 |
 | [0052](0052-migration-from-nextcloud.md) | Migration from Nextcloud with tidholdctl, over the network, one account at a time | accepted | 2026-12-23 |
 | [0053](0053-fuzzing-the-parsers-and-the-api.md) | Fuzzing of the parsers with SharpFuzz and AFL++, and of the API with Schemathesis | accepted | 2026-12-23 |
+| [0054](0054-what-1-0-keeps-compatible.md) | What version 1.0 keeps compatible, and the tests that hold it | accepted | 2026-12-24 |

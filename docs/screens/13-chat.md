@@ -32,7 +32,7 @@
 ## Presence
 
 A dot and a word next to each name tell whether the person is **online**, **away** or **offline**. A person is online
-while a Tidhold page of theirs is open and visible, and away for a few minutes after. Someone who chose to hide their
+while a Tidhold page of theirs is open and visible, and away for up to 15 minutes after. Someone who chose to hide their
 presence on their [account page](14-account.md) shows no state. You see the presence only of the people you can write to.
 
 ## Programs in the chat

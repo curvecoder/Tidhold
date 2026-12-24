@@ -18,9 +18,13 @@ attach it to a question.
 
 ## Alerts
 
-Tidhold sends an alert when a health check is not Healthy, when more than `ErrorThreshold` errors are logged within
-`ErrorWindow`, and when `tidholdctl` rolled an update back. The same alert is sent again at most every `RepeatInterval`
-while its problem lasts. Every setting is in [the configuration reference](../configuration.md#notifications).
+Tidhold sends an alert when:
+
+- a health check is not `Healthy`;
+- more than `ErrorThreshold` errors are logged within `ErrorWindow`;
+- `tidholdctl` rolled an update back.
+
+While the problem lasts, the same alert is sent again at most once per `RepeatInterval`. Every setting is in [the configuration reference](../configuration.md#notifications).
 
 ### ntfy
 
@@ -170,9 +174,14 @@ Each channel answers `sent` or the reason it failed.
 
 ## Users' activity digests
 
-Each user has an **Activity** screen listing the folders shared with them, the files someone else added to their shared
-folders, the files received through their drop links and their links about to expire. In **Your account >
-Notifications**, a user can also give an e-mail address, an ntfy topic, or both, to receive a digest of the new entries.
+Each user has an **Activity** screen that lists:
+
+- the folders shared with them;
+- the files someone else added to their shared folders;
+- the files received through their drop links;
+- their links about to expire.
+
+In **Your account > Notifications**, a user can also give an e-mail address, an ntfy topic, or both, to receive a digest of the new entries.
 Every `Activity:DeliveryInterval` (five minutes by default) the server sends each of these users one digest per channel,
 in the language of their account. A digest that no channel took is tried again at the next round. Entries of users who
 chose no channel are never sent later.

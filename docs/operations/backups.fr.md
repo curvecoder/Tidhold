@@ -3,7 +3,7 @@
 `tidholdctl backup` copie un serveur Tidhold dans un autre dossier, de préférence sur un autre disque : la base de
 données, les fichiers de chaque emplacement de stockage, les clés de session et les réglages. Une fois la destination
 choisie, un minuteur la lance chaque nuit. Chaque copie est vérifiée, un nombre fixé de copies est conservé, et un échec
-vous parvient par les alertes que vous recevez déjà. Les choix qui sous-tendent cet outil sont décrits dans
+vous parvient par les alertes que vous recevez déjà. Les raisons de ces choix figurent dans
 l'[ADR 0050](../adr/0050-scheduled-backups-with-tidholdctl.md).
 
 ## Contenu d'une copie

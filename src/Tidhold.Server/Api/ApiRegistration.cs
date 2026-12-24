@@ -30,6 +30,7 @@ internal static class ApiRegistration
         services.AddOpenApi(DocumentName, options =>
         {
             options.ShouldInclude = description => description.ActionDescriptor.EndpointMetadata.OfType<RequiredApiScope>().Any();
+            options.AddOperationTransformer<ProblemResponses>();
             options.AddDocumentTransformer((document, _, _) =>
             {
                 StableApiDocument.Shape(document);

@@ -42,7 +42,7 @@ Les durées s'écrivent au format `[j.]hh:mm:ss`. Par exemple, `00:01:00` corres
 | `Tidhold:Accounts:DisplayNameMaximumLength` | `100` | Longueur maximale d'un nom affiché. |
 | `Tidhold:Accounts:RequestBodyLimit` | `16384` | Taille maximale, en octets, du corps des requêtes de connexion, d'installation et de compte. Au-delà, le serveur répond `413`. Au moins `1024`. |
 | `Tidhold:Accounts:SessionLifetime` | `14.00:00:00` | Une session prend fin après ce délai sans aucune requête. Chaque requête la prolonge. |
-| `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | Intervalle entre deux vérifications d'une session auprès de son compte. Un changement de mot de passe ou une déconnexion de partout ferme ainsi les autres sessions dans ce délai. `00:00:00` vérifie à chaque requête. Cinq minutes au plus, pour qu'une session d'administrateur volée ne puisse pas allonger ce délai et survivre à une déconnexion de partout. Quelle que soit cette valeur, une session ouverte avant le verrouillage du serveur ou la récupération de son compte est vérifiée dès sa requête suivante (ADR 0040). |
+| `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | Intervalle entre deux vérifications d'une session auprès de son compte. Un changement de mot de passe ou une déconnexion de partout ferme ainsi les autres sessions dans ce délai. `00:00:00` vérifie à chaque requête. Au plus cinq minutes : ainsi, une session d'administrateur volée ne peut pas allonger ce délai pour survivre à une déconnexion de partout. Quelle que soit cette valeur, une session ouverte avant le verrouillage du serveur ou la récupération de son compte est vérifiée dès sa requête suivante (ADR 0040). |
 | `Tidhold:Accounts:CookieNamePrefix` | `__Host-tidhold` | Début du nom des cookies. Deux instances sur le même nom d'hôte, avec des ports différents, doivent avoir des préfixes différents. Lettres, chiffres, `-` et `_` uniquement. Gardez `__Host-` pour que les navigateurs imposent des cookies sécurisés. |
 | `Tidhold:Accounts:AuthenticatorIssuer` | `Tidhold` | Nom affiché à côté du compte dans l'application d'authentification. |
 | `Tidhold:Accounts:RecoveryCodeCount` | `10` | Nombre de codes de secours à usage unique remis quand l'utilisateur active l'application d'authentification ou renouvelle ses codes. |
@@ -128,7 +128,7 @@ Un administrateur qui a perdu l'accès en changeant d'adresse lance `tidholdctl 
 serveur. Au démarrage, le serveur applique la demande et la supprime. S'il ne peut pas l'appliquer, par exemple parce
 que le compte à récupérer n'existe pas, il la renomme avec l'extension `.refused` et explique pourquoi dans son journal.
 Sous Linux, il refuse aussi une demande qui est un lien, qui n'appartient pas à root, ou que son groupe ou d'autres
-comptes peuvent modifier. La demande de `tidholdctl allowed-networks clear` suit la même règle. Pour en savoir plus,
+comptes peuvent modifier. La demande de `tidholdctl allowed-networks clear` suit la même règle. Pour le détail,
 voir [Si le serveur a été compromis](operations/emergency.fr.md).
 
 | Réglage | Défaut | Description |
@@ -285,7 +285,7 @@ Un administrateur peut déplacer le dossier personnel d'un utilisateur vers un a
 | `Tidhold:PublicLinks:UnlockFormMaximumBytes` | `4096` | Taille maximale, en octets, du formulaire de mot de passe envoyé par un visiteur. Au moins 64. |
 | `Tidhold:PublicLinks:ExpiredLinkRetention` | `30.00:00:00` | Durée pendant laquelle un lien expiré reste affiché sur la page **Liens publics**, où son propriétaire peut le prolonger, avant que le serveur ne le supprime. Entre zéro et 3650 jours. Avec zéro, un lien disparaît au premier passage qui suit son expiration. Seul le lien est supprimé : les fichiers du dossier restent, y compris ceux déposés par un lien de dépôt. |
 | `Tidhold:PublicLinks:ExpiredLinkCleanupInterval` | `01:00:00` | Intervalle entre deux suppressions des liens expirés depuis plus de `ExpiredLinkRetention`. Au moins une minute. Lu au démarrage. |
-| `Tidhold:PublicLinks:ExpiredLinkCleanupBatchSize` | `500` | Nombre maximal de liens expirés supprimés par instruction, entre 1 et 100000. Un long arriéré ne bloque ainsi jamais la base longtemps. |
+| `Tidhold:PublicLinks:ExpiredLinkCleanupBatchSize` | `500` | Nombre maximal de liens expirés supprimés par requête SQL, entre 1 et 100000. Un long arriéré ne bloque ainsi jamais la base longtemps. |
 
 ## Miniatures
 
@@ -312,20 +312,20 @@ Tidhold crée les miniatures des images avec libvips (ADR 0011).
 ## Aperçus
 
 Tidhold affiche un aperçu PDF des documents dans la visionneuse PDF du navigateur (ADR 0011). Les documents
-bureautiques nécessitent LibreOffice. Pour en savoir plus, consultez le [guide des aperçus](operations/previews.fr.md).
+bureautiques passent par LibreOffice. Pour en savoir plus, consultez le [guide des aperçus](operations/previews.fr.md).
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Previews:PdfExtensions` | `.pdf` | Extensions des fichiers affichés tels quels, une fois vérifié qu'ils commencent bien comme un PDF. Chaque extension commence par un point. |
 | `Tidhold:Previews:ConvertedExtensions` | `.doc`, `.docx`, `.odt`, `.rtf`, `.xls`, `.xlsx`, `.ods`, `.ppt`, `.pptx`, `.odp` | Extensions des documents que LibreOffice convertit en PDF, quand `LibreOfficePath` est renseigné. Chaque extension commence par un point. |
-| `Tidhold:Previews:LibreOfficePath` | vide | Chemin complet du programme LibreOffice (`soffice`), ou d'un script qui le lance dans un environnement isolé. Vide désactive les conversions. S'il est renseigné, il doit désigner un fichier existant, sinon le serveur ne démarre pas. |
+| `Tidhold:Previews:LibreOfficePath` | vide | Chemin complet du programme LibreOffice (`soffice`), ou d'un script qui le lance dans un environnement isolé. Laissé vide, il désactive les conversions. S'il est renseigné, il doit désigner un fichier existant, sinon le serveur ne démarre pas. |
 | `Tidhold:Previews:ConversionTimeout` | `00:01:00` | Durée maximale d'une conversion. Au-delà, LibreOffice est arrêté et le document n'a pas d'aperçu. |
 | `Tidhold:Previews:MaximumConcurrentConversions` | `1` | Nombre de conversions menées en même temps. Chaque instance de LibreOffice utilise 100 à 200 Mo de mémoire. Au moins 1. |
 | `Tidhold:Previews:MaximumWaiting` | `8` | Nombre de requêtes qui peuvent attendre une conversion. Au-delà, le serveur répond 503. Au moins 0. |
 | `Tidhold:Previews:BusyRetryAfter` | `00:00:10` | Délai indiqué au client (`Retry-After`) quand toutes les places de conversion sont occupées. |
 | `Tidhold:Previews:SourceMaximumBytes` | `52428800` (50 Mio) | Taille maximale, en octets, d'un document à convertir. |
 | `Tidhold:Previews:OutputMaximumBytes` | `104857600` (100 Mio) | Taille maximale, en octets, du PDF produit par une conversion. Un petit tableur compressé peut donner un PDF énorme. Au-delà, le PDF est abandonné et le document n'a pas d'aperçu. |
-| `Tidhold:Previews:CacheDirectory` | vide | Chemin complet du dossier qui sert de cache aux miniatures et aux documents convertis. Vide correspond au dossier `cache` du dossier de données. Vous pouvez le supprimer à tout moment. Comme il contient des aperçus des fichiers de tous les utilisateurs, il ne peut se trouver dans aucun emplacement de stockage. |
+| `Tidhold:Previews:CacheDirectory` | vide | Chemin complet du dossier qui sert de cache aux miniatures et aux documents convertis. Laissé vide, c'est le dossier `cache` du dossier de données. Vous pouvez le supprimer à tout moment. Comme il contient des aperçus des fichiers de tous les utilisateurs, il ne peut se trouver dans aucun emplacement de stockage. |
 | `Tidhold:Previews:CacheMaximumBytes` | `1073741824` (1 Gio) | Taille, en octets, à laquelle le cache des documents convertis est ramené, en supprimant d'abord les plus anciens. |
 
 ## Groupes
@@ -338,7 +338,7 @@ bureautiques nécessitent LibreOffice. Pour en savoir plus, consultez le [guide 
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:Passkeys:ServerDomain` | vide | Domaine auquel les clés d'accès sont liées, par exemple `cloud.example.org`. Vide utilise le nom d'hôte de chaque requête. Si vous le changez plus tard, les clés d'accès existantes ne fonctionnent plus. |
+| `Tidhold:Passkeys:ServerDomain` | vide | Domaine auquel les clés d'accès sont liées, par exemple `cloud.example.org`. Laissé vide, il utilise le nom d'hôte de chaque requête. Si vous le changez plus tard, les clés d'accès existantes ne fonctionnent plus. |
 | `Tidhold:Passkeys:AuthenticatorTimeout` | `00:05:00` | Temps laissé par le navigateur pour répondre sur le téléphone ou la clé de sécurité. Certains navigateurs l'ignorent. |
 | `Tidhold:Passkeys:NameMaximumLength` | `64` | Longueur maximale du nom d'une clé d'accès, par exemple « Téléphone ». |
 | `Tidhold:Passkeys:MaximumPerUser` | `20` | Nombre maximal de clés d'accès par compte. |
@@ -435,7 +435,7 @@ la discussion est désactivée, le serveur n'expose aucune de ses routes et l'in
 | `Tidhold:Chat:MaximumStreamsPerUser` | `4` | Nombre de flux qu'un compte peut garder ouverts en même temps, un par onglet ou par appareil. Un flux de plus est refusé avec `429`, et la page réessaie plus tard. En HTTP/1.1, un navigateur ouvre au plus six connexions vers un même site, et de nombreux onglets ouverts peuvent toutes les occuper. Gardez donc HTTP/2 activé sur le proxy. |
 | `Tidhold:Chat:StreamBufferSize` | `100` | Nombre de messages mis de côté pour un flux qui lit lentement. Au-delà, les plus anciens sont abandonnés et la page recharge la discussion. |
 | `Tidhold:Chat:RetentionDays` | `0` | Nombre de jours pendant lesquels un message est conservé avant que le serveur le supprime, entre 0 et 3650. 0 conserve tous les messages. Personne d'autre ne peut supprimer un message, pas même son auteur. Une discussion reste en place quand son dernier message est supprimé (ADR 0036). |
-| `Tidhold:Chat:RetentionBatchSize` | `1000` | Nombre maximal de messages supprimés par instruction, entre 1 et 100000. Un long arriéré ne bloque ainsi jamais la base longtemps. |
+| `Tidhold:Chat:RetentionBatchSize` | `1000` | Nombre maximal de messages supprimés par requête SQL, entre 1 et 100000. Un long arriéré ne bloque ainsi jamais la base longtemps. |
 | `Tidhold:Chat:RetentionInterval` | `01:00:00` | Intervalle entre deux suppressions des messages expirés. Au moins une minute. Lu au démarrage. |
 | `Tidhold:Chat:Directory` | `Everyone` | Personnes à qui l'on peut écrire ou que l'on peut inviter (ADR 0038). Avec `Everyone`, tous les comptes actifs sont proposés. Avec `SharedGroups`, seuls ceux qui ont au moins un groupe en commun avec la personne. Un compte désactivé ou supprimé n'apparaît jamais, et la présence n'est montrée qu'aux personnes de cette liste. C'est un réglage sensible, car `Everyone` fait connaître le nom de chaque compte à tous les autres. |
 | `Tidhold:Chat:MaximumListedPeople` | `500` | Nombre maximal de personnes proposées pour une nouvelle discussion, par ordre alphabétique. Au moins 1. |
@@ -452,7 +452,7 @@ s'identifie avec un jeton d'API personnel, envoyé dans l'en-tête `Authorizatio
 - Chacun crée ses jetons sur la page **Votre compte**, avec les seuls droits nécessaires et une date d'expiration.
 - Un jeton ne donne jamais accès à l'administration ni à la sécurité d'un compte.
 - Les jetons d'un compte de service sont créés par un administrateur, depuis le panneau de détails de l'utilisateur.
-- Un jeton faux, expiré ou révoqué compte contre l'adresse comme une connexion ratée (voir
+- Un jeton faux, expiré ou révoqué compte contre l'adresse comme une connexion échouée (voir
   la section Protection de la connexion). Il est inscrit au journal sous `api-token-rejected`, que
   lit le filtre fail2ban fourni.
 - Le verrouillage du serveur révoque tous les jetons.
@@ -477,7 +477,7 @@ lecteur réseau, à l'adresse `https://<votre domaine>/dav/` (ADR 0027).
 - Un mot de passe d'application limité à un dossier n'ouvre que ce dossier, présenté comme le haut de `/dav/`. Il
   n'ouvre aucun partage et ne montre pas l'espace occupé par le compte (ADR 0044). Si le dossier est supprimé ou
   remplacé, le mot de passe n'ouvre plus rien, même si un dossier réapparaît au même emplacement.
-- Un mauvais mot de passe d'application compte contre l'adresse comme une connexion ratée (voir
+- Un mauvais mot de passe d'application compte contre l'adresse comme une connexion échouée (voir
   la section Protection de la connexion). Il est inscrit au journal sous `app-password-failed`, que
   lit le filtre fail2ban fourni.
 - Les éléments supprimés vont dans la corbeille.
@@ -506,7 +506,7 @@ lecteur réseau, à l'adresse `https://<votre domaine>/dav/` (ADR 0027).
 Chaque compte dispose de ses agendas (événements et tâches) et de ses carnets d'adresses. Le serveur les met à
 disposition des téléphones, tablettes et ordinateurs en CalDAV et CardDAV (ADR 0045).
 
-- Le module demande que WebDAV soit activé, car les applications se connectent avec un mot de passe d'application.
+- Le module exige que WebDAV soit activé, car les applications se connectent avec un mot de passe d'application.
   Seul un mot de passe créé pour les agendas et contacts les ouvre, et ce mot de passe n'ouvre aucun fichier.
 - À la première utilisation, le serveur crée un agenda et un carnet d'adresses, nommés dans la langue du compte.
   Les autres se créent, se renomment, se suppriment et se partagent depuis la page **Votre compte**, avec des comptes
@@ -528,7 +528,7 @@ disposition des téléphones, tablettes et ordinateurs en CalDAV et CardDAV (ADR
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:Calendars:Enabled` | `true` | Active les agendas et les contacts. Ils demandent aussi `Tidhold:Dav:Enabled`. Un changement prend effet après un redémarrage. |
+| `Tidhold:Calendars:Enabled` | `true` | Active les agendas et les contacts. Ils exigent aussi `Tidhold:Dav:Enabled`. Un changement prend effet après un redémarrage. |
 | `Tidhold:Calendars:MaximumCollectionsPerAccount` | `50` | Nombre d'agendas et de carnets d'adresses qu'un compte peut posséder, y compris les deux créés à la première utilisation. Au moins 2. |
 | `Tidhold:Calendars:MaximumObjectsPerCollection` | `10000` | Nombre d'événements, de tâches ou de fiches qu'un agenda ou un carnet d'adresses peut contenir. Au-delà, un nouvel élément est refusé avec 507. Au moins 1. |
 | `Tidhold:Calendars:MaximumObjectBytes` | `262144` | Taille maximale, en octets, d'un événement, d'une tâche ou d'une fiche qu'une application enregistre. Au-delà, il est refusé avec 413. Au moins 1024. Sensible. |
@@ -562,10 +562,10 @@ adresse e-mail ne reçoit de résumés qu'une fois saisi le code qui lui a été
 | `Tidhold:Activity:RetentionDays` | `90` | Nombre de jours de conservation d'une entrée. Le balayage supprime les plus anciennes. Au moins 1. |
 | `Tidhold:Activity:MaximumListed` | `100` | Nombre maximal d'entrées affichées sur l'écran d'activité, les plus récentes d'abord. Au moins 1. |
 | `Tidhold:Activity:DigestMaximumEntries` | `20` | Nombre maximal d'entrées détaillées dans un résumé. Les autres sont comptées sur une dernière ligne. Au moins 1. |
-| `Tidhold:Activity:BatchSize` | `500` | Nombre de liens ou d'entrées traités par une instruction du balayage. Au moins 1. |
+| `Tidhold:Activity:BatchSize` | `500` | Nombre de liens ou d'entrées traités par requête SQL du balayage. Au moins 1. |
 | `Tidhold:Activity:ScanInterval` | `01:00:00` | Intervalle entre deux balayages des liens sur le point d'expirer et des entrées trop anciennes. Doit être positif. Lu au démarrage. |
 | `Tidhold:Activity:DeliveryInterval` | `00:05:00` | Intervalle entre deux tournées d'envoi des résumés. Doit être positif. Lu au démarrage. |
-| `Tidhold:Activity:NtfyServer` | vide | Adresse du serveur ntfy qui reçoit les résumés des utilisateurs, par exemple `https://ntfy.sh`. L'utilisateur indique seulement un nom de sujet, en lettres, chiffres, `-` et `_`, et le résumé part vers cette adresse suivie du sujet. Vide désactive ntfy pour les utilisateurs. Une adresse http ou https, sans paramètres de requête. Ne peut pas être modifié dans l'administration. |
+| `Tidhold:Activity:NtfyServer` | vide | Adresse du serveur ntfy qui reçoit les résumés des utilisateurs, par exemple `https://ntfy.sh`. L'utilisateur indique seulement un nom de sujet, en lettres, chiffres, `-` et `_`, et le résumé part vers cette adresse suivie du sujet. Laissé vide, il désactive ntfy pour les utilisateurs. Une adresse http ou https, sans paramètres de requête. Ne peut pas être modifié dans l'administration. |
 | `Tidhold:Activity:NtfyTopicMinimumLength` | `20` | Nombre minimal de caractères du sujet ntfy d'un utilisateur. Sur un serveur ntfy public, quiconque connaît un sujet peut le lire : un sujet long garde donc les résumés privés. Entre 1 et 64. |
 | `Tidhold:Activity:EmailConfirmationLifetime` | `1.00:00:00` | Durée de validité du code de confirmation envoyé à une nouvelle adresse. Doit être positive. |
 | `Tidhold:Activity:EmailConfirmationMaximumAttempts` | `5` | Nombre de codes erronés après lequel un code de confirmation n'est plus accepté. Au moins 1. |
@@ -590,16 +590,16 @@ aucun canal n'est configuré, elles sont seulement inscrites au journal.
 | `Tidhold:Notifications:Language` | `en` | Langue des alertes, sous forme d'étiquette comme `en` ou `fr`. Les alertes sont en anglais quand cette langue n'a pas de fichier de traduction (ADR 0031). |
 | `Tidhold:Notifications:SendTimeout` | `00:00:15` | Durée maximale d'envoi d'une alerte par un canal. Doit être positive. |
 | `Tidhold:Notifications:BackupMaximumAge` | `2.00:00:00` | Durée sans sauvegarde vérifiée au bout de laquelle le contrôle de santé `backup` passe à Degraded et déclenche une alerte. 0 coupe cette alerte. Une sauvegarde en échec, ou dont la vérification a échoué, est signalée tout de suite, quelle que soit cette valeur (ADR 0050). |
-| `Tidhold:Notifications:Ntfy:Url` | vide | Adresse du sujet ntfy, par exemple `https://ntfy.sh/mon-sujet`. Vide désactive ntfy. Doit être en https quand `AccessToken` est renseigné. |
+| `Tidhold:Notifications:Ntfy:Url` | vide | Adresse du sujet ntfy, par exemple `https://ntfy.sh/mon-sujet`. Laissé vide, il désactive ntfy. Doit être en https quand `AccessToken` est renseigné. |
 | `Tidhold:Notifications:Ntfy:AccessToken` | vide | Jeton d'accès d'un sujet protégé. N'apparaît jamais dans le diagnostic. |
-| `Tidhold:Notifications:Email:Host` | vide | Nom du serveur de messagerie. Vide désactive l'e-mail. |
+| `Tidhold:Notifications:Email:Host` | vide | Nom du serveur de messagerie. Laissé vide, il désactive l'e-mail. |
 | `Tidhold:Notifications:Email:Port` | `587` | Port du serveur de messagerie : 587 pour STARTTLS, 465 pour TLS dès la connexion. |
 | `Tidhold:Notifications:Email:Security` | `StartTls` | `StartTls`, `SslOnConnect` ou `None`. `None` est refusé quand un mot de passe est renseigné. |
-| `Tidhold:Notifications:Email:UserName` | vide | Compte sur le serveur de messagerie. Vide envoie sans authentification. |
+| `Tidhold:Notifications:Email:UserName` | vide | Compte sur le serveur de messagerie. Laissé vide, il envoie sans authentification. |
 | `Tidhold:Notifications:Email:Password` | vide | Mot de passe de ce compte. N'apparaît jamais dans le diagnostic. |
 | `Tidhold:Notifications:Email:From` | vide | Adresse d'expédition des alertes et des résumés d'activité des utilisateurs. Obligatoire quand `Host` est renseigné. |
 | `Tidhold:Notifications:Email:To` | `[]` | Adresses qui reçoivent les alertes. Il en faut au moins une quand `Host` est renseigné. |
-| `Tidhold:Notifications:Webhook:Url` | vide | Adresse qui reçoit les alertes au format JSON, par exemple un webhook de Home Assistant. Vide désactive le webhook. Il doit s'agir d'une adresse http ou https complète, sans nom d'utilisateur, mot de passe ni fragment. |
+| `Tidhold:Notifications:Webhook:Url` | vide | Adresse qui reçoit les alertes au format JSON, par exemple un webhook de Home Assistant. Laissé vide, il désactive le webhook. Il doit s'agir d'une adresse http ou https complète, sans nom d'utilisateur, mot de passe ni fragment. |
 | `Tidhold:Notifications:Webhook:SigningSecret` | vide | Clé de la signature HMAC-SHA256 envoyée dans l'en-tête `X-Tidhold-Signature`. Si elle est vide, aucune signature n'est envoyée. |
 | `Tidhold:Notifications:Webhook:ServerName` | vide | Nom de ce serveur dans le champ `server` de chaque alerte. Un même récepteur peut ainsi distinguer plusieurs serveurs. Si le réglage est vide, c'est le nom de la machine qui est utilisé. |
 | `Tidhold:Notifications:Webhook:Attempts` | `3` | Nombre d'essais pour une alerte, le premier compris, de 1 à 10. Tidhold ne réessaie que si le récepteur ne répond pas, ou s'il répond 408, 429 ou 5xx. |

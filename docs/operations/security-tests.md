@@ -184,6 +184,14 @@ destination, without any precondition. The newer version then goes to the trash.
 | `-Cpus`, `-MemoryMegabytes` | `1`, `512` | Limits of the server container. |
 | `-ClientCpus`, `-ClientMemoryMegabytes` | `0.5`, `256` | Limits of the rclone container. |
 | `-LargeFileMegabytes` | `50` | Size of the large file. |
+| `-SmallFileBytes` | `100000` | Size of the small file. |
+| `-HostPort` | `0` | Port of the host where the server answers. `0` takes a free port. |
+| `-Instance` | `tidhold-webdav` | Prefix of the names of the containers, the network and the volume. |
+| `-Subnet` | `172.31.251.0/24` | Address range of the test network, also given to the server as a known proxy network. |
+| `-ServerImage` | `tidhold-load-server` | Image of the server, built by `scripts/Test-Load.ps1`. |
+| `-RcloneImage` | `rclone/rclone:latest` | Image of rclone. |
+| `-StartTimeoutSeconds` | `120` | Time the server has to answer after it starts. |
+| `-CommandTimeoutSeconds` | `600` | Time each rclone command has to finish. |
 | `-SkipPublish` | off | Reuse the publication of the previous run. |
 | `-OutputRoot` | `<ARTIFACTS_ROOT>/Tidhold/webdav-client` | Folder of the log (`run.log`), the results (`results.json`) and the headers rclone sent (`rclone-*.dump.txt`, without credentials). |
 

@@ -36,8 +36,8 @@ Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`). Les de
   de service.
 - [Aperçus](operations/previews.fr.md) : les miniatures, et les aperçus des documents Office produits dans un bac à sable.
 - [Lancer les tests de sécurité](operations/security-tests.fr.md) : les contrôles de sécurité à faire avant chaque version.
-- [Capacité et dimensionnement](operations/capacity.fr.md) : ce qu'un serveur peut supporter selon ses processeurs, sa
-  mémoire, son disque et son réseau.
+- [Capacité et dimensionnement](operations/capacity.fr.md) : ce que supporte un serveur de 1 à 4 processeurs, de 256 Mo à
+  4 Go de mémoire, avec des disques et des réseaux lents ou rapides.
 - [Référence de la configuration](configuration.fr.md) : chaque réglage, sa valeur par défaut et son effet.
 
 ## Fonctionnement interne

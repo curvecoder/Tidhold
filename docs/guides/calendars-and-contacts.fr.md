@@ -14,9 +14,7 @@ de passe d'application, créé pour les agendas et contacts, qui n'ouvre aucun d
 
 ## Créer un mot de passe d'application par appareil
 
-1. Ouvrez la page de votre compte, en cliquant sur vos initiales en haut de l'écran puis sur **Mon compte**, et allez
-   à la partie
-   **Mots de passe d'application**.
+1. Ouvrez la page de votre compte, en cliquant sur vos initiales en haut de l'écran puis sur **Mon compte**, et allez à la partie **Mots de passe d'application**.
 2. Saisissez un nom qui désigne l'appareil, par exemple `Agenda téléphone`.
 3. Dans **Ce qu'il ouvre**, choisissez **Mes agendas et contacts**.
 4. Cliquez sur **Créer un mot de passe d'application** et copiez-le aussitôt : il ne s'affichera plus.
@@ -38,8 +36,7 @@ reste d'elles-mêmes. Si une application ne trouve aucun agenda de cette façon,
 
 ## Choisir une application
 
-Ces applications sont développées par des tiers. Le projet Tidhold ne les développe pas et ne les recommande pas
-officiellement. Le nom de leurs réglages varie selon l'application et sa version.
+Ces applications sont développées par des tiers. Le projet Tidhold ne les développe pas et ne les cautionne pas. Le nom de leurs réglages varie selon l'application et sa version.
 
 ### DAVx5 sur Android
 
@@ -134,11 +131,9 @@ face de son nom.
   événements ou ses contacts et ses partages. Les applications le téléchargent alors en entier à leur prochaine
   synchronisation. Il disparaît définitivement quand vous videz la corbeille ou à la fin de la durée de conservation,
   30 jours par défaut.
-- **Deux appareils modifient le même événement** avant de se synchroniser : le premier enregistré l'emporte. Le serveur
-  refuse la seconde modification quand l'application envoie l'étiquette de la version qu'elle a lue. L'application
-  recharge alors l'événement.
+- **Deux appareils modifient le même événement** avant de se synchroniser : le premier enregistré l'emporte. Le serveur refuse la seconde modification si l'application envoie l'étiquette de la version qu'elle a lue, et l'application recharge alors l'événement.
 - **Les événements répétés** sont envoyés en entier aux applications, qui calculent elles-mêmes chaque occurrence.
-- **Un mauvais mot de passe d'application** compte comme une connexion ratée pour l'adresse de l'appareil, comme pour
+- **Un mauvais mot de passe d'application** compte comme un échec de connexion pour l'adresse de l'appareil, comme pour
   les fichiers.
 - **Stockage** : les agendas et contacts comptent dans votre espace de stockage, y compris ceux que vous partagez.
   Quand votre espace est plein, un appareil ne peut plus enregistrer de nouvel événement ni de nouvelle fiche tant que

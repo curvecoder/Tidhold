@@ -91,7 +91,7 @@ Kestrel. Derrière Nginx Proxy Manager, c'est toutefois le frontal que les visit
 | `-NucleiVolume` | `tidhold-nuclei` | Volume Docker qui conserve les modèles de Nuclei d'une exécution à l'autre. |
 | `-SchemathesisImage` | `schemathesis/schemathesis:stable` | Image de Schemathesis. |
 | `-SchemathesisMaxExamples` | `50` | Nombre de requêtes que Schemathesis construit pour chaque opération et chaque phase. |
-| `-SkipZap`, `-SkipNuclei`, `-SkipSchemathesis` | désactivés | Écartent un scanner. |
+| `-SkipZap`, `-SkipNuclei`, `-SkipSchemathesis` | désactivés | Désactivent le scanner correspondant. |
 
 ## Lire le résultat
 
@@ -123,15 +123,17 @@ commit avec autant de soin que du code :
 ```
 
 `tool` vaut `zap`, `nuclei`, `schemathesis` ou `testssl`. `id` est l'identifiant du plugin ZAP, du modèle Nuclei, le
-code du contrôle Schemathesis (`ST101`, etc.) ou l'identifiant du contrôle testssl.sh, tel qu'il apparaît dans le
+code du contrôle Schemathesis (par exemple `ST101`) ou l'identifiant du contrôle testssl.sh, tel qu'il apparaît dans le
 résumé. Les constats de Schemathesis sont classés selon ce que vérifie le contrôle :
+
 - critiques : authentification non exigée ou objet d'un autre utilisateur (`ST401`, `ST402`) ;
 - élevés : erreurs du serveur (`ST101`, `ST102`, `ST121`) et serveur qui ne répond plus ;
 - moyens : données invalides acceptées (`ST201`, `ST203`, `ST301`) ;
-- faibles : réponses qui s'écartent du document. Le champ facultatif `where` limite l'acceptation aux constats dont
-l'emplacement contient la valeur indiquée. Utilisez-le pour ce qui ne concerne que l'instance jetable, comme son
-certificat de développement (`"where": "host.docker.internal"`) : le même constat relevé sur votre vrai frontal fera
-toujours échouer l'exécution.
+- faibles : réponses qui s'écartent du document.
+
+Le champ facultatif `where` limite l'acceptation aux constats dont l'emplacement contient la valeur indiquée.
+Utilisez-le pour ce qui ne concerne que l'instance jetable, comme son certificat de développement
+(`"where": "host.docker.internal"`) : le même constat relevé sur votre vrai frontal fera toujours échouer l'exécution.
 
 Le fichier livré accepte de cette façon les quatre constats de testssl.sh obtenus avec `-TlsHost local` qui viennent du
 certificat de développement et de la bibliothèque TLS de Windows : `cert_chain_of_trust`, `cert_revocation`,
@@ -143,6 +145,7 @@ résumé, pour que le fichier ne conserve pas d'entrées périmées.
 Le script `scripts/Test-Fuzz.ps1` soumet les analyseurs de Tidhold à des entrées qu'AFL++ génère et transforme, en
 s'orientant d'après le code que chaque entrée atteint. Les cibles sont les analyseurs qui lisent des octets choisis par
 d'autres :
+
 - les objets d'agenda et les contacts (`icalendar`, `vcard`) ;
 - les fichiers d'agenda et de contacts (`calendar-file`, `contacts-file`) ;
 - les corps des requêtes CalDAV et WebDAV (`pim-xml`, `dav-xml`) ;
@@ -212,6 +215,14 @@ corbeille. Le script le vérifie et l'écrit dans son journal.
 | `-Cpus`, `-MemoryMegabytes` | `1`, `512` | Limites du conteneur du serveur. |
 | `-ClientCpus`, `-ClientMemoryMegabytes` | `0.5`, `256` | Limites du conteneur de rclone. |
 | `-LargeFileMegabytes` | `50` | Taille du gros fichier. |
+| `-SmallFileBytes` | `100000` | Taille du petit fichier. |
+| `-HostPort` | `0` | Port de la machine hôte sur lequel le serveur répond. Avec `0`, le script prend un port libre. |
+| `-Instance` | `tidhold-webdav` | Préfixe des noms des conteneurs, du réseau et du volume. |
+| `-Subnet` | `172.31.251.0/24` | Plage d'adresses du réseau de test, que le serveur reçoit aussi comme réseau de proxys connus. |
+| `-ServerImage` | `tidhold-load-server` | Image du serveur, construite par `scripts/Test-Load.ps1`. |
+| `-RcloneImage` | `rclone/rclone:latest` | Image de rclone. |
+| `-StartTimeoutSeconds` | `120` | Délai accordé au serveur pour répondre après son démarrage. |
+| `-CommandTimeoutSeconds` | `600` | Délai accordé à chaque commande rclone. |
 | `-SkipPublish` | désactivé | Réutilise la publication de l'exécution précédente. |
 | `-OutputRoot` | `<ARTIFACTS_ROOT>/Tidhold/webdav-client` | Dossier du journal (`run.log`), des résultats (`results.json`) et des en-têtes envoyés par rclone (`rclone-*.dump.txt`, sans identifiants). |
 
