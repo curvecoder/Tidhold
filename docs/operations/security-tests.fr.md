@@ -153,12 +153,18 @@ d'autres :
 - les fichiers de demande que tidholdctl remet au serveur (`recovery-order`, `nextcloud-order`) et la réponse du
   serveur à tidholdctl (`nextcloud-result`) ;
 - les sauvegardes (`backup-status`, `backup-manifest`) ;
-- les numéros de version (`release-version`).
+- les numéros de version (`release-version`) ;
+- l'adresse et les clés de notification fournies par un navigateur (`push-device`).
 
 ```powershell
 ./scripts/Test-Fuzz.ps1
 ./scripts/Test-Fuzz.ps1 -Target vcard,icalendar -Seconds 900
+./scripts/Test-Fuzz.ps1 -Seconds 7200 -Parallel 7
 ```
+
+Les cinq minutes par cible du réglage par défaut suffisent pour vérifier une modification d'un analyseur. Avant une
+version, lancez une campagne de plusieurs heures par cible : la dernière commande donne deux heures à chaque cible, sept
+à la fois, soit environ quatre heures au total.
 
 Le script publie `fuzz/Tidhold.Fuzz` pour Linux et construit l'image de `fuzz/Dockerfile` (AFL++ avec .NET et SharpFuzz,
 environ 11 Go la première fois). Il passe ensuite les cibles une par une, chacune à partir de ses exemples de départ
@@ -168,6 +174,7 @@ rangés dans `fuzz/corpus/<cible>`.
 |-----------|--------|-------|
 | `-Target` | toutes les cibles | Cibles à traiter. |
 | `-Seconds` | `300` | Durée consacrée à chaque cible. |
+| `-Parallel` | `1` | Nombre de cibles traitées en même temps, chacune dans son propre conteneur limité à un processeur. |
 | `-TimeoutMilliseconds` | `5000` | Délai au-delà duquel une entrée est considérée comme bloquante. |
 | `-Image` | `tidhold-fuzz` | Nom de l'image construite à partir de `fuzz/Dockerfile`. |
 | `-OutputDirectory` | `<ARTIFACTS_ROOT>/Tidhold/fuzz/<date-heure>` | Dossier de sortie d'AFL++. |

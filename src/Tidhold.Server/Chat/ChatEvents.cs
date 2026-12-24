@@ -51,6 +51,9 @@ internal sealed class ChatEvents(IOptions<ChatOptions> options)
         }
     }
 
+    /// <summary>Whether the account has a page of Tidhold open that receives messages as they come.</summary>
+    public bool IsListening(Guid userId) => _streams.TryGetValue(userId, out var streams) && !streams.IsEmpty;
+
     private void Remove(Subscription subscription)
     {
         if (_streams.TryGetValue(subscription.UserId, out var streams))

@@ -1,8 +1,9 @@
 /*
  * The service worker of the installable app (ADR 0035), built to /sw.js. It keeps the application shell so the app opens
  * at once and, with the server out of reach, still opens and says so. Everything else, files, listings, media, WebDAV
- * and public links, goes to the network untouched (policy.ts).
+ * and public links, goes to the network untouched (policy.ts). It also shows the Web Push notifications of ADR 0055.
  */
+import { noticeOf, targetOf } from './notifications'
 import { cacheNameOf, mayKeep, routeOf, staleCaches } from './policy'
 
 interface ExtendableEvent extends Event {
@@ -14,12 +15,35 @@ interface FetchEvent extends ExtendableEvent {
   respondWith(response: Promise<Response>): void
 }
 
+interface PushEvent extends ExtendableEvent {
+  readonly data: { text(): string } | null
+}
+
+interface NotificationEvent extends ExtendableEvent {
+  readonly notification: Notification & { readonly data: unknown }
+}
+
+interface WindowClient {
+  readonly url: string
+  focus(): Promise<WindowClient>
+  navigate(url: string): Promise<WindowClient | null>
+}
+
 interface WorkerScope {
   readonly location: Location
-  readonly clients: { claim(): Promise<void> }
+  readonly clients: {
+    claim(): Promise<void>
+    matchAll(options: { type: 'window'; includeUncontrolled: boolean }): Promise<WindowClient[]>
+    openWindow(url: string): Promise<WindowClient | null>
+  }
+  readonly registration: {
+    showNotification(title: string, options: NotificationOptions): Promise<void>
+  }
   skipWaiting(): Promise<void>
   addEventListener(type: 'install' | 'activate', listener: (event: ExtendableEvent) => void): void
   addEventListener(type: 'fetch', listener: (event: FetchEvent) => void): void
+  addEventListener(type: 'push', listener: (event: PushEvent) => void): void
+  addEventListener(type: 'notificationclick', listener: (event: NotificationEvent) => void): void
 }
 
 // The DOM types of the project describe a window. A worker's global scope is this one.
@@ -93,4 +117,37 @@ async function shellFromCacheFirst(request: Request): Promise<Response> {
   }
 
   return response
+}
+
+scope.addEventListener('push', (event) => {
+  // Browsers require each push to show a notification, so even an empty or unreadable one shows a plain notice.
+  const notice = noticeOf(event.data?.text() ?? '')
+  event.waitUntil(
+    scope.registration.showNotification(notice.title, {
+      body: notice.body,
+      tag: notice.tag,
+      icon: '/icons/icon-192.png',
+      data: notice.url,
+    }),
+  )
+})
+
+scope.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const data = event.notification.data
+  const target = targetOf(typeof data === 'string' ? data : '/', scope.location.origin)
+  event.waitUntil(openApp(target))
+})
+
+// A tab of the app already open is brought forward and taken to the address, rather than opening a second one.
+async function openApp(target: string): Promise<void> {
+  const windows = await scope.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  const open = windows.find((client) => new URL(client.url).origin === scope.location.origin)
+  if (open === undefined) {
+    await scope.clients.openWindow(target)
+    return
+  }
+
+  await open.focus()
+  await open.navigate(target)
 }

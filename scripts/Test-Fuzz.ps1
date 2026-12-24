@@ -4,7 +4,8 @@ Fuzzes Tidhold's parsers with SharpFuzz and AFL++ in a Linux container (ADR 0053
 
 .DESCRIPTION
 Publishes fuzz/Tidhold.Fuzz for Linux, builds the image of fuzz/Dockerfile, then runs AFL++ on each target for -Seconds,
-starting from the seeds in fuzz/corpus/<target>. Each input that made a parser fail or hang is copied to
+starting from the seeds in fuzz/corpus/<target>. -Parallel runs that many targets at the same time, each in its own
+container on one processor, so that a long campaign (-Seconds 7200 or more) ends in hours, not days. Each input that made a parser fail or hang is copied to
 fuzz/findings/<target>, where the replay tests of tests/Tidhold.Fuzz.Tests pick it up: review it, fix the parser, and keep
 the file as a regression test. Exits with 1 when an input failed. Outside verify.ps1.
 See docs/operations/security-tests.md.
@@ -13,6 +14,8 @@ See docs/operations/security-tests.md.
 param (
     [string[]]$Target = @(),
     [int]$Seconds = 300,
+    [ValidateRange(1, 64)]
+    [int]$Parallel = 1,
     [int]$TimeoutMilliseconds = 5000,
     [string]$Image = "tidhold-fuzz",
     [string]$OutputDirectory = ""
@@ -62,23 +65,56 @@ $ErrorActionPreference = 'Continue'
 docker build -q -t $Image fuzz 2>&1 | ForEach-Object { "$_" } | Out-Null
 Assert-LastExitCode "The fuzzing image did not build"
 
-$failed = @()
+# Each target runs in a detached container, at most -Parallel at once. AFL++ is single-threaded, so one container keeps one
+# processor busy and the others stay free for the rest of the machine.
+$running = @{}
+$finished = @()
+function Wait-OneTarget {
+    $names = @($running.Keys)
+    while ($true) {
+        foreach ($name in $names) {
+            $state = docker inspect -f "{{.State.Running}}" $running[$name] 2>&1 | ForEach-Object { "$_" }
+            if ($state -ne "true") {
+                $code = docker wait $running[$name] 2>&1 | ForEach-Object { "$_" }
+                docker logs --tail 5 $running[$name] 2>&1 | ForEach-Object { "  ${name}: $_" }
+                docker rm $running[$name] 2>&1 | Out-Null
+                $running.Remove($name)
+                if ($code -ne "0") {
+                    throw "AFL++ stopped on $name (exit code: $code)"
+                }
+                return $name
+            }
+        }
+        Start-Sleep -Seconds 10
+    }
+}
+
 foreach ($name in $Target) {
+    if ($running.Count -ge $Parallel) {
+        $finished += Wait-OneTarget
+    }
     Write-Step "Fuzzing $name for $Seconds seconds"
     $out = Join-Path $OutputDirectory $name
     New-Item -ItemType Directory -Force $out | Out-Null
-    docker run --rm `
+    $running[$name] = docker run -d --cpus 1 `
         -v "${harness}:/harness:ro" `
         -v "$(Join-Path $root "fuzz/corpus/$name"):/corpus:ro" `
         -v "${out}:/out" `
-        $Image $name $Seconds $TimeoutMilliseconds 2>&1 | ForEach-Object { "$_" }
-    Assert-LastExitCode "AFL++ stopped on $name"
+        $Image $name $Seconds $TimeoutMilliseconds 2>&1 | ForEach-Object { "$_" } | Select-Object -Last 1
+    Assert-LastExitCode "AFL++ did not start on $name"
+}
+while ($running.Count -gt 0) {
+    $finished += Wait-OneTarget
+}
 
+$failed = @()
+foreach ($name in $finished) {
+    $out = Join-Path $OutputDirectory $name
     # AFL++ keeps what made the target fail in crashes, and what made it run past the timeout in hangs.
     $found = Get-ChildItem -Path (Join-Path $out "default/crashes"), (Join-Path $out "default/hangs") -File -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -ne "README.txt" }
     if (-not $found) {
-        Write-Host "No failure." -ForegroundColor Green
+        Write-Host "${name}: no failure." -ForegroundColor Green
         continue
     }
 

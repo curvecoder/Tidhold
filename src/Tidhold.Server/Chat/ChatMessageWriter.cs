@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
+using Tidhold.Server.Push;
 
 namespace Tidhold.Server.Chat;
 
@@ -7,7 +9,7 @@ namespace Tidhold.Server.Chat;
 /// Saves a message or a notice in a conversation, with the changes of members already made on it, and hands it to the open
 /// streams of the members.
 /// </summary>
-internal sealed class ChatMessageWriter(TidholdDbContext database, ChatEvents events, TimeProvider time)
+internal sealed class ChatMessageWriter(TidholdDbContext database, ChatEvents events, PushQueue pushes, IOptions<PushOptions> pushOptions, TimeProvider time)
 {
     /// <summary>
     /// Saves the message in one transaction with the pending changes of <paramref name="conversation"/>, which must be
@@ -76,6 +78,28 @@ internal sealed class ChatMessageWriter(TidholdDbContext database, ChatEvents ev
             .Concat(subjectId is { } about ? [about] : [])
             .Distinct();
         events.Publish(readers, view, authorId, subjectId);
+        if (message.Kind == ChatMessageKind.Text)
+        {
+            Push(conversation, message, authorId, view.AuthorName);
+        }
+
         return view;
+    }
+
+    // A member with a page of Tidhold open sees the message there. The others get it on their devices (ADR 0055).
+    private void Push(Conversation conversation, ChatMessage message, Guid authorId, string? author)
+    {
+        var preview = pushOptions.Value.MessagePreviewLength;
+        var text = message.Text.Length <= preview ? message.Text : message.Text[..preview] + "…";
+        if (preview == 0)
+        {
+            text = "Open Tidhold to read it.";
+        }
+
+        var title = author is null ? "New message" : $"Message from {author}";
+        foreach (var member in conversation.Members.Where(member => member.State == ConversationMemberState.Active && member.UserId != authorId && !events.IsListening(member.UserId)))
+        {
+            pushes.Enqueue(new PushNotice(member.UserId, PushKinds.Messages, title, text, TranslateBody: preview == 0, "/#/chat", $"chat-{conversation.Id:N}"));
+        }
     }
 }

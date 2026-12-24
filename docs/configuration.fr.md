@@ -576,6 +576,32 @@ adresse e-mail ne reçoit de résumés qu'une fois saisi le code qui lui a été
 | `Tidhold:Activity:DeliveryParallelism` | `4` | Nombre de comptes dont les résumés partent en même temps. Un canal lent pour un compte ne retarde ainsi pas les autres. Au moins 1. |
 | `Tidhold:Activity:RecordTimeout` | `00:00:05` | Temps accordé à l'enregistrement d'une entrée une fois terminé l'envoi ou le dépôt qu'elle signale. Au-delà, l'entrée est abandonnée et inscrite au journal, mais l'envoi n'est jamais annulé. Doit être positif. |
 
+## Notifications sur les appareils
+
+Un compte peut recevoir une notification sur son téléphone ou son navigateur pour un nouveau message, un dossier partagé
+avec lui, des fichiers ajoutés à un dossier partagé et des fichiers reçus par un lien de dépôt (ADR 0055). Chacun les
+active appareil par appareil depuis l'écran de son compte, et peut couper chaque type. Le serveur chiffre chaque
+notification pour l'appareil et la signe avec sa propre clé : le service de notification du navigateur la transporte
+sans pouvoir la lire. Tant que `Subject` est vide, ces notifications restent désactivées. Une fois activées, le serveur
+doit pouvoir joindre les services de notification sur Internet : voir [Notifications et alertes](operations/notifications.fr.md).
+
+| Réglage | Défaut | Description |
+| --- | --- | --- |
+| `Tidhold:Push:Subject` | vide | Contact que les services de notification peuvent utiliser au sujet de ce serveur : `mailto:` suivi d'une adresse, ou une adresse `https`. Laissé vide, il désactive les notifications sur les appareils. Ne peut pas être modifié dans l'administration. |
+| `Tidhold:Push:AllowedServiceHosts` | `fcm.googleapis.com`, `*.push.services.mozilla.com`, `web.push.apple.com`, `*.notify.windows.com` | Hôtes des services de notification vers lesquels le serveur envoie : Google (Chrome, Edge sur Android), Mozilla (Firefox), Apple (Safari) et Microsoft (Edge sur Windows). `*.example.com` désigne les hôtes situés sous `example.com`. Un appareil dont l'adresse de notification est sur un autre hôte est refusé : un utilisateur ne peut donc pas faire envoyer le serveur ailleurs. Ne peut pas être modifié dans l'administration. |
+| `Tidhold:Push:Proxy` | vide | Adresse d'un proxy HTTP par lequel passent les notifications, par exemple `http://192.168.1.2:3128`, pour un serveur qui n'a pas le droit de joindre Internet lui-même. Une adresse http sans chemin. Laissé vide, le serveur se connecte directement. Lu au démarrage. Ne peut pas être modifié dans l'administration. |
+| `Tidhold:Push:MaximumEndpointLength` | `2048` | Longueur maximale, en caractères, de l'adresse de notification fournie par un navigateur. Entre 64 et 4096. |
+| `Tidhold:Push:MaximumDevicesPerUser` | `10` | Nombre d'appareils sur lesquels un compte reçoit des notifications. En activer un de plus fait oublier le plus ancien. Au moins 1. |
+| `Tidhold:Push:DeviceNameMaximumLength` | `100` | Longueur maximale, en caractères, du nom d'appareil conservé. Entre 1 et 256. |
+| `Tidhold:Push:MaximumFailures` | `5` | Nombre d'échecs d'envoi consécutifs au-delà duquel un appareil est oublié. Un appareil que le service de notification ne connaît plus est oublié tout de suite. Au moins 1. |
+| `Tidhold:Push:TimeToLive` | `1.00:00:00` | Durée pendant laquelle un service de notification garde une notification pour un appareil éteint. Passé ce délai, elle est abandonnée. Ne peut pas être négatif. |
+| `Tidhold:Push:SendTimeout` | `00:00:10` | Durée maximale d'une requête vers un service de notification. Doit être positif. |
+| `Tidhold:Push:SignatureLifetime` | `12:00:00` | Durée de validité de la signature du serveur pour le service de notification. Supérieure à zéro et d'un jour au plus, le maximum que permet la RFC 8292. |
+| `Tidhold:Push:MessagePreviewLength` | `120` | Nombre de caractères d'un message affichés dans sa notification. À 0, seul l'auteur est indiqué, pour ceux qui ne veulent pas voir le texte des messages sur un écran verrouillé. Entre 0 et 1000, pour que la notification reste dans la taille qu'acceptent les services de notification. |
+| `Tidhold:Push:TestInterval` | `00:01:00` | Délai minimal entre deux notifications de test d'un même compte. Chaque test part vers tous ses appareils, et les services de notification freinent un serveur qui envoie trop. `00:00:00` laisse passer chaque test. Ne peut pas être négatif. |
+| `Tidhold:Push:QueueSize` | `1000` | Nombre de notifications en attente d'envoi. Au-delà, les nouvelles sont abandonnées et inscrites au journal, jamais le message ou le partage qu'elles signalent. Lu au démarrage. Au moins 1. |
+| `Tidhold:Push:Parallelism` | `4` | Nombre de notifications envoyées en même temps. Lu au démarrage. Au moins 1. |
+
 ## Notifications
 
 Les alertes parviennent à l'administrateur par ntfy, par e-mail, par un webhook, ou par plusieurs de ces canaux. Si

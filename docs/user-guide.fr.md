@@ -123,6 +123,12 @@ Comptez une dizaine de minutes. Il vous faut seulement le lien d'invitation que 
   avait un mot de passe d'application, cliquez aussi sur **Révoquer** à côté de celui-ci.
 - **Mot de passe oublié :** demandez à votre administrateur de vous envoyer un lien de réinitialisation.
 - **Ne pas montrer que vous êtes en ligne :** cochez **Masquer ma présence** sur la page de votre compte.
+- **Recevoir des notifications sur votre téléphone :** sur la page de votre compte, dans **Notifications sur cet
+  appareil**, cliquez sur **Activer les notifications**, puis acceptez quand le navigateur vous le demande. Faites-le sur
+  chaque téléphone ou ordinateur qui doit les recevoir, et décochez ce dont vous ne voulez pas être prévenu. Sur iPhone
+  ou iPad, ajoutez d'abord Tidhold à l'écran d'accueil et ouvrez-le depuis l'icône. Cette partie n'apparaît que si votre
+  administrateur a activé les notifications. Se déconnecter les désactive sur cet appareil. **Se déconnecter partout** ou
+  un nouveau mot de passe les désactive sur tous vos appareils.
 
 ### Administration
 

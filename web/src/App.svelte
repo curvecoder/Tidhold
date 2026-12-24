@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { forgetThisDevice } from './lib/push'
   import { LazyPart } from './lib/lazy.svelte'
 
   // The files and sign-in screens come with the first page. The others are fetched the first time they open, each in its
@@ -262,6 +263,8 @@
     uploads.cancelAll()
     uploads.clearFinished()
     clearOwnCaches(window.caches).catch((error: unknown) => console.warn('The offline copy of the app could not be cleared.', error))
+    // Signing out of this browser does not change the account's stamp, so the device is forgotten here, while still signed in.
+    await forgetThisDevice(api).catch((error: unknown) => console.warn('Notifications on this device could not be turned off.', error))
     try {
       await api.post('/api/auth/sign-out')
     } finally {

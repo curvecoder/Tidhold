@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using SqliteForge.Data;
 
 namespace Tidhold.Server.Data;
@@ -23,7 +24,7 @@ internal static class DatabaseRegistration
         services.AddSingleton<DatabaseBackupRetention>();
         services.AddDbContext<TidholdDbContext>((provider, options) => options
             .UseSqlite(provider.GetRequiredService<DatabaseLocation>().ConnectionString)
-            .AddInterceptors(new SqliteWalConnectionInterceptor()));
+            .AddInterceptors((IEnumerable<IInterceptor>)[new SqliteWalConnectionInterceptor(), .. provider.GetServices<IInterceptor>()]));
         services.AddHostedService<DatabaseMigrator>();
 
         return services;

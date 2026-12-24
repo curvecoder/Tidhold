@@ -9,6 +9,7 @@ using Tidhold.Server.Emergency;
 using Tidhold.Server.Files;
 using Tidhold.Server.Nextcloud;
 using Tidhold.Server.Operations;
+using Tidhold.Server.Push;
 
 namespace Tidhold.Fuzz;
 
@@ -37,6 +38,7 @@ public static class FuzzTargets
         ["backup-status"] = BackupStatus,
         ["backup-manifest"] = BackupManifestListing,
         ["release-version"] = input => Run(() => ReleaseVersion.TryParse(Encoding.UTF8.GetString(input))),
+        ["push-device"] = PushDevice,
     };
 
     /// <summary>The names of the targets, as given to <c>Tidhold.Fuzz</c> and used for the folders of the corpus.</summary>
@@ -60,6 +62,16 @@ public static class FuzzTargets
             {
                 parse(text);
             }
+        });
+
+    // A browser gives a push address and two keys (ADR 0055): one per line here.
+    private static Task PushDevice(byte[] input) =>
+        Run(() =>
+        {
+            var lines = Lines(input);
+            var policy = new PushEndpointPolicy(new PushOptions().AllowedServiceHosts, MaximumBodyBytes);
+            policy.Accepts(lines[0]);
+            PushSubscriptionKeys.Parse(lines.ElementAtOrDefault(1) ?? string.Empty, lines.ElementAtOrDefault(2) ?? string.Empty);
         });
 
     private static string[] Lines(byte[] input) => Encoding.UTF8.GetString(input).Split('\n');

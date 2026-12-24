@@ -79,6 +79,12 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
     /// <summary>The lockdown, while it lasts (ADR 0040).</summary>
     public DbSet<ServerLockdown> Lockdowns => Set<ServerLockdown>();
 
+    /// <summary>Devices accounts receive notifications on (ADR 0055).</summary>
+    public DbSet<Push.PushSubscription> PushSubscriptions => Set<Push.PushSubscription>();
+
+    /// <summary>The server's Web Push key pair (ADR 0055).</summary>
+    public DbSet<Push.PushServerKey> PushServerKeys => Set<Push.PushServerKey>();
+
     // The optional modules (ADR 0002) keep their tables, even when switched off, so that switching one on again finds its data.
     private static void ApplyModuleConfigurations(ModelBuilder builder)
     {
@@ -105,6 +111,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new ServerSettingConfiguration());
         ActivityModel.Configure(builder);
         builder.ApplyConfiguration(new TidholdUserConfiguration());
+        Push.PushModel.Configure(builder);
         ApplyModuleConfigurations(builder);
         builder.Entity<UserGroup>(group =>
         {

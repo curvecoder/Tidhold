@@ -10,6 +10,7 @@
   import AuthenticatorSection from '../components/AuthenticatorSection.svelte'
   import NotificationsSection from '../components/NotificationsSection.svelte'
   import PresenceSection from '../components/PresenceSection.svelte'
+  import PushSection from '../components/PushSection.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import InstallSection from '../components/InstallSection.svelte'
   import type { InstallPrompt } from '../lib/install.svelte'
@@ -114,6 +115,7 @@
 <ErrorText message={loading.error} />
 <InstallSection {install} />
 <NotificationsSection {api} />
+<PushSection {api} />
 {#if chatOn}
   <PresenceSection {api} />
 {/if}

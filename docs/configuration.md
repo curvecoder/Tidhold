@@ -486,6 +486,31 @@ typed the code mailed to it. E-mail digests go through the mail server of
 | `Tidhold:Activity:DeliveryParallelism` | `4` | Accounts whose digests are sent at the same time, so that a slow channel of one account does not hold up the others. At least 1. |
 | `Tidhold:Activity:RecordTimeout` | `00:00:05` | Time given to writing an entry once the upload or drop it tells about is done. Past it the entry is dropped and logged, never the upload. Must be positive. |
 
+## Notifications on devices
+
+Accounts can receive a notification on their phone or browser for a new message, a folder shared with them, files added
+to a shared folder and files received through a drop link (ADR 0055). Each person turns it on per device in their account
+screen, and can turn each kind off. The server encrypts each notification for the device and signs it with its own key, so
+the push service of the browser carries it without reading it. Web Push stays off until `Subject` is set. The server must
+then reach the push services on the Internet: see [Notifications and alerts](operations/notifications.md).
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `Tidhold:Push:Subject` | empty | Contact the push services may use about this server: `mailto:` followed by an address, or an `https` address. Empty turns notifications on devices off. Cannot be changed in the administration. |
+| `Tidhold:Push:AllowedServiceHosts` | `fcm.googleapis.com`, `*.push.services.mozilla.com`, `web.push.apple.com`, `*.notify.windows.com` | Hosts of the push services the server posts to: Google (Chrome, Edge on Android), Mozilla (Firefox), Apple (Safari) and Microsoft (Edge on Windows). `*.example.com` stands for the hosts below `example.com`. A device whose push address is on another host is refused, so a user cannot make the server post anywhere else. Cannot be changed in the administration. |
+| `Tidhold:Push:Proxy` | empty | Address of an HTTP proxy the notifications go through, such as `http://192.168.1.2:3128`, for a server that may not reach the Internet itself. An http address without a path. Empty connects directly. Read at start. Cannot be changed in the administration. |
+| `Tidhold:Push:MaximumEndpointLength` | `2048` | Longest push address accepted from a browser, in characters. Between 64 and 4096. |
+| `Tidhold:Push:MaximumDevicesPerUser` | `10` | Devices one account receives notifications on. Turning them on for one more device forgets the oldest. At least 1. |
+| `Tidhold:Push:DeviceNameMaximumLength` | `100` | Longest device name kept, in characters. Between 1 and 256. |
+| `Tidhold:Push:MaximumFailures` | `5` | Failed sends in a row after which a device is forgotten. A device the push service no longer knows is forgotten at once. At least 1. |
+| `Tidhold:Push:TimeToLive` | `1.00:00:00` | Time a push service keeps a notification for a device that is switched off. Past it the notification is dropped. Cannot be negative. |
+| `Tidhold:Push:SendTimeout` | `00:00:10` | Time one request to a push service may take. Must be positive. |
+| `Tidhold:Push:SignatureLifetime` | `12:00:00` | Time the server's signature on a notification stays valid for the push service. Between a moment and a day, the most RFC 8292 allows. |
+| `Tidhold:Push:MessagePreviewLength` | `120` | Characters of a message shown in its notification. 0 shows only who wrote, for people who do not want message text on a locked screen. Between 0 and 1000, so that a notification stays within the size push services accept. |
+| `Tidhold:Push:TestInterval` | `00:01:00` | Shortest time between two test notifications of one account. Each test goes to all its devices, and push services throttle a server that posts too much. `00:00:00` lets every test through. Cannot be negative. |
+| `Tidhold:Push:QueueSize` | `1000` | Notifications waiting to be sent. Past it new ones are dropped and logged, never the message or share they tell about. Read at start. At least 1. |
+| `Tidhold:Push:Parallelism` | `4` | Notifications sent at the same time. Read at start. At least 1. |
+
 ## Notifications
 
 Alerts reach the administrator by ntfy, by e-mail, by a webhook, or by several of them. With no channel set they are only written to the journal.

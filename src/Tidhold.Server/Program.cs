@@ -21,6 +21,7 @@ using Tidhold.Server.Nextcloud;
 using Tidhold.Server.Operations;
 using Tidhold.Server.Passwords;
 using Tidhold.Server.Previews;
+using Tidhold.Server.Push;
 using Tidhold.Server.Security;
 using Tidhold.Server.Settings;
 using Tidhold.Server.Storage;
@@ -64,6 +65,7 @@ builder.Services.AddTidholdChat(builder.Configuration);
 builder.Services.AddTidholdDav(builder.Configuration);
 builder.Services.AddTidholdCalendars(builder.Configuration);
 builder.Services.AddTidholdActivity(builder.Configuration);
+builder.Services.AddTidholdPush(builder.Configuration);
 builder.Services.AddTidholdApi(builder.Configuration);
 builder.Services.AddSingleton<EnabledModules>();
 builder.Services.AddTidholdInterface(builder.Configuration);
@@ -119,6 +121,7 @@ app.MapTidholdChat();
 app.MapTidholdDav();
 app.MapTidholdCalendars();
 app.MapTidholdActivity();
+app.MapTidholdPush();
 app.MapTidholdApi();
 
 // An unknown API route answers 404 in problem+json. Without it the interface fallback would answer 200 with index.html.

@@ -29,6 +29,9 @@ internal sealed class TidholdUser : IdentityUser<Guid>
     /// <summary>Topic on the server's ntfy server the user's activity digests are posted to, or null to post none (ADR 0034).</summary>
     public string? NtfyTopic { get; set; }
 
+    /// <summary>Kinds of notifications the user turned off on their devices (ADR 0055). None by default.</summary>
+    public Push.PushKinds MutedPushKinds { get; set; }
+
     /// <summary>Set by the user: the chat shows no presence for this account to anyone (ADR 0038).</summary>
     public bool HidesPresence { get; set; }
 

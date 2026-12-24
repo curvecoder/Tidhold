@@ -53,6 +53,9 @@ internal sealed class SettingsCatalog
         ["Tidhold:Previews:ConvertedExtensions"] = FileOnlyReason.Programs,
         ["Tidhold:Previews:PdfExtensions"] = FileOnlyReason.Programs,
         ["Tidhold:Activity:NtfyServer"] = FileOnlyReason.Destinations,
+        ["Tidhold:Push:Subject"] = FileOnlyReason.Destinations,
+        ["Tidhold:Push:AllowedServiceHosts"] = FileOnlyReason.Destinations,
+        ["Tidhold:Push:Proxy"] = FileOnlyReason.Destinations,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>

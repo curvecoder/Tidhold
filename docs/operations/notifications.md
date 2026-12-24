@@ -172,6 +172,45 @@ changes. A ntfy server, mail relay or webhook receiver such as Home Assistant on
 Restart with `systemctl restart tidhold`, then click **Send a test notification** in **Administration > Diagnostics**.
 Each channel answers `sent` or the reason it failed.
 
+## Notifications on devices
+
+People can receive a notification on their phone or computer for a chat message, a folder shared with them, files added
+to a shared folder and files received through a drop link (ADR 0055). It works in Chrome, Edge, Firefox and Safari, and
+on an iPhone or an iPad from iOS 16.4 once Tidhold is added to the home screen. Each person turns it on per device in
+**Your account > Notifications on this device**.
+
+The browser gives the server an address at its push service (Google, Mozilla, Apple or Microsoft) and two keys. The
+server encrypts each notification with these keys (RFC 8291) and signs it with its own key (RFC 8292), so the push
+service carries it without reading it. The server makes its key at the first use and keeps it in the database,
+protected like the other secrets. A chat message reaches only the members who have no Tidhold page open, and its text is
+cut to `Push:MessagePreviewLength` characters. Set it to `0` to show only who wrote.
+
+To turn it on, give the server a contact the push services may use, then let it reach them:
+
+```json
+"Tidhold": {
+  "Push": { "Subject": "mailto:admin@example.org" }
+}
+```
+
+The push services sit on the Internet, at addresses that change, so the service needs a wider network rule than the one
+above. Either allow every address:
+
+```bash
+install -d -m 755 /etc/systemd/system/tidhold.service.d
+printf '[Service]\nIPAddressAllow=any\n' > /etc/systemd/system/tidhold.service.d/push.conf
+systemctl daemon-reload
+```
+
+or keep the service on the local network and send the notifications through an HTTP proxy that may reach the Internet,
+with `"Push": { "Proxy": "http://192.168.1.2:3128" }`. The server still posts only to the hosts of
+`Push:AllowedServiceHosts`, whatever address a browser gives.
+
+Restart with `systemctl restart tidhold`, turn notifications on in your account and select **Send a test**. A device the
+push service no longer knows, or that failed `Push:MaximumFailures` times in a row, is forgotten. Signing out turns
+notifications off on that browser, and signing out everywhere or changing the password forgets every device of the
+account, so a lost phone stops showing its messages.
+
 ## Users' activity digests
 
 Each user has an **Activity** screen that lists:

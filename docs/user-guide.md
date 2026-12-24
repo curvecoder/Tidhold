@@ -98,6 +98,11 @@ This short walk-through takes about ten minutes. You need the invitation link an
   had one.
 - **Forgot your password:** ask an administrator for a reset link.
 - **Hide whether you are online:** tick **Hide my presence** on your account page.
+- **Get notified on your phone:** on your account page, under **Notifications on this device**, select **Turn on
+  notifications** and allow them when the browser asks. Do it on each phone or computer that should receive them, and
+  untick what you do not want to hear about. On an iPhone or an iPad, first add Tidhold to the home screen and open it
+  from there. The section shows only once your administrator has set notifications up. Signing out turns them off on that
+  device. **Sign out everywhere** or a new password turns them off on all your devices.
 
 ### Administration
 

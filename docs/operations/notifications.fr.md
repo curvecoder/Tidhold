@@ -184,6 +184,48 @@ messagerie ou un récepteur de webhook comme Home Assistant installé sur votre 
 Redémarrez avec `systemctl restart tidhold`, puis cliquez sur **Envoyer une notification de test** dans
 **Administration > Diagnostic**. Chaque canal affiche « envoyée » ou la raison de l'échec.
 
+## Notifications sur les appareils
+
+Chacun peut recevoir une notification sur son téléphone ou son ordinateur pour un message de la discussion, un dossier
+partagé avec lui, des fichiers ajoutés dans un dossier partagé et des fichiers reçus par un lien de dépôt (ADR 0055). Cela
+fonctionne dans Chrome, Edge, Firefox et Safari, ainsi que sur iPhone et iPad à partir d'iOS 16.4, une fois Tidhold
+ajouté à l'écran d'accueil. Chacun les active appareil par appareil dans **Votre compte > Notifications sur cet
+appareil**.
+
+Le navigateur transmet au serveur une adresse chez son service de notification (Google, Mozilla, Apple ou Microsoft) et
+deux clés. Le serveur chiffre chaque notification avec ces clés (RFC 8291) et la signe avec sa propre clé (RFC 8292) : le
+service de notification la transporte sans pouvoir la lire. Le serveur crée sa clé à la première utilisation et la
+garde dans la base, protégée comme les autres secrets. Un message de la discussion n'est envoyé qu'aux membres qui n'ont
+aucune page de Tidhold ouverte, et son texte est coupé à `Push:MessagePreviewLength` caractères. Avec `0`, la
+notification indique seulement qui a écrit.
+
+Pour les activer, donnez au serveur un contact que les services de notification peuvent utiliser, puis autorisez-le à
+les joindre :
+
+```json
+"Tidhold": {
+  "Push": { "Subject": "mailto:admin@example.org" }
+}
+```
+
+Les services de notification sont sur Internet, à des adresses qui changent. Le service a donc besoin d'une règle
+réseau plus large que celle de la partie précédente. Vous pouvez soit autoriser toutes les adresses :
+
+```bash
+install -d -m 755 /etc/systemd/system/tidhold.service.d
+printf '[Service]\nIPAddressAllow=any\n' > /etc/systemd/system/tidhold.service.d/push.conf
+systemctl daemon-reload
+```
+
+soit laisser le service limité au réseau local et faire passer les notifications par un proxy HTTP qui a accès à
+Internet, avec `"Push": { "Proxy": "http://192.168.1.2:3128" }`. Dans les deux cas, le serveur n'envoie qu'aux hôtes de
+`Push:AllowedServiceHosts`, quelle que soit l'adresse fournie par un navigateur.
+
+Redémarrez avec `systemctl restart tidhold`, activez les notifications dans votre compte et cliquez sur **Envoyer un
+test**. Un appareil que le service de notification ne connaît plus, ou qui a échoué `Push:MaximumFailures` fois de suite,
+est oublié. Se déconnecter désactive les notifications sur ce navigateur. Se déconnecter partout ou changer de mot de
+passe fait oublier tous les appareils du compte : un téléphone perdu cesse d'afficher ses messages.
+
 ## Résumés d'activité des utilisateurs
 
 Chaque utilisateur dispose d'un écran **Activité**, qui liste :

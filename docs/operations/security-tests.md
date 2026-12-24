@@ -124,13 +124,17 @@ does not keep stale entries.
 input reaches. The targets are the parsers that read bytes chosen by others: calendar objects and contacts (`icalendar`,
 `vcard`), calendar and contacts files (`calendar-file`, `contacts-file`), CalDAV and WebDAV request bodies (`pim-xml`,
 `dav-xml`), paths (`relative-path`), the request files tidholdctl hands the server (`recovery-order`, `nextcloud-order`),
-what the server answers to tidholdctl (`nextcloud-result`), backups (`backup-status`, `backup-manifest`) and version
-numbers (`release-version`).
+what the server answers to tidholdctl (`nextcloud-result`), backups (`backup-status`, `backup-manifest`), version
+numbers (`release-version`) and the push address and keys a browser gives (`push-device`).
 
 ```powershell
 ./scripts/Test-Fuzz.ps1
 ./scripts/Test-Fuzz.ps1 -Target vcard,icalendar -Seconds 900
+./scripts/Test-Fuzz.ps1 -Seconds 7200 -Parallel 7
 ```
+
+The default five minutes per target suit a check after a change to a parser. Before a release, run a campaign of
+several hours per target: the last command gives each target two hours, seven at a time, in about four hours.
 
 The script publishes `fuzz/Tidhold.Fuzz` for Linux, builds the image of `fuzz/Dockerfile` (AFL++ with .NET and SharpFuzz,
 about 11 GB the first time), then fuzzes each target in turn, starting from its seeds in `fuzz/corpus/<target>`.
@@ -139,6 +143,7 @@ about 11 GB the first time), then fuzzes each target in turn, starting from its 
 |-----------|---------|--------|
 | `-Target` | every target | Targets to fuzz. |
 | `-Seconds` | `300` | Time spent on each target. |
+| `-Parallel` | `1` | Targets fuzzed at the same time, each in its own container limited to one processor. |
 | `-TimeoutMilliseconds` | `5000` | Time after which an input counts as a hang. |
 | `-Image` | `tidhold-fuzz` | Name of the image built from `fuzz/Dockerfile`. |
 | `-OutputDirectory` | `<ARTIFACTS_ROOT>/Tidhold/fuzz/<date-time>` | Folder of the AFL++ output. |
