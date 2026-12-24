@@ -136,7 +136,8 @@ L'outil :
    `Tidhold:Releases:MaximumArchiveSize` ;
 2. vérifie que `SHA256SUMS.txt.sig` est bien la signature de `SHA256SUMS.txt` par la clé de
    `/etc/tidhold/release-signing.pub`, puis vérifie l'archive avec `SHA256SUMS.txt` ;
-3. extrait l'archive dans `/opt/tidhold/releases/<version>/`. Il refuse la version en service, la version précédente
+3. refuse toute entrée qui n'est pas un simple fichier ou dossier, et toute entrée avec setuid ou setgid ou modifiable
+   par un autre que son propriétaire. Il extrait ensuite l'archive dans `/opt/tidhold/releases/<version>/`. Il refuse la version en service, la version précédente
    (utilisez alors `rollback`) et toute version plus ancienne que celle en service, sauf avec `--allow-downgrade`. Une
    version laissée par une mise à jour dont les contrôles ont échoué est remplacée : vous pouvez relancer la même mise à
    jour une fois la cause corrigée ;
@@ -150,6 +151,15 @@ La sortie indique le contrôle en échec. Si la version en échec est la toute p
 version vers laquelle revenir : l'outil la retire, pour que vous puissiez relancer l'installation une fois la cause
 corrigée.
 
+
+### Premier démarrage après la 0.10 ou une version plus ancienne
+
+Jusqu'à la 0.10, un nom accentué était enregistré tel que l'appareil l'envoyait, et macOS envoie « é » sous la forme de
+deux caractères. Au premier démarrage, la nouvelle version renomme ces fichiers et dossiers sous la forme unique
+qu'utilisent tous les autres appareils, et met à jour les partages, liens, versions et éléments de corbeille qui les
+désignent. Elle ne le fait qu'une fois, puis laisse un fichier `.names-composed` dans le dossier de données. Si les deux
+formes d'un même nom existent côte à côte, le serveur garde les deux fichiers, laisse tel quel celui venu du Mac et écrit
+un avertissement avec son chemin dans le journal (`journalctl -u tidhold`). Renommez l'un des deux pour y accéder.
 ## Revenir en arrière
 
 ```sh

@@ -4,7 +4,6 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>tidholdctl</AssemblyName>
     <RootNamespace>Tidhold.Ctl</RootNamespace>
-    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,6 +22,14 @@
 
   <ItemGroup>
     <None Update="tidholdctl.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Names are composed to one Unicode form, which needs ICU's tables: in invariant mode Normalize returns non-ASCII
+       text unchanged. ICU ships inside the release, so a server without the system package, or updated by tidholdctl
+       without the installer, still starts. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ICU.ICU4C.Runtime" Version="72.1.0.3" />
+    <RuntimeHostConfigurationOption Include="System.Globalization.AppLocalIcu" Value="72.1.0.3" />
   </ItemGroup>
 
 </Project>

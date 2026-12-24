@@ -266,3 +266,24 @@
   reproduced in 12 runs, fixed from the cause). `Test-Security.ps1` runs its containers through `Invoke-Docker`, since
   ZAP's stderr stopped the script under Windows PowerShell 5.1. The whole documentation was read again in both languages.
 - Next: T49 (Web Push).
+
+## 2026-12-24: lots T49 and T52 done
+
+- T49 (`a0048e5`, ADR 0055): Web Push, encrypted and signed by Tidhold, one subscription per device, forgotten at sign-out.
+- Long AFL++ campaign: 2 hours on each of the 13 targets of T51, no crash and no hang. `Test-Fuzz.ps1 -Parallel` runs
+  several targets at once, each with its own harness folder.
+- T52: seven more AFL++ targets (`dav-credentials`, `dav-destination`, `dav-if`, `language`, `admin-values`,
+  `nextcloud-address`, `release-archive`) and a WebDAV, CalDAV and CardDAV protocol fuzzer in
+  `tools/Tidhold.SecurityScan` (`dav-fuzz`, step 7 of `Test-Security.ps1`). Found and fixed:
+  - `push-device`: a host with characters IDN refuses made `Uri.IdnHost` throw (500 on device registration). Push
+    addresses must now be ASCII.
+  - `release-archive`: damaged tar headers (`OverflowException`, `NotSupportedException` for sparse entries) and a
+    `release.json` in invalid UTF-8 crashed `tidholdctl update`. Entries writable by group or others, or unreadable by
+    their owner, are now refused as well.
+  - The protocol fuzzer: a body over the size limit was logged as a server error with its stack. Client faults
+    (`BadHttpRequestException`) no longer are (`RequestExceptionPolicy`).
+- ADR 0056: running the server tests as in production (invariant globalization) showed that names were never composed
+  to NFC in production. The server and tidholdctl now ship ICU (`Microsoft.ICU.ICU4C.Runtime`, about 2.4 MB more memory
+  at rest) and the server composes once, at its first start, the names an earlier version stored decomposed
+  (`ComposedNamesUpgrade`, marker `.names-composed` in the data folder). Checked in a Debian container without ICU.
+- Not pushed: T47b, T48, T51, T50, T49 and T52 are local commits.

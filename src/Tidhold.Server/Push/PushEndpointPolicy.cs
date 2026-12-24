@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 
 namespace Tidhold.Server.Push;
 
@@ -11,18 +12,21 @@ internal sealed class PushEndpointPolicy(IReadOnlyList<string> allowedHosts, int
 {
     public bool Accepts(string endpoint)
     {
-        if (string.IsNullOrEmpty(endpoint) || endpoint.Length > maximumLength || !Uri.TryCreate(endpoint, UriKind.Absolute, out var uri))
+        // Push services give plain ASCII addresses. Refusing anything else keeps international host names, whose conversion
+        // throws on some characters (found by AFL++, fuzz/findings/push-device), out of the comparison.
+        if (string.IsNullOrEmpty(endpoint) || endpoint.Length > maximumLength || !Ascii.IsValid(endpoint)
+            || !Uri.TryCreate(endpoint, UriKind.Absolute, out var uri))
         {
             return false;
         }
 
         if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) || !uri.IsDefaultPort || uri.UserInfo.Length > 0
-            || IPAddress.TryParse(uri.IdnHost, out _))
+            || IPAddress.TryParse(uri.Host, out _))
         {
             return false;
         }
 
-        var host = uri.IdnHost;
+        var host = uri.Host;
         return allowedHosts.Any(allowed => Matches(host, allowed));
     }
 

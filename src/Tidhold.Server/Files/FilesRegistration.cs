@@ -57,11 +57,13 @@ internal static class FilesRegistration
         services.AddScoped<FileRequestResolver>();
         services.AddSingleton<FolderArchiveWriter>();
         services.AddScoped<UploadLeftoverCleaner>();
+        services.AddScoped<ComposedNamesUpgrade>();
         services.AddSingleton<UploadSlots>();
         services.AddSingleton<DirectorySearchLimiter>();
 
         // Registered after the database, so that the migrations have run when it reads the locations.
         services.AddHostedService<UploadLeftoverStartup>();
+        services.AddHostedService<ComposedNamesStartup>();
         return services.AddTrash(configuration).AddHomeMoves(configuration).AddQuotas(configuration).AddTextEditor(configuration);
     }
 

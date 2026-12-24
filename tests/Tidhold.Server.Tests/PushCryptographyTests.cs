@@ -90,6 +90,8 @@ public sealed class PushCryptographyTests
     [InlineData("https://192.168.1.10/x", false)]
     [InlineData("https://localhost/x", false)]
     [InlineData("/relative", false)]
+    [InlineData("https://tnM\ufffd\ufffd\ufffd\ufffdVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhUUzORcxaOznMH", false)]
+    [InlineData("https://f\u00e9m.googleapis.com/x", false)]
     public void Accepts_ForAnEndpoint_AllowsOnlyHttpsAddressesOfTheListedPushServices(string endpoint, bool expected)
     {
         var policy = new PushEndpointPolicy(["fcm.googleapis.com", "*.push.services.mozilla.com", "web.push.apple.com", "*.notify.windows.com"], 2048);

@@ -161,6 +161,49 @@ public sealed class ReleaseDeployerTests
     }
 
     [Theory]
+    [InlineData(UnixFileMode.GroupWrite)]
+    [InlineData(UnixFileMode.OtherWrite)]
+    public async Task Update_WhenAnEntryLetsOthersThanRootWriteIt_ChangesNothing(UnixFileMode write)
+    {
+        using var fixture = new ControlFixture();
+        var mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead | write;
+        var archive = ReleaseArchiveWriter.WriteWithMode(fixture.Downloads, "1.0.0", "server/Tidhold.Server", mode);
+
+        var updated = await fixture.Deployer.UpdateAsync(archive, Token);
+
+        updated.Should().BeFalse();
+        fixture.Layout.Installed().Should().BeEmpty();
+        fixture.Service.Actions.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(UnixFileMode.UserRead | UnixFileMode.GroupRead | UnixFileMode.OtherRead)]
+    [InlineData(UnixFileMode.None)]
+    public async Task Update_WhenAnEntryDeniesItsOwnerReadingOrWriting_ChangesNothing(UnixFileMode mode)
+    {
+        using var fixture = new ControlFixture();
+        var archive = ReleaseArchiveWriter.WriteWithMode(fixture.Downloads, "1.0.0", "server/Tidhold.Server", mode);
+
+        var updated = await fixture.Deployer.UpdateAsync(archive, Token);
+
+        updated.Should().BeFalse();
+        fixture.Layout.Installed().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Update_WhenTheManifestIsNotUtf8_ChangesNothing()
+    {
+        using var fixture = new ControlFixture();
+        var archive = ReleaseArchiveWriter.WriteWithManifestBytes(fixture.Downloads, "tidhold.tar.gz", [.. "{\"version\":\""u8, 0xC6, .. "\"}"u8]);
+
+        var updated = await fixture.Deployer.UpdateAsync(archive, Token);
+
+        updated.Should().BeFalse();
+        fixture.Layout.Installed().Should().BeEmpty();
+        fixture.Service.Actions.Should().BeEmpty();
+    }
+
+    [Theory]
     [InlineData("""{"version":"../1.0.0"}""")]
     [InlineData("""{"version":"latest"}""")]
     [InlineData("""{"name":"1.0.0"}""")]

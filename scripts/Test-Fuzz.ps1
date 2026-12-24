@@ -33,7 +33,8 @@ $artifacts = Join-Path $artifactsRoot "Tidhold"
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $artifacts ("fuzz\" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 }
-$harness = Join-Path $artifacts "fuzz-harness"
+# Inside the output folder, so that a second campaign started beside a running one does not replace its harness.
+$harness = Join-Path $OutputDirectory "harness"
 
 function Write-Step ($message) {
     Write-Host "`n=== $message ===" -ForegroundColor Cyan

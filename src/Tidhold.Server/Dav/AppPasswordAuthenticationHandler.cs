@@ -77,7 +77,8 @@ internal sealed class AppPasswordAuthenticationHandler(
         return Task.CompletedTask;
     }
 
-    private static (string UserName, string Password)? ReadCredentials(string encoded)
+    /// <summary>The user name and password of a Basic <c>Authorization</c> value, read before anyone is signed in.</summary>
+    internal static (string UserName, string Password)? ReadCredentials(string encoded)
     {
         Span<byte> bytes = new byte[encoded.Length];
         if (!Convert.TryFromBase64String(encoded.Trim(), bytes, out var length))

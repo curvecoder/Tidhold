@@ -81,9 +81,8 @@ app.UseTidholdApiVersionPaths();
 app.UseRouting();
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
-    // A body that is not valid JSON, or misses a field, is the client's mistake: ASP.NET Core marks it with a 400 that the
-    // handler would otherwise turn into a 500.
-    StatusCodeSelector = exception => exception is BadHttpRequestException badRequest ? badRequest.StatusCode : StatusCodes.Status500InternalServerError,
+    StatusCodeSelector = RequestExceptionPolicy.StatusCodeOf,
+    SuppressDiagnosticsCallback = context => !RequestExceptionPolicy.IsServerFault(context.Exception),
 });
 
 // Right after the client address is known, and inside the exception handler so that a database failure while reading the

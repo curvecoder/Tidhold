@@ -1,12 +1,13 @@
 ﻿<#
 .SYNOPSIS
-Runs the security test suite (ADR 0014): OWASP ZAP, Nuclei and Schemathesis (ADR 0053) against a throwaway local instance,
-testssl.sh against the owner's deployed front when -TlsHost is given.
+Runs the security test suite (ADR 0014): OWASP ZAP, Nuclei, Schemathesis (ADR 0053) and the WebDAV, CalDAV and CardDAV
+fuzzer against a throwaway local instance, testssl.sh against the owner's deployed front when -TlsHost is given.
 
 .DESCRIPTION
 Publishes the server, starts it on the loopback address with a temporary data folder, seeds it with an administrator signed
-in with two factors, a file, a share and a public link, runs the scanners in Docker containers, stops the instance, deletes
-its data, then evaluates the reports against security/accepted-findings.json. Exits with 1 when a finding at or above
+in with two factors, a file, a share and a public link, runs the scanners in Docker containers and the WebDAV fuzzer of
+tools/Tidhold.SecurityScan, stops the instance, deletes its data, then evaluates the reports against
+security/accepted-findings.json. Exits with 1 when a finding at or above
 -FailOn is not accepted. See docs/operations/security-tests.md.
 #>
 [CmdletBinding()]
@@ -26,7 +27,12 @@ param (
     [int]$SchemathesisMaxExamples = 50,
     [switch]$SkipZap,
     [switch]$SkipNuclei,
-    [switch]$SkipSchemathesis
+    [switch]$SkipSchemathesis,
+    [switch]$SkipDavFuzz,
+    [int]$DavFuzzSeconds = 600,
+    # Random unless given, and printed, so that a run that found something can be repeated with the same requests.
+    [int]$DavFuzzSeed = (Get-Random -Minimum 0 -Maximum ([int]::MaxValue)),
+    [int]$DavFuzzTimeoutSeconds = 30
 )
 
 $ErrorActionPreference = 'Stop'
@@ -139,9 +145,12 @@ $sessionFile = $null
 $expectedReports = @()
 $savedEnvironment = @{}
 try {
-    Write-Step "1/7 Checking Docker and building the server and the scan tool"
-    docker version --format "{{.Server.Version}}" | Out-Null
-    Assert-LastExitCode "Docker is not running. Start Docker Desktop (or the Docker service), then try again."
+    Write-Step "1/8 Checking Docker and building the server and the scan tool"
+    # The WebDAV fuzzer runs on the host: a run of it alone does not need Docker.
+    if ($TlsHost -or -not ($SkipZap -and $SkipNuclei -and $SkipSchemathesis)) {
+        docker version --format "{{.Server.Version}}" | Out-Null
+        Assert-LastExitCode "Docker is not running. Start Docker Desktop (or the Docker service), then try again."
+    }
     New-Item -ItemType Directory -Force $ReportDirectory | Out-Null
     if (-not (Test-Path "web/node_modules")) {
         npm --prefix web ci --no-fund --no-audit
@@ -155,7 +164,7 @@ try {
     dotnet build $scanTool -c Release -v q -nologo
     Assert-LastExitCode "Failed to build the scan tool."
 
-    Write-Step "2/7 Starting a throwaway instance on the loopback address"
+    Write-Step "2/8 Starting a throwaway instance on the loopback address"
     $port = Get-FreePort
     $url = "https://localhost:$port"
     # Under the artifacts folder rather than the shared temporary folder: the setup code written there claims the instance.
@@ -182,7 +191,7 @@ try {
         -RedirectStandardOutput $logFile -RedirectStandardError (Join-Path $ReportDirectory "server-errors.log")
     Wait-Ready $url $server $logFile
 
-    Write-Step "3/7 Seeding the instance"
+    Write-Step "3/8 Seeding the instance"
     dotnet run --project $scanTool -c Release --no-build --no-launch-profile -- seed --url $url --data $dataDirectory --output $ReportDirectory --timeout $RequestTimeoutSeconds --excluded $excludedRoutesFile
     Assert-LastExitCode "Failed to seed the test instance."
     $sessionFile = Join-Path $ReportDirectory "session.json"
@@ -191,7 +200,7 @@ try {
     # Containers reach the host loopback through this name (Docker Desktop, or --add-host on Linux).
     $target = "https://host.docker.internal:$port"
 
-    Write-Step "4/7 OWASP ZAP"
+    Write-Step "4/8 OWASP ZAP"
     if ($SkipZap) {
         Write-Host "Skipped (-SkipZap)." -ForegroundColor Yellow
     }
@@ -203,7 +212,7 @@ try {
         $expectedReports += "zap-api.json", "zap-baseline.json", "zap-public.json"
     }
 
-    Write-Step "5/7 Nuclei"
+    Write-Step "5/8 Nuclei"
     if ($SkipNuclei) {
         Write-Host "Skipped (-SkipNuclei)." -ForegroundColor Yellow
     }
@@ -215,15 +224,15 @@ try {
         $expectedReports += "nuclei.jsonl"
     }
 
-    Write-Step "6/7 Schemathesis"
+    Write-Step "6/8 Schemathesis"
     if ($SkipSchemathesis) {
         Write-Host "Skipped (-SkipSchemathesis)." -ForegroundColor Yellow
     }
     else {
         # Generates requests from the API document, valid and invalid, signed in as the seeded administrator. The checks
         # that judge the answers are read by the evaluation from the JUnit report. Its exit code only says a check failed.
-        # WebDAV routes are left out: the document gives their path without its parameters, and litmus and the integration
-        # tests cover them.
+        # WebDAV routes are left out: the document gives their path without its parameters, and the WebDAV fuzzer, litmus and
+        # the integration tests cover them.
         Invoke-Docker run --rm -v "${ReportDirectory}:/out" $SchemathesisImage run /out/openapi.json --url $target --exclude-path-regex "^/dav" `
             -H "Cookie: $($session.cookieHeader)" -H "$($session.antiforgeryHeader): $($session.antiforgeryToken)" `
             --checks all --max-examples $SchemathesisMaxExamples --request-timeout $RequestTimeoutSeconds --tls-verify false `
@@ -234,7 +243,22 @@ try {
         $expectedReports += "schemathesis.xml"
     }
 
-    Write-Step "7/7 testssl.sh"
+    Write-Step "7/8 WebDAV protocol fuzzing"
+    if ($SkipDavFuzz) {
+        Write-Host "Skipped (-SkipDavFuzz)." -ForegroundColor Yellow
+    }
+    else {
+        # Generated WebDAV, CalDAV and CardDAV requests signed in with app passwords, from the host: the instance listens on
+        # the loopback address. Fails the evaluation on server errors, hangs, a file read through an XML entity, an instance
+        # that stopped answering, or anything written outside the account.
+        Write-Host "Seed: $DavFuzzSeed (give -DavFuzzSeed $DavFuzzSeed to send the same requests again)."
+        dotnet run --project $scanTool -c Release --no-build --no-launch-profile -- dav-fuzz --url $url --session $sessionFile --data $dataDirectory `
+            --output $ReportDirectory --seconds $DavFuzzSeconds --seed $DavFuzzSeed --timeout $DavFuzzTimeoutSeconds
+        Assert-LastExitCode "The WebDAV fuzzer could not run"
+        $expectedReports += "dav-fuzz.json"
+    }
+
+    Write-Step "8/8 testssl.sh"
     if ($TlsHost) {
         # "local" tests the throwaway instance itself, which checks the plumbing and Kestrel's own TLS defaults.
         $tlsTarget = if ($TlsHost -eq "local") { "host.docker.internal:$port" } else { $TlsHost }
@@ -265,7 +289,8 @@ finally {
     if ($dataDirectory -and (Test-Path $dataDirectory)) {
         Remove-Item $dataDirectory -Recurse -Force
     }
-    # The report folder is kept. The scanner's session cookie and anti-forgery token are not, although they died with the instance.
+    # The report folder is kept. The scanner's session cookie, anti-forgery token and password are not, although they died
+    # with the instance.
     if ($sessionFile -and (Test-Path $sessionFile)) {
         Remove-Item $sessionFile
     }

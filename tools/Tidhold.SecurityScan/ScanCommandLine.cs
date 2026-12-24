@@ -1,11 +1,15 @@
 using System.Globalization;
 using System.Text.Json;
+using Tidhold.SecurityScan.DavFuzzing;
 using Tidhold.SecurityScan.Evaluation;
 using Tidhold.SecurityScan.Seeding;
 
 namespace Tidhold.SecurityScan;
 
-/// <summary>The two commands of the tool: <c>seed</c> a test instance, <c>evaluate</c> the scanner reports (ADR 0014).</summary>
+/// <summary>
+/// The commands of the tool: <c>seed</c> a test instance, <c>dav-fuzz</c> its WebDAV, CalDAV and CardDAV routes, <c>check</c>
+/// that the scans stayed in bounds, <c>evaluate</c> the scanner reports (ADR 0014).
+/// </summary>
 internal static class ScanCommandLine
 {
     /// <summary>The exit code when no report was found: a skipped scan must never read as a passed one.</summary>
@@ -14,6 +18,7 @@ internal static class ScanCommandLine
     public const string Usage = """
         Usage:
           Tidhold.SecurityScan seed --url <https://localhost:port> --data <data folder> --output <folder> --timeout <seconds> [--excluded <routes file>]
+          Tidhold.SecurityScan dav-fuzz --url <https://localhost:port> --session <session.json> --data <data folder> --output <folder> --seconds <n> --seed <int> --timeout <seconds>
           Tidhold.SecurityScan check --url <https://localhost:port> --session <session.json> --data <data folder> --timeout <seconds>
           Tidhold.SecurityScan evaluate --reports <folder> --accepted <file> --fail-on <info|low|medium|high|critical> [--expected <report,report>]
         """;
@@ -25,6 +30,7 @@ internal static class ScanCommandLine
         return command switch
         {
             "seed" when HasAll(options, "url", "data", "output", "timeout") => await SeedAsync(Value(options, "url"), Value(options, "data"), Value(options, "output"), Value(options, "timeout"), Value(options, "excluded"), output, error, cancellationToken).ConfigureAwait(false),
+            "dav-fuzz" when HasAll(options, "url", "session", "data", "output", "seconds", "seed", "timeout") => await DavFuzzAsync(options, output, error, cancellationToken).ConfigureAwait(false),
             "check" when HasAll(options, "url", "session", "data", "timeout") => await CheckAsync(Value(options, "url"), Value(options, "session"), Value(options, "data"), Value(options, "timeout"), output, error, cancellationToken).ConfigureAwait(false),
             "evaluate" when HasAll(options, "reports", "accepted", "fail-on") => await EvaluateAsync(Value(options, "reports"), Value(options, "accepted"), Value(options, "fail-on"), Value(options, "expected"), output, error, cancellationToken).ConfigureAwait(false),
             _ => await UsageAsync(error).ConfigureAwait(false),
@@ -55,6 +61,15 @@ internal static class ScanCommandLine
 
         await output.WriteLineAsync($"Seeded {url}; session and API document written to {folder}.").ConfigureAwait(false);
         return 0;
+    }
+
+    private static async Task<int> DavFuzzAsync(Dictionary<string, string>? options, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        var read = DavFuzzCommand.ReadOptions(
+            Value(options, "url"), Value(options, "session"), Value(options, "data"), Value(options, "output"), Value(options, "seconds"), Value(options, "seed"), Value(options, "timeout"));
+        return read is null
+            ? await UsageAsync(error).ConfigureAwait(false)
+            : await DavFuzzCommand.RunAsync(read, output, error, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<int> CheckAsync(string url, string sessionFile, string data, string timeout, TextWriter output, TextWriter error, CancellationToken cancellationToken)

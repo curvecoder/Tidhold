@@ -6,7 +6,10 @@ using System.Xml.Linq;
 
 namespace Tidhold.SecurityScan.Evaluation;
 
-/// <summary>Reads the reports of ZAP (JSON), Nuclei (JSON lines), testssl.sh (JSON) and Schemathesis (JUnit XML) into findings.</summary>
+/// <summary>
+/// Reads the reports of ZAP (JSON), Nuclei (JSON lines), testssl.sh (JSON), Schemathesis (JUnit XML) and the WebDAV fuzzer
+/// (JSON) into findings.
+/// </summary>
 internal static partial class ScannerReport
 {
     public static IReadOnlyList<Finding> ReadZap(string json)
@@ -83,8 +86,34 @@ internal static partial class ScannerReport
         return findings;
     }
 
+    /// <summary>The findings of the WebDAV, CalDAV and CardDAV fuzzer, each located by its request and its replay file.</summary>
+    public static IReadOnlyList<Finding> ReadDavFuzz(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("findings").EnumerateArray()
+            .Select(finding => new Finding("dav-fuzz", Text(finding, "id"), Text(finding, "name"), NamedRisk(Text(finding, "risk")), DavFuzzLocation(finding)))
+            .ToList();
+    }
+
     private static string Text(JsonElement element, string property) =>
         element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
+
+    // A finding of the run as a whole has no request: its detail says what went wrong.
+    private static string DavFuzzLocation(JsonElement finding)
+    {
+        var method = Text(finding, "method");
+        if (method.Length == 0)
+        {
+            return Text(finding, "detail");
+        }
+
+        var answer = finding.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.Number
+            ? $"answered {status.GetInt32().ToString(CultureInfo.InvariantCulture)}"
+            : "got no answer";
+        var count = finding.GetProperty("count").GetInt32();
+        var requests = count == 1 ? "1 request" : $"{count.ToString(CultureInfo.InvariantCulture)} requests";
+        return $"{method} {Text(finding, "route")} {answer} ({requests}), replay {Text(finding, "replay")}";
+    }
 
     // ZAP rates alerts 0 (informational) to 3 (high).
     private static Risk ZapRisk(string code) =>

@@ -57,3 +57,4 @@
 | [0053](0053-fuzzing-the-parsers-and-the-api.md) | Fuzzing of the parsers with SharpFuzz and AFL++, and of the API with Schemathesis | accepted | 2026-12-23 |
 | [0054](0054-what-1-0-keeps-compatible.md) | What version 1.0 keeps compatible, and the tests that hold it | accepted | 2026-12-24 |
 | [0055](0055-web-push-notifications.md) | Notifications on the phone with Web Push, encrypted and signed by Tidhold itself | accepted | 2026-12-24 |
+| [0056](0056-icu-shipped-with-the-release.md) | ICU shipped with the release, and names composed once on update | accepted | 2026-12-24 |

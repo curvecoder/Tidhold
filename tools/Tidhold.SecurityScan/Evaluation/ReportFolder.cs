@@ -13,6 +13,7 @@ internal static class ReportFolder
         ("nuclei.jsonl", text => ScannerReport.ReadNuclei(text.Split('\n'))),
         ("testssl.json", ScannerReport.ReadTestssl),
         ("schemathesis.xml", ScannerReport.ReadSchemathesis),
+        (DavFuzzing.DavFuzzReport.FileName, ScannerReport.ReadDavFuzz),
     ];
 
     public static async Task<(IReadOnlyList<Finding> Findings, IReadOnlyList<string> Read, IReadOnlyList<string> Missing)> ReadAsync(

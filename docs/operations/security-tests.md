@@ -1,7 +1,7 @@
 # Running the security test suite
 
-`scripts/Test-Security.ps1` attacks a throwaway copy of Tidhold with OWASP ZAP, Nuclei and Schemathesis, and, when asked,
-checks the TLS set-up of your deployed front with testssl.sh. Run it before each release and after changes to sign-in,
+`scripts/Test-Security.ps1` attacks a throwaway copy of Tidhold with OWASP ZAP, Nuclei, Schemathesis and a WebDAV,
+CalDAV and CardDAV fuzzer, and, when asked, checks the TLS set-up of your deployed front with testssl.sh. Run it before each release and after changes to sign-in,
 headers or public pages. The decisions are recorded in ADR 0014 and ADR 0053. `scripts/Test-Fuzz.ps1` fuzzes the parsers
 themselves (see [Fuzzing the parsers](#fuzzing-the-parsers)).
 
@@ -27,11 +27,14 @@ themselves (see [Fuzzing the parsers](#fuzzing-the-parsers)).
    - **Schemathesis**: requests generated from the same API document, valid and invalid, signed in as the administrator.
      Its checks report server errors, invalid data accepted, authentication not enforced, one user's object returned to
      another, and answers that do not match the document. WebDAV routes are left out: the document gives their paths
-     without their parameters, and the integration tests and litmus cover them.
+     without their parameters, and the WebDAV fuzzer, the integration tests and litmus cover them.
+   - **WebDAV fuzzer**: requests generated from a seed against WebDAV, CalDAV and CardDAV, signed in with app passwords
+     (see [Fuzzing WebDAV, CalDAV and CardDAV](#fuzzing-webdav-caldav-and-carddav)). It runs on the host, not in Docker.
    - **testssl.sh**, only with `-TlsHost`: protocols, ciphers, certificate and known TLS flaws of the given host.
 4. Checks that the administrator session still works, so that the scans did not test only the sign-in wall, and that no
    storage location outside the data folder was registered. Either failure stops the run.
-5. Stops the instance, deletes its data folder, and deletes `session.json`, which holds the scanner's session cookie.
+5. Stops the instance, deletes its data folder, and deletes `session.json`, which holds the scanner's session cookie and
+   password.
 6. Evaluates the reports: the run fails when a finding at or above `-FailOn` is not listed in
    `security/accepted-findings.json`.
 
@@ -40,7 +43,7 @@ check those protections.
 
 ## Prerequisites
 
-- Docker Desktop, running. The containers reach the instance on the host's loopback address through
+- Docker Desktop, running, unless ZAP, Nuclei and Schemathesis are all skipped and `-TlsHost` is not given. The containers reach the instance on the host's loopback address through
   `host.docker.internal`, which Docker Desktop provides. Docker Engine on Linux cannot reach a server bound to the loopback
   address from its containers: the run then stops when the first scanner cannot connect.
 - The .NET SDK and Node.js, as for building the server.
@@ -79,7 +82,10 @@ visitors reach.
 | `-NucleiVolume` | `tidhold-nuclei` | Docker volume that keeps the Nuclei templates between runs. |
 | `-SchemathesisImage` | `schemathesis/schemathesis:stable` | Schemathesis image. |
 | `-SchemathesisMaxExamples` | `50` | Requests Schemathesis generates for each operation and phase. |
-| `-SkipZap`, `-SkipNuclei`, `-SkipSchemathesis` | off | Leave a scanner out. |
+| `-SkipZap`, `-SkipNuclei`, `-SkipSchemathesis`, `-SkipDavFuzz` | off | Leave a scanner out. |
+| `-DavFuzzSeconds` | `600` | Time the WebDAV fuzzer sends requests. |
+| `-DavFuzzSeed` | random | Seed of the WebDAV fuzzer. The script prints it: give it again to send the same requests. |
+| `-DavFuzzTimeoutSeconds` | `30` | Time after which a request of the WebDAV fuzzer without an answer counts as a hang. |
 
 ## Reading the result
 
@@ -88,11 +94,13 @@ The script ends with a summary, also written to `summary.md` in the report folde
 - **PASSED** (exit code 0): no finding at or above `-FailOn` is left unaccepted.
 - **FAILED** (exit code 1): the **Blocking** table lists the findings to fix or to accept.
 - **INCOMPLETE** (exit code 1): a scanner ran but wrote no report, so what it covers was not tested.
-- **NOT RUN** (exit code 3): no report was found, for example with `-SkipZap`, `-SkipNuclei` and `-SkipSchemathesis`.
+- **NOT RUN** (exit code 3): no report was found, for example with `-SkipZap`, `-SkipNuclei`, `-SkipSchemathesis` and
+  `-SkipDavFuzz`.
   Nothing was scanned.
 
 The full reports stay beside it: `zap-api.html`, `zap-baseline.html`, `zap-public.html` (open them in a browser),
-`nuclei.jsonl`, `schemathesis.xml`, `testssl.json`, and `server.log` and `security.log` from the instance.
+`nuclei.jsonl`, `schemathesis.xml`, `dav-fuzz.json` with the requests to replay in `dav-fuzz/`, `testssl.json`, and
+`server.log` and `security.log` from the instance.
 
 ## Accepting a finding
 
@@ -107,8 +115,9 @@ When a finding is not a flaw in Tidhold (a scanner rule that does not apply, a h
 }
 ```
 
-`tool` is `zap`, `nuclei`, `schemathesis` or `testssl`. `id` is the ZAP plugin id, the Nuclei template id, the
-Schemathesis check code (`ST101` and so on) or the testssl.sh check id, as shown in the summary. Schemathesis findings
+`tool` is `zap`, `nuclei`, `schemathesis`, `dav-fuzz` or `testssl`. `id` is the ZAP plugin id, the Nuclei template id,
+the Schemathesis check code (`ST101` and so on), the kind of finding of the WebDAV fuzzer (`dav-500` and so on) or the
+testssl.sh check id, as shown in the summary. Schemathesis findings
 are rated by what the check means: authentication not enforced or another user's object (`ST401`, `ST402`) critical,
 server errors (`ST101`, `ST102`, `ST121`) and a server that stopped answering high, invalid data accepted (`ST201`,
 `ST203`, `ST301`) medium, and answers that differ from the document low. An optional `where` limits the acceptance to findings whose location contains it. Use it for what
@@ -118,6 +127,54 @@ same finding on your real front still fails the run. The shipped file accepts th
 `cert_revocation`, `overall_grade` and `FS_KEMs`. Acceptances that no finding matches any more are listed at the end of the summary, so that the file
 does not keep stale entries.
 
+## Fuzzing WebDAV, CalDAV and CardDAV
+
+Schemathesis only knows the routes of the API document, and WebDAV is not in it. The step "WebDAV protocol fuzzing"
+fills that gap with the `dav-fuzz` command of `tools/Tidhold.SecurityScan`, run from the host against the throwaway
+instance:
+
+1. With the scanner's session and password, it creates two app passwords, one for the files and one for the calendars and
+   contacts, and a calendar and an address book for its reports and uploads to aim at.
+2. It writes a canary file, holding a random token, into `dav-fuzz/` of the report folder.
+3. For `-DavFuzzSeconds`, it sends one request at a time, generated from `-DavFuzzSeed`:
+   - the methods of WebDAV, CalDAV and CardDAV (`PROPFIND`, `PROPPATCH`, `MKCOL`, `MKCALENDAR`, `REPORT`, `LOCK`,
+     `UNLOCK`, `COPY`, `MOVE`, `PUT`, `DELETE` and the others), and unknown ones.
+   - paths below `/dav`, `/dav-shares/<share>`, `/dav-calendars`, `/dav-contacts`, `/dav-principal` and the
+     `.well-known` addresses, now and then changed to leave them: `..` and `%2e%2e`, `%2f`, backslashes, `%00`, doubled
+     slashes, very long segments, unicode and invalid UTF-8, names of other shares.
+   - the headers `Depth`, `Destination`, `Overwrite`, `If`, `Lock-Token`, `Timeout`, `Range`, `If-Match` and
+     `If-None-Match`, valid or not, with the lock tokens the server handed out during the run.
+   - XML bodies of every report and property request, iCalendar and vCard objects, and random bytes, valid first, then
+     truncated, nested deeply, with invalid UTF-8, huge text, unknown namespaces, an entity that expands, or an external
+     entity that names the canary file. Most bodies stay below the server's limits and a few go above.
+   - mostly with the right app password, sometimes with the other one, a broken `Authorization` header, or none.
+4. At the end, it checks that the instance still answers `/health/ready`, and that nothing appeared at the top of the
+   data folder that the server does not create itself, nor anywhere near it under a name the fuzzer gave.
+
+Every 250 requests, the fuzzer puts the seeded folder and file back, since its own `DELETE` and `MOVE` remove them.
+
+| Id | Risk | Raised when |
+|----|------|-------------|
+| `dav-500` | high | The server answered 500. |
+| `dav-5xx` | high | The server answered another 5xx that its code does not give on purpose. 502 to a `COPY` or `MOVE` towards another WebDAV place, 507 when the space is full, 503 to a `LOCK` beyond the account's lock limit and 503 with `Retry-After` are expected answers. |
+| `dav-hang` | medium | No answer came within `-DavFuzzTimeoutSeconds`, or the connection was lost. A connection lost while a body larger than 16 KiB, the smallest limit of a route, was being sent is expected: the server may refuse the request before reading its body. |
+| `dav-xxe` | critical | An answer held the token of the canary file: an XML entity read a file of the server. |
+| `dav-unready` | high | The instance no longer answered `/health/ready` after the run. |
+| `dav-bounds` | high | The run wrote outside the account. |
+
+A finding is listed once for each kind, method, status and route, with the number of requests that raised it. The first of
+them is kept as `dav-fuzz/<id>-<number>.http`, with its body beside it in `<id>-<number>.body`. The server's own record of
+the error, with its stack trace, is in `server.log` of the report folder.
+
+To replay a request, start an instance as the script does, or keep the one of a run, and open the `.http` file in Visual
+Studio, Rider or VS Code with the REST Client extension. Set `@origin` to the address of the instance, and replace
+`[redacted]` with the word `Basic`, a space, and the Base64 of `scanner:<app password>`, using an app password of the
+scope the file names. The files never hold an app password or a cookie. With curl, send the method, the path, the headers
+and `--data-binary @<id>-<number>.body` as the file lists them, and add `--path-as-is` so that curl does not resolve the
+dot segments the fuzzer sent. To send the whole run again, give the script the same `-DavFuzzSeed`. The requests come
+in the same order. Only the addresses of the calendar and the address book and the lock tokens differ, since each
+instance chooses its own, and how many requests fit in `-DavFuzzSeconds` depends on the machine.
+
 ## Fuzzing the parsers
 
 `scripts/Test-Fuzz.ps1` feeds the parsers of Tidhold with inputs that AFL++ generates and mutates, guided by the code each
@@ -125,7 +182,10 @@ input reaches. The targets are the parsers that read bytes chosen by others: cal
 `vcard`), calendar and contacts files (`calendar-file`, `contacts-file`), CalDAV and WebDAV request bodies (`pim-xml`,
 `dav-xml`), paths (`relative-path`), the request files tidholdctl hands the server (`recovery-order`, `nextcloud-order`),
 what the server answers to tidholdctl (`nextcloud-result`), backups (`backup-status`, `backup-manifest`), version
-numbers (`release-version`) and the push address and keys a browser gives (`push-device`).
+numbers (`release-version`), the push address and keys a browser gives (`push-device`), the WebDAV credentials and
+the `Destination` and `If` headers (`dav-credentials`, `dav-destination`, `dav-if`), language tags (`language`), the
+values an administrator types in the settings (`admin-values`), the address of a Nextcloud server (`nextcloud-address`)
+and release archives, extracted into a throwaway folder and failing when an entry lands outside it (`release-archive`).
 
 ```powershell
 ./scripts/Test-Fuzz.ps1

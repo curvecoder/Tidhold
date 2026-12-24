@@ -105,12 +105,20 @@ The tool:
 
 1. copies the archive, `SHA256SUMS.txt` and `SHA256SUMS.txt.sig` into a folder only root can open, then works on that copy only, so a file replaced in the download folder meanwhile is never installed. It refuses links, devices and archives larger than `Tidhold:Releases:MaximumArchiveSize`;
 2. checks that `SHA256SUMS.txt.sig` is the signature of `SHA256SUMS.txt` by the key in `/etc/tidhold/release-signing.pub`, then checks the archive against `SHA256SUMS.txt`;
-3. extracts it into `/opt/tidhold/releases/<version>/`, refusing the running version, the previous one (use `rollback`), and a version older than the running one unless `--allow-downgrade` is given. A version left by an update whose checks failed is replaced, so the same update can be run again once the cause is fixed;
+3. refuses any entry other than a plain file or folder, and any entry with setuid or setgid or that someone other than its owner could write. It extracts the archive into `/opt/tidhold/releases/<version>/`, refusing the running version, the previous one (use `rollback`), and a version older than the running one unless `--allow-downgrade` is given. A version left by an update whose checks failed is replaced, so the same update can be run again once the cause is fixed;
 4. writes the new version into `current-release` and the old one into `previous-release`;
 5. restarts the service. The server backs up the database before migrating it;
 6. waits for `/health/ready`, then checks that the interface answers, that the API refuses an anonymous call and that an unknown public link gives 404.
 
 If a step after the switch fails, the tool switches back to the old release, restarts it and exits with code 1. The output says which check failed. When the failing release is the first one installed, there is nothing to return to: the tool removes it, so the installation can be run again once the cause is fixed.
+
+### First start after 0.10 or earlier
+
+Versions up to 0.10 stored a name with an accent the way the device sent it, and macOS sends é as two characters. At its
+first start the new version renames these files and folders to the single form every other device uses, and updates the
+shares, links, versions and trash entries that name them. It does this once, then leaves a `.names-composed` file in the
+data folder. When both forms of a name exist side by side, the server keeps both files, leaves the one sent from the Mac
+as it is and writes a warning with its path in the journal (`journalctl -u tidhold`). Rename one of them to reach it.
 
 ## Roll back
 

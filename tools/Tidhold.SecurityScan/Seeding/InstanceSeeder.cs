@@ -15,24 +15,25 @@ internal sealed class InstanceSeeder(HttpClient client, TimeProvider time)
 {
     public const string AntiforgeryHeader = "X-XSRF-TOKEN";
     public const string UserName = "scanner";
-    private const string Folder = "Documents";
-    private const string File = Folder + "/notes.txt";
+    public const string Folder = "Documents";
+    public const string File = Folder + "/notes.txt";
 
     private readonly Dictionary<string, string> _cookies = new(StringComparer.Ordinal);
     private string _antiforgeryToken = string.Empty;
 
     public async Task<ScanSession> SeedAsync(string setupCode, CancellationToken cancellationToken)
     {
-        await CreateAdministratorAsync(setupCode, cancellationToken).ConfigureAwait(false);
+        var password = await CreateAdministratorAsync(setupCode, cancellationToken).ConfigureAwait(false);
         var publicLink = await AddContentAsync(cancellationToken).ConfigureAwait(false);
         using var document = await SendAsync(HttpMethod.Get, "/api/admin/openapi.json", content: null, cancellationToken).ConfigureAwait(false);
         var apiDocument = await document.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return new ScanSession(CookieHeader(), AntiforgeryHeader, _antiforgeryToken, publicLink, apiDocument);
+        return new ScanSession(CookieHeader(), AntiforgeryHeader, _antiforgeryToken, publicLink, apiDocument, password);
     }
 
-    private async Task CreateAdministratorAsync(string setupCode, CancellationToken cancellationToken)
+    private async Task<string> CreateAdministratorAsync(string setupCode, CancellationToken cancellationToken)
     {
-        // Random for each run: the instance is thrown away, and the password is never needed again after this method.
+        // Random for each run: the instance is thrown away, and only the WebDAV fuzzer needs the password again, to create its
+        // app passwords.
         var password = $"Scan-{RandomNumberGenerator.GetHexString(32, lowercase: true)}-7Q";
         await RefreshStateAsync(cancellationToken).ConfigureAwait(false);
         (await SendJsonAsync(HttpMethod.Post, "/api/setup", new { setupCode, userName = UserName, displayName = "Security scan", password }, cancellationToken)
@@ -45,6 +46,7 @@ internal sealed class InstanceSeeder(HttpClient client, TimeProvider time)
         (await SendJsonAsync(HttpMethod.Post, "/api/account/authenticator/enable", new { currentPassword = password, code }, cancellationToken)
             .ConfigureAwait(false)).Dispose();
         await RefreshStateAsync(cancellationToken).ConfigureAwait(false);
+        return password;
     }
 
     private async Task<string> AddContentAsync(CancellationToken cancellationToken)

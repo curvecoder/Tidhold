@@ -1,8 +1,14 @@
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 using Tidhold.Ctl;
 using Tidhold.Ctl.Backups;
 using Tidhold.Ctl.Nextcloud;
+using Tidhold.Server.Accounts;
+using Tidhold.Server.Activity;
+using Tidhold.Server.Blocking;
 using Tidhold.Server.Calendars;
 using Tidhold.Server.Dav;
 using Tidhold.Server.Emergency;
@@ -10,6 +16,7 @@ using Tidhold.Server.Files;
 using Tidhold.Server.Nextcloud;
 using Tidhold.Server.Operations;
 using Tidhold.Server.Push;
+using Tidhold.Server.Settings;
 
 namespace Tidhold.Fuzz;
 
@@ -39,6 +46,13 @@ public static class FuzzTargets
         ["backup-manifest"] = BackupManifestListing,
         ["release-version"] = input => Run(() => ReleaseVersion.TryParse(Encoding.UTF8.GetString(input))),
         ["push-device"] = PushDevice,
+        ["dav-credentials"] = input => Run(() => AppPasswordAuthenticationHandler.ReadCredentials(Encoding.UTF8.GetString(input))),
+        ["dav-destination"] = DavDestination,
+        ["dav-if"] = DavIf,
+        ["language"] = input => Run(() => _ = LanguageTag.TryParse(Encoding.UTF8.GetString(input), out _)),
+        ["admin-values"] = AdministrationValues,
+        ["nextcloud-address"] = NextcloudAddresses,
+        ["release-archive"] = ReleaseArchiveAsync,
     };
 
     /// <summary>The names of the targets, as given to <c>Tidhold.Fuzz</c> and used for the folders of the corpus.</summary>
@@ -73,6 +87,131 @@ public static class FuzzTargets
             policy.Accepts(lines[0]);
             PushSubscriptionKeys.Parse(lines.ElementAtOrDefault(1) ?? string.Empty, lines.ElementAtOrDefault(2) ?? string.Empty);
         });
+
+    // The Destination header of a copy or move (RFC 4918 10.3), then the path base and a share name: one per line. What
+    // DestinationOf keeps then goes through the same RelativePath rules as the request's own path.
+    private static Task DavDestination(byte[] input) =>
+        Run(() =>
+        {
+            var lines = Lines(input);
+            var context = new DefaultHttpContext();
+            context.Request.Headers["Destination"] = lines[0];
+            if (lines.ElementAtOrDefault(1) is { Length: > 1 } pathBase && pathBase[0] == '/' && !pathBase.Contains('?', StringComparison.Ordinal))
+            {
+                context.Request.PathBase = new PathString(pathBase.TrimEnd('/'));
+            }
+
+            if (lines.ElementAtOrDefault(2) is { Length: > 0 } share)
+            {
+                DavPaths.UseShare(context, share);
+            }
+
+            DavPaths.DestinationIsAnotherPlace(context);
+            if (DavPaths.DestinationOf(context) is { } destination)
+            {
+                RelativePath.Parse(destination, new FileNameRules(PortableNames: true, MaximumPathLength: 4096, IsWindows: false));
+            }
+        });
+
+    private static Task DavIf(byte[] input) =>
+        Run(() =>
+        {
+            var context = new DefaultHttpContext();
+            context.Request.Headers["If"] = Encoding.UTF8.GetString(input);
+            FileLockStore.SubmittedTokens(context.Request);
+        });
+
+    // Values typed in the administration: the first line chooses the reader, the rest is the value.
+    private static Task AdministrationValues(byte[] input) =>
+        Run(() =>
+        {
+            var text = Encoding.UTF8.GetString(input);
+            var newline = text.IndexOf('\n', StringComparison.Ordinal);
+            var (kind, value) = newline < 0 ? (text, string.Empty) : (text[..newline], text[(newline + 1)..]);
+            Action read = kind switch
+            {
+                "blocked-range" => () => BlockedRange.Parse(value),
+                "email" => () => EmailAddress.Parse(value),
+                "ntfy-topic" => () => NtfyTopic.Parse(value, 8),
+                _ => () => SettingValue(kind, value),
+            };
+            read();
+        });
+
+    private static void SettingValue(string kind, string value)
+    {
+        Type type = kind switch
+        {
+            "bool" => typeof(bool),
+            "int" => typeof(int),
+            "long" => typeof(long),
+            "double" => typeof(double),
+            "time" => typeof(TimeSpan),
+            "enum" => typeof(DayOfWeek),
+            "list" => typeof(string[]),
+            _ => typeof(string),
+        };
+        _ = SettingValueFormat.TryParse(type, value, out _);
+    }
+
+    private static Task NextcloudAddresses(byte[] input) =>
+        Run(() =>
+        {
+            var text = Encoding.UTF8.GetString(input);
+            NextcloudAddress.Parse(text, allowHttp: false);
+            NextcloudAddress.Parse(text, allowHttp: true);
+        });
+
+    // The input is the tar inside the release archive, compressed here so the fuzzer works on the entries rather than on
+    // the gzip checksum. Each run extracts into its own folder, and nothing may appear beside the installation folder.
+    private static async Task ReleaseArchiveAsync(byte[] input)
+    {
+        var sandbox = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"tidhold-fuzz-{Guid.NewGuid():N}"));
+        try
+        {
+            var root = Directory.CreateDirectory(Path.Combine(sandbox.FullName, "install"));
+            var archive = Path.Combine(sandbox.FullName, "release.tar.gz");
+            var file = File.Create(archive);
+            await using (file.ConfigureAwait(false))
+            {
+                var gzip = new GZipStream(file, CompressionLevel.Fastest);
+                await using (gzip.ConfigureAwait(false))
+                {
+                    await gzip.WriteAsync(input).ConfigureAwait(false);
+                }
+            }
+
+            var layout = new ReleaseLayout(Options.Create(new ReleasesOptions { InstallDirectory = root.FullName }), TimeProvider.System);
+            await new ReleaseExtractor(layout).ExtractAsync(archive, allowDowngrade: true, CancellationToken.None).ConfigureAwait(false);
+
+            var outside = sandbox.EnumerateFileSystemInfos("*", SearchOption.AllDirectories)
+                .FirstOrDefault(entry => !string.Equals(entry.FullName, archive, StringComparison.Ordinal) && !entry.FullName.StartsWith(root.FullName, StringComparison.Ordinal));
+            if (outside is not null)
+            {
+                throw new InvalidOperationException($"The release archive wrote {outside.FullName} outside the installation folder.");
+            }
+        }
+        finally
+        {
+            // The harness runs unprivileged, unlike tidholdctl: a folder extracted without owner rights would stop the cleanup.
+            if (!OperatingSystem.IsWindows())
+            {
+                GiveOwnerAccess(sandbox);
+            }
+
+            sandbox.Delete(recursive: true);
+        }
+    }
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static void GiveOwnerAccess(DirectoryInfo folder)
+    {
+        folder.UnixFileMode |= UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        foreach (var child in folder.EnumerateDirectories().Where(child => child.LinkTarget is null))
+        {
+            GiveOwnerAccess(child);
+        }
+    }
 
     private static string[] Lines(byte[] input) => Encoding.UTF8.GetString(input).Split('\n');
 

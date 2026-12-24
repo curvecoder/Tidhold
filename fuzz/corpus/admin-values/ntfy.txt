@@ -1,0 +1,2 @@
+ntfy-topic
+tidhold-alerts-42

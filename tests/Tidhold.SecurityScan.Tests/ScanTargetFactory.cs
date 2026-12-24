@@ -16,6 +16,10 @@ internal sealed class ScanTargetFactory : WebApplicationFactory<Program>
         builder.UseSetting("Tidhold:ApiDocument:Enabled", "true");
         // Checked on every request, so that a renewed security stamp ends the session at once instead of within a minute.
         builder.UseSetting("Tidhold:Accounts:SessionValidationInterval", "00:00:00");
+        // Raised as the script raises them, so that the fuzzer's requests and broken passwords are not cut short by a 429.
+        builder.UseSetting("Tidhold:RateLimiting:PermitLimit", "1000000");
+        builder.UseSetting("Tidhold:SignInProtection:AccountMaxFailures", "1000000");
+        builder.UseSetting("Tidhold:SignInProtection:AddressMaxFailures", "1000000");
     }
 
     public override async ValueTask DisposeAsync()

@@ -78,6 +78,21 @@ public sealed class ScanCommandLineTests : IDisposable
         error.ToString().Should().Contain("evaluate --reports");
     }
 
+    [Fact]
+    public async Task Run_WhenDavFuzzHasNoSeed_PrintsItsUsageAndReturnsTwo()
+    {
+        using var error = new StringWriter();
+
+        var exitCode = await ScanCommandLine.RunAsync(
+            ["dav-fuzz", "--url", "https://localhost:5001", "--session", "session.json", "--data", "data", "--output", _reports.FullName, "--seconds", "10", "--timeout", "30"],
+            TextWriter.Null,
+            error,
+            TestContext.Current.CancellationToken);
+
+        exitCode.Should().Be(2);
+        error.ToString().Should().Contain("dav-fuzz --url");
+    }
+
     public void Dispose() => _reports.Delete(recursive: true);
 
     private async Task<string> WriteAcceptedAsync(string content)

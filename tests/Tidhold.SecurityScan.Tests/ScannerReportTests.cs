@@ -118,4 +118,23 @@ public sealed class ScannerReportTests
 
         findings.Should().ContainSingle().Which.Should().Be(new Finding("schemathesis", "server-unavailable", "Server Unavailable", Risk.High, "Server"));
     }
+
+    [Fact]
+    public void ReadDavFuzz_WhenTheReportHoldsFindings_ReturnsThemWithTheirRiskAndReplayFile()
+    {
+        const string report = """
+            {"seed":7,"seconds":300,"requests":900,"statuses":{"207":800},"unanswered":0,"findings":[
+              {"id":"dav-xxe","name":"XML external entity read a local file","risk":"Critical","method":"REPORT","status":207,
+               "route":"/dav-calendars/{collection}/","count":2,"replay":"dav-fuzz/dav-xxe-001.http","detail":""},
+              {"id":"dav-unready","name":"The instance no longer answers its readiness check","risk":"High","method":"","status":null,
+               "route":"","count":1,"replay":"","detail":"/health/ready answered 503."}]}
+            """;
+
+        var findings = ScannerReport.ReadDavFuzz(report);
+
+        findings.Should().BeEquivalentTo([
+            new Finding("dav-fuzz", "dav-xxe", "XML external entity read a local file", Risk.Critical, "REPORT /dav-calendars/{collection}/ answered 207 (2 requests), replay dav-fuzz/dav-xxe-001.http"),
+            new Finding("dav-fuzz", "dav-unready", "The instance no longer answers its readiness check", Risk.High, "/health/ready answered 503."),
+        ]);
+    }
 }
