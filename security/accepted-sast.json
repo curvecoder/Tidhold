@@ -1,0 +1,32 @@
+[
+  {
+    "tool": "semgrep",
+    "rule": "csharp.lang.security.sqli.csharp-sqli.csharp-sqli",
+    "path": "src/Tidhold.Ctl/Backups/BackupDatabase.cs",
+    "reason": "The PRAGMA takes a constant integer of the class. No input reaches the command text."
+  },
+  {
+    "tool": "semgrep",
+    "rule": "csharp.lang.security.filesystem.unsafe-path-combine.unsafe-path-combine",
+    "path": "src/Tidhold.Server/Previews/ThumbnailWorker.cs",
+    "reason": "Combines the work folder the server created with a constant file name."
+  },
+  {
+    "tool": "semgrep",
+    "rule": "csharp.lang.security.filesystem.unsafe-path-combine.unsafe-path-combine",
+    "path": "tools/Tidhold.SecurityScan/DavFuzzing/DavFuzzReport.cs",
+    "reason": "Test tool. Combines its own report folder with a constant file name."
+  },
+  {
+    "tool": "semgrep",
+    "rule": "csharp.lang.security.filesystem.unsafe-path-combine.unsafe-path-combine",
+    "path": "tools/Tidhold.SecurityScan/Evaluation/ReportFolder.cs",
+    "reason": "Test tool. Combines its own report folder with a constant file name."
+  },
+  {
+    "tool": "semgrep",
+    "rule": "csharp.lang.security.filesystem.unsafe-path-combine.unsafe-path-combine",
+    "path": "tools/Tidhold.SecurityScan/Seeding/ScanSession.cs",
+    "reason": "Test tool. Combines its own output folder with constant file names."
+  }
+]

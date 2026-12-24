@@ -282,6 +282,9 @@ echo
 echo "Tidhold $version is running on ${address:-the address set by Urls in /etc/tidhold/tidhold.json}."
 echo "Next: point Nginx Proxy Manager to that address (docs/operations/nginx-proxy-manager.md in the repository)."
 # The code exists only until the first administrator is created, and only root and the service account can read it.
-if [ -f /var/lib/tidhold/setup-code ]; then
-  echo "Then open Tidhold and create the first administrator with this setup code: $(cat /var/lib/tidhold/setup-code)"
+# It is read as the service account, which owns the folder: read as root, a link put in its place would print a file only
+# root may read. Only the letters, digits and dashes of a code are kept, so that the file cannot send terminal controls.
+setup_code=$(runuser -u tidhold -- cat /var/lib/tidhold/setup-code 2>/dev/null | head -c 64 | tr -cd 'A-Z2-7-')
+if [ -n "$setup_code" ]; then
+  echo "Then open Tidhold and create the first administrator with this setup code: $setup_code"
 fi

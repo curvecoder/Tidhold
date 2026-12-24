@@ -118,9 +118,10 @@ Comptez une dizaine de minutes. Il vous faut seulement le lien d'invitation que 
 - **Changer de langue :** choisissez-la dans la partie **Langue** de votre compte. Le changement vaut pour tous vos
   appareils.
 - **Changer de mot de passe :** sur la page de votre compte, dans la partie **Mot de passe**. Vos autres appareils
-  seront déconnectés.
-- **Déconnecter un téléphone perdu :** cliquez sur **Se déconnecter partout** sur la page de votre compte. Si ce téléphone
-  avait un mot de passe d'application, cliquez aussi sur **Révoquer** à côté de celui-ci.
+  seront déconnectés, et vos mots de passe d'application et jetons d'API cesseront de fonctionner. Recréez-en pour les
+  appareils et les scripts que vous utilisez encore.
+- **Déconnecter un téléphone perdu :** cliquez sur **Se déconnecter partout** sur la page de votre compte. Vos mots de
+  passe d'application et jetons d'API sont supprimés eux aussi : recréez-en pour vos autres appareils.
 - **Mot de passe oublié :** demandez à votre administrateur de vous envoyer un lien de réinitialisation.
 - **Ne pas montrer que vous êtes en ligne :** cochez **Masquer ma présence** sur la page de votre compte.
 - **Recevoir des notifications sur votre téléphone :** sur la page de votre compte, dans **Notifications sur cet

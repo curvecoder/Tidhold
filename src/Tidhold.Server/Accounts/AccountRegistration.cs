@@ -52,7 +52,9 @@ internal static partial class AccountRegistration
         services.AddSingleton<AddressSignInGuard>();
         services.AddSingleton<DecoyPasswordHash>();
         services.AddSingleton<ClientFailureRecorder>();
-        services.AddSingleton<CredentialCheckGate>();
+        // Identity registers its normalizer per request, and the gate lives for the whole process. Tidhold keeps Identity's
+        // default normalizer, so the gate uses the same one (CredentialCheckGateTests checks they agree).
+        services.AddSingleton(_ => new CredentialCheckGate(new UpperInvariantLookupNormalizer()));
         services.AddSingleton<AccountInputLimits>();
         services.AddScoped<AccountLockout>();
         services.AddScoped<PasswordSignInService>();

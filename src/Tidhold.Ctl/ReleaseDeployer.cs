@@ -121,6 +121,14 @@ internal sealed class ReleaseDeployer(
             return await FailAsync($"The server could not be stopped ({notStopped}). Nothing was changed.").ConfigureAwait(false);
         }
 
+        // Checked again once the server is stopped: until then it could still plant a link, as its last act.
+        if (restorer.FindLinkProblem(backup) is { } planted)
+        {
+            await output.WriteLineAsync(planted + " Nothing was changed.").ConfigureAwait(false);
+            await ReportSwitchAsync(current, ServiceAction.Start, cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+
         return await RestoreAndSwitchAsync(backup, current, previous, cancellationToken).ConfigureAwait(false);
     }
 

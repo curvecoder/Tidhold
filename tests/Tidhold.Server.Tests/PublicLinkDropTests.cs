@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Tidhold.Server.Files;
 
 namespace Tidhold.Server.Tests;
 
@@ -230,19 +232,40 @@ public sealed class PublicLinkDropTests
     }
 
     [Fact]
-    public async Task Drop_WhenASendWithoutLengthPassesTheAmountOnItsSecondFile_LeavesNoStagedFile()
+    public async Task Drop_WhenTheSendHasNoLength_Answers411AndKeepsNothing()
     {
         using var factory = new TidholdServerFactory();
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         await ana.CreateFolderAsync("Party");
-        var token = await DropLinkAsync(ana, "Party", limitMegabytes: 1);
+        var token = await DropLinkAsync(ana, "Party");
         using var visitor = PublicLinkTestClient.Visitor(factory);
 
+        // Without a length, the owner's quota could only be reserved as nothing, and two such sends would both pass it.
         using var response = await SendAsync(visitor, token, "same-origin", chunked: true, ("one.bin", new byte[600 * 1024]), ("two.bin", new byte[600 * 1024]));
 
-        response.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+        response.StatusCode.Should().Be(HttpStatusCode.LengthRequired);
         (await ana.NamesAsync("Party")).Should().BeEmpty();
-        Directory.EnumerateFiles(Path.Combine(factory.DataDirectory, "files", ".uploads")).Should().BeEmpty();
+        var uploads = Path.Combine(factory.DataDirectory, "files", ".uploads");
+        (Directory.Exists(uploads) ? Directory.EnumerateFiles(uploads) : []).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Drop_WhileTheOwnersHomeIsBeingMoved_Answers423AndKeepsNothing()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Party");
+        var token = await DropLinkAsync(ana, "Party");
+        using var visitor = PublicLinkTestClient.Visitor(factory);
+        var leases = factory.Services.GetRequiredService<HomeWriteLeases>();
+        await leases.BlockAsync(ana.UserId, Token);
+
+        // A file placed while the home is copied would land in the old folder, which the move then sets aside.
+        using var response = await SendAsync(visitor, token, ("photo.jpg", [1, 2, 3]));
+        leases.Unblock(ana.UserId);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Locked);
+        (await ana.NamesAsync("Party")).Should().BeEmpty();
     }
 
     private static async Task<string> DropLinkAsync(ShareTestSession owner, string path, int? limitMegabytes = null, string? password = null)

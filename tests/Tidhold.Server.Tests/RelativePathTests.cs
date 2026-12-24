@@ -50,6 +50,9 @@ public sealed class RelativePathTests
     [InlineData("a\u0000b")]
     [InlineData("a\u001Fb")]
     [InlineData("a\u202Egpj.exe")]
+    [InlineData("a\u202Ab")]
+    [InlineData("a\u2066b")]
+    [InlineData("a\u2069b")]
     public void Parse_WhenASegmentCouldLeaveItsFolderOrIsNotText_RefusesItEvenWithoutPortableNames(string text)
     {
         var (path, error) = RelativePath.Parse(text, Permissive);
@@ -69,6 +72,7 @@ public sealed class RelativePathTests
 
     [Theory]
     [InlineData("a*b")]
+    [InlineData("*name")]
     [InlineData("a?b")]
     [InlineData("a<b")]
     [InlineData("a|b")]
@@ -131,6 +135,49 @@ public sealed class RelativePathTests
     public void Parse_WhenThePathIsLongerThanTheSetting_RefusesIt()
     {
         RelativePath.Parse(string.Join('/', Enumerable.Repeat("abcdefghij", 10)), Portable).Path.Should().BeNull();
+    }
+
+    [Fact]
+    public void Parse_WhenANameIsExactly255Bytes_AcceptsIt()
+    {
+        var (path, error) = RelativePath.Parse(new string('a', 255), Portable with { MaximumPathLength = 1000 });
+        var (tooLong, tooLongError) = RelativePath.Parse(new string('a', 256), Portable with { MaximumPathLength = 1000 });
+
+        path.Should().NotBeNull();
+        error.Should().BeNull();
+        tooLong.Should().BeNull();
+        tooLongError.Should().Contain("255");
+    }
+
+    [Fact]
+    public void Parse_WhenThePathIsExactlyTheSettingLong_AcceptsIt()
+    {
+        var exact = string.Join('/', Enumerable.Repeat("abcdefghi", 10)) + "j";
+        var (tooLong, error) = RelativePath.Parse(exact + "x", Portable);
+
+        RelativePath.Parse(exact, Portable).Path.Should().NotBeNull();
+        tooLong.Should().BeNull();
+        error.Should().Contain("100");
+    }
+
+    [Fact]
+    public void NameAndParent_WhenRead_GiveTheLastNameAndTheFolderAbove()
+    {
+        var path = Valid(RelativePath.Parse("Photos/2026", Portable));
+
+        path.Name.Should().Be("2026");
+        path.Parent.Value.Should().Be("Photos");
+        path.Parent.Parent.IsRoot.Should().BeTrue();
+        RelativePath.Root.Name.Should().BeEmpty();
+        RelativePath.Root.Parent.IsRoot.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Equals_WhenComparedWithNull_ReturnsFalse()
+    {
+        var path = Valid(RelativePath.Parse("Photos", Portable));
+
+        path.Equals(null).Should().BeFalse();
     }
 
     [Fact]

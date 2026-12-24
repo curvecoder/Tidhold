@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Tidhold.Server.Passwords;
 
 namespace Tidhold.Server.Accounts;
@@ -7,7 +8,7 @@ namespace Tidhold.Server.Accounts;
 /// address check before any failure is counted, and Identity drops the failure counts that collide on the same account,
 /// so a burst of guesses would get around both lockouts.
 /// </summary>
-internal sealed class CredentialCheckGate
+internal sealed class CredentialCheckGate(ILookupNormalizer normalizer)
 {
     // Fixed number of locks shared by hashing the key: memory stays bounded whatever the number of addresses or accounts,
     // and two keys sharing a lock only wait for each other.
@@ -20,7 +21,7 @@ internal sealed class CredentialCheckGate
     {
         // Always the address lock first, then the account lock, from two separate sets: no request can wait in the other order.
         var addressLock = LockFor(_addressLocks, addressKey);
-        var accountLock = LockFor(_accountLocks, accountKey);
+        var accountLock = LockFor(_accountLocks, AccountKey(accountKey));
         await addressLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -43,7 +44,7 @@ internal sealed class CredentialCheckGate
     public async Task<IDisposable> EnterAsync(string addressKey, string accountKey, PasswordCheckWait wait, CancellationToken cancellationToken)
     {
         var addressLock = LockFor(_addressLocks, addressKey);
-        var accountLock = LockFor(_accountLocks, accountKey);
+        var accountLock = LockFor(_accountLocks, AccountKey(accountKey));
         if (!await addressLock.WaitAsync(wait.Remaining, cancellationToken).ConfigureAwait(false))
         {
             throw wait.Exceeded();
@@ -76,6 +77,10 @@ internal sealed class CredentialCheckGate
         await addressLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         return new Slot(addressLock, accountLock: null);
     }
+
+    // As Identity finds the account: a name typed with another case, another Unicode form or a compatibility character
+    // such as the Kelvin sign opens the same account, so it must wait on the same lock.
+    private string AccountKey(string userName) => normalizer.NormalizeName(userName) ?? userName;
 
     private static SemaphoreSlim[] CreateLocks() => Enumerable.Range(0, LockCount).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
 

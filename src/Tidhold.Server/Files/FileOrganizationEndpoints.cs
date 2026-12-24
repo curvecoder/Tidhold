@@ -42,7 +42,12 @@ internal static class FileOrganizationEndpoints
         }
 
         // Shares and links still naming the free target path belong to an entry that is gone. The moved entry must not inherit them.
-        await follower.ForgetAsync(target.OwnerId, target.HomePathOf(targetPath), context.RequestAborted).ConfigureAwait(false);
+        // A rename that only changes case on a file system that ignores it names the entry itself there, which keeps its own.
+        if (!IsSameEntry(source.FullPath, target.FullPath))
+        {
+            await follower.ForgetAsync(target.OwnerId, target.HomePathOf(targetPath), context.RequestAborted).ConfigureAwait(false);
+        }
+
         var failure = MoveOnDisk(source.FullPath, target.FullPath, isFolder, loggers.CreateLogger(LogCategory));
         if (failure is not null)
         {
@@ -88,7 +93,9 @@ internal static class FileOrganizationEndpoints
         }
 
         // After the move, so that a refused delete keeps its shares and links. A restore does not bring them back (ADR 0019).
-        await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
+        // The entry is in the trash already: they are forgotten even when the client has left, or the next entry of that name
+        // would inherit them.
+        await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), CancellationToken.None).ConfigureAwait(false);
         return TypedResults.NoContent();
     }
 

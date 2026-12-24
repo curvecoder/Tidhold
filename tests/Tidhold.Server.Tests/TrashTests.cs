@@ -60,6 +60,29 @@ public sealed class TrashTests : IDisposable
     }
 
     [Fact]
+    public async Task Restore_WhenAStaleShareStillNamesItsPath_DoesNotOpenTheRestoredFolderToTheShare()
+    {
+        // A share whose folder left the disk without the server noticing still names its path. The folder restored there must
+        // not inherit it, as a renamed or moved entry does not (ADR 0019).
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        await ana.CreateFolderAsync("Album");
+        await ana.UploadFileAsync("Album/private.jpg", [7]);
+        (await ana.DeleteAsync("Album")).Dispose();
+        await ana.CreateFolderAsync("Album");
+        var share = await ana.ShareAsync("Album");
+        (await ana.GrantAsync(share, "user", bob.UserId, "read")).Dispose();
+        Directory.Delete(Path.Combine(factory.DataDirectory, "files", "homes", ana.UserId.ToString("N"), "Album"));
+
+        using var restore = await RestoreAsync(ana, await OnlyItemIdAsync(ana));
+        using var seen = await bob.ListAsync(string.Empty, share);
+
+        restore.StatusCode.Should().Be(HttpStatusCode.OK);
+        seen.StatusCode.Should().NotBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Restore_WhenTheNameIsTakenAgain_AddsANumberToTheName()
     {
         using var factory = new TidholdServerFactory();

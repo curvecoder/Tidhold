@@ -3,7 +3,8 @@
 `scripts/Test-Security.ps1` attacks a throwaway copy of Tidhold with OWASP ZAP, Nuclei, Schemathesis and a WebDAV,
 CalDAV and CardDAV fuzzer, and, when asked, checks the TLS set-up of your deployed front with testssl.sh. Run it before each release and after changes to sign-in,
 headers or public pages. The decisions are recorded in ADR 0014 and ADR 0053. `scripts/Test-Fuzz.ps1` fuzzes the parsers
-themselves (see [Fuzzing the parsers](#fuzzing-the-parsers)).
+themselves (see [Fuzzing the parsers](#fuzzing-the-parsers)). The tests of access rights, the static analysis and the
+mutation testing are described in [Access tests, static analysis and mutation testing](#access-tests-static-analysis-and-mutation-testing).
 
 ## What it does
 
@@ -212,6 +213,61 @@ An input that made a parser throw an exception it does not handle, or run past t
 `fuzz/findings/<target>` and the script exits with 1. `tests/Tidhold.Fuzz.Tests` replays every seed and every finding in
 each build, so a finding fails `verify.ps1` until its parser is fixed. Keep the file once the parser is fixed: it stays
 as the regression test. A seed that reaches a part of a parser the others do not can be added to `fuzz/corpus/<target>`.
+
+## Access tests, static analysis and mutation testing
+
+Scanners and fuzzers see what an outsider sees. They do not know that a file belongs to one account and not to another.
+Four more checks cover that ground (ADR 0057).
+
+**Authorization matrix.** `tests/Tidhold.Server.Tests/Authorization` runs in `verify.ps1`. It reads every route of the
+running server and calls it with the identifiers and paths of another account, as another signed-in account, with an
+API token, as a reader of a share and without a session, about 14,000 requests in all. No answer may show or change
+what the owner has, and none may be a server error. Two more tests check that a token lacking a right is refused on
+every route that needs it, and that a token never reaches a route kept to the interface. A third sends the twelve
+WebDAV methods to the files, shares, calendars and address books of another account. A new route is tested the day it
+is added, without editing the tests.
+
+**Static analysis.** `scripts/Test-StaticAnalysis.ps1` runs Semgrep CE in Docker and CodeQL with its
+`security-extended` queries, on the C# and on the TypeScript of the interface. Run it before each release.
+
+```powershell
+./scripts/Test-StaticAnalysis.ps1 -CodeQL <path to codeql.exe>
+```
+
+CodeQL is not installed by the script. Download the bundle from the releases of `github/codeql-action`, check its
+SHA-256 against the published checksum, and give the path of `codeql.exe` (`codeql` on Linux). A result is fixed, or
+listed in `security/accepted-sast.json` with the tool, the rule, the file and the reason. Anything else makes the script
+exit with 1. CodeQL does not read Svelte components, so `tests/Tidhold.Architecture.Tests` forbids raw HTML in the
+interface (`{@html}`, `innerHTML`, `eval` and the like).
+
+| Parameter | Default | Effect |
+|-----------|---------|--------|
+| `-CodeQL` | `codeql` | Path of the CodeQL command. |
+| `-SemgrepImage` | `semgrep/semgrep:latest` | Image of Semgrep CE. |
+| `-SemgrepConfig` | `p/csharp`, `p/typescript`, `p/javascript`, `p/secrets`, `p/owasp-top-ten`, `p/dockerfile` | Rule sets of Semgrep. |
+| `-SkipSemgrep`, `-SkipCodeQL` | off | Leave one tool out. |
+| `-OutputDirectory` | `<ARTIFACTS_ROOT>/Tidhold/sast/<date-time>` | Folder of the reports and the CodeQL databases. |
+
+Semgrep runs with its metrics turned off and reads the sources from a read-only mount. Nothing about the code leaves the
+machine, apart from the download of the rule sets.
+
+**Mutation testing.** Stryker.NET changes the code of the files that decide access (path checks, file access, shares,
+public links, token rights), one change at a time, and runs the tests that cover it. A change that no test notices
+shows a check the tests do not hold. Run it before each release, alone, since it uses the build outputs, from the server test project so that the browser tests stay out:
+
+```powershell
+cd tests/Tidhold.Server.Tests
+dotnet tool run dotnet-stryker --config-file ../../stryker-config.json --output <folder>
+```
+
+The files are listed in `stryker-config.json`. Open `reports/mutation-report.html` in the output folder and look at the
+surviving mutants first. Stryker links a mutant to the tests that run its code in the test process. Code that only the
+test server runs, such as `FileRequestResolver` or `ShareAccessReader`, shows as "no coverage" although the
+authorization matrix calls it on every route: read those as not measured, not as untested.
+
+**Adversarial review.** Before each release, independent reviews each read one area (sign-in, files and shares, public
+links, WebDAV, installation and updates) with one brief: find a way in. Each finding becomes a test that fails before
+the fix.
 
 ## Testing WebDAV with a real client
 

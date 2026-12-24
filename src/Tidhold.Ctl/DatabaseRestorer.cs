@@ -30,8 +30,8 @@ internal sealed class DatabaseRestorer(IOptions<ReleasesOptions> options, TimePr
 
     /// <summary>
     /// Names the first path of the restore that is a link, or null. The data folder belongs to the server's account and
-    /// tidholdctl runs as root: a link planted by a compromised server would let root write, or read, any file. The
-    /// server is stopped before the restore, so nothing can plant a link between this check and the copy.
+    /// tidholdctl runs as root: a link planted by a compromised server would let root write, or read, any file. It is
+    /// asked before the server is stopped, so that a refusal leaves the server running, and again once it is stopped.
     /// </summary>
     public string? FindLinkProblem(string backup)
     {
@@ -68,7 +68,8 @@ internal sealed class DatabaseRestorer(IOptions<ReleasesOptions> options, TimePr
 
         // Written into the existing file rather than replacing it, so that its owner and mode, those of the server's
         // account, stay as they are. FindLinkProblem has checked that it is not a link.
-        using var source = File.OpenRead(backup);
+        using var source = Backups.NoFollowFile.OpenRegular(backup, long.MaxValue)
+            ?? throw new IOException($"{backup} is no longer a plain file.");
         using var target = new FileStream(database, FileMode.Create, FileAccess.Write, FileShare.None);
         source.CopyTo(target);
         return Path.GetFileName(aside);

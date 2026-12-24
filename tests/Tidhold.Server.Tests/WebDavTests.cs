@@ -342,6 +342,23 @@ public sealed class WebDavTests
     }
 
     [Fact]
+    public async Task Copy_WhenManyRunAtOnce_StoresNoMoreThanTheQuotaHolds()
+    {
+        // The room a copy takes stays held until its size is counted: freed before, another copy could take it too.
+        using var factory = new TidholdServerFactory(Settings(("Tidhold:Quotas:DefaultBytes", "12"), ("Tidhold:Files:MaximumConcurrentUploadsPerUser", "32")));
+        using var client = await SignedInDavClientAsync(factory, "ana");
+        (await client.PutAsync(new Uri("/dav/a.txt", UriKind.Relative), new StringContent("abcd"), Token)).Dispose();
+
+        var copies = await Task.WhenAll(Enumerable.Range(0, 32).Select(async index =>
+        {
+            using var response = await client.SendAsync(Transfer("COPY", "/dav/a.txt", $"/dav/copy-{index}.txt", overwrite: null), Token);
+            return response.StatusCode;
+        }));
+
+        copies.Count(status => status == HttpStatusCode.Created).Should().BeLessThanOrEqualTo(2);
+    }
+
+    [Fact]
     public async Task Copy_WhenTheFolderGrowsBeyondTheQuotaDuringTheCopy_Returns507AndLeavesNothing()
     {
         using var factory = new TidholdServerFactory(

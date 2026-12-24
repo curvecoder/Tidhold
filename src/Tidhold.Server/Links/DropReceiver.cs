@@ -49,8 +49,15 @@ internal sealed partial class DropReceiver(
             return DropOutcome.Refused(StatusCodes.Status400BadRequest, "Pick the files to send.");
         }
 
+        // The owner's quota is reserved for the length announced. A send without one would reserve nothing, and several at
+        // once would each be staged against the same room. Browsers always announce the length of a form.
+        if (context.Request.ContentLength is not { } length)
+        {
+            return DropOutcome.Refused(StatusCodes.Status411LengthRequired, "These files could not be sent. Try again from a browser.");
+        }
+
         var remaining = PublicLinkDrop.RemainingBytes(link);
-        if (context.Request.ContentLength > remaining + FramingBytes(links.Value))
+        if (length > remaining + FramingBytes(links.Value))
         {
             return DropOutcome.Refused(StatusCodes.Status413RequestEntityTooLarge, "These files are more than this link may still receive.");
         }
@@ -62,12 +69,12 @@ internal sealed partial class DropReceiver(
             return DropOutcome.Refused(StatusCodes.Status429TooManyRequests, "Too many files are being sent to this folder. Try again in a moment.");
         }
 
-        if (!new UploadSpace(freeSpace, folder.LocationRootPath, MinimumFreeBytes, long.MaxValue).Allows(context.Request.ContentLength ?? 0))
+        if (!new UploadSpace(freeSpace, folder.LocationRootPath, MinimumFreeBytes, long.MaxValue).Allows(length))
         {
             return DropOutcome.Refused(StatusCodes.Status507InsufficientStorage, "The server has no room for these files. Tell the person who sent the link.");
         }
 
-        using var reservation = await quotas.ReserveAsync(link.OwnerId, context.Request.ContentLength ?? 0, context.RequestAborted).ConfigureAwait(false);
+        using var reservation = await quotas.ReserveAsync(link.OwnerId, length, context.RequestAborted).ConfigureAwait(false);
         var staged = new List<StagedFile>();
         try
         {

@@ -27,6 +27,22 @@ public sealed class SessionTests
     }
 
     [Fact]
+    public async Task SignOutEverywhere_WhenSessionsAreCheckedRarely_EndsTheOtherSessionAtOnce()
+    {
+        // Someone who fears an intrusion must not leave the intruder's session open until its next check.
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Accounts:SessionValidationInterval"] = "00:05:00" });
+        await factory.CreateUserAsync(UserName);
+        using var intruder = await SignedInSessionAsync(factory);
+        using var owner = await SignedInSessionAsync(factory);
+
+        using var response = await owner.PostAsync("/api/account/sign-out-everywhere", body: null, Token);
+        var intruderState = await intruder.GetStateAsync(Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        intruderState.GetProperty("user").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task ChangePassword_WhenCurrentPasswordIsCorrect_ReplacesItAndKeepsThisSession()
     {
         using var factory = CreateFactory();

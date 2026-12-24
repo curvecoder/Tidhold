@@ -1,0 +1,28 @@
+{
+  "stryker-config": {
+    "project": "Tidhold.Server.csproj",
+    "test-runner": "mtp",
+    "coverage-analysis": "perTest",
+    "mutate": [
+      "**/Files/RelativePath.cs",
+      "**/Files/FileAccessPolicy.cs",
+      "**/Files/FileRequestResolver.cs",
+      "**/Files/HomePathFollower.cs",
+      "**/Files/ShareAccessReader.cs",
+      "**/Links/PublicLinkReader.cs",
+      "**/Links/PublicLinkPasswordGuard.cs",
+      "**/Api/ApiTokenGate.cs"
+    ],
+    "reporters": [
+      "html",
+      "json",
+      "progress",
+      "cleartext"
+    ],
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 0
+    }
+  }
+}

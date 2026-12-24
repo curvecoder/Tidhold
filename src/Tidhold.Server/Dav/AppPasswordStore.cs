@@ -51,6 +51,10 @@ internal sealed class AppPasswordStore(TidholdDbContext database, UserManager<Ti
     public async Task<bool> RevokeAsync(Guid userId, Guid id, CancellationToken cancellationToken) =>
         await database.AppPasswords.Where(password => password.Id == id && password.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) > 0;
 
+    /// <summary>Revokes every app password of <paramref name="userId"/>.</summary>
+    public Task<int> RevokeAllAsync(Guid userId, CancellationToken cancellationToken) =>
+        database.AppPasswords.Where(password => password.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+
     /// <summary>The account this user name and app password open, with the folder it is limited to, or null. A disabled account opens nothing.</summary>
     public async Task<VerifiedAppPassword?> VerifyAsync(string userName, string password, CancellationToken cancellationToken)
     {

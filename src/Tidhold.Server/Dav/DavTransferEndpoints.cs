@@ -65,7 +65,10 @@ internal static class DavTransferEndpoints
         var staging = new CopyStaging(target, loggers.CreateLogger(typeof(DavTransferEndpoints)));
         try
         {
-            var (size, staged) = await StageAsync(plan, target, staging, services, context.RequestAborted).ConfigureAwait(false);
+            var (size, reservation, staged) = await StageAsync(plan, target, staging, services, context.RequestAborted).ConfigureAwait(false);
+
+            // Held until the copy is counted in the usage: freed sooner, another copy running at once could take the same room.
+            using var held = reservation;
             if (staged is not null)
             {
                 return staged;
@@ -95,29 +98,48 @@ internal static class DavTransferEndpoints
 
     // Copies into the staging folder and measures what was written: a folder can grow while it is copied, and the
     // quota and the disk floor are checked against the copy itself, not against the size measured before.
-    private static async Task<(long Size, IResult? Refusal)> StageAsync(
+    private static async Task<(long Size, QuotaReservation? Reservation, IResult? Refusal)> StageAsync(
         TransferPlan plan, FileAccessGrant target, CopyStaging staging, CopyServices services, CancellationToken cancellationToken)
     {
+        QuotaReservation? reservation = null;
+        var handedOver = false;
         try
         {
             var expected = plan.SourceIsFolder ? await HomeMoveCopier.MeasureAsync(plan.Source.FullPath, cancellationToken).ConfigureAwait(false) : new FileInfo(plan.Source.FullPath).Length;
-            using var reservation = await services.Quotas.ReserveAsync(target.OwnerId, expected, cancellationToken).ConfigureAwait(false);
+            reservation = await services.Quotas.ReserveAsync(target.OwnerId, expected, cancellationToken).ConfigureAwait(false);
             var space = new UploadSpace(services.FreeSpace, target.LocationRootPath, services.Storage.Value.MinimumFreeSpaceMegabytes * BytesPerMegabyte, reservation.RemainingBytes);
             if (expected > space.QuotaBytes || !space.Allows(expected))
             {
-                return (0, NotEnoughSpace());
+                return Refused(NotEnoughSpace());
             }
 
             await staging.CopyAsync(plan.Source.FullPath, plan.SourceIsFolder, services.Copier, cancellationToken).ConfigureAwait(false);
             var written = plan.SourceIsFolder ? await HomeMoveCopier.MeasureAsync(staging.Path, cancellationToken).ConfigureAwait(false) : new FileInfo(staging.Path).Length;
-            return written > space.QuotaBytes ? (0, NotEnoughSpace()) : (written, null);
+            if (written > space.QuotaBytes)
+            {
+                return Refused(NotEnoughSpace());
+            }
+
+            handedOver = true;
+            return (written, reservation, null);
         }
         catch (HomeMoveException exception)
         {
             // A link inside the folder, an entry the server cannot read, or a folder that kept changing: nothing is published.
-            return (0, TypedResults.Problem(exception.Message, statusCode: StatusCodes.Status409Conflict, title: "This folder cannot be copied."));
+            return Refused(TypedResults.Problem(exception.Message, statusCode: StatusCodes.Status409Conflict, title: "This folder cannot be copied."));
+        }
+        finally
+        {
+            // The caller receives the reservation only with a staged copy. Any other way out releases it here, or the room it
+            // holds would stay taken until the server restarts.
+            if (!handedOver)
+            {
+                reservation?.Dispose();
+            }
         }
     }
+
+    private static (long Size, QuotaReservation? Reservation, IResult? Refusal) Refused(IResult refusal) => (0, null, refusal);
 
     private static ProblemHttpResult NotEnoughSpace() =>
         TypedResults.Problem("The copy does not fit in the storage quota or on the disk.", statusCode: StatusCodes.Status507InsufficientStorage, title: "Not enough space.");

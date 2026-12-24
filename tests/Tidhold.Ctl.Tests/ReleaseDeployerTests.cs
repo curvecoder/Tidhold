@@ -396,6 +396,37 @@ public sealed class ReleaseDeployerTests
     }
 
     [Fact]
+    public async Task Rollback_WhenTheServerPlantsALinkWhileItStops_RefusesAndLeavesItsTargetUntouched()
+    {
+        using var fixture = new ControlFixture();
+        await fixture.InstallAsync("1.0.0", "1.1.0");
+        var database = fixture.Options.Value.DatabaseFile;
+        var data = Path.GetDirectoryName(database) ?? ".";
+        var real = data + "-real";
+        await File.WriteAllTextAsync(database, "schema 2", Token);
+        Backup(fixture, "tidhold-20261219-100230-000.db", "schema 1", fixture.Clock.GetUtcNow().AddSeconds(5));
+        fixture.Service.During = action =>
+        {
+            if (action != ServiceAction.Stop)
+            {
+                return;
+            }
+
+            // A compromised server's last act before it stops: the database folder becomes a link to a folder of root's.
+            Directory.Move(data, real);
+            FolderLink.Create(data, real);
+        };
+
+        var rolledBack = await fixture.Deployer.RollbackAsync(restoreDatabase: true, Token);
+
+        rolledBack.Should().BeFalse();
+        (await File.ReadAllTextAsync(Path.Combine(real, "tidhold.db"), Token)).Should().Be("schema 2");
+        Directory.GetFiles(real, "*.replaced-*").Should().BeEmpty("nothing is set aside through a link");
+        fixture.Service.Actions.Should().EndWith(ServiceAction.Start);
+        fixture.Layout.Current.Should().Be(ReleaseVersion.TryParse("1.1.0"));
+    }
+
+    [Fact]
     public async Task Rollback_WhenWritingTheDatabaseFails_StartsTheServerAgainAndReportsIt()
     {
         using var fixture = new ControlFixture();

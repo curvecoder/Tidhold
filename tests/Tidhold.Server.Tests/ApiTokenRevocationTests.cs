@@ -13,6 +13,7 @@ public sealed class ApiTokenRevocationTests
     [InlineData("reset-link")]
     [InlineData("administrator-recovery")]
     [InlineData("disable-then-enable")]
+    [InlineData("password-change")]
     public async Task AccountProtection_WhenAccountHoldsApiToken_TokenAnswers401(string protection)
     {
         using var factory = new TidholdServerFactory();
@@ -27,11 +28,30 @@ public sealed class ApiTokenRevocationTests
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    // App passwords open the files of the account over WebDAV, so whatever ends API tokens ends them too (ADR 0027).
+    [Theory]
+    [InlineData("sign-out-everywhere")]
+    [InlineData("disable-then-enable")]
+    [InlineData("password-change")]
+    public async Task AccountProtection_WhenAccountHoldsAppPassword_PasswordAnswers401(string protection)
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        using var device = await DavTestClients.DeviceAsync(factory, bob, "bob", "Phone");
+
+        await ProtectAsync(factory, administrator, bob, protection);
+        using var response = await device.SendAsync(DavTestClients.Propfind("/dav/", "0"), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
     private static Task ProtectAsync(TidholdServerFactory factory, ApiSession administrator, ShareTestSession bob, string protection) => protection switch
     {
         "sign-out-everywhere" => PostExpectingAsync(bob.Api, "/api/account/sign-out-everywhere", HttpStatusCode.NoContent),
         "reset-link" => ResetWithLinkAsync(factory, administrator, bob.UserId),
         "administrator-recovery" => AdministratorRecoveryTests.ApplyAsync(factory, "bob", makeAdministrator: true),
+        "password-change" => ChangePasswordAsync(bob),
         _ => DisableThenEnableAsync(administrator, bob.UserId),
     };
 
@@ -42,6 +62,13 @@ public sealed class ApiTokenRevocationTests
         using var visitor = await ApiSession.StartAsync(factory, Token);
         using var set = await visitor.SetPasswordWithLinkAsync(link, $"Reset-{Guid.NewGuid():N}", Token);
         set.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    // Someone who learned the password could have made a token or an app password with it: a new password must shut them out.
+    private static async Task ChangePasswordAsync(ShareTestSession bob)
+    {
+        using var response = await bob.Api.PostAsync("/api/account/password", new { currentPassword = AccountSeeder.Password, newPassword = $"Changed-{Guid.NewGuid():N}" }, Token);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(Token));
     }
 
     private static async Task DisableThenEnableAsync(ApiSession administrator, Guid userId)

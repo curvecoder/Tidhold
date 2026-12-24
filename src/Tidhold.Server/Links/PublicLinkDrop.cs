@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Activity;
 using Tidhold.Server.Data;
+using Tidhold.Server.Files;
 
 namespace Tidhold.Server.Links;
 
@@ -12,7 +13,14 @@ internal static class PublicLinkDrop
     public static long RemainingBytes(PublicLink link) => Math.Max(0, (link.DropLimitBytes ?? 0) - link.DroppedBytes);
 
     public static async Task<IResult> ReceiveAsync(
-        HttpContext context, string token, PublicLinkVisit visit, PublicLinkUnlock unlock, DropReceiver receiver, ActivityRecorder activity)
+        HttpContext context,
+        string token,
+        PublicLinkVisit visit,
+        PublicLinkUnlock unlock,
+        DropReceiver receiver,
+        ActivityRecorder activity,
+        FileAccessPolicy policy,
+        HomeWriteLeases leases)
     {
         var (link, refusal) = await visit.OpenAsync(context, token).ConfigureAwait(false);
         if (link is null || !link.IsDrop)
@@ -37,6 +45,14 @@ internal static class PublicLinkDrop
             return visit.NotFound(context);
         }
 
+        // Held like any other write until the response ends, so that a move of the owner's home waits for the files to be
+        // placed: placed while the home is copied, they would land in the old folder, which the move then sets aside.
+        if (await policy.IsHomeBeingMovedAsync(link.OwnerId, context.RequestAborted).ConfigureAwait(false) || leases.TryEnter(link.OwnerId) is not { } lease)
+        {
+            return visit.Page(context, StatusCodes.Status423Locked, PublicLinkPageRenderer.Message(t, t.T("This folder cannot receive files right now"), t.T("Try again in a few minutes.")));
+        }
+
+        context.Response.RegisterForDispose(lease);
         var outcome = await receiver.ReceiveAsync(context, link, target).ConfigureAwait(false);
         if (outcome.Names is { } names)
         {

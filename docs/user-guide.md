@@ -93,9 +93,10 @@ This short walk-through takes about ten minutes. You need the invitation link an
 ### Account
 
 - **Change the language:** choose it under **Language** on your account page. It applies on every device.
-- **Change your password:** on your account page, under **Password**. Your other devices are signed out.
-- **Sign out a lost phone:** select **Sign out everywhere** on your account page, and **Revoke** its app password if it
-  had one.
+- **Change your password:** on your account page, under **Password**. Your other devices are signed out, and your app
+  passwords and API tokens stop working. Make new ones for the devices and scripts you still use.
+- **Sign out a lost phone:** select **Sign out everywhere** on your account page. It also ends your app passwords and API
+  tokens, so make new ones for your other devices.
 - **Forgot your password:** ask an administrator for a reset link.
 - **Hide whether you are online:** tick **Hide my presence** on your account page.
 - **Get notified on your phone:** on your account page, under **Notifications on this device**, select **Turn on

@@ -12,8 +12,8 @@ Open the page from your initials at the top right of the screen, then **My accou
 | <kbd>2</kbd> | **Storage** | The space you use, trash included, and your limit if you have one. |
 | <kbd>3</kbd> | **Notifications** | Receive a summary of your [activity](12-activity.md) by e-mail or with the ntfy app. |
 | <kbd>4</kbd> | **Presence in the chat** | Hides from everyone whether you are online. See [Presence](#presence). |
-| <kbd>5</kbd> | **Password** | Changes your password. Your other devices are signed out. |
-| <kbd>6</kbd> | **Sign out everywhere** | Ends every session, this one included. |
+| <kbd>5</kbd> | **Password** | Changes your password. Your other devices are signed out, and your app passwords and API tokens end. |
+| <kbd>6</kbd> | **Sign out everywhere** | Ends every session, this one included, and your app passwords and API tokens. |
 | <kbd>7</kbd> | **Passkeys** | Adds or removes a passkey. |
 | <kbd>8</kbd> | **Authenticator app** | Turns on a code from an app on your phone after your password. |
 | <kbd>9</kbd> | **App passwords** | Makes a password for a WebDAV app on a computer or a phone. |

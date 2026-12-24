@@ -42,7 +42,7 @@ internal sealed class RelativePath : IEquatable<RelativePath>
     public string Name => IsRoot ? string.Empty : _segments[^1];
 
     /// <summary>The folder that holds this path. The root is its own parent.</summary>
-    public RelativePath Parent => _segments.Length <= 1 ? Root : new RelativePath(_segments[..^1]);
+    public RelativePath Parent => IsRoot ? Root : new RelativePath(_segments[..^1]);
 
     /// <summary>Reads a path sent by a client.</summary>
     /// <param name="text">Names separated by <c>/</c>. Empty, null or <c>/</c> mean the root.</param>

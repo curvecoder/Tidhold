@@ -90,9 +90,13 @@ internal sealed class ControlFixture : IDisposable
     {
         public List<ServiceAction> Actions { get; } = [];
 
+        /// <summary>Runs as the service is asked for an action, as a server that is shutting down still can.</summary>
+        public Action<ServiceAction>? During { get; set; }
+
         public Task<string?> RunAsync(ServiceAction action, CancellationToken cancellationToken)
         {
             Actions.Add(action);
+            During?.Invoke(action);
             return Task.FromResult<string?>(null);
         }
     }

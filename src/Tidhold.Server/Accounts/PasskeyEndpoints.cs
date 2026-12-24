@@ -59,10 +59,20 @@ internal static class PasskeyEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "This account has as many passkeys as allowed. Remove one first.");
         }
 
-        var attestation = await signIn.PerformPasskeyAttestationAsync(request.Credential).ConfigureAwait(false);
+        PasskeyAttestationResult? attestation;
+        try
+        {
+            attestation = await signIn.PerformPasskeyAttestationAsync(request.Credential).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException)
+        {
+            // Identity throws this when no registration was started in this browser (no options asked, or their state
+            // expired), and offers no way to check first. For the client it is a passkey that could not be verified.
+            attestation = null;
+        }
 
         // The options were made for the signed-in user. A credential made for another account is refused.
-        if (!attestation.Succeeded || !string.Equals(attestation.UserEntity.Id, user.Id.ToString("D", CultureInfo.InvariantCulture), StringComparison.Ordinal))
+        if (attestation is null || !attestation.Succeeded || !string.Equals(attestation.UserEntity.Id, user.Id.ToString("D", CultureInfo.InvariantCulture), StringComparison.Ordinal))
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal)
             {

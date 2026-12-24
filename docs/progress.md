@@ -287,3 +287,24 @@
   at rest) and the server composes once, at its first start, the names an earlier version stored decomposed
   (`ComposedNamesUpgrade`, marker `.names-composed` in the data folder). Checked in a Debian container without ICU.
 - Not pushed: T47b, T48, T51, T50, T49 and T52 are local commits.
+
+## 2026-12-24: lot T53 done
+
+- Authorization matrix (`tests/Tidhold.Server.Tests/Authorization`, ADR 0057): every route called with another account's
+  identifiers and paths, as another account, with an API token, as a share reader and without a session. Token rights
+  and WebDAV, CalDAV and CardDAV access are checked the same way. Proven by four injected faults.
+- Adversarial review by five independent reviewers, thirteen flaws fixed, each with a test that failed first:
+  - accounts: a password change and a disabled account left app passwords and tokens working, "sign out everywhere"
+    waited for the next session check, the sign-in lock depended on how the name was written, a passkey registration
+    without options answered 500;
+  - files and links: a drop without length, a drop during a home move, a full password tracker that stopped counting, a
+    WebDAV copy race over the quota, a restored folder reopened to a stale share, a case-only rename that dropped a share;
+  - tidholdctl and the install script: a link planted during a rollback, the setup code read as root.
+- Static analysis (`scripts/Test-StaticAnalysis.ps1`): CodeQL security-extended finds nothing on C# and TypeScript, the
+  six Semgrep results are false positives listed in `security/accepted-sast.json`. CodeQL does not read Svelte, so
+  `InterfaceRawHtmlTests` forbids raw HTML in the interface.
+- Accepted, not fixed: version keeping releases its quota reservation before counting (bounded by upload slots), and the
+  other low findings listed with their reason in the T53 working notes.
+- Stryker must run from `tests/Tidhold.Server.Tests` (from the root it runs the E2E tests too and stops).
+- Not pushed: T47b, T48, T51, T50, T49, T52 and T53 are local commits.
+

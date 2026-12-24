@@ -117,14 +117,17 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
         }
 
         // Reads go on during a move. A write could land in the old folder after it was copied and be lost (ADR 0013).
-        if (required >= SpaceAccess.Write
-            && await database.HomeMoves.AnyAsync(move => move.UserId == ownerId && move.State <= HomeMove.LastActiveState, cancellationToken).ConfigureAwait(false))
+        if (required >= SpaceAccess.Write && await IsHomeBeingMovedAsync(ownerId, cancellationToken).ConfigureAwait(false))
         {
             return FileAccessDecision.Refuse(FileAccessRefusal.HomeBeingMoved);
         }
 
         return await ResolveInHomeAsync(userId, ownerId, spaceFolder, access, path, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Whether a move of the home of <paramref name="ownerId"/> has started and not ended (ADR 0013).</summary>
+    public Task<bool> IsHomeBeingMovedAsync(Guid ownerId, CancellationToken cancellationToken) =>
+        database.HomeMoves.AnyAsync(move => move.UserId == ownerId && move.State <= HomeMove.LastActiveState, cancellationToken);
 
     /// <summary>
     /// Resolves <paramref name="path"/> below the folder a public link opens, read-only (ADR 0010). The caller has checked the

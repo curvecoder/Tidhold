@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
+using Tidhold.Server.Api;
 using Tidhold.Server.Data;
+using Tidhold.Server.Dav;
 using Tidhold.Server.Passwords;
 
 namespace Tidhold.Server.Accounts;
@@ -57,7 +58,9 @@ internal static class AccountEndpoints
         UserManager<TidholdUser> users,
         SignInManager<TidholdUser> signIn,
         PasswordSignInService passwords,
-        PasswordHashingGate hashing)
+        PasswordHashingGate hashing,
+        ApiTokenStore apiTokens,
+        AppPasswordStore appPasswords)
     {
         if (limits.Check(request) is { } tooLong)
         {
@@ -84,7 +87,10 @@ internal static class AccountEndpoints
             return TypedResults.ValidationProblem(IdentityErrors.ToDictionary(changed));
         }
 
-        // The change renewed the security stamp, which ends the other sessions. This one gets a cookie with the new stamp.
+        // Someone who learned the old password could have made a token or an app password with it, and these outlive the
+        // sessions the new security stamp ends (ADR 0027, ADR 0041). This session gets a cookie with the new stamp.
+        await apiTokens.RevokeAllAsync(user.Id, context.RequestAborted).ConfigureAwait(false);
+        await appPasswords.RevokeAllAsync(user.Id, context.RequestAborted).ConfigureAwait(false);
         await signIn.RefreshSignInAsync(user).ConfigureAwait(false);
         return TypedResults.NoContent();
     }
@@ -93,7 +99,10 @@ internal static class AccountEndpoints
         HttpContext context,
         UserManager<TidholdUser> users,
         SignInManager<TidholdUser> signIn,
-        TidholdDbContext database)
+        ApiTokenStore apiTokens,
+        AppPasswordStore appPasswords,
+        SessionRevocations revocations,
+        TimeProvider time)
     {
         var user = await users.GetUserAsync(context.User).ConfigureAwait(false);
         if (user is null)
@@ -101,12 +110,17 @@ internal static class AccountEndpoints
             return TypedResults.Unauthorized();
         }
 
+        // Signing out everywhere is what someone does when they fear an intrusion. A new security stamp alone ends the other
+        // sessions only at their next check, minutes later: marking the moment makes each of them checked at its next request,
+        // as the lockdown does (ADR 0040).
+        var now = time.GetUtcNow();
+        user.SessionsRevokedAt = now;
         await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
+        revocations.Record(now);
 
-        // Signing out everywhere is what someone does when they fear an intrusion, so the app passwords and API tokens end too
-        // (ADR 0027, ADR 0041).
-        await database.AppPasswords.Where(password => password.UserId == user.Id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
-        await database.ApiTokens.Where(token => token.UserId == user.Id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
+        // The app passwords and API tokens end too (ADR 0027, ADR 0041).
+        await appPasswords.RevokeAllAsync(user.Id, context.RequestAborted).ConfigureAwait(false);
+        await apiTokens.RevokeAllAsync(user.Id, context.RequestAborted).ConfigureAwait(false);
         await signIn.SignOutAsync().ConfigureAwait(false);
         return TypedResults.NoContent();
     }

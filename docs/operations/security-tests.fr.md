@@ -4,7 +4,8 @@ Le script `scripts/Test-Security.ps1` attaque une copie jetable de Tidhold avec 
 fuzzer WebDAV, CalDAV et CardDAV. Si vous le lui demandez, il vérifie aussi avec testssl.sh la configuration TLS du frontal de votre serveur en production.
 Lancez-le avant chaque version, ainsi qu'après toute modification de la connexion, des en-têtes ou des pages publiques.
 Ces choix sont justifiés dans les ADR 0014 et 0053. Le script `scripts/Test-Fuzz.ps1` soumet quant à lui les analyseurs
-eux-mêmes à du fuzzing (voir [Fuzzing des analyseurs](#fuzzing-des-analyseurs)).
+eux-mêmes à du fuzzing (voir [Fuzzing des analyseurs](#fuzzing-des-analyseurs)). Les tests des droits d'accès, l'analyse
+statique et les tests de mutation sont décrits dans [Tests d'accès, analyse statique et tests de mutation](#tests-daccès-analyse-statique-et-tests-de-mutation).
 
 ## Ce que fait le script
 
@@ -254,6 +255,64 @@ est copiée dans `fuzz/findings/<cible>`, et le script se termine avec le code 1
 rejoue à chaque compilation tous les exemples de départ et toutes ces entrées : tant que l'analyseur n'est pas corrigé,
 `verify.ps1` échoue. Une fois la correction faite, gardez le fichier, qui sert alors de test de non-régression. Un
 exemple qui atteint une partie d'un analyseur que les autres n'atteignent pas peut être ajouté à `fuzz/corpus/<cible>`.
+
+## Tests d'accès, analyse statique et tests de mutation
+
+Les scanners et les fuzzers voient ce que voit quelqu'un de l'extérieur. Ils ne savent pas qu'un fichier appartient à
+un compte et pas à un autre. Quatre contrôles de plus couvrent ce terrain (ADR 0057).
+
+**Matrice d'autorisation.** `tests/Tidhold.Server.Tests/Authorization` tourne dans `verify.ps1`. Elle relève toutes les
+routes du serveur en marche et appelle chacune avec les identifiants et les chemins d'un autre compte : depuis un autre
+compte connecté, avec un jeton d'API, en lecteur d'un partage et sans session, soit environ 14 000 requêtes. Aucune
+réponse ne doit montrer ni modifier ce que possède le propriétaire, et aucune ne doit être une erreur du serveur. Deux
+autres tests vérifient qu'un jeton privé d'un droit est refusé sur toutes les routes qui l'exigent, et qu'un jeton
+n'atteint jamais une route réservée à l'interface. Un troisième envoie les douze méthodes WebDAV vers les fichiers, les
+partages, les agendas et les carnets d'adresses d'un autre compte. Une nouvelle route est testée dès son ajout, sans
+toucher aux tests.
+
+**Analyse statique.** `scripts/Test-StaticAnalysis.ps1` lance Semgrep CE dans Docker et CodeQL avec ses requêtes
+`security-extended`, sur le C# et sur le TypeScript de l'interface. Lancez-le avant chaque version.
+
+```powershell
+./scripts/Test-StaticAnalysis.ps1 -CodeQL <chemin de codeql.exe>
+```
+
+Le script n'installe pas CodeQL. Téléchargez l'archive dans les versions publiées de `github/codeql-action`, comparez son
+SHA-256 à la somme publiée, puis donnez le chemin de `codeql.exe` (`codeql` sous Linux). Chaque résultat est corrigé, ou
+inscrit dans `security/accepted-sast.json` avec l'outil, la règle, le fichier et la raison. Tout autre résultat fait
+sortir le script avec le code 1. CodeQL ne lit pas les composants Svelte : c'est pourquoi `tests/Tidhold.Architecture.Tests`
+interdit le HTML brut dans l'interface (`{@html}`, `innerHTML`, `eval` et apparentés).
+
+| Paramètre | Défaut | Effet |
+|-----------|--------|-------|
+| `-CodeQL` | `codeql` | Chemin de la commande CodeQL. |
+| `-SemgrepImage` | `semgrep/semgrep:latest` | Image de Semgrep CE. |
+| `-SemgrepConfig` | `p/csharp`, `p/typescript`, `p/javascript`, `p/secrets`, `p/owasp-top-ten`, `p/dockerfile` | Jeux de règles de Semgrep. |
+| `-SkipSemgrep`, `-SkipCodeQL` | désactivé | Laisse de côté l'un des deux outils. |
+| `-OutputDirectory` | `<ARTIFACTS_ROOT>/Tidhold/sast/<date-heure>` | Dossier des rapports et des bases CodeQL. |
+
+Semgrep tourne sans envoyer de statistiques et lit les sources montées en lecture seule. Rien du code ne quitte la
+machine, hormis le téléchargement des jeux de règles.
+
+**Tests de mutation.** Stryker.NET modifie le code des fichiers qui décident des accès (contrôle des chemins, accès aux
+fichiers, partages, liens publics, droits des jetons), une modification à la fois, et lance les tests qui le couvrent.
+Une modification qu'aucun test ne remarque révèle un contrôle que les tests ne tiennent pas. Lancez-le avant chaque
+version, seul, car il occupe les sorties de compilation, et depuis le projet de tests du serveur pour laisser de côté les tests de navigateur :
+
+```powershell
+cd tests/Tidhold.Server.Tests
+dotnet tool run dotnet-stryker --config-file ../../stryker-config.json --output <dossier>
+```
+
+La liste des fichiers est dans `stryker-config.json`. Ouvrez `reports/mutation-report.html` dans le dossier de sortie et
+regardez d'abord les mutants survivants. Stryker relie un mutant aux tests qui exécutent son code dans le processus de
+test. Le code que seul le serveur de test exécute, comme `FileRequestResolver` ou `ShareAccessReader`, apparaît « sans
+couverture » alors que la matrice d'autorisation l'appelle sur chaque route : c'est une absence de mesure, pas une
+absence de test.
+
+**Revue adverse.** Avant chaque version, des revues indépendantes lisent chacune un domaine (connexion, fichiers et
+partages, liens publics, WebDAV, installation et mises à jour) avec une seule consigne : trouver un moyen d'entrer.
+Chaque constat devient un test qui échoue avant la correction.
 
 ## Tester le WebDAV avec un vrai client
 

@@ -12,8 +12,8 @@ Pour ouvrir cette page, cliquez sur vos initiales, en haut à droite de l'écran
 | <kbd>2</kbd> | **Stockage** | L'espace que vous occupez, corbeille comprise, et votre limite si vous en avez une. |
 | <kbd>3</kbd> | **Notifications** | Vous permet de recevoir un résumé de votre [activité](12-activity.fr.md) par e-mail ou dans l'application ntfy. |
 | <kbd>4</kbd> | **Présence dans la discussion** | Empêche tout le monde de voir si vous êtes en ligne. Voir [Présence](#présence). |
-| <kbd>5</kbd> | **Mot de passe** | Change votre mot de passe. Vos autres appareils sont alors déconnectés. |
-| <kbd>6</kbd> | **Se déconnecter partout** | Ferme toutes vos sessions, y compris celle-ci. |
+| <kbd>5</kbd> | **Mot de passe** | Change votre mot de passe. Vos autres appareils sont déconnectés, et vos mots de passe d'application et jetons d'API supprimés. |
+| <kbd>6</kbd> | **Se déconnecter partout** | Ferme toutes vos sessions, y compris celle-ci, et supprime vos mots de passe d'application et jetons d'API. |
 | <kbd>7</kbd> | **Clés d'accès** | Ajoute ou supprime une clé d'accès. |
 | <kbd>8</kbd> | **Application d'authentification** | Demande, après le mot de passe, un code affiché par une application de votre téléphone. |
 | <kbd>9</kbd> | **Mots de passe d'application** | Crée un mot de passe pour une application WebDAV, sur un ordinateur ou un téléphone. |

@@ -23,6 +23,25 @@ public sealed class ShareFollowTests
     }
 
     [Fact]
+    public async Task Move_WhenOnlyTheCaseOfTheNameChanges_KeepsTheShareWorking()
+    {
+        // On a file system that ignores case, the target path names the entry being renamed: forgetting what names the
+        // target would drop the entry's own share.
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        await ana.CreateFolderAsync("Holidays");
+        (await ana.UploadAsync("Holidays/beach.jpg")).Dispose();
+        var share = await ana.ShareAsync("Holidays");
+        (await ana.GrantAsync(share, "user", bob.UserId, "read")).Dispose();
+
+        using var move = await ana.MoveAsync("Holidays", "holidays");
+
+        move.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await bob.NamesAsync(string.Empty, share)).Should().Equal("beach.jpg");
+    }
+
+    [Fact]
     public async Task Move_WhenAGranteeMovesAFolderHoldingAnotherShare_KeepsThatShareWorking()
     {
         using var factory = new TidholdServerFactory();

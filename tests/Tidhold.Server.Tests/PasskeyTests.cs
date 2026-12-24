@@ -59,6 +59,18 @@ public sealed class PasskeyTests
     }
 
     [Fact]
+    public async Task Register_WhenNoOptionsWereAskedFirst_Answers400()
+    {
+        using var factory = new TidholdServerFactory();
+        await factory.CreateUserAsync(UserName);
+        using var session = await SignedInSessionAsync(factory);
+
+        using var response = await session.PostAsync("/api/account/passkeys", new { credential = "{\"id\":\"x\"}", name = "Phone", currentPassword = AccountSeeder.Password }, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task SignIn_WithARegisteredPasskey_OpensASessionWithTwoFactors()
     {
         using var factory = new TidholdServerFactory();
