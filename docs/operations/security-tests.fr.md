@@ -1,11 +1,13 @@
 # Lancer les tests de sécurité
 
 Le script `scripts/Test-Security.ps1` attaque une copie jetable de Tidhold avec OWASP ZAP, Nuclei, Schemathesis et un
-fuzzer WebDAV, CalDAV et CardDAV. Si vous le lui demandez, il vérifie aussi avec testssl.sh la configuration TLS du frontal de votre serveur en production.
-Lancez-le avant chaque version, ainsi qu'après toute modification de la connexion, des en-têtes ou des pages publiques.
-Ces choix sont justifiés dans les ADR 0014 et 0053. Le script `scripts/Test-Fuzz.ps1` soumet quant à lui les analyseurs
-eux-mêmes à du fuzzing (voir [Fuzzing des analyseurs](#fuzzing-des-analyseurs)). Les tests des droits d'accès, l'analyse
-statique et les tests de mutation sont décrits dans [Tests d'accès, analyse statique et tests de mutation](#tests-daccès-analyse-statique-et-tests-de-mutation).
+fuzzer WebDAV, CalDAV et CardDAV. Si vous le lui demandez, il vérifie aussi avec testssl.sh la configuration TLS du
+frontal de votre serveur en production. Lancez-le avant chaque version, ainsi qu'après toute modification de la
+connexion, des en-têtes ou des pages publiques. Ces choix sont justifiés dans les ADR 0014 et 0053. Le script
+`scripts/Test-Fuzz.ps1` soumet quant à lui les analyseurs eux-mêmes à du fuzzing (voir
+[Fuzzing des analyseurs](#fuzzing-des-analyseurs)). Les tests des droits d'accès, l'analyse statique et les tests de
+mutation sont décrits dans
+[Tests d'accès, analyse statique et tests de mutation](#tests-daccès-analyse-statique-et-tests-de-mutation).
 
 ## Ce que fait le script
 
@@ -38,8 +40,8 @@ statique et les tests de mutation sont décrits dans [Tests d'accès, analyse st
      document. Les routes WebDAV sont laissées de côté : le document donne leurs chemins sans leurs paramètres, et elles
      sont couvertes par le fuzzer WebDAV, les tests d'intégration et litmus.
    - **Fuzzer WebDAV** : des requêtes tirées d'une graine et envoyées à WebDAV, CalDAV et CardDAV, avec des mots de
-     passe d'application (voir [Fuzzing de WebDAV, CalDAV et CardDAV](#fuzzing-de-webdav-caldav-et-carddav)). Il tourne
-     sur la machine hôte, pas dans Docker.
+     passe d'application (voir [Fuzzing de WebDAV, CalDAV et CardDAV](#fuzzing-de-webdav-caldav-et-carddav)). Il
+     s'exécute sur la machine hôte, pas dans Docker.
    - **testssl.sh**, seulement avec `-TlsHost` : protocoles, suites de chiffrement, certificat et failles TLS connues
      de l'hôte indiqué.
 4. Il vérifie que la session de l'administrateur fonctionne toujours, pour s'assurer que les analyses n'ont pas
@@ -56,15 +58,14 @@ bloqués. Ces protections sont vérifiées par les tests d'intégration.
 ## Prérequis
 
 - Docker Desktop, démarré, sauf si ZAP, Nuclei et Schemathesis sont tous trois désactivés et que `-TlsHost` n'est pas
-  indiqué. Les conteneurs accèdent à l'instance, sur l'adresse de bouclage de l'hôte, par
-  `host.docker.internal`, que fournit Docker Desktop. Sous Linux, depuis ses conteneurs, Docker Engine ne peut pas
-  joindre un serveur qui n'écoute que sur l'adresse de bouclage : l'exécution s'arrête alors dès que le premier scanner
-  échoue à se connecter.
+  indiqué. Les conteneurs accèdent à l'instance, sur l'adresse de bouclage de l'hôte, par `host.docker.internal`, que
+  fournit Docker Desktop. Sous Linux, les conteneurs de Docker Engine ne peuvent pas joindre un serveur qui n'écoute que
+  sur l'adresse de bouclage : l'exécution s'arrête alors dès que le premier scanner échoue à se connecter.
 - Le SDK .NET et Node.js, comme pour compiler le serveur.
 - Le certificat de développement .NET, approuvé : `dotnet dev-certs https --trust`.
 - Les images `zaproxy/zap-stable`, `projectdiscovery/nuclei`, `schemathesis/schemathesis:stable` et
-  `ghcr.io/testssl/testssl.sh:3.2`. Docker les télécharge au premier lancement (environ 5 Go). Lors de son premier lancement, Nuclei télécharge aussi ses modèles depuis GitHub
-  et les conserve dans le volume Docker `tidhold-nuclei`.
+  `ghcr.io/testssl/testssl.sh:3.2`. Docker les télécharge au premier lancement (environ 5 Go). Au premier lancement,
+  Nuclei télécharge aussi ses modèles depuis GitHub et les conserve dans le volume Docker `tidhold-nuclei`.
 
 ## Lancement
 
@@ -112,7 +113,7 @@ Le script se termine par un résumé, également écrit dans le fichier `summary
 - **NOT RUN** (code de sortie 3) : aucun rapport n'a été trouvé, par exemple si vous avez passé à la fois `-SkipZap`,
   `-SkipNuclei`, `-SkipSchemathesis` et `-SkipDavFuzz`. Rien n'a été analysé.
 
-Les rapports complets se trouvent dans le même dossier : `zap-api.html`, `zap-baseline.html`, `zap-public.html` (à
+Les rapports détaillés se trouvent dans le même dossier : `zap-api.html`, `zap-baseline.html`, `zap-public.html` (à
 ouvrir dans un navigateur), `nuclei.jsonl`, `schemathesis.xml`, `dav-fuzz.json` accompagné des requêtes à rejouer
 rangées dans `dav-fuzz/`, `testssl.json`, ainsi que `server.log` et `security.log`, produits par l'instance.
 
@@ -130,9 +131,11 @@ commit avec autant de soin que du code :
 }
 ```
 
-`tool` vaut `zap`, `nuclei`, `schemathesis`, `dav-fuzz` ou `testssl`. `id` est l'identifiant du plugin ZAP, du modèle
-Nuclei, le code du contrôle Schemathesis (par exemple `ST101`), le type de constat du fuzzer WebDAV (par exemple
-`dav-500`) ou l'identifiant du contrôle testssl.sh, tel qu'il apparaît dans le résumé. Les constats de Schemathesis sont classés selon ce que vérifie le contrôle :
+`tool` vaut `zap`, `nuclei`, `schemathesis`, `dav-fuzz` ou `testssl`. `id` est, selon l'outil, l'identifiant du
+plugin ZAP, l'identifiant du modèle Nuclei, le code du contrôle Schemathesis (par exemple `ST101`), le type de constat
+du fuzzer WebDAV (par exemple `dav-500`) ou l'identifiant du contrôle testssl.sh, tel qu'il apparaît dans le résumé.
+
+Le risque d'un constat de Schemathesis dépend de ce que vérifie le contrôle :
 
 - critiques : authentification non exigée ou objet d'un autre utilisateur (`ST401`, `ST402`) ;
 - élevés : erreurs du serveur (`ST101`, `ST102`, `ST121`) et serveur qui ne répond plus ;
@@ -156,7 +159,7 @@ l'instance jetable :
 
 1. Avec la session et le mot de passe du scanner, elle crée deux mots de passe d'application, l'un pour les fichiers,
    l'autre pour les agendas et les contacts. Elle crée aussi un agenda et un carnet d'adresses, que visent ensuite ses
-   rapports et ses envois.
+   requêtes `REPORT` et ses envois.
 2. Elle dépose dans le sous-dossier `dav-fuzz/` du dossier des rapports un fichier témoin, qui contient un jeton tiré au
    hasard.
 3. Pendant `-DavFuzzSeconds`, elle envoie une requête à la fois, tirée de la graine `-DavFuzzSeed` :
@@ -183,7 +186,7 @@ disparaître.
 | Id | Risque | Levé quand |
 |----|--------|------------|
 | `dav-500` | élevé | Le serveur a répondu 500. |
-| `dav-5xx` | élevé | Le serveur a répondu un autre code 5xx que son code ne renvoie pas volontairement. Sont attendus : 502 à un `COPY` ou un `MOVE` vers un autre espace WebDAV, 507 quand l'espace est plein, 503 à un `LOCK` au-delà du nombre de verrous permis au compte et 503 accompagné de `Retry-After`. |
+| `dav-5xx` | élevé | Le serveur a répondu un autre code 5xx, que son code ne renvoie jamais volontairement. Sont attendus : 502 à un `COPY` ou un `MOVE` vers un autre espace WebDAV, 507 quand l'espace est plein, 503 à un `LOCK` au-delà du nombre de verrous permis au compte et 503 accompagné de `Retry-After`. |
 | `dav-hang` | moyen | Aucune réponse n'est arrivée dans le délai `-DavFuzzTimeoutSeconds`, ou la connexion a été perdue. Une connexion perdue pendant l'envoi d'un corps de plus de 16 Kio, la plus petite limite d'une route, est attendue : le serveur peut refuser la requête sans lire son corps. |
 | `dav-xxe` | critique | Une réponse contenait le jeton du fichier témoin : une entité XML a lu un fichier du serveur. |
 | `dav-unready` | élevé | L'instance ne répondait plus à `/health/ready` après l'exécution. |
@@ -194,21 +197,22 @@ provoqué. La première d'entre elles est conservée dans `dav-fuzz/<id>-<numér
 `<id>-<numéro>.body`. L'erreur telle que le serveur l'a consignée, avec sa pile d'appels, se trouve dans le fichier
 `server.log` du dossier des rapports.
 
-Pour rejouer une requête, démarrez une instance comme le fait le script, ou gardez celle d'une exécution, puis ouvrez le
-fichier `.http` dans Visual Studio, dans Rider ou dans VS Code avec l'extension REST Client. Donnez à `@origin` l'adresse
-de l'instance et remplacez `[redacted]` par le mot `Basic`, une espace, puis l'encodage Base64 de
-`scanner:<mot de passe d'application>`, en prenant un mot de passe de la portée que nomme le fichier. Ces fichiers ne
+Pour rejouer une requête, démarrez une instance comme le fait le script, ou gardez celle d'une exécution. Ouvrez ensuite
+le fichier `.http` dans Visual Studio, dans Rider ou dans VS Code avec l'extension REST Client. Donnez à `@origin`
+l'adresse de l'instance. Remplacez `[redacted]` par le mot `Basic`, un espace, puis l'encodage Base64 de
+`scanner:<mot de passe d'application>`, avec un mot de passe de la portée que nomme le fichier. Ces fichiers ne
 contiennent jamais de mot de passe d'application ni de cookie. Avec curl, reprenez la méthode, le chemin et les en-têtes
-indiqués dans le fichier, ajoutez `--data-binary @<id>-<numéro>.body`, ainsi que `--path-as-is` pour que curl ne résolve
-pas les segments `..` envoyés par le fuzzer. Pour renvoyer toute l'exécution, redonnez au script la même valeur de
-`-DavFuzzSeed` : les requêtes arrivent dans le même ordre. Seuls changent les adresses de l'agenda et du carnet
-d'adresses et les jetons de verrou, que chaque instance choisit elle-même. Le nombre de requêtes envoyées en
-`-DavFuzzSeconds` dépend, lui, de la machine.
+indiqués dans le fichier, puis ajoutez `--data-binary @<id>-<numéro>.body` et `--path-as-is`, pour que curl ne résolve
+pas les segments `..` envoyés par le fuzzer.
+
+Pour renvoyer toute l'exécution, redonnez au script la même valeur de `-DavFuzzSeed`. Les requêtes arrivent dans le même
+ordre. Seuls changent les adresses de l'agenda et du carnet d'adresses et les jetons de verrou, car chaque instance
+choisit les siens. Le nombre de requêtes envoyées en `-DavFuzzSeconds` dépend, lui, de la machine.
 
 ## Fuzzing des analyseurs
 
-Le script `scripts/Test-Fuzz.ps1` soumet les analyseurs de Tidhold à des entrées qu'AFL++ génère et transforme, en
-s'orientant d'après le code que chaque entrée atteint. Les cibles sont les analyseurs qui lisent des octets choisis par
+Le script `scripts/Test-Fuzz.ps1` soumet les analyseurs de Tidhold à des entrées qu'AFL++ génère et transforme, en se
+guidant sur le code que chaque entrée atteint. Les cibles sont les analyseurs qui lisent des octets choisis par
 d'autres :
 
 - les objets d'agenda et les contacts (`icalendar`, `vcard`) ;
@@ -250,22 +254,22 @@ rangés dans `fuzz/corpus/<cible>`.
 | `-Image` | `tidhold-fuzz` | Nom de l'image construite à partir de `fuzz/Dockerfile`. |
 | `-OutputDirectory` | `<ARTIFACTS_ROOT>/Tidhold/fuzz/<date-heure>` | Dossier de sortie d'AFL++. |
 
-Une entrée qui a fait lever à un analyseur une exception qu'il ne traite pas, ou qui l'a fait tourner au-delà du délai,
-est copiée dans `fuzz/findings/<cible>`, et le script se termine avec le code 1. Le projet `tests/Tidhold.Fuzz.Tests`
-rejoue à chaque compilation tous les exemples de départ et toutes ces entrées : tant que l'analyseur n'est pas corrigé,
-`verify.ps1` échoue. Une fois la correction faite, gardez le fichier, qui sert alors de test de non-régression. Un
-exemple qui atteint une partie d'un analyseur que les autres n'atteignent pas peut être ajouté à `fuzz/corpus/<cible>`.
+Quand une entrée provoque dans un analyseur une exception qu'il ne gère pas, ou le fait dépasser le délai, elle est
+copiée dans `fuzz/findings/<cible>` et le script se termine avec le code 1. Le projet `tests/Tidhold.Fuzz.Tests` rejoue
+à chaque compilation tous les exemples de départ et toutes ces entrées. Tant que l'analyseur n'est pas corrigé,
+`verify.ps1` échoue. Une fois la correction faite, gardez le fichier : il sert de test de non-régression. Vous pouvez
+ajouter à `fuzz/corpus/<cible>` un exemple qui atteint une partie d'un analyseur que les autres n'atteignent pas.
 
 ## Tests d'accès, analyse statique et tests de mutation
 
 Les scanners et les fuzzers voient ce que voit quelqu'un de l'extérieur. Ils ne savent pas qu'un fichier appartient à
 un compte et pas à un autre. Quatre contrôles de plus couvrent ce terrain (ADR 0057).
 
-**Matrice d'autorisation.** `tests/Tidhold.Server.Tests/Authorization` tourne dans `verify.ps1`. Elle relève toutes les
+**Matrice d'autorisation.** `tests/Tidhold.Server.Tests/Authorization` s'exécute dans `verify.ps1`. Elle relève toutes les
 routes du serveur en marche et appelle chacune avec les identifiants et les chemins d'un autre compte : depuis un autre
 compte connecté, avec un jeton d'API, en lecteur d'un partage et sans session, soit environ 14 000 requêtes. Aucune
 réponse ne doit montrer ni modifier ce que possède le propriétaire, et aucune ne doit être une erreur du serveur. Deux
-autres tests vérifient qu'un jeton privé d'un droit est refusé sur toutes les routes qui l'exigent, et qu'un jeton
+autres tests vérifient qu'un jeton auquel manque un droit est refusé sur toutes les routes qui l'exigent, et qu'un jeton
 n'atteint jamais une route réservée à l'interface. Un troisième envoie les douze méthodes WebDAV vers les fichiers, les
 partages, les agendas et les carnets d'adresses d'un autre compte. Une nouvelle route est testée dès son ajout, sans
 toucher aux tests.
@@ -279,9 +283,10 @@ toucher aux tests.
 
 Le script n'installe pas CodeQL. Téléchargez l'archive dans les versions publiées de `github/codeql-action`, comparez son
 SHA-256 à la somme publiée, puis donnez le chemin de `codeql.exe` (`codeql` sous Linux). Chaque résultat est corrigé, ou
-inscrit dans `security/accepted-sast.json` avec l'outil, la règle, le fichier et la raison. Tout autre résultat fait
-sortir le script avec le code 1. CodeQL ne lit pas les composants Svelte : c'est pourquoi `tests/Tidhold.Architecture.Tests`
-interdit le HTML brut dans l'interface (`{@html}`, `innerHTML`, `eval` et apparentés).
+inscrit dans `security/accepted-sast.json` avec l'outil, la règle, le fichier et la raison. Un résultat qui n'est ni
+corrigé ni inscrit fait sortir le script avec le code 1. CodeQL ne lit pas les composants Svelte : c'est pourquoi
+`tests/Tidhold.Architecture.Tests` interdit le HTML brut dans l'interface (`{@html}`, `innerHTML`, `eval` et
+apparentés).
 
 | Paramètre | Défaut | Effet |
 |-----------|--------|-------|
@@ -291,13 +296,14 @@ interdit le HTML brut dans l'interface (`{@html}`, `innerHTML`, `eval` et appare
 | `-SkipSemgrep`, `-SkipCodeQL` | désactivé | Laisse de côté l'un des deux outils. |
 | `-OutputDirectory` | `<ARTIFACTS_ROOT>/Tidhold/sast/<date-heure>` | Dossier des rapports et des bases CodeQL. |
 
-Semgrep tourne sans envoyer de statistiques et lit les sources montées en lecture seule. Rien du code ne quitte la
+Semgrep s'exécute sans envoyer de statistiques et lit les sources montées en lecture seule. Rien du code ne quitte la
 machine, hormis le téléchargement des jeux de règles.
 
 **Tests de mutation.** Stryker.NET modifie le code des fichiers qui décident des accès (contrôle des chemins, accès aux
 fichiers, partages, liens publics, droits des jetons), une modification à la fois, et lance les tests qui le couvrent.
-Une modification qu'aucun test ne remarque révèle un contrôle que les tests ne tiennent pas. Lancez-le avant chaque
-version, seul, car il occupe les sorties de compilation, et depuis le projet de tests du serveur pour laisser de côté les tests de navigateur :
+Une modification qu'aucun test ne remarque révèle un contrôle que les tests ne protègent pas. Lancez-le avant chaque
+version, seul, car il utilise les sorties de compilation. Lancez-le depuis le projet de tests du serveur, pour laisser de
+côté les tests de navigateur :
 
 ```powershell
 cd tests/Tidhold.Server.Tests
@@ -327,8 +333,8 @@ d'entité, des écritures conditionnelles ou de la limite de dossier des mots de
 
 Le script publie le serveur, le démarre sur un réseau Docker privé dans un conteneur limité à 1 processeur et 512 Mo, puis
 crée un compte, un dossier `Phone`, un fichier hors de ce dossier et deux mots de passe d'application. L'un ouvre tout le
-compte, l'autre seulement `Phone`. Il démarre ensuite rclone (image `rclone/rclone`) sur le même réseau. Le dépôt distant
-est décrit par les variables d'environnement du backend `webdav` (`vendor` à `other`, mot de passe obscurci). Les
+compte, l'autre seulement `Phone`. Il démarre ensuite rclone (image `rclone/rclone`) sur le même réseau. Le stockage
+distant est défini par les variables d'environnement du backend `webdav` (`vendor` à `other`, mot de passe obscurci). Les
 identifiants sont générés à chaque exécution et jamais affichés. Les conteneurs, le volume et le réseau sont supprimés à la
 fin, même si une vérification échoue. Le code de sortie est 1 dès qu'une vérification échoue.
 
@@ -336,7 +342,7 @@ fin, même si une vérification échoue. Le code de sortie est 1 dès qu'une vé
 |--------|--------------------|
 | Opérations de base | `copyto` envoie un fichier, `lsjson` le liste avec sa taille, `cat` rend les mêmes octets, `moveto` le renomme, `deletefile` le supprime et le fichier arrive dans la corbeille. |
 | Gros fichier | Un fichier de 50 Mo (`-LargeFileMegabytes`) revient avec le même SHA-256, et `rclone check --download` ne trouve aucune différence. |
-| Limite de dossier | Avec le mot de passe limité, `lsf` à la racine ne montre que le contenu de `Phone`. Une écriture arrive dans `Phone`. `../`, les segments `..` encodés et un fichier hors du dossier sont refusés. `/dav-shares/` répond 404, alors qu'il répond 207 au mot de passe complet. |
+| Limite de dossier | Avec le mot de passe limité, `lsf` à la racine ne montre que le contenu de `Phone`. Une écriture arrive dans `Phone`. `../`, les segments `..` encodés et un fichier hors du dossier sont refusés. `/dav-shares/` répond 404, alors qu'il répond 207 au mot de passe qui ouvre tout le compte. |
 | Étiquettes d'entité | `HEAD` et `PROPFIND` donnent la même étiquette forte. Un `PUT` ou un `DELETE` avec l'étiquette d'une version plus ancienne répond 412 et ne change rien. `If-None-Match: *` sur un fichier existant répond 412. Un `PUT` avec l'étiquette actuelle réussit. La même vérification passe par rclone avec `--header-upload "If-Match: <étiquette>"`. |
 | Mot de passe détaché | Une fois `Phone` supprimé par l'API, le mot de passe limité reçoit 404 et rclone échoue. Recréer `Phone` ne le ramène pas, et le compte affiche le mot de passe comme détaché. |
 

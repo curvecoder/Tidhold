@@ -8,20 +8,20 @@ décrits dans la [référence de configuration](configuration.fr.md), et l'utili
 
 ## 1. Objectif et contraintes
 
-Tidhold est un cloud de fichiers auto-hébergé pour une famille. Il offre le stockage de fichiers, le partage entre
-comptes, les liens publics, un espace de discussion et un accès WebDAV. Il fonctionne dans un petit conteneur Linux, derrière un
-reverse proxy. Quelques contraintes guident sa conception :
+Tidhold est un cloud de fichiers auto-hébergé pour une famille : fichiers, partages entre comptes, liens publics,
+discussion et accès WebDAV. Il s'exécute dans un petit conteneur Linux, derrière un reverse proxy. Quelques contraintes
+guident sa conception :
 
 - **Un seul processus.** Un serveur ASP.NET Core (.NET 10) sert l'API, l'interface Svelte compilée, WebDAV et les pages
   des liens publics. Il n'y a ni PHP, ni Redis, ni cron, ni serveur de base de données séparé. Les tâches
   d'arrière-plan s'exécutent dans ce même processus.
-- **Peu de mémoire.** Le service utilise le ramasse-miettes en mode station de travail (`DOTNET_gcServer=0`). Les traitements
-  coûteux, comme les miniatures et les conversions de documents, sont limités en nombre. La discussion et WebDAV
-  peuvent être désactivés si vous ne vous en servez pas.
+- **Peu de mémoire.** Le service utilise le ramasse-miettes en mode station de travail (`DOTNET_gcServer=0`). Le nombre
+  de traitements coûteux, comme les miniatures et les conversions de documents, est limité. Vous pouvez désactiver la
+  discussion et WebDAV si vous ne vous en servez pas.
 - **SQLite pour les métadonnées, le disque pour les fichiers.** Les fichiers restent des fichiers ordinaires rangés
   dans des dossiers. Vous pouvez les lire et les sauvegarder sans Tidhold.
-- **La sécurité d'abord.** Le serveur est exposé à Internet par l'intermédiaire du proxy. Chaque limite est un réglage
-  avec une valeur par défaut sûre, vérifiée au démarrage, et une instance refuse tout ce qu'elle n'attend pas. Voir
+- **La sécurité d'abord.** Le serveur est exposé à Internet derrière le proxy. Chaque limite est un réglage, avec une
+  valeur par défaut sûre vérifiée au démarrage. Une instance refuse tout ce qu'elle n'attend pas. Voir
   [Modèle de sécurité](#5-modèle-de-sécurité).
 
 ## 2. Composants
@@ -74,7 +74,8 @@ pages ouvertes par un lien public sont produites par le serveur lui-même, sans 
 Le serveur est un monolithe modulaire ([ADR 0002](adr/0002-modular-monolith.md)). Chaque dossier de
 `src/Tidhold.Server` correspond à une fonctionnalité et regroupe ses points d'accès, ses services, ses classes de
 réglages et ses méthodes d'enregistrement (`AddTidhold...` et `MapTidhold...`), que `Program.cs` appelle tour à tour.
-La discussion, WebDAV et les agendas peuvent être désactivés. Un module désactivé n'expose aucune route, et l'interface le masque.
+La discussion, WebDAV et les agendas peuvent être désactivés. Un module désactivé n'expose aucune route, et l'interface
+le masque.
 
 | Dossier | Responsabilité |
 |---------|----------------|
@@ -171,23 +172,24 @@ fournis), avec les réglages par défaut :
 ├── setup-code                  seulement tant qu'aucun compte n'existe
 ├── update-failure.json         laissé par tidholdctl après une mise à jour annulée, lu au démarrage suivant
 └── files/                      l'emplacement de stockage Default
-    ├── homes/<id utilisateur>/                  dossier personnel de chaque utilisateur
-    ├── trash/<id utilisateur>/<id entrée>/<nom>  un fichier ou dossier supprimé
-    ├── trash/<id utilisateur>/<id version>/content  une version précédente d'un fichier remplacé
-    ├── trash/.restoring/       entrées en cours de restauration
-    ├── deleted/<id fiche>/home, trash           fichiers d'un compte supprimé
-    ├── .uploads/<id>.part      envois en cours
-    ├── .moves/<id déplacement>/  dossier personnel en cours de copie vers cet emplacement
-    └── .moved/<id déplacement>/  dossier personnel mis de côté après son déplacement
+    ├── homes/<id utilisateur>/                       dossier personnel de chaque utilisateur
+    ├── trash/<id utilisateur>/<id entrée>/<nom>      un fichier ou un dossier supprimé
+    ├── trash/<id utilisateur>/<id version>/content   une version précédente d'un fichier remplacé
+    ├── trash/.restoring/                             entrées en cours de restauration
+    ├── deleted/<id fiche>/home, trash                fichiers d'un compte supprimé
+    ├── .uploads/<id>.part                            envois en cours
+    ├── .moves/<id déplacement>/                      dossier personnel en cours de copie vers cet emplacement
+    └── .moved/<id déplacement>/                      dossier personnel mis de côté après son déplacement
 ```
 
 Tous les emplacements de stockage ont la même organisation sous leur racine. La corbeille et les versions précédentes
 d'un fichier restent dans l'emplacement du dossier personnel d'où elles viennent. Une suppression se résume donc à un
 renommage sur le même disque ([ADR 0019](adr/0019-trash.md), [ADR 0028](adr/0028-file-versions.md)). Un envoi est
-d'abord écrit dans `.uploads`, puis déplacé à sa destination une fois terminé. Un transfert interrompu ne laisse jamais de
-fichier à moitié écrit dans un dossier personnel. Le dossier personnel et la corbeille d'un compte supprimé sont mis de
-côté sous `deleted/` jusqu'à ce qu'un administrateur les retire ([ADR 0020](adr/0020-account-deletion.md)). Le quota
-d'un compte inclut son dossier personnel et sa corbeille ([ADR 0021](adr/0021-storage-quotas.md)).
+d'abord écrit dans `.uploads`, puis déplacé à sa destination une fois reçu en entier. Un transfert interrompu ne laisse
+donc jamais de fichier à moitié écrit dans un dossier personnel. Le dossier personnel et la corbeille d'un compte
+supprimé sont mis de côté sous `deleted/` jusqu'à ce qu'un administrateur les retire
+([ADR 0020](adr/0020-account-deletion.md)). Le quota d'un compte inclut son dossier personnel et sa corbeille
+([ADR 0021](adr/0021-storage-quotas.md)).
 
 Hors du dossier de données :
 
@@ -216,10 +218,10 @@ d'installation à usage unique. Tant qu'aucun compte n'existe, ce code est écri
 journal : personne d'autre ne peut donc prendre possession d'une instance neuve. Les autres comptes sont créés par un
 administrateur, et leur titulaire choisit son mot de passe à partir d'un lien d'invitation.
 
-Le cookie de session et les autres cookies sont `Secure`, `HttpOnly` et `SameSite=Strict`, et leur nom commence par
-défaut par `__Host-`. Une session dure `Tidhold:Accounts:SessionLifetime` et elle est régulièrement comparée à son
-compte. Un changement de mot de passe, une déconnexion de partout ou la désactivation du compte met ainsi fin aux
-autres sessions.
+Le cookie de session et les autres cookies sont `Secure`, `HttpOnly` et `SameSite=Strict`. Par défaut, leur nom porte
+le préfixe `__Host-`. Une session dure `Tidhold:Accounts:SessionLifetime`. À intervalle fixe, le serveur la revérifie
+auprès de son compte. Un changement de mot de passe, l'action « Se déconnecter partout » ou la désactivation du compte
+met donc fin aux autres sessions.
 
 Le second facteur peut être une application d'authentification (TOTP), avec des codes de secours, ou une clé d'accès.
 Une connexion par clé d'accès vaut pour les deux facteurs.
@@ -229,15 +231,15 @@ Une connexion par clé d'accès vaut pour les deux facteurs.
 - Un compte est verrouillé après `Tidhold:SignInProtection:AccountMaxFailures` échecs. Une adresse l'est après
   `AddressMaxFailures` échecs, quels que soient les comptes essayés. La durée du verrouillage double à chaque
   verrouillage consécutif, jusqu'à un maximum.
-- Les vérifications de mot de passe passent une par une pour une même adresse et pour un même compte. Une rafale
+- Les vérifications de mot de passe s'exécutent une à la fois pour chaque adresse et pour chaque compte. Une rafale
   d'essais en parallèle ne peut donc pas contourner les compteurs.
 - Quand le compte n'existe pas ou qu'il est verrouillé, le serveur prend quand même le temps d'une vérification de mot
   de passe. Le temps de réponse ne révèle donc pas quels noms d'utilisateur existent.
 - La limitation de débit admet `Tidhold:RateLimiting:PermitLimit` requêtes par période : par compte pour un utilisateur
   connecté, sinon par adresse. Par défaut, les clients IPv6 sont comptés par réseau `/64`. Une requête refusée reçoit
   une erreur 429 avec `Retry-After`.
-- La liste de blocage refuse des réseaux entiers avant tout autre traitement. Une adresse bloquée à plusieurs reprises
-  y entre pour un temps ([ADR 0039](adr/0039-allowed-networks-and-automatic-bans.md)).
+- La liste de blocage refuse des réseaux entiers avant tout autre traitement. Une adresse verrouillée à plusieurs
+  reprises y est ajoutée pour un temps ([ADR 0039](adr/0039-allowed-networks-and-automatic-bans.md)).
 - Si la liste de l'espace connecté n'est pas vide, toute requête venue d'un autre réseau reçoit une erreur 403, sauf
   pour les pages des liens et les contrôles de santé.
 
@@ -270,24 +272,27 @@ Un administrateur sans second facteur ne peut donc pas y accéder.
 ### WebDAV et mots de passe d'application
 
 WebDAV n'accepte que l'authentification HTTP Basic avec un mot de passe d'application
-([ADR 0027](adr/0027-webdav-with-app-passwords.md)). Un mot de passe d'application compte 160 bits aléatoires. Il n'est
-affiché qu'une fois, il est enregistré sous forme d'empreinte SHA-256 et ne donne accès qu'aux fichiers. Chacun peut
-être révoqué séparément. Un mauvais mot de passe d'application compte contre l'adresse comme une connexion échouée.
+([ADR 0027](adr/0027-webdav-with-app-passwords.md)). Un mot de passe d'application est formé de 160 bits aléatoires. Il
+n'est affiché qu'une fois, il est enregistré sous forme d'empreinte SHA-256 et ne donne accès qu'aux fichiers. Chacun
+peut être révoqué séparément. Un mauvais mot de passe d'application compte contre l'adresse, comme une connexion
+échouée.
 
 Un mot de passe d'application créé pour les agendas et contacts n'ouvre qu'eux, jamais un fichier
 ([ADR 0045](adr/0045-calendars-and-contacts.md)). Un mot de passe limité à un dossier n'ouvre aucun agenda. Les
 requêtes CalDAV et CardDAV sont lues avec les DTD interdites et sans résolveur, dans des limites de taille par requête
 et par objet enregistré. Un corps qui imbrique plus de 32 éléments est refusé avant d'être chargé. Les événements et les
-fiches comptent dans le quota de stockage du propriétaire de l'agenda, et les rapports lisent les objets par lots. Chaque agenda ou carnet d'adresses n'est ouvert que par son propriétaire ou par un partage
-accordé à l'appelant ou à l'un de ses groupes. Tout le reste répond 404 : un compte ne peut donc pas savoir qu'un
-agenda d'un autre compte existe.
+fiches comptent dans le quota de stockage du propriétaire de l'agenda, et les rapports lisent les objets par lots.
+
+Chaque agenda ou carnet d'adresses n'est ouvert que par son propriétaire ou par un partage accordé à l'appelant ou à l'un
+de ses groupes. Tout le reste répond 404 : un compte ne peut donc pas savoir qu'un agenda d'un autre compte existe.
 
 ### Liens publics et liens de dépôt
 
-Un lien public contient un jeton de 256 bits aléatoires. Seule son empreinte SHA-256 est enregistrée, et le jeton n'est
-affiché qu'une fois. Chaque lien a une date d'expiration. Il peut aussi avoir un mot de passe, haché par le service de hachage
-d'Identity, et une limite de téléchargements ([ADR 0010](adr/0010-public-links.md)). Après plusieurs
-mauvais mots de passe, le lien est verrouillé un moment, quelles que soient les adresses d'où viennent les essais.
+Un lien public porte un jeton de 256 bits aléatoires. Seule son empreinte SHA-256 est enregistrée, et le jeton n'est
+affiché qu'une fois. Chaque lien a une date d'expiration. Il peut aussi avoir un mot de passe, haché avec le
+hacheur de mots de passe d'Identity, et une limite de téléchargements ([ADR 0010](adr/0010-public-links.md)). Après
+plusieurs mauvais mots de passe, le lien est verrouillé un moment, quelles que soient les adresses d'où viennent les
+essais.
 
 Un lien de dépôt permet à des visiteurs d'envoyer des fichiers dans un dossier, jusqu'à une taille totale
 ([ADR 0032](adr/0032-drop-links.md)). Les pages destinées aux visiteurs ne contiennent aucun script. Un fichier
@@ -340,8 +345,8 @@ locaux.
 Les clés Data Protection protègent les cookies de session et les jetons anti-falsification. Elles sont conservées dans
 `keys/` sous un nom d'application fixe, pour que chaque version puisse lire ce que la précédente a protégé
 ([ADR 0016](adr/0016-data-protection-keys.md)). Le dossier est réservé au compte du service, et le serveur refuse de
-démarrer s'il ne peut pas y écrire. Sous Linux, les clés elles-mêmes ne sont pas chiffrées : les droits du dossier sont
-donc essentiels.
+démarrer s'il ne peut pas y écrire. Sous Linux, les clés elles-mêmes ne sont pas chiffrées, d'où l'importance des droits
+du dossier.
 
 Avec ces clés, le serveur chiffre les secrets de second facteur conservés par Identity et les réglages secrets
 enregistrés dans la base. Une copie de la base seule ne livre donc ni les uns ni les autres. Le chiffrement des
@@ -366,7 +371,7 @@ requête. Leurs réglages sont décrits dans la [référence de configuration](c
 | `KeyFolderStartupCheck` | `Security` | Au démarrage | Empêche le démarrage si le serveur ne peut pas écrire dans le dossier des clés. |
 | `DatabaseMigrator` | `Data` | Au démarrage | Copie la base dans `backups/` quand la version modifie un schéma existant, puis migre la base. Conserve `Tidhold:Database:BackupsToKeep` copies. |
 | `UploadLeftoverStartup` | `Files` | Au démarrage | Supprime les fichiers partiels des envois interrompus par un arrêt ou un plantage. |
-| `TrashPurgeWorker` | `Files` | Au démarrage, puis à chaque intervalle `Tidhold:Trash:PurgeInterval` | Termine le nettoyage de ce qu'un arrêt a laissé à mi-chemin dans la corbeille, puis supprime les entrées de la corbeille et les versions précédentes dont la durée de conservation est écoulée. |
+| `TrashPurgeWorker` | `Files` | Au démarrage, puis à chaque intervalle `Tidhold:Trash:PurgeInterval` | Nettoie ce qu'un arrêt a laissé à mi-chemin dans la corbeille, puis supprime les entrées de la corbeille et les versions précédentes dont la durée de conservation est écoulée. |
 | `HomeMoveWorker` | `Files` | Au démarrage, puis à la demande | Reprend un déplacement interrompu, puis exécute un par un les déplacements de dossiers personnels en attente. |
 | `PreviewCacheTrimmer` | `Previews` | Au démarrage, puis à chaque intervalle `Tidhold:Thumbnails:CacheTrimInterval` | Supprime les dossiers de travail restants, puis ramène les caches de miniatures et de documents à leur taille maximale, en commençant par les éléments utilisés le moins récemment. |
 | `SecretsAtRestUpgrade` | `Accounts` | Au démarrage | Chiffre les secrets de second facteur qu'une version antérieure a enregistrés en clair. |
@@ -375,7 +380,7 @@ requête. Leurs réglages sont décrits dans la [référence de configuration](c
 | `UserRequestLimitsLoader` | `Network` | Au démarrage | Charge les limites de requêtes propres à certains comptes. |
 | `OperationsMonitor` | `Operations` | Au démarrage, puis à chaque intervalle `Tidhold:Notifications:CheckInterval` | Envoie une alerte en cas de mise à jour annulée, puis lance les contrôles de santé et le décompte des erreurs, et alerte par ntfy ou e-mail ([notifications](operations/notifications.fr.md)). |
 | `StoredSettingsNotice` | `Settings` | Au démarrage | Indique dans le journal que les valeurs modifiées dans l'administration sont ignorées, quand le fichier de réglages le demande. |
-| `ActivityWorker` | `Activity` | À chaque intervalle `Tidhold:Activity:ScanInterval` et `Tidhold:Activity:DeliveryInterval` | Prévient les propriétaires des liens sur le point d'expirer, supprime les entrées dont la durée de conservation est écoulée et envoie les résumés. |
+| `ActivityWorker` | `Activity` | À chaque intervalle `Tidhold:Activity:ScanInterval` et `Tidhold:Activity:DeliveryInterval` | Prévient les propriétaires des liens qui vont expirer, supprime les entrées dont la durée de conservation est écoulée et envoie les résumés. |
 
 Quand un cycle échoue parce que la base est occupée ou qu'un dossier est illisible, l'erreur est inscrite au journal
 et le cycle est retenté à l'intervalle suivant. Il n'arrête jamais le serveur.
@@ -394,9 +399,9 @@ Les versions sont installées côte à côte, et un fichier désigne la version 
 ```
 
 `tidhold-start` lit `current-release` et lance le serveur de cette version. Changer de version revient donc à réécrire
-un fichier et à redémarrer le service. Chaque fichier indiquant la version est remplacé par un renommage, si bien qu'un lecteur
-ne voit jamais un numéro à moitié écrit. Un fichier verrou empêche deux opérations de `tidholdctl` de s'exécuter en
-même temps.
+un fichier et à redémarrer le service. Chaque fichier qui désigne une version est remplacé par un renommage, si bien
+qu'un lecteur ne voit jamais un numéro à moitié écrit. Un fichier verrou empêche deux opérations de `tidholdctl` de
+s'exécuter en même temps.
 
 `tidholdctl update <archive>` procède ainsi :
 
@@ -436,7 +441,7 @@ Tidhold en une seule commande. Les deux scripts sont décrits dans
 
 ## 8. Stratégie de test
 
-Chaque modification doit passer `./verify.ps1`. Ses étapes :
+Toute modification doit passer par `./verify.ps1`. Ses étapes :
 
 1. Restaurer les outils .NET et les paquets de l'interface.
 2. Vérifier la mise en forme (`dotnet format`), les types de l'interface (`svelte-check` et `tsc`) et `npm audit`.
@@ -451,7 +456,7 @@ Chaque modification doit passer `./verify.ps1`. Ses étapes :
 |-------|-------------------|
 | `tests/Tidhold.Server.Tests` | Tests unitaires et tests d'intégration du serveur avec `WebApplicationFactory`, sur un dossier de données jetable : autorisation des routes, protection de la connexion, fichiers, partages, liens, WebDAV, aperçus avec un faux bac à sable et un faux LibreOffice, réglages, santé. |
 | `tests/Tidhold.Ctl.Tests` | `tidholdctl` : ligne de commande, réglages, vérification de la signature et des sommes de contrôle, mise à jour et retour arrière avec de faux gestionnaires de service et de faux serveurs, ainsi que l'outil d'empaquetage qui construit et signe les archives des versions. |
-| `tests/Tidhold.Architecture.Tests` | Règles NetArchTest (pas de noms ni d'espaces de noms fourre-tout, pas de noms autosatisfaits) et analyses des sources : pas de masquage d'avertissement, pas de `catch` vide, pas d'accès direct à la console ni à l'horloge, pas de script externe dans l'interface, nommage des tests. `ConfigurationRulesTests` vérifie que chaque réglage figure dans `appsettings.json` et dans la référence de configuration, dans les deux langues. `ProseRulesTests` vérifie qu'aucun texte ne relie deux phrases par un point-virgule. `ServiceUnitTests` vérifie que l'unité systemd contient ce dont les bacs à sable ont besoin. |
+| `tests/Tidhold.Architecture.Tests` | Règles NetArchTest (pas de noms ni d'espaces de noms fourre-tout, pas de noms qui vantent leur propre qualité) et analyses des sources : pas de masquage d'avertissement, pas de `catch` vide, pas d'accès direct à la console ni à l'horloge, pas de script externe dans l'interface, nommage des tests. `ConfigurationRulesTests` vérifie que chaque réglage figure dans `appsettings.json` et dans la référence de configuration, dans les deux langues. `ProseRulesTests` vérifie qu'aucun texte ne relie deux phrases par un point-virgule. `ServiceUnitTests` vérifie que l'unité systemd contient ce dont les bacs à sable ont besoin. |
 | `tests/Tidhold.Tests.E2E` | Playwright avec Chromium, face à un serveur lancé sur l'adresse de bouclage en HTTPS avec le certificat de développement .NET. Un authentificateur virtuel, branché par le protocole WebAuthn du navigateur, se connecte avec des clés d'accès. Les objets de page se trouvent dans `Pages/`. |
 | `web/` (vitest) | Tests unitaires de l'interface : client d'API, routeur, envois, formulaires, politique de cache du service worker. |
 | `tests/Tidhold.SecurityScan.Tests` | L'outil qui prépare une instance jetable et évalue les rapports d'OWASP ZAP, de Nuclei, de Schemathesis et de testssl.sh. Les analyses elles-mêmes sont lancées avant une version avec `scripts/Test-Security.ps1` ([tests de sécurité](operations/security-tests.fr.md), [ADR 0014](adr/0014-security-test-suite.md)). |
@@ -476,7 +481,6 @@ installe une version signée avec `get-tidhold.sh` dans un conteneur Debian jeta
 | Langues | [0025](adr/0025-interface-languages.md), [0031](adr/0031-server-texts-in-the-accounts-language.md) |
 | Versions et mises à jour | [0004](adr/0004-updates-and-rollback.md), [0012](adr/0012-release-control-tool.md), [0017](adr/0017-signed-releases.md) |
 | Tests | [0014](adr/0014-security-test-suite.md) |
-
 
 Les travaux à venir sont décrits dans la [feuille de route](ROADMAP.md) (en anglais). Pour ajouter une
 langue, consultez [Ajouter ou corriger une langue](translating.fr.md). Pour sauvegarder les photos d'un téléphone,

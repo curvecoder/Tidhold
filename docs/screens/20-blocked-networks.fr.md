@@ -15,14 +15,14 @@ relâche des mots de passe.
 | <kbd>4</kbd> | **Bloquer** | Bloque le réseau immédiatement. |
 | <kbd>5</kbd> | Un réseau bloqué | Le réseau, le motif, ainsi que le début et la fin du blocage. |
 | <kbd>6</kbd> | **Débloquer** | Lève le blocage, après confirmation. Les requêtes de ce réseau sont de nouveau acceptées. |
-| <kbd>7</kbd> | **Automatique** | Un bannissement posé par Tidhold lui-même, avec les verrouillages de connexion qui l'ont déclenché. |
+| <kbd>7</kbd> | **Automatique** | Un bannissement ajouté par Tidhold lui-même, avec les verrouillages de connexion qui l'ont déclenché. |
 
 ## Remarques
 
 - Vous ne pouvez bloquer ni votre propre adresse, ni celle du reverse proxy. Ainsi, vous ne risquez pas de vous fermer
   l'accès.
 - Une adresse verrouillée 3 fois en 24 heures à cause d'échecs de connexion est bannie pendant 30 jours, sans
-  intervention de votre part. Un bannissement automatique se lève comme n'importe quel blocage. L'adresse de bouclage, le
+  intervention humaine. Un bannissement automatique se lève comme n'importe quel blocage. L'adresse de bouclage, le
   proxy et les [réseaux autorisés](21-allowed-networks.fr.md) ne sont jamais bannis. Voir
   [Bannissements automatiques](../configuration.fr.md#bannissements-automatiques).
 - Derrière un reverse proxy, Tidhold ne voit la véritable adresse du client qu'une fois le proxy déclaré. L'onglet

@@ -13,7 +13,7 @@
 | <kbd>5</kbd> | **Inviter** | Ajoute des personnes, ou un groupe entier, à une discussion de groupe. Elles voient tous les messages déjà écrits. |
 | <kbd>6</kbd> | **Masquer** | Retire la discussion de votre liste et la range dans **Discussions masquées**. Vous en restez membre : elle réapparaît au message suivant, avec tout son historique. **Réafficher** la fait revenir tout de suite. |
 | <kbd>7</kbd> | **Quitter** | Vous fait quitter une discussion de groupe. Les autres membres en sont informés, et vous ne recevez plus ses messages. |
-| <kbd>8</kbd> | Un avis | Informe tout le monde qu'une personne est partie, revenue, a été invitée ou retirée, et par qui. |
+| <kbd>8</kbd> | Un message d'information | Dit à tout le monde qu'une personne est partie, revenue, a été invitée ou retirée, et par qui. |
 | <kbd>9</kbd> | **Message** | Saisissez votre message ici. <kbd>Entrée</kbd> l'envoie, <kbd>Maj</kbd>+<kbd>Entrée</kbd> passe à la ligne. |
 | <kbd>10</kbd> | **Envoyer** | Envoie le message. |
 
@@ -24,28 +24,33 @@
   écrits pendant votre absence.
 - Seule la personne qui a créé une discussion de groupe peut en retirer un membre, et elle seule peut l'inviter de
   nouveau. Quand vous invitez un groupe entier, les membres qui avaient été retirés ne sont pas ajoutés.
-- Personne ne peut retirer la personne qui a créé la discussion. Si elle a quitté la discussion, plus personne ne peut retirer un membre ni faire revenir quelqu'un qui a été retiré.
-- **Revenir** n'est possible que si vous pouvez encore écrire à au moins un membre. L'administrateur a pu modifier, depuis votre départ, la liste des personnes à qui vous pouvez écrire.
+- Personne ne peut retirer la personne qui a créé la discussion. Si elle a quitté la discussion, plus personne ne peut
+  retirer un membre ni faire revenir quelqu'un qui a été retiré.
+- **Revenir** n'est possible que si vous pouvez encore écrire à au moins un membre. Depuis votre départ,
+  l'administrateur a pu modifier la liste des personnes à qui vous pouvez écrire.
 - On ne peut ni quitter une discussion en tête à tête, ni y inviter quelqu'un. Masquez-la plutôt, ou créez une
   discussion de groupe avec toutes les personnes concernées.
 
 ## Présence
 
-À côté de chaque nom, un point et un mot indiquent si la personne est **en ligne**, **absent** ou **hors ligne**. Une personne est en ligne tant qu'une page de Tidhold est ouverte et visible chez elle, puis absente pendant 15 minutes au plus. Si
-quelqu'un a choisi de masquer sa présence sur la [page de son compte](14-account.fr.md), aucun état ne s'affiche. Vous
-ne voyez la présence que des personnes à qui vous pouvez écrire.
+À côté de chaque nom, un point et un mot indiquent si la personne est **en ligne**, **absent** ou **hors ligne**. Une
+personne est en ligne tant qu'une page de Tidhold est ouverte et visible chez elle. Elle est ensuite considérée comme
+absente pendant 15 minutes au plus. Si quelqu'un a choisi de masquer sa présence sur la
+[page de son compte](14-account.fr.md), aucun état ne s'affiche. Vous ne voyez la présence que des personnes à qui
+vous pouvez écrire.
 
 ## Des programmes dans la discussion
 
-Un nom suivi de **Service** est un programme, comme Home Assistant, ajouté par un administrateur. Aucune présence ne s'affiche pour lui. Pour recevoir ses messages, créez une discussion avec lui ou
-ajoutez-le à une discussion de groupe : il n'écrit que là où quelqu'un l'a ajouté. Il ne peut ni créer une discussion,
+Un nom suivi de **Service** est un programme, comme Home Assistant, ajouté par un administrateur. Aucune présence ne
+s'affiche pour lui. Pour recevoir ses messages, créez une discussion avec lui ou ajoutez-le à une discussion de
+groupe : il n'écrit que là où quelqu'un l'a ajouté. Il ne peut ni créer une discussion,
 ni inviter qui que ce soit. La personne qui a créé une discussion de groupe peut le retirer comme n'importe quel membre.
 Voir [Comptes de service](16-admin-users.fr.md#comptes-de-service).
 
 ## Remarques
 
-- Les nouveaux messages s'affichent sans que vous ayez à recharger la page. L'entrée **Discussion** de la barre latérale indique le
-  nombre de messages non lus.
+- Les nouveaux messages s'affichent sans que vous ayez à recharger la page. L'entrée **Discussion** de la barre latérale
+  indique le nombre de messages non lus.
 - L'administrateur décide qui apparaît dans la liste : tous les comptes, ou seulement les personnes qui font partie d'un
   même groupe que vous. Les comptes désactivés n'y apparaissent jamais.
 - Un message compte au plus 4 000 caractères, et une discussion au plus 50 personnes. Voir

@@ -4,25 +4,24 @@
 
 Tidhold propose une API pour vos propres scripts et pour des programmes comme Home Assistant. Un script s'identifie
 avec un jeton d'API personnel et appelle les routes situées sous `/api/v1/`. Home Assistant peut ainsi lire l'état du
-serveur, et écrire dans une conversation grâce à un compte de service. Les choix qui ont guidé cette API sont exposés
+serveur, et écrire dans une conversation grâce à un compte de service. Les choix qui ont guidé cette API sont expliqués
 dans l'ADR 0041.
 
 ## Créer un jeton
 
-1. Ouvrez la page de votre compte en cliquant sur votre nom, en haut à droite, puis allez dans la partie
-   **Jetons d'API**.
-2. Donnez au jeton un nom qui indique à quoi il sert, par exemple « Script de sauvegarde ».
-3. Cochez uniquement les droits dont le script a besoin (voir le tableau plus bas).
-4. Choisissez sa durée de vie en jours. Tout jeton a une date de fin : 365 jours au maximum par défaut.
-5. Si le script s'exécute toujours depuis le même endroit, indiquez ses réseaux, un par ligne, en notation CIDR (par
-   exemple `192.168.1.0/24`). Le jeton sera alors refusé partout ailleurs.
+1. Ouvrez la page de votre compte, avec votre nom en haut à droite, puis allez dans la partie **Jetons d'API**.
+2. Donnez au jeton un nom qui dit où il sert, par exemple « Script de sauvegarde ».
+3. Cochez seulement les droits dont le script a besoin (voir le tableau plus bas).
+4. Choisissez sa durée de vie en jours. Tout jeton a une fin, au plus 365 jours par défaut.
+5. Si le script s'exécute toujours depuis le même endroit, indiquez ses réseaux, un par ligne, en notation CIDR, par
+   exemple `192.168.1.0/24`. Le jeton sera alors refusé de partout ailleurs.
 6. Saisissez votre mot de passe, et votre second facteur si le compte en a un, puis cliquez sur
    **Créer un jeton d'API**.
 
-Le jeton ne s'affiche qu'une seule fois. Copiez-le aussitôt dans le script ou dans un gestionnaire de mots de passe :
-Tidhold n'en conserve qu'une empreinte et ne peut plus l'afficher. Si vous le perdez, révoquez-le et créez-en un autre.
+Le jeton ne s'affiche qu'une seule fois. Copiez-le aussitôt dans le script ou dans un gestionnaire de mots de passe.
+Tidhold n'en garde qu'une empreinte et ne peut pas le réafficher. Si vous le perdez, révoquez-le et créez-en un autre.
 
-Un jeton ressemble à `tdh_abcdefghijklmnop_` suivi de 52 autres caractères. Protégez-le comme un mot de passe.
+Un jeton ressemble à `tdh_abcdefghijklmnop_`, suivi de 52 autres caractères. Protégez-le comme un mot de passe.
 
 ## Droits
 
@@ -64,47 +63,48 @@ curl -H "Authorization: Bearer $TOKEN" -o rapport.pdf \
   'https://cloud.example.org/api/v1/files/content?path=Documents/rapport.pdf'
 ```
 
-Chaque téléchargement porte un en-tête `ETag`, qui change dès que le fichier change. Pour ne remplacer un fichier que si
-personne ne l'a modifié depuis votre lecture, renvoyez cette étiquette dans `If-Match`, avec `overwrite=true`. Si le
-fichier a changé entre-temps, le serveur répond `412` et garde la version la plus récente. Avec `If-None-Match: *`, il
-refuse de remplacer un fichier qui existe déjà.
+Chaque téléchargement porte un en-tête `ETag`, qui change dès que le fichier change. Vous pouvez ainsi remplacer un
+fichier seulement si personne ne l'a modifié depuis votre lecture. Renvoyez cette étiquette dans `If-Match`, avec
+`overwrite=true`. Si le fichier a changé entre-temps, le serveur répond `412` et garde la version la plus récente. Avec
+`If-None-Match: *`, il refuse de remplacer un fichier qui existe déjà.
 
 ```bash
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H 'If-Match: "8de3f2a1b4c5d6e-1a2b"' --data-binary @rapport.pdf \
   'https://cloud.example.org/api/v1/files/content?path=Documents/rapport.pdf&overwrite=true'
 ```
 
-Ne placez jamais un jeton dans une adresse : les adresses finissent dans les journaux et dans l'historique des
+Ne mettez jamais un jeton dans une adresse : les adresses se retrouvent dans les journaux et dans l'historique des
 navigateurs.
 
-Réponses possibles du serveur :
+Voici ce que le serveur peut répondre :
 
 | Réponse | Signification |
 |---------|---------------|
-| `401` | Le jeton est inconnu, expiré ou révoqué, il appartient à un compte désactivé, ou il vient d'un réseau qu'il n'autorise pas. Chacun de ces refus compte comme un échec de connexion pour votre adresse. Au-delà d'un certain nombre, l'adresse est bloquée pendant un moment. |
-| `403` | Le jeton n'a pas le droit requis par cette route, ou la route n'accepte pas les jetons. |
+| `401` | Le jeton est inconnu, expiré ou révoqué, il appartient à un compte désactivé, ou il vient d'un réseau qu'il n'autorise pas. Chacun de ces refus compte comme un échec de connexion pour votre adresse. Si les échecs sont trop nombreux, l'adresse est bloquée pendant un moment. |
+| `403` | Le jeton n'a pas le droit que demande cette route, ou la route n'accepte pas les jetons. |
 | `400` | Le jeton a été envoyé hors de `/api/v1/`, ou en même temps qu'un cookie de session. |
 | `412` | Le fichier a changé depuis votre lecture, ou il existe déjà alors que la requête portait `If-None-Match: *`. Rien n'a été écrit. |
-| `429` | Ce compte envoie trop de requêtes. Attendez un peu avant de réessayer. |
+| `429` | Ce compte envoie trop de requêtes. Attendez, puis réessayez. |
 
 Les erreurs que le document OpenAPI décrit pour chaque route (`400`, `401`, `403`, `404`, `413` et `429`) ont toutes la
-même forme JSON, `ProblemDetails`, envoyée en `application/problem+json` selon la RFC 9457. Ses champs sont `type`,
-`title`, `status`, `detail`, `instance` et, pour une saisie invalide, `errors`. Une réponse `429` porte aussi un en-tête
-`Retry-After`, en secondes.
+même forme JSON, `ProblemDetails`. Le serveur les envoie en `application/problem+json`, comme la RFC 9457 le décrit.
+Leurs champs sont `type`, `title`, `status`, `detail`, `instance` et, pour une saisie invalide, `errors`. Une réponse
+`429` porte aussi un en-tête `Retry-After`, en secondes.
 
-Les jetons sont aussi soumis aux réseaux autorisés du serveur. Le verrouillage du serveur révoque tous les jetons.
+Les jetons suivent aussi les réseaux autorisés du serveur. Le verrouillage du serveur révoque tous les jetons.
 
 ## La description de l'API
 
-Les routes de `/api/v1/`, leurs paramètres et leurs réponses sont décrits dans un document OpenAPI, consultable sans
-connexion à l'adresse `https://<votre domaine>/api/v1/openapi.json`. Une copie se trouve dans
-[api/openapi-v1.json](api/openapi-v1.json). Sous `/api/v1/`, les routes et les champs peuvent être ajoutés, mais
-jamais supprimés ni modifiés : un script écrit aujourd'hui continuera de fonctionner. Un test compare le document servi à cette copie (ADR 0054).
+Un document OpenAPI décrit les routes de `/api/v1/`, leurs paramètres et leurs réponses. Il se lit sans connexion à
+l'adresse `https://<votre domaine>/api/v1/openapi.json`. Une copie se trouve dans
+[api/openapi-v1.json](api/openapi-v1.json). Sous `/api/v1/`, on ajoute des routes et des champs, mais on n'en supprime
+et on n'en modifie jamais. Un script écrit aujourd'hui continuera donc de fonctionner. Un test compare le document
+servi à cette copie (ADR 0054).
 
 ## L'état du serveur pour Home Assistant
 
-Un administrateur peut créer un jeton de supervision, c'est-à-dire un jeton qui n'a que le droit `status:read`. Ce
-jeton ne permet de lire que `GET /api/v1/status`, et seulement depuis les réseaux autorisés pour l'administration.
+Un administrateur peut créer un jeton de supervision, c'est-à-dire un jeton qui n'a que le droit `status:read`. Il lit
+`GET /api/v1/status` et rien d'autre, et seulement depuis les réseaux autorisés pour l'administration.
 
 ```json
 {
@@ -122,9 +122,9 @@ jeton ne permet de lire que `GET /api/v1/status`, et seulement depuis les résea
 ```
 
 `status` vaut `Healthy`, `Degraded` ou `Unhealthy`. `alerts` liste les alertes émises dont le problème n'est pas encore
-résolu. `backup` décrit la dernière exécution de `tidholdctl backup` et reste à `null` tant qu'aucune n'a eu lieu. Son
-`result` vaut `succeeded`, `failed` ou `check-failed`, et `lastSuccessAt` donne la fin de la dernière copie dont la
-vérification a réussi. Le dossier de destination n'y figure pas : seule l'administration l'affiche. Voir
+résolu. `backup` décrit la dernière exécution de `tidholdctl backup`. Il reste à `null` tant qu'aucune n'a eu lieu. Son
+champ `result` vaut `succeeded`, `failed` ou `check-failed`. Le champ `lastSuccessAt` donne la fin de la dernière copie
+qui a passé sa vérification. La destination des copies n'y figure pas : seule l'administration l'affiche. Voir
 [Sauvegardes](operations/backups.fr.md).
 
 Dans Home Assistant, placez le jeton dans `secrets.yaml` :
@@ -153,19 +153,19 @@ rest:
         value_template: "{{ value_json.backup.lastSuccessAt if value_json.backup else 'never' }}"
 ```
 
-Pour être prévenu immédiatement plutôt que toutes les cinq minutes, envoyez les alertes à Home Assistant par webhook,
+Pour être prévenu tout de suite plutôt que toutes les cinq minutes, envoyez les alertes à Home Assistant par webhook,
 comme l'explique [Diagnostic et notifications](operations/notifications.fr.md).
 
 ## Envoyer des messages depuis Home Assistant
 
 Un compte de service permet à un programme d'écrire dans la discussion, sans aucun accès aux fichiers.
 
-1. Dans **Administration > Utilisateurs**, créez un compte de service, par exemple nommé « Home Assistant ».
-2. Ouvrez ce compte et créez un jeton avec le droit `chat:write`, ainsi que `chat:read` s'il doit retrouver ses
+1. Dans **Administration > Utilisateurs**, créez un compte de service, par exemple « Home Assistant ».
+2. Ouvrez ce compte et créez un jeton avec le droit `chat:write`, et avec `chat:read` s'il doit retrouver ses
    conversations. Copiez le jeton.
 3. Dans Tidhold, la personne à prévenir commence une conversation avec « Home Assistant », ou l'ajoute à une
    conversation de groupe. Un compte de service ne peut ni commencer une conversation, ni inviter qui que ce soit. Il
-   n'écrit que là où une personne l'a ajouté, et la personne qui a commencé la conversation peut l'en retirer.
+   écrit seulement là où une personne l'a amené, et la personne qui a commencé la conversation peut l'en retirer.
 4. Avec le droit `chat:read`, retrouvez l'identifiant de la conversation :
 
    ```bash
@@ -173,7 +173,7 @@ Un compte de service permet à un programme d'écrire dans la discussion, sans a
    ```
 
 Dans Home Assistant, ajoutez le jeton à `secrets.yaml` (`tidhold_chat_token: "Bearer tdh_..."`), puis une commande
-REST dans `configuration.yaml` :
+REST à `configuration.yaml` :
 
 ```yaml
 rest_command:
@@ -198,14 +198,14 @@ actions:
 
 ## Révoquer un jeton
 
-Révoquez un jeton dont vous ne vous servez plus dans la partie **Jetons d'API** de votre compte. Un administrateur voit
-dans le panneau de détails de chaque compte combien de jetons il possède. Il peut les révoquer tous d'un coup, par
-exemple après la perte d'un ordinateur portable.
+Pour révoquer un jeton dont vous ne vous servez plus, ouvrez la partie **Jetons d'API** de votre compte. Un
+administrateur voit, dans le panneau de détails de chaque compte, combien de jetons il possède. Il peut tous les
+révoquer d'un coup, par exemple après la perte d'un ordinateur portable.
 
-Certaines actions révoquent d'un coup tous les jetons d'un compte, car elles font suite à une possible intrusion :
+Certaines actions révoquent d'un coup tous les jetons d'un compte, parce qu'elles suivent une intrusion possible :
 
-- **Se déconnecter partout**, sur la page du compte ;
-- le choix d'un nouveau mot de passe avec un lien de réinitialisation ;
-- la reprise d'un compte administrateur avec `tidholdctl recover-admin` ;
-- la désactivation du compte (le réactiver ne fait pas revenir les jetons) ;
-- le verrouillage du serveur, pour tous les comptes.
+- **Se déconnecter partout**, sur la page du compte.
+- Le choix d'un nouveau mot de passe avec un lien de réinitialisation.
+- La reprise d'un compte administrateur avec `tidholdctl recover-admin`.
+- La désactivation du compte. Le réactiver ne fait pas revenir les jetons.
+- Le verrouillage du serveur, pour tous les comptes.

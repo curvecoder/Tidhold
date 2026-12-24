@@ -2,7 +2,9 @@
 
 Cette page indique la charge qu'un serveur Tidhold peut tenir sur une machine donnée, et quelle ressource de la
 machine s'épuise en premier. Les chiffres proviennent de tests de charge réalisés le 22 décembre 2026 sur Tidhold
-0.7.1-alpha.0.13 (commit c104263, avec les corrections décrites en fin de page). Ce sont des mesures, pas des estimations. La méthode et ses limites sont décrites plus bas, pour que vous puissiez juger si ces chiffres valent pour votre machine.
+0.7.1-alpha.0.13 (commit c104263, avec les corrections décrites en fin de page). Ce sont des mesures, pas des
+estimations. La méthode et ses limites sont décrites plus bas, pour que vous puissiez juger si ces chiffres valent pour
+votre machine.
 
 ## L'essentiel
 
@@ -11,8 +13,8 @@ machine s'épuise en premier. Les chiffres proviennent de tests de charge réali
   - 25 personnes qui parcourent leurs photos en même temps obtiennent leurs pages en moins d'une demi-seconde ;
   - 40 connexions par seconde passent sans attente ;
   - 400 onglets de discussion ouverts reçoivent chaque message en moins de 10 ms ;
-  - 200 clients WebDAV qui recherchent des modifications toutes les 5 secondes obtiennent leur réponse en moins de
-    300 ms.
+  - 200 clients WebDAV qui vérifient toutes les 5 secondes si des fichiers ont changé obtiennent leur réponse en moins
+    de 300 ms.
 - **Le disque s'épuise en premier, bien avant le processeur.** Sur ce profil, le processeur reste sous 20 % pendant la
   navigation. Dès que les photos consultées ne tiennent plus en mémoire, elles sont lues sur le disque, et un disque à
   30 Mo/s fournit une dizaine de photos en pleine taille par seconde.
@@ -23,14 +25,20 @@ machine s'épuise en premier. Les chiffres proviennent de tests de charge réali
   inférieurs à 300 ms au lieu de 8 secondes.
 - **Le processeur fixe la limite des connexions et des fichiers envoyés depuis la mémoire.** Un processeur vérifie
   environ 70 mots de passe par seconde (Argon2id) et envoie environ 780 Mo/s d'un fichier qu'il a déjà en mémoire.
-- **La machine de test a bien plus de mémoire, mais chaque serveur était bridé.** Chaque serveur tournait dans un conteneur avec sa propre limite de mémoire, vérifiée avant chaque série. La mémoire de la machine de test n'entre pas dans ces chiffres.
+- **La machine de test a bien plus de mémoire, mais chaque serveur était bridé.** Chaque serveur s'exécutait dans un
+  conteneur avec sa propre limite de mémoire, vérifiée avant chaque série. La mémoire de la machine de test n'entre pas
+  dans ces chiffres.
 
 ## Méthode
 
 ### La machine de test
 
-Les tests ont tourné sur un AMD Ryzen 7 5700X (8 cœurs, 16 threads) avec 32 Go de mémoire et un disque NVMe, sous Docker Desktop sur Windows 11 (WSL 2, Linux 6.18, cgroup v2). Le serveur tournait dans un conteneur Debian 12, installé à partir de l'archive Linux autonome, comme le fait `get-tidhold.sh`. [k6](https://k6.io) 2.4.0 produisait la charge depuis un autre conteneur, sur d'autres processeurs que ceux du serveur, pour ne jamais lui prendre de temps de calcul. La discussion a été mesurée par un petit programme Node.js, car k6 ne sait pas lire les
-événements envoyés par le serveur (server-sent events) sans extension.
+Les tests ont été exécutés sur un AMD Ryzen 7 5700X (8 cœurs, 16 threads) avec 32 Go de mémoire et un disque NVMe, sous
+Docker Desktop sur Windows 11 (WSL 2, Linux 6.18, cgroup v2). Le serveur s'exécutait dans un conteneur Debian 12,
+installé à partir de l'archive Linux autonome, comme le fait `get-tidhold.sh`. [k6](https://k6.io) 2.4.0 produisait la
+charge depuis un autre conteneur, sur d'autres processeurs que ceux du serveur, pour ne jamais lui prendre de temps de
+calcul. La discussion a été mesurée par un petit programme Node.js, car k6 ne sait pas lire les événements envoyés par
+le serveur (server-sent events) sans extension.
 
 ### Les données
 
@@ -71,9 +79,12 @@ Une limite impossible à vérifier aurait été retirée de cette page. Les quat
 ### Ce qui diffère d'un vrai serveur
 
 - **Pas de TLS.** Le générateur de charge communique avec Tidhold comme le ferait Nginx Proxy Manager, en HTTP simple
-  avec l'en-tête `X-Forwarded-Proto`. Le chiffrement est à la charge du proxy, qui n'a pas été mesuré. Si le proxy tourne sur le même processeur que Tidhold, réservez-lui un peu de puissance de calcul pendant les gros transferts.
-- **Un processeur plus rapide.** Un conteneur limité à un processeur reçoit un cœur de la machine de test, un processeur de bureau récent. Un processeur plus lent n'est pas simulé. Avant d'appliquer à votre machine les
-  chiffres qui dépendent du processeur, comparez votre processeur avec la commande donnée plus bas.
+  avec l'en-tête `X-Forwarded-Proto`. Le chiffrement est à la charge du proxy, qui n'a pas été mesuré. Si le proxy
+  s'exécute sur le même processeur que Tidhold, prévoyez un peu de puissance de calcul pour lui pendant les gros
+  transferts.
+- **Un processeur plus rapide.** Un conteneur limité à un processeur reçoit un cœur de la machine de test, un processeur
+  de bureau récent. Un processeur plus lent n'est pas simulé. Avant d'appliquer à votre machine les chiffres qui
+  dépendent du processeur, comparez votre processeur avec la commande donnée plus bas.
 - **Une limite de requêtes relevée.** Toutes les personnes simulées viennent d'un petit nombre de comptes et
   d'adresses : `Tidhold:RateLimiting:PermitLimit` a donc été relevé pour les tests. Avec la limite par défaut, une
   personne réelle n'en approche jamais.
@@ -145,8 +156,8 @@ Au-delà de ces rythmes, les premières séries ne refusaient aucune connexion :
 jusqu'à 27 secondes pour 320 demandes par seconde, et les autres requêtes attendaient avec elles. Ce problème a été
 corrigé (voir la fin de cette page). Désormais, sur le profil de référence, les connexions que le processeur n'a pas le
 temps de vérifier reçoivent une 503 avec `Retry-After` une fois écoulé le délai `Tidhold:Passwords:MaximumHashWait`
-(5 secondes), et la navigation continue pendant la rafale. Pour le vérifier, une personne a affiché un dossier toutes
-les demi-secondes pendant chaque rafale :
+(5 secondes), et la navigation continue pendant la rafale. Pendant chaque rafale, une personne affichait un dossier
+toutes les demi-secondes :
 
 | Connexions demandées par seconde | 40 | 160 | 320 |
 |---|---|---|---|
@@ -159,10 +170,12 @@ les demi-secondes pendant chaque rafale :
 | Affichage d'un dossier pendant la rafale : 95 % en, après | 29 ms | 48 ms | 57 ms |
 
 Pendant une telle rafale, un processeur accepte désormais environ 45 connexions par seconde au lieu de 63. Le reste de
-son temps est consacré aux connexions refusées et aux autres requêtes. Le tableau des processeurs a été mesuré après la
-correction. Avec un seul processeur, une connexion prend un peu plus de temps quand le rythme est calme (127 ms à 40 par
-seconde), car chaque vérification de mot de passe tourne désormais sur son propre thread pour que le reste du serveur
-continue de répondre. À partir de 2 processeurs, ce coût ne se voit plus.
+son temps est consacré aux connexions refusées et aux autres requêtes.
+
+Le tableau des processeurs a été mesuré après la correction. Avec un seul processeur, une connexion prend un peu plus de
+temps quand le rythme est calme (127 ms à 40 par seconde). Chaque vérification de mot de passe s'exécute désormais sur
+son propre thread, pour que le reste du serveur continue de répondre. À partir de 2 processeurs, ce coût ne se voit
+plus.
 
 ### Mémoire : 256 Mo, 512 Mo, 1 Go, 2 Go
 
@@ -203,7 +216,8 @@ processeur.
 ![Gros fichiers selon la vitesse du disque](../images/capacity/transfer-by-disk.svg)
 
 Le disque est la première limite du profil de référence. À 100 Mo/s, un seul processeur sert 100 personnes qui
-naviguent et 80 personnes sur le scénario mixte. Sans limite de disque, les envois et les téléchargements sont limités par le processeur : un processeur reçoit environ 250 Mo/s et envoie de 700 à 900 Mo/s.
+naviguent et 80 personnes sur le scénario mixte. Sans limite de disque, les envois et les téléchargements sont limités
+par le processeur : un processeur reçoit environ 250 Mo/s et envoie de 700 à 900 Mo/s.
 
 ### Réseau : 10, 100 et 1000 Mbit/s
 
@@ -220,12 +234,12 @@ Le réseau ne limite que ce qu'il transporte : comme prévu, les transferts plaf
 en pleine taille de 3 Mo met 2,5 secondes à passer sur un lien à 10 Mbit/s. Sur un tel lien, parcourir un dossier de
 photos semble donc lent, quel que soit le serveur.
 
-Le limiteur de débit utilisé pour les tests rejette les paquets dès que sa file d'attente de 50 ms est pleine, ce qui
-est plus sévère que la plupart des liens réels. À 10 Mbit/s, avec 20 personnes ou plus sur le scénario mixte, de 1,5 à
-5 % des requêtes ont échoué parce que leur connexion a expiré. Les temps de réponse mesurés à 10 et 100 Mbit/s sont
+Le régulateur de trafic utilisé pour les tests rejette les paquets dès que sa file d'attente de 50 ms est pleine, ce
+qui est plus sévère que la plupart des liens réels. À 10 Mbit/s, avec 20 personnes ou plus sur le scénario mixte, de 1,5
+à 5 % des requêtes ont échoué parce que leur connexion a expiré. Les temps de réponse mesurés à 10 et 100 Mbit/s sont
 donc pessimistes, mais les débits mesurés restent valables.
 
-Avec une connexion domestique, c'est le débit montant de votre box qui détermine la vitesse de téléchargement des
+Sur une connexion domestique, c'est le débit montant de la connexion qui détermine la vitesse de téléchargement des
 visiteurs extérieurs.
 
 ## Machines types
@@ -250,8 +264,8 @@ Pour que la campagne reste courte, les scénarios de connexion, de partage et We
 profils. Leurs chiffres figurent dans la section consacrée aux processeurs.
 
 Au-delà de 100 personnes sur le VPS et de 200 sur le NAS, la navigation ralentit, alors que le processeur ne travaille
-qu'un quart du temps et que le disque ne lit presque rien. Ces tests n'ont pas permis de trouver ce qui fait attendre les requêtes. En
-dessous de ces nombres, les réponses restent rapides.
+qu'un quart du temps et que le disque ne lit presque rien. Ces tests n'ont pas permis de trouver ce qui fait attendre
+les requêtes. En dessous de ces nombres, les réponses restent rapides.
 
 ## Ce qui s'épuise en premier
 
@@ -336,8 +350,8 @@ disque à 100 Mo/s au profil à 100 Mo/s.
     verrous ne laissent passer vers les calculs qu'une connexion par compte à la fois : cette attente n'expirait donc
     jamais, pendant que les autres connexions s'accumulaient sans limite dans les verrous ;
   - les calculs s'exécutaient sur les threads du pool de threads de .NET, qui n'en garde que deux ou trois sur un
-    processeur. Pendant que les deux calculs étaient en cours, toutes les autres requêtes attendaient dans sa file, jusqu'à
-    3 500 tâches.
+    processeur. Pendant que les deux calculs étaient en cours, toutes les autres requêtes attendaient dans la file du
+    pool, jusqu'à 3 500 tâches.
 
   Désormais, l'attente est comptée dès l'arrivée de la connexion, et chaque calcul s'exécute sur un thread qui lui est
   propre (ADR 0043).
@@ -361,4 +375,4 @@ Il nécessite Docker. Par exemple, pour le profil de référence, puis pour une 
 ```
 
 `scripts/Render-CapacityCharts.ps1` produit les graphiques de cette page à partir de ces résultats. Aucun de ces deux
-scripts ne fait partie de `verify.ps1` : un profil complet prend environ 30 minutes.
+scripts ne fait partie de `verify.ps1` : un profil entier prend environ 30 minutes.

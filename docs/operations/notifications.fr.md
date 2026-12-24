@@ -7,11 +7,11 @@ La page **Administration > Diagnostic** montre ce que voit le serveur :
 - la version, l'heure de démarrage, la mémoire utilisée, l'environnement d'exécution et le dossier de données ;
 - le résultat de chaque contrôle de santé : `database`, `data-directory`, `free-space`, `storage-locations` (un
   emplacement de stockage injoignable ou presque plein apparaît à l'état `Degraded`) et `backup` (la dernière
-  sauvegarde a échoué ou date trop, voir [Sauvegardes](backups.fr.md)) ;
+  sauvegarde a échoué ou est trop ancienne, voir [Sauvegardes](backups.fr.md)) ;
 - la dernière sauvegarde : sa date, sa taille et sa destination, ou la raison de son échec ;
-- la façon dont les requêtes arrivent au serveur. « le proxy est approuvé » signifie que l'adresse du client est la
-  vraie. « un proxy envoie X-Forwarded-For mais n'est pas approuvé » signifie que l'adresse du proxy manque dans
-  `Tidhold:ReverseProxy:KnownProxies` ;
+- la façon dont les requêtes arrivent au serveur. Le message « le proxy est approuvé » signifie que l'adresse du client
+  est la vraie. Le message « un proxy envoie X-Forwarded-For mais n'est pas approuvé » signifie que l'adresse du proxy
+  manque dans `Tidhold:ReverseProxy:KnownProxies` ;
 - si les miniatures sont produites dans le bac à sable, et si les aperçus Office sont activés ;
 - les erreurs journalisées récemment et la dernière mise à jour qui a échoué.
 
@@ -186,11 +186,11 @@ Redémarrez avec `systemctl restart tidhold`, puis cliquez sur **Envoyer une not
 
 ## Notifications sur les appareils
 
-Chacun peut recevoir une notification sur son téléphone ou son ordinateur pour un message de la discussion, un dossier
-partagé avec lui, des fichiers ajoutés dans un dossier partagé et des fichiers reçus par un lien de dépôt (ADR 0055). Cela
-fonctionne dans Chrome, Edge, Firefox et Safari, ainsi que sur iPhone et iPad à partir d'iOS 16.4, une fois Tidhold
-ajouté à l'écran d'accueil. Chacun les active appareil par appareil dans **Votre compte > Notifications sur cet
-appareil**.
+Chacun peut recevoir une notification sur son téléphone ou son ordinateur dans quatre cas : un message de la
+discussion, un dossier partagé avec lui, des fichiers ajoutés dans un dossier partagé et des fichiers reçus par un lien
+de dépôt (ADR 0055). Cette fonction marche dans Chrome, Edge, Firefox et Safari, ainsi que sur iPhone et iPad à partir
+d'iOS 16.4, une fois Tidhold ajouté à l'écran d'accueil. Chacun l'active appareil par appareil dans **Votre compte >
+Notifications sur cet appareil**.
 
 Le navigateur transmet au serveur une adresse chez son service de notification (Google, Mozilla, Apple ou Microsoft) et
 deux clés. Le serveur chiffre chaque notification avec ces clés (RFC 8291) et la signe avec sa propre clé (RFC 8292) : le
@@ -218,8 +218,8 @@ systemctl daemon-reload
 ```
 
 soit laisser le service limité au réseau local et faire passer les notifications par un proxy HTTP qui a accès à
-Internet, avec `"Push": { "Proxy": "http://192.168.1.2:3128" }`. Dans les deux cas, le serveur n'envoie qu'aux hôtes de
-`Push:AllowedServiceHosts`, quelle que soit l'adresse fournie par un navigateur.
+Internet, avec `"Push": { "Proxy": "http://192.168.1.2:3128" }`. Dans les deux cas, le serveur n'envoie des requêtes qu'aux
+hôtes de `Push:AllowedServiceHosts`, quelle que soit l'adresse fournie par un navigateur.
 
 Redémarrez avec `systemctl restart tidhold`, activez les notifications dans votre compte et cliquez sur **Envoyer un
 test**. Un appareil que le service de notification ne connaît plus, ou qui a échoué `Push:MaximumFailures` fois de suite,

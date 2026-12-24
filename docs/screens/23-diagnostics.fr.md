@@ -6,7 +6,7 @@
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | Informations | La version, l'heure de démarrage, la mémoire, l'environnement d'exécution, le dossier de données, le chemin des requêtes jusqu'au serveur, proxy compris, les aperçus et les erreurs récentes. |
+| <kbd>1</kbd> | Informations | La version, l'heure de démarrage, la mémoire, l'environnement d'exécution, le dossier de données, le trajet des requêtes jusqu'au serveur par le proxy, les aperçus et les erreurs récentes. |
 | <kbd>2</kbd> | **Contrôles** | Les contrôles d'état du serveur : dossier de données, base de données, espace libre et emplacements de stockage. |
 | <kbd>3</kbd> | **Télécharger le rapport** | Télécharge ces informations dans un fichier. Le rapport ne contient ni mot de passe ni jeton : vous pouvez le joindre à une demande d'aide. |
 | <kbd>4</kbd> | **Actualiser** | Relance les contrôles. |

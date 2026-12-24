@@ -13,7 +13,7 @@ Un groupe permet de partager un dossier avec plusieurs comptes en une seule fois
 | <kbd>3</kbd> | Nom du groupe | Le nom d'un groupe existant. |
 | <kbd>4</kbd> | **Renommer** | Change le nom du groupe. |
 | <kbd>5</kbd> | **Supprimer** | Supprime le groupe, après confirmation. Ses membres conservent leur compte. Les partages faits avec le groupe prennent fin. |
-| <kbd>6</kbd> | **Retirer** | Retire un membre du groupe. Il perd les accès qu'il tenait du groupe. |
+| <kbd>6</kbd> | **Retirer** | Retire un membre du groupe. Le membre perd les accès que lui donnait le groupe. |
 | <kbd>7</kbd> | **Ajouter un membre** | Choisissez un compte. |
 | <kbd>8</kbd> | **Ajouter** | Ajoute ce compte au groupe. |
 

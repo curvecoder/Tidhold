@@ -1,47 +1,48 @@
 # Tidhold
 
-Tidhold est un cloud personnel à héberger soi-même, conçu pour consommer peu de mémoire. Il permet de stocker ses
-fichiers, de les partager entre utilisateurs et de créer des liens publics à durée limitée. Il tient en un seul
-programme, à placer derrière votre propre reverse proxy.
+Tidhold est un cloud personnel que vous hébergez vous-même, et qui consomme peu de mémoire. Il range vos fichiers, les
+partage entre utilisateurs et crée des liens publics qui expirent. Le tout tient dans un seul programme, à placer
+derrière votre propre reverse proxy.
 
-> Tidhold est en cours de développement et n'a pas encore fait ses preuves en production. Voir
+> Tidhold est en cours de développement. Il n'a pas encore été essayé en production. Voir
 > [la feuille de route](docs/ROADMAP.md).
 
 ## Principes
 
-- **Un seul programme.** ASP.NET Core sert à la fois l'API et l'interface, écrite en Svelte. Pas de PHP, de Redis, de
-  tâches cron ni de serveur de base de données à installer à côté.
-- **Des fichiers ordinaires.** Une base SQLite garde les informations sur les fichiers, et les fichiers eux-mêmes
-  restent tels quels sur le disque. Vous choisissez les disques depuis l'interface.
-- **La sécurité avant tout.** Tidhold connaît la vraie adresse des visiteurs derrière le proxy, tient un journal de
-  sécurité lisible par fail2ban ou CrowdSec et limite le nombre de requêtes. Il accepte les clés d'accès et la double
-  authentification, et des tests de sécurité automatisés le vérifient.
-- **Des mises à jour réversibles.** Chaque nouvelle version s'installe à côté de l'ancienne. Une seule commande suffit
-  pour revenir en arrière.
-- **Une discussion intégrée** entre comptes et groupes, que l'administrateur peut désactiver. Les messages arrivent en
-  direct, sans bibliothèque à charger dans le navigateur.
-- **Les versions des fichiers.** Quand un fichier est remplacé, l'ancienne version est gardée pendant une durée
-  réglable. Vous pouvez la restaurer depuis le panneau du fichier.
-- **Une recherche par nom**, depuis la barre du haut, dans vos fichiers comme dans les dossiers partagés avec vous.
-- **WebDAV**, pour ouvrir vos fichiers depuis l'explorateur d'un ordinateur ou depuis une application de téléphone.
-  Chaque appareil reçoit son propre mot de passe d'application. Celui-ci ne donne accès qu'aux fichiers et se révoque
-  séparément. Les dossiers partagés avec vous se trouvent sous `/dav-shares/`. Un fichier verrouillé par un appareil ne
-  peut pas être modifié par un autre tant qu'il n'a pas été libéré.
+- Un seul programme. Un processus ASP.NET Core sert l'API et l'interface Svelte compilée. Il n'y a ni PHP, ni Redis, ni
+  tâche cron, ni serveur de base de données à installer à côté.
+- Des fichiers ordinaires. Une base SQLite garde les informations sur les fichiers. Les fichiers eux-mêmes restent sur
+  le disque, dans des emplacements de stockage que vous modifiez depuis l'interface.
+- La sécurité d'abord. Tidhold connaît la vraie adresse des visiteurs derrière le proxy. Il tient un journal de sécurité
+  que fail2ban et CrowdSec savent lire, et il limite le nombre de requêtes. Il accepte les clés d'accès et la connexion
+  à deux facteurs. Des tests de sécurité automatisés le vérifient.
+- Des mises à jour réversibles. Chaque version s'installe à côté de la précédente. Pour revenir en arrière, une seule
+  étape suffit.
+- Une discussion entre comptes et groupes, que l'administrateur peut désactiver. Les messages arrivent en direct, sans
+  bibliothèque à charger dans le navigateur.
+- Les anciennes versions d'un fichier remplacé sont gardées pendant une durée réglable. Vous les restaurez depuis le
+  panneau du fichier.
+- Une recherche par nom, depuis la barre du haut, dans vos fichiers et dans les dossiers partagés avec vous.
+- WebDAV, pour ouvrir vos fichiers depuis un ordinateur ou depuis une application de téléphone. Chaque appareil reçoit
+  son propre mot de passe d'application. Ce mot de passe n'ouvre que les fichiers et se révoque séparément. Les dossiers
+  partagés avec vous se trouvent sous `/dav-shares/`. Quand un appareil verrouille un fichier, aucun autre ne peut le
+  modifier avant qu'il soit libéré.
 
 Les raisons de ces choix sont expliquées dans [les décisions d'architecture](docs/adr/README.md) (en anglais). Le
-[sommaire de la documentation](docs/README.fr.md) regroupe le [guide utilisateur](docs/user-guide.fr.md), qui présente
-chaque écran, l'[architecture](docs/architecture.fr.md) et les guides d'administration du serveur.
+[sommaire de la documentation](docs/README.fr.md) rassemble le [guide utilisateur](docs/user-guide.fr.md), qui présente
+chaque écran avec une capture, l'[architecture](docs/architecture.fr.md) et les guides d'administration du serveur.
 
 ## Installation
 
-Sur un serveur Debian ou Ubuntu, un conteneur LXC sous Proxmox par exemple, lancez en root :
+Sur un serveur Debian ou Ubuntu (un conteneur LXC sous Proxmox suffit), lancez en root :
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/curvecoder/Tidhold/main/deploy/get-tidhold.sh
 sh get-tidhold.sh
 ```
 
-Le script vérifie la signature de la version avant de rien installer. Relancé plus tard, il met Tidhold à jour.
+Le script vérifie la signature de la version avant d'installer quoi que ce soit. Si vous le relancez plus tard, il met
+Tidhold à jour.
 
 Pour aller plus loin :
 
@@ -50,7 +51,7 @@ Pour aller plus loin :
 - [La référence de la configuration](docs/configuration.fr.md) liste tous les réglages. La plupart se modifient aussi
   dans Administration > Réglages.
 - L'interface existe en anglais et en français. [Ajouter ou corriger une langue](docs/translating.fr.md) explique comment
-  en ajouter une.
+  en ajouter une autre.
 - [Durcir un serveur Tidhold](docs/operations/hardening.fr.md) traite de la sécurité du conteneur, du proxy et des
   sauvegardes.
 - [Diagnostic et notifications](docs/operations/notifications.fr.md) présente la page de diagnostic et les alertes par
@@ -75,7 +76,7 @@ dotnet run --project src/Tidhold.Server -- --Tidhold:Storage:DataDirectory=C:\Ti
 
 `./verify.ps1` lance toutes les vérifications de qualité : formatage, contrôle des types, audit des dépendances, tests
 et Quality Gate SonarQube. Les tests dans le navigateur démarrent le serveur en HTTPS avec le certificat de
-développement de .NET. Ce certificat doit être approuvé une fois sur chaque machine, avec
+développement de .NET. Il faut approuver ce certificat une fois sur chaque machine, avec
 `dotnet dev-certs https --trust`.
 
 ## Licence

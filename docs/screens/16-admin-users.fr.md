@@ -4,7 +4,9 @@
 
 ![L'onglet des utilisateurs avec ses repères numérotés](../images/screens/admin-users-annotated.fr.png)
 
-Seuls les administrateurs voient l'entrée **Administration**, sous **Serveur** dans la barre latérale et dans le menu du compte. Pour y accéder, vous devez vous être connecté avec un second facteur : une clé d'accès ou votre application d'authentification.
+Seuls les administrateurs voient l'entrée **Administration**, sous **Serveur** dans la barre latérale et dans le menu
+du compte. Pour y accéder, vous devez vous être connecté avec un second facteur : une clé d'accès ou votre
+application d'authentification.
 
 | Repère | Élément | Rôle |
 |---|---|---|
@@ -34,7 +36,8 @@ Ce compte n'a qu'un nom : ni mot de passe, ni second facteur, ni fichiers. Il ne
 peut pas devenir administrateur. Dans le tableau, il porte la mention **Service**.
 
 Ouvrez-le pour lui créer des jetons d'API, limités aux droits de la discussion. Chaque jeton ne s'affiche qu'une fois.
-Les utilisateurs trouvent ce compte dans la discussion. Ils peuvent créer une discussion avec lui, ou l'ajouter à une discussion de groupe. Il n'écrit nulle part ailleurs. La configuration de Home Assistant est décrite dans la page
+Les utilisateurs trouvent ce compte dans la discussion. Ils peuvent créer une discussion avec lui, ou l'ajouter à une
+discussion de groupe. Il n'écrit nulle part ailleurs. La configuration de Home Assistant est décrite dans la page
 [API](../api.fr.md#des-messages-envoyés-par-home-assistant).
 
 ## Remarques

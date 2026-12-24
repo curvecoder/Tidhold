@@ -29,8 +29,7 @@ l'envoi a échoué et ceux dont le nom existe déjà.
 - Si le serveur demande au navigateur de ralentir, le panneau vous l'indique. Les envois reprennent d'eux-mêmes quelques
   secondes plus tard.
 - Sur un téléphone ou une tablette, l'entrée **Envoyer des photos** du menu **Nouveau** ouvre directement votre galerie
-  de photos. Voir
-  [Téléphone et application installable](15-phone-app.fr.md).
+  de photos. Voir [Téléphone et application installable](15-phone-app.fr.md).
 
 ---
 

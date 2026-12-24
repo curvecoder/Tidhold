@@ -13,11 +13,12 @@
 
 ## Remarques
 
-- La recherche porte uniquement sur les noms, pas sur le contenu des fichiers. Elle ne tient pas compte des majuscules.
+- La recherche porte uniquement sur les noms, pas sur le contenu des fichiers. Elle ne fait pas de différence entre majuscules
+  et minuscules.
 - Elle parcourt votre dossier personnel et les dossiers partagés avec vous.
-- Saisissez au moins 2 caractères. L'écran affiche 200 résultats au maximum. Si l'écran indique que la recherche s'est arrêtée
-  avant la fin, précisez le nom. Voir [Recherche](../configuration.fr.md#recherche) dans la référence de la
-  configuration.
+- Saisissez au moins 2 caractères. L'écran affiche 200 résultats au maximum.
+  Si l'écran indique que la recherche s'est arrêtée avant la fin, précisez le nom. Voir
+  [Recherche](../configuration.fr.md#recherche) dans la référence de la configuration.
 
 ---
 

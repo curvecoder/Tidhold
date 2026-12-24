@@ -114,9 +114,9 @@ cette commande :
 tidholdctl lockdown --lift
 ```
 
-Tout le monde peut de nouveau se connecter, et les liens publics fonctionnent de nouveau. En revanche, les mots de
-passe d'application et les jetons d'API restent révoqués : chacun doit en créer de nouveaux pour ses appareils et ses
-scripts, dans **Votre compte**. Si des mots de passe ont pu fuiter, demandez à chacun de changer le sien.
+Tout le monde peut de nouveau se connecter, et les liens publics fonctionnent de nouveau. En revanche, les mots de passe
+d'application et les jetons d'API restent révoqués : chacun doit en créer de nouveaux pour ses appareils et ses scripts,
+dans **Votre compte**. Si vous pensez que des mots de passe ont été divulgués, demandez à chacun de changer le sien.
 
 Le journal de sécurité enregistre `lockdown-started` et `lockdown-lifted`, et chaque administrateur voit ces deux
 événements dans son activité. Le filtre fail2ban fourni les ignore.

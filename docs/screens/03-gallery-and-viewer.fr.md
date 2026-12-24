@@ -49,8 +49,8 @@ quand vous changez de page : la musique continue pendant que vous rangez vos fic
 | <kbd>8</kbd> | **File d'attente** | Affiche ou masque la liste des morceaux. |
 | <kbd>9</kbd> | **Arrêter la musique et fermer le lecteur** | Arrête la musique, vide la file d'attente et ferme la barre. |
 
-**Couper le son** met la musique en sourdine sans arrêter le morceau. Une fois la file d'attente terminée, la musique s'arrête et
-le dernier morceau reste affiché dans la barre. La déconnexion arrête la musique et vide la file d'attente.
+**Couper le son** met la musique en sourdine sans arrêter le morceau. Quand la file d'attente est terminée, la musique
+s'arrête et le dernier morceau reste affiché dans la barre. La déconnexion arrête la musique et vide la file d'attente.
 
 Sur un téléphone, si le navigateur le permet, le morceau s'affiche aussi sur l'écran de verrouillage et se commande
 depuis les écouteurs : pause, morceau suivant ou précédent, arrêt.

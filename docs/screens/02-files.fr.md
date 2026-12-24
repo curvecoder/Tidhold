@@ -29,7 +29,7 @@
 | <kbd>4</kbd> | **Envoyer un dossier** | Envoie un dossier entier, sous-dossiers compris. |
 
 Sur un téléphone ou une tablette, le menu propose aussi **Envoyer des photos**, qui ouvre la galerie. Les flèches du
-clavier déplacent la sélection dans le menu, et <kbd>Échap</kbd> referme le menu.
+clavier se déplacent dans le menu, et <kbd>Échap</kbd> le referme.
 
 ## Actions d'une ligne
 
@@ -65,11 +65,11 @@ La fenêtre s'ouvre sur le dossier qui contient l'élément. Elle n'affiche que 
 ## Modifier un fichier texte
 
 **Modifier** ouvre un fichier texte, par exemple un `.txt`, un `.md`, un `.csv` ou un `.json`, dans un éditeur placé
-au-dessus de la liste des fichiers. L'administrateur choisit les extensions acceptées et la taille maximale (1 Mio par défaut, voir
-[la référence de configuration](../configuration.fr.md#éditeur-de-texte)). Pour un fichier Markdown, les boutons
-**Écrire** et **Aperçu** permettent de passer du texte à sa mise en page. L'aperçu affiche les titres, les listes, les
-citations, le code, l'italique, le gras et les liens web. Si le fichier contient du HTML, l'aperçu l'affiche tel quel, comme du
-texte.
+au-dessus de la liste des fichiers. L'administrateur choisit les extensions acceptées et la taille maximale (1 Mio par
+défaut, voir [la référence de la configuration](../configuration.fr.md#éditeur-de-texte)). Pour un fichier Markdown,
+les boutons **Écrire** et **Aperçu** permettent de passer du texte à sa mise en page. L'aperçu affiche les titres, les listes, les
+citations, le code, l'italique, le gras et les liens web. Si le fichier contient du HTML, l'aperçu l'affiche tel quel,
+comme du texte.
 
 **Enregistrer** écrit le fichier et conserve son contenu précédent comme version. Si quelqu'un a modifié le fichier
 depuis que vous l'avez ouvert, depuis un autre navigateur ou un appareil synchronisé par WebDAV, l'enregistrement est
@@ -85,13 +85,13 @@ modifier.
 
 ## Remarques
 
-- Avant une suppression, Tidhold demande confirmation dans une fenêtre qui lui est propre. **Annuler** ou
+- Avant une suppression, Tidhold demande confirmation dans sa propre fenêtre. **Annuler** ou
   <kbd>Échap</kbd> laisse tout en l'état. La même fenêtre s'affiche si vous fermez l'éditeur sans avoir enregistré vos
   modifications.
 - Une suppression ne détruit jamais un fichier sur-le-champ : il part dans votre corbeille. Dans un dossier que l'on a
   partagé avec vous, il part dans la corbeille de la personne qui l'a partagé.
-- Un nom ne peut pas contenir `< > : " | ? *` ni se terminer par un point ou une espace. Ainsi, vous pouvez copier
-  les fichiers sur n'importe quel disque.
+- Un nom ne peut pas contenir `< > : " | ? *` ni finir par un point ou un espace. Ainsi, les fichiers peuvent se copier
+  sur n'importe quel disque.
 - Dans un dossier partagé avec vous en **Peut consulter**, les boutons de modification sont masqués et l'écran indique
   que vous ne pouvez rien modifier.
 - Un dossier affiche au plus 10 000 éléments. Au-delà, l'écran vous le signale.

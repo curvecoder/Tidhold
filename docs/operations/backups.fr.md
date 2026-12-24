@@ -2,8 +2,8 @@
 
 `tidholdctl backup` copie un serveur Tidhold dans un autre dossier, de préférence sur un autre disque : la base de
 données, les fichiers de chaque emplacement de stockage, les clés de session et les réglages. Une fois la destination
-choisie, un minuteur la lance chaque nuit. Chaque copie est vérifiée, un nombre fixé de copies est conservé, et un échec
-vous parvient par les alertes que vous recevez déjà. Les raisons de ces choix figurent dans
+choisie, un minuteur lance la sauvegarde chaque nuit. Chaque copie est vérifiée, un nombre fixé de copies est conservé,
+et un échec vous parvient par les alertes que vous recevez déjà. Les raisons de ces choix figurent dans
 l'[ADR 0050](../adr/0050-scheduled-backups-with-tidholdctl.md).
 
 ## Contenu d'une copie
@@ -12,7 +12,7 @@ Chaque copie est un dossier de la destination, nommé d'après son heure de déb
 
 | Dossier | Contenu |
 |---------|---------|
-| `database/tidhold.db` | La base de données, lue dans un état cohérent pendant que le serveur tourne : comptes, partages, liens, versions, corbeille, agendas, contacts, discussions. |
+| `database/tidhold.db` | La base de données, lue dans un état cohérent pendant que le serveur fonctionne : comptes, partages, liens, versions, corbeille, agendas, contacts, discussions. |
 | `files/<id de l'emplacement>/` | Les fichiers de chaque emplacement de stockage, tels quels. L'identifiant est celui de l'emplacement dans la base. |
 | `keys/` | Les clés de session. Sans elles, les sessions et les seconds facteurs enregistrés avant une restauration deviennent illisibles. |
 | `settings/` | `/etc/tidhold` et `/etc/systemd/system/tidhold.service.d`, rangés sous leur chemin complet. |
@@ -61,8 +61,9 @@ Pour changer l'heure, donnez à `Tidhold:Backups:Schedule` un événement calend
 minuteur sans toucher aux copies. `Tidhold:Backups:CopiesToKeep` fixe le nombre de copies conservées, sept par défaut.
 Tous les réglages figurent dans la [référence de configuration](../configuration.fr.md#sauvegardes).
 
-La destination ne doit se trouver ni dans le dossier de données, ni dans un emplacement de stockage, ni dans les clés ou
-les réglages, et aucun d'eux ne doit se trouver en elle : la sauvegarde refuse alors de démarrer.
+La destination ne doit pas se trouver dans le dossier de données, dans un emplacement de stockage, dans les clés ou
+dans les réglages. Aucun d'eux ne doit non plus se trouver dans la destination. Sinon, la sauvegarde refuse de
+démarrer.
 
 ## Faire une copie tout de suite
 
@@ -80,14 +81,14 @@ Removed the old copy 20261216-033000.
 ```
 
 La première copie est la plus longue, puisque tous les fichiers sont copiés. Lancée par le minuteur, la sauvegarde
-tourne avec une priorité processeur et disque basse, et le serveur reste réactif pendant ce temps.
+s'exécute avec une priorité basse pour le processeur et le disque, et le serveur reste réactif pendant ce temps.
 
 ## Vérification d'une copie
 
 Après chaque copie, la base copiée est ouverte en lecture seule et doit passer le contrôle `PRAGMA integrity_check` de
 SQLite. Ensuite, `Tidhold:Backups:CheckSampleSize` fichiers copiés, 20 par défaut et tirés au hasard, sont relus : leur
 empreinte SHA-256 doit être celle de leur source. Un fichier modifié pendant la sauvegarde n'est pas comparé, puisque la
-copie suivante le reprendra. Un fichier illisible ou un emplacement de stockage injoignable font aussi échouer la
+copie suivante le reprendra. Un fichier illisible ou un emplacement de stockage injoignable fait aussi échouer la
 vérification.
 
 Une copie dont la vérification échoue est gardée pour que vous puissiez l'examiner. Elle ne supprime aucune copie plus
@@ -141,15 +142,16 @@ arrêtez le serveur (`systemctl stop tidhold`), remettez le contenu de chaque do
 place de ce qui a été restauré, puis redémarrez-le.
 
 Avant de toucher à quoi que ce soit, la restauration contrôle chaque emplacement de stockage nommé par la base copiée.
-Elle s'arrête si le dossier d'un emplacement n'existe pas (disque non monté), est un lien ou un dossier système. Elle
-s'arrête aussi devant un emplacement qui contient le dossier de données, ou qui recoupe le dossier des clés ou la
-destination : la restauration mettrait de côté ce qu'elle vient de remettre en place. Montez le disque, ou créez le
-dossier pour le compte `tidhold`, puis relancez la restauration. Un emplacement absent de la
-copie, parce qu'il était injoignable au moment de la sauvegarde, reste tel quel.
+Elle s'arrête si le dossier d'un emplacement n'existe pas (disque non monté), ou s'il s'agit d'un lien ou d'un dossier
+système. Elle s'arrête aussi devant un emplacement qui contient le dossier de données, ou qui recoupe le dossier des
+clés ou la destination : la restauration mettrait de côté ce qu'elle vient de remettre en place. Montez le disque, ou
+créez le dossier pour le compte `tidhold`, puis relancez la restauration. Un emplacement absent de la copie, parce qu'il
+était injoignable au moment de la sauvegarde, reste tel quel.
 
 Les réglages ne sont pas restaurés, car une restauration ne doit pas changer la façon dont démarre le serveur que vous
-réparez. Pour remonter un nouveau serveur à partir d'une copie, installez Tidhold, recopiez à la main les fichiers de
-`settings/` (`settings/etc/tidhold/` va dans `/etc/tidhold/`), indiquez la destination, puis lancez `tidholdctl restore`.
+réparez. Pour mettre en place un nouveau serveur à partir d'une copie, installez Tidhold, recopiez à la main les
+fichiers de `settings/` (`settings/etc/tidhold/` va dans `/etc/tidhold/`), indiquez la destination, puis lancez
+`tidholdctl restore`.
 
 ## Garder une copie ailleurs
 
@@ -162,7 +164,8 @@ lâche en même temps que lui, peut emporter les copies. Gardez au moins une cop
 - ou un outil qui envoie la destination vers une autre machine ou un autre site, comme Proxmox Backup Server, restic ou
   borg, lancé depuis l'hôte plutôt que depuis le conteneur.
 
-Les copies ne sont pas chiffrées. Chiffrez le disque de sauvegarde, ou la copie externe, s'il risque d'être volé.
+Les copies ne sont pas chiffrées. Chiffrez le disque de sauvegarde, ou la copie externe, si l'un d'eux risque d'être
+volé.
 
 ## Quand une sauvegarde échoue
 

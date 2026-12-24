@@ -69,9 +69,15 @@ un mot de passe pour les fichiers n'ouvre aucun agenda.
 
 ## Agendas et contacts
 
-Vos agendas et carnets d'adresses ont leur propre écran, **Agendas et contacts**. Vous le trouvez dans la barre latérale ou dans le menu du compte, quand le serveur propose ces services. Il liste vos agendas et carnets d'adresses, ceux que d'autres comptes partagent avec vous, et l'adresse à indiquer à vos applications d'agenda et de contacts. **Renommer**, **Partager** et **Supprimer**
-s'appliquent à l'un d'eux. **Importer** le remplit à partir d'un fichier `.ics` ou `.vcf` exporté d'un autre service,
-puis indique sous sa ligne le nombre d'éléments ajoutés, remplacés ou refusés, avec le motif de chaque refus. Un agenda ou un carnet supprimé va dans la [corbeille](06-trash.fr.md), d'où vous pouvez le restaurer. Le formulaire sous la liste crée un nouvel agenda ou carnet d'adresses. Pour configurer les
+Vos agendas et carnets d'adresses ont leur propre écran, **Agendas et contacts**. Vous le trouvez dans la barre
+latérale ou dans le menu du compte, quand le serveur propose ces services. Il liste vos agendas et carnets
+d'adresses, ceux que d'autres comptes partagent avec vous, et l'adresse à indiquer à vos applications d'agenda et de
+contacts.
+
+**Renommer**, **Partager** et **Supprimer** s'appliquent à l'un d'eux. **Importer** le remplit à partir d'un fichier
+`.ics` ou `.vcf` exporté d'un autre service, puis indique sous sa ligne le nombre d'éléments ajoutés, remplacés ou
+refusés, avec le motif de chaque refus. Un agenda ou un carnet supprimé va dans la [corbeille](06-trash.fr.md), d'où
+vous pouvez le restaurer. Le formulaire sous la liste crée un nouvel agenda ou carnet d'adresses. Pour configurer les
 applications, voir [Synchroniser agendas et contacts](../guides/calendars-and-contacts.fr.md).
 
 ## Jetons d'API
@@ -90,7 +96,8 @@ les droits et donne des exemples.
 
 ## Application installable
 
-Si votre navigateur le permet, la partie **Application sur cet appareil** installe Tidhold sur l'écran d'accueil d'un téléphone, d'une tablette ou d'un ordinateur. Tidhold s'ouvre alors dans sa propre fenêtre. Voir
+Si votre navigateur le permet, la partie **Application sur cet appareil** installe Tidhold sur l'écran d'accueil d'un
+téléphone, d'une tablette ou d'un ordinateur. Tidhold s'ouvre alors dans sa propre fenêtre. Voir
 [Téléphone et application installable](15-phone-app.fr.md).
 
 ---

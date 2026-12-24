@@ -41,7 +41,7 @@ adresses qui reviennent trop souvent.
   modifie une liste de réseaux autorisés.
 
   Il enregistre encore `address-banned` quand Tidhold bannit lui-même une adresse (voir plus bas). Le filtre l'ignore :
-  les blocages à l'origine du bannissement figurent déjà dans le journal sous la forme `sign-in-failed`, et compter
+  les verrouillages à l'origine du bannissement figurent déjà dans le journal sous la forme `sign-in-failed`, et compter
   aussi le bannissement reviendrait à compter deux fois les mêmes échecs. Il en va de même pour
   `automatic-ban-limit-reached`, écrit une seule fois quand le nombre de bannissements automatiques atteint
   `Tidhold:AutoBan:MaximumEntries`.
@@ -87,8 +87,8 @@ utilise l'adresse indiquée dans `X-Forwarded-For` :
 }
 ```
 
-`KnownNetworks` accepte des plages CIDR, par exemple le réseau Docker du proxy (`172.18.0.0/16`). Ces en-têtes sont
-ignorés s'ils viennent de toute autre adresse. Tidhold refuse de démarrer si une valeur n'est ni une adresse ni une
+`KnownNetworks` accepte des plages CIDR, par exemple le réseau Docker du proxy (`172.18.0.0/16`). Tidhold ignore ces
+en-têtes quand ils viennent de toute autre adresse. Il refuse de démarrer si une valeur n'est ni une adresse ni une
 plage CIDR.
 
 Dans Nginx Proxy Manager, activez « Websockets Support » sur l'hôte. NPM envoie déjà `X-Forwarded-For` et
@@ -100,13 +100,13 @@ Un bannissement doit bloquer le client à l'endroit où ses paquets arrivent d'I
 paquets parviennent à Tidhold depuis l'adresse du proxy : un fail2ban installé dans le conteneur de Tidhold ne
 bloquerait donc rien.
 
-C'est pourquoi Tidhold bannit aussi les adresses lui-même. Une adresse bloquée 3 fois en 24 heures par la protection de
-la connexion est inscrite sur la liste de blocage pour 30 jours. Toutes ses requêtes reçoivent alors une réponse 403
+C'est pourquoi Tidhold bannit aussi lui-même les adresses. Une adresse verrouillée 3 fois en 24 heures par la protection
+de la connexion est inscrite sur la liste de blocage pour 30 jours. Toutes ses requêtes reçoivent alors une réponse 403
 avant tout autre traitement. Le bannissement apparaît dans **Administration > Réseaux bloqués**, marqué comme
 automatique. L'adresse de bouclage, les proxys déclarés et les réseaux autorisés ne sont jamais bannis. Les réglages se
-trouvent sous `Tidhold:AutoBan` dans la [référence de la configuration](../configuration.fr.md#bannissements-automatiques).
-fail2ban, installé sur la machine du proxy, reste le meilleur moyen d'arrêter un attaquant, puisqu'il rejette les
-paquets avant qu'ils n'atteignent Tidhold.
+trouvent sous `Tidhold:AutoBan` dans la
+[référence de la configuration](../configuration.fr.md#bannissements-automatiques). fail2ban, installé sur la machine du proxy, reste le
+meilleur moyen d'arrêter un attaquant, puisqu'il rejette les paquets avant qu'ils n'atteignent Tidhold.
 
 Installez donc fail2ban sur la machine qui héberge Nginx Proxy Manager, et donnez-lui accès en lecture au journal de
 sécurité de Tidhold :

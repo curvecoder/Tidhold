@@ -29,8 +29,8 @@ Les durées s'écrivent au format `[j.]hh:mm:ss`. Par exemple, `00:01:00` corres
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Database:FileName` | `tidhold.db` | Nom du fichier de la base SQLite, dans le dossier de données. Un nom seul, sans dossier. Si le fichier disparaît alors que le serveur est en marche, `/health/ready` répond `Unhealthy` et le serveur ne crée pas de base vide à sa place. |
-| `Tidhold:Database:BackupDirectory` | `backups` dans le dossier de données | Dossier où la base est copiée avant qu'une mise à jour modifie son schéma. Placez-le sur un autre disque si vous voulez survivre à la perte du disque de données. |
-| `Tidhold:Database:BackupsToKeep` | `10` | Nombre de copies conservées. Après chaque nouvelle copie, les plus anciennes sont supprimées. Au moins `1`, car c'est la copie qui permet de revenir en arrière. |
+| `Tidhold:Database:BackupDirectory` | `backups` dans le dossier de données | Dossier où la base est copiée avant qu'une mise à jour modifie son schéma. Placez-le sur un autre disque, pour que les copies survivent à la perte du disque de données. |
+| `Tidhold:Database:BackupsToKeep` | `10` | Nombre de copies conservées. Après chaque nouvelle copie, les plus anciennes sont supprimées. Au moins `1`, car la copie permet de revenir en arrière. |
 
 ## Comptes
 
@@ -42,7 +42,7 @@ Les durées s'écrivent au format `[j.]hh:mm:ss`. Par exemple, `00:01:00` corres
 | `Tidhold:Accounts:DisplayNameMaximumLength` | `100` | Longueur maximale d'un nom affiché. |
 | `Tidhold:Accounts:RequestBodyLimit` | `16384` | Taille maximale, en octets, du corps des requêtes de connexion, d'installation et de compte. Au-delà, le serveur répond `413`. Au moins `1024`. |
 | `Tidhold:Accounts:SessionLifetime` | `14.00:00:00` | Une session prend fin après ce délai sans aucune requête. Chaque requête la prolonge. |
-| `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | Intervalle entre deux vérifications d'une session auprès de son compte. Un changement de mot de passe ou une déconnexion de partout ferme ainsi les autres sessions dans ce délai. `00:00:00` vérifie à chaque requête. Au plus cinq minutes : ainsi, une session d'administrateur volée ne peut pas allonger ce délai pour survivre à une déconnexion de partout. Quelle que soit cette valeur, une session ouverte avant le verrouillage du serveur ou la récupération de son compte est vérifiée dès sa requête suivante (ADR 0040). |
+| `Tidhold:Accounts:SessionValidationInterval` | `00:01:00` | Intervalle entre deux vérifications d'une session auprès de son compte. Ainsi, un changement de mot de passe ou l'action « Se déconnecter partout » ferme les autres sessions dans ce délai. `00:00:00` vérifie à chaque requête. Au plus cinq minutes, pour qu'une session d'administrateur volée ne puisse pas allonger ce délai afin de survivre à « Se déconnecter partout ». Quelle que soit cette valeur, une session ouverte avant le verrouillage du serveur ou avant la récupération de son compte est vérifiée dès sa requête suivante (ADR 0040). |
 | `Tidhold:Accounts:CookieNamePrefix` | `__Host-tidhold` | Début du nom des cookies. Deux instances sur le même nom d'hôte, avec des ports différents, doivent avoir des préfixes différents. Lettres, chiffres, `-` et `_` uniquement. Gardez `__Host-` pour que les navigateurs imposent des cookies sécurisés. |
 | `Tidhold:Accounts:AuthenticatorIssuer` | `Tidhold` | Nom affiché à côté du compte dans l'application d'authentification. |
 | `Tidhold:Accounts:RecoveryCodeCount` | `10` | Nombre de codes de secours à usage unique remis quand l'utilisateur active l'application d'authentification ou renouvelle ses codes. |
@@ -55,7 +55,7 @@ Les durées s'écrivent au format `[j.]hh:mm:ss`. Par exemple, `00:01:00` corres
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:Administration:AllowedNetworks` | vide | Réseaux au format CIDR, par exemple `192.168.1.0/24`, depuis lesquels l'administration répond. Si cette liste est renseignée, elle l'emporte sur celle de l'onglet **Réseaux autorisés**, qui passe alors en lecture seule. Si elle est vide, c'est l'onglet qui décide, et un onglet vide laisse passer tous les réseaux. L'adresse vérifiée est celle du client, après les proxys de confiance (voir [Reverse proxy](#reverse-proxy)). Quel que soit ce réglage, l'administration exige en plus un administrateur connecté avec deux facteurs. |
+| `Tidhold:Administration:AllowedNetworks` | vide | Réseaux au format CIDR, par exemple `192.168.1.0/24`, depuis lesquels l'administration répond. Si cette liste est renseignée, elle l'emporte sur celle de l'onglet **Réseaux autorisés**, qui passe alors en lecture seule. Si elle est vide, c'est l'onglet qui décide, et un onglet vide laisse passer tous les réseaux. L'adresse vérifiée est celle du client, après les proxys de confiance (voir [Reverse proxy](#reverse-proxy)). Quel que soit ce réglage, l'administration exige aussi un administrateur connecté avec ses deux facteurs d'authentification. |
 | `Tidhold:ApiDocument:Enabled` | `false` | Publie le document OpenAPI du serveur à l'adresse `/api/admin/openapi.json`, avec les mêmes contrôles que l'administration. Prévu pour les instances de test, où la [suite de tests de sécurité](operations/security-tests.fr.md) l'active. Laissez-le désactivé en production. |
 
 Avec la liste vide par défaut, l'administration est accessible depuis Internet. Seuls les deux facteurs de
@@ -73,8 +73,8 @@ dans un réseau privé, et la restriction laisse passer tout le monde.
 
 ## Bannissements automatiques
 
-Quand la [protection de la connexion](#protection-de-la-connexion) bloque une adresse à plusieurs reprises, cette
-adresse entre d'elle-même dans la liste de blocage pour un temps. Elle apparaît dans
+Quand la [protection de la connexion](#protection-de-la-connexion) bloque une adresse à plusieurs reprises, Tidhold
+l'ajoute à la liste de blocage pour une durée limitée, sous forme d'entrée automatique. Cette entrée apparaît dans
 **Administration > Réseaux bloqués**, marquée comme automatique, avec le nombre de blocages qui ont mené au
 bannissement. Un administrateur la retire comme n'importe quelle autre entrée. Chaque bannissement écrit un événement
 `address-banned` dans le journal de sécurité et prévient tous les administrateurs dans leur fil d'activité.
@@ -90,7 +90,7 @@ confiance. Ces réglages s'appliquent immédiatement.
 | `Tidhold:AutoBan:Window` | `1.00:00:00` | Période sur laquelle les blocages sont comptés. Le décompte est gardé en mémoire et repart de zéro au redémarrage. |
 | `Tidhold:AutoBan:Duration` | `30.00:00:00` | Durée d'un bannissement automatique. Le bannissement est enregistré dans la base et survit au redémarrage. |
 | `Tidhold:AutoBan:TrackedAddresses` | `10000` | Nombre d'adresses dont les blocages sont gardés en mémoire. Au-delà, Tidhold oublie l'adresse dont le dernier blocage est le plus ancien. |
-| `Tidhold:AutoBan:MaximumEntries` | `2000` | Nombre maximal de bannissements automatiques dans la liste de blocage. Cette valeur doit rester inférieure à `Tidhold:BlockList:MaximumEntries`, pour que les administrateurs aient toujours de la place. Un client qui dispose de nombreuses adresses, par exemple tout un /48 IPv6, ne peut donc pas remplir la liste. Une fois la limite atteinte, le journal de sécurité reçoit un seul événement `automatic-ban-limit-reached`. Aucun bannissement n'est ensuite ajouté tant que d'autres n'ont pas expiré ou n'ont pas été levés. |
+| `Tidhold:AutoBan:MaximumEntries` | `2000` | Nombre maximal de bannissements automatiques dans la liste de blocage. Cette valeur doit rester inférieure à `Tidhold:BlockList:MaximumEntries`, pour que les administrateurs aient toujours de la place. Un client qui dispose de nombreuses adresses, par exemple tout un /48 IPv6, ne peut donc pas remplir la liste. Une fois la limite atteinte, le journal de sécurité reçoit un seul événement `automatic-ban-limit-reached`. Ensuite, Tidhold n'ajoute plus de bannissement tant que certains n'ont pas pris fin ou n'ont pas été levés. |
 | `Tidhold:AutoBan:QueueCapacity` | `1000` | Nombre de blocages en attente de décompte. Quand la file est pleine, un blocage n'est pas compté, mais l'adresse reste bloquée comme avant. Lu au démarrage. |
 
 ## Réseaux autorisés
@@ -135,13 +135,13 @@ voir [Si le serveur a été compromis](operations/emergency.fr.md).
 |---------|--------|-------------|
 | `Tidhold:Emergency:LockdownRequestFile` | `lockdown` | Nom du fichier que `tidholdctl lockdown` dépose dans le dossier de données. Il contient `start` ou `lift`. Un nom de fichier seul, sans dossier. |
 | `Tidhold:Emergency:AdministratorRecoveryRequestFile` | `recover-administrator` | Nom du fichier que `tidholdctl recover-admin` dépose dans le dossier de données. Il nomme le compte et contient l'empreinte du lien et sa date d'expiration. Un nom de fichier seul, sans dossier. |
-| `Tidhold:Emergency:MaximumRecoveryLinkLifetime` | `1.00:00:00` (un jour) | Durée de validité restante maximale d'un lien de récupération au moment où le serveur lit la demande. Un lien valable plus longtemps est refusé. Supérieure à zéro. |
+| `Tidhold:Emergency:MaximumRecoveryLinkLifetime` | `1.00:00:00` (un jour) | Durée maximale pendant laquelle un lien de récupération doit encore être valable au moment où le serveur lit la demande. Un lien valable plus longtemps est refusé. Supérieure à zéro. |
 
 ## Migration depuis Nextcloud
 
 `tidholdctl import-nextcloud` dépose une demande dans le dossier de données et redémarre le serveur. Celui-ci crée le
-compte et son lien d'invitation, importe les agendas et carnets d'adresses joints à la demande, écrit le compte rendu à côté
-de la demande avec l'extension `.result`, puis supprime la demande. Il la contrôle comme celles de
+compte et son lien d'invitation, importe les agendas et carnets d'adresses joints à la demande, écrit son compte rendu
+à côté de la demande, avec l'extension `.result`, puis supprime la demande. Il la contrôle comme celles de
 `tidholdctl recover-admin`. Voir [Passer de Nextcloud à Tidhold](guides/nextcloud-migration.fr.md).
 
 | Réglage | Défaut | Description |
@@ -153,7 +153,7 @@ de la demande avec l'extension `.result`, puis supprime la demande. Il la contr�
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
-| `Tidhold:Files:PortableNames` | `true` | Refuse les noms de fichiers et de dossiers que Windows ou un partage SMB refuseraient : `< > : " \| ? *`, un point ou une espace à la fin, les noms de périphériques comme `CON`. Les données peuvent ainsi être copiées sur n'importe quel disque. Sous Windows, les deux-points restent refusés même avec `false`. |
+| `Tidhold:Files:PortableNames` | `true` | Refuse les noms de fichiers et de dossiers que Windows ou un partage SMB refuseraient : `< > : " \| ? *`, un point ou un espace en fin de nom, les noms de périphériques comme `CON`. Les données peuvent ainsi être copiées sur n'importe quel disque. Sous Windows, les deux-points restent refusés même avec `false`. |
 | `Tidhold:Files:MaximumPathLength` | `1024` | Longueur maximale d'un chemin dans un dossier personnel, en caractères, entre 1 et 32767. Chaque nom est en outre limité à 255 octets. |
 | `Tidhold:Files:MaximumUploadBytes` | `10737418240` | Taille maximale d'un fichier envoyé, en octets (10 Gio par défaut). Nginx Proxy Manager doit aussi accepter des corps de requête de cette taille (`client_max_body_size`). |
 | `Tidhold:Files:TransferBufferBytes` | `81920` | Taille du tampon qui transfère un envoi du réseau vers le disque, entre 4096 et 4194304 octets. Chaque envoi en cours en utilise un. |
@@ -200,7 +200,7 @@ dans la même corbeille, avec la même durée de conservation et la même purge 
 Le champ de recherche, en haut de l'écran, trouve les fichiers et les dossiers dont le nom contient le texte saisi, sans
 tenir compte des majuscules. Il cherche dans l'espace de l'utilisateur et dans les dossiers partagés avec lui
 (ADR 0030). Les liens symboliques ne sont pas suivis. La recherche parcourt le disque à chaque demande. Les limites
-ci-dessous l'empêchent d'occuper le disque trop longtemps.
+ci-dessous évitent qu'une seule recherche n'occupe le disque trop longtemps.
 
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
@@ -237,7 +237,7 @@ limite.
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Quotas:DefaultBytes` | `0` | Limite, en octets, des comptes qui n'ont pas leur propre limite. 0 signifie aucune limite. Ne peut pas être négative. |
-| `Tidhold:Quotas:UsageCacheDuration` | `00:05:00` | Durée pendant laquelle Tidhold réutilise l'espace mesuré d'un compte avant de parcourir à nouveau son dossier personnel. Les envois augmentent la valeur en mémoire, et la suppression définitive d'éléments de la corbeille l'efface, si bien que la vérification suivante mesure à nouveau. Les fichiers ajoutés sur le disque sans passer par Tidhold sont comptés une fois ce délai écoulé. 0 mesure à chaque envoi. |
+| `Tidhold:Quotas:UsageCacheDuration` | `00:05:00` | Durée pendant laquelle Tidhold réutilise l'espace mesuré d'un compte avant de parcourir à nouveau son dossier personnel. Les envois augmentent la valeur gardée en mémoire, et la suppression définitive d'éléments de la corbeille l'efface, si bien que la vérification suivante mesure à nouveau. Les fichiers ajoutés sur le disque sans passer par Tidhold sont comptés une fois ce délai écoulé. 0 mesure à chaque envoi. |
 
 ## Déplacement des dossiers personnels
 
@@ -305,7 +305,7 @@ Tidhold crée les miniatures des images avec libvips (ADR 0011).
 | `Tidhold:Thumbnails:LibvipsThreads` | `1` | Nombre de threads que libvips utilise pour une image. Plus de threads vont plus vite, mais consomment plus de mémoire. |
 | `Tidhold:Thumbnails:SandboxCommand` | vide | Chemin complet d'un programme qui lance le processus des miniatures dans un bac à sable, comme `/usr/local/bin/tidhold-thumbnail`. Ce programme s'appuie sur bubblewrap, et `get-tidhold.sh` le règle quand le serveur peut créer des bacs à sable. Il reçoit le programme du serveur et ses arguments, avec le dossier de travail en dernier. Si le réglage est vide, le processus des miniatures est lancé directement, mais toujours séparé du serveur. Si le chemin ne désigne aucun fichier, le serveur ne démarre pas. |
 | `Tidhold:Thumbnails:Timeout` | `00:00:30` | Temps maximal du processus des miniatures pour une image. Au-delà, le processus est arrêté et le fichier garde son icône. |
-| `Tidhold:Thumbnails:OutputMaximumBytes` | `1048576` (1 Mio) | Taille maximale, en octets, d'une miniature produite par le processus des miniatures. Le serveur se méfie de tout ce que ce processus produit : un fichier plus grand, qui n'est pas un fichier ordinaire ou qui n'est pas une image WebP est refusé, et le fichier d'origine garde son icône. |
+| `Tidhold:Thumbnails:OutputMaximumBytes` | `1048576` (1 Mio) | Taille maximale, en octets, d'une miniature produite par le processus des miniatures. Le serveur considère tout ce que ce processus produit comme non fiable : un fichier plus grand, qui n'est pas un fichier ordinaire ou qui n'est pas une image WebP est refusé, et le fichier d'origine garde son icône. |
 | `Tidhold:Thumbnails:CacheMaximumBytes` | `1073741824` (1 Gio) | Taille, en octets, à laquelle le cache des miniatures est ramené, en supprimant d'abord les plus anciennes. |
 | `Tidhold:Thumbnails:CacheTrimInterval` | `01:00:00` | Intervalle entre deux réductions du cache des miniatures et de celui des documents. |
 
@@ -354,7 +354,7 @@ existant lors de sa prochaine vérification réussie.
 | `Tidhold:Passwords:HashMemoryMegabytes` | `19` | Mémoire utilisée par un calcul d'empreinte, entre 1 et 1024 mégaoctets. Plus elle est grande, plus chaque essai sur une empreinte volée coûte cher à l'attaquant. |
 | `Tidhold:Passwords:HashIterations` | `2` | Nombre de passes d'Argon2id sur cette mémoire, entre 1 et 16. Chaque passe allonge chaque connexion. |
 | `Tidhold:Passwords:MaximumConcurrentHashes` | `2` | Nombre de calculs d'empreinte menés en même temps. Au moins 1. Chacun occupe `HashMemoryMegabytes` le temps du calcul. Avec les valeurs par défaut, une rafale de connexions reste sous 40 Mo. Lu au démarrage. |
-| `Tidhold:Passwords:MaximumHashWait` | `00:00:05` | Temps d'attente maximal d'une connexion ou d'un changement de mot de passe avant qu'un calcul se libère. Le délai court dès l'arrivée de la demande, y compris pendant l'attente derrière d'autres vérifications du même compte ou de la même adresse. Passé ce délai, le serveur répond `503` avec `Retry-After`, sans rien compter contre le compte ni contre l'adresse. |
+| `Tidhold:Passwords:MaximumHashWait` | `00:00:05` | Temps maximal qu'une connexion ou un changement de mot de passe attend qu'un calcul se libère. Le délai court dès l'arrivée de la demande, y compris pendant l'attente derrière d'autres vérifications du même compte ou de la même adresse. Passé ce délai, le serveur répond `503` avec `Retry-After`, sans rien compter contre le compte ni contre l'adresse. |
 | `Tidhold:Passwords:LegacyHashCheckInterval` | `00:05:00` | Intervalle entre deux décomptes des comptes dont l'empreinte date d'avant Argon2id. Zéro ou plus. Tant qu'il en reste un, la réponse à un nom d'utilisateur inconnu prend aussi le temps d'une telle vérification. Les temps de réponse ne révèlent ainsi pas quels comptes existent. |
 | `Tidhold:Passwords:BusyWarningInterval` | `00:01:00` | Délai minimal entre deux avertissements du journal indiquant que le serveur a répondu `503` faute de calcul d'empreinte disponible. Supérieur à zéro. Les demandes refusées entre-temps sont comptées dans l'avertissement suivant, si bien qu'une rafale de connexions ne remplit pas le journal. |
 | `Tidhold:Passwords:RefuseLeakedPasswords` | `true` | Refuse un nouveau mot de passe de compte ou de lien qui figure dans la liste d'environ 100 000 mots de passe divulgués fournie avec Tidhold, sans tenir compte des majuscules. Aucun service extérieur n'est interrogé. |
@@ -519,7 +519,7 @@ disposition des téléphones, tablettes et ordinateurs en CalDAV et CardDAV (ADR
 - Un événement répété est renvoyé pour toute période postérieure à son début. L'application calcule elle-même quelles
   occurrences tombent dans la période.
 - Une requête dont le corps imbrique plus de 32 éléments est refusée avec 400, avant d'être lue.
-- Une synchronisation renvoie au plus `MaximumSyncResults` changements, suivis d'un 507 pour l'agenda et d'un jeton.
+- Une synchronisation renvoie au plus `MaximumSyncResults` changements, suivis d'un 507 pour l'agenda ou le carnet d'adresses, et d'un jeton.
   L'application demande la suite avec ce jeton.
 - Les valeurs par défaut conviennent à une famille. 10 000 événements de 256 Kio au plus par agenda, c'est bien plus que
   des années d'agenda, et une fiche avec photo reste bien en dessous de cette taille. Un compte ne peut pas pour autant
@@ -761,11 +761,15 @@ Si une valeur manque ou n'est pas valide, l'outil s'arrête avec le code de sort
 
 ## Sauvegardes
 
-`tidholdctl backup` copie la base de données, les fichiers de chaque emplacement de stockage, les clés de session et les réglages dans un dossier de sauvegarde, vérifie la copie, puis supprime les plus anciennes (ADR 0050, [Sauvegardes](operations/backups.fr.md)). Ces réglages se trouvent dans les mêmes fichiers que ceux de l'outil de gestion des versions. Seules les commandes `backup`, `backup --list`, `backup --enable`, `backup --disable` et `restore` les contrôlent.
+`tidholdctl backup` copie la base de données, les fichiers de chaque emplacement de stockage, les clés de session et les
+réglages dans un dossier de sauvegarde, vérifie la copie, puis supprime les plus anciennes (ADR 0050,
+[Sauvegardes](operations/backups.fr.md)). Ces réglages se trouvent dans les mêmes fichiers que ceux de l'outil de
+gestion des versions. Seules les commandes `backup`, `backup --list`, `backup --enable`, `backup --disable` et
+`restore` les vérifient.
 
-| Réglage | Par défaut | Description |
-|---------|------------|-------------|
-| `Tidhold:Backups:Destination` | vide | Dossier des copies, de préférence sur un autre disque, par exemple `/mnt/backup/tidhold`. Il doit appartenir au compte `tidhold`. Vide, les sauvegardes sont coupées. Chemin complet sans espace, guillemet, barre oblique inverse ni signe pour cent, car `backup --enable` l'écrit dans un fichier systemd. Il ne doit chevaucher ni le dossier de données, ni les clés, ni les réglages, ni un emplacement de stockage. |
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Backups:Destination` | vide | Dossier des copies, de préférence sur un autre disque, par exemple `/mnt/backup/tidhold`. Il doit appartenir au compte `tidhold`. Laissé vide, il désactive les sauvegardes. Chemin complet, sans espace, guillemet, barre oblique inverse ni signe `%`, car `backup --enable` l'écrit dans un fichier systemd. Il ne doit chevaucher ni le dossier de données, ni les clés, ni les réglages, ni un emplacement de stockage. |
 | `Tidhold:Backups:CopiesToKeep` | `7` | Nombre de copies vérifiées conservées dans la destination. Les plus anciennes sont supprimées après chaque nouvelle copie vérifiée. Une copie dont la vérification échoue n'en supprime aucune. Au moins 1. |
 | `Tidhold:Backups:CheckSampleSize` | `20` | Nombre de fichiers copiés, tirés au hasard, dont l'empreinte SHA-256 est comparée à celle de la source après chaque copie. Avec 0, seule la base de données est vérifiée. |
 | `Tidhold:Backups:Schedule` | `*-*-* 03:30:00` | Moment où le minuteur lance la sauvegarde, au format des événements calendaires de systemd (`daily`, `Mon..Fri 02:00`). `backup --enable` l'écrit dans le minuteur. Relancez cette commande après chaque modification. |

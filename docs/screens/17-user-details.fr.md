@@ -4,7 +4,8 @@
 
 ![Le panneau de détails d'un utilisateur avec ses repères numérotés](../images/screens/user-details-annotated.fr.png)
 
-Ce panneau s'ouvre quand vous cliquez sur un utilisateur dans le tableau des utilisateurs. Avant toute modification du rôle, des seconds facteurs ou de l'état du compte, Tidhold vous demande de confirmer.
+Ce panneau s'ouvre quand vous cliquez sur un utilisateur dans le tableau des utilisateurs. Avant toute modification du
+rôle, des seconds facteurs ou de l'état du compte, Tidhold vous demande de confirmer.
 
 | Repère | Élément | Rôle |
 |---|---|---|
@@ -19,7 +20,9 @@ Ce panneau s'ouvre quand vous cliquez sur un utilisateur dans le tableau des uti
 | <kbd>9</kbd> | **Supprimer le compte** | Supprime le compte. Ses partages et ses liens publics sont supprimés immédiatement. Ses fichiers restent dans **Comptes supprimés** jusqu'à ce que vous les supprimiez. |
 | <kbd>10</kbd> | **Fermer le panneau** | Revient au tableau. La touche <kbd>Échap</kbd> a le même effet. |
 
-Le serveur garde toujours au moins un administrateur actif. Il refuse, avec un message, de retirer le rôle au dernier administrateur actif, de le désactiver ou de le supprimer. Nommez d'abord un autre administrateur. De plus, personne ne peut faire ces actions sur son propre compte.
+Le serveur garde toujours au moins un administrateur actif. Il refuse, avec un message, de retirer le rôle au dernier
+administrateur actif, de le désactiver ou de le supprimer. Nommez d'abord un autre administrateur. De plus, personne
+ne peut faire ces actions sur son propre compte.
 
 Le panneau d'un [compte de service](16-admin-users.fr.md#comptes-de-service) ne montre que ce qui le concerne : ses
 jetons d'API, avec **Créer un jeton d'API** et un bouton **Révoquer** pour chacun, ainsi que les actions pour le

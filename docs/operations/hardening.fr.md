@@ -1,9 +1,9 @@
 # Durcir un serveur Tidhold
 
 Tidhold refuse déjà tout ce qu'il n'attend pas, et chaque version limite ce que le service a le droit de faire. Ce
-guide décrit ce que vous seul, en tant qu'administrateur, pouvez régler autour : le conteneur, le proxy, le réseau et
-les sauvegardes. Les sections sont indépendantes les unes des autres. Les trois premières ne prennent que quelques
-minutes et réduisent déjà l'essentiel de la surface d'attaque.
+guide décrit ce que seul l'administrateur peut régler en dehors de Tidhold : le conteneur, le proxy, le réseau et les
+sauvegardes. Les sections sont indépendantes les unes des autres. Les trois premières prennent quelques minutes et
+ferment l'essentiel de la surface d'attaque.
 
 ## 1. Garder l'administration sur le réseau local
 
@@ -88,8 +88,8 @@ mise à jour. Ce fichier lance Tidhold :
 - avec un jeu réduit d'appels système ;
 - sans réseau sortant.
 
-Pour voir la note que systemd attribue au service (plus elle est basse, mieux c'est, et le fichier actuel obtient
-environ 2,3) :
+Pour voir la note que systemd attribue au service, lancez la commande suivante. Plus la note est basse, mieux c'est, et
+le fichier actuel obtient environ 2,3 :
 
 ```bash
 systemd-analyze security tidhold
@@ -149,9 +149,9 @@ portée du conteneur.
 ## 7. Chiffrer le disque
 
 Tidhold ne chiffre pas les fichiers. Le serveur doit pouvoir les lire pour les liens, les partages et les aperçus : la
-clé se trouverait donc sur la même machine. En revanche, il chiffre les secrets de double authentification dans la
-base, pour qu'une simple copie de la base ne suffise pas à les obtenir. Pour vous protéger contre le vol d'un disque ou
-d'une sauvegarde, chiffrez le stockage au niveau de Proxmox :
+clé se trouverait donc sur la même machine. En revanche, il chiffre dans la base les secrets des seconds facteurs, pour
+qu'une simple copie de la base ne suffise pas à les obtenir. Pour vous protéger contre le vol d'un disque ou d'une
+sauvegarde, chiffrez le stockage au niveau de Proxmox :
 
 - **ZFS** : créez un dataset chiffré (`zfs create -o encryption=on -o keyformat=passphrase rpool/tidhold`), ajoutez-le
   comme stockage et placez-y le disque de données du conteneur. Après chaque redémarrage, déverrouillez-le avec

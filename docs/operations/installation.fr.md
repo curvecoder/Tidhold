@@ -51,18 +51,18 @@ Le script :
 1. installe les paquets dont Tidhold a besoin (`ca-certificates`, `curl`, `openssl`, `tar`, `coreutils`) ;
 2. télécharge la dernière version pour ce processeur, avec `SHA256SUMS.txt` et `SHA256SUMS.txt.sig` ;
 3. vérifie la signature avec la clé de publication inscrite dans le script lui-même, puis l'empreinte de l'archive,
-   avant d'exécuter quoi que ce soit venant de l'archive ;
+   avant d'exécuter le moindre fichier de l'archive ;
 4. lance `deploy/install.sh` pour une première installation, ou `tidholdctl update` si Tidhold est déjà installé ;
-5. installe bubblewrap et teste s'il peut créer un bac à sable dans le service. Si les restrictions du service doivent
-   être assouplies pour cela, il écrit `/etc/systemd/system/tidhold.service.d/sandbox.conf`. Il redémarre ensuite le
+5. installe bubblewrap et teste s'il peut créer un bac à sable dans le service. Si cela oblige à assouplir les
+   restrictions du service, il écrit `/etc/systemd/system/tidhold.service.d/sandbox.conf`. Il redémarre ensuite le
    serveur (voir [bacs à sable](hardening.fr.md#5-bacs-à-sable-des-miniatures-et-des-aperçus-office)) ;
 6. vous demande si vous voulez l'aperçu des documents Office. Si vous répondez oui, il installe LibreOffice (environ
    400 Mo) et règle `Tidhold:Previews:LibreOfficePath` sur l'enveloppe isolée (voir [Aperçus](previews.fr.md)) ;
 7. affiche l'adresse du serveur et, lors d'une première installation, le code de création du premier administrateur.
 
 Pour mettre à jour, relancez le script. Si la version est déjà installée et en service, il ne la télécharge pas de
-nouveau. Il vérifie le bac à sable et les aperçus Office et les répare, par exemple après l'activation de `nesting`
-dans le conteneur. Options et réglages :
+nouveau. Il contrôle le bac à sable et les aperçus Office, et les répare si besoin, par exemple après l'activation de
+`nesting` dans le conteneur. Options et réglages :
 
 | Option | Variable d'environnement | Défaut | Effet |
 |--------|-------------------------|--------|-------|
@@ -88,8 +88,8 @@ tar -xzf tidhold-<version>-linux-x64.tar.gz
 sh deploy/install.sh "$PWD/tidhold-<version>-linux-x64.tar.gz"
 ```
 
-`openssl` doit afficher `Verified OK`. Comme `deploy/install.sh` provient de l'archive, il ne peut pas prouver lui-même
-que celle-ci est authentique : ce sont ces vérifications qui le garantissent.
+`openssl` doit afficher `Verified OK`. Comme `deploy/install.sh` vient de l'archive, il ne peut pas prouver lui-même
+qu'elle est authentique. Ce sont ces vérifications qui le garantissent.
 
 `deploy/install.sh` :
 
@@ -136,11 +136,12 @@ L'outil :
    `Tidhold:Releases:MaximumArchiveSize` ;
 2. vérifie que `SHA256SUMS.txt.sig` est bien la signature de `SHA256SUMS.txt` par la clé de
    `/etc/tidhold/release-signing.pub`, puis vérifie l'archive avec `SHA256SUMS.txt` ;
-3. refuse toute entrée qui n'est pas un simple fichier ou dossier, et toute entrée avec setuid ou setgid ou modifiable
-   par un autre que son propriétaire. Il extrait ensuite l'archive dans `/opt/tidhold/releases/<version>/`. Il refuse la version en service, la version précédente
-   (utilisez alors `rollback`) et toute version plus ancienne que celle en service, sauf avec `--allow-downgrade`. Une
-   version laissée par une mise à jour dont les contrôles ont échoué est remplacée : vous pouvez relancer la même mise à
-   jour une fois la cause corrigée ;
+3. refuse toute entrée qui n'est pas un simple fichier ou dossier, toute entrée avec le bit setuid ou setgid, et toute
+   entrée qu'un autre que son propriétaire pourrait modifier. Il extrait ensuite l'archive dans
+   `/opt/tidhold/releases/<version>/`. Il refuse la version en service, la version précédente (utilisez alors
+   `rollback`) et toute version plus ancienne que celle en service, sauf avec `--allow-downgrade`. Une version laissée
+   par une mise à jour dont les contrôles ont échoué est remplacée. Vous pouvez donc relancer la même mise à jour une
+   fois la cause corrigée ;
 4. inscrit la nouvelle version dans `current-release` et l'ancienne dans `previous-release` ;
 5. redémarre le service. Le serveur sauvegarde la base avant de la migrer ;
 6. attend que `/health/ready` réponde, puis vérifie que l'interface répond, que l'API refuse un appel anonyme et qu'un
@@ -151,15 +152,16 @@ La sortie indique le contrôle en échec. Si la version en échec est la toute p
 version vers laquelle revenir : l'outil la retire, pour que vous puissiez relancer l'installation une fois la cause
 corrigée.
 
-
 ### Premier démarrage après la 0.10 ou une version plus ancienne
 
 Jusqu'à la 0.10, un nom accentué était enregistré tel que l'appareil l'envoyait, et macOS envoie « é » sous la forme de
 deux caractères. Au premier démarrage, la nouvelle version renomme ces fichiers et dossiers sous la forme unique
-qu'utilisent tous les autres appareils, et met à jour les partages, liens, versions et éléments de corbeille qui les
-désignent. Elle ne le fait qu'une fois, puis laisse un fichier `.names-composed` dans le dossier de données. Si les deux
-formes d'un même nom existent côte à côte, le serveur garde les deux fichiers, laisse tel quel celui venu du Mac et écrit
-un avertissement avec son chemin dans le journal (`journalctl -u tidhold`). Renommez l'un des deux pour y accéder.
+qu'utilisent tous les autres appareils. Elle met aussi à jour les partages, les liens, les versions et les éléments de
+la corbeille qui les désignent. Elle ne le fait qu'une fois, puis laisse un fichier `.names-composed` dans le dossier
+de données. Si les deux formes d'un même nom existent côte à côte, le serveur garde les deux fichiers et laisse tel
+quel celui venu du Mac. Il écrit un avertissement avec son chemin dans le journal (`journalctl -u tidhold`). Renommez
+l'un des deux pour y accéder.
+
 ## Revenir en arrière
 
 ```sh
@@ -253,8 +255,8 @@ d'utilisateur redevient disponible.
 La liste **Comptes supprimés** de l'administration indique ce qui est conservé et la place occupée. Cliquez sur
 **Supprimer les fichiers** pour les supprimer définitivement. En attendant, vous pouvez copier les fichiers depuis
 `deleted/<enregistrement>/home` sur le disque, par exemple pour les remettre à quelqu'un. Un emplacement de stockage
-ne peut pas être retiré tant qu'il contient des fichiers d'un compte supprimé. Supprimer un compte, ou ses fichiers,
-n'est possible que si tous les emplacements de stockage qui peuvent les contenir sont accessibles.
+ne peut pas être retiré tant qu'il contient des fichiers d'un compte supprimé. La suppression d'un compte ou de ses
+fichiers attend que tous les emplacements de stockage qui peuvent les contenir soient accessibles.
 
 Une limite d'espace par compte évite qu'une seule personne remplisse le disque au détriment de tous. Fixez une valeur
 par défaut avec `Tidhold:Quotas:DefaultBytes`. Dans l'administration, vous pouvez ensuite donner à un compte une

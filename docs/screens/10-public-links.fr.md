@@ -36,7 +36,7 @@ cliquez sur le bouton **Lien public** d'un fichier ou d'un dossier.
 - Par défaut, Tidhold propose une durée de 7 jours, et un lien ne peut pas dépasser 90 jours. Voir
   [Liens publics](../configuration.fr.md#liens-publics) dans la référence de la configuration.
 - Une fois le mot de passe saisi, le visiteur n'a plus à le retaper pendant une heure dans le même navigateur.
-  Après 10 mots de passe erronés, le lien n'accepte plus aucune saisie pendant 15 minutes.
+  Après 10 mots de passe erronés, le lien refuse tout mot de passe pendant 15 minutes.
 - Tidhold demande aux moteurs de recherche de ne pas référencer les pages des liens.
 - La page **Liens publics** rassemble tous vos liens, que vous pouvez y prolonger ou supprimer. Voir
   [Page des liens publics](24-public-links-page.fr.md).
