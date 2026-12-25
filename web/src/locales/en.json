@@ -1498,5 +1498,9 @@
   "server.this-file-has-no-preview": "This file has no preview",
   "server.the-preview-could-not-be-made-problem": "The preview could not be made.",
   "server.this-file-has-no-preview-problem": "This file has no preview.",
-  "server.download-it-to-open-it-on-your-device": "Download it to open it on your device."
+  "server.download-it-to-open-it-on-your-device": "Download it to open it on your device.",
+  "server.sign-in-to-do-this": "Sign in to do this.",
+  "server.you-may-not-do-this": "You may not do this.",
+  "server.this-item-does-not-exist-or-hidden": "This item does not exist, or you cannot see it.",
+  "server.the-request-was-refused": "The server refused the request."
 }

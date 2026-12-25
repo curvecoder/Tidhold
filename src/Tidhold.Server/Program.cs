@@ -88,6 +88,9 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 // Right after the client address is known, and inside the exception handler so that a database failure while reading the
 // list is logged and answered like any other error: a blocked network gets no further work from the server.
 app.UseTidholdBlockList();
+
+// Around every step that can refuse a request, and after the block list, whose refusals stay without a body.
+app.UseTidholdProblemBodies();
 app.UseTidholdSignedInArea();
 app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())

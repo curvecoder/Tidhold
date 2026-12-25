@@ -1498,5 +1498,9 @@
   "server.this-file-has-no-preview": "Ce fichier n'a pas d'aperçu",
   "server.the-preview-could-not-be-made-problem": "L'aperçu n'a pas pu être créé.",
   "server.this-file-has-no-preview-problem": "Ce fichier n'a pas d'aperçu.",
-  "server.download-it-to-open-it-on-your-device": "Téléchargez-le pour l'ouvrir sur votre appareil."
+  "server.download-it-to-open-it-on-your-device": "Téléchargez-le pour l'ouvrir sur votre appareil.",
+  "server.sign-in-to-do-this": "Connectez-vous pour faire cela.",
+  "server.you-may-not-do-this": "Vous n'avez pas le droit de faire cela.",
+  "server.this-item-does-not-exist-or-hidden": "Cet élément n'existe pas, ou vous n'y avez pas accès.",
+  "server.the-request-was-refused": "Le serveur a refusé la requête."
 }
