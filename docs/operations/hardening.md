@@ -10,7 +10,7 @@ Set the networks administration answers from in `/etc/tidhold/tidhold.json`, for
 
 ```json
 "Tidhold": {
-  "Administration": { "AllowedNetworks": [ "192.168.68.0/24" ] }
+  "Administration": { "AllowedNetworks": [ "192.168.1.0/24" ] }
 }
 ```
 
@@ -42,7 +42,7 @@ every case. In the Proxmox web interface, on the Tidhold container:
 1. **Firewall > Options**: set **Firewall** to **Yes** and **Output policy** to **DROP**. Keep **Input policy** at
    **ACCEPT** unless you already filter incoming traffic.
 2. **Firewall > Add**, direction **out**, action **ACCEPT**, one rule each:
-   - destination your local network (for example `192.168.68.0/24`), for Nginx Proxy Manager and DNS;
+   - destination your local network (for example `192.168.1.0/24`), for Nginx Proxy Manager and DNS;
    - destination the Debian mirrors, protocol `tcp`, port `80,443`, only while you update the system or Tidhold, then
      turn the rule off.
 3. In the container's **Network** settings, tick **Firewall** on its network interface, otherwise the rules do not apply.

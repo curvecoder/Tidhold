@@ -8,7 +8,7 @@ namespace Tidhold.Tests.E2E;
 public sealed class AllowedNetworksFlowTests(TidholdE2EFixture fixture) : IClassFixture<TidholdE2EFixture>
 {
     private const string SignedInArea = "signed-in-area";
-    private const string HomeNetwork = "192.168.68.0/24";
+    private const string HomeNetwork = "192.168.1.0/24";
 
     [Fact]
     public async Task SignedInArea_WhenNetworksAreAddedAndRemoved_AsksForThePasswordAndRefusesToLeaveTheAdministratorOut()

@@ -12,7 +12,7 @@ votre réseau domestique :
 
 ```json
 "Tidhold": {
-  "Administration": { "AllowedNetworks": [ "192.168.68.0/24" ] }
+  "Administration": { "AllowedNetworks": [ "192.168.1.0/24" ] }
 }
 ```
 
@@ -51,7 +51,7 @@ Tidhold :
 1. Dans **Firewall > Options**, réglez **Firewall** sur **Yes** et **Output policy** sur **DROP**. Laissez
    **Input policy** sur **ACCEPT**, sauf si vous filtrez déjà le trafic entrant.
 2. Dans **Firewall > Add**, créez les règles suivantes, chacune avec la direction **out** et l'action **ACCEPT** :
-   - destination : votre réseau local (par exemple `192.168.68.0/24`), pour Nginx Proxy Manager et le DNS ;
+   - destination : votre réseau local (par exemple `192.168.1.0/24`), pour Nginx Proxy Manager et le DNS ;
    - destination : les miroirs Debian, protocole `tcp`, ports `80,443`. Activez cette règle seulement pendant les
      mises à jour du système ou de Tidhold, puis désactivez-la.
 3. Dans les réglages **Network** du conteneur, cochez **Firewall** sur son interface réseau. Sinon, les règles ne

@@ -12,7 +12,7 @@ you send stay open to everyone, whatever the lists say.
 | <kbd>1</kbd> | Your address | The address Tidhold sees for you. A list that is not empty must contain it. |
 | <kbd>2</kbd> | **Administration** | When not empty, the administration screens answer only to these networks. |
 | <kbd>3</kbd> | **Signed-in area** | When not empty, sign-in and every page of a signed-in user answer only to these networks. |
-| <kbd>4</kbd> | An allowed network | A network such as `192.168.68.0/24`, or a single address. |
+| <kbd>4</kbd> | An allowed network | A network such as `192.168.1.0/24`, or a single address. |
 | <kbd>5</kbd> | **Remove** | Takes the network out of the list. |
 | <kbd>6</kbd> | **Network or address** | The network to add. |
 | <kbd>7</kbd> | **Add** | Adds the network to the list. |

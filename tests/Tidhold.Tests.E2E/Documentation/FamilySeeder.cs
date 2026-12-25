@@ -26,7 +26,7 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
     public const string Music = "Musique";
     public const string GroupConversation = "Vacances d'été";
     public const string BannedAddress = "198.51.100.23";
-    public const string HomeNetwork = "192.168.68.0/24";
+    public const string HomeNetwork = "192.168.1.0/24";
 
     /// <summary>The songs of the holidays, with their length in seconds: a few minutes each, as real songs.</summary>
     public static readonly (string Name, int Seconds)[] Songs = [("Route des vacances.wav", 154), ("Feu de camp.wav", 187), ("Soirée sur la plage.wav", 203)];

@@ -320,3 +320,14 @@
   security exposure 2.3. Name composition at first start is covered by the automated tests only.
 - `Test-Install.ps1` now judges Docker by its exit code (Windows PowerShell 5.1 made stderr fatal).
 - Not pushed: T47b to T53, the French documentation and the v0.11.0 tag.
+
+## 2026-12-25: v0.11.0 published, checks after the release
+
+- v0.11.0 published. The maintainer's server runs it.
+- Update from 0.9.0 straight to 0.11.0 under systemd passed. A file uploaded with a decomposed name (macOS) on 0.9.0 is
+  renamed on disk at the first start of 0.11.0 and opens by both forms of its name.
+- Security scans of 0.11.0 on a local instance (ZAP, Nuclei, Schemathesis, 35,842 WebDAV requests): nothing at or above
+  Medium, no server error. testssl.sh was not run.
+- Schemathesis found that API errors without a body broke the documented `application/problem+json`. `ProblemBodies`
+  now gives them one, with translated titles since the interface shows them.
+- The example network of the docs, tests and screenshots is now `192.168.1.0/24`.

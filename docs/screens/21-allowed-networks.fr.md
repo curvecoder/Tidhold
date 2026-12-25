@@ -13,7 +13,7 @@ tous.
 | <kbd>1</kbd> | Votre adresse | L'adresse que Tidhold voit pour vous. Toute liste non vide doit la contenir. |
 | <kbd>2</kbd> | **Administration** | Si cette liste n'est pas vide, les écrans d'administration ne répondent qu'à ces réseaux. |
 | <kbd>3</kbd> | **Espace connecté** | Si cette liste n'est pas vide, la connexion et toutes les pages des utilisateurs connectés ne répondent qu'à ces réseaux. |
-| <kbd>4</kbd> | Un réseau autorisé | Un réseau, par exemple `192.168.68.0/24`, ou une adresse seule. |
+| <kbd>4</kbd> | Un réseau autorisé | Un réseau, par exemple `192.168.1.0/24`, ou une adresse seule. |
 | <kbd>5</kbd> | **Retirer** | Retire le réseau de la liste. |
 | <kbd>6</kbd> | **Réseau ou adresse** | Le réseau à ajouter. |
 | <kbd>7</kbd> | **Ajouter** | Ajoute le réseau à la liste. |

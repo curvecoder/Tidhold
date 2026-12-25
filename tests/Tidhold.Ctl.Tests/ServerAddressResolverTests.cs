@@ -9,11 +9,11 @@ public sealed class ServerAddressResolverTests : IDisposable
     [Fact]
     public void Resolve_WhenTheServerSettingsNameUrls_UsesTheirFirstAddress()
     {
-        var file = Write("""{ "Urls": "http://192.168.68.105:5000;http://127.0.0.1:5001" }""");
+        var file = Write("""{ "Urls": "http://192.168.1.105:5000;http://127.0.0.1:5001" }""");
 
         var address = ServerAddressResolver.Resolve(Options(file));
 
-        address.Should().Be(new Uri("http://192.168.68.105:5000"));
+        address.Should().Be(new Uri("http://192.168.1.105:5000"));
     }
 
     [Theory]
