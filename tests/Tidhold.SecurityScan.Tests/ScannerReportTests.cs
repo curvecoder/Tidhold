@@ -104,6 +104,33 @@ public sealed class ScannerReportTests
     }
 
     [Fact]
+    public void ReadSchemathesis_WhenDeletedResourcesAreStillAvailable_ReturnsOneFindingPerDeletionWithItsRoute()
+    {
+        const string report = """
+            <testsuites><testsuite name="schemathesis">
+              <testcase name="Stateful tests"><failure type="failure" message="ST301">1. Test Case ID: EEMqQM
+
+            - ST301 Deleted resource still available
+
+                The resource was deleted with `DELETE /api/admin/users/022c1425-d049-4e80-a493-3480f52fc9a9/api-tokens`
+
+            2. Test Case ID: b7RrTz
+
+            - ST301 Deleted resource still available
+
+                The resource was deleted with `DELETE /api/links/7d1c1425-d049-4e80-a493-3480f52fc9a9`</failure></testcase>
+            </testsuite></testsuites>
+            """;
+
+        var findings = ScannerReport.ReadSchemathesis(report);
+
+        findings.Should().BeEquivalentTo([
+            new Finding("schemathesis", "ST301", "Deleted resource still available", Risk.Medium, "Stateful tests, after `DELETE /api/admin/users/{id}/api-tokens`"),
+            new Finding("schemathesis", "ST301", "Deleted resource still available", Risk.Medium, "Stateful tests, after `DELETE /api/links/{id}`"),
+        ]);
+    }
+
+    [Fact]
     public void ReadSchemathesis_WhenTheServerStoppedAnswering_ReturnsAHighFinding()
     {
         const string report = """

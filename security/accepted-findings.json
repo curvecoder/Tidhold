@@ -18,6 +18,12 @@
       "reason": "False positive. DELETE /api/files removes the file the path names, so the first request of the scan deletes it and every later one answers 404: the two boolean probes compare a deletion with a 404, not two SQL results. The path never reaches SQL, the server has no raw SQL and EF Core parameterises every query."
     },
     {
+      "tool": "schemathesis",
+      "id": "ST301",
+      "where": "after `DELETE /api/admin/users/{id}/api-tokens`",
+      "reason": "False positive. The route revokes every API token of an account, and the account itself stays. Its list of tokens then answers 200 with an empty list, where Schemathesis expects 404. The closing backtick keeps the route that revokes a single token out of this acceptance."
+    },
+    {
       "tool": "testssl",
       "id": "BREACH",
       "reason": "The only secret in a response body is the antiforgery token of GET /api/auth/state, which reflects no request input. Every Tidhold cookie is SameSite=Strict, so another site cannot make a signed-in browser repeat requests with the cookie, which BREACH needs. Compression is the reverse proxy's choice."

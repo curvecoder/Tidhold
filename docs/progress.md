@@ -338,3 +338,6 @@
 - Phones and installed apps now show documents inside Tidhold with PDF.js (ADR 0058). Checked on an emulated Android 15 with
   Chrome 124, in the browser and as an installed app. The 401 itself was not reproduced there: 0.11.0 downloads the file.
 - That check showed that Back left the installed app while a document or a photo was open. Back now closes the viewer.
+- v0.11.1 released on 2026-12-26 (tag on `10c4b62`). Fresh install, update from 0.11.0 and rollback tested in containers.
+  The security scans ran on it before publication: one Medium finding of Schemathesis (ST301), a false positive now accepted
+  for its route only.

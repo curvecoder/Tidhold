@@ -12,6 +12,8 @@ namespace Tidhold.SecurityScan.Evaluation;
 /// </summary>
 internal static partial class ScannerReport
 {
+    private const string DeletedResourceCheck = "ST301";
+
     public static IReadOnlyList<Finding> ReadZap(string json)
     {
         using var document = JsonDocument.Parse(json);
@@ -72,7 +74,8 @@ internal static partial class ScannerReport
                     .DistinctBy(check => check.Code, StringComparer.Ordinal)
                     .ToList();
                 var untitled = codes.Where(code => !titled.Exists(check => string.Equals(check.Code, code, StringComparison.Ordinal))).Select(code => (Code: code, Title: code));
-                findings.AddRange(titled.Concat(untitled).Select(check => new Finding("schemathesis", check.Code, check.Title, CheckRisk(check.Code), operation)));
+                findings.AddRange(titled.Concat(untitled).SelectMany(check => CheckLocations(check.Code, operation, failure.Value)
+                    .Select(location => new Finding("schemathesis", check.Code, check.Title, CheckRisk(check.Code), location))));
             }
 
             findings.AddRange(testCase.Elements("error").Select(error =>
@@ -148,9 +151,31 @@ internal static partial class ScannerReport
     {
         "ST401" or "ST402" => Risk.Critical,
         "ST101" or "ST102" or "ST121" => Risk.High,
-        "ST201" or "ST203" or "ST301" => Risk.Medium,
+        "ST201" or "ST203" or DeletedResourceCheck => Risk.Medium,
         _ => Risk.Low,
     };
+
+    // Schemathesis files every sequence of requests under one name. The deletion it judged is added, so that accepting one
+    // route does not hide the same defect on another.
+    private static IReadOnlyList<string> CheckLocations(string code, string operation, string failure)
+    {
+        if (!string.Equals(code, DeletedResourceCheck, StringComparison.Ordinal))
+        {
+            return [operation];
+        }
+
+        var deletions = DeletionRegex().Matches(failure)
+            .Select(match => $"{operation}, after `{IdentifierRegex().Replace(match.Groups["request"].Value, "{id}")}`")
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return deletions.Count == 0 ? [operation] : deletions;
+    }
+
+    [GeneratedRegex(@"deleted with `(?<request>[^`]+)`", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex DeletionRegex();
+
+    [GeneratedRegex(@"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex IdentifierRegex();
 
     [GeneratedRegex(@"^- (?<code>ST\d{3}) (?<title>.+)$", RegexOptions.Multiline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex CheckTitleRegex();
