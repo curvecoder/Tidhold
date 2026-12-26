@@ -56,6 +56,11 @@ the folder exactly as it applies to the home, and hrefs, locks, versions and tra
 the folder can be named: `..` is refused by `RelativePath` before any resolution. Another filter answers `404` to the
 whole of `/dav-shares/` for a limited password, since shares are outside every folder of the home.
 
+The account page picks the limit in the folder chooser of the Files screen instead of a typed path (2026-12-26). Files
+are listed too. Picking one limits the password to the folder that holds it, never to the file alone: KeePass saves by
+writing a temporary file beside the database, then deleting and renaming, which a password for one file would refuse.
+The page then shows the full address of the file.
+
 A move or rename of the folder, or of a folder above it, rewrites the passwords that point into it, in the same pass that
 follows shares and links (`HomePathFollower`). When the folder, or a folder above it, is deleted, or replaced by a move
 with overwrite, the same pass that forgets shares and links sets `FolderDetached` on the passwords inside (same

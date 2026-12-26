@@ -15,10 +15,13 @@ its own app password, limited to the folder of the database.
 1. Open your account page, from your initials at the top of the screen and **My account**, then go to the
    **App passwords** section.
 2. Type a name that tells the device, for example `KeePass phone`.
-3. In **Folder (optional)**, type the folder of the database, for example `KeePass`.
-4. Choose **Create an app password** and copy it at once: it is shown only this time.
+3. Under **Folder or file (optional)**, click **Choose a folder or a file**, open the folder of the database and click
+   the `.kdbx` file.
+4. Enter your account password, choose **Create an app password** and copy it at once: it is shown only this time. The
+   address of the file, to give to the app, is shown below it.
 
-The password opens that folder only. The device sees it as the top of the WebDAV address and cannot reach your other
+The password opens the whole folder that holds the file, and nothing else. It is not limited to the file alone, because
+many apps write a temporary file beside the database when they save. The device sees it as the top of the WebDAV address and cannot reach your other
 files, nor the folders shared with you. If the phone is lost, **Revoke** its password: the other devices keep working.
 If you delete the folder, or replace it with another one, its passwords stop working for good, even when you create the
 folder again. Make new ones for the new folder.
@@ -39,6 +42,9 @@ With a folder-limited password, the database is at the top of the address: do no
 These apps are made by third parties. The Tidhold project neither makes nor endorses them, and the names of their
 settings change between apps and versions.
 
+- **KeePass 2 on Windows**: choose **File**, **Open**, **Open URL**, then give the file address, your user name and the
+  app password. To keep working offline, keep a copy of the database on the computer and use **File**, **Synchronize**,
+  **Synchronize with URL** with the same address: KeePass then merges the two databases.
 - **KeePassXC on a computer**: KeePassXC opens a file from a drive, not from a WebDAV address. Connect the WebDAV
   address as a network drive, as described in [Open and save Office documents](office-documents.md#connect-the-computer),
   with the folder-limited app password, then open the `.kdbx` file from that drive.

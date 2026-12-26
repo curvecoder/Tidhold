@@ -473,7 +473,8 @@
   <FolderPicker
     {api}
     item={{ path: joinPath(path, entry.name), isFolder: entry.isFolder }}
-    name={entry.name}
+    title={t('picker.title', { name: entry.name })}
+    confirmLabel={t('picker.move-here')}
     rootName={share === undefined ? t('files.home') : t('files.top')}
     {share}
     onPick={moveTo}

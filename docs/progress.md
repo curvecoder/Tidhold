@@ -341,3 +341,9 @@
 - v0.11.1 released on 2026-12-26 (tag on `10c4b62`). Fresh install, update from 0.11.0 and rollback tested in containers.
   The security scans ran on it before publication: one Medium finding of Schemathesis (ST301), a false positive now accepted
   for its route only.
+
+## 2026-12-26: app passwords pick their folder (after v0.11.1)
+
+- Asked by the maintainer: the folder of an app password is picked in a window, no longer typed. A file can be picked too,
+  which limits the password to its folder and shows the address to give to KeePass (ADR 0044).
+- The save sequence of KeePass (write beside, delete, rename) is covered by a server test. KeePass itself was not run.

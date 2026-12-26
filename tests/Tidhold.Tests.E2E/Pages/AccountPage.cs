@@ -64,13 +64,28 @@ public sealed class AccountPage(IPage page) : BasePage(page)
 
         if (folder is not null)
         {
-            await section.GetByLabel("Folder (optional)").FillAsync(folder);
+            var picker = await OpenAppPasswordPickerAsync();
+            foreach (var step in folder.Split('/'))
+            {
+                await picker.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = $"Open {step}", Exact = true }).ClickAsync();
+            }
+
+            await picker.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Choose this folder", Exact = true }).ClickAsync();
         }
 
         await section.GetByLabel("Current password").FillAsync(currentPassword);
         await section.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Create an app password" }).ClickAsync();
         await Assertions.Expect(NewAppPassword).ToBeVisibleAsync();
         return await NewAppPassword.InnerTextAsync();
+    }
+
+    /// <summary>Opens the window that picks what an app password is limited to.</summary>
+    public async Task<ILocator> OpenAppPasswordPickerAsync()
+    {
+        await AppPasswords.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Choose a folder or a file", Exact = true }).ClickAsync();
+        var picker = Page.GetByRole(AriaRole.Dialog, new PageGetByRoleOptions { Name = "Choose a folder or a file", Exact = true });
+        await Assertions.Expect(picker).ToBeVisibleAsync();
+        return picker;
     }
 
     public ILocator AppPassword(string name) => AppPasswords.GetByRole(AriaRole.Listitem).Filter(new LocatorFilterOptions { HasText = name });

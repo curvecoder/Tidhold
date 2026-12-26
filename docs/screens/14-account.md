@@ -50,7 +50,9 @@ the address and the user name to give the app. Make one app password per device,
 it is not shown again. An app password opens your files only, never your account. **Revoke** cuts the device off.
 [Back up a phone's photos](../guides/photo-backup.md) gives a worked example.
 
-**Folder (optional)** limits the password to one folder of your files, such as `KeePass`. The device then sees that
+**Folder or file (optional)** limits the password to one folder of your files, such as `KeePass`. Click
+**Choose a folder or a file** and pick it in the list. If you pick a file, the password opens the folder that holds it,
+and the address of the file is shown with the new password, ready to give to the app. The device then sees that
 folder as the top of the WebDAV address and nothing else: not your other files, nor the folders shared with you. The
 list says which folder each password opens. If you rename or move the folder, the password follows it. If you delete
 it, or replace it with another folder, the password opens nothing from then on, and the list says so. Revoke it and

@@ -9,8 +9,8 @@ ils sont écrits directement dans Tidhold, sans téléchargement ni envoi à la 
 - L'administrateur doit avoir activé WebDAV. La page de votre compte affiche alors une partie
   **Mots de passe d'application**.
 - Dans cette partie, créez un mot de passe d'application pour l'ordinateur et copiez-le aussitôt : il ne s'affichera
-  plus. Pour que l'ordinateur ne voie qu'un seul dossier, saisissez ce dossier dans **Dossier (facultatif)**, par
-  exemple `Documents`. Voir [Votre compte](../screens/14-account.fr.md#mots-de-passe-dapplication).
+  plus. Pour que l'ordinateur ne voie qu'un seul dossier, choisissez ce dossier sous
+  **Dossier ou fichier (facultatif)**, par exemple `Documents`. Voir [Votre compte](../screens/14-account.fr.md#mots-de-passe-dapplication).
 - Utilisez l'adresse en `https://` que cette partie affiche. Vous accédez à Tidhold par le reverse proxy placé devant
   lui.
 

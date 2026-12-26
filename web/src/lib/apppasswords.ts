@@ -5,6 +5,11 @@ export function davAddress(origin: string): string {
   return `${origin}/dav/`
 }
 
+/** The address of one file, for apps such as KeePass that ask for the file and not for the server. */
+export function davFileAddress(origin: string, file: string): string {
+  return `${davAddress(origin)}${encodeURIComponent(file)}`
+}
+
 export function davSharesAddress(origin: string): string {
   return `${origin}/dav-shares/`
 }

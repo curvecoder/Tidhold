@@ -17,10 +17,13 @@ dossier de la base.
 1. Ouvrez la page de votre compte, avec vos initiales en haut de l'écran puis **Mon compte**, et allez à la partie
    **Mots de passe d'application**.
 2. Saisissez un nom qui désigne l'appareil, par exemple `KeePass téléphone`.
-3. Dans **Dossier (facultatif)**, saisissez le dossier de la base, par exemple `KeePass`.
-4. Cliquez sur **Créer un mot de passe d'application** et copiez-le aussitôt : il ne s'affichera plus.
+3. Sous **Dossier ou fichier (facultatif)**, cliquez sur **Choisir un dossier ou un fichier**, ouvrez le dossier de la
+   base et cliquez sur le fichier `.kdbx`.
+4. Saisissez le mot de passe de votre compte, cliquez sur **Créer un mot de passe d'application** et copiez-le aussitôt :
+   il ne s'affichera plus. L'adresse du fichier, à donner à l'application, s'affiche juste en dessous.
 
-Ce mot de passe n'ouvre que ce dossier. L'appareil le voit comme la racine de l'adresse WebDAV. Il ne peut atteindre ni
+Ce mot de passe ouvre tout le dossier qui contient le fichier, et rien d'autre. Il n'est pas limité au seul fichier, car
+beaucoup d'applications écrivent un fichier temporaire à côté de la base quand elles enregistrent. L'appareil le voit comme la racine de l'adresse WebDAV. Il ne peut atteindre ni
 vos autres fichiers, ni les dossiers partagés avec vous. Si vous perdez le téléphone, cliquez sur **Révoquer** en face
 de son mot de passe : les autres appareils continuent de fonctionner. Si vous supprimez le dossier ou le remplacez par
 un autre, ses mots de passe cessent définitivement de fonctionner, même si vous recréez ensuite le dossier. Créez-en de
@@ -42,6 +45,10 @@ Avec un mot de passe limité à un dossier, la base est à la racine de l'adress
 Ces applications sont développées par des tiers. Le projet Tidhold ne les développe pas et ne les recommande pas. Le
 nom de leurs réglages change d'une application à l'autre et d'une version à l'autre.
 
+- **KeePass 2 sur Windows** : choisissez **File**, **Open**, **Open URL**, puis indiquez l'adresse du fichier, votre nom
+  d'utilisateur et le mot de passe d'application. Pour travailler aussi sans connexion, gardez une copie de la base sur
+  l'ordinateur et utilisez **File**, **Synchronize**, **Synchronize with URL** avec la même adresse : KeePass fusionne
+  alors les deux bases.
 - **KeePassXC sur un ordinateur** : KeePassXC ouvre un fichier situé sur un lecteur, pas à une adresse WebDAV.
   Connectez l'adresse WebDAV comme lecteur réseau, de la façon décrite dans
   [Ouvrir et enregistrer des documents Office](office-documents.fr.md#connecter-lordinateur), avec le mot de passe

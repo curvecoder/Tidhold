@@ -57,7 +57,10 @@ Créez un mot de passe d'application par appareil et donnez-lui un nom. Copiez-l
 mot de passe d'application donne accès à vos fichiers uniquement, jamais à votre compte. **Révoquer** coupe l'accès de
 l'appareil. Pour un exemple complet, voir [Sauvegarder les photos d'un téléphone](../guides/photo-backup.fr.md).
 
-Le champ **Dossier (facultatif)** limite le mot de passe à un seul de vos dossiers, par exemple `KeePass`. L'appareil
+La partie **Dossier ou fichier (facultatif)** limite le mot de passe à un seul de vos dossiers, par exemple `KeePass`.
+Cliquez sur **Choisir un dossier ou un fichier** et désignez-le dans la liste. Si vous choisissez un fichier, le mot de
+passe ouvre le dossier qui le contient. L'adresse du fichier s'affiche alors avec le nouveau mot de passe, prête à être
+donnée à l'application. L'appareil
 voit alors ce dossier comme la racine de l'adresse WebDAV, et rien d'autre : ni vos autres fichiers, ni les dossiers
 partagés avec vous. La liste indique le dossier ouvert par chaque mot de passe. Si vous renommez ou déplacez ce
 dossier, le mot de passe le suit. Si vous le supprimez, ou le remplacez par un autre dossier, le mot de passe n'ouvre

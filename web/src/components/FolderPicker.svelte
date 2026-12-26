@@ -6,6 +6,7 @@
   import { canMoveInto, canOpenWhileMoving, type MovedItem } from '../lib/folderpicker'
   import { onSubmit } from '../lib/forms'
   import { t } from '../lib/i18n.svelte'
+  import { kindOf } from '../lib/kinds'
   import { Task } from '../lib/task.svelte'
   import KindIcon from './KindIcon.svelte'
   import FolderPlus from '@lucide/svelte/icons/folder-plus'
@@ -13,19 +14,25 @@
   let {
     api,
     item,
-    name,
+    title,
+    confirmLabel,
     rootName,
     share,
     onPick,
+    onPickFile,
     onCancel,
   }: {
     api: ApiClient
-    item: MovedItem
-    name: string
+    /** The item being moved, when the picker chooses where it goes. */
+    item?: MovedItem
+    title: string
+    confirmLabel: string
     /** The name of the top of the space: the home, or the shared folder. */
     rootName: string
     share?: string
     onPick: (target: string) => unknown
+    /** When given, files are listed too, and clicking one picks it. */
+    onPickFile?: (folder: string, file: string) => unknown
     onCancel: () => void
   } = $props()
 
@@ -34,18 +41,19 @@
   let heading: HTMLHeadingElement | undefined = $state()
   let opened = $state<string | null>(null)
   // The picker opens where the item is: a move is most often to a neighbouring folder.
-  const current = $derived(opened ?? parentOf(item.path))
-  let folders = $state<FileEntry[]>([])
+  const current = $derived(opened ?? (item ? parentOf(item.path) : ''))
+  let entries = $state<FileEntry[]>([])
   let naming = $state(false)
   let field = $state<HTMLInputElement>()
   let folderName = $state('')
   const task = new Task()
-  const allowed = $derived(canMoveInto(current, item))
+  // Outside a move, the top of the space is not a choice: it is what choosing nothing means.
+  const allowed = $derived(item ? canMoveInto(current, item) : current !== '')
 
   async function open(folder: string) {
     const listing = await api.get<FolderListing>(listUrl(folder, share))
     opened = folder
-    folders = listing.entries.filter((entry: FileEntry) => entry.isFolder)
+    entries = listing.entries.filter((entry: FileEntry) => entry.isFolder || onPickFile !== undefined)
   }
 
   function go(folder: string) {
@@ -85,7 +93,7 @@
 
 <!-- Escape closes the native dialog itself, and its close event is the cancellation. -->
 <dialog bind:this={dialog} class="picker" aria-labelledby="{id}-title" onclose={onCancel}>
-  <h2 id="{id}-title" tabindex="-1" bind:this={heading}>{t('picker.title', { name })}</h2>
+  <h2 id="{id}-title" tabindex="-1" bind:this={heading}>{title}</h2>
   <nav aria-label={t('picker.path')}>
     <ol class="crumbs">
       <li><button type="button" class="crumb" aria-current={current === '' ? 'location' : undefined} onclick={() => go('')}>{rootName}</button></li>
@@ -95,17 +103,24 @@
     </ol>
   </nav>
 
-  <ul class="folders" aria-label={t('picker.folders')} aria-busy={task.busy}>
-    {#each folders as folder (folder.name)}
-      {@const target = joinPath(current, folder.name)}
+  <ul class="folders" aria-label={onPickFile ? t('picker.entries') : t('picker.folders')} aria-busy={task.busy}>
+    {#each entries as entry (entry.name)}
+      {@const target = joinPath(current, entry.name)}
       <li>
-        <button type="button" class="folder" disabled={!canOpenWhileMoving(target, item)} onclick={() => go(target)} aria-label={t('picker.open', { name: folder.name })}>
-          <KindIcon kind="folder" size={18} />
-          <span>{folder.name}</span>
-        </button>
+        {#if entry.isFolder}
+          <button type="button" class="folder" disabled={item && !canOpenWhileMoving(target, item)} onclick={() => go(target)} aria-label={t('picker.open', { name: entry.name })}>
+            <KindIcon kind="folder" size={18} />
+            <span>{entry.name}</span>
+          </button>
+        {:else}
+          <button type="button" class="folder" onclick={() => onPickFile?.(current, entry.name)} aria-label={t('picker.choose-file', { name: entry.name })}>
+            <KindIcon kind={kindOf(entry.name, false)} size={18} />
+            <span>{entry.name}</span>
+          </button>
+        {/if}
       </li>
     {:else}
-      <li class="muted">{task.busy ? t('lazy.loading') : t('picker.empty')}</li>
+      <li class="muted">{task.busy ? t('lazy.loading') : onPickFile ? t('picker.nothing') : t('picker.empty')}</li>
     {/each}
   </ul>
 
@@ -133,7 +148,7 @@
     {/if}
     <span class="spacer"></span>
     <button type="button" class="secondary" onclick={onCancel}>{t('entry.cancel')}</button>
-    <button type="button" disabled={!allowed || task.busy} onclick={() => onPick(current)}>{t('picker.move-here')}</button>
+    <button type="button" disabled={!allowed || task.busy} onclick={() => onPick(current)}>{confirmLabel}</button>
   </div>
 </dialog>
 

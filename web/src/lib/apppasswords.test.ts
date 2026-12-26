@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { davAddress, davSharesAddress, newestFirst } from './apppasswords'
+import { davAddress, davFileAddress, davSharesAddress, newestFirst } from './apppasswords'
 
 describe('davAddress', () => {
   it.each([
@@ -7,6 +7,15 @@ describe('davAddress', () => {
     ['http://192.168.1.5:5000', 'http://192.168.1.5:5000/dav/'],
   ])('davAddress_WhenTheSiteIs%s_Returns%s', (origin, address) => {
     expect(davAddress(origin)).toBe(address)
+  })
+})
+
+describe('davFileAddress', () => {
+  it.each([
+    ['Passwords.kdbx', 'https://cloud.example.org/dav/Passwords.kdbx'],
+    ['Mots de passe #1.kdbx', 'https://cloud.example.org/dav/Mots%20de%20passe%20%231.kdbx'],
+  ])('davFileAddress_WhenTheFileIs%s_Returns%s', (file, address) => {
+    expect(davFileAddress('https://cloud.example.org', file)).toBe(address)
   })
 })
 

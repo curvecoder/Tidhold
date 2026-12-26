@@ -60,3 +60,4 @@
 | [0056](0056-icu-shipped-with-the-release.md) | ICU shipped with the release, and names composed once on update | accepted | 2026-12-24 |
 | [0057](0057-authorization-matrix-static-analysis-and-adversarial-review.md) | Authorization matrix, static analysis, mutation testing and adversarial review | accepted | 2026-12-24 |
 | [0058](0058-documents-shown-inside-tidhold-on-phones.md) | Documents shown inside Tidhold on phones, with PDF.js | accepted | 2026-12-26 |
+| [0059](0059-tidhold-sync-client.md) | Tidhold Sync, a folder synchronisation client for Windows and Linux | proposed | 2026-12-26 |

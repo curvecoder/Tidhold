@@ -60,6 +60,30 @@ public sealed class AppPasswordFolderTests
         (await MultistatusAsync(response)).Select(entry => entry.Href).Should().Equal("/dav/", "/dav/db.kdbx");
     }
 
+    [Fact]
+    public async Task Move_WhenKeePassSavesThroughATemporaryFile_ReplacesTheDatabase()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Vault");
+        (await ana.UploadAsync("Vault/db.kdbx")).Dispose();
+        using var client = await FolderDeviceAsync(factory, ana, "ana", "Vault");
+
+        // KeePass writes the new content beside the database, deletes the database, then renames the new file to its name.
+        using var content = new ByteArrayContent([7, 7, 7]);
+        using var written = await client.PutAsync("/dav/db.kdbx.tmp", content, Token);
+        using var deleted = await client.DeleteAsync("/dav/db.kdbx", Token);
+        using var renamed = await client.SendAsync(Transfer("MOVE", "/dav/db.kdbx.tmp", "/dav/db.kdbx", overwrite: null), Token);
+        var saved = await client.GetByteArrayAsync("/dav/db.kdbx", Token);
+        using var temporary = await client.GetAsync("/dav/db.kdbx.tmp", Token);
+
+        written.StatusCode.Should().Be(HttpStatusCode.Created);
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        renamed.StatusCode.Should().Be(HttpStatusCode.Created);
+        saved.Should().Equal(7, 7, 7);
+        temporary.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     [Theory]
     [InlineData("/dav/../secret.txt")]
     [InlineData("/dav/%2E%2E/secret.txt")]

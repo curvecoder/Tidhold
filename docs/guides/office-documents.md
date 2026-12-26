@@ -8,7 +8,8 @@ upload by hand.
 
 - WebDAV must be switched on by the administrator. When it is, the account page shows an **App passwords** section.
 - Create an app password for the computer in that section and copy it at once: it is shown only this time. To show the
-  computer one folder only, type that folder in **Folder (optional)**, for example `Documents`. See
+  computer one folder only, choose that folder under
+  **Folder or file (optional)**, for example `Documents`. See
   [Your account](../screens/14-account.md#app-passwords).
 - Use the `https://` address shown in the section. Tidhold is reached through the reverse proxy in front of it.
 

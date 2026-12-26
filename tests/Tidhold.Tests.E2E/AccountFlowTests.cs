@@ -72,6 +72,51 @@ public sealed class AccountFlowTests(TidholdE2EFixture fixture) : IClassFixture<
     }
 
     [Fact]
+    public async Task AppPassword_WhenAFileIsPicked_OpensItsFolderAndGivesTheAddressOfTheFile()
+    {
+        var password = $"Pick-{Guid.NewGuid():N}";
+        await using var context = await fixture.NewContextAsync();
+        var page = await context.NewPageAsync();
+        await fixture.InviteAndChoosePasswordAsync(page, "pickuser", "Pick user", password);
+        await (await SignInPage.OpenAsync(page, fixture.BaseAddress)).SignInWithPasswordAsync("pickuser", password);
+        await Expect(TidholdE2EFixture.SignedInAs(page, "Pick user")).ToBeVisibleAsync();
+        var files = await FilesPage.OpenAsync(page, fixture.BaseAddress);
+        await files.UploadAsync("diary.txt", [1]);
+        await files.CreateFolderAsync("KeePass");
+        await files.OpenFolderAsync("KeePass");
+        await files.UploadAsync("my base.kdbx", [2, 2]);
+        var account = await AccountPage.OpenAsync(page, fixture.BaseAddress);
+
+        var picker = await account.OpenAppPasswordPickerAsync();
+        await Expect(picker.GetByRole(AriaRole.Button, new() { Name = "Choose this folder", Exact = true })).ToBeDisabledAsync();
+        await picker.GetByRole(AriaRole.Button, new() { Name = "Open KeePass", Exact = true }).ClickAsync();
+        await picker.GetByRole(AriaRole.Button, new() { Name = "Choose my base.kdbx", Exact = true }).ClickAsync();
+        await Expect(account.AppPasswords).ToContainTextAsync("KeePass/my base.kdbx");
+        var appPassword = await account.CreateAppPasswordAsync("Phone", password);
+        var inside = await GetAsync("pickuser", appPassword, "/dav/my%20base.kdbx");
+        var outside = await GetAsync("pickuser", appPassword, "/dav/diary.txt");
+
+        await Expect(account.AppPasswords).ToContainTextAsync($"{fixture.BaseAddress.GetLeftPart(UriPartial.Authority)}/dav/my%20base.kdbx");
+        await Expect(account.AppPassword("Phone")).ToContainTextAsync("Opens KeePass only");
+        inside.Should().Be(HttpStatusCode.OK);
+        outside.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task AppPassword_WhenAFileOutsideAnyFolderIsPicked_SaysItOpensEverything()
+    {
+        var (context, page) = await fixture.SignInNewUserAsync($"top{Guid.NewGuid():N}"[..12]);
+        await using var _ = context;
+        await (await FilesPage.OpenAsync(page, fixture.BaseAddress)).UploadAsync("base.kdbx", [2]);
+        var account = await AccountPage.OpenAsync(page, fixture.BaseAddress);
+
+        var picker = await account.OpenAppPasswordPickerAsync();
+        await picker.GetByRole(AriaRole.Button, new() { Name = "Choose base.kdbx", Exact = true }).ClickAsync();
+
+        await Expect(account.AppPasswords).ToContainTextAsync("base.kdbx is not in a folder, so this password will open all your files");
+    }
+
+    [Fact]
     public async Task AppPassword_WhenItsFolderIsDeleted_SaysItOpensNothing()
     {
         var password = $"Gone-{Guid.NewGuid():N}";
