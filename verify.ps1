@@ -141,10 +141,19 @@ try {
     Assert-LastExitCode "No trusted .NET development certificate: run 'dotnet dev-certs https --trust' once, then run verify.ps1 again."
     # The documentation screenshots are written by an E2E class run by hand (DocumentationScreenshotTests): it rewrites
     # images of the repository, so the pipeline leaves it out by its trait.
-    dotnet test --solution Tidhold.slnx --no-build --configuration Release `
-        --results-directory $testResults --report-trx `
-        --coverlet --coverlet-output-format opencover `
-        --filter-not-trait "Category=Documentation"
+    $reports = "--results-directory", $testResults, "--report-trx", "--coverlet", "--coverlet-output-format", "opencover"
+
+    # The browser tests run alone: beside the server tests, which use every core, pages took more than 30 seconds to open.
+    dotnet test --project tests/Tidhold.Tests.E2E --no-build --configuration Release @reports --filter-not-trait "Category=Documentation"
+    Assert-LastExitCode "One or more browser tests failed."
+
+    # Every other project, listed from the folders so that a new one cannot be left out.
+    $modules = foreach ($project in Get-ChildItem "tests" -Directory -Filter "*.Tests") {
+        $module = "$($project.Name)/release/$($project.Name).dll"
+        if (-not (Test-Path (Join-Path $artifacts "bin/$module"))) { throw "The tests of $($project.Name) were not built: $module is missing." }
+        $module
+    }
+    dotnet test --test-modules ($modules -join ";") --root-directory (Join-Path $artifacts "bin") @reports
     Assert-LastExitCode "One or more tests failed."
 
     if ($sonarSkipReason) {
