@@ -8,6 +8,7 @@ using Tidhold.Sync.Desktop.Link;
 using Tidhold.Sync.Desktop.Shell;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Remote;
+using Velopack;
 
 namespace Tidhold.Sync.Desktop;
 
@@ -16,6 +17,8 @@ internal static partial class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        AnswerInstaller();
+
         // The entry point may wait: the lifetime of the window needs the thread the system gave to it.
         var single = new SingleInstance($"tidhold-sync-{Environment.UserName}", SyncSettings.InstanceAnswerTime);
         if (single.ShowOtherAsync(CancellationToken.None).GetAwaiter().GetResult())
@@ -26,6 +29,7 @@ internal static partial class Program
         using var stop = new CancellationTokenSource();
         SyncHost? host = null;
         ILoggerFactory? loggers = null;
+        DesktopApplication? desktop = null;
         var (listening, starting) = (Task.CompletedTask, Task.CompletedTask);
         var builder = AppBuilder.Configure(() => new App { OnReady = Compose }).UsePlatformDetect().LogToTrace();
         var code = builder.StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
@@ -33,6 +37,8 @@ internal static partial class Program
 
         // Ended without it, the next start would take the end of the session for a power cut.
         Task.Run(EndAsync).GetAwaiter().GetResult();
+        desktop?.InstallUpdate();
+        loggers?.Dispose();
         return code;
 
         async Task EndAsync()
@@ -43,7 +49,6 @@ internal static partial class Program
                 await host.DisposeAsync().ConfigureAwait(false);
             }
 
-            loggers?.Dispose();
             await listening.ConfigureAwait(false);
 
             // A start still waiting for the window would never end.
@@ -57,31 +62,60 @@ internal static partial class Program
                 return;
             }
 
-            try
+            if (Open(out var problem) is not { } opened)
             {
-                var places = SyncPlaces.OfThisUser();
-                loggers = OpenJournal(places);
-                host = new SyncHost(places, HttpSyncServer.CreateHandler, action => Dispatcher.UIThread.Post(action), loggers);
-            }
-            catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or FormatException)
-            {
-                ShowProblem(lifetime, exception.Message);
+                ShowProblem(lifetime, problem);
                 return;
             }
 
+            (host, loggers) = opened;
             EndOnUnexpected(lifetime, loggers);
-            var desktop = new DesktopApplication(application, lifetime, host, StartOfThisProgram());
-            listening = single.ListenAsync(() => Dispatcher.UIThread.Post(desktop.Show), stop.Token);
-            starting = Dispatcher.UIThread.InvokeAsync(() => desktop.StartAsync(args.Contains(SessionStart.HiddenArgument, StringComparer.Ordinal)));
+            var shown = desktop = new DesktopApplication(application, lifetime, host, StartOfThisProgram(), loggers);
+            listening = single.ListenAsync(() => Dispatcher.UIThread.Post(shown.Show), stop.Token);
+            starting = Dispatcher.UIThread.InvokeAsync(() => shown.StartAsync(args.Contains(SessionStart.HiddenArgument, StringComparer.Ordinal)));
         }
+    }
+
+    // First of all: the installer runs the program for a moment too, and expects it to end there.
+    private static void AnswerInstaller()
+    {
+        // An update is installed when the user asks for it only, once the synchronisation has ended.
+        var installer = VelopackApp.Build().SetAutoApplyOnStartup(false);
+        if (OperatingSystem.IsWindows())
+        {
+            installer.OnBeforeUninstallFastCallback(_ => StartOfThisProgram().Set(false));
+        }
+        else if (OperatingSystem.IsLinux() && AppImageFile.Running is not null)
+        {
+            installer.SetLocator(new AppImageLocator(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "tidhold-sync", "updates")));
+        }
+
+        installer.Run();
     }
 
     /// <summary>Called by the previewer of Visual Studio, by this name.</summary>
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
 
+    // An AppImage runs from a folder that changes each time. It names its own file in this variable.
     private static SessionStart StartOfThisProgram() => new(
-        Environment.ProcessPath ?? string.Empty,
+        AppImageFile.Running ?? Environment.ProcessPath ?? string.Empty,
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "autostart"));
+
+    private static (SyncHost Host, ILoggerFactory Loggers)? Open(out string problem)
+    {
+        problem = string.Empty;
+        try
+        {
+            var places = SyncPlaces.OfThisUser();
+            var loggers = OpenJournal(places);
+            return (new SyncHost(places, HttpSyncServer.CreateHandler, action => Dispatcher.UIThread.Post(action), loggers), loggers);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or FormatException)
+        {
+            problem = exception.Message;
+            return null;
+        }
+    }
 
     private static LoggerFactory OpenJournal(SyncPlaces places)
     {

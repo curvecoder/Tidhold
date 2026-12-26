@@ -29,7 +29,9 @@ public sealed partial class App : Application
     /// <summary>Puts the texts of a language in the resources, where the views read them, so open views change at once.</summary>
     public void ShowIn(CultureInfo culture)
     {
-        CultureInfo.CurrentUICulture = culture;
+        // English for a system whose language has no text, or that has none set, as many a Linux.
+        var language = File.Exists(Path.Combine(LocalesFolder, culture.TwoLetterISOLanguageName + ".json")) ? culture.TwoLetterISOLanguageName : "en";
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
         CultureInfo.CurrentCulture = culture;
         foreach (var text in new JsonStringLocalizer(LocalesFolder).GetAllStrings(includeParentCultures: true))
         {

@@ -20,19 +20,19 @@
                     <TextBlock Classes="secondary" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
-                    <Button Classes="primary" Command="{Binding OpenFolderCommand}">
+                    <Button Classes="primary" Command="{Binding OpenFolderCommand}" AutomationProperties.Name="{DynamicResource overview.openFolder}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <icons:SiteIcon Kind="FolderOpen" Width="16" Height="16" />
                             <TextBlock Text="{DynamicResource overview.openFolder}" />
                         </StackPanel>
                     </Button>
-                    <Button Classes="secondary" IsVisible="{Binding IsPaused}" Command="{Binding ResumeCommand}">
+                    <Button Classes="secondary" IsVisible="{Binding IsPaused}" Command="{Binding ResumeCommand}" AutomationProperties.Name="{DynamicResource overview.resume}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <icons:SiteIcon Kind="Play" Width="16" Height="16" />
                             <TextBlock Text="{DynamicResource overview.resume}" />
                         </StackPanel>
                     </Button>
-                    <Button Classes="secondary" IsVisible="{Binding !IsPaused}" Command="{Binding PauseCommand}">
+                    <Button Classes="secondary" IsVisible="{Binding !IsPaused}" Command="{Binding PauseCommand}" AutomationProperties.Name="{DynamicResource overview.pause}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <icons:SiteIcon Kind="Pause" Width="16" Height="16" />
                             <TextBlock Text="{DynamicResource overview.pause}" />
@@ -51,7 +51,7 @@
                             <TextBlock Classes="heading" Text="{Binding State}" />
                             <TextBlock Classes="muted small" Text="{Binding Detail}" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Button Grid.Column="2" Classes="secondary" VerticalAlignment="Center" Command="{Binding SynchroniseCommand}">
+                        <Button Grid.Column="2" Classes="secondary" VerticalAlignment="Center" Command="{Binding SynchroniseCommand}" AutomationProperties.Name="{DynamicResource overview.syncNow}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <icons:SiteIcon Kind="RefreshCw" Width="16" Height="16" />
                                 <TextBlock Text="{DynamicResource overview.syncNow}" />

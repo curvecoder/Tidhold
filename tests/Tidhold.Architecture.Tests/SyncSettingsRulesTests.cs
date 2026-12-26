@@ -13,7 +13,7 @@ public sealed partial class SyncSettingsRulesTests
     public void Reference_WhenComparedWithTheShippedFile_DescribesEachSettingWithItsDefault(string page)
     {
         using var shipped = JsonDocument.Parse(File.ReadAllText(Path.Combine(SolutionDirectory.Path, "src", "Tidhold.Sync", "tidhold-sync.json")));
-        var expected = shipped.RootElement.GetProperty("TidholdSync").EnumerateObject().Select(setting => (setting.Name, setting.Value.ToString()));
+        var expected = shipped.RootElement.GetProperty("TidholdSync").EnumerateObject().Select(setting => (setting.Name, setting.Value.ValueKind == JsonValueKind.String ? setting.Value.GetString() ?? string.Empty : setting.Value.GetRawText()));
 
         var described = Row().Matches(File.ReadAllText(Path.Combine(SolutionDirectory.Path, "docs", page)))
             .Select(row => (row.Groups["name"].Value, row.Groups["default"].Value.Replace("\\|", "|", StringComparison.Ordinal)));

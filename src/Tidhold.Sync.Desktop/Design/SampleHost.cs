@@ -6,7 +6,7 @@ using Tidhold.Sync.Rounds;
 namespace Tidhold.Sync.Desktop.Design;
 
 /// <summary>A synchronisation that never runs, with the family of the user guide. The pages show it as they would a real one.</summary>
-internal sealed class SampleHost : ISyncHost, IDesk
+internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 {
     public static readonly DateTimeOffset Now = new(2026, 12, 26, 14, 33, 0, TimeSpan.Zero);
 
@@ -58,6 +58,14 @@ internal sealed class SampleHost : ISyncHost, IDesk
 
     public bool StartsWithSession { get; set; } = true;
 
+    public string Version => "1.0.0";
+
+    public bool CanUpdate { get; init; } = true;
+
+    public string? ReadyVersion { get; init; }
+
+    public bool IsReachable { get; init; } = true;
+
     public SyncProgress? ReadProgress() => Progress;
 
     public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);
@@ -100,6 +108,16 @@ internal sealed class SampleHost : ISyncHost, IDesk
     public void Quit()
     {
         // The previewer closes the view itself.
+    }
+
+    public Task<bool> CheckAsync(CancellationToken cancellationToken) => Task.FromResult(IsReachable);
+
+    public bool HasFailed { get; private set; }
+
+    public Task<bool> InstallAsync(CancellationToken cancellationToken)
+    {
+        HasFailed = true;
+        return Task.FromResult(false);
     }
 
     public static string Home(params string[] names) => string.Join('\\', ["C:", "Users", "Camille", .. names]);

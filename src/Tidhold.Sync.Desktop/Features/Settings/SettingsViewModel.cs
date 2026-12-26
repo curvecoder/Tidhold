@@ -26,11 +26,19 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly ISyncHost _host;
     private readonly IDesk _desk;
+    private readonly IAppUpdates _updates;
 
-    internal SettingsViewModel(ISyncHost host, IDesk desk)
+    internal SettingsViewModel(ISyncHost host, IDesk desk, IAppUpdates updates)
     {
         _host = host;
         _desk = desk;
+        _updates = updates;
+        UpdateState = (updates.CanUpdate, host.Settings.CheckUpdates) switch
+        {
+            (false, _) => UserText.Of("settings.noUpdates"),
+            (true, true) => UserText.Of("settings.updateDetail"),
+            _ => string.Empty,
+        };
         Languages = [new LanguageChoice(string.Empty, UserText.Of("settings.systemLanguage")), new LanguageChoice("en", "English"), new LanguageChoice("fr", "Français")];
         Language = Languages.FirstOrDefault(language => string.Equals(language.Code, host.Settings.Language, StringComparison.OrdinalIgnoreCase)) ?? Languages[0];
         Show();
@@ -64,6 +72,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial LanguageChoice Language { get; set; }
 
+    /// <summary>What the last search for an update found.</summary>
+    [ObservableProperty]
+    public partial string UpdateState { get; private set; }
+
+    public string Version => _updates.Version;
+
+    public bool HasUpdate => _updates.ReadyVersion is not null;
+
+    public bool CanSearch => _updates.CanUpdate && !HasUpdate;
+
     public bool HasNotice => Notice.Length > 0;
 
     public IReadOnlyList<LanguageChoice> Languages { get; }
@@ -83,6 +101,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     private bool HasPassword => !string.IsNullOrWhiteSpace(Password);
+
+    internal void ShowUpdate()
+    {
+        UpdateState = _updates switch
+        {
+            { HasFailed: true } => UserText.Of("settings.installFailed"),
+            { ReadyVersion: { } version } => UserText.Of("settings.updateReady", version),
+            _ => UpdateState,
+        };
+        OnPropertyChanged(nameof(HasUpdate));
+        OnPropertyChanged(nameof(CanSearch));
+    }
 
     internal void Show()
     {
@@ -157,6 +187,22 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         IsConfirming = false;
         return TryAsync(_host.DisconnectAsync, "settings.disconnected");
+    }
+
+    [RelayCommand]
+    private async Task CheckUpdateAsync(CancellationToken cancellationToken)
+    {
+        UpdateState = UserText.Of("settings.searching");
+        var isDone = await _updates.CheckAsync(cancellationToken).ConfigureAwait(true);
+        UpdateState = UserText.Of(isDone ? "settings.upToDate" : "settings.updateFailed");
+        ShowUpdate();
+    }
+
+    [RelayCommand]
+    private async Task InstallUpdateAsync(CancellationToken cancellationToken)
+    {
+        await _updates.InstallAsync(cancellationToken).ConfigureAwait(true);
+        ShowUpdate();
     }
 
     [RelayCommand]

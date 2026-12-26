@@ -82,6 +82,8 @@ Comptez une dizaine de minutes. Il vous faut seulement le lien d'invitation que 
   [Ouvrir et enregistrer des documents Office](guides/office-documents.fr.md).
 - **Modifier un fichier texte ou Markdown dans le navigateur :** cliquez sur **Modifier** sur sa ligne. Voir
   [Modifier un fichier texte](screens/02-files.fr.md#modifier-un-fichier-texte).
+- **Garder un dossier de votre ordinateur identique à vos fichiers :** installez Tidhold Sync, sous Windows ou Linux.
+  Voir [Synchroniser un dossier avec Tidhold Sync](guides/tidhold-sync.fr.md).
 - **Garder une base KeePass sur tous vos appareils :** créez un mot de passe d'application par appareil, limité au
   dossier de la base. Voir [Synchroniser une base KeePass](guides/keepass.fr.md).
 - **Synchroniser vos agendas et vos contacts avec un téléphone ou un ordinateur :** créez un mot de passe d'application

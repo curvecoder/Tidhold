@@ -1,21 +1,39 @@
 # Tidhold
 
-Tidhold is a self-hosted file cloud that stays light in memory: files, shares between users and expiring public links, in one process, behind your own reverse proxy.
+With Tidhold, your files stay at home and you can reach them from anywhere. Install it on your own server: each user gets
+a space there, open from a browser, a phone or a computer.
 
-> Status: early development, not yet tried in production. See [the roadmap](docs/ROADMAP.md).
+A small server is enough. With one processor and 512 MB of memory, Tidhold covers the needs of a family
+([see the measurements](docs/operations/capacity.md)).
 
-## Design
+> The project is still young. Keep a backup of your files somewhere else. The [roadmap](docs/ROADMAP.md) shows what is
+> done and what is planned.
 
-- One ASP.NET Core process serves the API and a compiled Svelte interface. No PHP, Redis, cron or separate database server.
-- SQLite holds the metadata. Files stay on disk, in storage locations you can change from the interface.
-- Security first: real client address behind the proxy, a security log ready for fail2ban or CrowdSec, rate limits, passkeys and two-factor sign-in, scripted security tests.
-- Updates install side by side and roll back in one step.
-- A chat between accounts and groups, which the administrator can switch off. Messages arrive live, without a client library.
-- Earlier versions of a replaced file, kept for a set time and restored from the file panel.
-- A search by name from the top bar, in your files and in the folders shared with you.
-- WebDAV, to mount your files on a computer or in a phone app, with app passwords that open the files only and can be revoked one by one. Folders shared with you are under `/dav-shares/`, and a file a device has locked cannot be changed by another until it is released.
+## What you can do
 
-The reasons for each choice are in [the architecture decision records](docs/adr/README.md). The [documentation index](docs/README.md) gathers the [user guide](docs/user-guide.md), with a screenshot of each screen, the [architecture](docs/architecture.md) and the operation guides.
+- **Share** a folder with other users, or send a link to someone who has no account. The link expires on the date you
+  choose.
+- **Go back**: when a file is replaced, its earlier version stays available for a time the administrator chooses.
+- **Find a file** by its name, in your folders and in those shared with you.
+- **Chat** with the other users, one to one or in a group. The administrator can switch this off.
+- **Open your files in other applications**, on a computer or a phone, through WebDAV. Each device has its own password,
+  which you can delete without touching the others.
+- **Synchronise a folder of your computer** with Tidhold Sync, on Windows or Linux. This application is still on trial
+  ([see its guide](docs/guides/tidhold-sync.md)).
+
+The [user guide](docs/user-guide.md) shows each screen, with screenshots.
+
+## What matters to the administrator
+
+- **Little to install.** Tidhold is one program with a SQLite database. No PHP, Redis, cron job or database server. It
+  goes behind your reverse proxy.
+- **Ordinary files.** They are stored on the disk as they are. The interface lets you change where.
+- **Security.** Two-factor sign-in, passkeys, rate limits, and a log that fail2ban and CrowdSec can read. Automated
+  security tests come with the project.
+- **Updates that never leave you stuck.** The previous version stays installed, and one command brings it back.
+
+The [documentation](docs/README.md) gathers all the guides. The [architecture](docs/architecture.md) describes how it
+works inside, and the [architecture decision records](docs/adr/README.md) give the reasons.
 
 ## Install
 

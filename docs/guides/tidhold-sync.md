@@ -1,0 +1,171 @@
+# Synchronise a folder with Tidhold Sync
+
+Tidhold Sync keeps a folder of your computer the same as your Tidhold files. You work in that folder as in any other,
+even without a connection. Your changes are sent by themselves, and those of your other devices arrive the same way. The
+application runs on Windows and on Linux.
+
+> Tidhold Sync is still on trial. Start with a folder of copies, not with the only copy of your files. Synchronising does
+> not replace a backup: a file deleted on one side is deleted on the other.
+
+![The main screen of Tidhold Sync](../images/sync/main.en.png)
+
+## Install the application
+
+The files are on the page of the [latest release](https://github.com/curvecoder/Tidhold/releases/latest). You do not need
+to be an administrator of the computer.
+
+### On Windows
+
+1. Download `TidholdSync-win-x64-Setup.exe` and open it.
+2. Windows may show a warning, because the installer has no paid certificate. To go on, select **More info**, then **Run
+   anyway**.
+
+The application is installed for you alone, in `%LOCALAPPDATA%\TidholdSync`, and appears in the Start menu.
+
+### On Linux
+
+1. Download `TidholdSync-linux-x64.AppImage` and put it in a folder of yours, such as `~/Applications`. It must be able
+   to stay there: updates replace that file.
+2. Make it executable, then start it:
+
+   ```sh
+   chmod +x ~/Applications/TidholdSync-linux-x64.AppImage
+   ~/Applications/TidholdSync-linux-x64.AppImage
+   ```
+
+If you see `Cannot mount AppImage`, FUSE is missing. On Ubuntu 24.04 and Debian 13, install the package `libfuse2t64`. On
+older versions its name is `libfuse2`.
+
+Some desktops, GNOME among them, show no icon near the clock. Start the application again to get its window back.
+
+### Check the downloaded file
+
+This step is optional. The file `SHA256SUMS.txt` on the same page gives the digest of each file. Compare it with the one
+you get from `Get-FileHash` on Windows or `sha256sum` on Linux. The
+[installation page of the server](../operations/installation.md) explains how to check the signature of that list.
+
+## Link the computer to your account
+
+![The sign-in screen](../images/sync/sign-in.en.png)
+
+1. In Tidhold, open **My account**, then the **App passwords** part. Make a password for this computer. You can limit it
+   to a folder: only that folder is then synchronised. If you do not see this part, ask the administrator to turn WebDAV
+   on.
+2. In Tidhold Sync, give the address of Tidhold, your user name and that password.
+3. Choose the folder of the computer, then select **Link**.
+
+If the folder already holds files, nothing is deleted. Tidhold Sync compares both sides, sends what the server lacks and
+receives what the computer lacks. A file that differs between the two sides is kept twice.
+
+The first version synchronises your own files. Folders that others share with you are not part of it.
+
+## Follow the synchronisation
+
+![A synchronisation under way](../images/sync/moving.en.png)
+
+The main screen shows how many files and how much data have moved, the current file, the speed and the time left. At first
+it says **Comparing files…** without a percentage: the total is known only once both sides are compared.
+
+Closing the window stops nothing. Tidhold Sync goes on behind its icon near the clock. To stop it for good, choose
+**Quit** in the menu of that icon or in the settings.
+
+## When a file needs your opinion
+
+![The files to check](../images/sync/review.en.png)
+
+The **To check** screen gathers three situations:
+
+- **Changed on both sides.** The same file changed on two devices before they synchronised. Both versions are there, and
+  the name of the second one holds `conflict`, the computer and the date. Open them, then choose the one to keep. The
+  other goes to the trash.
+- **Deletions that wait.** Many files went away at once. Tidhold Sync stops and asks for your agreement, because this is
+  sometimes a mistake or an unplugged disk.
+- **Not synchronised.** The file is open in another program, the disk is full, or one of the two systems does not allow
+  its name. The reason is under its name.
+
+## Get a deleted or replaced file back
+
+- **Deleted or replaced on this computer by the synchronisation:** it stays 30 days in `.tidhold-sync/trash`, a hidden
+  folder inside the synchronised one.
+- **Deleted on the server:** open the **Trash** of Tidhold and select **Restore**.
+- **Replaced on the server:** open the **Versions** of the file in Tidhold.
+
+## Change the settings
+
+![The settings](../images/sync/settings.en.png)
+
+- **Synchronised folders:** clear a folder to stop updating it. It stays as it is on both sides.
+- **Start Tidhold Sync when you sign in to this computer:** the application then starts without showing its window.
+- **Working folder:** Tidhold Sync notes the files it knows there. **Move** puts it on another disk.
+- **Version:** the application looks for an update once a day. When there is one, the **Install version** button appears in
+  the side bar. Tidhold Sync closes properly, installs it and starts again. An update that the Tidhold release key did not
+  sign is refused.
+- **Stop synchronising:** the computer forgets your account. Your files stay on both sides.
+
+Updates are looked for on GitHub, which therefore sees the IP address of your computer. To avoid it, set `CheckUpdates`
+to `false`. This setting and all the others are described in
+[Settings of Tidhold Sync](../sync-configuration.md).
+
+## Synchronise a computer without a screen
+
+The archive `tidhold-sync-<version>-linux-x64.tar.gz` holds the same engine without a window. There is a `linux-arm64`
+archive too. Install it in a folder of yours, then link the computer:
+
+```sh
+mkdir -p ~/.local/lib/tidhold-sync
+tar -xzf tidhold-sync-<version>-linux-x64.tar.gz -C ~/.local/lib/tidhold-sync
+~/.local/lib/tidhold-sync/tidhold-sync connect https://<your domain> <user name> ~/Tidhold
+```
+
+The app password is asked for next, and is not shown.
+
+To keep the synchronisation running, create `~/.config/systemd/user/tidhold-sync.service`:
+
+```ini
+[Unit]
+Description=Tidhold Sync
+
+[Service]
+ExecStart=%h/.local/lib/tidhold-sync/tidhold-sync run
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
+```
+
+Then run:
+
+```sh
+systemctl --user enable --now tidhold-sync
+loginctl enable-linger
+```
+
+The last command keeps the service running while you are not signed in. This version does not update itself: stop the
+service, replace the files with those of the new archive, then start it again.
+
+Do not use the application and `tidhold-sync` at the same time for the same account: the second one to start stops and
+says so.
+
+## Uninstall
+
+1. In the settings, select **Stop synchronising**, then **Forget**.
+2. On Windows, uninstall **Tidhold Sync** from the **Installed apps**. On Linux, clear the start with the session, quit
+   the application and delete the AppImage file.
+3. In Tidhold, revoke the app password of this computer.
+
+The synchronised folder stays in place, with all its files. You can delete what Tidhold Sync kept for itself:
+`%LOCALAPPDATA%\tidhold-sync` and `%APPDATA%\tidhold-sync` on Windows, `~/.local/share/tidhold-sync` and
+`~/.config/tidhold-sync` on Linux.
+
+## When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| **The server does not answer** | Nothing if the cut is short: Tidhold Sync tries again by itself. Otherwise, check that Tidhold opens in the browser. |
+| **App password refused** | Make a new one in Tidhold, for the same folder, and give it in the settings. |
+| **Folder not found** | Plug the disk back in, or put the folder back in its place. Nothing is deleted meanwhile. |
+| A file deleted directly on the disk of the server comes back | This is intended: Tidhold Sync takes it for a lost file. Delete it in Tidhold. |
+
+The application writes its errors to `journal.log`, in `%LOCALAPPDATA%\tidhold-sync` on Windows and in
+`~/.local/share/tidhold-sync` on Linux.

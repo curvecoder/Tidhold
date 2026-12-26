@@ -3,7 +3,8 @@
     "label": "Navigation principale",
     "sync": "Synchronisation",
     "review": "À vérifier",
-    "settings": "Réglages"
+    "settings": "Réglages",
+    "update": "Installer la version {0}"
   },
   "overview": {
     "title": "Synchronisation",
@@ -128,7 +129,17 @@
     "saved": "Enregistré",
     "passwordChanged": "Mot de passe changé",
     "stateMoved": "Dossier de travail déplacé",
-    "disconnected": "Compte oublié. Supprimez aussi le mot de passe d'application dans Tidhold."
+    "disconnected": "Compte oublié. Supprimez aussi le mot de passe d'application dans Tidhold.",
+    "version": "Version",
+    "updateDetail": "Tidhold Sync cherche ses mises à jour tout seul.",
+    "noUpdates": "Cette copie n'a pas été installée. Elle ne se met pas à jour toute seule.",
+    "updateReady": "La version {0} est prête. Tidhold Sync redémarre pour l'installer.",
+    "searching": "Recherche en cours…",
+    "upToDate": "Vous avez la dernière version.",
+    "updateFailed": "La recherche a échoué. Vérifiez votre connexion, puis recommencez.",
+    "checkUpdate": "Rechercher une mise à jour",
+    "install": "Installer et redémarrer",
+    "installFailed": "L'installation a échoué. Vérifiez que le disque n'est pas plein et que vous pouvez modifier le fichier du programme."
   },
   "problem": {
     "serverNotValid": "« {0} » n'est pas l'adresse d'un serveur.",

@@ -387,6 +387,12 @@ the previous release runs on the migrated database. `tidholdctl rollback` return
 before the migration. `status` shows the releases and whether the server answers, and `prune` deletes old releases
 beyond `Tidhold:Releases:ReleasesToKeep`.
 
+`src/Tidhold.Sync` is the engine of Tidhold Sync, the synchronisation client. `src/Tidhold.Sync.Cli` runs it without a window
+and `src/Tidhold.Sync.Desktop` in an Avalonia application. The client talks to the server through WebDAV and the `/dav-sync/`
+routes only: the content of a folder, the journal of changes, uploads in parts, the signal of a change, and the identity of
+the folder the password opens. Its rules are in [ADR 0059](adr/0059-tidhold-sync-client.md), its packages and updates in
+[ADR 0060](adr/0060-packages-and-updates-of-tidhold-sync.md).
+
 `deploy/install.sh` creates the `tidhold` account and the folders, installs the service and the release key, then lets
 `tidholdctl` install the first release. `deploy/get-tidhold.sh` downloads, checks and installs or updates in one
 command. Both are described in [Install, update and roll back](operations/installation.md).

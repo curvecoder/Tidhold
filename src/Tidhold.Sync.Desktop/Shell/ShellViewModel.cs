@@ -36,14 +36,16 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly SettingsViewModel _settings;
     private readonly SignInViewModel _signIn;
     private readonly PageLink _reviewLink;
+    private readonly IAppUpdates _updates;
 
-    internal ShellViewModel(ISyncHost host, IDesk desk, TimeProvider clock)
+    internal ShellViewModel(ISyncHost host, IDesk desk, IAppUpdates updates, TimeProvider clock)
     {
+        _updates = updates;
         _host = host;
         _review = new ReviewViewModel(host, desk);
         _reviewLink = new PageLink(IconKind.Activity, UserText.Of("nav.review"), _review);
         _overview = new OverviewViewModel(host, desk, clock, () => Selected = _reviewLink);
-        _settings = new SettingsViewModel(host, desk);
+        _settings = new SettingsViewModel(host, desk, updates);
         _signIn = new SignInViewModel(host, desk);
         Pages =
         [
@@ -74,6 +76,15 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <summary>The state in one line, for the icon near the clock.</summary>
     public string Summary => _overview.Progress is { } progress ? $"Tidhold Sync\n{progress.Files}" : $"Tidhold Sync\n{_overview.State}";
 
+    public bool HasUpdate => _updates.ReadyVersion is not null;
+
+    /// <summary>Whether the sign-in offers the update, as there is no side bar yet. It may be what repairs the sign-in.</summary>
+    public bool HasUpdateBeforeLink => HasUpdate && !IsLinked;
+
+    public bool HasFailedBeforeLink => HasUpdateBeforeLink && _updates.HasFailed;
+
+    public string UpdateLabel => UserText.Of("nav.update", _updates.ReadyVersion ?? string.Empty);
+
     public bool IsPaused => _host.IsPaused;
 
     internal void Show()
@@ -82,6 +93,7 @@ public sealed partial class ShellViewModel : ObservableObject
         _reviewLink.Count = _review.Count;
         _overview.Show(_review.Count);
         _settings.Show();
+        _settings.ShowUpdate();
         if (!IsLinked)
         {
             Selected = Pages[0];
@@ -102,6 +114,19 @@ public sealed partial class ShellViewModel : ObservableObject
 
     [RelayCommand]
     private Task OpenFolderAsync() => _overview.OpenFolderCommand.ExecuteAsync(null);
+
+    [RelayCommand]
+    private async Task InstallUpdateAsync(CancellationToken cancellationToken)
+    {
+        await _settings.InstallUpdateCommand.ExecuteAsync(null).WaitAsync(cancellationToken).ConfigureAwait(true);
+
+        // Still here when it failed, and the settings say so. Before the link, the sign-in does.
+        if (_updates.HasFailed)
+        {
+            Selected = Pages[^1];
+            OnPropertyChanged(nameof(HasFailedBeforeLink));
+        }
+    }
 
     [RelayCommand]
     private Task PauseOrResumeAsync() => _host.IsPaused ? _host.ResumeAsync() : _host.PauseAsync();

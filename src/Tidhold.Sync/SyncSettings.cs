@@ -68,6 +68,15 @@ internal sealed record SyncSettings
     /// <summary>Language of the application, such as <c>fr</c>, or empty for the one of the system.</summary>
     public string Language { get; init; } = string.Empty;
 
+    /// <summary>Whether the application looks for its updates by itself.</summary>
+    public bool CheckUpdates { get; init; } = true;
+
+    /// <summary>Folder of the published files of the last version. Only what the release key signed is used from it.</summary>
+    public string UpdateAddress { get; init; } = "https://github.com/curvecoder/Tidhold/releases/latest/download/";
+
+    /// <summary>Time between two searches for an update.</summary>
+    public TimeSpan UpdateInterval { get; init; } = TimeSpan.FromHours(24);
+
     /// <summary>Last changes kept to be shown.</summary>
     public int RecentChanges { get; init; } = 50;
 
@@ -95,9 +104,11 @@ internal sealed record SyncSettings
             (MinimumDeletionsForPercent >= 1, $"{nameof(MinimumDeletionsForPercent)} must be at least 1"),
             (SpeedWindow >= MinimumInterval, $"{nameof(SpeedWindow)} must be at least {MinimumInterval}"),
             (ProgressInterval >= MinimumInterval, $"{nameof(ProgressInterval)} must be at least {MinimumInterval}"),
-            (RefreshInterval > TimeSpan.Zero, $"{nameof(RefreshInterval)} must be longer than zero"),
+            (RefreshInterval > TimeSpan.Zero && RefreshInterval <= MaximumTimer, $"{nameof(RefreshInterval)} must be longer than zero, and at most {MaximumTimer}"),
             (RecentChanges >= 1, $"{nameof(RecentChanges)} must be at least 1"),
             (JournalBytes >= MinimumPartBytes, $"{nameof(JournalBytes)} must be at least {MinimumPartBytes}"),
+            (Uri.TryCreate(UpdateAddress, UriKind.Absolute, out var updates) && string.Equals(updates.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal), $"{nameof(UpdateAddress)} must be an https address"),
+            (UpdateInterval >= MinimumUpdateInterval && UpdateInterval <= MaximumTimer, $"{nameof(UpdateInterval)} must be between {MinimumUpdateInterval} and {MaximumTimer}"),
             (TrashDays >= 1, $"{nameof(TrashDays)} must be at least 1"),
         ];
         return rules.Where(rule => !rule.IsValid).Select(rule => $"The setting {rule.Rule}.").FirstOrDefault();
@@ -113,6 +124,11 @@ internal sealed record SyncSettings
     private static readonly string[] Languages = ["en", "fr"];
 
     private const long MinimumPartBytes = 65536;
+
+    // The timers of the window count milliseconds up to 2147483647.
+    private static readonly TimeSpan MaximumTimer = TimeSpan.FromDays(24);
+
+    private static readonly TimeSpan MinimumUpdateInterval = TimeSpan.FromHours(1);
 
     private static readonly TimeSpan MinimumInterval = TimeSpan.FromSeconds(5);
 }

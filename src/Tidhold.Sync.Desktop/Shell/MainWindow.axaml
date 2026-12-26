@@ -27,6 +27,9 @@
                     <TextBlock Classes="muted" FontSize="12" Text="{Binding ServerName}" />
                 </StackPanel>
 
+                <Button DockPanel.Dock="Bottom" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        IsVisible="{Binding HasUpdate}" Command="{Binding InstallUpdateCommand}" Content="{Binding UpdateLabel}" />
+
                 <ListBox Classes="side" ItemsSource="{Binding Pages}" SelectedItem="{Binding Selected}"
                          AutomationProperties.Name="{DynamicResource nav.label}" AutomationProperties.AutomationId="Navigation">
                     <ListBox.ItemTemplate>
@@ -42,6 +45,12 @@
             </DockPanel>
         </Border>
 
-        <ContentControl Grid.Column="1" Content="{Binding Page}" />
+        <DockPanel Grid.Column="1">
+            <Button DockPanel.Dock="Bottom" Classes="secondary" HorizontalAlignment="Center" Margin="24"
+                    IsVisible="{Binding HasUpdateBeforeLink}" Command="{Binding InstallUpdateCommand}" Content="{Binding UpdateLabel}" />
+            <TextBlock DockPanel.Dock="Bottom" HorizontalAlignment="Center" MaxWidth="440" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       IsVisible="{Binding HasFailedBeforeLink}" Text="{DynamicResource settings.installFailed}" />
+            <ContentControl Content="{Binding Page}" />
+        </DockPanel>
     </Grid>
 </Window>

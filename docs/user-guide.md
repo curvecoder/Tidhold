@@ -63,6 +63,8 @@ This short walk-through takes about ten minutes. You need the invitation link an
   address it shows to your computer. See [Open and save Office documents](guides/office-documents.md).
 - **Edit a text or Markdown file in the browser:** select **Edit** on its row. See
   [Edit a text file](screens/02-files.md#edit-a-text-file).
+- **Keep a folder of your computer the same as your files:** install Tidhold Sync, on Windows or Linux. See
+  [Synchronise a folder with Tidhold Sync](guides/tidhold-sync.md).
 - **Keep a KeePass database on all your devices:** make one app password per device, limited to the database's folder.
   See [Sync a KeePass database](guides/keepass.md).
 - **Sync your calendars and contacts with a phone or a computer:** make an app password for calendars and contacts, and

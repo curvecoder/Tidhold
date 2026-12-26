@@ -1,7 +1,7 @@
 # ADR-0059: Tidhold Sync, a folder synchronisation client for Windows and Linux
 
 **Date**: 2026-12-26
-**Status**: proposed
+**Status**: accepted
 **Deciders**: maintainer, Claude
 
 ## Context

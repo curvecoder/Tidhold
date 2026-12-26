@@ -1,36 +1,41 @@
 # Tidhold
 
-Tidhold est un cloud personnel que vous hébergez vous-même, et qui consomme peu de mémoire. Il range vos fichiers, les
-partage entre utilisateurs et crée des liens publics qui expirent. Le tout tient dans un seul programme, à placer
-derrière votre propre reverse proxy.
+Avec Tidhold, vos fichiers restent chez vous, et vous y accédez de partout. Installez-le sur votre propre serveur :
+chaque utilisateur y dispose de son espace, accessible depuis un navigateur, un téléphone ou un ordinateur.
 
-> Tidhold est en cours de développement. Il n'a pas encore été essayé en production. Voir
-> [la feuille de route](docs/ROADMAP.md).
+Un petit serveur suffit. Avec un processeur et 512 Mo de mémoire, Tidhold couvre les besoins d'une famille
+([voir les mesures](docs/operations/capacity.fr.md)).
 
-## Principes
+> Le projet est encore jeune. Gardez une sauvegarde de vos fichiers ailleurs. La
+> [feuille de route](docs/ROADMAP.md) (en anglais) présente ce qui est fait et ce qui est prévu.
 
-- Un seul programme. Un processus ASP.NET Core sert l'API et l'interface Svelte compilée. Il n'y a ni PHP, ni Redis, ni
-  tâche cron, ni serveur de base de données à installer à côté.
-- Des fichiers ordinaires. Une base SQLite garde les informations sur les fichiers. Les fichiers eux-mêmes restent sur
-  le disque, dans des emplacements de stockage que vous modifiez depuis l'interface.
-- La sécurité d'abord. Tidhold connaît la vraie adresse des visiteurs derrière le proxy. Il tient un journal de sécurité
-  que fail2ban et CrowdSec savent lire, et il limite le nombre de requêtes. Il accepte les clés d'accès et la connexion
-  à deux facteurs. Des tests de sécurité automatisés le vérifient.
-- Des mises à jour réversibles. Chaque version s'installe à côté de la précédente. Pour revenir en arrière, une seule
-  étape suffit.
-- Une discussion entre comptes et groupes, que l'administrateur peut désactiver. Les messages arrivent en direct, sans
-  bibliothèque à charger dans le navigateur.
-- Les anciennes versions d'un fichier remplacé sont gardées pendant une durée réglable. Vous les restaurez depuis le
-  panneau du fichier.
-- Une recherche par nom, depuis la barre du haut, dans vos fichiers et dans les dossiers partagés avec vous.
-- WebDAV, pour ouvrir vos fichiers depuis un ordinateur ou depuis une application de téléphone. Chaque appareil reçoit
-  son propre mot de passe d'application. Ce mot de passe n'ouvre que les fichiers et se révoque séparément. Les dossiers
-  partagés avec vous se trouvent sous `/dav-shares/`. Quand un appareil verrouille un fichier, aucun autre ne peut le
-  modifier avant qu'il soit libéré.
+## Ce que vous pouvez faire
 
-Les raisons de ces choix sont expliquées dans [les décisions d'architecture](docs/adr/README.md) (en anglais). Le
-[sommaire de la documentation](docs/README.fr.md) rassemble le [guide utilisateur](docs/user-guide.fr.md), qui présente
-chaque écran avec une capture, l'[architecture](docs/architecture.fr.md) et les guides d'administration du serveur.
+- **Partager** un dossier avec d'autres utilisateurs, ou envoyer un lien à quelqu'un qui n'a pas de compte. Le lien
+  expire à la date de votre choix.
+- **Revenir en arrière** : quand un fichier est remplacé, l'ancienne version reste disponible pendant une durée que
+  l'administrateur choisit.
+- **Retrouver un fichier** par son nom, dans vos dossiers comme dans ceux que l'on partage avec vous.
+- **Discuter** avec les autres utilisateurs, seul à seul ou en groupe. L'administrateur peut désactiver cette fonction.
+- **Ouvrir vos fichiers dans d'autres applications**, sur ordinateur ou sur téléphone, grâce à WebDAV. Chaque appareil
+  a son propre mot de passe, que vous pouvez supprimer sans toucher aux autres.
+- **Synchroniser un dossier de votre ordinateur** avec Tidhold Sync, sous Windows ou Linux. Cette application est
+  encore à l'essai ([voir son guide](docs/guides/tidhold-sync.fr.md)).
+
+Le [guide utilisateur](docs/user-guide.fr.md) présente chaque écran, captures à l'appui.
+
+## Ce qui compte pour l'administrateur
+
+- **Peu de choses à installer.** Tidhold est un seul programme, avec une base SQLite. Pas de PHP, de Redis, de tâche cron
+  ni de serveur de base de données. Il se place derrière votre reverse proxy.
+- **Des fichiers ordinaires.** Ils sont rangés tels quels sur le disque. L'emplacement se change depuis l'interface.
+- **La sécurité.** Connexion à deux facteurs, clés d'accès, limitation du nombre de requêtes, et un journal que fail2ban
+  et CrowdSec savent lire. Des tests de sécurité automatisés accompagnent le projet.
+- **Des mises à jour sans risque de rester bloqué.** La version précédente reste installée, et une seule commande suffit
+  pour y revenir.
+
+La [documentation](docs/README.fr.md) rassemble tous les guides. L'[architecture](docs/architecture.fr.md) décrit le
+fonctionnement interne, et les [décisions d'architecture](docs/adr/README.md) (en anglais) en donnent les raisons.
 
 ## Installation
 

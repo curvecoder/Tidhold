@@ -3,7 +3,8 @@
     "label": "Main navigation",
     "sync": "Synchronisation",
     "review": "To check",
-    "settings": "Settings"
+    "settings": "Settings",
+    "update": "Install version {0}"
   },
   "overview": {
     "title": "Synchronisation",
@@ -128,7 +129,17 @@
     "saved": "Saved",
     "passwordChanged": "Password changed",
     "stateMoved": "Working folder moved",
-    "disconnected": "Account forgotten. Delete the app password in Tidhold too."
+    "disconnected": "Account forgotten. Delete the app password in Tidhold too.",
+    "version": "Version",
+    "updateDetail": "Tidhold Sync looks for its updates by itself.",
+    "noUpdates": "This copy was not installed. It does not update itself.",
+    "updateReady": "Version {0} is ready. Tidhold Sync restarts to install it.",
+    "searching": "Searching…",
+    "upToDate": "You have the latest version.",
+    "updateFailed": "The search failed. Check your connection, then try again.",
+    "checkUpdate": "Look for an update",
+    "install": "Install and restart",
+    "installFailed": "The installation failed. Check that the disk is not full and that you may change the file of the program."
   },
   "problem": {
     "serverNotValid": "“{0}” is not the address of a server.",

@@ -19,7 +19,7 @@ public static class SampleData
 
     public static ReviewViewModel Review => new(Usual, Usual);
 
-    public static SettingsViewModel Settings => new(Usual, Usual);
+    public static SettingsViewModel Settings => new(Usual, Usual, Usual);
 
     public static SignInViewModel SignIn => new(Usual, Usual) { Server = "cloud.example.org", UserName = "camille", Folder = SampleHost.Home("Tidhold") };
 
@@ -39,10 +39,13 @@ public static class SampleData
     /// <summary>The first page when the server does not answer.</summary>
     public static ShellViewModel OfflineShell => ShellOf(new SampleHost { Status = new SyncStatus(SyncState.Offline, []) });
 
+    /// <summary>When a new version waits.</summary>
+    public static ShellViewModel UpdateShell => ShellOf(new SampleHost { ReadyVersion = "1.1.0" });
+
     /// <summary>Before there is a link.</summary>
     public static ShellViewModel UnlinkedShell => ShellOf(new SampleHost { Profile = null });
 
-    private static ShellViewModel ShellOf(SampleHost host) => new(host, host, Clock);
+    private static ShellViewModel ShellOf(SampleHost host) => new(host, host, host, Clock);
 
     // The samples are of one day, whatever the day they are shown.
     private sealed class SampleClock : TimeProvider

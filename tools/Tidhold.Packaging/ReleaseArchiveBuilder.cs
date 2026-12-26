@@ -56,7 +56,8 @@ internal static class ReleaseArchiveBuilder
         }
     }
 
-    private static async Task RecordChecksumAsync(string archive, CancellationToken cancellationToken)
+    /// <summary>Writes the checksum of a file in SHA256SUMS.txt beside it, in place of the one it had.</summary>
+    public static async Task RecordChecksumAsync(string archive, CancellationToken cancellationToken)
     {
         var name = Path.GetFileName(archive);
         var sums = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(archive)) ?? ".", SumsFile);

@@ -12,6 +12,8 @@ Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`). Les de
   à prolonger ou à supprimer depuis un seul endroit.
 - [Sauvegarder les photos d'un téléphone](guides/photo-backup.fr.md) : installer Tidhold sur un téléphone et
   sauvegarder ses photos automatiquement par WebDAV.
+- [Synchroniser un dossier avec Tidhold Sync](guides/tidhold-sync.fr.md) : installer l'application sous Windows ou Linux,
+  relier un dossier, et ce qui se passe quand un fichier change des deux côtés.
 - [Synchroniser une base KeePass](guides/keepass.fr.md) : une même base sur un ordinateur et sur des téléphones, avec un
   mot de passe d'application limité à son dossier, et ce qui se passe en cas de conflit.
 - [Synchroniser agendas et contacts](guides/calendars-and-contacts.fr.md) : CalDAV et CardDAV avec DAVx5 sur Android,
@@ -40,6 +42,7 @@ Chaque page existe en anglais (`page.md`) et en français (`page.fr.md`). Les de
   version.
 - [Capacité et dimensionnement](operations/capacity.fr.md) : ce que peut servir un serveur de 1 à 4 processeurs et de
   256 Mo à 4 Go de mémoire, avec des disques et des réseaux lents ou rapides.
+- [Réglages de Tidhold Sync](sync-configuration.fr.md) : chaque réglage de l'application de synchronisation.
 - [Référence de la configuration](configuration.fr.md) : chaque réglage, sa valeur par défaut et son effet.
 
 ## Fonctionnement interne

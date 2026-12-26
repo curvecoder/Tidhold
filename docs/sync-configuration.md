@@ -39,6 +39,9 @@ A wrong value stops the program at its start with a message that names the setti
 | `RefreshInterval` | `00:00:00.500` | Time between two updates of the progress in the window of the application. Longer than zero. |
 | `Language` | empty | Language of the application, `en` or `fr`. Empty, it follows the system. The settings of the application change it. |
 | `JournalBytes` | `1048576` | Size in bytes from which the journal of the application, `journal.log`, starts a new file. The one before is kept as `journal.1.log`. At least 65536. |
+| `CheckUpdates` | `true` | Whether the application looks for its updates by itself. The button in its settings works either way. |
+| `UpdateAddress` | `https://github.com/curvecoder/Tidhold/releases/latest/download/` | Address of the folder that holds the files of the last version. It must start with `https://`. A file that the Tidhold release key did not sign is refused, whatever the address. |
+| `UpdateInterval` | `1.00:00:00` | Time between two searches for an update. Between one hour and 24 days. |
 | `RecentChanges` | `50` | Number of recent changes kept for the first page of the application. At least 1. |
 | `TrashDays` | `30` | Days a replaced or deleted file stays in the trash of the synchronised folder. At least 1. |
 

@@ -357,3 +357,14 @@
 - Tried on Windows against a disposable server: 32 files sent with progress, second start, close button, end of the Windows session.
 - Not tried: the previewer of Visual Studio, the menu of the icon near the clock with a mouse, the window on Linux (the engine tests pass there).
 - Known limits: on Linux, leaving out `Photos` also leaves out a folder named `photos`.
+
+## 2026-12-26: lot T58 done, Tidhold Sync on trial
+
+- `scripts/Publish-Sync.ps1`: installer for Windows, AppImage for Linux, archives of the program without a window, in the signed list of the release. Run it after `Publish-Server.ps1`, with the same folder.
+- Updates checked against the release key before anything is installed (ADR 0060). A trial of the updates needs keys of its own.
+- Tried for real with a trial key: installation, update by the button and uninstallation on Windows 11, update by the button in a Debian 13 container.
+- Found by the trials and fixed: empty texts without a system language, French shown to other languages, buttons without a name for screen readers, packages kept in a shared folder on Linux.
+- An independent security review found no way to pass a forged update. Its nine findings are fixed.
+- Guide `docs/guides/tidhold-sync.md` in both languages. The home page is rewritten in both languages.
+- Not tried: a Linux desktop with an icon near the clock, FUSE present, the arm64 archive, Windows on another computer.
+- Next: the French documentation is still not natural enough for the maintainer. Rewrite page by page once the tone of the home page is approved.

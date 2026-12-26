@@ -437,6 +437,12 @@ la base migrée.
 - `status` affiche les versions et indique si le serveur répond.
 - `prune` supprime les anciennes versions au-delà de `Tidhold:Releases:ReleasesToKeep`.
 
+`src/Tidhold.Sync` contient le moteur de Tidhold Sync, le client de synchronisation. `src/Tidhold.Sync.Cli` le fait tourner
+sans fenêtre et `src/Tidhold.Sync.Desktop` dans une application Avalonia. Le client ne parle au serveur que par WebDAV et par
+les routes `/dav-sync/` : le contenu d'un dossier, le journal des changements, les envois en plusieurs parties, le signal
+d'un changement et l'identité du dossier qu'ouvre le mot de passe. Ses règles sont dans l'[ADR 0059](adr/0059-tidhold-sync-client.md),
+ses paquets et ses mises à jour dans l'[ADR 0060](adr/0060-packages-and-updates-of-tidhold-sync.md).
+
 `deploy/install.sh` crée le compte `tidhold` et les dossiers, installe le service et la clé des versions, puis laisse
 `tidholdctl` installer la première version. `deploy/get-tidhold.sh` télécharge, vérifie, puis installe ou met à jour
 Tidhold en une seule commande. Les deux scripts sont décrits dans

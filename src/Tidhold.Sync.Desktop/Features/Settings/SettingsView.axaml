@@ -46,7 +46,7 @@
                         <ItemsControl ItemsSource="{Binding Folders}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="settings:FolderChoice">
-                                    <CheckBox IsChecked="{Binding IsSynchronised}">
+                                    <CheckBox IsChecked="{Binding IsSynchronised}" AutomationProperties.Name="{Binding Name}">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <icons:SiteIcon Kind="Folder" Width="20" Height="20" />
                                             <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
@@ -79,6 +79,17 @@
                                 <TextBlock Classes="muted small" Text="{DynamicResource settings.stateFolderDetail}" TextWrapping="Wrap" />
                             </StackPanel>
                             <Button Grid.Column="2" Classes="secondary" VerticalAlignment="Center" Command="{Binding MoveStateCommand}" Content="{DynamicResource settings.move}" />
+                        </Grid>
+                    </Border>
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="200,*,Auto">
+                            <TextBlock Classes="secondary" Text="{DynamicResource settings.version}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                                <TextBlock Text="{Binding Version}" />
+                                <TextBlock Classes="muted small" Text="{Binding UpdateState}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Classes="secondary" VerticalAlignment="Center" IsVisible="{Binding CanSearch}" Command="{Binding CheckUpdateCommand}" Content="{DynamicResource settings.checkUpdate}" />
+                            <Button Grid.Column="2" Classes="secondary" VerticalAlignment="Center" IsVisible="{Binding HasUpdate}" Command="{Binding InstallUpdateCommand}" Content="{DynamicResource settings.install}" />
                         </Grid>
                     </Border>
                 </StackPanel>

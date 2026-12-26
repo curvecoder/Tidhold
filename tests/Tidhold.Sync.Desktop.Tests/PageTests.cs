@@ -1,5 +1,8 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using AwesomeAssertions;
 using Tidhold.Sync.Desktop.Design;
 using Tidhold.Sync.Desktop.Features.Review;
@@ -67,10 +70,71 @@ public sealed class PageTests
     [Fact]
     public Task Settings_WhenOpened_ShowTheFoldersLeftOut() => InEnglishAsync(() =>
     {
-        var settings = new SettingsViewModel(new SampleHost(), new SampleHost());
+        var settings = new SettingsViewModel(new SampleHost(), new SampleHost(), new SampleHost());
 
         settings.Folders.Select(folder => (folder.Name, folder.IsSynchronised)).Should().Equal(("Archives", false), ("Papiers", true), ("Vacances", true));
         settings.ChangePasswordCommand.CanExecute(null).Should().BeFalse("no password was typed");
+    });
+
+    [Theory]
+    [InlineData(true, "You have the latest version.")]
+    [InlineData(false, "The search failed. Check your connection, then try again.")]
+    public Task Settings_WhenAnUpdateIsLookedFor_SayWhatWasFound(bool isReachable, string text) => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { IsReachable = isReachable };
+        var settings = new SettingsViewModel(host, host, host);
+
+        settings.CheckUpdateCommand.Execute(null);
+
+        settings.UpdateState.Should().Be(text);
+        settings.CanSearch.Should().BeTrue();
+    });
+
+    [Fact]
+    public Task Shell_WhenAnUpdateIsReady_OffersToInstallIt() => InEnglishAsync(() =>
+    {
+        var shell = SampleData.UpdateShell;
+
+        shell.Should().BeEquivalentTo(new { HasUpdate = true, UpdateLabel = "Install version 1.1.0" });
+        SampleData.Shell.HasUpdate.Should().BeFalse();
+        shell.InstallUpdateCommand.Execute(null);
+        shell.Page.Should().BeOfType<SettingsViewModel>().Which.UpdateState.Should().StartWith("The installation failed", "the sample refuses it");
+        shell.Show();
+        ((SettingsViewModel)shell.Pages[2].Page).UpdateState.Should().StartWith("The installation failed", "a round that ends does not erase it");
+        var host = new SampleHost { Profile = null, ReadyVersion = "1.1.0" };
+        new ShellViewModel(host, host, host, TimeProvider.System).HasUpdateBeforeLink.Should().BeTrue("the sign-in has no side bar");
+    });
+
+    [Theory]
+    [InlineData("", "Settings")]
+    [InlineData("de-DE", "Settings")]
+    [InlineData("fr-CA", "Réglages")]
+    public Task ShowIn_WhenTheSystemHasAnotherLanguage_ShowsOneOfTheTexts(string culture, string text) => WithoutScreen.RunAsync(() =>
+    {
+        var application = (App)(Application.Current ?? throw new InvalidOperationException("The session starts the application."));
+        application.Resources.Clear();
+
+        application.ShowIn(CultureInfo.GetCultureInfo(culture));
+
+        UserText.Of("settings.title").Should().Be(text);
+    });
+
+    [Fact]
+    public Task Buttons_WhenReadAloud_SayWhatTheyDo() => InEnglishAsync(() =>
+    {
+        foreach (var page in new[] { 0, 1, 2 })
+        {
+            var shell = SampleData.Shell;
+            shell.Select(page);
+            var window = new MainWindow { DataContext = shell };
+            window.Show();
+
+            var names = window.GetVisualDescendants().OfType<Button>().Where(button => button.TemplatedParent is null)
+                .Select(button => ControlAutomationPeer.CreatePeerForElement(button).GetName());
+
+            names.Should().NotBeEmpty().And.NotContain(name => string.IsNullOrWhiteSpace(name) || name.Contains("Avalonia", StringComparison.Ordinal));
+            window.Close();
+        }
     });
 
     [Theory]
@@ -88,7 +152,7 @@ public sealed class PageTests
 
     private static Features.Overview.OverviewViewModel OverviewOf(SampleHost host)
     {
-        var shell = new ShellViewModel(host, host, TimeProvider.System);
+        var shell = new ShellViewModel(host, host, host, TimeProvider.System);
         return shell.Page.Should().BeOfType<Features.Overview.OverviewViewModel>().Subject;
     }
 

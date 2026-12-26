@@ -10,6 +10,19 @@ public sealed class SettingsAndProfileTests
 {
     private static readonly SyncPlaces Places = new(Path.Combine(Path.GetTempPath(), "tidhold-none", "config"), Path.Combine(Path.GetTempPath(), "tidhold-none", "data"));
 
+    [Theory]
+    [InlineData(nameof(SyncSettings.UpdateInterval))]
+    [InlineData(nameof(SyncSettings.RefreshInterval))]
+    public void FindProblem_WhenATimerIsTooLongForTheWindow_NamesTheSetting(string name)
+    {
+        var month = TimeSpan.FromDays(30);
+        var settings = string.Equals(name, nameof(SyncSettings.UpdateInterval), StringComparison.Ordinal)
+            ? new SyncSettings { UpdateInterval = month }
+            : new SyncSettings { RefreshInterval = month };
+
+        settings.FindProblem().Should().Contain(name);
+    }
+
     [Fact]
     public void Load_WhenOnlyTheShippedFileIsThere_GivesTheDefaultsOfTheClass() => SettingsLoader.Load(Places).Should().Be(new SyncSettings());
 

@@ -19,6 +19,7 @@ public sealed class ScreenshotTests
         ["sign-in"] = () => SampleData.UnlinkedShell,
         ["review"] = () => PageOf(1),
         ["settings"] = () => PageOf(2),
+        ["update"] = () => SampleData.UpdateShell,
     };
 
     [Theory]
@@ -43,6 +44,7 @@ public sealed class ScreenshotTests
     [InlineData("settings", "fr", false)]
     [InlineData("settings", "fr", true)]
     [InlineData("settings", "en", false)]
+    [InlineData("update", "fr", false)]
     public Task MainWindow_WithSampleData_IsDrawn(string screen, string language, bool isDark) => WithoutScreen.RunAsync(() =>
     {
         var application = (App)(Application.Current ?? throw new InvalidOperationException("The session starts the application."));
@@ -53,7 +55,7 @@ public sealed class ScreenshotTests
         if (string.Equals(screen, "settings", StringComparison.Ordinal))
         {
             // Tall enough to show the whole page.
-            window.Height = 1000;
+            window.Height = 1080;
         }
 
         var frame = window.CaptureRenderedFrame();

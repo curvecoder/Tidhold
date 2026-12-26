@@ -5,6 +5,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Microsoft.Extensions.Logging;
 using Tidhold.Sync.Desktop.Desk;
 using Tidhold.Sync.Desktop.Icons;
 using Tidhold.Sync.Desktop.Link;
@@ -20,15 +21,17 @@ internal sealed class DesktopApplication
     private readonly SyncHost _host;
     private readonly MainWindow _window = new();
     private readonly UserDesk _desk;
+    private readonly AppUpdates _updates;
     private readonly TrayIcon _tray = new();
     private readonly DispatcherTimer _timer;
     private ShellViewModel _shell;
     private bool _isQuitting;
 
-    public DesktopApplication(App application, IClassicDesktopStyleApplicationLifetime lifetime, SyncHost host, SessionStart session)
+    public DesktopApplication(App application, IClassicDesktopStyleApplicationLifetime lifetime, SyncHost host, SessionStart session, ILoggerFactory loggers)
     {
         (_application, _lifetime, _host) = (application, lifetime, host);
         _desk = new UserDesk(_window, session, Rebuild, Quit);
+        _updates = new AppUpdates(host.Settings, loggers.CreateLogger<AppUpdates>(), Quit);
         if (host.Settings.Language is { Length: > 0 } language)
         {
             application.ShowIn(CultureInfo.GetCultureInfo(language));
@@ -53,6 +56,8 @@ internal sealed class DesktopApplication
         TrayIcon.SetIcons(application, [_tray]);
         _shell = Build();
         _timer = new DispatcherTimer(host.Settings.RefreshInterval, DispatcherPriority.Background, (_, _) => Refresh(_shell.ShowProgress));
+        _ = CreateSearchTimer(host.Settings, SearchUpdate);
+        _updates.Updated += (_, _) => Refresh(_shell.Show);
         host.Updated += (_, _) => Refresh(_shell.Show);
     }
 
@@ -65,6 +70,18 @@ internal sealed class DesktopApplication
         {
             Show();
         }
+
+        if (_host.Settings.CheckUpdates)
+        {
+            SearchUpdate();
+        }
+    }
+
+    /// <summary>Installs the update the user asked for. Call it once all has ended.</summary>
+    public void InstallUpdate()
+    {
+        _updates.InstallAfterExit();
+        _updates.Dispose();
     }
 
     public void Show()
@@ -81,6 +98,18 @@ internal sealed class DesktopApplication
         Dispatcher.UIThread.PushFrame(frame);
     }
 
+    /// <summary>The timer of the searches for an update. It runs only when the settings allow them.</summary>
+    internal static DispatcherTimer CreateSearchTimer(SyncSettings settings, Action search)
+    {
+        // The constructor that takes the action starts the timer by itself.
+        var timer = new DispatcherTimer { Interval = settings.UpdateInterval, IsEnabled = settings.CheckUpdates };
+        timer.Tick += (_, _) => search();
+        return timer;
+    }
+
+    // Its failures are in the journal. The next search comes with the timer.
+    private void SearchUpdate() => _ = _updates.CheckAsync(CancellationToken.None);
+
     private void Quit()
     {
         _isQuitting = true;
@@ -96,7 +125,7 @@ internal sealed class DesktopApplication
 
     private ShellViewModel Build()
     {
-        var shell = new ShellViewModel(_host, _desk, TimeProvider.System);
+        var shell = new ShellViewModel(_host, _desk, _updates, TimeProvider.System);
         _window.DataContext = shell;
         _tray.Menu = null;
         return shell;
