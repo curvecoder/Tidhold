@@ -34,7 +34,7 @@ l'application. Faites défiler pour tourner les pages.
 - **Agrandir** et **Réduire** changent la taille des pages. Une fois agrandie, une page se déplace du doigt.
 - **Télécharger** enregistre le fichier d'origine sur le téléphone, par exemple pour y chercher un mot ou copier du texte,
   ce que cet affichage ne permet pas.
-- **Fermer la visionneuse** ramène à la liste des fichiers.
+- **Fermer la visionneuse**, ou la touche Retour du téléphone, ramène à la liste des fichiers.
 
 Le premier document s'ouvre un peu plus lentement, le temps de charger la visionneuse (environ 2 Mo).
 

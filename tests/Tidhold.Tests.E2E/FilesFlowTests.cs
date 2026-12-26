@@ -216,6 +216,24 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
     }
 
     [Fact]
+    public async Task Viewer_WhenTheBackButtonIsPressed_ClosesThePhotoAndStaysInTheFolder()
+    {
+        var files = await OpenOwnFolderAsync();
+        await files.UploadAsync("a.jpg", [1]);
+
+        await files.ShowGalleryAsync();
+        await files.Gallery.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = "a.jpg" }).ClickAsync();
+        await Expect(files.Viewer).ToBeVisibleAsync();
+        var address = files.Page.Url;
+
+        await files.Page.GoBackAsync();
+
+        await Expect(files.Viewer).ToHaveCountAsync(0);
+        files.Page.Url.Should().Be(address);
+        await files.ShowListAsync();
+    }
+
+    [Fact]
     public async Task UploadFolder_WhenItsFilesExistAlready_ReplacesThemAllAtOnce()
     {
         var files = await OpenOwnFolderAsync();

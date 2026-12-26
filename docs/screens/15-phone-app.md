@@ -33,7 +33,7 @@ Scroll to move through the pages.
 - **Zoom in** and **Zoom out** change the size of the pages. Drag an enlarged page with a finger to move it.
 - **Download** saves the original file on the phone. Use it to search the document or copy text, which this view cannot
   do.
-- **Close the viewer** returns to the list of files.
+- **Close the viewer**, or the phone's Back button, returns to the list of files.
 
 The first document takes a little longer to open, while the viewer itself loads (about 2 MB).
 

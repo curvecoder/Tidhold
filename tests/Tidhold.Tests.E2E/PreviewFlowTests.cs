@@ -79,6 +79,31 @@ public sealed class PreviewFlowTests(TidholdE2EFixture fixture) : IClassFixture<
     }
 
     [Fact]
+    public async Task Preview_WhenThePhoneBackButtonIsPressed_ClosesTheDocumentAndStaysOnTheSamePage()
+    {
+        await using var phone = await UploadAndOpenOnAPhoneAsync("back-button", SamplePdf.WithPages("Only page"));
+        await Expect(phone.Viewer.DrawnPage(1)).ToBeVisibleAsync();
+        var address = phone.Page.Url;
+
+        await phone.Page.GoBackAsync();
+
+        await Expect(phone.Viewer.Panel).ToBeHiddenAsync();
+        phone.Page.Url.Should().Be(address);
+    }
+
+    [Fact]
+    public async Task Preview_WhenClosedWithItsButton_LeavesNoExtraStepForTheBackButton()
+    {
+        await using var phone = await UploadAndOpenOnAPhoneAsync("close-button", SamplePdf.WithPages("Only page"));
+        await Expect(phone.Viewer.DrawnPage(1)).ToBeVisibleAsync();
+
+        await phone.Viewer.CloseAsync();
+
+        await Expect(phone.Viewer.Panel).ToBeHiddenAsync();
+        await phone.Page.WaitForFunctionAsync("() => history.state?.openViewer !== true");
+    }
+
+    [Fact]
     public async Task Preview_WhenZoomed_StaysOnThePageBeingRead()
     {
         await using var phone = await UploadAndOpenOnAPhoneAsync("long", SamplePdf.WithPages([.. Enumerable.Range(1, 20).Select(number => $"Page {number}")]));

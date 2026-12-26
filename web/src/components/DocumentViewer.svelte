@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closeOnBack } from '../lib/back'
   import { documentErrorKey, stepZoom, zoomLevels } from '../lib/documents'
   import { contentUrl } from '../lib/files'
   import { t, tn } from '../lib/i18n.svelte'
@@ -29,6 +30,8 @@
   $effect(() => {
     dialog?.focus()
   })
+
+  $effect(() => closeOnBack(() => onClose()))
 
   // The place being read, kept from the last scroll: once the pages have shrunk the browser may already have moved it.
   let place = { top: 0, left: 0 }

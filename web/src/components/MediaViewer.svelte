@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closeOnBack } from '../lib/back'
   import { contentUrl } from '../lib/files'
   import { t } from '../lib/i18n.svelte'
   import { mediaUrl, stepIndex, swipeStep, type MediaItem } from '../lib/media'
@@ -21,6 +22,8 @@
   $effect(() => {
     dialog?.focus()
   })
+
+  $effect(() => closeOnBack(() => onClose()))
 
   function move(delta: number) {
     index = stepIndex(index, delta, items.length)

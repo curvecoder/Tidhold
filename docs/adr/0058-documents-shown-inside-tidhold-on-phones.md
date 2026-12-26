@@ -7,9 +7,10 @@
 ## Context
 
 A preview opened in a new tab, where the browser's own PDF viewer showed it (ADR 0011). On a phone with Tidhold installed
-(ADR 0035), the preview of a `.docx` and of a `.pdf` both answered 401. The new tab opens outside the app, and the request
-arrived without the session cookie, which is `SameSite=Strict`. ADR 0011 also assumed that every mobile browser has a PDF
-viewer, and some only download the file.
+(ADR 0035), the maintainer saw the preview of a `.docx` and of a `.pdf` answer 401. The likely cause is that the new tab
+opens outside the app, in a window that does not have its session cookie. It was not reproduced: on an emulated Android 15
+with Chrome 124, the installed app sends the cookie, but Android downloads the file instead of showing it. ADR 0011 also
+assumed that every mobile browser has a PDF viewer.
 
 ## Decision
 
@@ -23,6 +24,8 @@ viewer, and some only download the file.
   written in JavaScript. The scripts, links and forms of a document do nothing: only its pages are drawn.
 - Fonts, character maps and decoders are copied by the build into `assets/pdfjs-<version>/`. The version is in the name
   because browsers keep the files of `assets` for a year.
+- An open viewer, for documents or for photos, has its own step in the browser history. The Back button of a phone closes it.
+  Without that step, Back left the installed app.
 - The service worker does not fetch the viewer in advance. A phone loads it the first time a document is opened.
 - Only the parts of the file needed for the pages on screen are fetched, and pages far from the screen are dropped, which
   bounds the memory and the mobile data used.

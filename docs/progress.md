@@ -334,7 +334,7 @@
 
 ## 2026-12-26: documents on phones (after v0.11.0)
 
-- Reported by the maintainer on 0.11.0: on a phone, the preview of a `.docx` or a `.pdf` answers 401. The new tab opened
-  from the installed app does not carry the session.
-- Phones and installed apps now show documents inside Tidhold with PDF.js (ADR 0058). Tested in a browser that emulates a
-  phone, not yet on a real one.
+- Reported by the maintainer on 0.11.0: on a phone, the preview of a `.docx` or a `.pdf` answers 401.
+- Phones and installed apps now show documents inside Tidhold with PDF.js (ADR 0058). Checked on an emulated Android 15 with
+  Chrome 124, in the browser and as an installed app. The 401 itself was not reproduced there: 0.11.0 downloads the file.
+- That check showed that Back left the installed app while a document or a photo was open. Back now closes the viewer.
