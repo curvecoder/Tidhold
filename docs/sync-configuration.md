@@ -1,0 +1,37 @@
+# Tidhold Sync settings
+
+Tidhold Sync works without any change to its settings. They are read in this order, and the last value found wins:
+
+1. `tidhold-sync.json`, shipped with the program. It lists every setting with its default. An update replaces it, so do not change it.
+2. `settings.json`, which you create next to the profiles: `%APPDATA%\tidhold-sync` on Windows, `~/.config/tidhold-sync` on Linux.
+3. Environment variables, such as `TidholdSync__RoundInterval`.
+
+A file with one change looks like this:
+
+```json
+{
+  "TidholdSync": {
+    "RoundInterval": "00:15:00"
+  }
+}
+```
+
+A wrong value stops the program at its start with a message that names the setting. So does a setting that does not exist. Durations are written `hours:minutes:seconds`, with the days before a dot: `1.00:00:00` is one day.
+
+| Setting | Default | Effect |
+|---|---|---|
+| `IgnoredNames` | `~$*\|~*.tmp\|.~lock.*#\|*.part\|*.crdownload\|Thumbs.db\|desktop.ini\|.DS_Store\|._*\|.directory` | Names that stay on the computer and are never sent, separated by `\|` and compared without case. `*` stands for any characters. |
+| `SettleTime` | `00:00:02` | Time a file must stay unchanged before it is sent, so that a file being written is not sent half done. |
+| `RoundInterval` | `00:05:00` | Time between two comparisons when nothing signalled a change. At least 5 seconds. |
+| `FullListingInterval` | `1.00:00:00` | Time between two full readings of the server, which find what was changed directly on its disk. Not shorter than `RoundInterval`. |
+| `RetryDelay` | `00:00:30` | Wait before trying again when the server or the folder does not answer. At least 5 seconds. |
+| `RequestTimeout` | `00:02:00` | Longest silence of the server during a request. A transfer that advances is never cut. At least 5 seconds. |
+| `ConnectionLifetime` | `00:05:00` | Time after which a connection is made again, so that a new address of the server is noticed. At least 5 seconds. |
+| `PartsFromBytes` | `16777216` | Size from which a file is sent in parts, which lets an interrupted transfer go on where it stopped. At least 65536. |
+| `TransferBufferBytes` | `131072` | Memory used to read and write files during a transfer, between 4096 and 16777216. |
+| `MaximumDeletions` | `500` | Number of deletions in one go above which the synchronisation stops and asks. |
+| `MaximumDeletedPercent` | `50` | Share of the synchronised files, in percent, above which deletions also need an agreement. |
+| `MinimumDeletionsForPercent` | `10` | Number of deletions below which `MaximumDeletedPercent` is not looked at, so that a small folder does not ask all the time. |
+| `TrashDays` | `30` | Days a replaced or deleted file stays in the trash of the synchronised folder. At least 1. |
+
+`TIDHOLD_SYNC_HOME` is an environment variable of its own. It gathers the settings, the profiles and the state in one folder, for a service whose user has no home folder.

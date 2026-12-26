@@ -1,0 +1,209 @@
+using System.Globalization;
+using AwesomeAssertions;
+using Tidhold.Sync.Local;
+
+namespace Tidhold.Sync.Tests;
+
+/// <summary>Restored backups, absent disks, power cuts and wrong clocks: what looks like a deletion without being one.</summary>
+public sealed class AccidentTests
+{
+    [Fact]
+    public async Task Round_WhenABackupOlderThanItsUploadsWasRestored_SendsThemAgain()
+    {
+        using var fixture = new EngineFixture();
+        await fixture.RunAsync();
+        fixture.Write("a.txt", "one");
+        await fixture.RunAsync();
+
+        // The server knows the cursor, which is from before the upload, and has nothing to tell since.
+        fixture.Server.Entries.Clear();
+        fixture.Server.IsSilent = true;
+        await fixture.RunAsync();
+
+        fixture.Read().Should().ContainKey("a.txt");
+        fixture.Server.Entries["a.txt"].Content.Should().Be("one");
+    }
+
+    [Fact]
+    public async Task Round_WhenOnlyTheDiskOfTheServerWentBack_KeepsWhatTheComputerHas()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, FullListingInterval = TimeSpan.Zero });
+        fixture.Server.Entries["edited.txt"] = ("newest", "\"20-6\"");
+        fixture.Server.Entries["new.txt"] = ("new", "\"21-3\"");
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Server.IsSilent = true;
+        fixture.Server.Entries.Clear();
+        fixture.Server.Entries["edited.txt"] = ("old", "\"10-3\"");
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Read().Values.Should().BeEquivalentTo("newest", "new", "old");
+    }
+
+    [Fact]
+    public async Task Round_WhenTheDiskGoesAwayDuringADownload_AgreesOnNothingWrittenInItsPlace()
+    {
+        using var fixture = new EngineFixture();
+        await fixture.RunAsync();
+        fixture.Server.Put("a.txt", "one");
+        fixture.Server.Put("b.txt", "two");
+        var away = fixture.Root + ".away";
+        fixture.Server.Meanwhile = () =>
+        {
+            Directory.Move(fixture.Root, away);
+            Directory.CreateDirectory(fixture.Root);
+        };
+        var round = () => fixture.RunAsync();
+
+        await round.Should().ThrowAsync<Exception>();
+        Directory.Delete(fixture.Root, recursive: true);
+        Directory.Move(away, fixture.Root);
+        await fixture.RunAsync();
+
+        fixture.Server.Entries.Should().ContainKeys("a.txt", "b.txt");
+        fixture.Read().Should().ContainKeys("a.txt", "b.txt");
+    }
+
+    [Fact]
+    public async Task Round_WhenAnotherDiskIsMountedBelow_LeavesItAlone()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("Photos/a.jpg", "one");
+        fixture.Write("b.txt", "two");
+        fixture.Mounts.Add(fixture.PathOf("Photos"));
+
+        var result = await fixture.RunAsync();
+
+        // Never sent, its files cannot look deleted on the day the disk is not there.
+        fixture.Server.Entries.Keys.Should().Equal("b.txt");
+        result.Problems.Should().ContainSingle().Which.Path.Should().Be("Photos");
+    }
+
+    [Fact]
+    public async Task Round_AfterAStopThatWasACut_BringsBackRatherThanDelete()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "one");
+        await fixture.RunAsync();
+        File.Delete(fixture.PathOf("a.txt"));
+        using var reopened = fixture.Reopen(isCut: true);
+
+        await reopened.RunAsync();
+        var afterCut = reopened.Read().ContainsKey("a.txt");
+        File.Delete(reopened.PathOf("a.txt"));
+        await reopened.RunAsync();
+
+        afterCut.Should().BeTrue();
+        fixture.Server.Entries.Should().BeEmpty("the user deleted it once the disk was known to be right");
+    }
+
+    [Fact]
+    public async Task Round_AfterACleanStop_DeletesWhatTheUserDeleted()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "one");
+        await fixture.RunAsync();
+        File.Delete(fixture.PathOf("a.txt"));
+        using var reopened = fixture.Reopen(isCut: false);
+
+        await reopened.RunAsync();
+
+        fixture.Server.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task StartOver_WhenTheStateIsOfAnotherFolder_DeletesNothing()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.txt", "one");
+        await fixture.RunAsync();
+        Directory.Delete(fixture.Root, recursive: true);
+        Directory.CreateDirectory(fixture.Root);
+
+        fixture.Database.StartOver(fixture.Folder.CreateIdentity());
+        await fixture.RunAsync(mayDeleteMany: true);
+
+        fixture.Server.Entries.Should().ContainKey("a.txt");
+        fixture.Read().Should().ContainKey("a.txt");
+    }
+
+    [Fact]
+    public async Task Trash_WhenTheClockOfTheComputerIsWrong_IsDatedByTheServer()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Date = new DateTimeOffset(2031, 5, 6, 0, 0, 0, TimeSpan.Zero);
+        fixture.Server.Put("a.txt", "one");
+        await fixture.RunAsync();
+        fixture.Server.Entries.Clear();
+
+        await fixture.RunAsync();
+
+        fixture.Read(trash: true).Keys.Should().ContainSingle(path => path.Contains("/2031-05-06/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Clean_WhenAFileIsReadOnlyOrStillWritten_DeletesTheFirstAndKeepsTheOther()
+    {
+        using var fixture = new EngineFixture();
+        var old = Path.Combine(fixture.Root, SyncFolder.OwnFolderName, "trash", "2020-01-01");
+        var used = Path.Combine(fixture.Root, SyncFolder.OwnFolderName, "trash", "2020-01-02");
+        foreach (var (folder, written) in new[] { (old, new DateTime(2019, 1, 1, 0, 0, 0, DateTimeKind.Utc)), (used, new DateTime(2020, 3, 1, 0, 0, 0, DateTimeKind.Utc)) })
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "a"), "one");
+            File.SetLastWriteTimeUtc(Path.Combine(folder, "a"), written);
+        }
+
+        File.SetAttributes(Path.Combine(old, "a"), FileAttributes.ReadOnly);
+
+        var kept = fixture.Folder.Clean(30);
+
+        kept.Should().Equal(used);
+        Directory.Exists(old).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("0001-01-01T00:00:00Z")]
+    [InlineData("9999-12-31T00:00:00Z")]
+    public async Task Download_WhenTheDateCannotBeHeld_KeepsTheFile(string date)
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "one");
+        fixture.Server.ModifiedAt = DateTimeOffset.Parse(date, CultureInfo.InvariantCulture);
+
+        var result = await fixture.RunAsync();
+
+        result.Problems.Should().BeEmpty();
+        fixture.Read().Should().ContainKey("a.txt");
+    }
+
+    [Fact]
+    public void CanHold_WhenANameIsNotComposedUnicode_RefusesIt()
+    {
+        // Built here: an attribute would have its invalid characters replaced by the compiler.
+        string[] names = ["a" + (char)0xD800 + ".txt", ((char)0xDC00).ToString(), "e" + (char)0x0301 + ".txt"];
+
+        names.Select(new LocalNames(IsWindows: false, []).CanHold).Should().OnlyContain(isHeld => !isHeld);
+    }
+
+    [Fact]
+    public void CanHold_WhenANameHoldsAnEmoji_AcceptsIt() => new LocalNames(IsWindows: true, []).CanHold("vacances 🏖.txt").Should().BeTrue();
+
+    [Fact]
+    public async Task FindOverlap_WhenAnotherProfileHoldsTheFolder_NamesIt()
+    {
+        var place = Directory.CreateTempSubdirectory("tidhold-profiles-").FullName;
+        var places = new Profiles.SyncPlaces(place, place);
+        var inner = Path.Combine(place, "outer", "inner");
+        await new Profiles.SyncProfile(new Uri("https://cloud.example.org/"), "ana", Path.Combine(place, "outer"), "PC").SaveAsync(places.ProfileFile("main"), TestContext.Current.CancellationToken);
+
+        var found = await Profiles.SyncProfile.FindOverlapAsync(inner, places, TestContext.Current.CancellationToken);
+        var other = await Profiles.SyncProfile.FindOverlapAsync(Path.Combine(place, "elsewhere"), places, TestContext.Current.CancellationToken);
+        Directory.Delete(place, recursive: true);
+
+        found.Should().Be(Path.Combine(place, "outer"));
+        other.Should().BeNull();
+    }
+}

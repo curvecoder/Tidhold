@@ -1,0 +1,274 @@
+using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
+using Tidhold.Sync.Remote;
+using Tidhold.Sync.State;
+
+namespace Tidhold.Sync.Rounds;
+
+/// <summary>
+/// Runs one operation of a plan. It checks again, at the last moment and on both sides, what the plan was based on. An
+/// operation whose basis changed does nothing and returns false: the next round decides again.
+/// </summary>
+internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDatabase database, SyncSettings settings, string computer, TimeProvider clock)
+{
+    // The oldest date the disks of both systems can hold.
+    private static readonly DateTime FirstDate = new(1980, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    public Task<bool> RunAsync(SyncOperation operation, CancellationToken cancellationToken)
+    {
+        // Before each operation: a disk can go away in the middle of a round, and what is written in its empty place would
+        // look deleted once it is back.
+        CheckFolder();
+        return operation.Action switch
+        {
+            SyncAction.Agree => Task.FromResult(AgreeOnFolder(operation.Path)),
+            SyncAction.Forget => Task.FromResult(Forget(operation.Path)),
+            SyncAction.CreateLocalFolder => Task.FromResult(CreateLocalFolder(operation.Path)),
+            SyncAction.CreateRemoteFolder => CreateRemoteFolderAsync(operation.Path, cancellationToken),
+            SyncAction.Upload => UploadAsync(operation, cancellationToken),
+            SyncAction.Download => DownloadAsync(operation, cancellationToken),
+            SyncAction.Reconcile => ReconcileAsync(operation, cancellationToken),
+            SyncAction.DeleteLocal => DeleteLocalAsync(operation, cancellationToken),
+            SyncAction.MoveRemote => MoveRemoteAsync(operation, cancellationToken),
+            SyncAction.DeleteRemote => DeleteRemoteAsync(operation, cancellationToken),
+            _ => Task.FromResult(SetLocalAside(operation.Path)),
+        };
+    }
+
+    /// <summary>Stops the round unless the folder is the one that was synchronised.</summary>
+    public void CheckFolder()
+    {
+        if (!Directory.Exists(folder.Root) || database.FolderIdentity is not { } identity || !Same(folder.ReadIdentity(), identity))
+        {
+            throw new FolderUnavailableException($"The folder {folder.Root} is not the one that was synchronised: its disk is absent, or it was emptied or replaced.");
+        }
+    }
+
+    private bool AgreeOnFolder(string path)
+    {
+        database.Agree(path, new AgreedEntry(EntryKind.Folder));
+        return true;
+    }
+
+    private bool Forget(string path)
+    {
+        database.Forget(path);
+        return true;
+    }
+
+    private bool CreateLocalFolder(string path)
+    {
+        folder.CreateFolder(path);
+        return AgreeOnFolder(path);
+    }
+
+    private async Task<bool> CreateRemoteFolderAsync(string path, CancellationToken cancellationToken)
+    {
+        if (!await server.CreateFolderAsync(path, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        database.Agree(path, new AgreedEntry(EntryKind.Folder), wroteRemote: true);
+        return true;
+    }
+
+    private async Task<bool> UploadAsync(SyncOperation operation, CancellationToken cancellationToken)
+    {
+        var file = new FileInfo(folder.FullPathOf(operation.Path));
+        if (!Same(folder.CurrentStamp(operation.Path), operation.Stamp) || !IsSettled(file))
+        {
+            return false;
+        }
+
+        if (await server.UploadAsync(operation.Path, file, operation.Tag, cancellationToken).ConfigureAwait(false) is not { } tag)
+        {
+            return false;
+        }
+
+        // With the stamp from before the upload: a file written meanwhile differs from it, and is sent again.
+        database.Agree(operation.Path, new AgreedEntry(EntryKind.File, operation.Stamp, tag), wroteRemote: true);
+        return true;
+    }
+
+    private async Task<bool> DownloadAsync(SyncOperation operation, CancellationToken cancellationToken)
+    {
+        if (!Same(folder.CurrentStamp(operation.Path), operation.Stamp))
+        {
+            return false;
+        }
+
+        var incoming = folder.NewIncomingFile();
+        try
+        {
+            return await FetchAsync(operation, incoming, cancellationToken).ConfigureAwait(false) && Place(operation, incoming, operation.Stamp);
+        }
+        finally
+        {
+            File.Delete(incoming);
+        }
+    }
+
+    // Both sides have a file neither knew of. The same content is agreed on. Otherwise the computer's one takes another name,
+    // the server's one takes this name, and the next plan sends the first.
+    private async Task<bool> ReconcileAsync(SyncOperation operation, CancellationToken cancellationToken)
+    {
+        var path = folder.FullPathOf(operation.Path);
+        if (!Same(folder.CurrentStamp(operation.Path), operation.Stamp) || !IsSettled(new FileInfo(path)))
+        {
+            return false;
+        }
+
+        var incoming = folder.NewIncomingFile();
+        try
+        {
+            if (!await FetchAsync(operation, incoming, cancellationToken).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            if (await HaveSameContentAsync(path, incoming, cancellationToken).ConfigureAwait(false))
+            {
+                database.Agree(operation.Path, new AgreedEntry(EntryKind.File, operation.Stamp, operation.Tag));
+                return true;
+            }
+
+            folder.CopyRights(operation.Path, incoming);
+            folder.SetAside(operation.Path, computer);
+            return Place(operation, incoming, expected: string.Empty);
+        }
+        finally
+        {
+            File.Delete(incoming);
+        }
+    }
+
+    private async Task<bool> DeleteLocalAsync(SyncOperation operation, CancellationToken cancellationToken)
+    {
+        // The one question that matters most: is it really gone there?
+        if ((await server.ReadEntryAsync(operation.Path, cancellationToken).ConfigureAwait(false)).Kind != EntryKind.Missing)
+        {
+            return false;
+        }
+
+        // A file has a stamp, a folder has none.
+        var deleted = operation.Stamp.Length > 0 ? folder.MoveToTrash(operation.Path, operation.Stamp) : folder.MoveEmptyFolderToTrash(operation.Path);
+        return deleted && Forget(operation.Path);
+    }
+
+    private async Task<bool> DeleteRemoteAsync(SyncOperation operation, CancellationToken cancellationToken)
+    {
+        if (folder.Holds(operation.Path))
+        {
+            return false;
+        }
+
+        // The deletion of a folder takes all it holds. It must hold nothing, not even what could not be listed.
+        if (operation.Tag.Length == 0
+            && await server.ReadTreeAsync(operation.Path, cancellationToken).ConfigureAwait(false) is not { IsComplete: true, Entries.Count: 0 })
+        {
+            return false;
+        }
+
+        if (!await server.DeleteAsync(operation.Path, operation.Tag, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        database.Forget(operation.Path, wroteRemote: true);
+        return true;
+    }
+
+    // Renamed on the computer. Whatever stands at the new path on the server stays, and the next round decides again.
+    private async Task<bool> MoveRemoteAsync(SyncOperation operation, CancellationToken cancellationToken)
+    {
+        var isInPlace = operation.Stamp.Length > 0 ? Same(folder.CurrentStamp(operation.Path), operation.Stamp) : Directory.Exists(folder.FullPathOf(operation.Path));
+        if (!isInPlace || folder.Holds(operation.From) || !await server.MoveAsync(operation.From, operation.Path, operation.Tag, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        database.Move(operation.From, operation.Path);
+        return true;
+    }
+
+    private bool SetLocalAside(string path)
+    {
+        folder.SetAside(path, computer);
+        database.ForgetAgreedBelow(path);
+        return true;
+    }
+
+    private async Task<bool> FetchAsync(SyncOperation operation, string incoming, CancellationToken cancellationToken)
+    {
+        if (await server.DownloadAsync(operation.Path, operation.Tag, incoming, cancellationToken).ConfigureAwait(false) is not { } entry)
+        {
+            return false;
+        }
+
+        // A date no disk can hold is left out: the file matters more.
+        if (entry.ModifiedAt is { } date && date.UtcDateTime >= FirstDate && date.UtcDateTime <= clock.GetUtcNow().UtcDateTime.AddYears(1))
+        {
+            File.SetLastWriteTimeUtc(incoming, date.UtcDateTime);
+        }
+
+        return true;
+    }
+
+    private bool Place(SyncOperation operation, string incoming, string expected)
+    {
+        if (folder.Place(incoming, operation.Path, expected) is not { } stamp)
+        {
+            return false;
+        }
+
+        // Its disk may have gone away since the check above: the file is then in the wrong place, and must not be agreed on.
+        CheckFolder();
+        database.Agree(operation.Path, new AgreedEntry(EntryKind.File, stamp, operation.Tag));
+        return true;
+    }
+
+    private bool IsSettled(FileInfo file)
+    {
+        var age = clock.GetUtcNow().UtcDateTime - file.LastWriteTimeUtc;
+
+        // A date far in the future proves nothing: waiting for it could take years. One just ahead is a disk that rounds up.
+        return age >= settings.SettleTime || age < -settings.SettleTime;
+    }
+
+    private async Task<bool> HaveSameContentAsync(string left, string right, CancellationToken cancellationToken)
+    {
+        if (new FileInfo(left).Length != new FileInfo(right).Length)
+        {
+            return false;
+        }
+
+        if (new FileInfo(left).Length == 0)
+        {
+            return true;
+        }
+
+        var first = new FileStream(left, FileMode.Open, FileAccess.Read, FileShare.Read, settings.TransferBufferBytes, FileOptions.Asynchronous);
+        await using (first.ConfigureAwait(false))
+        {
+            var second = new FileStream(right, FileMode.Open, FileAccess.Read, FileShare.Read, settings.TransferBufferBytes, FileOptions.Asynchronous);
+            await using (second.ConfigureAwait(false))
+            {
+                var buffers = (First: new byte[settings.TransferBufferBytes], Second: new byte[settings.TransferBufferBytes]);
+                int read;
+                while ((read = await first.ReadAtLeastAsync(buffers.First, buffers.First.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false)) > 0)
+                {
+                    var other = await second.ReadAtLeastAsync(buffers.Second, buffers.Second.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+                    if (!buffers.First.AsSpan(0, read).SequenceEqual(buffers.Second.AsSpan(0, other)))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+        }
+    }
+
+    private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
+}

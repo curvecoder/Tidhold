@@ -1,0 +1,256 @@
+using Microsoft.Data.Sqlite;
+using Tidhold.Sync.Planning;
+using Tidhold.Sync.Remote;
+
+namespace Tidhold.Sync.State;
+
+/// <summary>
+/// What the client remembers between two rounds: the identity of the folder, the last known state of the server with its
+/// cursor, and what both sides agreed on. Losing it loses no file: the next round compares both sides again.
+/// </summary>
+internal sealed class SyncDatabase : IPendingUploads, IDisposable
+{
+    private const string IdentityKey = "folder-id";
+    private const string CursorKey = "cursor";
+    private const string ListedKey = "listed-at";
+
+    private const string RunningKey = "running";
+
+    private readonly SqliteConnection _connection;
+
+    public SyncDatabase(string file)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file)) ?? ".");
+        _connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString());
+        _connection.Open();
+        Execute(
+            """
+            PRAGMA journal_mode = WAL;
+            PRAGMA synchronous = FULL;
+            CREATE TABLE IF NOT EXISTS Facts (Name TEXT NOT NULL PRIMARY KEY, Value TEXT NOT NULL) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS Agreed (Path TEXT NOT NULL PRIMARY KEY, Kind INTEGER NOT NULL, Stamp TEXT NOT NULL, Tag TEXT NOT NULL) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS Remote (Path TEXT NOT NULL PRIMARY KEY, Kind INTEGER NOT NULL, Tag TEXT NOT NULL) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS Written (Path TEXT NOT NULL PRIMARY KEY) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS Uploads (Path TEXT NOT NULL PRIMARY KEY, Id TEXT NOT NULL, Stamp TEXT NOT NULL) WITHOUT ROWID;
+            """);
+        WasCutShort = ReadFact(RunningKey) is not null;
+        WriteFact(RunningKey, "1");
+    }
+
+    /// <summary>
+    /// Whether the last program did not end by itself, as after a power cut. The disk may then have lost files this database
+    /// remembers: until a round is done, an absent file does not count as deleted by the user.
+    /// </summary>
+    public bool WasCutShort { get; private set; }
+
+    public string? FolderIdentity => ReadFact(IdentityKey);
+
+    public string? Cursor => ReadFact(CursorKey);
+
+    /// <summary>When the last full listing was read.</summary>
+    public DateTimeOffset ListedAt =>
+        long.TryParse(ReadFact(ListedKey), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var ticks)
+            ? new DateTimeOffset(ticks, TimeSpan.Zero)
+            : DateTimeOffset.MinValue;
+
+    public Dictionary<string, AgreedEntry> ReadAgreed() =>
+        Read("SELECT Path, Kind, Stamp, Tag FROM Agreed", reader => new AgreedEntry((EntryKind)reader.GetInt32(1), reader.GetString(2), reader.GetString(3)));
+
+    public Dictionary<string, RemoteEntry> ReadRemote() =>
+        Read("SELECT Path, Kind, Tag FROM Remote", reader => new RemoteEntry((EntryKind)reader.GetInt32(1), reader.GetString(2)));
+
+    /// <summary>
+    /// Begins with a folder. Whatever was agreed on with another one is forgotten: every file of it would look deleted here.
+    /// </summary>
+    public void StartOver(string identity)
+    {
+        using var transaction = _connection.BeginTransaction();
+        Execute("DELETE FROM Agreed");
+        Execute("DELETE FROM Remote");
+        Execute("DELETE FROM Written");
+        Execute("DELETE FROM Uploads");
+        Execute("DELETE FROM Facts WHERE Name <> $running", ("$running", RunningKey));
+        WriteFact(IdentityKey, identity);
+        transaction.Commit();
+    }
+
+    /// <summary>Notes that a round went to its end after a start that followed a cut.</summary>
+    public void EndRound() => WasCutShort = false;
+
+    /// <summary>
+    /// What this computer changed on the server since it last read the journal. The journal must tell of each: if not, the
+    /// server went back to an older backup.
+    /// </summary>
+    public IReadOnlyCollection<string> ReadWritten() => Read("SELECT Path FROM Written", _ => true).Keys;
+
+    public void ForgetWritten() => Execute("DELETE FROM Written");
+
+    /// <summary>Notes that both sides hold the same entry. The state of the server known here follows.</summary>
+    /// <param name="path">Path of the entry.</param>
+    /// <param name="entry">What both sides hold.</param>
+    /// <param name="wroteRemote">Whether this computer just wrote it on the server.</param>
+    public void Agree(string path, AgreedEntry entry, bool wroteRemote = false)
+    {
+        using var transaction = _connection.BeginTransaction();
+        NoteWritten(path, wroteRemote);
+        Execute(
+            "INSERT OR REPLACE INTO Agreed VALUES ($path, $kind, $stamp, $tag)",
+            ("$path", path), ("$kind", (int)entry.Kind), ("$stamp", entry.Stamp), ("$tag", entry.Tag));
+        Execute("INSERT OR REPLACE INTO Remote VALUES ($path, $kind, $tag)", ("$path", path), ("$kind", (int)entry.Kind), ("$tag", entry.Tag));
+        transaction.Commit();
+    }
+
+    /// <summary>Forgets an entry both sides lost.</summary>
+    public void Forget(string path, bool wroteRemote = false)
+    {
+        using var transaction = _connection.BeginTransaction();
+        NoteWritten(path, wroteRemote);
+        Execute("DELETE FROM Agreed WHERE Path = $path", ("$path", path));
+        Execute("DELETE FROM Remote WHERE Path = $path", ("$path", path));
+        transaction.Commit();
+    }
+
+    /// <summary>Gives an entry, with all it holds, the new path both sides have for it.</summary>
+    public void Move(string from, string to)
+    {
+        using var transaction = _connection.BeginTransaction();
+        NoteWritten(from, wroteRemote: true);
+        NoteWritten(to, wroteRemote: true);
+        Execute("UPDATE OR REPLACE Agreed SET Path = $to || substr(Path, length($from) + 1) WHERE Path = $from OR substr(Path, 1, length($from) + 1) = $from || '/'", ("$from", from), ("$to", to));
+        Execute("UPDATE OR REPLACE Remote SET Path = $to || substr(Path, length($from) + 1) WHERE Path = $from OR substr(Path, 1, length($from) + 1) = $from || '/'", ("$from", from), ("$to", to));
+        transaction.Commit();
+    }
+
+    /// <summary>Forgets what was agreed at and below a path, whose name is taken by something else now.</summary>
+    public void ForgetAgreedBelow(string path) =>
+        Execute("DELETE FROM Agreed WHERE Path = $path OR substr(Path, 1, length($path) + 1) = $path || '/'", ("$path", path));
+
+    /// <summary>Replaces all that is known of the server by a full listing.</summary>
+    /// <param name="entries">Everything the server holds.</param>
+    /// <param name="cursor">Place in the journal the listing stands for.</param>
+    /// <param name="listedAt">When it was read.</param>
+    /// <param name="doubtful">
+    /// Entries whose state on the server may be older than what was agreed on, as after a restored backup. The agreement is
+    /// dropped, so that both versions are kept and nothing is deleted.
+    /// </param>
+    public void ReplaceRemote(IEnumerable<KeyValuePair<string, RemoteEntry>> entries, string cursor, DateTimeOffset listedAt, IEnumerable<string> doubtful)
+    {
+        using var transaction = _connection.BeginTransaction();
+        Execute("DELETE FROM Remote");
+        WriteRemote(entries);
+        foreach (var path in doubtful)
+        {
+            Execute("DELETE FROM Agreed WHERE Path = $path", ("$path", path));
+        }
+
+        Execute("DELETE FROM Written");
+
+        WriteFact(CursorKey, cursor);
+        WriteFact(ListedKey, listedAt.UtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        transaction.Commit();
+    }
+
+    /// <summary>
+    /// Applies changes told by the server, with the cursor they lead to. What was known below <paramref name="replaced"/>
+    /// is dropped first.
+    /// </summary>
+    public void ApplyRemote(IEnumerable<string> replaced, IEnumerable<KeyValuePair<string, RemoteEntry>> entries, string cursor)
+    {
+        using var transaction = _connection.BeginTransaction();
+        foreach (var path in replaced)
+        {
+            Execute("DELETE FROM Remote WHERE $path = '' OR Path = $path OR substr(Path, 1, length($path) + 1) = $path || '/'", ("$path", path));
+        }
+
+        WriteRemote(entries);
+        WriteFact(CursorKey, cursor);
+        transaction.Commit();
+    }
+
+    public (Guid Id, string Stamp)? Find(string path)
+    {
+        using var command = Command("SELECT Id, Stamp FROM Uploads WHERE Path = $path", ("$path", path));
+        using var reader = command.ExecuteReader();
+        return reader.Read() && Guid.TryParse(reader.GetString(0), out var id) ? (id, reader.GetString(1)) : null;
+    }
+
+    public void Remember(string path, Guid id, string stamp) =>
+        Execute("INSERT OR REPLACE INTO Uploads VALUES ($path, $id, $stamp)", ("$path", path), ("$id", id.ToString("D")), ("$stamp", stamp));
+
+    void IPendingUploads.Forget(string path) => Execute("DELETE FROM Uploads WHERE Path = $path", ("$path", path));
+
+    public void Dispose()
+    {
+        if (_connection.State != System.Data.ConnectionState.Open)
+        {
+            return;
+        }
+
+        WriteFact(RunningKey, value: null);
+        _connection.Dispose();
+    }
+
+    private void NoteWritten(string path, bool wroteRemote)
+    {
+        if (wroteRemote)
+        {
+            Execute("INSERT OR IGNORE INTO Written VALUES ($path)", ("$path", path));
+        }
+    }
+
+    private void WriteRemote(IEnumerable<KeyValuePair<string, RemoteEntry>> entries)
+    {
+        foreach (var (path, entry) in entries.Where(entry => entry.Value.Kind != EntryKind.Missing))
+        {
+            Execute("INSERT OR REPLACE INTO Remote VALUES ($path, $kind, $tag)", ("$path", path), ("$kind", (int)entry.Kind), ("$tag", entry.Tag));
+        }
+    }
+
+    private string? ReadFact(string name)
+    {
+        using var command = Command("SELECT Value FROM Facts WHERE Name = $name", ("$name", name));
+        return command.ExecuteScalar() as string;
+    }
+
+    private void WriteFact(string name, string? value)
+    {
+        if (value is null)
+        {
+            Execute("DELETE FROM Facts WHERE Name = $name", ("$name", name));
+            return;
+        }
+
+        Execute("INSERT OR REPLACE INTO Facts VALUES ($name, $value)", ("$name", name), ("$value", value));
+    }
+
+    private Dictionary<string, T> Read<T>(string query, Func<SqliteDataReader, T> describe)
+    {
+        using var command = Command(query);
+        using var reader = command.ExecuteReader();
+        var found = new Dictionary<string, T>(StringComparer.Ordinal);
+        while (reader.Read())
+        {
+            found[reader.GetString(0)] = describe(reader);
+        }
+
+        return found;
+    }
+
+    private void Execute(string statement, params (string Name, object Value)[] values)
+    {
+        using var command = Command(statement, values);
+        command.ExecuteNonQuery();
+    }
+
+    private SqliteCommand Command(string statement, params (string Name, object Value)[] values)
+    {
+        var command = _connection.CreateCommand();
+        command.CommandText = statement;
+        foreach (var (name, value) in values)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        return command;
+    }
+}

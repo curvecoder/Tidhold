@@ -1,0 +1,17 @@
+{
+  "TidholdSync": {
+    "IgnoredNames": "~$*|~*.tmp|.~lock.*#|*.part|*.crdownload|Thumbs.db|desktop.ini|.DS_Store|._*|.directory",
+    "SettleTime": "00:00:02",
+    "RoundInterval": "00:05:00",
+    "FullListingInterval": "1.00:00:00",
+    "RetryDelay": "00:00:30",
+    "RequestTimeout": "00:02:00",
+    "ConnectionLifetime": "00:05:00",
+    "PartsFromBytes": 16777216,
+    "TransferBufferBytes": 131072,
+    "MaximumDeletions": 500,
+    "MaximumDeletedPercent": 50,
+    "MinimumDeletionsForPercent": 10,
+    "TrashDays": 30
+  }
+}

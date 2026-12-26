@@ -1,0 +1,261 @@
+using AwesomeAssertions;
+using Tidhold.Sync.Local;
+using Tidhold.Sync.Remote;
+using Tidhold.Sync.Rounds;
+
+namespace Tidhold.Sync.Tests;
+
+/// <summary>What happens when something changes in the middle of an operation. No content may be lost, whichever side won.</summary>
+public sealed class SyncRoundTests
+{
+    [Fact]
+    public async Task Download_WhenTheFileIsEditedMeanwhile_KeepsBothVersions()
+    {
+        using var fixture = await AgreedAsync("a.txt", "one");
+        fixture.Server.Put("a.txt", "from the server");
+        fixture.Server.Meanwhile = () => fixture.Write("a.txt", "typed meanwhile");
+
+        var first = await fixture.RunAsync();
+        var afterFirst = fixture.Read()["a.txt"];
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        first.RunAgain.Should().BeTrue();
+        afterFirst.Should().Be("typed meanwhile", "the file being edited is not replaced");
+        fixture.Read().Values.Should().BeEquivalentTo("typed meanwhile", "from the server");
+        fixture.Server.Entries.Values.Select(entry => entry.Content).Should().BeEquivalentTo("typed meanwhile", "from the server");
+    }
+
+    [Fact]
+    public async Task Download_WhenAFileAppearsAtItsPlaceMeanwhile_KeepsBoth()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "from the server");
+        fixture.Server.Meanwhile = () => fixture.Write("a.txt", "typed meanwhile");
+
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Read().Values.Should().BeEquivalentTo("typed meanwhile", "from the server");
+    }
+
+    [Fact]
+    public async Task Upload_WhenTheServerChangesMeanwhile_KeepsBothVersions()
+    {
+        using var fixture = await AgreedAsync("a.txt", "one");
+        fixture.Write("a.txt", "from here!");
+        fixture.Server.Meanwhile = () => fixture.Server.Put("a.txt", "from elsewhere");
+
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Read().Values.Should().BeEquivalentTo("from here!", "from elsewhere");
+        fixture.Server.Entries.Values.Select(entry => entry.Content).Should().BeEquivalentTo("from here!", "from elsewhere");
+    }
+
+    [Fact]
+    public async Task Upload_WhenTheFileIsEditedMeanwhile_SendsItAgain()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.txt", "one");
+        fixture.Server.Meanwhile = () => fixture.Write("a.txt", "one and more");
+
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Server.Entries["a.txt"].Content.Should().Be("one and more");
+    }
+
+    [Fact]
+    public async Task DeleteLocal_WhenTheServerStillHasTheFile_DoesNothing()
+    {
+        using var fixture = await AgreedAsync("a.txt", "one");
+        fixture.Server.Unlisted.Add("a.txt");
+
+        await fixture.RunAsync();
+
+        fixture.Read().Should().ContainKey("a.txt", "the listing did not show it, but the question by name does");
+    }
+
+    [Fact]
+    public async Task DeleteLocal_WhenTheFileIsGoneFromTheServer_KeepsItInTheTrash()
+    {
+        using var fixture = await AgreedAsync("a.txt", "one");
+        fixture.Server.Entries.Clear();
+
+        await fixture.RunAsync();
+
+        fixture.Read().Should().BeEmpty();
+        fixture.Read(trash: true).Values.Should().Equal("one");
+    }
+
+    [Fact]
+    public async Task Round_WhenTheFolderIsAnotherOne_DeletesNothing()
+    {
+        using var fixture = await AgreedAsync("a.txt", "one");
+        Directory.Delete(fixture.Root, recursive: true);
+        Directory.CreateDirectory(fixture.Root);
+        var round = () => fixture.RunAsync(mayDeleteMany: true);
+
+        await round.Should().ThrowAsync<FolderUnavailableException>();
+        fixture.Server.Entries.Should().ContainKey("a.txt");
+    }
+
+    [Fact]
+    public async Task DeleteRemote_WhenTheFileChangesMeanwhile_KeepsTheNewVersion()
+    {
+        using var fixture = await AgreedAsync("a.txt", "one");
+        File.Delete(fixture.PathOf("a.txt"));
+        fixture.Server.Meanwhile = () => fixture.Server.Put("a.txt", "changed elsewhere");
+
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Read()["a.txt"].Should().Be("changed elsewhere");
+    }
+
+    [Fact]
+    public async Task DeleteRemote_WhenAFolderReceivesAFileMeanwhile_KeepsTheFolder()
+    {
+        using var fixture = await AgreedAsync("f/a.txt", "one");
+        Directory.Delete(fixture.PathOf("f"), recursive: true);
+
+        // Arrives while the file is deleted, before the folder is.
+        fixture.Server.Meanwhile = () => fixture.Server.Put("f/new.txt", "new");
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Read().Should().BeEquivalentTo(new Dictionary<string, string>(StringComparer.Ordinal) { ["f/new.txt"] = "new" });
+    }
+
+    [Fact]
+    public async Task Round_WhenTheListingIsCut_ChangesNothing()
+    {
+        using var fixture = await AgreedAsync("a.txt", "one");
+        fixture.Server.Entries.Clear();
+        fixture.Server.IsListingCut = true;
+        var round = () => fixture.RunAsync();
+
+        await round.Should().ThrowAsync<ServerUnavailableException>();
+        fixture.Read().Should().ContainKey("a.txt");
+    }
+
+    [Fact]
+    public async Task Round_WhenTheServerWentBackToAnOlderBackup_KeepsBothVersions()
+    {
+        using var fixture = await AgreedAsync("a.txt", "newest");
+        fixture.Server.Entries["a.txt"] = ("from the backup", "\"old\"");
+        fixture.Server.HasForgotten = true;
+
+        await fixture.RunAsync();
+        fixture.Server.HasForgotten = false;
+        await fixture.RunAsync();
+
+        fixture.Read().Values.Should().BeEquivalentTo("newest", "from the backup");
+    }
+
+    [Fact]
+    public async Task Round_WhenAFileAndAFolderHaveTheSameName_KeepsBoth()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("x", "a file here");
+        fixture.Server.Put("x/a.txt", "in a folder there");
+
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Read().Values.Should().BeEquivalentTo("a file here", "in a folder there");
+        fixture.Read().Should().ContainKey("x/a.txt");
+    }
+
+    [Theory]
+    [InlineData("../outside.txt")]
+    [InlineData("a/../../outside.txt")]
+    [InlineData("C:/outside.txt")]
+    [InlineData("a\\b.txt")]
+    [InlineData("nul")]
+    [InlineData("what?.txt")]
+    [InlineData("dot.")]
+    [InlineData(".tidhold-sync/folder-id")]
+    public async Task Round_WhenTheServerNamesWhatWindowsCannotHold_LeavesItAlone(string path)
+    {
+        using var fixture = new EngineFixture(new LocalNames(IsWindows: true, []));
+        fixture.Server.Entries[path] = ("content", "\"1\"");
+
+        var result = await fixture.RunAsync();
+
+        result.Problems.Should().ContainSingle().Which.Path.Should().Be(path);
+        fixture.Read().Should().BeEmpty();
+        fixture.Server.Entries.Should().ContainKey(path);
+    }
+
+    [Fact]
+    public async Task Round_WhenTwoNamesDifferByCase_TakesOneAndReportsTheOther()
+    {
+        using var fixture = new EngineFixture(new LocalNames(IsWindows: true, []));
+        fixture.Server.Put("A.txt", "upper");
+        fixture.Server.Put("a.txt", "lower");
+
+        await fixture.RunAsync();
+        var result = await fixture.RunAsync();
+
+        fixture.Read().Should().ContainSingle();
+        result.Problems.Should().ContainSingle();
+        fixture.Server.Entries.Should().HaveCount(2, "the other one stays on the server");
+    }
+
+    [Fact]
+    public async Task Round_WhenOnlyIgnoredFilesRemainInADeletedFolder_DeletesTheFolder()
+    {
+        using var fixture = await AgreedAsync("f/a.txt", "one");
+        fixture.Write("f/Thumbs.db", "made by the system");
+        fixture.Server.Entries.Clear();
+
+        await fixture.RunAsync();
+
+        Directory.Exists(fixture.PathOf("f")).Should().BeFalse();
+        fixture.Server.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Upload_WhenTheFileWasJustWritten_WaitsUntilItIsSettled()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.FromMinutes(1) });
+        fixture.Write("a.txt", "being written");
+
+        var tooSoon = await fixture.RunAsync();
+        File.SetLastWriteTimeUtc(fixture.PathOf("a.txt"), DateTime.UtcNow.AddMinutes(-2));
+        await fixture.RunAsync();
+
+        tooSoon.Done.Should().Be(0);
+        fixture.Server.Entries.Should().ContainKey("a.txt");
+    }
+
+    [Fact]
+    public void Clean_WhenTheTrashIsOld_DeletesOnlyWhatIsPastItsTime()
+    {
+        using var fixture = new EngineFixture();
+        var trash = Path.Combine(fixture.Root, SyncFolder.OwnFolderName, "trash");
+        var today = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var name in new[] { "2020-01-01", today, "not a day" })
+        {
+            Directory.CreateDirectory(Path.Combine(trash, name));
+        }
+
+        fixture.Folder.Clean(30);
+
+        Directory.EnumerateDirectories(trash).Select(Path.GetFileName).Should().BeEquivalentTo(today, "not a day");
+    }
+
+    private static async Task<EngineFixture> AgreedAsync(string path, string content)
+    {
+        var fixture = new EngineFixture();
+        fixture.Write(path, content);
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+        return fixture;
+    }
+}

@@ -1,0 +1,234 @@
+using Microsoft.Extensions.Logging;
+using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
+using Tidhold.Sync.Remote;
+using Tidhold.Sync.State;
+
+namespace Tidhold.Sync.Rounds;
+
+/// <summary>One entry that was left alone, and why.</summary>
+internal sealed record SyncProblem(string Path, string Reason);
+
+/// <summary>How a round went.</summary>
+/// <param name="Done">Operations that changed something on either side.</param>
+/// <param name="Problems">Entries left alone, to show to the user.</param>
+/// <param name="NeedsAgreement">Deletions that wait for the user's agreement, or 0. Nothing was done in that case.</param>
+/// <param name="RunAgain">Whether something moved during the round, which another round must look at.</param>
+internal sealed record SyncResult(int Done, IReadOnlyList<SyncProblem> Problems, int NeedsAgreement, bool RunAgain);
+
+/// <summary>Compares the folder with the server once, and brings both to the same state.</summary>
+internal sealed partial class SyncRound(
+    SyncFolder folder, LocalNames names, ISyncServer server, SyncDatabase database, SyncExecutor executor, SyncSettings settings, TimeProvider clock, ILogger<SyncRound> logger)
+{
+    /// <summary>Runs one round.</summary>
+    /// <param name="agreedDeletions">Number of deletions the user agreed to, or 0. More than that asks again.</param>
+    /// <param name="cancellationToken">Stops between two operations, or in the middle of a transfer.</param>
+    public async Task<SyncResult> RunAsync(int agreedDeletions, CancellationToken cancellationToken)
+    {
+        executor.CheckFolder();
+        await RefreshRemoteAsync(cancellationToken).ConfigureAwait(false);
+        folder.Today = DateOnly.FromDateTime((server.Date ?? clock.GetUtcNow()).UtcDateTime);
+        var agreed = database.ReadAgreed();
+        var local = await Task.Run(() => LocalScanner.Scan(folder, names, cancellationToken), cancellationToken).ConfigureAwait(false);
+
+        // The disk may have gone away while it was read: everything would look deleted.
+        executor.CheckFolder();
+        var remote = NameClashes.Mark(local, database.ReadRemote(), agreed, names);
+        var plan = SyncPlanner.Plan(new SyncSnapshot(local, remote, agreed, MayDeleteRemote: !database.WasCutShort));
+        var guard = new DeletionGuard(settings.MaximumDeletions, settings.MaximumDeletedPercent, settings.MinimumDeletionsForPercent);
+        var deletions = plan.Count(SyncPlanner.IsDeletion);
+        if (deletions > agreedDeletions && guard.Stops(plan, agreed.Count))
+        {
+            LogTooManyDeletions(deletions);
+            return new SyncResult(0, [], deletions, RunAgain: false);
+        }
+
+        var problems = local.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key)
+            .Concat(remote.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key))
+            .Distinct(StringComparer.Ordinal)
+            .Select(path => new SyncProblem(path, "This entry is a link, cannot be read, or has a name one of the two sides cannot hold."))
+            .ToList();
+        var result = await RunPlanAsync(plan, problems, cancellationToken).ConfigureAwait(false);
+        database.EndRound();
+        return result;
+    }
+
+    private async Task<SyncResult> RunPlanAsync(IReadOnlyList<SyncOperation> plan, List<SyncProblem> problems, CancellationToken cancellationToken)
+    {
+        var (done, runAgain) = (0, false);
+        foreach (var operation in plan)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var succeeded = await executor.RunAsync(operation, cancellationToken).ConfigureAwait(false);
+                done += succeeded ? 1 : 0;
+
+                // A conflict leaves a new file to send, and what moved meanwhile must be looked at again.
+                runAgain |= !succeeded || operation.Action is SyncAction.Reconcile or SyncAction.SetLocalAside;
+                LogOperation(operation.Action, operation.Path, succeeded);
+            }
+            catch (Exception exception) when (exception is SyncException or IOException or UnauthorizedAccessException)
+            {
+                // A file held open, a refused name, a full disk: the other entries go on, and the next round tries again.
+                LogFailed(exception, operation.Action, operation.Path);
+                problems.Add(new SyncProblem(operation.Path, exception.Message));
+            }
+        }
+
+        return new SyncResult(done, problems, 0, runAgain);
+    }
+
+    // Brings what is known of the server up to date: by its journal, or by a full listing at regular intervals and whenever
+    // the journal cannot tell.
+    private async Task RefreshRemoteAsync(CancellationToken cancellationToken)
+    {
+        if (database.Cursor is not { Length: > 0 } cursor)
+        {
+            await ReadAllAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        // What this computer wrote must be in the journal. If not, a backup was restored that is older than those writes,
+        // even when the server still knows the cursor.
+        var written = database.ReadWritten();
+        var (told, isKnown) = await FollowAsync(cursor, cancellationToken).ConfigureAwait(false);
+        if (!isKnown || written.Any(path => !IsTold(path, told)))
+        {
+            LogServerForgot();
+            var tree = await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false);
+            var held = EntriesOf(tree);
+            Replace(tree, held, database.ReadAgreed().Where(entry => !IsSame(held.GetValueOrDefault(entry.Key), entry.Value)).Select(entry => entry.Key));
+            return;
+        }
+
+        database.ForgetWritten();
+        if (clock.GetUtcNow() - database.ListedAt >= settings.FullListingInterval)
+        {
+            await CompareListingAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    // Reads the journal to its end and applies it. Returns the paths it told of, or false when the server lost the place.
+    private async Task<(HashSet<string> Told, bool IsKnown)> FollowAsync(string cursor, CancellationToken cancellationToken)
+    {
+        var told = new HashSet<string>(StringComparer.Ordinal);
+        ServerChanges changes;
+        do
+        {
+            changes = await server.ReadChangesAsync(cursor, cancellationToken).ConfigureAwait(false);
+            if (changes.Reset)
+            {
+                return (told, false);
+            }
+
+            await ApplyAsync(changes, cancellationToken).ConfigureAwait(false);
+            told.UnionWith(changes.Entries.Select(entry => entry.Path));
+            cursor = changes.Cursor;
+        }
+        while (changes.More);
+
+        return (told, true);
+    }
+
+    private async Task ReadAllAsync(CancellationToken cancellationToken)
+    {
+        var tree = await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false);
+        Replace(tree, EntriesOf(tree), []);
+    }
+
+    // The full listing finds what was changed on the disk of the server without Tidhold. A file that is gone or older there,
+    // with no word of it in the journal, may come from a disk put back as it was some days ago: both versions are kept.
+    private async Task CompareListingAsync(CancellationToken cancellationToken)
+    {
+        var before = database.Cursor ?? string.Empty;
+        var tree = await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false);
+        var held = EntriesOf(tree);
+        var known = database.ReadRemote();
+        var (told, isKnown) = await FollowAsync(before, cancellationToken).ConfigureAwait(false);
+        if (!isKnown)
+        {
+            // Another round begins with the cursor the server does not know.
+            return;
+        }
+
+        var doubtful = known
+            .Where(entry => !IsTold(entry.Key, told))
+            .Where(entry => !held.TryGetValue(entry.Key, out var now) || ServerTag.IsOlder(now.Tag, entry.Value.Tag))
+            .Select(entry => entry.Key);
+        Replace(tree, held, doubtful);
+    }
+
+    private void Replace(ServerTree tree, Dictionary<string, RemoteEntry> held, IEnumerable<string> doubtful) =>
+        database.ReplaceRemote(held, tree.Cursor, clock.GetUtcNow(), [.. doubtful]);
+
+    private static Dictionary<string, RemoteEntry> EntriesOf(ServerTree tree)
+    {
+        var held = new Dictionary<string, RemoteEntry>(StringComparer.Ordinal);
+        foreach (var (path, entry) in tree.Entries.Select(Describe).Where(entry => entry.Value.Kind != EntryKind.Missing))
+        {
+            held[path] = entry;
+        }
+
+        return held;
+    }
+
+    private static bool IsSame(RemoteEntry? now, AgreedEntry agreed) => now is not null && now.Kind == agreed.Kind && string.Equals(now.Tag, agreed.Tag, StringComparison.Ordinal);
+
+    // A line about a folder covers all it holds, and one about the top covers everything.
+    private static bool IsTold(string path, HashSet<string> told)
+    {
+        for (var current = path; current.Length > 0; current = current.LastIndexOf('/') is > 0 and var end ? current[..end] : string.Empty)
+        {
+            if (told.Contains(current))
+            {
+                return true;
+            }
+        }
+
+        return told.Contains(string.Empty);
+    }
+
+    // Of a folder, the journal only says that anything below it may have changed: it is listed again.
+    private async Task ApplyAsync(ServerChanges changes, CancellationToken cancellationToken)
+    {
+        var found = new Dictionary<string, RemoteEntry>(StringComparer.Ordinal);
+        foreach (var entry in changes.Entries)
+        {
+            if (entry.Path.Length > 0)
+            {
+                found[entry.Path] = Describe(entry).Value;
+            }
+
+            if (entry.Kind == EntryKind.Folder)
+            {
+                foreach (var below in (await ReadWholeAsync(entry.Path, cancellationToken).ConfigureAwait(false)).Entries)
+                {
+                    found[below.Path] = Describe(below).Value;
+                }
+            }
+        }
+
+        database.ApplyRemote(changes.Entries.Select(entry => entry.Path), found, changes.Cursor);
+    }
+
+    private async Task<ServerTree> ReadWholeAsync(string path, CancellationToken cancellationToken)
+    {
+        var tree = await server.ReadTreeAsync(path, cancellationToken).ConfigureAwait(false);
+        return tree.IsComplete ? tree : throw new ServerUnavailableException(ServerProblem.FilesUnavailable, "The server did not list all the files.");
+    }
+
+    private static KeyValuePair<string, RemoteEntry> Describe(ServerEntry entry) => new(entry.Path, new RemoteEntry(entry.Kind, entry.Tag));
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Action} {Path}: {Succeeded}")]
+    private partial void LogOperation(SyncAction action, string path, bool succeeded);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Action} {Path} failed. The next round tries again.")]
+    private partial void LogFailed(Exception exception, SyncAction action, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The server no longer knows what this computer last saw, as after a restored backup. Nothing is deleted this time.")]
+    private partial void LogServerForgot();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} deletions wait for an agreement. Nothing was changed.")]
+    private partial void LogTooManyDeletions(int count);
+}

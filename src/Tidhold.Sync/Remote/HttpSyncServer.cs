@@ -1,0 +1,485 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Net.ServerSentEvents;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
+
+namespace Tidhold.Sync.Remote;
+
+/// <summary>Talks to a Tidhold server with an app password (ADR 0059).</summary>
+internal sealed class HttpSyncServer : ISyncServer, IDisposable
+{
+    private const string DateHeader = "Tidhold-Modified-At";
+    private const string DigestHeader = "Tidhold-Sha256";
+    private const string AnyTag = "*";
+
+    private readonly HttpClient _client;
+    private readonly Uri _server;
+    private readonly SyncSettings _settings;
+    private readonly IPendingUploads _uploads;
+
+    public HttpSyncServer(HttpMessageHandler handler, Uri server, string userName, string appPassword, SyncSettings settings, IPendingUploads uploads)
+    {
+        _server = server;
+        _settings = settings;
+        _uploads = uploads;
+
+        // Each request has its own limit, reset by each byte that moves: a large file may take hours.
+        _client = new HttpClient(handler) { BaseAddress = server, Timeout = Timeout.InfiniteTimeSpan };
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{userName}:{appPassword}")));
+        _client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Tidhold-Sync", null));
+    }
+
+    public DateTimeOffset? Date { get; private set; }
+
+    /// <summary>
+    /// A handler that never follows a redirect, which could carry the password to another server, and never sends to a proxy
+    /// what is meant for this very computer.
+    /// </summary>
+    public static HttpMessageHandler CreateHandler(SyncSettings settings, Uri server) => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = !server.IsLoopback, PooledConnectionLifetime = settings.ConnectionLifetime };
+
+    public async Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, "dav-sync/tree?path=" + Uri.EscapeDataString(path)), limit).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound && path.Length > 0)
+        {
+            // Deleted or renamed since it was named. The journal tells what became of it.
+            return new ServerTree(string.Empty, [], IsComplete: false);
+        }
+
+        await RefuseAsync(response, limit).ConfigureAwait(false);
+        var (cursor, complete, entries) = (string.Empty, -1, new List<ServerEntry>());
+        await limit.RunAsync(async token =>
+        {
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false));
+            while (await reader.ReadLineAsync(token).ConfigureAwait(false) is { } line)
+            {
+                limit.Reset();
+                using var json = JsonDocument.Parse(line);
+                if (json.RootElement.TryGetProperty("cursor", out var first))
+                {
+                    cursor = first.GetString() ?? string.Empty;
+                }
+                else if (json.RootElement.TryGetProperty("complete", out var last))
+                {
+                    complete = last.GetInt32();
+                }
+                else
+                {
+                    entries.Add(ReadEntry(json.RootElement));
+                }
+            }
+
+            return true;
+        }).ConfigureAwait(false);
+        return new ServerTree(cursor, entries, complete == entries.Count);
+    }
+
+    public Task<ServerChanges> ReadChangesAsync(string cursor, CancellationToken cancellationToken) =>
+        ReadJsonAsync(
+            "dav-sync/changes?since=" + Uri.EscapeDataString(cursor),
+            answer => new ServerChanges(
+                answer.GetProperty("cursor").GetString() ?? string.Empty,
+                answer.GetProperty("reset").GetBoolean(),
+                answer.GetProperty("more").GetBoolean(),
+                [.. answer.GetProperty("entries").EnumerateArray().Select(ReadEntry)]),
+            cancellationToken);
+
+    public Task<ServerEntry> ReadEntryAsync(string path, CancellationToken cancellationToken) =>
+        ReadJsonAsync("dav-sync/entry?path=" + Uri.EscapeDataString(path), ReadEntry, cancellationToken);
+
+    public async Task<bool> CreateFolderAsync(string path, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        using var response = await SendAsync(new HttpRequestMessage(new HttpMethod("MKCOL"), DavAddressOf(path)), limit).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.MethodNotAllowed)
+        {
+            // Something already has this name: the folder, made meanwhile, or a file.
+            return (await ReadEntryAsync(path, cancellationToken).ConfigureAwait(false)).Kind == EntryKind.Folder;
+        }
+
+        if (response.StatusCode == HttpStatusCode.Conflict)
+        {
+            return false;
+        }
+
+        await RefuseAsync(response, limit, HttpStatusCode.Created).ConfigureAwait(false);
+        return true;
+    }
+
+    public Task<string?> UploadAsync(string path, FileInfo file, string tag, CancellationToken cancellationToken) =>
+        file.Length >= _settings.PartsFromBytes
+            ? UploadInPartsAsync(path, file, tag, cancellationToken)
+            : UploadWholeAsync(path, file, tag, cancellationToken);
+
+    public async Task<ServerEntry?> DownloadAsync(string path, string tag, string target, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        var request = new HttpRequestMessage(HttpMethod.Get, DavAddressOf(path));
+        AddCondition(request, tag);
+        using var response = await SendAsync(request, limit).ConfigureAwait(false);
+        if (response.StatusCode is HttpStatusCode.PreconditionFailed or HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        await RefuseAsync(response, limit).ConfigureAwait(false);
+        var length = await limit.RunAsync(async token =>
+        {
+            var body = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            var file = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0, FileOptions.Asynchronous);
+            await using (file.ConfigureAwait(false))
+            {
+                await CopyAsync(body, file, ServerTag.Parse(tag)?.Length ?? long.MaxValue, limit, token).ConfigureAwait(false);
+                await Task.Run(() => file.Flush(flushToDisk: true), CancellationToken.None).ConfigureAwait(false);
+                return file.Length;
+            }
+        }).ConfigureAwait(false);
+
+        // The tag carries the length: a cut answer, or one a proxy changed, is not taken for the file.
+        var entry = await ReadEntryAsync(path, cancellationToken).ConfigureAwait(false);
+        return entry.Kind == EntryKind.File && Same(entry.Tag, tag) && entry.Size == length ? entry : null;
+    }
+
+    public async Task<bool> DeleteAsync(string path, string tag, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        var request = new HttpRequestMessage(HttpMethod.Delete, DavAddressOf(path));
+        if (tag.Length > 0)
+        {
+            AddCondition(request, tag);
+        }
+
+        using var response = await SendAsync(request, limit).ConfigureAwait(false);
+        switch (response.StatusCode)
+        {
+            case HttpStatusCode.NotFound:
+                return true;
+            case HttpStatusCode.PreconditionFailed:
+                return false;
+            default:
+                await RefuseAsync(response, limit, HttpStatusCode.NoContent).ConfigureAwait(false);
+                return true;
+        }
+    }
+
+    public async Task<bool> MoveAsync(string from, string to, string tag, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        var request = new HttpRequestMessage(new HttpMethod("MOVE"), DavAddressOf(from));
+        request.Headers.Add("Destination", new Uri(_server, DavAddressOf(to)).AbsoluteUri);
+        request.Headers.Add("Overwrite", "F");
+        if (tag.Length > 0)
+        {
+            AddCondition(request, tag);
+        }
+
+        using var response = await SendAsync(request, limit).ConfigureAwait(false);
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict or HttpStatusCode.PreconditionFailed)
+        {
+            return false;
+        }
+
+        await RefuseAsync(response, limit, HttpStatusCode.Created).ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task ListenAsync(Action onSignal, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, "dav-sync/events"), limit).ConfigureAwait(false);
+        await RefuseAsync(response, limit).ConfigureAwait(false);
+        await limit.RunAsync(async token =>
+        {
+            var isFirst = true;
+            var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            await foreach (var item in SseParser.Create(stream).EnumerateAsync(token).ConfigureAwait(false))
+            {
+                limit.Reset();
+                if (isFirst || Same(item.EventType, "changed"))
+                {
+                    onSignal();
+                }
+
+                isFirst = false;
+            }
+
+            return true;
+        }).ConfigureAwait(false);
+    }
+
+    public void Dispose() => _client.Dispose();
+
+    private async Task<string?> UploadWholeAsync(string path, FileInfo file, string tag, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        var source = Open(file);
+        await using (source.ConfigureAwait(false))
+        {
+            var request = new HttpRequestMessage(HttpMethod.Put, DavAddressOf(path)) { Content = new StreamContent(new WatchedStream(source, limit), _settings.TransferBufferBytes) };
+            request.Content.Headers.ContentLength = file.Length;
+            AddCondition(request, tag);
+            AddDate(request, file);
+            using var response = await SendAsync(request, limit).ConfigureAwait(false);
+            return await ReadNewTagAsync(response, limit).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<string?> UploadInPartsAsync(string path, FileInfo file, string tag, CancellationToken cancellationToken)
+    {
+        var stamp = SyncFolder.StampOf(file);
+        var state = await ResumeAsync(path, stamp, cancellationToken).ConfigureAwait(false);
+        if (state is null)
+        {
+            var begin = new HttpRequestMessage(HttpMethod.Post, string.Create(CultureInfo.InvariantCulture, $"dav-sync/uploads?path={Uri.EscapeDataString(path)}&size={file.Length}"));
+            AddCondition(begin, tag);
+            using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+            using var response = await SendAsync(begin, limit).ConfigureAwait(false);
+            if (response.StatusCode is HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict)
+            {
+                return null;
+            }
+
+            await RefuseAsync(response, limit).ConfigureAwait(false);
+            state = await limit.RunAsync(token => response.Content.ReadFromJsonAsync<PartState>(token)).ConfigureAwait(false) ?? throw new SyncException("The server began an upload without saying which.");
+            _uploads.Remember(path, state.Id, stamp);
+        }
+
+        var source = Open(file);
+        await using (source.ConfigureAwait(false))
+        {
+            while (state.Received < state.Size)
+            {
+                state = await SendPartAsync(path, source, state, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        // Parts of two versions of the file must not make one. A file that changed is sent again from the start.
+        if (!Same(SyncFolder.StampOf(new FileInfo(file.FullName)), stamp))
+        {
+            await GiveUpAsync(path, state.Id, cancellationToken).ConfigureAwait(false);
+            throw new SyncException($"{path} changed while it was sent.");
+        }
+
+        return await PublishAsync(path, file, tag, state.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<PartState?> ResumeAsync(string path, string stamp, CancellationToken cancellationToken)
+    {
+        if (_uploads.Find(path) is not { } pending)
+        {
+            return null;
+        }
+
+        if (!Same(pending.Stamp, stamp))
+        {
+            await GiveUpAsync(path, pending.Id, cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, $"dav-sync/uploads/{pending.Id}"), limit).ConfigureAwait(false);
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+        {
+            _uploads.Forget(path);
+            return null;
+        }
+
+        await RefuseAsync(response, limit).ConfigureAwait(false);
+        return await limit.RunAsync(token => response.Content.ReadFromJsonAsync<PartState>(token)).ConfigureAwait(false);
+    }
+
+    private async Task<PartState> SendPartAsync(string path, Stream source, PartState state, CancellationToken cancellationToken)
+    {
+        // Parts no larger than what one hash and one try are worth, whatever the server allows.
+        var length = Math.Min(Math.Min(state.MaximumPartBytes, _settings.PartsFromBytes), state.Size - state.Received);
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        source.Position = state.Received;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[_settings.TransferBufferBytes];
+        for (var left = length; left > 0;)
+        {
+            var read = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(left, buffer.Length)), cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                throw new SyncException($"{path} became shorter while it was sent.");
+            }
+
+            hash.AppendData(buffer, 0, read);
+            left -= read;
+        }
+
+        source.Position = state.Received;
+        var request = new HttpRequestMessage(HttpMethod.Put, string.Create(CultureInfo.InvariantCulture, $"dav-sync/uploads/{state.Id}?offset={state.Received}"))
+        {
+            Content = new StreamContent(new WatchedStream(source, limit, length), _settings.TransferBufferBytes),
+        };
+        request.Content.Headers.ContentLength = length;
+        request.Headers.Add(DigestHeader, Convert.ToBase64String(hash.GetHashAndReset()));
+        using var response = await SendAsync(request, limit).ConfigureAwait(false);
+
+        // 409 says where the server stands, when the answer to an earlier part was lost.
+        if (response.StatusCode != HttpStatusCode.Conflict)
+        {
+            await RefuseAsync(response, limit).ConfigureAwait(false);
+        }
+
+        var next = await limit.RunAsync(token => response.Content.ReadFromJsonAsync<PartState>(token)).ConfigureAwait(false);
+        return next is not null && next.Received != state.Received ? next : throw new SyncException("The server does not go on with the upload.");
+    }
+
+    private async Task<string?> PublishAsync(string path, FileInfo file, string tag, Guid id, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        var request = new HttpRequestMessage(HttpMethod.Post, $"dav-sync/uploads/{id}/publish");
+        AddCondition(request, tag);
+        AddDate(request, file);
+        using var response = await SendAsync(request, limit).ConfigureAwait(false);
+        var published = await ReadNewTagAsync(response, limit).ConfigureAwait(false);
+        if (published is null)
+        {
+            await GiveUpAsync(path, id, cancellationToken).ConfigureAwait(false);
+        }
+
+        _uploads.Forget(path);
+        return published;
+    }
+
+    private async Task GiveUpAsync(string path, Guid id, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+
+        // Whatever the answer: the server deletes an upload nobody goes on with after a few days.
+        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Delete, $"dav-sync/uploads/{id}"), limit).ConfigureAwait(false);
+        _uploads.Forget(path);
+    }
+
+    private static async Task<string?> ReadNewTagAsync(HttpResponseMessage response, IdleLimit limit)
+    {
+        // 409: the folder that should hold the file is gone.
+        if (response.StatusCode is HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict)
+        {
+            return null;
+        }
+
+        await RefuseAsync(response, limit).ConfigureAwait(false);
+        return response.Headers.ETag is { IsWeak: false } tag ? tag.Tag : throw new SyncException("The server took the file without giving its tag.");
+    }
+
+    // Read within the limit, which also turns an answer that makes no sense into an unavailable server.
+    private async Task<T> ReadJsonAsync<T>(string address, Func<JsonElement, T> read, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, address), limit).ConfigureAwait(false);
+        await RefuseAsync(response, limit).ConfigureAwait(false);
+        return await limit.RunAsync(async token => read(await response.Content.ReadFromJsonAsync<JsonElement>(token).ConfigureAwait(false))).ConfigureAwait(false);
+    }
+
+    private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, IdleLimit limit) =>
+        limit.RunAsync(async token =>
+        {
+            using (request)
+            {
+                var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+                Date = response.Headers.Date ?? Date;
+                return response;
+            }
+        });
+
+    // Turns a refusal into what it stops: one entry, or the whole round.
+    private static async Task RefuseAsync(HttpResponseMessage response, IdleLimit limit, HttpStatusCode? expected = null)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            // A proxy that answers 200 to everything did not write, move or delete anything.
+            if (expected is { } status && response.StatusCode != status)
+            {
+                throw new ServerUnavailableException(ServerProblem.NotSupported, string.Create(CultureInfo.InvariantCulture, $"The server answered {(int)response.StatusCode}, which Tidhold does not."));
+            }
+
+            return;
+        }
+
+        var code = (int)response.StatusCode;
+        var reason = await limit.RunAsync(token => ReadReasonAsync(response, token)).ConfigureAwait(false);
+        var retry = response.Headers.RetryAfter?.Delta;
+        throw code switch
+        {
+            401 => new ServerUnavailableException(ServerProblem.SignInRefused, reason),
+            503 when reason.Contains("unavailable", StringComparison.OrdinalIgnoreCase) => new ServerUnavailableException(ServerProblem.FilesUnavailable, reason, retry),
+
+            // 500 is left to the entry: a file the server fails on each time must not keep the others waiting.
+            408 or 429 or 502 or 503 or 504 => new ServerUnavailableException(ServerProblem.Unreachable, reason, retry),
+            404 or (>= 300 and < 400) => new ServerUnavailableException(ServerProblem.NotSupported, reason),
+            _ => new SyncException(reason),
+        };
+    }
+
+    private static async Task<string> ReadReasonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var fallback = string.Create(CultureInfo.InvariantCulture, $"The server answered {(int)response.StatusCode}.");
+        if (!Same(response.Content.Headers.ContentType?.MediaType, "application/problem+json"))
+        {
+            return fallback;
+        }
+
+        try
+        {
+            var problem = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken).ConfigureAwait(false);
+            return problem.TryGetProperty("title", out var title) && title.GetString() is { Length: > 0 } text ? text : fallback;
+        }
+        catch (JsonException)
+        {
+            // A proxy may cut or replace the body. The status alone still says what to do.
+            return fallback;
+        }
+    }
+
+    // Stops past the length the tag gives: an answer without end must not fill the disk.
+    private async Task CopyAsync(Stream source, FileStream target, long length, IdleLimit limit, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[_settings.TransferBufferBytes];
+        int read;
+        while (target.Length <= length && (read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            limit.Reset();
+            await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    // Programs that write must wait on Windows. Elsewhere the stamp is compared again once the file is sent.
+    // An empty file is not opened: on Linux, a pipe or a device has no length either, and would be waited for.
+    private Stream Open(FileInfo file) => file.Length == 0 ? new MemoryStream() : new FileStream(
+        file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, _settings.TransferBufferBytes, FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+    private static ServerEntry ReadEntry(JsonElement json) => new(
+        json.GetProperty("path").GetString() ?? string.Empty,
+        json.GetProperty("kind").GetString() switch
+        {
+            "file" => EntryKind.File,
+            "folder" => EntryKind.Folder,
+            "missing" => EntryKind.Missing,
+            _ => EntryKind.Unavailable,
+        },
+        json.TryGetProperty("tag", out var tag) ? tag.GetString() ?? string.Empty : string.Empty,
+        json.TryGetProperty("size", out var size) && size.ValueKind == JsonValueKind.Number ? size.GetInt64() : 0,
+        json.TryGetProperty("modifiedAt", out var date) && date.ValueKind == JsonValueKind.String ? date.GetDateTimeOffset() : null);
+
+    private static string DavAddressOf(string path) => "dav/" + string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+
+    private static void AddCondition(HttpRequestMessage request, string tag) =>
+        request.Headers.TryAddWithoutValidation(tag.Length == 0 ? "If-None-Match" : "If-Match", tag.Length == 0 ? AnyTag : tag);
+
+    private static void AddDate(HttpRequestMessage request, FileInfo file) =>
+        request.Headers.TryAddWithoutValidation(DateHeader, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero).ToString("O", CultureInfo.InvariantCulture));
+
+    private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
+
+    private sealed record PartState(Guid Id, long Received, long Size, long MaximumPartBytes);
+}

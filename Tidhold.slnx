@@ -5,6 +5,8 @@
   <Folder Name="/src/">
     <Project Path="src/Tidhold.Ctl/Tidhold.Ctl.csproj" />
     <Project Path="src/Tidhold.Server/Tidhold.Server.csproj" />
+    <Project Path="src/Tidhold.Sync.Cli/Tidhold.Sync.Cli.csproj" />
+    <Project Path="src/Tidhold.Sync/Tidhold.Sync.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Tidhold.Architecture.Tests/Tidhold.Architecture.Tests.csproj" />
@@ -12,6 +14,7 @@
     <Project Path="tests/Tidhold.Fuzz.Tests/Tidhold.Fuzz.Tests.csproj" />
     <Project Path="tests/Tidhold.SecurityScan.Tests/Tidhold.SecurityScan.Tests.csproj" />
     <Project Path="tests/Tidhold.Server.Tests/Tidhold.Server.Tests.csproj" />
+    <Project Path="tests/Tidhold.Sync.Tests/Tidhold.Sync.Tests.csproj" />
     <Project Path="tests/Tidhold.Tests.E2E/Tidhold.Tests.E2E.csproj" />
   </Folder>
   <Folder Name="/tools/">

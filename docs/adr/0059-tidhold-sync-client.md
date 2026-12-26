@@ -27,11 +27,14 @@ Tidhold gets its own client, in this repository, in .NET 10 for Windows and Linu
 - **Entity tags stay as they are** (ADR 0044): the date the server wrote the file, and its length. A client never sets
   that date, because two contents of the same length could then carry the same tag. The original date it sends is kept
   beside, in the database, for the version it came with, and given back to the other computers.
-- **Moves** keep the tag of a file, so a client recognises a file that disappeared from one place and appeared in another
-  with the same tag, and moves its own copy instead of downloading it again.
+- **A proven absence.** The server says an entry is `missing` only when the disk says so. What it cannot read or open is
+  `unavailable`. On Linux the folder of an unmounted disk still exists, empty, so each storage location now holds a marker
+  file. Without it the location is unavailable to every part of Tidhold, not only to synchronisation.
+- **Moves** keep the tag, the versions, the shares and the links of an entry.
 - **Signal.** An event stream tells the client that its account changed, without saying what. The client then reads the
   journal, and also reads it at regular intervals in case the stream is cut.
-- **Large uploads** are sent in parts to `.uploads`, resumed after an interruption, and published in one step under the
+- **Large uploads** are sent in parts to `.uploads`, each checked by its SHA-256 and flushed to the disk before it counts,
+  resumed after an interruption, and published in one step under the
   same `If-Match` check, quota and replacement gate as any other upload.
 - **Sign-in** uses an app password for files, limited to a folder when the user wants it, and revoked from the account page.
 
@@ -41,7 +44,23 @@ that every case can be tested. Its rules:
 
 - A file changed on both sides is kept twice, the second under a name that says "conflict", the computer and the date.
 - A file changed on one side and deleted on the other is kept.
-- A deletion goes to the trash of the other side, never to a permanent removal.
+- A file absent from a full listing is asked for by name before the computer's copy goes. A cursor the server does not know,
+  because it is too old or because a backup was restored, forbids every deletion for that round. A file deleted elsewhere
+  while a computer was away for longer than the journal keeps therefore comes back, which is the lesser harm.
+- A file or a folder renamed on the computer is sent as a move, when one place only lost it and one only received it with the
+  same date and length. Sent as a deletion and an upload, it would lose its versions, shares and links. The other computers
+  see a deletion and a new file, and transfer it again.
+- What a client writes on the server is noted until the journal tells of it. If the journal does not, the server was put back
+  to an older backup, even when it still knows the cursor: nothing is deleted, and what is missing is sent again.
+- A file the full listing no longer shows, or shows in an older version, without a line in the journal, is treated the same way.
+  A file deleted directly on the disk of the server therefore comes back from the computers. It must be deleted in Tidhold.
+- After a stop that was a cut, one round deletes nothing on the server: the disk may have lost files the database remembers.
+- A deletion goes to the trash of the other side, never to a permanent removal. On the computer, the trash is a hidden
+  folder at the top of the synchronised one, `.tidhold-sync/trash`, on the same disk, so that a rename is enough. It also
+  receives the files a download replaces, and keeps them 30 days by default, counted with the date of the server. It is only
+  emptied when both clocks agree.
+- The synchronised folder carries an identity. Without it, or with another one, nothing is done: it is the empty place of an
+  absent disk, or another folder. A folder below it where another disk is mounted is left alone.
 - When a round would delete more than a set number or share of the files, or when the folder is empty or on a disk that is
   no longer there, the client stops and asks.
 - A download is written beside its target, checked, then renamed. A file that changes while it is sent is sent again.
@@ -89,6 +108,9 @@ and phones come later, if they are needed.
 - Without a paid certificate, Windows warns before the first start of the application.
 
 ### Risks
+- The guard counts deletions, not replacements: a server taken over by someone could replace every file in one round. The
+  originals stay in the trash of the computer.
+- A folder deleted on a computer takes along a file another one adds in the same second. It is in the trash of the server.
 - Loss of files through a defect. The planner is tested with random sequences of changes, cuts and conflicts on two
   computers and one server, and each sequence must end with no content lost. The first releases are marked as trials.
 - The journal misses a write path. A test calls every route that writes and requires a line in the journal.

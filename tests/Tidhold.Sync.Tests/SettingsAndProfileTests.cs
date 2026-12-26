@@ -1,0 +1,67 @@
+using System.Text.Json;
+using AwesomeAssertions;
+using Tidhold.Sync.Cli;
+using Tidhold.Sync.Profiles;
+
+namespace Tidhold.Sync.Tests;
+
+public sealed class SettingsAndProfileTests
+{
+    private static readonly SyncPlaces Places = new(Path.Combine(Path.GetTempPath(), "tidhold-none", "config"), Path.Combine(Path.GetTempPath(), "tidhold-none", "data"));
+
+    [Fact]
+    public void Load_WhenOnlyTheShippedFileIsThere_GivesTheDefaultsOfTheClass() => SettingsLoader.Load(Places).Should().Be(new SyncSettings());
+
+    [Fact]
+    public void ShippedFile_WhenComparedWithTheClass_ListsEverySetting()
+    {
+        using var file = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, SettingsLoader.ShippedFile)));
+
+        file.RootElement.GetProperty("TidholdSync").EnumerateObject().Select(setting => setting.Name)
+            .Should().BeEquivalentTo(typeof(SyncSettings).GetProperties().Select(property => property.Name));
+    }
+
+    [Fact]
+    public void FindProblem_WhenASettingIsOutOfRange_NamesIt() =>
+        (new SyncSettings { MaximumDeletedPercent = 0 }).FindProblem().Should().Contain(nameof(SyncSettings.MaximumDeletedPercent));
+
+    [Theory]
+    [InlineData("cloud.example.org", "https://cloud.example.org/")]
+    [InlineData("https://cloud.example.org/files/", "https://cloud.example.org/files/")]
+    [InlineData("http://localhost:5000", "http://localhost:5000/")]
+    [InlineData("http://cloud.example.org", null)]
+    [InlineData("ftp://cloud.example.org", null)]
+    [InlineData("https://ana:secret@cloud.example.org", null)]
+    [InlineData("", null)]
+    public void ReadServer_WhenGivenAnAddress_AcceptsOnlyWhatProtectsThePassword(string text, string? expected)
+    {
+        var (server, problem) = SyncProfile.ReadServer(text);
+
+        server.Should().Be(expected is null ? null : new Uri(expected));
+        (problem is null).Should().Be(expected is not null, "a refusal is explained");
+    }
+
+    [Fact]
+    public void ReadFolder_WhenTheFolderIsTooWide_RefusesIt()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string[] wide = [Path.GetPathRoot(home) ?? "/", home, Path.GetDirectoryName(home) ?? home, Places.Data, string.Empty];
+
+        wide.Select(folder => SyncProfile.ReadFolder(folder, Places).Folder).Should().OnlyContain(folder => folder == null);
+        SyncProfile.ReadFolder(Path.Combine(home, "Tidhold"), Places).Folder.Should().Be(Path.Combine(home, "Tidhold"));
+    }
+
+    [Theory]
+    [InlineData("connect https://x ana folder", true)]
+    [InlineData("connect https://x ana", false)]
+    [InlineData("connect https://x ana folder --once", false)]
+    [InlineData("run --once --agree-to-deletions 600 --name work", true)]
+    [InlineData("run --once --agree-to-deletions", false)]
+    [InlineData("run --agree-to-deletions all", false)]
+    [InlineData("run --name ../x", false)]
+    [InlineData("run --unknown", false)]
+    [InlineData("disconnect", true)]
+    [InlineData("", false)]
+    public void Parse_WhenGivenArguments_AcceptsOnlyTheCommands(string line, bool expected) =>
+        (SyncCommandLine.Parse(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)) is not null).Should().Be(expected);
+}
