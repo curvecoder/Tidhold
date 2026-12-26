@@ -29,7 +29,7 @@ While the problem lasts, the same alert is sent again at most once per `RepeatIn
 ### ntfy
 
 1. Pick a topic name that is hard to guess, for example `tidhold-3f9a1c`, and subscribe to it in the ntfy app.
-2. In `/etc/tidhold/appsettings.Production.json`:
+2. In `/etc/tidhold/tidhold.json`:
 
    ```json
    "Tidhold": {

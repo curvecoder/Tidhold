@@ -2,161 +2,166 @@
 
 [Documentation](README.fr.md) · [English version](user-guide.md)
 
-Tidhold range les fichiers de votre famille sur un serveur que vous hébergez chez vous ou que vous louez. Chacun y a son
-compte et son dossier personnel. Vous pouvez partager un dossier avec les autres, envoyer un lien à une personne qui n'a
-pas de compte, et discuter ensemble.
+Bienvenue dans Tidhold. Vous y disposez d'un espace pour vos fichiers, que vous retrouvez sur tous vos appareils. Vous
+pouvez partager un dossier avec d'autres utilisateurs, envoyer un lien à quelqu'un qui n'a pas de compte, ou discuter.
 
-Ce guide explique comment se servir de Tidhold au quotidien. Pour installer et gérer le serveur, voir
+Si c'est votre première visite, suivez [Pour commencer](#pour-commencer). Sinon, cherchez ce que vous voulez faire dans
+[Comment faire](#comment-faire). L'installation du serveur a sa propre page :
 [Installer, mettre à jour et revenir en arrière](operations/installation.fr.md).
 
-Les captures d'écran montrent une famille fictive, les Martin, avec des fichiers d'exemple. Vos écrans montrent vos
-propres fichiers. Certaines valeurs, comme la durée pendant laquelle la corbeille garde les fichiers, peuvent aussi
-différer si votre administrateur les a changées.
+Les captures d'écran montrent les fichiers d'une famille fictive, les Martin. Certaines durées et limites peuvent être
+différentes chez vous, car l'administrateur peut les modifier.
 
 ## Se repérer
 
-- **Barre latérale :** à gauche, les rubriques de Tidhold, rangées par groupes. **Mes fichiers**, **Partagés**,
-  **Liens publics** et **Corbeille** viennent d'abord. Sous **Communication**, vous trouvez **Discussion**,
-  **Activité** et **Agendas et contacts**, chacune avec le nombre d'éléments non lus s'il y en a. Les administrateurs
-  voient aussi **Administration**, sous **Serveur**. En bas de la barre, une jauge indique l'espace que vous utilisez,
-  et votre limite si vous en avez une.
-- **Barre du haut :** le champ **Rechercher** et le bouton rond qui porte vos initiales. Ce bouton ouvre le menu du
-  compte : **Mon compte**, **Agendas et contacts**, **Administration** pour les administrateurs, et **Se déconnecter**.
-- **Nouveau :** dans un dossier, ce bouton ouvre un menu pour créer un dossier, ou pour envoyer des fichiers ou un
-  dossier entier.
-- **Sur un téléphone :** la barre latérale est cachée. Le bouton de menu, en haut à gauche, l'affiche par-dessus la
-  page, et elle se referme dès que vous choisissez une rubrique. La cloche, à côté du champ de recherche, ouvre
-  l'[Activité](screens/12-activity.fr.md).
+- **À gauche, la barre latérale** mène à toutes les rubriques : vos fichiers, ce qui est partagé, vos liens publics et la
+  corbeille, puis la discussion, l'activité, les agendas et les contacts. Un nombre signale ce que vous n'avez pas encore
+  lu. Tout en bas, une jauge indique la place que vous occupez.
+- **En haut, le champ Rechercher** retrouve un fichier par son nom.
+- **En haut à droite, vos initiales** ouvrent le menu du compte. C'est là que se trouvent **Mon compte** et
+  **Se déconnecter**.
+- **Dans un dossier, le bouton Nouveau** sert à créer un dossier ou à envoyer des fichiers.
+
+Les administrateurs ont en plus une rubrique **Administration**.
+
+Sur un téléphone, la barre latérale est masquée pour laisser la place aux fichiers. Touchez le bouton de menu, en haut à
+gauche, pour l'afficher. La cloche ouvre l'[Activité](screens/12-activity.fr.md).
 
 ## Pour commencer
 
-Comptez une dizaine de minutes. Il vous faut seulement le lien d'invitation que votre administrateur vous a envoyé.
+Il vous faut le lien d'invitation envoyé par votre administrateur, et une dizaine de minutes.
 
-1. **Choisissez votre mot de passe.** Ouvrez le lien d'invitation. La page affiche votre nom d'utilisateur. Saisissez
-   deux fois un mot de passe d'au moins 12 caractères, puis cliquez sur **Enregistrer le mot de passe**. Une phrase
-   que vous retenez facilement fait un bon mot de passe. Tidhold refuse votre nom d'utilisateur, ainsi que les mots de
-   passe qui reviennent le plus souvent dans les fuites de données, comme `qwertyuiop123`. S'il refuse le vôtre,
-   choisissez-en un autre.
-2. **Connectez-vous.** Sur la même page, cliquez sur le mot **connecter**. Saisissez votre nom d'utilisateur et votre
-   mot de passe, puis cliquez sur **Se connecter**. Voir [Connexion](screens/01-sign-in.fr.md).
-3. **Protégez votre compte.** Cliquez sur vos initiales, en haut à droite, puis sur **Mon compte** pour ouvrir
-   [votre compte](screens/14-account.fr.md). Dans la partie **Clés d'accès**, donnez un nom à votre appareil, par
-   exemple `Téléphone`. Saisissez votre mot de passe, puis cliquez sur **Ajouter une clé d'accès**. Votre téléphone ou
-   votre ordinateur vous demande alors votre empreinte, votre visage ou votre code. Ensuite, le bouton
-   **Se connecter avec une clé d'accès** suffit pour vous connecter.
-4. **Créez un dossier.** Dans la barre latérale, cliquez sur **Mes fichiers**, puis sur **Nouveau** et
-   **Nouveau dossier**. Saisissez `Photos 2026` dans **Nom du dossier**, puis cliquez sur **Créer un dossier**.
-   Cliquez sur le nouveau dossier pour l'ouvrir. Voir [Fichiers](screens/02-files.fr.md).
-5. **Ajoutez des fichiers.** Cliquez sur **Nouveau**, puis sur **Envoyer des fichiers**, et choisissez quelques
-   photos. Vous pouvez aussi les faire glisser sur la liste. Le [panneau des envois](screens/04-uploads.fr.md) montre
-   la progression. Cliquez ensuite sur **Galerie** pour voir vos photos en miniatures.
-6. **Partagez le dossier.** Revenez à **Accueil**, dans le chemin affiché au-dessus de la liste. Sur la ligne
-   `Photos 2026`, cliquez sur le bouton **Partager avec des personnes**. Saisissez le prénom d'un proche, cliquez sur
-   **Rechercher**, puis choisissez cette personne. Laissez **Peut consulter** et cliquez sur **Donner accès**. Voir
-   [Partager un dossier](screens/08-share-panel.fr.md).
-7. **Installez l'application sur votre téléphone.** Ouvrez Tidhold dans le navigateur du téléphone et connectez-vous.
-   Ouvrez la page de votre compte et suivez les indications de la partie **Application sur cet appareil**. Voir
+1. **Choisissez votre mot de passe.** Ouvrez le lien d'invitation, saisissez deux fois un mot de passe d'au moins
+   12 caractères, puis cliquez sur **Enregistrer le mot de passe**. Le plus simple est de prendre une phrase facile à
+   retenir. Tidhold refuse votre nom d'utilisateur et les mots de passe trop connus, comme `qwertyuiop123`.
+2. **Connectez-vous.** Cliquez sur le mot **connecter** de la même page. Saisissez votre nom d'utilisateur, votre mot de
+   passe, puis cliquez sur **Se connecter**. En cas de difficulté, voir [Connexion](screens/01-sign-in.fr.md).
+3. **Ajoutez une clé d'accès.** Elle vous évite de retaper votre mot de passe : votre empreinte, votre visage ou le code
+   de l'appareil suffit. Cliquez sur vos initiales, puis sur **Mon compte**. Dans **Clés d'accès**, donnez un nom à
+   l'appareil, par exemple `Téléphone`, saisissez votre mot de passe et cliquez sur **Ajouter une clé d'accès**. La
+   prochaine fois, choisissez **Se connecter avec une clé d'accès**. Voir [Votre compte](screens/14-account.fr.md).
+4. **Créez un dossier.** Dans **Mes fichiers**, cliquez sur **Nouveau**, puis sur **Nouveau dossier**. Nommez-le
+   `Photos 2026` et cliquez sur **Créer un dossier**. Ouvrez-le ensuite d'un clic. Voir
+   [Fichiers](screens/02-files.fr.md).
+5. **Envoyez quelques photos.** Faites-les glisser dans le dossier, ou cliquez sur **Nouveau**, puis sur
+   **Envoyer des fichiers**. Un [panneau](screens/04-uploads.fr.md) montre où en est l'envoi. Le bouton **Galerie**
+   affiche ensuite les photos en miniatures.
+6. **Partagez le dossier.** Cliquez sur **Accueil**, au-dessus de la liste, pour remonter d'un niveau. Sur la ligne de
+   `Photos 2026`, cliquez sur **Partager avec des personnes**. Saisissez un prénom, cliquez sur **Rechercher** et
+   choisissez la personne. Gardez **Peut consulter** pour qu'elle voie les photos sans pouvoir les modifier, puis cliquez
+   sur **Donner accès**. Voir [Partager un dossier](screens/08-share-panel.fr.md).
+7. **Installez l'application sur votre téléphone.** Connectez-vous à Tidhold depuis le navigateur du téléphone, ouvrez
+   **Mon compte** et suivez les indications de la partie **Application sur cet appareil**. Voir
    [Téléphone et application installable](screens/15-phone-app.fr.md).
 
 ## Comment faire
 
 ### Fichiers
 
-- **Envoyer des photos depuis un téléphone :** ouvrez un dossier, touchez **Nouveau**, puis **Envoyer des photos**. La
-  galerie de photos du téléphone s'ouvre. Voir [Téléphone et application installable](screens/15-phone-app.fr.md).
-- **Sauvegarder automatiquement les photos d'un téléphone :** utilisez une application WebDAV et un mot de passe
-  d'application. La marche à suivre est dans [Sauvegarder les photos d'un téléphone](guides/photo-backup.fr.md).
-- **Écouter de la musique :** cliquez sur un fichier de musique, ou sur **Écouter le dossier à partir d'ici** sur sa
-  ligne. La musique continue quand vous ouvrez d'autres pages. Voir
+- **Envoyer des photos depuis un téléphone.** Dans un dossier, touchez **Nouveau**, puis **Envoyer des photos**. Voir
+  [Téléphone et application installable](screens/15-phone-app.fr.md).
+- **Sauvegarder les photos d'un téléphone sans y penser.** Une application s'en charge dès qu'elle est réglée. Voir
+  [Sauvegarder les photos d'un téléphone](guides/photo-backup.fr.md).
+- **Écouter de la musique.** Cliquez sur un morceau, ou sur **Écouter le dossier à partir d'ici** pour enchaîner les
+  suivants. La musique continue pendant que vous utilisez Tidhold. Voir
   [Lecteur de musique](screens/03-gallery-and-viewer.fr.md#lecteur-de-musique).
-- **Télécharger un dossier entier :** dans le dossier, cliquez sur **Télécharger ce dossier**. Depuis le dossier
-  parent, vous pouvez aussi cliquer sur **Télécharger en .zip** sur sa ligne.
-- **Retrouver un fichier :** saisissez une partie de son nom dans le champ **Rechercher**, en haut de l'écran. Voir
+- **Télécharger un dossier entier.** Ouvrez-le et cliquez sur **Télécharger ce dossier**. Depuis la liste, le bouton
+  **Télécharger en .zip** fait la même chose.
+- **Retrouver un fichier.** Saisissez une partie de son nom dans **Rechercher**. Voir
   [Recherche](screens/07-search.fr.md).
-- **Récupérer un fichier supprimé :** ouvrez la **Corbeille** et cliquez sur **Restaurer**. Voir
+- **Récupérer un fichier supprimé.** Ouvrez la **Corbeille** et cliquez sur **Restaurer**. Voir
   [Corbeille](screens/06-trash.fr.md).
-- **Revenir à une version précédente d'un fichier :** cliquez sur **Versions** sur sa ligne, puis sur **Restaurer**.
+- **Retrouver une ancienne version d'un fichier.** Cliquez sur **Versions** à côté du fichier, puis sur **Restaurer**.
   Voir [Versions](screens/05-versions.fr.md).
-- **Ouvrir vos fichiers depuis un ordinateur, comme un lecteur réseau :** créez un mot de passe d'application sur la
-  page de votre compte, puis donnez à votre ordinateur l'adresse WebDAV qu'elle affiche. Voir
-  [Ouvrir et enregistrer des documents Office](guides/office-documents.fr.md).
-- **Modifier un fichier texte ou Markdown dans le navigateur :** cliquez sur **Modifier** sur sa ligne. Voir
+- **Modifier un fichier texte sans le télécharger.** Cliquez sur **Modifier** à côté du fichier. Voir
   [Modifier un fichier texte](screens/02-files.fr.md#modifier-un-fichier-texte).
-- **Garder un dossier de votre ordinateur identique à vos fichiers :** installez Tidhold Sync, sous Windows ou Linux.
-  Voir [Synchroniser un dossier avec Tidhold Sync](guides/tidhold-sync.fr.md).
-- **Garder une base KeePass sur tous vos appareils :** créez un mot de passe d'application par appareil, limité au
-  dossier de la base. Voir [Synchroniser une base KeePass](guides/keepass.fr.md).
-- **Synchroniser vos agendas et vos contacts avec un téléphone ou un ordinateur :** créez un mot de passe d'application
-  pour les agendas et contacts, puis donnez l'adresse affichée sur l'écran **Agendas et contacts** de la barre
-  latérale. Voir [Synchroniser agendas et contacts](guides/calendars-and-contacts.fr.md).
-- **Reprendre vos agendas et vos contacts de Google ou de Nextcloud :** exportez-les depuis ce service, puis cliquez sur
-  **Importer** sur l'écran **Agendas et contacts**. Voir
+
+### Ordinateur et autres applications
+
+Pour ouvrir vos données ailleurs que dans le navigateur, créez un **mot de passe d'application** dans **Mon compte**. Il
+remplace votre mot de passe habituel dans l'application, et vous pouvez le supprimer à tout moment.
+
+- **Garder un dossier de l'ordinateur identique à vos fichiers.** Installez Tidhold Sync, sous Windows ou Linux. Voir
+  [Synchroniser un dossier avec Tidhold Sync](guides/tidhold-sync.fr.md).
+- **Ouvrir vos fichiers comme un lecteur réseau.** Donnez à l'ordinateur l'adresse WebDAV affichée dans **Mon compte**.
+  Voir [Ouvrir et enregistrer des documents Office](guides/office-documents.fr.md).
+- **Utiliser la même base KeePass partout.** Prévoyez un mot de passe d'application par appareil. Voir
+  [Synchroniser une base KeePass](guides/keepass.fr.md).
+- **Retrouver vos agendas et vos contacts sur un téléphone ou un ordinateur.** L'adresse à utiliser se trouve dans la
+  rubrique **Agendas et contacts**. Voir
+  [Synchroniser agendas et contacts](guides/calendars-and-contacts.fr.md).
+- **Reprendre vos agendas et vos contacts de Google ou de Nextcloud.** Exportez-les depuis l'ancien service, puis cliquez
+  sur **Importer** dans **Agendas et contacts**. Voir
   [Reprendre vos agendas et contacts d'un autre service](guides/calendars-and-contacts.fr.md#reprendre-vos-agendas-et-contacts-dun-autre-service).
 
 ### Partage
 
-- **Partager un dossier avec toute la famille :** partagez-le avec un groupe, par exemple `Famille Martin`. Les
-  personnes ajoutées plus tard au groupe y auront accès elles aussi. Voir
+- **Partager un dossier avec plusieurs personnes.** Partagez-le avec un groupe, par exemple `Famille Martin`. Toute
+  personne qui rejoint le groupe plus tard y aura accès aussi. Voir
   [Partager un dossier](screens/08-share-panel.fr.md).
-- **Envoyer des fichiers à une personne sans compte :** créez un [lien public](screens/10-public-links.fr.md). Il
-  expire à la date que vous choisissez, et vous pouvez le protéger par un mot de passe.
-- **Recevoir des fichiers d'invités :** créez un [lien de dépôt](screens/11-drop-links.fr.md) sur un dossier. Vos
-  invités y envoient des fichiers sans voir ceux des autres.
-- **Voir tout ce que vous partagez :** ouvrez **Partagés**. Voir [Partagés](screens/09-shared.fr.md).
-- **Voir, prolonger ou arrêter vos liens :** ouvrez **Liens publics** dans la barre latérale. **Prolonger** donne une
-  nouvelle date d'expiration à un lien, et **Supprimer** l'arrête aussitôt. Le bouton **Révoquer** du panneau du lien
-  l'arrête aussi. Voir [Page des liens publics](screens/24-public-links-page.fr.md).
-- **Savoir quand quelqu'un ajoute des fichiers :** ouvrez **Activité**. Vous pouvez aussi demander un résumé par e-mail
-  ou par ntfy sur la page de votre compte. Voir [Activité](screens/12-activity.fr.md).
-- **Discuter en famille :** ouvrez **Discussion**, cliquez sur **Nouvelle discussion** et cochez les personnes à qui
-  vous voulez écrire. Voir [Discussion](screens/13-chat.fr.md).
-- **Inviter quelqu'un dans une discussion de groupe, ou la quitter :** cliquez sur **Inviter** ou sur **Quitter**,
-  au-dessus des messages. Une discussion que vous avez quittée reste dans **Discussions quittées**. Cliquez sur
-  **Revenir** pour la rejoindre de nouveau.
+- **Envoyer des fichiers à quelqu'un qui n'a pas de compte.** Créez un
+  [lien public](screens/10-public-links.fr.md). Vous choisissez sa date d'expiration et, si vous le souhaitez, un mot de
+  passe.
+- **Recevoir des fichiers, par exemple les photos d'une fête.** Créez un
+  [lien de dépôt](screens/11-drop-links.fr.md). Chaque invité envoie ses fichiers sans voir ceux des autres.
+- **Prolonger ou supprimer un lien.** Ouvrez **Liens publics** : **Prolonger** repousse la date d'expiration, et
+  **Supprimer** coupe l'accès tout de suite. Voir [Page des liens publics](screens/24-public-links-page.fr.md).
+- **Voir tout ce qui est partagé.** Ouvrez **Partagés**. Voir [Partagés](screens/09-shared.fr.md).
+- **Savoir qui a ajouté des fichiers.** Ouvrez **Activité**. Vous pouvez aussi recevoir un résumé par e-mail ou par ntfy,
+  à activer dans **Mon compte**. Voir [Activité](screens/12-activity.fr.md).
+
+### Discussion
+
+- **Écrire à quelqu'un.** Ouvrez **Discussion**, cliquez sur **Nouvelle discussion** et cochez une ou plusieurs
+  personnes. Voir [Discussion](screens/13-chat.fr.md).
+- **Inviter quelqu'un dans un groupe, ou le quitter.** Utilisez les boutons **Inviter** et **Quitter**, au-dessus des
+  messages. Si vous changez d'avis, la discussion vous attend dans **Discussions quittées** : cliquez sur **Revenir**.
 
 ### Compte
 
-- **Changer de langue :** choisissez-la dans la partie **Langue** de la page de votre compte. Le choix vaut pour tous
-  vos appareils.
-- **Changer de mot de passe :** sur la page de votre compte, dans la partie **Mot de passe**. Vos autres appareils sont
-  déconnectés, et vos mots de passe d'application et vos jetons d'API cessent de fonctionner. Créez-en de nouveaux pour
-  les appareils et les scripts que vous utilisez encore.
-- **Déconnecter un téléphone perdu :** cliquez sur **Se déconnecter partout** sur la page de votre compte. Vos mots de
-  passe d'application et vos jetons d'API prennent fin eux aussi, alors créez-en de nouveaux pour vos autres appareils.
-- **Mot de passe oublié :** demandez un lien de réinitialisation à un administrateur.
-- **Cacher que vous êtes en ligne :** cochez **Masquer ma présence** sur la page de votre compte.
-- **Recevoir des notifications sur votre téléphone :** sur la page de votre compte, dans **Notifications sur cet
-  appareil**, cliquez sur **Activer les notifications**, puis acceptez quand le navigateur vous le demande. Faites-le
-  sur chaque téléphone ou ordinateur qui doit les recevoir, et décochez ce dont vous ne voulez pas être prévenu. Sur un
-  iPhone ou un iPad, ajoutez d'abord Tidhold à l'écran d'accueil et ouvrez-le depuis l'icône. Cette partie n'apparaît
-  que si votre administrateur a mis en place les notifications. Quand vous vous déconnectez, elles s'arrêtent sur cet
-  appareil. **Se déconnecter partout** ou un nouveau mot de passe les arrête sur tous vos appareils.
+Tout se passe dans **Mon compte**, qui s'ouvre depuis vos initiales.
+
+- **Changer de langue.** Choisissez-la dans **Langue**. Elle s'applique à tous vos appareils.
+- **Changer de mot de passe.** Allez dans la partie **Mot de passe**. Vos autres appareils sont alors déconnectés, et vos
+  mots de passe d'application et jetons d'API ne fonctionnent plus. Créez-en de nouveaux si vous en avez besoin.
+- **Mot de passe oublié.** Demandez un lien de réinitialisation à un administrateur.
+- **Téléphone perdu ou volé.** Cliquez sur **Se déconnecter partout**. Tous vos appareils perdent l'accès à votre compte,
+  y compris les applications. Il faudra donc recréer les mots de passe d'application et les jetons d'API que vous
+  utilisez encore.
+- **Ne pas apparaître en ligne.** Cochez **Masquer ma présence**.
+- **Recevoir des notifications.** Dans **Notifications sur cet appareil**, cliquez sur **Activer les notifications** et
+  acceptez la demande du navigateur. Décochez ce qui ne vous intéresse pas. Le réglage se fait sur chaque appareil.
+
+Trois choses à savoir sur les notifications :
+
+- Sur un iPhone ou un iPad, il faut d'abord ajouter Tidhold à l'écran d'accueil, puis l'ouvrir depuis son icône.
+- Si vous ne voyez pas cette partie, votre administrateur n'a pas activé les notifications.
+- Elles s'arrêtent sur l'appareil que vous déconnectez. Un nouveau mot de passe ou **Se déconnecter partout** les arrête
+  sur tous.
 
 ### Administration
 
-Cette partie s'adresse aux administrateurs. Pour accéder à l'administration, ouvrez votre session avec une clé d'accès
-ou une application d'authentification.
+Ces tâches sont réservées aux administrateurs. Il faut s'être connecté avec une clé d'accès ou une application
+d'authentification pour y accéder.
 
-- **Ajouter un membre de la famille :** dans **Administration** > **Utilisateurs**, saisissez un nom d'utilisateur et
-  cliquez sur **Créer et obtenir un lien d'invitation**. Envoyez ensuite ce lien à la personne. Voir
+- **Ajouter un utilisateur.** Dans **Utilisateurs**, saisissez son nom d'utilisateur, cliquez sur
+  **Créer et obtenir un lien d'invitation**, puis envoyez-lui ce lien. Voir
   [Administration : utilisateurs](screens/16-admin-users.fr.md).
-- **Réinitialiser un mot de passe, fixer une limite de stockage, désactiver ou supprimer un compte :** cliquez sur
-  l'utilisateur pour ouvrir le [panneau de détails](screens/17-user-details.fr.md). Il doit toujours rester un
-  administrateur actif : le dernier ne peut être ni désactivé, ni supprimé, et il ne peut pas perdre son rôle.
-- **Créer un groupe :** dans **Administration** > **Groupes**. Voir
-  [Administration : groupes](screens/18-groups.fr.md).
-- **Ajouter un disque :** dans **Administration** > **Stockage**. Vous pouvez ensuite y déplacer des dossiers
-  personnels. Voir [Administration : stockage](screens/19-storage.fr.md).
-- **Bloquer une adresse :** dans **Administration** > **Réseaux bloqués**. Voir
+- **Gérer un compte.** Cliquez sur l'utilisateur pour réinitialiser son mot de passe, limiter son espace, désactiver ou
+  supprimer son compte. Le dernier administrateur actif est protégé : vous ne pouvez ni le désactiver, ni le supprimer,
+  ni lui retirer son rôle. Voir [Détails d'un utilisateur](screens/17-user-details.fr.md).
+- **Créer un groupe.** Ouvrez **Groupes**. Voir [Administration : groupes](screens/18-groups.fr.md).
+- **Ajouter un disque.** Ouvrez **Stockage**. Vous pourrez ensuite y déplacer les dossiers des utilisateurs. Voir
+  [Administration : stockage](screens/19-storage.fr.md).
+- **Bloquer une adresse.** Ouvrez **Réseaux bloqués**. Voir
   [Administration : réseaux bloqués](screens/20-blocked-networks.fr.md).
-- **Limiter les réseaux depuis lesquels Tidhold répond :** dans **Administration** > **Réseaux autorisés**. Voir
+- **N'accepter que certains réseaux.** Ouvrez **Réseaux autorisés**. Voir
   [Administration : réseaux autorisés](screens/21-allowed-networks.fr.md).
-- **Choisir qui apparaît dans la discussion :** dans **Administration** > **Réglages**, donnez à
-  `Tidhold:Chat:Directory` la valeur `Everyone` pour lister tous les comptes, ou `SharedGroups` pour ne lister que les
-  personnes qui partagent un groupe avec le lecteur.
-- **Modifier un réglage :** dans **Administration** > **Réglages**. Voir
-  [Administration : réglages](screens/22-settings.fr.md) et la [référence de la configuration](configuration.fr.md).
-- **Vérifier l'état du serveur :** dans **Administration** > **Diagnostic**. Voir
+- **Choisir qui apparaît dans la discussion.** Dans **Réglages**, modifiez `Tidhold:Chat:Directory`. Avec `Everyone`,
+  chacun voit tous les comptes. Avec `SharedGroups`, chacun ne voit que les membres de ses groupes.
+- **Modifier un autre réglage.** Ouvrez **Réglages**. Voir [Administration : réglages](screens/22-settings.fr.md) et la
+  [référence de la configuration](configuration.fr.md).
+- **Vérifier que tout va bien.** Ouvrez **Diagnostic**. Voir
   [Administration : diagnostic](screens/23-diagnostics.fr.md).
 
 ## Écrans
@@ -190,8 +195,8 @@ ou une application d'authentification.
 
 ## Limites par défaut
 
-Voici les valeurs appliquées tant que votre administrateur ne les a pas changées. Chacune correspond à un réglage,
-décrit dans la [référence de la configuration](configuration.fr.md).
+Votre administrateur peut modifier chacune de ces valeurs. Les réglages correspondants sont décrits dans la
+[référence de la configuration](configuration.fr.md).
 
 | Quoi | Défaut | Réglage |
 |---|---|---|

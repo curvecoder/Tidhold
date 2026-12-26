@@ -30,7 +30,8 @@ Le [guide utilisateur](docs/user-guide.fr.md) présente chaque écran, captures 
   ni de serveur de base de données. Il se place derrière votre reverse proxy.
 - **Des fichiers ordinaires.** Ils sont rangés tels quels sur le disque. L'emplacement se change depuis l'interface.
 - **La sécurité.** Connexion à deux facteurs, clés d'accès, limitation du nombre de requêtes, et un journal que fail2ban
-  et CrowdSec savent lire. Des tests de sécurité automatisés accompagnent le projet.
+  et CrowdSec savent lire. Les
+  [résultats des tests de sécurité](docs/operations/security-results.fr.md) sont publiés, avec leurs limites.
 - **Des mises à jour sans risque de rester bloqué.** La version précédente reste installée, et une seule commande suffit
   pour y revenir.
 

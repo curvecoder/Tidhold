@@ -32,7 +32,8 @@ fail2ban has to run on the proxy host to block at the network level (see [fail2b
 
 ## 2. Block outbound connections
 
-Tidhold never needs to reach the Internet. Blocking outbound traffic means that code run through a flaw cannot download
+Tidhold works without reaching the Internet. The only exceptions are the alerts and notifications you turn on yourself:
+public ntfy, e-mail, webhook, phone notifications. [Diagnostics and notifications](notifications.md) tells what to allow then. Blocking outbound traffic means that code run through a flaw cannot download
 anything or send data away.
 
 The service file already denies every address except the local networks (`IPAddressDeny=any`). In an LXC container this

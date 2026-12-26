@@ -1,4 +1,4 @@
-# Capacity and hardware sizing
+# Performance and hardware sizing
 
 This page tells what a Tidhold server can carry on a given machine, and which part of the machine runs out first. The
 figures come from load tests run on Tidhold 0.7.1-alpha.0.13 (commit c104263, with the fixes described at the end) on
@@ -17,7 +17,7 @@ below so that you can judge how far they apply to your machine.
 - **Memory beyond what Tidhold needs becomes a disk cache.** The Tidhold process itself uses about 240 MB, and at most
   450 MB at the heaviest load on one processor (520 MB on four, which run more requests at once). The rest of the memory holds recently read files, so that a second look at a photo does
   not touch the disk. With 1 GB instead of 512 MB, 100 people browse in less than 300 ms instead of 8 seconds.
-- **The processor sets the limit for sign-ins and for files sent from memory.** One processor checks about 70 passwords
+- **The processor sets the limit for sign-ins and for files sent from memory.** One processor accepts about 45 sign-ins
   per second (Argon2id) and sends about 780 MB/s of a file it already holds in memory.
 - **The machine the tests ran on has much more memory, but each server was limited.** Every server ran in a container
   with its own memory limit, checked before each run. The memory of the test machine does not show in these figures.
@@ -89,7 +89,7 @@ This is a Proxmox LXC container like the one Tidhold was designed for.
 | Scenario | Within the targets | Beyond | First limit reached |
 |----------|-------------------|--------|---------------------|
 | Browsing | 25 people (21 requests per second), 95 % of the pages in 78 ms | 50 people: 0.7 to 4.3 s depending on the run | Memory used as file cache, then disk reads |
-| Sign-ins | 40 per second, 95 % in 19 ms | 160 per second asked: 47 accepted, the others refused with 503 after 5 s | Processor (100 %) |
+| Sign-ins | 40 per second, 95 % in 127 ms | 160 per second asked: 47 accepted, the others refused with 503 after 5 s | Processor (100 %) |
 | Uploads | 1 to 8 at once, no error | | Disk writes: 33 to 36 MB/s in total, whatever the number of uploads |
 | Downloads | The same file to 1 or 2 people: 780 MB/s | 4 to 16 different files at once: 30 to 35 MB/s in total | Processor for a file in memory, disk for the others |
 | Sharing | 8 visitors at once: link page in 134 ms, ZIP archive of 19 MB in 2.5 s | 16 visitors: link page in 226 ms, archive in 4.9 s | None full: the archives wait on each other (processor at 43 %) |
@@ -156,7 +156,8 @@ folder every half second during each burst:
 | Folder listing during the burst: 95 % in, after | 29 ms | 48 ms | 57 ms |
 
 Under such a burst one processor now accepts about 45 sign-ins per second instead of 63. The rest of its time goes to the
-refused sign-ins and to the other requests. The table of processors above was measured after the fix. On one processor a sign-in takes longer at a calm rate
+refused sign-ins and to the other requests. The table of processors above was measured after the fix. On one
+processor a sign-in takes longer at a calm rate
 (127 ms at 40 per second), because each password check now runs on its own thread so that the rest of the server stays
 responsive. With 2 processors or more this costs nothing visible.
 
@@ -247,7 +248,7 @@ the disk hardly reads. These tests did not find which part waits. Below these nu
 | Machine | First limit | What to change |
 |---------|-------------|----------------|
 | Slow disk (30 MB/s) and 512 MB | Disk reads once the photos being viewed no longer fit in memory | 1 GB of memory, or a faster disk |
-| Fast disk, 1 processor | The processor, for large transfers (about 250 MB/s received, 800 MB/s sent) and for sign-ins (about 70 per second) | More processors |
+| Fast disk, 1 processor | The processor, for large transfers (about 250 MB/s received, 800 MB/s sent) and for sign-ins (about 45 per second) | More processors |
 | Slow network | The network, for transfers and full-size photos | Nothing on the server |
 | 256 MB of memory | Memory: the system stops Tidhold under load | 512 MB at least |
 

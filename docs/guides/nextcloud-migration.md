@@ -68,7 +68,7 @@ Nextcloud:
 | Reason | What to do |
 |--------|------------|
 | The name holds `< > : " \| ? *`, ends with a dot or a space, or is a Windows device name such as `con.txt` | Rename it in Nextcloud and run the import again |
-| A link has that name in the Tidhold home | Remove the link in Tidhold, then run the import again |
+| A symbolic link already has that name in the home of the account, on the server | Remove it on the disk of the server, since Tidhold does not show it, then run the import again |
 | Shared with the account or mounted in Nextcloud | Its owner's import brings it |
 | Larger than the room the account's quota leaves | Raise the quota in Administration, then run the import again |
 | Deeper than 64 folders (`Tidhold:Migration:MaximumFolderDepth`) | Move it higher in Nextcloud, or raise the setting |

@@ -1,0 +1,84 @@
+# Résultats des tests de sécurité
+
+[Documentation](../README.fr.md) · [English version](security-results.md)
+
+Cette page présente ce que les tests de sécurité de Tidhold ont trouvé, et ce qu'ils ne permettent pas d'affirmer. Pour
+les relancer vous-même, voir [Lancer les tests de sécurité](security-tests.fr.md).
+
+**Dernière version testée : 0.11.1, le 26 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
+ouverte.
+
+## Le serveur attaqué de l'extérieur
+
+Ces outils attaquent une copie jetable de Tidhold, avec les droits d'un administrateur connecté. Ils ont tous été lancés
+sur la version 0.11.1.
+
+| Outil | Ce qu'il fait | Résultat |
+|---|---|---|
+| OWASP ZAP | Attaque les routes de l'API, l'interface et la page d'un lien public | Rien de moyen ou plus |
+| Nuclei | Cherche des failles et des erreurs de configuration déjà connues | Rien |
+| Schemathesis | Envoie des requêtes inattendues, valides ou non, à chaque route de l'API | Une alerte moyenne, qui est une fausse alerte |
+| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas et aux contacts | 31 338 requêtes, aucun défaut |
+
+La fausse alerte de Schemathesis concerne les jetons d'API d'un compte. Une fois tous les jetons révoqués, Tidhold répond
+par une liste vide, alors que l'outil attendait une erreur. Toutes les alertes écartées figurent, avec leur raison, dans
+[`security/accepted-findings.json`](../../security/accepted-findings.json).
+
+La configuration HTTPS d'un vrai serveur, placé derrière Nginx Proxy Manager, a obtenu 96 sur 100 avec testssl.sh. Cette
+mesure date du 20 décembre 2026 et de la version 0.2.0. Elle dépend surtout du proxy : testez le vôtre.
+
+## Les données d'un autre utilisateur
+
+Un test appelle chaque route du serveur pour atteindre les fichiers, les partages et les réglages d'un autre compte. Il
+essaie depuis un compte ordinaire, avec un jeton d'API, en simple lecteur d'un partage, puis sans être connecté. Cela fait
+environ 14 000 requêtes, et **aucune n'a donné accès à ce qu'elle visait**. Ce test est relancé à chaque vérification du
+code, et une route ajoutée est testée d'office.
+
+## Les fichiers et les messages piégés
+
+AFL++ fabrique des entrées déformées et garde celles qui atteignent une nouvelle partie du code. Il a travaillé deux
+heures sur chacun des 20 points d'entrée de Tidhold : agendas, contacts, en-têtes WebDAV, sauvegardes, archives de mise à
+jour, etc. Aucune entrée ne l'a bloqué. Les plantages trouvés sont corrigés :
+
+| Où | Ce qui se passait |
+|---|---|
+| Requêtes WebDAV et CalDAV | Un en-tête XML invalide provoquait une erreur interne |
+| Enregistrement d'un appareil pour les notifications | Une adresse invalide provoquait une erreur interne |
+| Archives de mise à jour | Une archive abîmée faisait planter `tidholdctl update` |
+| Sauvegardes | Une description incomplète faisait planter la liste des sauvegardes |
+
+Chaque entrée fautive est conservée et rejouée à chaque vérification du code.
+
+## La lecture du code
+
+- **CodeQL** ne signale rien, ni dans le serveur ni dans l'interface.
+- **Semgrep** signale six points. Ce sont de fausses alertes, expliquées dans
+  [`security/accepted-sast.json`](../../security/accepted-sast.json).
+- **Les dépendances** sont comparées aux failles publiées à chaque vérification du code.
+- **Stryker** modifie volontairement le code pour voir si les tests s'en aperçoivent. Les tests ont détecté les
+  107 modifications du contrôle des chemins et les 24 du compteur d'essais des liens protégés par un mot de passe. Deux
+  autres, dans la détection des liens symboliques, ne se vérifient que sous Linux.
+
+## Les failles trouvées par relecture
+
+Des relectures cherchent un moyen d'entrer, domaine par domaine. Elles sont faites par des agents d'IA, et chaque
+constat est confirmé par un test avant d'être corrigé. Celle du 24 décembre 2026 a relevé treize failles, **toutes
+corrigées dans la version 0.11.0**. Les plus importantes :
+
+- Changer de mot de passe ou désactiver un compte ne coupait pas ses mots de passe d'application ni ses jetons d'API.
+- **Se déconnecter partout** n'agissait pas tout de suite.
+- Un dossier restauré depuis la corbeille pouvait redevenir accessible par un ancien partage.
+- Écrire un nom d'utilisateur autrement permettait de contourner en partie le blocage après plusieurs échecs.
+- Pendant un retour à la version précédente, un lien symbolique placé par un attaquant pouvait être suivi.
+
+Si vous utilisez une version antérieure à la 0.11.0, [mettez votre serveur à jour](installation.fr.md).
+
+## Ce que ces résultats ne disent pas
+
+- **Aucun audit extérieur n'a eu lieu.** Aucune société ni aucun chercheur indépendant n'a examiné Tidhold.
+- **Une absence d'alerte ne prouve pas une absence de faille.** Les outils trouvent ce qu'ils savent chercher.
+- **Votre installation compte autant que le logiciel.** Le proxy, le système et les sauvegardes restent à protéger. Voir
+  [Durcir un serveur Tidhold](hardening.fr.md).
+- **Tidhold Sync** n'est pas couvert par cette page. Il est encore à l'essai.
+
+Si vous trouvez une faille, la [politique de sécurité](../../SECURITY.fr.md) explique comment la signaler en privé.

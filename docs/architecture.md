@@ -36,7 +36,7 @@ flowchart LR
 
         subgraph server["Tidhold.Server, one Kestrel process"]
             pipeline["Request pipeline<br/>Network, Blocking, Security, Accounts"]
-            features["Feature endpoints<br/>Accounts, Administration, Groups, Files,<br/>Links, Previews, Chat, Dav, Calendars, Activity"]
+            features["Feature endpoints<br/>Accounts, Administration, Groups, Files,<br/>Links, Previews, Chat, Dav, Sync, Calendars,<br/>Activity, Push, Api"]
             shared["Shared services<br/>Data, Storage, Settings, Operations,<br/>Health, Localization, Hosting, Interface"]
         end
 
@@ -79,11 +79,13 @@ route, and the interface hides it.
 | `Accounts` | ASP.NET Core Identity, sign-in with password, second factor and passkey, first administrator with a setup code, invitations and password reset links, sessions, anti-forgery check. |
 | `Activity` | Activity feed of each account, link expiry notices, digests by e-mail or ntfy. |
 | `Administration` | User administration, account deletion, access rule for administration, optional OpenAPI document. |
+| `Api` | API tokens and their rights, service accounts, addresses under `/api/v1/`, format of the errors. |
 | `Blocking` | Block list of networks, kept in memory and edited from administration, automatic bans after repeated lockouts, purge of expired entries. |
 | `Calendars` | Calendars and address books of each account over CalDAV and CardDAV (`/dav-principal/`, `/dav-calendars/`, `/dav-contacts/`), sharing them with accounts and groups ([ADR 0045](adr/0045-calendars-and-contacts.md)). |
 | `Chat` | Conversations and messages, live delivery over server-sent events. |
 | `Data` | Entity Framework Core model on SQLite, migrations, migration at start, database backups, database health check. |
 | `Dav` | WebDAV on the home (`/dav/`) and on shared folders (`/dav-shares/`), app passwords, locks. |
+| `Emergency` | Lockdown of the server and recovery of an administrator account, asked for by `tidholdctl`. |
 | `Files` | Homes, folders, uploads, downloads, shares, trash, versions, quotas, search by name, storage locations, moving a home between locations. |
 | `Groups` | Groups of accounts, used by shares and chat. |
 | `Health` | `/health/live` and `/health/ready`, and the checks behind them. |
@@ -92,11 +94,15 @@ route, and the interface hides it.
 | `Links` | Public links and drop links, the pages and downloads a visitor reaches under `/s/`. |
 | `Localization` | Server texts in the account's language, read from the interface's language files. |
 | `Network` | Forwarded headers from trusted proxies, rate limiting per account and per address. |
-| `Operations` | Diagnostics page, error count, alerts by ntfy or e-mail, report of a failed update. |
+| `Nextcloud` | The part of the Nextcloud import made in the server: account, calendars and contacts. |
+| `Operations` | Diagnostics page, error count, alerts by ntfy, e-mail or webhook, report of a failed update. |
+| `Passwords` | Argon2id hashing, number of checks at the same time, refusal of well-known passwords. |
 | `Previews` | Thumbnails, document previews, media served to the browser, the preview cache. |
+| `Push` | Notifications sent to browsers and phones (Web Push). |
 | `Security` | Security headers, HSTS, security log, Data Protection keys, random tokens. |
 | `Settings` | Settings edited from administration, stored in the database. |
 | `Storage` | Data directory, its start-up check and free space. |
+| `Sync` | What Tidhold Sync needs: journal of changes, signal of a change, uploads in parts, original date of files. |
 
 `src/Tidhold.Ctl` is `tidholdctl`, the release control tool described in [Update and rollback](#7-update-and-rollback).
 `deploy/` holds the installation scripts, the systemd unit, the launchers, the sandbox wrappers and the fail2ban filter
@@ -104,36 +110,44 @@ and jail.
 
 ## 3. Request pipeline
 
-`Program.cs` builds the pipeline below. Routing is not listed: when `UseRouting` is not called, ASP.NET Core places it at
-the start of the pipeline, so every step already knows the endpoint a request is going to.
+`Program.cs` builds the pipeline below.
 
 1. **Forwarded headers** (`UseTidholdForwardedHeaders`). First, so that every later step sees the client address and
    scheme sent by a trusted proxy. `X-Original-*` headers sent by a client are removed. `X-Forwarded-For` and
    `X-Forwarded-Proto` are applied only from the proxies declared in `Tidhold:ReverseProxy`, and not at all while none is
    declared. An undeclared address that sends them is reported once in the log.
-2. **Exception handler.** Turns an unhandled exception into an error answer. A malformed request body keeps its 400
+2. **API version and routing** (`UseTidholdApiVersionPaths`, `UseRouting`). An address of the stable API, such as
+    `/api/v1/files/list`, becomes the internal route `/api/files/list`. Routing comes right after, so the next steps know
+    the endpoint a request is going to.
+3. **Exception handler.** Turns an unhandled exception into an error answer. A malformed request body keeps its 400
    instead of becoming a 500.
-3. **Block list** (`UseTidholdBlockList`). A blocked network gets a 403 and no further work, and the event goes to the
+4. **Block list** (`UseTidholdBlockList`). A blocked network gets a 403 and no further work, and the event goes to the
    security log. It sits inside the exception handler, so a database failure while reading the list is answered like
    any other error.
-4. **Security headers** (`UseSecurityHeaders`). Adds the configured headers to every answer, and `Cache-Control:
+5. **Error bodies** (`UseTidholdProblemBodies`). An API error without a body gets one in `problem+json`.
+6. **Allowed networks** (`UseTidholdSignedInArea`). When the administrator limits the signed-in area to some networks,
+    requests from elsewhere stop here.
+7. **Security headers** (`UseSecurityHeaders`). Adds the configured headers to every answer, and `Cache-Control:
    no-store` to API answers that set no caching of their own.
-5. **HSTS**, outside the development environment.
-6. **Authentication.** Reads the session cookie of ASP.NET Core Identity.
-7. **WebDAV sign-in** (`UseTidholdDavSignIn`), when WebDAV is on. A request under `/dav/`, or under the calendar and
+8. **HSTS**, outside the development environment.
+9. **Authentication.** Reads the session cookie of ASP.NET Core Identity.
+10. **WebDAV sign-in** (`UseTidholdDavSignIn`), when WebDAV is on. A request under `/dav/`, or under the calendar and
    contact roots, is signed in with its app password alone, and a session cookie sent along is dropped, so a browser
    session never opens WebDAV, calendars or contacts.
-8. **Rate limiter.** After authentication, so that a signed-in request counts against its account and the others against
+11. **API tokens** (`UseTidholdApiTokens`). Checks the token of the request and the rights it gives.
+12. **Rate limiter.** After authentication, so that a signed-in request counts against its account and the others against
    their address.
-9. **Interface files** (`UseTidholdInterfaceFiles`). The compiled interface is public and served before authorization.
+13. **Refusal of plain HTTP** (`UseTidholdPlainHttpGuard`). Signing in works over HTTPS only. Tidhold says so instead of
+    showing a page that could not work.
+14. **Interface files** (`UseTidholdInterfaceFiles`). The compiled interface is public and served before authorization.
    Files under `/assets`, whose names carry a hash of their content, are cached for a long time. The other files are
    checked on every visit, so an update reaches the browser at once.
-10. **Anti-forgery check** (`UseAntiforgeryHeaderCheck`). An API request that changes state must carry the anti-forgery
+15. **Anti-forgery check** (`UseAntiforgeryHeaderCheck`). An API request that changes state must carry the anti-forgery
     token in the `X-XSRF-TOKEN` header. ASP.NET Core only checks form posts by itself, and the interface sends JSON.
-11. **Authorization.** The fallback policy requires a signed-in user on every endpoint that does not say otherwise.
-12. **Output cache.** Used by the readiness check only.
-13. **Endpoints**, mapped feature by feature: health, accounts, administration, groups, files, public links, previews,
-    chat, WebDAV, activity. An unknown `/api/` route answers 404 in `problem+json`. Any other unknown path opens the
+16. **Authorization.** The fallback policy requires a signed-in user on every endpoint that does not say otherwise.
+17. **Output cache.** Used by the readiness check only.
+18. **Endpoints**, mapped feature by feature: health, accounts, administration, groups, files, public links, previews,
+    chat, WebDAV, synchronisation, calendars and contacts, activity, notifications, API. An unknown `/api/` route answers 404 in `problem+json`. Any other unknown path opens the
     interface's `index.html`.
 
 ## 4. Storage model
@@ -346,7 +360,14 @@ in the [configuration reference](configuration.md).
 | `SetupCodeIssuer` | `Accounts` | At start | Creates the setup code while no account exists, or removes one left from before the first account. |
 | `SecurityLogWriter` | `Security` | Continuously | Writes the queued security events to the security log. |
 | `UserRequestLimitsLoader` | `Network` | At start | Loads the request limits given to single accounts. |
-| `OperationsMonitor` | `Operations` | At start, then every `Tidhold:Notifications:CheckInterval` | Sends an alert for an update that was rolled back, then runs the health checks and the error count and alerts by ntfy or e-mail ([notifications](operations/notifications.md)). |
+| `ComposedNamesStartup` | `Files` | At start, once | Writes in composed form the accented names that versions before 0.11 kept as Macs send them. |
+| `AllowedNetworksClearRequest`, `LockdownRequest`, `AdministratorRecoveryRequest`, `NextcloudImportRequest` | `Access`, `Emergency`, `Nextcloud` | At start | Apply what `tidholdctl` asked for in a file: emptying the allowed networks, locking the server down, recovering an administrator, importing a Nextcloud account. |
+| `AutoBanWorker` | `Blocking` | Continuously | Counts the lockouts each address causes and bans the one that reaches the limit. |
+| `BlockListPurgeWorker` | `Blocking` | At regular intervals | Deletes the blocks whose duration has passed. |
+| `ChatRetentionWorker` | `Chat` | At regular intervals | Deletes the messages older than the time the administrator chose. |
+| `ExpiredLinkCleanupWorker` | `Links` | At regular intervals | Deletes the public links that expired long ago. |
+| `PushWorker` | `Push` | Continuously | Sends the waiting notifications, a few at a time. |
+| `OperationsMonitor` | `Operations` | At start, then every `Tidhold:Notifications:CheckInterval` | Sends an alert for an update that was rolled back, then runs the health checks and the error count and alerts by ntfy, e-mail or webhook ([notifications](operations/notifications.md)). |
 | `StoredSettingsNotice` | `Settings` | At start | Writes in the journal that the values changed in administration are set aside, when the settings file asks for it. |
 | `ActivityWorker` | `Activity` | Every `Tidhold:Activity:ScanInterval` and `Tidhold:Activity:DeliveryInterval` | Tells owners about links about to expire and deletes entries past the retention, and sends the digests. |
 

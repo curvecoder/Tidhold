@@ -45,7 +45,7 @@ folder tries every one again.
    apt install --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress
    ```
 
-2. Set its path in `appsettings.json` (or the `Tidhold__Previews__LibreOfficePath` environment variable):
+2. Set its path in `/etc/tidhold/tidhold.json`, under `Tidhold` (or the `Tidhold__Previews__LibreOfficePath` environment variable):
 
    ```json
    "Previews": { "LibreOfficePath": "/usr/bin/soffice" }
@@ -83,7 +83,8 @@ When a conversion fails, the preview page says that the preview could not be mad
 LibreOffice or bubblewrap wrote) goes to the journal and to Administration, Diagnostics. A file type without a preview
 says so instead. Through the API, the first answers `422` and the second `415`.
 
-As a second layer, forbid new outbound connections to the user Tidhold runs as. Tidhold itself opens none. With nftables,
+As a second layer, forbid new outbound connections to the user Tidhold runs as. Tidhold itself opens
+none, unless you turned on alerts or notifications that go through the Internet: this rule would stop them. With nftables,
 for a user named `tidhold`:
 
 ```bash

@@ -28,8 +28,8 @@ The [user guide](docs/user-guide.md) shows each screen, with screenshots.
 - **Little to install.** Tidhold is one program with a SQLite database. No PHP, Redis, cron job or database server. It
   goes behind your reverse proxy.
 - **Ordinary files.** They are stored on the disk as they are. The interface lets you change where.
-- **Security.** Two-factor sign-in, passkeys, rate limits, and a log that fail2ban and CrowdSec can read. Automated
-  security tests come with the project.
+- **Security.** Two-factor sign-in, passkeys, rate limits, and a log that fail2ban and CrowdSec can read. The
+  [results of the security tests](docs/operations/security-results.md) are published, with their limits.
 - **Updates that never leave you stuck.** The previous version stays installed, and one command brings it back.
 
 The [documentation](docs/README.md) gathers all the guides. The [architecture](docs/architecture.md) describes how it

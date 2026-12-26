@@ -35,11 +35,16 @@ Each page exists in English (`page.md`) and in French (`page.fr.md`), with the s
   webhook.
 - [API](api.md): API tokens, the routes of `/api/v1`, the status for Home Assistant, and service accounts.
 - [Previews](operations/previews.md): thumbnails and Office previews in a sandbox.
-- [Run the security tests](operations/security-tests.md): the security checks before a release.
-- [Capacity and hardware sizing](operations/capacity.md): what a server carries on 1 to 4 processors, 256 MB to 4 GB
-  of memory, and slow or fast disks and networks.
 - [Settings of Tidhold Sync](sync-configuration.md): each setting of the synchronisation application.
 - [Configuration reference](configuration.md): every setting, its default and its effect.
+
+## Performance and security: the measurements
+
+- [Performance and hardware sizing](operations/capacity.md): how many people a server can serve, depending on its
+  processor, memory, disk and network.
+- [Results of the security tests](operations/security-results.md): what was tested, what was found and fixed, and what was
+  not checked.
+- [Run the security tests](operations/security-tests.md): run them again on your machine.
 
 ## How Tidhold is built
 

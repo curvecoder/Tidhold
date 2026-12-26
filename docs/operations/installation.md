@@ -24,7 +24,7 @@ The archive also holds `deploy/release-signing.pub`, the public key of the relea
 
 One processor and 512 MB of memory are enough for a family, for example a Proxmox LXC container. The disk and the memory
 left to the file cache matter more than the processor: with a slow disk, give the container 1 GB if photos are browsed
-by many people at once. With 256 MB, the system stops Tidhold under a heavy load. [Capacity and hardware sizing](capacity.md) gives the measured figures and the commands to
+by many people at once. With 256 MB, the system stops Tidhold under a heavy load. [Performance and hardware sizing](capacity.md) gives the measured figures and the commands to
 measure your own disk and processor.
 
 ## Installation in one command

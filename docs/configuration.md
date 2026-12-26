@@ -267,7 +267,7 @@ Thumbnails of images, made with libvips (ADR 0011).
 | `Tidhold:Thumbnails:SandboxCommand` | empty | Full path of a program that runs the thumbnail process inside a sandbox, such as `/usr/local/bin/tidhold-thumbnail` (bubblewrap, set by `get-tidhold.sh` when the server can create sandboxes). It gets the server program and its arguments, the work folder last. Empty runs the thumbnail process directly, still apart from the server. The server does not start when the path names no file. |
 | `Tidhold:Thumbnails:Timeout` | `00:00:30` | Time the thumbnail process of one image may take. Beyond it the process is stopped and the file keeps its icon. |
 | `Tidhold:Thumbnails:OutputMaximumBytes` | `1048576` (1 MiB) | Largest thumbnail kept from the thumbnail process, in bytes. What the process leaves is checked as hostile: anything larger, not a regular file or not a WebP image is refused and the file keeps its icon. |
-| `Tidhold:Thumbnails:CacheMaximumBytes` | `1073741824` (1 GiB) | Size the thumbnail cache is trimmed to, oldest first, in bytes. |
+| `Tidhold:Thumbnails:CacheMaximumBytes` | `1073741824` (1 GiB) | Size the thumbnail cache is trimmed to, least recently used first, in bytes. |
 | `Tidhold:Thumbnails:CacheTrimInterval` | `01:00:00` | Time between two trims of the thumbnail and document caches. |
 
 ## Previews
@@ -287,7 +287,7 @@ PDF previews of documents, shown by the browser's own PDF viewer (ADR 0011) or, 
 | `Tidhold:Previews:SourceMaximumBytes` | `52428800` (50 MiB) | Largest document converted, in bytes. |
 | `Tidhold:Previews:OutputMaximumBytes` | `104857600` (100 MiB) | Largest PDF kept from a conversion, in bytes. A small compressed spreadsheet can turn into a huge PDF. Larger ones are dropped and the document has no preview. |
 | `Tidhold:Previews:CacheDirectory` | empty | Folder of the cache of thumbnails and converted documents, as a full path. Empty means `cache` in the data directory. It can be deleted at any time. It holds previews of every user's files: no storage location may contain it. |
-| `Tidhold:Previews:CacheMaximumBytes` | `1073741824` (1 GiB) | Size the cache of converted documents is trimmed to, oldest first, in bytes. |
+| `Tidhold:Previews:CacheMaximumBytes` | `1073741824` (1 GiB) | Size the cache of converted documents is trimmed to, least recently used first, in bytes. |
 
 ## Groups
 
@@ -449,7 +449,7 @@ Each account has its calendars (events and tasks) and its address books, served 
 tablets and computers (ADR 0045). The module needs WebDAV switched on, since apps sign in with app passwords: only an
 app password made for calendars and contacts opens them, and such a password opens no file. The first use makes a
 calendar and an address book, named in the language of the account. More are created, renamed, deleted and shared
-with accounts and groups on the Account page, read only or read and write. Apps start from
+with accounts and groups on the **Calendars and contacts** screen, read only or read and write. Apps start from
 `https://<your domain>/dav-principal/`, or find it from the server address through `/.well-known/caldav` and
 `/.well-known/carddav`. Events, tasks and cards are kept in the database, as the apps sent them, and count in the
 storage quota of the owner of their calendar or address book, whoever wrote them. A write past the quota is refused with
@@ -458,7 +458,7 @@ occurrences fall inside. A body nested deeper than 32 elements is refused with 4
 most `MaximumSyncResults` changes, then a 507 for the collection and a token from which the app asks for the rest. The
 defaults fit a family: 10 000 events of 256 KiB at most in each calendar is far more than years of agenda, and a card
 with a photo stays well under that size, while an account cannot fill the disk through its calendars. Switched off, the
-module maps no route and the Account page hides it.
+module maps no route and the interface hides calendars and contacts.
 
 | Setting | Default | Description |
 |---------|---------|-------------|

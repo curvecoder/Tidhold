@@ -2,12 +2,14 @@
 
 [Documentation](README.md) · [Version française](user-guide.fr.md)
 
-Tidhold keeps the files of a family on a server you run at home or rent. Everyone has an account and a home folder, can
-share folders with the others, send links to people without an account, and chat. This guide explains how to use it.
-Installing and running the server is described in [Install, update and roll back](operations/installation.md).
+Welcome to Tidhold. You have a space for your files here, and you find it on all your devices. You can share a folder with
+other users, send a link to someone without an account, or chat.
 
-The screenshots show a family, the Martins, with sample files. Your screens show your own files, and some values, such
-as how long the trash keeps files, can differ if your administrator changed them.
+On your first visit, follow [Getting started](#getting-started). Otherwise, look for what you want to do in
+[How to](#how-to). Installing the server has its own page: [Install, update and roll back](operations/installation.md).
+
+The screenshots show the files of a made-up family, the Martins. Some times and limits can be different for you, because
+the administrator can change them.
 
 ## Finding your way
 
@@ -59,10 +61,14 @@ This short walk-through takes about ten minutes. You need the invitation link an
 - **Get a deleted file back:** open **Trash** and select **Restore**. See [Trash](screens/06-trash.md).
 - **Get an earlier version of a file back:** select **Versions** on its row, then **Restore**. See
   [Versions](screens/05-versions.md).
-- **Open your files from a computer as a network drive:** make an app password on your account page and give the WebDAV
-  address it shows to your computer. See [Open and save Office documents](guides/office-documents.md).
 - **Edit a text or Markdown file in the browser:** select **Edit** on its row. See
   [Edit a text file](screens/02-files.md#edit-a-text-file).
+
+### Computer and other applications
+
+To open your data outside the browser, make an **app password** in **My account**. It takes the place of your usual
+password in the application, and you can delete it at any time.
+
 - **Keep a folder of your computer the same as your files:** install Tidhold Sync, on Windows or Linux. See
   [Synchronise a folder with Tidhold Sync](guides/tidhold-sync.md).
 - **Keep a KeePass database on all your devices:** make one app password per device, limited to the database's folder.
@@ -73,6 +79,8 @@ This short walk-through takes about ten minutes. You need the invitation link an
 - **Bring your calendars and contacts from Google or Nextcloud:** export them there, then choose **Import** on the
   **Calendars and contacts** screen. See
   [Bring calendars and contacts from another service](guides/calendars-and-contacts.md#bring-calendars-and-contacts-from-another-service).
+- **Open your files from a computer as a network drive:** make an app password on your account page and give the WebDAV
+  address it shows to your computer. See [Open and save Office documents](guides/office-documents.md).
 
 ### Sharing
 
@@ -87,7 +95,10 @@ This short walk-through takes about ten minutes. You need the invitation link an
   **Delete** stops it at once. **Revoke** in the link panel also stops it. See [Public links page](screens/24-public-links-page.md).
 - **Know when someone adds files:** open **Activity**, or ask for summaries by e-mail or ntfy on your account page. See
   [Activity](screens/12-activity.md).
-- **Talk with the family:** open **Chat**, select **New conversation** and tick the people to write to. See
+
+### Chat
+
+- **Write to someone:** open **Chat**, select **New conversation** and tick the people to write to. See
   [Chat](screens/13-chat.md).
 - **Add someone to a group conversation, or leave it:** select **Invite** or **Leave** above its messages. A
   conversation you left waits under **Left conversations**, with **Come back**.

@@ -2,8 +2,8 @@
 
 [← Votre compte](14-account.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : utilisateurs →](16-admin-users.fr.md)
 
-Tidhold s'adapte à l'écran d'un téléphone. Vous pouvez aussi l'installer sur l'écran d'accueil : il s'ouvre alors dans
-sa propre fenêtre, comme une application.
+Tidhold s'adapte à l'écran d'un téléphone. Vous pouvez aussi l'ajouter à l'écran d'accueil. Il s'ouvre alors dans sa
+propre fenêtre, comme une application.
 
 ## Les fichiers sur un téléphone
 
@@ -11,10 +11,10 @@ sa propre fenêtre, comme une application.
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Ouvrir le menu** | Ouvre la barre latérale par-dessus la page, décrite plus bas. |
-| <kbd>2</kbd> | Cloche | Ouvre l'[Activité](12-activity.fr.md). Un point signale des éléments non lus. |
-| <kbd>3</kbd> | **Nouveau** | Le même menu que sur un ordinateur, avec en plus **Envoyer des photos**, qui ouvre la galerie ou l'appareil photo du téléphone pour envoyer des photos et des vidéos dans le dossier ouvert. |
-| <kbd>4</kbd> | La liste | Les fichiers du dossier. Chaque ligne propose les mêmes actions que sur un ordinateur. |
+| <kbd>1</kbd> | **Ouvrir le menu** | Affiche la barre latérale par-dessus la page (voir plus bas). |
+| <kbd>2</kbd> | Cloche | Ouvre l'[Activité](12-activity.fr.md). Un point signale ce que vous n'avez pas lu. |
+| <kbd>3</kbd> | **Nouveau** | Le même menu que sur un ordinateur, avec **Envoyer des photos** en plus. Choisissez des photos et des vidéos dans la galerie, ou prenez-en avec l'appareil photo : elles arrivent dans le dossier ouvert. |
+| <kbd>4</kbd> | La liste | Les fichiers du dossier. Vous pouvez faire les mêmes actions que sur un ordinateur. |
 
 ## Le menu sur un téléphone
 
@@ -22,21 +22,21 @@ sa propre fenêtre, comme une application.
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Fermer le menu** | Referme la barre latérale. <kbd>Échap</kbd>, ou un appui sur la page à côté, la referme aussi. |
-| <kbd>2</kbd> | Rubriques | Les mêmes rubriques que sur un ordinateur. En choisir une l'ouvre et referme le menu. |
-| <kbd>3</kbd> | Jauge de stockage | L'espace que vous utilisez, et votre limite si vous en avez une. |
+| <kbd>1</kbd> | **Fermer le menu** | Referme la barre latérale. Vous pouvez aussi toucher la page à côté, ou appuyer sur <kbd>Échap</kbd>. |
+| <kbd>2</kbd> | Rubriques | Les mêmes que sur un ordinateur. Touchez-en une pour l'ouvrir : le menu se referme tout seul. |
+| <kbd>3</kbd> | Jauge de stockage | La place que vous occupez, et votre limite si vous en avez une. |
 
 ## Lire un document sur un téléphone
 
-Sur un téléphone, **Aperçu** affiche les pages d'un PDF ou d'un document bureautique directement dans Tidhold, sans quitter
-l'application. Faites défiler pour tourner les pages.
+Touchez **Aperçu** pour lire un PDF ou un document bureautique sans quitter Tidhold. Faites défiler pour passer d'une
+page à l'autre.
 
-- **Agrandir** et **Réduire** changent la taille des pages. Une fois agrandie, une page se déplace du doigt.
-- **Télécharger** enregistre le fichier d'origine sur le téléphone, par exemple pour y chercher un mot ou copier du texte,
-  ce que cet affichage ne permet pas.
-- **Fermer la visionneuse**, ou la touche Retour du téléphone, ramène à la liste des fichiers.
+- **Agrandir** et **Réduire** changent la taille des pages. Une fois la page agrandie, déplacez-la avec le doigt.
+- **Télécharger** enregistre le fichier d'origine sur le téléphone. C'est utile pour chercher un mot ou copier du texte,
+  ce qui n'est pas possible dans l'aperçu.
+- **Fermer la visionneuse** vous ramène à la liste des fichiers, tout comme la touche Retour du téléphone.
 
-Le premier document s'ouvre un peu plus lentement, le temps de charger la visionneuse (environ 2 Mo).
+Le premier document met un peu plus de temps à s'ouvrir, car le téléphone doit charger la visionneuse (environ 2 Mo).
 
 ## Installer l'application
 
@@ -44,11 +44,10 @@ Le premier document s'ouvre un peu plus lentement, le temps de charger la vision
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Application sur cet appareil** | Installe Tidhold sur l'écran d'accueil. Sur iPhone et iPad, Safari n'a pas de bouton d'installation : cette partie vous indique de toucher **Partager**, puis **Sur l'écran d'accueil**. |
+| <kbd>1</kbd> | **Application sur cet appareil** | Ajoute Tidhold à l'écran d'accueil. Sur un iPhone ou un iPad, Safari n'a pas de bouton d'installation. Cette partie vous dit alors de toucher **Partager**, puis **Sur l'écran d'accueil**. |
 
-L'application installée est la même interface web. Elle ne sauvegarde pas vos photos en arrière-plan. Pour une
-sauvegarde automatique, utilisez une application WebDAV, comme l'explique
-[Sauvegarder les photos d'un téléphone](../guides/photo-backup.fr.md).
+Une fois installée, l'application est la même que dans le navigateur. Elle ne sauvegarde pas vos photos en arrière-plan.
+Pour cela, il faut une application WebDAV : voir [Sauvegarder les photos d'un téléphone](../guides/photo-backup.fr.md).
 
 ---
 

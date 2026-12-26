@@ -26,4 +26,4 @@ Out of scope: the reverse proxy, the operating system and LibreOffice themselves
 
 ## How Tidhold is tested
 
-Each release passes the automated security test suite (OWASP ZAP, Nuclei, testssl.sh) described in [Run the security tests](docs/operations/security-tests.md), on top of the unit, integration and browser tests.
+Each release passes the automated security test suite (OWASP ZAP, Nuclei, Schemathesis and a WebDAV fuzzer) described in [Run the security tests](docs/operations/security-tests.md), on top of the unit, integration and browser tests. The results are in [Results of the security tests](docs/operations/security-results.md).

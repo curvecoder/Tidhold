@@ -24,4 +24,4 @@ The new language appears in the list without any other change.
 
 ## Limits
 
-Messages written by the server, such as a refused password, are in English in every language.
+The journal of the server and the messages of `tidholdctl` are in English in every language.

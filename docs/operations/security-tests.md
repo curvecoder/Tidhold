@@ -130,7 +130,7 @@ does not keep stale entries.
 
 ## Fuzzing WebDAV, CalDAV and CardDAV
 
-Schemathesis only knows the routes of the API document, and WebDAV is not in it. The step "WebDAV protocol fuzzing"
+Schemathesis only knows the routes of the API document, and that document says too little about WebDAV for it to test it. The step "WebDAV protocol fuzzing"
 fills that gap with the `dav-fuzz` command of `tools/Tidhold.SecurityScan`, run from the host against the throwaway
 instance:
 

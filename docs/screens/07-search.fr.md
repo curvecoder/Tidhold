@@ -7,18 +7,18 @@
 | Repère | Élément | Rôle |
 |---|---|---|
 | <kbd>1</kbd> | **Rechercher** | Saisissez une partie d'un nom, puis appuyez sur <kbd>Entrée</kbd>. |
-| <kbd>2</kbd> | Nombre de résultats | Le nombre d'éléments trouvés. |
-| <kbd>3</kbd> | Un résultat | Ouvre le dossier. Pour un fichier, ouvre le dossier qui le contient. |
-| <kbd>4</kbd> | **Dans** | L'emplacement du résultat : vos fichiers ou un dossier partagé avec vous. |
+| <kbd>2</kbd> | Nombre de résultats | Combien de fichiers et de dossiers correspondent. |
+| <kbd>3</kbd> | Un résultat | Cliquez sur un dossier pour l'ouvrir. Un clic sur un fichier ouvre le dossier où il se trouve. |
+| <kbd>4</kbd> | **Dans** | L'endroit où se trouve le résultat : vos fichiers ou un dossier partagé avec vous. |
 
 ## Remarques
 
-- La recherche porte uniquement sur les noms, pas sur le contenu des fichiers. Elle ne fait pas de différence entre majuscules
-  et minuscules.
-- Elle parcourt votre dossier personnel et les dossiers partagés avec vous.
-- Saisissez au moins 2 caractères. L'écran affiche 200 résultats au maximum.
-  Si l'écran indique que la recherche s'est arrêtée avant la fin, précisez le nom. Voir
-  [Recherche](../configuration.fr.md#recherche) dans la référence de la configuration.
+- La recherche regarde les noms, pas le contenu des fichiers. Vous pouvez écrire en majuscules ou en minuscules, le
+  résultat est le même.
+- Elle couvre vos fichiers et les dossiers partagés avec vous.
+- Saisissez au moins 2 caractères. L'écran affiche 200 résultats au maximum. S'il indique que la recherche s'est arrêtée
+  avant la fin, saisissez un nom plus précis. Voir [Recherche](../configuration.fr.md#recherche) dans la référence de la
+  configuration.
 
 ---
 

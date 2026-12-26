@@ -4,31 +4,31 @@
 
 ![Le panneau de détails d'un utilisateur avec ses repères numérotés](../images/screens/user-details-annotated.fr.png)
 
-Ce panneau s'ouvre quand vous cliquez sur un utilisateur dans le tableau des utilisateurs. Avant toute modification du
-rôle, des seconds facteurs ou de l'état du compte, Tidhold vous demande de confirmer.
+Pour ouvrir ce panneau, cliquez sur un utilisateur dans le tableau des utilisateurs. Tidhold vous demande de confirmer
+avant de changer son rôle, ses seconds facteurs ou l'état de son compte.
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Nommer administrateur** | Donne le rôle d'administrateur. Pour un administrateur, **Retirer le rôle d'administrateur** le lui retire. Le compte et ses fichiers sont conservés. |
-| <kbd>2</kbd> | **Créer un lien de réinitialisation** | Crée un lien qui permet à la personne de choisir un nouveau mot de passe. Il ne sert qu'une fois et reste valable un jour. |
-| <kbd>3</kbd> | **Limite de stockage** | L'espace que ce compte peut occuper, corbeille comprise, avec son unité. Laissé vide, le champ applique la limite par défaut. La valeur 0 supprime toute limite. |
-| <kbd>4</kbd> | **Limite de requêtes** | Le nombre de requêtes que ce compte peut envoyer par période. Laissé vide, le champ applique la limite générale. |
+| <kbd>1</kbd> | **Nommer administrateur** | Donne le rôle d'administrateur. Si la personne l'a déjà, le bouton devient **Retirer le rôle d'administrateur**. Dans les deux cas, elle garde son compte et ses fichiers. |
+| <kbd>2</kbd> | **Créer un lien de réinitialisation** | Crée un lien à envoyer à la personne, pour qu'elle choisisse un nouveau mot de passe. Il ne sert qu'une fois et reste valable un jour. |
+| <kbd>3</kbd> | **Limite de stockage** | La place que ce compte peut occuper, corbeille comprise. Choisissez aussi l'unité. Laissez le champ vide pour appliquer la limite par défaut, ou saisissez 0 pour n'en mettre aucune. |
+| <kbd>4</kbd> | **Limite de requêtes** | Le nombre de requêtes que ce compte peut envoyer par période. Laissez le champ vide pour appliquer la limite générale. |
 | <kbd>5</kbd> | **Enregistrer les limites** | Enregistre les deux limites. |
-| <kbd>6</kbd> | **Sécurité** | Les seconds facteurs du compte. Si la personne a perdu son téléphone, **Réinitialiser les seconds facteurs** supprime son application d'authentification et ses clés d'accès. |
-| <kbd>7</kbd> | **Jetons d'API** | Le nombre de jetons d'API du compte. **Révoquer tous les jetons** coupe l'accès de tous les programmes qui en utilisent un, par exemple après la perte d'un ordinateur portable. |
-| <kbd>8</kbd> | **Désactiver le compte** | Ferme immédiatement les sessions. La personne ne peut plus se connecter tant que le compte n'a pas été réactivé. |
-| <kbd>9</kbd> | **Supprimer le compte** | Supprime le compte. Ses partages et ses liens publics sont supprimés immédiatement. Ses fichiers restent dans **Comptes supprimés** jusqu'à ce que vous les supprimiez. |
-| <kbd>10</kbd> | **Fermer le panneau** | Revient au tableau. La touche <kbd>Échap</kbd> a le même effet. |
+| <kbd>6</kbd> | **Sécurité** | Les seconds facteurs du compte. Si la personne a perdu son téléphone, cliquez sur **Réinitialiser les seconds facteurs** : son application d'authentification et ses clés d'accès sont supprimées. |
+| <kbd>7</kbd> | **Jetons d'API** | Combien de jetons d'API possède le compte. Si la personne a perdu un ordinateur portable, par exemple, cliquez sur **Révoquer tous les jetons** . Les programmes qui les utilisent perdent leur accès. |
+| <kbd>8</kbd> | **Désactiver le compte** | Déconnecte la personne immédiatement. Elle ne peut plus se connecter tant que vous n'avez pas réactivé le compte. |
+| <kbd>9</kbd> | **Supprimer le compte** | Supprime immédiatement le compte, ses partages et ses liens publics. Ses fichiers restent dans **Comptes supprimés** jusqu'à ce que vous les supprimiez. |
+| <kbd>10</kbd> | **Fermer le panneau** | Revient au tableau. Vous pouvez aussi appuyer sur <kbd>Échap</kbd>. |
 
-Le serveur garde toujours au moins un administrateur actif. Il refuse, avec un message, de retirer le rôle au dernier
-administrateur actif, de le désactiver ou de le supprimer. Nommez d'abord un autre administrateur. De plus, personne
-ne peut faire ces actions sur son propre compte.
+Il doit toujours rester un administrateur actif. Vous ne pouvez donc pas retirer son rôle au dernier, ni le désactiver,
+ni le supprimer : Tidhold refuse et vous dit pourquoi. Nommez d'abord un autre administrateur. Et personne ne peut faire
+ces actions sur son propre compte.
 
-Le panneau d'un [compte de service](16-admin-users.fr.md#comptes-de-service) ne montre que ce qui le concerne : ses
-jetons d'API, avec **Créer un jeton d'API** et un bouton **Révoquer** pour chacun, ainsi que les actions pour le
-désactiver ou le supprimer.
+Pour un [compte de service](16-admin-users.fr.md#comptes-de-service), le panneau est plus court. Vous y gérez ses jetons
+d'API, avec **Créer un jeton d'API** et un bouton **Révoquer** à côté de chacun. Vous pouvez aussi désactiver ou
+supprimer le compte.
 
-La limite de stockage par défaut s'applique à tous les comptes qui n'ont pas leur propre limite. Voir
+Tous les comptes qui n'ont pas leur propre limite de stockage suivent la limite par défaut. Voir
 [Quotas](../configuration.fr.md#quotas) dans la référence de la configuration.
 
 ---

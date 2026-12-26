@@ -4,35 +4,37 @@
 
 ## Versions prises en charge
 
-Seule la dernière version reçoit des correctifs de sécurité. Pour mettre à jour, lancez `sh get-tidhold.sh`. Le script
-vérifie d'abord la signature de la version.
+Les correctifs de sécurité ne sont publiés que pour la dernière version. Mettez donc votre serveur à jour avec
+`sh get-tidhold.sh`, qui vérifie la signature de la version avant de l'installer.
 
 ## Signaler une vulnérabilité
 
-N'ouvrez pas de ticket public. Dans l'onglet **Security** du dépôt, cliquez sur **Report a vulnerability**. Votre
-signalement reste alors privé, entre vous et le mainteneur.
+N'ouvrez pas de ticket public. Dans l'onglet **Security** du dépôt, cliquez sur **Report a vulnerability** : seul le
+mainteneur lira votre message.
 
-Indiquez si possible :
+Précisez si possible :
 
-- la version, donnée par `tidholdctl status` ou par le nom de l'archive ;
-- ce qu'un attaquant peut faire, et ce qu'il lui faut au départ (un compte, un lien public, un accès au réseau local) ;
-- les étapes ou une requête qui le montrent.
+- votre version de Tidhold, que donnent `tidholdctl status` et le nom de l'archive ;
+- ce qu'un attaquant peut faire, et ce qu'il doit déjà avoir pour y arriver (un compte, un lien public, un accès au
+  réseau local) ;
+- les étapes à suivre, ou une requête qui montre la faille.
 
-Tidhold est maintenu par une seule personne, sur son temps libre. Chaque signalement est lu dans la semaine. Le
-correctif arrive dans une nouvelle version, et l'avis de sécurité est publié en même temps. Il vous cite, sauf si vous
-préférez ne pas apparaître.
+Une seule personne maintient Tidhold, sur son temps libre. Elle lit chaque signalement dans la semaine. La correction
+sort dans une nouvelle version, et l'avis de sécurité paraît en même temps. Votre nom y figure, sauf si vous préférez
+rester anonyme.
 
 ## Périmètre
 
-Dans le périmètre : le serveur, l'interface, `tidholdctl`, `get-tidhold.sh`, les archives des versions et leur
-signature.
+Vous pouvez signaler une faille dans le serveur, l'interface, `tidholdctl`, `get-tidhold.sh`, les archives des versions
+ou leur signature.
 
-Hors périmètre : le reverse proxy, le système d'exploitation et LibreOffice eux-mêmes, ainsi que les attaques qui
-supposent déjà les droits root sur le serveur. En revanche, la façon dont Tidhold les fait fonctionner, y compris les
-fichiers qu'il fournit pour eux, reste dans le périmètre.
+Le reverse proxy, le système d'exploitation et LibreOffice ne dépendent pas de Tidhold : signalez leurs failles à leurs
+auteurs. En revanche, la façon dont Tidhold s'en sert nous concerne, y compris les fichiers qu'il fournit pour eux. Une
+attaque qui suppose d'être déjà root sur le serveur n'est pas prise en compte.
 
 ## Comment Tidhold est testé
 
-En plus des tests unitaires, des tests d'intégration et des tests dans le navigateur, chaque version passe la suite de
-tests de sécurité automatisés (OWASP ZAP, Nuclei, testssl.sh). Elle est décrite dans
-[Lancer les tests de sécurité](docs/operations/security-tests.fr.md).
+Chaque version passe des tests unitaires, des tests d'intégration et des tests dans le navigateur. Des outils de
+sécurité (OWASP ZAP, Nuclei, Schemathesis et un fuzzer WebDAV) l'attaquent aussi. La page
+[Lancer les tests de sécurité](docs/operations/security-tests.fr.md) explique comment, et
+[Résultats des tests de sécurité](docs/operations/security-results.fr.md) dit ce qu'ils ont trouvé.

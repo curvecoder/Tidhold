@@ -367,4 +367,9 @@
 - An independent security review found no way to pass a forged update. Its nine findings are fixed.
 - Guide `docs/guides/tidhold-sync.md` in both languages. The home page is rewritten in both languages.
 - Not tried: a Linux desktop with an icon near the clock, FUSE present, the arm64 archive, Windows on another computer.
-- Next: the French documentation is still not natural enough for the maintainer. Rewrite page by page once the tone of the home page is approved.
+
+## 2026-12-26: French documentation written again
+
+- Every French page is written from what the reader wants to know, no longer from the English sentences. The maintainer approved the tone on the home page.
+- New page `docs/operations/security-results.md`, and a section of the index for the measurements of performance and security.
+- Facts corrected in both languages on the way: settings file of ntfy, outbound connections, sign-ins per second, pipeline and background services of the architecture page.

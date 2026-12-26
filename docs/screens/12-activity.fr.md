@@ -6,22 +6,22 @@
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | **Activité** | L'entrée de la barre latérale. Un nombre indique combien d'entrées vous n'avez pas encore lues. Sur un téléphone, la cloche de la barre du haut ouvre cet écran. |
-| <kbd>2</kbd> | Une entrée | Ce qui s'est passé. Les nouvelles entrées apparaissent en gras avec la mention **Nouveau**. |
-| <kbd>3</kbd> | Date | Le moment où cela s'est passé. |
+| <kbd>1</kbd> | **Activité** | Ouvrez cet écran depuis la barre latérale. Le nombre affiché est celui des entrées que vous n'avez pas lues. Sur un téléphone, touchez la cloche dans la barre du haut. |
+| <kbd>2</kbd> | Une entrée | Ce qui s'est passé. Les nouvelles entrées sont en gras, avec la mention **Nouveau**. |
+| <kbd>3</kbd> | Date | Quand cela s'est passé. |
 
 ## Ce que vous y trouvez
 
-- Un dossier que l'on a partagé avec vous.
-- Des fichiers ajoutés par une autre personne dans un dossier que vous partagez.
-- Des fichiers reçus par l'un de vos liens de dépôt.
-- Un lien qui expire dans moins d'un jour.
+- Quelqu'un partage un dossier avec vous.
+- Quelqu'un ajoute des fichiers dans un dossier que vous partagez.
+- L'un de vos liens de dépôt reçoit des fichiers.
+- Un de vos liens expire dans moins d'un jour.
 
-Quand une même personne ajoute plusieurs fichiers au même dossier en moins d'une heure, ils sont regroupés en une seule
-entrée avec leur nombre. Ainsi, un gros envoi n'envahit pas l'écran. Ouvrir l'écran marque les entrées comme
-lues. Tidhold les garde 90 jours.
+Si une personne ajoute plusieurs fichiers au même dossier en moins d'une heure, vous voyez une seule entrée, avec leur
+nombre. Un gros envoi ne remplit donc pas l'écran. Les entrées sont considérées comme lues dès que vous ouvrez l'écran.
+Tidhold les garde 90 jours.
 
-Pour recevoir ces entrées par e-mail ou sur votre téléphone, voir la partie **Notifications** de
+Vous pouvez aussi recevoir ces nouvelles par e-mail ou sur votre téléphone. Voir la partie **Notifications** de
 [la page de votre compte](14-account.fr.md).
 
 ---

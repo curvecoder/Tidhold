@@ -9,7 +9,7 @@ factor: sign in with a passkey or your authenticator app.
 
 | Marker | Element | What it does |
 |---|---|---|
-| <kbd>1</kbd> | Tabs | Users, groups, storage, blocked networks, settings and diagnostics. |
+| <kbd>1</kbd> | Tabs | Users, groups, storage, blocked networks, allowed networks, settings and diagnostics. |
 | <kbd>2</kbd> | **User name** | The sign-in name of a new account. The display name is optional. Tick **Administrator** to make it an administrator. |
 | <kbd>3</kbd> | **Create and get an invitation link** | Creates the account and shows its invitation link. Send it to the person, who chooses a password with it. |
 | <kbd>4</kbd> | **New service account** | Creates the account of a program, such as Home Assistant. See [Service accounts](#service-accounts). |

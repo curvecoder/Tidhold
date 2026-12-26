@@ -4,19 +4,18 @@
 
 ![L'onglet des utilisateurs avec ses repères numérotés](../images/screens/admin-users-annotated.fr.png)
 
-Seuls les administrateurs voient l'entrée **Administration**, sous **Serveur** dans la barre latérale et dans le menu
-du compte. Pour y accéder, vous devez vous être connecté avec un second facteur : une clé d'accès ou votre
-application d'authentification.
+Seuls les administrateurs voient l'entrée **Administration**, dans le menu du compte et sous **Serveur** dans la barre
+latérale. Pour l'ouvrir, connectez-vous avec une clé d'accès, ou avec le code de votre application d'authentification.
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | Onglets | Utilisateurs, groupes, stockage, réseaux bloqués, réglages et diagnostic. |
-| <kbd>2</kbd> | **Nom d'utilisateur** | Le nom de connexion du nouveau compte. Le nom affiché est facultatif. Cochez **Administrateur** pour lui donner ce rôle. |
-| <kbd>3</kbd> | **Créer et obtenir un lien d'invitation** | Crée le compte et affiche son lien d'invitation. Envoyez ce lien à la personne : elle s'en sert pour choisir son mot de passe. |
-| <kbd>4</kbd> | **Nouveau compte de service** | Crée le compte d'un programme, par exemple Home Assistant. Voir [Comptes de service](#comptes-de-service). |
-| <kbd>5</kbd> | **Utilisateurs** | Tous les comptes, avec leur état, leur espace de stockage et leurs seconds facteurs. |
-| <kbd>6</kbd> | Un utilisateur | Ouvre le panneau de détails du compte. Voir [Détails d'un utilisateur](17-user-details.fr.md). |
-| <kbd>7</kbd> | **Comptes supprimés** | Les comptes supprimés dont les fichiers sont encore conservés. **Supprimer les fichiers** les efface définitivement, après confirmation. |
+| <kbd>1</kbd> | Onglets | Utilisateurs, groupes, stockage, réseaux bloqués, réseaux autorisés, réglages et diagnostic. |
+| <kbd>2</kbd> | **Nom d'utilisateur** | Le nom avec lequel la personne se connectera. Le nom affiché est facultatif. Cochez **Administrateur** si elle doit le devenir. |
+| <kbd>3</kbd> | **Créer et obtenir un lien d'invitation** | Crée le compte et affiche un lien d'invitation. Envoyez ce lien à la personne, qui l'ouvre pour choisir son mot de passe. |
+| <kbd>4</kbd> | **Nouveau compte de service** | Crée un compte pour un programme, par exemple Home Assistant. Voir [Comptes de service](#comptes-de-service). |
+| <kbd>5</kbd> | **Utilisateurs** | Tous les comptes, avec leur état, la place qu'ils occupent et leurs seconds facteurs. |
+| <kbd>6</kbd> | Un utilisateur | Cliquez dessus pour gérer son compte. Voir [Détails d'un utilisateur](17-user-details.fr.md). |
+| <kbd>7</kbd> | **Comptes supprimés** | Les comptes que vous avez supprimés, mais dont les fichiers sont encore là. **Supprimer les fichiers** les efface définitivement, après confirmation. |
 
 ## États
 
@@ -24,29 +23,29 @@ application d'authentification.
 |---|---|
 | **Actif** | La personne peut se connecter. |
 | **Invité** | La personne n'a pas encore choisi son mot de passe. |
-| **Désactivé** | Le compte ne peut plus se connecter tant qu'il n'a pas été réactivé. |
-| **Verrouillé jusqu'au** | Trop de mots de passe erronés ont été saisis. Le verrouillage prend fin de lui-même à la date indiquée. |
+| **Désactivé** | La personne ne peut plus se connecter, jusqu'à ce que vous réactiviez le compte. |
+| **Verrouillé jusqu'au** | Trop de mots de passe erronés. Le verrouillage prend fin tout seul à la date indiquée. |
 
 ## Comptes de service
 
-Un compte de service permet à un programme d'écrire dans la discussion. Par exemple, Home Assistant peut prévenir
+Avec un compte de service, un programme peut écrire dans la discussion. Home Assistant peut par exemple prévenir
 quelqu'un que la porte d'entrée est restée ouverte.
 
-Ce compte n'a qu'un nom : ni mot de passe, ni second facteur, ni fichiers. Il ne se connecte jamais à l'interface et ne
-peut pas devenir administrateur. Dans le tableau, il porte la mention **Service**.
+Ce compte n'a qu'un nom. Il n'a ni mot de passe, ni second facteur, ni fichiers. Il ne peut pas se connecter à
+l'interface, ni devenir administrateur. Dans le tableau, il porte la mention **Service**.
 
-Ouvrez-le pour lui créer des jetons d'API, limités aux droits de la discussion. Chaque jeton ne s'affiche qu'une fois.
-Les utilisateurs trouvent ce compte dans la discussion. Ils peuvent créer une discussion avec lui, ou l'ajouter à une
-discussion de groupe. Il n'écrit nulle part ailleurs. La configuration de Home Assistant est décrite dans la page
-[API](../api.fr.md#des-messages-envoyés-par-home-assistant).
+Cliquez dessus pour lui créer des jetons d'API, qui n'ont que les droits de la discussion. Copiez chaque jeton tout de
+suite : il ne s'affiche qu'une fois. Les utilisateurs peuvent ensuite créer une discussion avec le programme, ou
+l'ajouter à une discussion de groupe. Il n'écrit nulle part ailleurs. La page
+[API](../api.fr.md#envoyer-des-messages-depuis-home-assistant) explique comment régler Home Assistant.
 
 ## Remarques
 
-- Le lien d'invitation ne sert qu'une fois et reste valable 7 jours. S'il a expiré, créez un lien de réinitialisation
-  depuis le panneau de détails.
-- Les fichiers d'un compte supprimé restent dans le dossier `deleted` de leur emplacement de stockage, jusqu'à ce que
-  vous les supprimiez. Cette suppression est irréversible.
-- Pour n'autoriser l'accès à l'administration que depuis certains réseaux, voir
+- Le lien d'invitation ne sert qu'une fois et reste valable 7 jours. S'il a expiré, cliquez sur l'utilisateur et créez
+  un lien de réinitialisation.
+- Quand vous supprimez un compte, ses fichiers restent dans le dossier `deleted` de leur emplacement de stockage. Ils y
+  restent tant que vous ne les effacez pas. Une fois effacés, vous ne pourrez plus les récupérer.
+- Vous pouvez n'ouvrir l'administration que depuis certains réseaux. Voir
   [Administration](../configuration.fr.md#administration) dans la référence de la configuration.
 
 ---

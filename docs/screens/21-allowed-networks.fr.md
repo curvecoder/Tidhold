@@ -4,15 +4,14 @@
 
 ![L'onglet des réseaux autorisés avec ses repères numérotés](../images/screens/allowed-networks-annotated.fr.png)
 
-Cet onglet vous permet de choisir les réseaux depuis lesquels Tidhold répond. Au départ, les deux listes sont vides et
-tous les réseaux sont autorisés. Quel que soit le contenu des listes, les liens que vous envoyez restent accessibles à
-tous.
+Vous choisissez ici les réseaux auxquels Tidhold répond. Au départ, les deux listes sont vides et tous les réseaux sont
+autorisés. Les liens que vous envoyez restent ouverts à tous, même si vous remplissez ces listes.
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | Votre adresse | L'adresse que Tidhold voit pour vous. Toute liste non vide doit la contenir. |
-| <kbd>2</kbd> | **Administration** | Si cette liste n'est pas vide, les écrans d'administration ne répondent qu'à ces réseaux. |
-| <kbd>3</kbd> | **Espace connecté** | Si cette liste n'est pas vide, la connexion et toutes les pages des utilisateurs connectés ne répondent qu'à ces réseaux. |
+| <kbd>1</kbd> | Votre adresse | L'adresse avec laquelle Tidhold vous voit. Une liste qui n'est pas vide doit la contenir, seule ou dans un réseau. |
+| <kbd>2</kbd> | **Administration** | Les seuls réseaux qui peuvent ouvrir les écrans d'administration. Si la liste est vide, tous le peuvent. |
+| <kbd>3</kbd> | **Espace connecté** | Les seuls réseaux d'où l'on peut se connecter et utiliser son compte. Si la liste est vide, tous le peuvent. |
 | <kbd>4</kbd> | Un réseau autorisé | Un réseau, par exemple `192.168.1.0/24`, ou une adresse seule. |
 | <kbd>5</kbd> | **Retirer** | Retire le réseau de la liste. |
 | <kbd>6</kbd> | **Réseau ou adresse** | Le réseau à ajouter. |
@@ -21,14 +20,14 @@ tous.
 
 ## Remarques
 
-- Chaque modification vous demande de nouveau votre mot de passe et votre second facteur. Elle apparaît ensuite dans
-  l'activité des autres administrateurs.
-- Tidhold refuse une liste qui ne contient pas votre propre adresse, pour que vous ne vous fermiez pas l'accès.
-- Si le fichier de réglages définit les réseaux de l'administration, ce sont eux qui s'appliquent. L'onglet se contente
-  alors de les afficher.
-- Les liens partagés, les liens de dépôt et les contrôles d'état restent accessibles depuis n'importe quel réseau.
-- Si vous perdez l'accès après un changement d'adresse, exécutez `tidholdctl allowed-networks clear` sur le serveur.
-  Voir [Réseaux autorisés](../configuration.fr.md#réseaux-autorisés) dans la référence de la configuration.
+- À chaque modification, Tidhold vous redemande votre mot de passe et votre second facteur. Les autres administrateurs
+  voient ensuite le changement dans leur activité.
+- Une liste où votre propre adresse ne figure pas est refusée. Vous ne risquez donc pas de vous retrouver dehors.
+- Si les réseaux de l'administration sont définis dans le fichier de réglages, ce sont eux qui comptent. L'onglet les
+  affiche, mais vous ne pouvez pas les modifier ici.
+- Les liens partagés, les liens de dépôt et les contrôles d'état répondent toujours à tous les réseaux.
+- Si votre adresse change et que vous n'avez plus accès à Tidhold, lancez `tidholdctl allowed-networks clear` sur le
+  serveur. Voir [Réseaux autorisés](../configuration.fr.md#réseaux-autorisés) dans la référence de la configuration.
 
 ---
 

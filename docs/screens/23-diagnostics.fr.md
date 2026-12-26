@@ -6,21 +6,20 @@
 
 | Repère | Élément | Rôle |
 |---|---|---|
-| <kbd>1</kbd> | Informations | La version, l'heure de démarrage, la mémoire, l'environnement d'exécution, le dossier de données, le trajet des requêtes jusqu'au serveur par le proxy, les aperçus et les erreurs récentes. |
-| <kbd>2</kbd> | **Contrôles** | Les contrôles d'état du serveur : dossier de données, base de données, espace libre et emplacements de stockage. |
-| <kbd>3</kbd> | **Télécharger le rapport** | Télécharge ces informations dans un fichier. Le rapport ne contient ni mot de passe ni jeton : vous pouvez le joindre à une demande d'aide. |
-| <kbd>4</kbd> | **Actualiser** | Relance les contrôles. |
-| <kbd>5</kbd> | **Notifications** | La destination des alertes. **Envoyer une notification de test** vérifie chaque canal. |
+| <kbd>1</kbd> | Informations | La version, l'heure de démarrage, la mémoire, l'environnement d'exécution, le dossier de données, le passage des requêtes par le proxy, les aperçus et les erreurs récentes. |
+| <kbd>2</kbd> | **Contrôles** | Ce que le serveur vérifie : le dossier de données, la base de données, l'espace libre et les emplacements de stockage. |
+| <kbd>3</kbd> | **Télécharger le rapport** | Enregistre ces informations dans un fichier. Il ne contient ni mot de passe ni jeton : vous pouvez le joindre à une demande d'aide. |
+| <kbd>4</kbd> | **Actualiser** | Refait les contrôles. |
+| <kbd>5</kbd> | **Notifications** | Où partent les alertes. Cliquez sur **Envoyer une notification de test** pour vérifier que chaque canal fonctionne. |
 
 ## Remarques
 
 - La ligne **Proxy** indique si le serveur fait confiance au reverse proxy placé devant lui. Si elle signale un proxy
-  non approuvé, tous les clients apparaissent sous une seule et même adresse. La protection contre les essais de mots de
-  passe en est affaiblie. Voir [Reverse proxy](../configuration.fr.md#reverse-proxy) dans la référence de la
-  configuration.
-- Si une mise à jour a échoué et que le serveur est revenu à la version précédente, une ligne **Dernière mise à jour**
-  le signale.
-- Les alertes et leurs canaux sont décrits dans [Diagnostic et notifications](../operations/notifications.fr.md).
+  non approuvé, Tidhold voit tous les visiteurs sous la même adresse et vous protège moins bien contre ceux qui essaient
+  des mots de passe. Voir [Reverse proxy](../configuration.fr.md#reverse-proxy) dans la référence de la configuration.
+- Une ligne **Dernière mise à jour** apparaît quand une mise à jour a échoué et que le serveur est revenu à la version
+  précédente.
+- Pour choisir les alertes et leurs canaux, voir [Diagnostic et notifications](../operations/notifications.fr.md).
 
 ---
 

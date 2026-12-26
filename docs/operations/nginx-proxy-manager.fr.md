@@ -1,32 +1,35 @@
 # Placer Tidhold derrière Nginx Proxy Manager
 
-Nginx Proxy Manager (NPM) reçoit les requêtes HTTPS et les transmet à Tidhold. Ses réglages par défaut sont prévus pour
-des pages web, pas pour des transferts de fichiers :
+Nginx Proxy Manager (NPM) reçoit les requêtes HTTPS et les transmet à Tidhold. Il est réglé au départ pour des pages
+web, pas pour des transferts de fichiers :
 
 - il refuse les requêtes de plus de 1 Mo ;
 - il recopie chaque envoi sur son propre disque avant de le transmettre.
 
-Cette page explique comment le régler pour Tidhold.
+Voici comment l'adapter à Tidhold.
 
 ## Déclarer le proxy à Tidhold
 
-Dans `Tidhold:ReverseProxy:KnownProxies`, indiquez l'adresse de la machine NPM telle que Tidhold la voit. Sans ce
-réglage, Tidhold ignore l'en-tête `X-Forwarded-For` et toutes les requêtes semblent venir de NPM. La limitation de
-débit, le verrouillage des comptes et fail2ban viseraient alors le proxy au lieu du client.
+Inscrivez dans `Tidhold:ReverseProxy:KnownProxies` l'adresse de la machine NPM, telle que Tidhold la voit. Tant que vous
+ne l'avez pas fait :
 
-Tant que le proxy n'est pas déclaré, Tidhold voit aussi chaque requête comme du HTTP simple. Ses cookies de connexion ne
-circulent qu'en HTTPS : au lieu de l'interface, le navigateur reçoit une page intitulée « Ouvrez Tidhold par son adresse
-HTTPS », avec le code 400. La même page s'affiche quand on ouvre l'adresse de Tidhold lui-même, sans passer par NPM.
-`/health/live` et `/health/ready` restent joignables en HTTP simple pour `tidholdctl` et la supervision.
+- Tidhold ignore l'en-tête `X-Forwarded-For`, et croit que toutes les requêtes viennent de NPM. La limitation de débit,
+  le verrouillage des comptes et fail2ban s'en prendraient alors au proxy, et non au client fautif.
+- L'interface ne s'ouvre pas. Tidhold prend chaque requête pour du HTTP simple, alors que ses cookies de connexion ne
+  circulent qu'en HTTPS. Le navigateur affiche une page intitulée « Ouvrez Tidhold par son adresse HTTPS », avec le
+  code 400.
+
+La même page apparaît si vous ouvrez l'adresse de Tidhold lui-même, sans passer par NPM. Seuls `/health/live` et
+`/health/ready` répondent en HTTP simple, pour `tidholdctl` et la supervision.
 
 ## Réglages de l'hôte proxy
 
 1. Dans NPM, ouvrez l'hôte proxy de Tidhold. Dans **Scheme**, choisissez `http`, avec l'adresse et le port de Tidhold
-   (`5000` par défaut). C'est NPM qui gère HTTPS : il transmet `X-Forwarded-Proto: https`, que Tidhold prend en compte
-   parce que NPM figure dans `KnownProxies`. Entre NPM et Tidhold, la liaison est protégée par le pare-feu, qui ne
-   laisse que NPM accéder à ce port. Activez aussi **Block Common Exploits** et **Websockets Support**.
-2. Dans l'onglet **SSL**, choisissez le certificat, puis activez **Force SSL** et **HTTP/2 Support**. N'activez pas
-   HSTS dans NPM : Tidhold l'envoie lui-même (`Tidhold:Hsts`).
+   (`5000` par défaut). HTTPS s'arrête à NPM, qui le signale à Tidhold avec `X-Forwarded-Proto: https`. Tidhold en tient
+   compte parce que NPM figure dans `KnownProxies`. Entre les deux, c'est le pare-feu qui protège la liaison : il ne
+   doit laisser que NPM accéder à ce port. Activez aussi **Block Common Exploits** et **Websockets Support**.
+2. Dans l'onglet **SSL**, choisissez le certificat, puis activez **Force SSL** et **HTTP/2 Support**. Laissez HSTS
+   désactivé : Tidhold l'envoie lui-même (`Tidhold:Hsts`).
 3. Dans l'onglet **Advanced**, collez :
 
    ```nginx
@@ -43,7 +46,7 @@ HTTPS », avec le code 400. La même page s'affiche quand on ouvre l'adresse de 
    proxy_send_timeout 3600s;
    ```
 
-4. Enregistrez. Pour vérifier les réglages, envoyez un fichier de plus de 1 Mo depuis l'interface de Tidhold.
+4. Enregistrez, puis envoyez un fichier de plus de 1 Mo depuis l'interface de Tidhold pour vérifier que tout passe.
 
 ## En cas de problème
 
@@ -52,8 +55,8 @@ HTTPS », avec le code 400. La même page s'affiche quand on ouvre l'adresse de 
 | Les envois de plus de 1 Mo échouent avec l'erreur nginx « 413 Request Entity Too Large » | `client_max_body_size` est absent ou trop petit. |
 | Les gros envois s'interrompent au bout de 60 secondes | `proxy_read_timeout` est absent. |
 | Le disque de NPM se remplit pendant les gros envois | `proxy_request_buffering off` est absent. |
-| Les messages de la discussion n'apparaissent qu'après un rechargement, ou en retard | Un intermédiaire retient le flux d'événements entre le navigateur et Tidhold. Vérifiez que `proxy_buffering off` est présent, et qu'aucun autre proxy ou CDN placé devant ne met les réponses en mémoire tampon. Tidhold envoie aussi `X-Accel-Buffering: no`. |
-| Un client WebDAV ne parvient pas à se connecter, ou tous les dossiers semblent vides | Un intermédiaire placé devant Tidhold refuse les méthodes WebDAV (`PROPFIND`, `MKCOL`, `MOVE`, `COPY`, `LOCK`) ou supprime les en-têtes `Authorization`, `Depth`, `Destination` et `Overwrite`. NPM les transmet tels quels, mais un CDN ou un pare-feu applicatif placé devant peut les bloquer. |
+| Les messages de la discussion n'apparaissent qu'après un rechargement, ou en retard | Quelque chose retient le flux d'événements entre Tidhold et le navigateur. Vérifiez que `proxy_buffering off` est présent, et qu'aucun autre proxy ou CDN placé devant ne garde les réponses en mémoire tampon. De son côté, Tidhold envoie `X-Accel-Buffering: no`. |
+| Un client WebDAV ne parvient pas à se connecter, ou tous les dossiers semblent vides | Un CDN ou un pare-feu applicatif placé devant NPM refuse les méthodes WebDAV (`PROPFIND`, `MKCOL`, `MOVE`, `COPY`, `LOCK`), ou supprime les en-têtes `Authorization`, `Depth`, `Destination` et `Overwrite`. NPM, lui, les transmet tels quels. |
 | Tidhold répond 413 avec un problème au format JSON | Le fichier dépasse `Tidhold:Files:MaximumUploadBytes`. |
-| Tidhold répond 507 | Une fois le fichier écrit, il resterait sur le disque de l'emplacement de stockage moins d'espace libre que `Tidhold:Storage:MinimumFreeSpaceMegabytes`. |
-| Une page « Ouvrez Tidhold par son adresse HTTPS » avec le code 400 | Le serveur a reçu la requête en HTTP simple. Soit le navigateur a ouvert l'adresse propre de Tidhold, comme `http://192.168.1.20:5000`, au lieu de l'adresse HTTPS de NPM. Soit la requête est bien passée par NPM, mais NPM ne figure pas dans `Tidhold:ReverseProxy:KnownProxies` (ni dans `KnownNetworks`) : Tidhold ignore alors son `X-Forwarded-Proto: https`. Déclarez l'adresse de NPM telle que Tidhold la voit, vérifiez que NPM envoie `X-Forwarded-Proto`, puis redémarrez Tidhold. Le journal donne l'adresse d'un proxy non déclaré qui envoie `X-Forwarded-For`. Les appels de l'API reçoivent le même texte sous forme de problème JSON. |
+| Tidhold répond 507 | Le disque est presque plein. Avec ce fichier, il y resterait moins d'espace libre que `Tidhold:Storage:MinimumFreeSpaceMegabytes`. |
+| Une page « Ouvrez Tidhold par son adresse HTTPS » avec le code 400 | Vous avez peut-être ouvert l'adresse de Tidhold lui-même, comme `http://192.168.1.20:5000` : prenez l'adresse HTTPS de NPM. Si vous êtes bien passé par NPM, il manque dans `Tidhold:ReverseProxy:KnownProxies` (ou dans `KnownNetworks`), et Tidhold ignore son `X-Forwarded-Proto: https`. Déclarez son adresse telle que Tidhold la voit, vérifiez que NPM envoie `X-Forwarded-Proto`, puis redémarrez Tidhold. Pour trouver cette adresse, lisez le journal : il cite tout proxy non déclaré qui envoie `X-Forwarded-For`. Les appels de l'API reçoivent le même texte, sous forme de problème JSON. |
