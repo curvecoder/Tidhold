@@ -26,6 +26,18 @@ sa propre fenêtre, comme une application.
 | <kbd>2</kbd> | Rubriques | Les mêmes rubriques que sur un ordinateur. En choisir une l'ouvre et referme le menu. |
 | <kbd>3</kbd> | Jauge de stockage | L'espace que vous utilisez, et votre limite si vous en avez une. |
 
+## Lire un document sur un téléphone
+
+Sur un téléphone, **Aperçu** affiche les pages d'un PDF ou d'un document bureautique directement dans Tidhold, sans quitter
+l'application. Faites défiler pour tourner les pages.
+
+- **Agrandir** et **Réduire** changent la taille des pages. Une fois agrandie, une page se déplace du doigt.
+- **Télécharger** enregistre le fichier d'origine sur le téléphone, par exemple pour y chercher un mot ou copier du texte,
+  ce que cet affichage ne permet pas.
+- **Fermer la visionneuse** ramène à la liste des fichiers.
+
+Le premier document s'ouvre un peu plus lentement, le temps de charger la visionneuse (environ 2 Mo).
+
 ## Installer l'application
 
 ![La partie de la page du compte qui installe l'application, sur un téléphone, avec ses repères numérotés](../images/screens/phone-account-annotated.fr.png)

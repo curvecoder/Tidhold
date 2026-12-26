@@ -38,7 +38,7 @@ clavier se déplacent dans le menu, et <kbd>Échap</kbd> le referme.
 | **Écouter le dossier à partir d'ici** | Fichiers de musique | Joue les morceaux du dossier, en commençant par celui-ci. Voir [Lecteur de musique](03-gallery-and-viewer.fr.md#lecteur-de-musique). |
 | **Ajouter à la file d'attente** | Fichiers de musique | Ajoute le morceau à la fin de la file d'attente du lecteur. |
 | **Télécharger en .zip** | Dossiers | Télécharge le dossier dans une archive `.zip`. |
-| **Aperçu** | Documents bureautiques, si le serveur produit des aperçus | Ouvre le document en PDF dans un nouvel onglet. |
+| **Aperçu** | Documents bureautiques, si le serveur produit des aperçus | Ouvre le document en PDF dans un nouvel onglet. Sur un téléphone ou dans l'application installée, il s'affiche [dans Tidhold](15-phone-app.fr.md#lire-un-document-sur-un-téléphone). |
 | **Versions** | Fichiers | Affiche les contenus antérieurs du fichier. Voir [Versions](05-versions.fr.md). |
 | **Modifier** | Fichiers texte | Ouvre le fichier dans l'éditeur de texte, avec un aperçu pour le Markdown. Voir [Modifier un fichier texte](#modifier-un-fichier-texte). |
 | **Partager avec des personnes** | Dossiers | Donne accès au dossier à d'autres comptes. Voir [Partager un dossier](08-share-panel.fr.md). |

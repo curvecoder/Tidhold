@@ -37,6 +37,7 @@
     hasThumbnail = false,
     hasPreview = false,
     onOpen,
+    onPreview,
     onPlayFolder,
     onEnqueue,
   }: {
@@ -58,6 +59,8 @@
     hasPreview?: boolean
     /** Opens the file in the viewer, or plays a song in the player bar, instead of downloading it. */
     onOpen?: () => void
+    /** Shows the document inside Tidhold instead of a new tab of the browser. */
+    onPreview?: () => void
     /** Plays the songs of the folder, from this one. */
     onPlayFolder?: () => void
     /** Adds the song at the end of the player's queue. */
@@ -68,6 +71,13 @@
     if (onOpen !== undefined) {
       event.preventDefault()
       onOpen()
+    }
+  }
+
+  function preview(event: MouseEvent) {
+    if (onPreview !== undefined) {
+      event.preventDefault()
+      onPreview()
     }
   }
 
@@ -150,7 +160,7 @@
           <a class="button icon" href={archiveUrl(path, share)} download aria-label={t('entry.download-zip-label', { name: entry.name })} title={t('entry.download-zip')}><FolderDown {...glyph} /></a>
         {/if}
         {#if hasPreview}
-          <a class="button icon" href={previewUrl(path, share)} target="_blank" rel="noopener" aria-label={t('entry.preview-label', { name: entry.name })} title={t('entry.preview')}><Eye {...glyph} /></a>
+          <a class="button icon" href={previewUrl(path, share)} target="_blank" rel="noopener" onclick={preview} aria-label={t('entry.preview-label', { name: entry.name })} title={t('entry.preview')}><Eye {...glyph} /></a>
         {/if}
         {#if onEdit !== undefined}
           <button type="button" class="icon" onclick={onEdit} aria-label={t('entry.edit-label', { name: entry.name })} title={t('entry.edit')}><FilePen {...glyph} /></button>

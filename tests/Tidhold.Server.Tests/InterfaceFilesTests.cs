@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
 
 namespace Tidhold.Server.Tests;
 
@@ -32,6 +33,21 @@ public sealed class InterfaceFilesTests
         (response.Headers.CacheControl?.Public ?? false).Should().BeTrue();
         (response.Headers.CacheControl?.MaxAge).Should().Be(TimeSpan.FromDays(365));
         response.Headers.GetValues("Cache-Control").Should().ContainSingle().Which.Should().Contain("immutable", "a hashed asset never changes under its name");
+    }
+
+    [Theory]
+    [InlineData("pdf.worker", ".mjs", "text/javascript")]
+    [InlineData("Foxit", ".pfb", "application/octet-stream")]
+    [InlineData("Adobe-Japan1", ".bcmap", "application/octet-stream")]
+    public async Task DocumentViewerFile_WhenServed_HasATypeTheBrowserAccepts(string start, string extension, string type)
+    {
+        using var factory = new TidholdServerFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(ViewerFileOf(factory, start, extension), TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        (response.Content.Headers.ContentType?.MediaType).Should().Be(type, "an unknown extension would get the page of the interface instead of the file");
     }
 
     [Fact]
@@ -98,6 +114,19 @@ public sealed class InterfaceFilesTests
         (response.Content.Headers.ContentType?.MediaType).Should().Be("text/javascript", "a browser registers a worker only from a script type");
         (response.Headers.CacheControl?.NoCache ?? false).Should().BeTrue("a new release must replace the worker, which names the files of its release");
     }
+
+    private static Uri ViewerFileOf(TidholdServerFactory factory, string start, string extension)
+    {
+        var files = factory.Services.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider;
+        return FilesBelow(files, "assets")
+            .Where(path => Path.GetFileName(path).StartsWith(start, StringComparison.Ordinal) && path.EndsWith(extension, StringComparison.Ordinal))
+            .Select(path => new Uri($"/{path}", UriKind.Relative))
+            .First();
+    }
+
+    private static IEnumerable<string> FilesBelow(IFileProvider files, string folder) =>
+        files.GetDirectoryContents(folder).SelectMany(entry =>
+            entry.IsDirectory ? FilesBelow(files, $"{folder}/{entry.Name}") : [$"{folder}/{entry.Name}"]);
 
     private static Uri AssetOf(TidholdServerFactory factory)
     {

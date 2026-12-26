@@ -38,7 +38,7 @@ through the menu and <kbd>Esc</kbd> closes it.
 | **Play the folder from here** | Music files | Plays the songs of the folder, starting with this one. See [Music player](03-gallery-and-viewer.md#music-player). |
 | **Add to the queue** | Music files | Adds the song at the end of the music player's queue. |
 | **Download as .zip** | Folders | Downloads the folder as a `.zip` archive. |
-| **Preview** | Office documents, when the server makes previews | Opens a PDF view of the document in a new tab. |
+| **Preview** | Office documents, when the server makes previews | Opens a PDF view of the document in a new tab. On a phone, or in the installed app, it opens [inside Tidhold](15-phone-app.md#read-a-document-on-a-phone). |
 | **Versions** | Files | Lists the earlier contents of the file. See [Versions](05-versions.md). |
 | **Edit** | Text files | Opens the file in the text editor, with a preview for Markdown. See [Edit a text file](#edit-a-text-file). |
 | **Share with people** | Folders | Gives other accounts access to the folder. See [Share a folder](08-share-panel.md). |

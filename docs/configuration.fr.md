@@ -311,7 +311,8 @@ Tidhold crée les miniatures des images avec libvips (ADR 0011).
 
 ## Aperçus
 
-Tidhold affiche un aperçu PDF des documents dans la visionneuse PDF du navigateur (ADR 0011). Les documents
+Tidhold affiche un aperçu PDF des documents, dans la visionneuse PDF du navigateur (ADR 0011) ou, sur un téléphone et dans l'application
+installée, dans la sienne (ADR 0058). Les documents
 bureautiques passent par LibreOffice. Pour en savoir plus, consultez le [guide des aperçus](operations/previews.fr.md).
 
 | Réglage | Défaut | Description |

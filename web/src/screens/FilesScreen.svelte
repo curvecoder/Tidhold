@@ -4,6 +4,7 @@
   // Panels opened from a row, fetched the first time one opens rather than with the first page.
   const linkPanel = new LazyPart(() => import('../components/LinkPanel.svelte'))
   const mediaViewer = new LazyPart(() => import('../components/MediaViewer.svelte'))
+  const documentViewer = new LazyPart(() => import('../components/DocumentViewer.svelte'))
   const sharePanel = new LazyPart(() => import('../components/SharePanel.svelte'))
   const textEditor = new LazyPart(() => import('../components/TextEditor.svelte'))
   const versionsPanel = new LazyPart(() => import('../components/VersionsPanel.svelte'))
@@ -21,6 +22,7 @@
   import { t, tn } from '../lib/i18n.svelte'
   import { kindOf } from '../lib/kinds'
   import { mediaKind, readView, viewStorageKey, type FilesView, type MediaItem } from '../lib/media'
+  import { currentDocumentEnvironment, opensInTidhold } from '../lib/documents'
   import { hasExtension, thumbnailUrl } from '../lib/previews'
   import { hrefOf } from '../lib/router'
   import { PendingQuestion } from '../lib/questions.svelte'
@@ -54,6 +56,8 @@
   let capabilities = $state<PreviewCapabilities>({ thumbnailExtensions: [], previewExtensions: [], mediaTypes: {} })
   let view = $state<FilesView>(readView(localStorage.getItem(viewStorageKey)))
   let viewing = $state<number | null>(null)
+  let reading = $state<{ path: string; name: string } | null>(null)
+  const readsInTidhold = opensInTidhold(currentDocumentEnvironment())
   // Photos and videos of the folder, in its order: the viewer moves through them only. Music goes to the player bar.
   const media = $derived<MediaItem[]>(
     (listing?.entries ?? []).flatMap((entry) => {
@@ -131,6 +135,7 @@
     versioning = null
     editing = null
     viewing = null
+    reading = null
     void load()
   })
 
@@ -438,6 +443,7 @@
             hasThumbnail={!entry.isFolder && hasExtension(entry.name, capabilities.thumbnailExtensions)}
             hasPreview={!entry.isFolder && hasExtension(entry.name, capabilities.previewExtensions)}
             onOpen={opener(entry)}
+            onPreview={readsInTidhold ? () => (reading = { path: joinPath(path, entry.name), name: entry.name }) : undefined}
             onPlayFolder={trackOf(entry) >= 0 ? () => player.playFolder(tracks, trackOf(entry)) : undefined}
             onEnqueue={trackOf(entry) >= 0 ? () => player.enqueue(tracks[trackOf(entry)]) : undefined}
             onShare={listing.access === 'owner' && share === undefined ? () => (sharing = joinPath(path, entry.name)) : undefined}
@@ -478,6 +484,11 @@
 {#if viewing !== null && media.length > 0}
   {@const start = Math.min(viewing, media.length - 1)}
   <LazyView part={mediaViewer}>{#snippet children(MediaViewer)}<MediaViewer items={media} {start} {share} onClose={() => (viewing = null)} />{/snippet}</LazyView>
+{/if}
+
+{#if reading !== null}
+  {@const file = reading}
+  <LazyView part={documentViewer}>{#snippet children(DocumentViewer)}<DocumentViewer path={file.path} name={file.name} {share} onClose={() => (reading = null)} />{/snippet}</LazyView>
 {/if}
 
 </div>

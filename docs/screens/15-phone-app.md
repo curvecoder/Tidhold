@@ -25,6 +25,18 @@ Tidhold adapts to a phone screen. It can also be installed on the home screen an
 | <kbd>2</kbd> | Sections | The same sections as on a computer. Choosing one opens it and closes the menu. |
 | <kbd>3</kbd> | Storage gauge | The space you use, and your limit when you have one. |
 
+## Read a document on a phone
+
+On a phone, **Preview** shows the pages of a PDF or office document right inside Tidhold, so you never leave the app.
+Scroll to move through the pages.
+
+- **Zoom in** and **Zoom out** change the size of the pages. Drag an enlarged page with a finger to move it.
+- **Download** saves the original file on the phone. Use it to search the document or copy text, which this view cannot
+  do.
+- **Close the viewer** returns to the list of files.
+
+The first document takes a little longer to open, while the viewer itself loads (about 2 MB).
+
 ## Install the app
 
 ![The installable app section on a phone with numbered markers](../images/screens/phone-account-annotated.en.png)

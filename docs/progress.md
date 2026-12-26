@@ -331,3 +331,10 @@
 - Schemathesis found that API errors without a body broke the documented `application/problem+json`. `ProblemBodies`
   now gives them one, with translated titles since the interface shows them.
 - The example network of the docs, tests and screenshots is now `192.168.1.0/24`.
+
+## 2026-12-26: documents on phones (after v0.11.0)
+
+- Reported by the maintainer on 0.11.0: on a phone, the preview of a `.docx` or a `.pdf` answers 401. The new tab opened
+  from the installed app does not carry the session.
+- Phones and installed apps now show documents inside Tidhold with PDF.js (ADR 0058). Tested in a browser that emulates a
+  phone, not yet on a real one.

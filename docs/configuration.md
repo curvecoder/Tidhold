@@ -272,7 +272,7 @@ Thumbnails of images, made with libvips (ADR 0011).
 
 ## Previews
 
-PDF previews of documents, shown by the browser's own PDF viewer (ADR 0011). Office documents need LibreOffice. See the
+PDF previews of documents, shown by the browser's own PDF viewer (ADR 0011) or, on a phone and in the installed app, by Tidhold's (ADR 0058). Office documents need LibreOffice. See the
 [previews guide](operations/previews.md).
 
 | Setting | Default | Description |

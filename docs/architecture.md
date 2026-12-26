@@ -421,7 +421,7 @@ release with `get-tidhold.sh` in a throwaway Debian container and checks that it
 | Storage and files | [0003](adr/0003-storage-model.md), [0008](adr/0008-file-storage-and-access.md), [0013](adr/0013-moving-a-home-between-locations.md), [0019](adr/0019-trash.md), [0021](adr/0021-storage-quotas.md), [0028](adr/0028-file-versions.md), [0030](adr/0030-search-by-name.md) |
 | Sharing and links | [0009](adr/0009-shares-between-users.md), [0010](adr/0010-public-links.md), [0032](adr/0032-drop-links.md) |
 | Accounts and security | [0005](adr/0005-security-baseline.md), [0006](adr/0006-accounts-and-sign-in.md), [0016](adr/0016-data-protection-keys.md), [0020](adr/0020-account-deletion.md), [0022](adr/0022-secrets-at-rest.md) |
-| Previews and media | [0011](adr/0011-thumbnails-and-previews.md), [0018](adr/0018-thumbnails-in-a-separate-process.md), [0033](adr/0033-media-in-the-browser.md) |
+| Previews and media | [0011](adr/0011-thumbnails-and-previews.md), [0018](adr/0018-thumbnails-in-a-separate-process.md), [0033](adr/0033-media-in-the-browser.md), [0058](adr/0058-documents-shown-inside-tidhold-on-phones.md) |
 | WebDAV | [0027](adr/0027-webdav-with-app-passwords.md), [0029](adr/0029-webdav-shares-and-locks.md) |
 | Chat and activity | [0026](adr/0026-chat-module.md), [0034](adr/0034-activity-and-notifications.md) |
 | Operations and settings | [0023](adr/0023-diagnostics-and-notifications.md), [0024](adr/0024-settings-from-the-administration.md) |

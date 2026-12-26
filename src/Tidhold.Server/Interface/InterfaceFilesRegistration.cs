@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Mime;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
@@ -36,8 +37,14 @@ internal static class InterfaceFilesRegistration
     {
         var assetCache = app.Services.GetRequiredService<IOptions<InterfaceOptions>>().Value.AssetCacheDuration;
         var hashedFiles = $"public, max-age={((long)assetCache.TotalSeconds).ToString(CultureInfo.InvariantCulture)}, immutable";
+        var types = new FileExtensionContentTypeProvider();
+
+        // Fonts and character maps of the document viewer (ADR 0058). A file of an unknown type is not served.
+        types.Mappings[".pfb"] = MediaTypeNames.Application.Octet;
+        types.Mappings[".bcmap"] = MediaTypeNames.Application.Octet;
         return new StaticFileOptions
         {
+            ContentTypeProvider = types,
             OnPrepareResponse = context => context.Context.Response.Headers[HeaderNames.CacheControl] =
                 context.Context.Request.Path.StartsWithSegments(HashedFolder, StringComparison.Ordinal)
                     ? hashedFiles

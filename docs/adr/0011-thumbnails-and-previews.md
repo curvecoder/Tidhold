@@ -1,7 +1,8 @@
 # ADR-0011: Thumbnails with libvips, document previews with LibreOffice on demand
 
 **Date**: 2026-12-19
-**Status**: accepted. Images are decoded in a separate process since ADR 0018
+**Status**: accepted. Images are decoded in a separate process since ADR 0018. Phones show documents inside Tidhold since
+ADR 0058
 **Deciders**: curvecoder, Claude
 
 ## Context
