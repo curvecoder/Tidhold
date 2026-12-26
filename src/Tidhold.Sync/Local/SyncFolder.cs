@@ -17,15 +17,32 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     public const string OwnFolderName = ".tidhold-sync";
 
     private const string IdentityFile = "folder-id";
+    private const string MarkFile = "mark";
     private const string TrashDayFormat = "yyyy-MM-dd";
 
     public string Root { get; } = Path.GetFullPath(root);
 
     /// <summary>
-    /// The day written on what goes to the trash. It comes from the server when it is known: a computer without a battery
-    /// starts years back, and its trash would be emptied at the next start.
+    /// The day written on what goes to the trash: the later one of the computer and of the server. A clock that is years
+    /// behind, on either side, would have the trash emptied at once.
     /// </summary>
     public DateOnly Today { get; set; } = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+
+    /// <summary>
+    /// The mark of the last round that changed something, also kept in the database, or null. The two differ when one of them
+    /// comes from a backup.
+    /// </summary>
+    public string? ReadMark()
+    {
+        var file = Path.Combine(OwnFolder, MarkFile);
+        return File.Exists(file) ? File.ReadAllText(file) : null;
+    }
+
+    public void WriteMark(string mark)
+    {
+        RefuseLink(OwnFolder);
+        File.WriteAllText(Path.Combine(OwnFolder, MarkFile), mark);
+    }
 
     /// <summary>
     /// The folders below this one where another disk is mounted. They are left alone: without their disk, they would look

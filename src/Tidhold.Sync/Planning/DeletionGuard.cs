@@ -7,9 +7,21 @@ namespace Tidhold.Sync.Planning;
 internal sealed record DeletionGuard(int MaximumDeletions, int MaximumDeletedPercent, int MinimumForPercent)
 {
     /// <summary>Whether the operations delete too much on one side to run without a person's agreement.</summary>
-    public bool Stops(IReadOnlyCollection<SyncOperation> operations, int agreedCount) =>
-        IsTooMany(operations.Count(operation => operation.Action == SyncAction.DeleteLocal), agreedCount)
-        || IsTooMany(operations.Count(operation => operation.Action == SyncAction.DeleteRemote), agreedCount);
+    /// <param name="operations">The plan.</param>
+    /// <param name="agreedCount">Entries both sides hold.</param>
+    /// <param name="agreedFiles">How many of them are files. Losing all of them is always asked about.</param>
+    public bool Stops(IReadOnlyCollection<SyncOperation> operations, int agreedCount, int agreedFiles)
+    {
+        var local = operations.Where(operation => operation.Action == SyncAction.DeleteLocal).ToList();
+        var remote = operations.Where(operation => operation.Action == SyncAction.DeleteRemote).ToList();
+        return IsTooMany(local.Count, agreedCount)
+            || IsTooMany(remote.Count, agreedCount)
+            || IsAll(local.Count(operation => operation.Stamp.Length > 0), agreedFiles)
+            || IsAll(remote.Count(operation => operation.Tag.Length > 0), agreedFiles);
+    }
+
+    // A person who deletes the only file there is knows it.
+    private static bool IsAll(int deletedFiles, int agreedFiles) => agreedFiles > 1 && deletedFiles >= agreedFiles;
 
     private bool IsTooMany(int deletions, int agreedCount) =>
         deletions > MaximumDeletions || (deletions >= MinimumForPercent && (long)deletions * 100 > (long)agreedCount * MaximumDeletedPercent);

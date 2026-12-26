@@ -54,14 +54,20 @@ that every case can be tested. Its rules:
   to an older backup, even when it still knows the cursor: nothing is deleted, and what is missing is sent again.
 - A file the full listing no longer shows, or shows in an older version, without a line in the journal, is treated the same way.
   A file deleted directly on the disk of the server therefore comes back from the computers. It must be deleted in Tidhold.
-- After a stop that was a cut, one round deletes nothing on the server: the disk may have lost files the database remembers.
+- After a stop that was a cut, the disk may have lost files the database remembers, or brought old versions back. What was
+  agreed on is forgotten wherever the folder differs, before anything else, so both sides are compared again: nothing is
+  deleted, and two versions are both kept. This stays due until a round has read the folder, even over a clean stop.
+- Each round that changes something writes the same mark in the folder and in the database. Two marks that differ mean that
+  one of them comes from a backup of the computer, which is treated like a cut.
+- A renamed file is sent as a move only if its content is the same, by its SHA-256. The same length and date are not enough.
 - A deletion goes to the trash of the other side, never to a permanent removal. On the computer, the trash is a hidden
   folder at the top of the synchronised one, `.tidhold-sync/trash`, on the same disk, so that a rename is enough. It also
-  receives the files a download replaces, and keeps them 30 days by default, counted with the date of the server. It is only
+  receives the files a download replaces, and keeps them 30 days by default, counted with the later date of the computer and the server. It is only
   emptied when both clocks agree.
 - The synchronised folder carries an identity. Without it, or with another one, nothing is done: it is the empty place of an
-  absent disk, or another folder. A folder below it where another disk is mounted is left alone.
-- When a round would delete more than a set number or share of the files, or when the folder is empty or on a disk that is
+  absent disk, or another folder. A folder below it where another disk is mounted is left alone,
+  and what was agreed on there is forgotten.
+- When a round would delete all the files, or more than a set number or share of them, or when the folder is empty or on a disk that is
   no longer there, the client stops and asks.
 - A download is written beside its target, checked, then renamed. A file that changes while it is sent is sent again.
 - Names the other system cannot hold (reserved characters, names that differ only by case) are reported and left alone.

@@ -36,6 +36,11 @@ internal interface ISyncServer
     /// </summary>
     Task<string?> UploadAsync(string path, FileInfo file, string tag, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Gives up the unfinished uploads of files that are gone. The server lets an account have only a few at once.
+    /// </summary>
+    Task GiveUpUploadsAsync(Func<string, bool> isGone, CancellationToken cancellationToken);
+
     /// <summary>Fetches the version <paramref name="tag"/> of a file. Null when the server holds another one.</summary>
     Task<ServerEntry?> DownloadAsync(string path, string tag, string target, CancellationToken cancellationToken);
 
@@ -60,6 +65,9 @@ internal interface IPendingUploads
 {
     /// <summary>The upload under way of a path, with the stamp of the file it was begun for, or null.</summary>
     (Guid Id, string Stamp)? Find(string path);
+
+    /// <summary>Paths of the uploads under way.</summary>
+    IReadOnlyCollection<string> ReadPaths();
 
     void Remember(string path, Guid id, string stamp);
 

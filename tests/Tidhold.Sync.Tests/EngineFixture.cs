@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
@@ -12,6 +13,7 @@ internal sealed class EngineFixture : IDisposable
 {
     private readonly DirectoryInfo _place;
     private readonly bool _isCopy;
+    private readonly string _database;
 
     public EngineFixture(LocalNames? names = null, SyncSettings? settings = null, MemoryServer? server = null)
         : this(Directory.CreateTempSubdirectory("tidhold-sync-tests-"), names, settings, server ?? new MemoryServer(), database: null)
@@ -28,7 +30,8 @@ internal sealed class EngineFixture : IDisposable
         Settings = settings ?? new SyncSettings { SettleTime = TimeSpan.Zero };
         Names = names ?? LocalNames.Of(Settings);
         Folder = new SyncFolder(Root, Names, TimeProvider.System, () => Mounts);
-        Database = new SyncDatabase(database ?? Path.Combine(_place.FullName, "state", "sync.db"));
+        _database = database ?? Path.Combine(_place.FullName, "state", "sync.db");
+        Database = new SyncDatabase(_database);
         if (database is null)
         {
             Database.StartOver(Folder.CreateIdentity());
@@ -60,7 +63,7 @@ internal sealed class EngineFixture : IDisposable
     /// <summary>The next start of the program on the same folder, after a stop or after a cut.</summary>
     public EngineFixture Reopen(bool isCut)
     {
-        var state = Path.Combine(_place.FullName, "state");
+        var state = Path.GetDirectoryName(_database) ?? _place.FullName;
         if (!isCut)
         {
             Database.Dispose();
@@ -77,6 +80,35 @@ internal sealed class EngineFixture : IDisposable
         }
 
         return new EngineFixture(_place, Names, Settings, Server, Path.Combine(copy, "sync.db"));
+    }
+
+    /// <summary>Copies the synchronised folder with what the client keeps in it, as a backup of the computer does.</summary>
+    public string BackUp()
+    {
+        var backup = Path.Combine(_place.FullName, "backup");
+        CopyFolder(Root, backup);
+        return backup;
+    }
+
+    /// <summary>Puts a backup of the synchronised folder back, without the database of the client.</summary>
+    public void Restore(string backup)
+    {
+        Directory.Delete(Root, recursive: true);
+        CopyFolder(backup, Root);
+    }
+
+    private static void CopyFolder(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var folder in Directory.EnumerateDirectories(from))
+        {
+            CopyFolder(folder, Path.Combine(to, Path.GetFileName(folder)));
+        }
+
+        foreach (var file in Directory.EnumerateFiles(from))
+        {
+            File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+        }
     }
 
     public string PathOf(string path) => Path.Combine([Root, .. path.Split('/')]);
@@ -108,6 +140,15 @@ internal sealed class EngineFixture : IDisposable
 internal sealed class MemoryServer : ISyncServer
 {
     private int _version;
+
+    /// <summary>Paths written through the requests, in order. The place in it is the cursor.</summary>
+    public List<string> Journal { get; } = [];
+
+    /// <summary>A file whose download fails, or null.</summary>
+    public string? Unreadable { get; set; }
+
+    /// <summary>Whether the journal says the whole space is gone.</summary>
+    public bool IsTopGone { get; set; }
 
     public SortedDictionary<string, (string? Content, string Tag)> Entries { get; } = new(StringComparer.Ordinal);
 
@@ -151,17 +192,34 @@ internal sealed class MemoryServer : ISyncServer
     }
 
     public Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken) =>
-        Failure is { } problem ? throw new ServerUnavailableException(problem, "The request failed.") : Task.FromResult(new ServerTree("cursor", [.. Entries.Keys.Where(key => !Unlisted.Contains(key)).Where(key => path.Length == 0 || key.StartsWith(path + "/", StringComparison.Ordinal)).Select(Describe)], !IsListingCut));
+        Failure is { } problem ? throw new ServerUnavailableException(problem, "The request failed.") : Task.FromResult(new ServerTree(Cursor, [.. Entries.Keys.Where(key => !Unlisted.Contains(key)).Where(key => path.Length == 0 || key.StartsWith(path + "/", StringComparison.Ordinal)).Select(Describe)], !IsListingCut));
 
-    // The whole home may have changed: the simplest journal that is always right.
-    public Task<ServerChanges> ReadChangesAsync(string cursor, CancellationToken cancellationToken) =>
-        Task.FromResult(new ServerChanges(HasForgotten ? string.Empty : cursor, HasForgotten, More: false, HasForgotten || IsSilent ? [] : [new ServerEntry(string.Empty, EntryKind.Folder)]));
+    // The tests change entries directly: the journal always tells that anything may have changed, then of each write.
+    public Task<ServerChanges> ReadChangesAsync(string cursor, CancellationToken cancellationToken)
+    {
+        if (Failure is { } problem)
+        {
+            throw new ServerUnavailableException(problem, "The request failed.");
+        }
+
+        if (HasForgotten)
+        {
+            return Task.FromResult(new ServerChanges(string.Empty, Reset: true, More: false, []));
+        }
+
+        IEnumerable<ServerEntry> told = [new ServerEntry(string.Empty, IsTopGone ? EntryKind.Missing : EntryKind.Folder), .. Journal.Skip(int.Parse(cursor, CultureInfo.InvariantCulture)).Distinct(StringComparer.Ordinal).Select(Describe)];
+        return Task.FromResult(new ServerChanges(Cursor, Reset: false, More: false, IsSilent ? [] : [.. told]));
+    }
 
     public Task<ServerEntry> ReadEntryAsync(string path, CancellationToken cancellationToken) => Task.FromResult(Describe(path));
 
     public Task<bool> CreateFolderAsync(string path, CancellationToken cancellationToken)
     {
-        Entries.TryAdd(path, (null, string.Empty));
+        if (Entries.TryAdd(path, (null, string.Empty)))
+        {
+            Journal.Add(path);
+        }
+
         return Task.FromResult(Entries[path].Content is null);
     }
 
@@ -175,11 +233,19 @@ internal sealed class MemoryServer : ISyncServer
         }
 
         Put(path, content);
+        Journal.Add(path);
         return Entries[path].Tag;
     }
 
+    public Task GiveUpUploadsAsync(Func<string, bool> isGone, CancellationToken cancellationToken) => Task.CompletedTask;
+
     public async Task<ServerEntry?> DownloadAsync(string path, string tag, string target, CancellationToken cancellationToken)
     {
+        if (string.Equals(path, Unreadable, StringComparison.Ordinal))
+        {
+            throw new SyncException("The server fails on this file.");
+        }
+
         if (!Holds(path, tag) || Entries[path].Content is not { } content)
         {
             return null;
@@ -198,6 +264,7 @@ internal sealed class MemoryServer : ISyncServer
             return Task.FromResult(false);
         }
 
+        Journal.Add(path);
         foreach (var entry in Entries.Keys.Where(key => string.Equals(key, path, StringComparison.Ordinal) || key.StartsWith(path + "/", StringComparison.Ordinal)).ToList())
         {
             Keep(entry);
@@ -215,6 +282,7 @@ internal sealed class MemoryServer : ISyncServer
             return Task.FromResult(false);
         }
 
+        Journal.AddRange([from, to]);
         foreach (var (path, entry) in Entries.Where(entry => string.Equals(entry.Key, from, StringComparison.Ordinal) || entry.Key.StartsWith(from + "/", StringComparison.Ordinal)).ToList())
         {
             Entries.Remove(path);
@@ -230,6 +298,8 @@ internal sealed class MemoryServer : ISyncServer
         onSignal();
         return Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
     }
+
+    private string Cursor => Journal.Count.ToString(CultureInfo.InvariantCulture);
 
     private void Keep(string path)
     {

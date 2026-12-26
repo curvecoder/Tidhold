@@ -60,6 +60,48 @@ public sealed class LinuxFolderTests
     }
 
     [Fact]
+    public void ReadFolder_WhenALinkIsOnTheWay_KeepsTheRealPath()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Making a link needs an administrator on Windows.");
+            return;
+        }
+
+        var place = Directory.CreateTempSubdirectory("tidhold-links-").FullName;
+        Directory.CreateDirectory(Path.Combine(place, "disk", "files"));
+        Directory.CreateSymbolicLink(Path.Combine(place, "second"), Path.Combine(place, "disk"));
+        Directory.CreateSymbolicLink(Path.Combine(place, "first"), Path.Combine(place, "second"));
+
+        var (folder, _) = Profiles.SyncProfile.ReadFolder(Path.Combine(place, "first", "files", "new"), new Profiles.SyncPlaces("/none/config", "/none/data"));
+        Directory.Delete(place, recursive: true);
+
+        folder.Should().Be(Path.Combine(place, "disk", "files", "new"));
+    }
+
+    [Fact]
+    public async Task Round_WhenAPipeIsInTheFolder_LeavesItAloneWithoutWaiting()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows has no such files.");
+            return;
+        }
+
+        using var fixture = new EngineFixture();
+        fixture.Write("empty.txt", string.Empty);
+        using (var make = System.Diagnostics.Process.Start("mkfifo", [fixture.PathOf("pipe")]))
+        {
+            await make.WaitForExitAsync(TestContext.Current.CancellationToken);
+        }
+
+        var result = await fixture.RunAsync();
+
+        fixture.Server.Entries.Keys.Should().Equal("empty.txt");
+        result.Problems.Should().ContainSingle().Which.Path.Should().Be("pipe");
+    }
+
+    [Fact]
     public async Task Round_WhenALinkIsInTheFolder_NeitherFollowsNorSendsIt()
     {
         if (OperatingSystem.IsWindows())

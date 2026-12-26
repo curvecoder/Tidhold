@@ -52,6 +52,11 @@ internal static class LocalScanner
 
         try
         {
+            if (OperatingSystem.IsLinux() && file.Length == 0 && LinuxSpecialFile.IsAt(file.FullName))
+            {
+                return new LocalEntry(EntryKind.Unavailable);
+            }
+
             return new LocalEntry(EntryKind.File, SyncFolder.StampOf(file));
         }
         catch (FileNotFoundException)

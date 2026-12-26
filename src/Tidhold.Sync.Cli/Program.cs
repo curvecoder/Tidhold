@@ -13,10 +13,11 @@ if (command is null)
     return 2;
 }
 
-var places = SyncPlaces.OfThisUser();
+SyncPlaces places;
 Tidhold.Sync.SyncSettings settings;
 try
 {
+    places = SyncPlaces.OfThisUser();
     settings = SettingsLoader.Load(places);
 }
 catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or FormatException)

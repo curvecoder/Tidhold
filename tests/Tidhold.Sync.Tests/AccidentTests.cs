@@ -100,6 +100,157 @@ public sealed class AccidentTests
     }
 
     [Fact]
+    public async Task Round_WhenTheRestoredBackupKnowsOnlyTheFolder_SendsItsFileAgain()
+    {
+        using var fixture = new EngineFixture();
+        await fixture.RunAsync();
+        fixture.Write("f/a.txt", "one");
+        await fixture.RunAsync();
+
+        // The folder was made before the backup, the file after it.
+        fixture.Server.Entries.Remove("f/a.txt");
+        fixture.Server.Journal.Remove("f/a.txt");
+        await fixture.RunAsync();
+
+        fixture.Read().Should().ContainKey("f/a.txt");
+        fixture.Server.Entries.Should().ContainKey("f/a.txt");
+    }
+
+    [Fact]
+    public async Task Round_AfterACutWhenAFileCannotComeBackAtOnce_StillDoesNotDeleteIt()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "one");
+        await fixture.RunAsync();
+        File.Delete(fixture.PathOf("a.txt"));
+        using var reopened = fixture.Reopen(isCut: true);
+
+        fixture.Server.Unreadable = "a.txt";
+        await reopened.RunAsync();
+        fixture.Server.Unreadable = null;
+        await reopened.RunAsync();
+
+        reopened.Read().Should().ContainKey("a.txt");
+        fixture.Server.Entries.Should().ContainKey("a.txt");
+    }
+
+    [Fact]
+    public async Task Round_AfterACutThenACleanStopWithoutTheServer_StillDoesNotDelete()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "one");
+        await fixture.RunAsync();
+        File.Delete(fixture.PathOf("a.txt"));
+        using var offline = fixture.Reopen(isCut: true);
+        fixture.Server.Failure = Remote.ServerProblem.Unreachable;
+        var round = () => offline.RunAsync();
+        await round.Should().ThrowAsync<Remote.ServerUnavailableException>();
+        fixture.Server.Failure = null;
+        using var reopened = offline.Reopen(isCut: false);
+
+        await reopened.RunAsync();
+
+        reopened.Read().Should().ContainKey("a.txt");
+        fixture.Server.Entries.Should().ContainKey("a.txt");
+    }
+
+    [Fact]
+    public async Task Round_AfterACutThatBroughtAnOldVersionBack_KeepsTheNewOneInItsPlace()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "the newest");
+        await fixture.RunAsync();
+        fixture.Write("a.txt", "old");
+        using var reopened = fixture.Reopen(isCut: true);
+
+        await reopened.RunAsync();
+        await reopened.RunAsync();
+
+        fixture.Server.Entries["a.txt"].Content.Should().Be("the newest");
+        reopened.Read().Values.Should().BeEquivalentTo("the newest", "old");
+    }
+
+    [Fact]
+    public async Task Round_WhenTheFolderComesFromABackupOfTheComputer_TakesNothingForTheUsersWork()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "one");
+        await fixture.RunAsync();
+        var backup = fixture.BackUp();
+        fixture.Server.Put("a.txt", "one, then more");
+        fixture.Server.Put("b.txt", "two");
+        await fixture.RunAsync();
+
+        fixture.Restore(backup);
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Server.Entries["a.txt"].Content.Should().Be("one, then more");
+        fixture.Server.Entries.Should().ContainKey("b.txt");
+    }
+
+    [Fact]
+    public async Task Round_WhenADiskMountedOverASynchronisedFolderGoesAway_DeletesNothing()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("Photos/a.jpg", "one");
+        await fixture.RunAsync();
+        fixture.Mounts.Add(fixture.PathOf("Photos"));
+        await fixture.RunAsync();
+
+        // The files had been moved to the disk, and the place it was mounted on is empty.
+        fixture.Mounts.Clear();
+        File.Delete(fixture.PathOf("Photos/a.jpg"));
+        await fixture.RunAsync();
+
+        fixture.Server.Entries.Should().ContainKey("Photos/a.jpg");
+    }
+
+    [Fact]
+    public async Task Round_WhenTheServerSaysTheWholeSpaceIsGone_Stops()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.txt", "one");
+        await fixture.RunAsync();
+        fixture.Server.IsTopGone = true;
+        fixture.Server.Entries.Clear();
+        var round = () => fixture.RunAsync();
+
+        await round.Should().ThrowAsync<Remote.ServerUnavailableException>();
+        fixture.Read().Should().ContainKey("a.txt");
+    }
+
+    [Fact]
+    public async Task Round_WhenEveryFileWouldBeDeleted_AsksFirst()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.txt", "one");
+        fixture.Write("f/b.txt", "two");
+        await fixture.RunAsync();
+        File.Delete(fixture.PathOf("a.txt"));
+        File.Delete(fixture.PathOf("f/b.txt"));
+
+        var result = await fixture.RunAsync();
+
+        result.NeedsAgreement.Should().Be(2);
+        fixture.Server.Entries.Should().ContainKeys("a.txt", "f/b.txt");
+    }
+
+    [Fact]
+    public async Task Trash_WhenTheServerIsYearsBehind_IsDatedByTheComputer()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Date = new DateTimeOffset(2001, 5, 6, 0, 0, 0, TimeSpan.Zero);
+        fixture.Server.Put("a.txt", "one");
+        await fixture.RunAsync();
+        fixture.Server.Entries.Clear();
+
+        await fixture.RunAsync();
+
+        fixture.Read(trash: true).Keys.Should().ContainSingle(path => !path.Contains("/2001-", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Round_AfterACleanStop_DeletesWhatTheUserDeleted()
     {
         using var fixture = new EngineFixture();

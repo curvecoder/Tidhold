@@ -51,6 +51,14 @@ public sealed class SettingsAndProfileTests
         SyncProfile.ReadFolder(Path.Combine(home, "Tidhold"), Places).Folder.Should().Be(Path.Combine(home, "Tidhold"));
     }
 
+    [Fact]
+    public void Of_WhenThePlaceIsRelative_RefusesIt()
+    {
+        var places = () => SyncPlaces.Of("tidhold-sync", "tidhold-sync");
+
+        places.Should().Throw<InvalidOperationException>().WithMessage($"*{SyncPlaces.HomeVariable}*");
+    }
+
     [Theory]
     [InlineData("connect https://x ana folder", true)]
     [InlineData("connect https://x ana", false)]

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Remote;
@@ -81,13 +82,14 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
             return false;
         }
 
+        var hash = await HashOfAsync(file.FullName, cancellationToken).ConfigureAwait(false);
         if (await server.UploadAsync(operation.Path, file, operation.Tag, cancellationToken).ConfigureAwait(false) is not { } tag)
         {
             return false;
         }
 
         // With the stamp from before the upload: a file written meanwhile differs from it, and is sent again.
-        database.Agree(operation.Path, new AgreedEntry(EntryKind.File, operation.Stamp, tag), wroteRemote: true);
+        database.Agree(operation.Path, new AgreedEntry(EntryKind.File, operation.Stamp, tag, hash), wroteRemote: true);
         return true;
     }
 
@@ -101,7 +103,8 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
         var incoming = folder.NewIncomingFile();
         try
         {
-            return await FetchAsync(operation, incoming, cancellationToken).ConfigureAwait(false) && Place(operation, incoming, operation.Stamp);
+            return await FetchAsync(operation, incoming, cancellationToken).ConfigureAwait(false)
+                && await PlaceAsync(operation, incoming, operation.Stamp, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -129,13 +132,14 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
 
             if (await HaveSameContentAsync(path, incoming, cancellationToken).ConfigureAwait(false))
             {
-                database.Agree(operation.Path, new AgreedEntry(EntryKind.File, operation.Stamp, operation.Tag));
+                var hash = await HashOfAsync(incoming, cancellationToken).ConfigureAwait(false);
+                database.Agree(operation.Path, new AgreedEntry(EntryKind.File, operation.Stamp, operation.Tag, hash));
                 return true;
             }
 
             folder.CopyRights(operation.Path, incoming);
             folder.SetAside(operation.Path, computer);
-            return Place(operation, incoming, expected: string.Empty);
+            return await PlaceAsync(operation, incoming, expected: string.Empty, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -183,12 +187,41 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
     private async Task<bool> MoveRemoteAsync(SyncOperation operation, CancellationToken cancellationToken)
     {
         var isInPlace = operation.Stamp.Length > 0 ? Same(folder.CurrentStamp(operation.Path), operation.Stamp) : Directory.Exists(folder.FullPathOf(operation.Path));
-        if (!isInPlace || folder.Holds(operation.From) || !await server.MoveAsync(operation.From, operation.Path, operation.Tag, cancellationToken).ConfigureAwait(false))
+        if (!isInPlace || folder.Holds(operation.From))
+        {
+            return false;
+        }
+
+        if (!await IsSameContentAsync(operation, cancellationToken).ConfigureAwait(false))
+        {
+            // Something else with the same length and date. It is sent as new, and the next round deletes the old one.
+            _ = operation.Stamp.Length > 0
+                ? await UploadAsync(operation with { Action = SyncAction.Upload, Tag = string.Empty, From = string.Empty }, cancellationToken).ConfigureAwait(false)
+                : await CreateRemoteFolderAsync(operation.Path, cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+
+        if (!await server.MoveAsync(operation.From, operation.Path, operation.Tag, cancellationToken).ConfigureAwait(false))
         {
             return false;
         }
 
         database.Move(operation.From, operation.Path);
+        return true;
+    }
+
+    // Whether every file agreed on at the old path stands at the new one with the same content.
+    private async Task<bool> IsSameContentAsync(SyncOperation operation, CancellationToken cancellationToken)
+    {
+        foreach (var (path, agreed) in database.ReadAgreed().Where(entry => entry.Value.Kind == EntryKind.File && IsAtOrBelow(entry.Key, operation.From)))
+        {
+            var moved = folder.FullPathOf(operation.Path + path[operation.From.Length..]);
+            if (!File.Exists(moved) || !Same(await HashOfAsync(moved, cancellationToken).ConfigureAwait(false), agreed.Hash))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -215,8 +248,9 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
         return true;
     }
 
-    private bool Place(SyncOperation operation, string incoming, string expected)
+    private async Task<bool> PlaceAsync(SyncOperation operation, string incoming, string expected, CancellationToken cancellationToken)
     {
+        var hash = await HashOfAsync(incoming, cancellationToken).ConfigureAwait(false);
         if (folder.Place(incoming, operation.Path, expected) is not { } stamp)
         {
             return false;
@@ -224,8 +258,17 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
 
         // Its disk may have gone away since the check above: the file is then in the wrong place, and must not be agreed on.
         CheckFolder();
-        database.Agree(operation.Path, new AgreedEntry(EntryKind.File, stamp, operation.Tag));
+        database.Agree(operation.Path, new AgreedEntry(EntryKind.File, stamp, operation.Tag, hash));
         return true;
+    }
+
+    private async Task<string> HashOfAsync(string file, CancellationToken cancellationToken)
+    {
+        var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, settings.TransferBufferBytes, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using (stream.ConfigureAwait(false))
+        {
+            return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
+        }
     }
 
     private bool IsSettled(FileInfo file)
@@ -269,6 +312,8 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
             }
         }
     }
+
+    private static bool IsAtOrBelow(string path, string top) => Same(path, top) || path.StartsWith(top + "/", StringComparison.Ordinal);
 
     private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
 }

@@ -25,7 +25,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
         }
         catch (Exception exception) when (exception is ServerUnavailableException or SyncException or FolderUnavailableException or SecretStoreException or SqliteException or JsonException or IOException or UnauthorizedAccessException)
         {
-            await output.WriteLineAsync(exception.Message).ConfigureAwait(false);
+            await output.WriteLineAsync(PlainText.Of(exception.Message)).ConfigureAwait(false);
             return 1;
         }
     }
@@ -183,7 +183,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
         };
 
         // File names and the words of a server go to a terminal, which obeys some characters.
-        return $"{time} {string.Concat(text.Select(letter => char.IsControl(letter) ? '?' : letter))}";
+        return $"{time} {PlainText.Of(text)}";
     }
 
     private async Task<int> FailAsync(string message)

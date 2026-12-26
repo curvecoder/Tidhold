@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using FileForge.IO;
+using Tidhold.Sync.Local;
 
 namespace Tidhold.Sync.Profiles;
 
@@ -46,22 +47,24 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
             return (null, "Choose a folder.");
         }
 
-        var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(text));
-        string[] refused = [Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), places.Configuration, places.Data];
-        if (string.Equals(Path.GetPathRoot(folder), folder, StringComparison.OrdinalIgnoreCase) || refused.Where(place => place.Length > 0).Any(place => Holds(folder, place)))
+        var given = Path.TrimEndingDirectorySeparator(Path.GetFullPath(text));
+        if (new DirectoryInfo(given).LinkTarget is not null)
         {
-            return (null, $"{folder} is too wide. Choose a folder made for the synchronised files.");
+            return (null, $"{given} is a link. Choose the folder it leads to.");
         }
 
-        if (new DirectoryInfo(folder).LinkTarget is not null)
+        // Kept without any link on the way: a disk mounted inside is recognised by its real path.
+        var folder = LinkResolver.Resolve(given);
+        string[] refused = [Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), places.Configuration, places.Data];
+        if (string.Equals(Path.GetPathRoot(folder), folder, StringComparison.OrdinalIgnoreCase) || refused.Where(place => place.Length > 0).Any(place => Holds(folder, LinkResolver.Resolve(place))))
         {
-            return (null, $"{folder} is a link. Choose the folder it leads to.");
+            return (null, $"{folder} is too wide. Choose a folder made for the synchronised files.");
         }
 
         // Two links that share files would each take the work of the other for the user's.
         for (var above = Path.GetDirectoryName(folder); above is not null; above = Path.GetDirectoryName(above))
         {
-            if (Directory.Exists(Path.Combine(above, Local.SyncFolder.OwnFolderName)))
+            if (Directory.Exists(Path.Combine(above, SyncFolder.OwnFolderName)))
             {
                 return (null, $"{folder} is inside {above}, which is already synchronised.");
             }

@@ -246,6 +246,12 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
                 return null;
             }
 
+            // Without a time to wait, it is not the limit of requests: too many files are half sent. The others can go on.
+            if (response.StatusCode == HttpStatusCode.TooManyRequests && response.Headers.RetryAfter is null)
+            {
+                throw new SyncException(await limit.RunAsync(token => ReadReasonAsync(response, token)).ConfigureAwait(false));
+            }
+
             await RefuseAsync(response, limit).ConfigureAwait(false);
             state = await limit.RunAsync(token => response.Content.ReadFromJsonAsync<PartState>(token)).ConfigureAwait(false) ?? throw new SyncException("The server began an upload without saying which.");
             _uploads.Remember(path, state.Id, stamp);
@@ -351,6 +357,17 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         return published;
     }
 
+    public async Task GiveUpUploadsAsync(Func<string, bool> isGone, CancellationToken cancellationToken)
+    {
+        foreach (var path in _uploads.ReadPaths().Where(isGone))
+        {
+            if (_uploads.Find(path) is { } pending)
+            {
+                await GiveUpAsync(path, pending.Id, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
     private async Task GiveUpAsync(string path, Guid id, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
@@ -432,7 +449,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         try
         {
             var problem = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken).ConfigureAwait(false);
-            return problem.TryGetProperty("title", out var title) && title.GetString() is { Length: > 0 } text ? text : fallback;
+            return problem.TryGetProperty("title", out var title) && title.GetString() is { Length: > 0 } text ? PlainText.Of(text) : fallback;
         }
         catch (JsonException)
         {

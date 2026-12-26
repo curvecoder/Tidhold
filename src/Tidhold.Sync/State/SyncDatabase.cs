@@ -15,6 +15,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     private const string ListedKey = "listed-at";
 
     private const string RunningKey = "running";
+    private const string MarkKey = "mark";
 
     private readonly SqliteConnection _connection;
 
@@ -28,7 +29,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
             PRAGMA journal_mode = WAL;
             PRAGMA synchronous = FULL;
             CREATE TABLE IF NOT EXISTS Facts (Name TEXT NOT NULL PRIMARY KEY, Value TEXT NOT NULL) WITHOUT ROWID;
-            CREATE TABLE IF NOT EXISTS Agreed (Path TEXT NOT NULL PRIMARY KEY, Kind INTEGER NOT NULL, Stamp TEXT NOT NULL, Tag TEXT NOT NULL) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS Agreed (Path TEXT NOT NULL PRIMARY KEY, Kind INTEGER NOT NULL, Stamp TEXT NOT NULL, Tag TEXT NOT NULL, Hash TEXT NOT NULL) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS Remote (Path TEXT NOT NULL PRIMARY KEY, Kind INTEGER NOT NULL, Tag TEXT NOT NULL) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS Written (Path TEXT NOT NULL PRIMARY KEY) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS Uploads (Path TEXT NOT NULL PRIMARY KEY, Id TEXT NOT NULL, Stamp TEXT NOT NULL) WITHOUT ROWID;
@@ -39,11 +40,15 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
 
     /// <summary>
     /// Whether the last program did not end by itself, as after a power cut. The disk may then have lost files this database
-    /// remembers: until a round is done, an absent file does not count as deleted by the user.
+    /// remembers, or brought old versions back. It stays true until <see cref="KeepAgreedOnlyWhereHeld"/>, even over a
+    /// clean stop.
     /// </summary>
     public bool WasCutShort { get; private set; }
 
     public string? FolderIdentity => ReadFact(IdentityKey);
+
+    /// <summary>The mark last written both here and in the folder, or null.</summary>
+    public string? Mark => ReadFact(MarkKey);
 
     public string? Cursor => ReadFact(CursorKey);
 
@@ -54,7 +59,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
             : DateTimeOffset.MinValue;
 
     public Dictionary<string, AgreedEntry> ReadAgreed() =>
-        Read("SELECT Path, Kind, Stamp, Tag FROM Agreed", reader => new AgreedEntry((EntryKind)reader.GetInt32(1), reader.GetString(2), reader.GetString(3)));
+        Read("SELECT Path, Kind, Stamp, Tag, Hash FROM Agreed", reader => new AgreedEntry((EntryKind)reader.GetInt32(1), reader.GetString(2), reader.GetString(3), reader.GetString(4)));
 
     public Dictionary<string, RemoteEntry> ReadRemote() =>
         Read("SELECT Path, Kind, Tag FROM Remote", reader => new RemoteEntry((EntryKind)reader.GetInt32(1), reader.GetString(2)));
@@ -74,8 +79,26 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         transaction.Commit();
     }
 
-    /// <summary>Notes that a round went to its end after a start that followed a cut.</summary>
-    public void EndRound() => WasCutShort = false;
+    /// <summary>
+    /// Forgets what was agreed on wherever the folder holds something else now. After a cut or a restored backup, such a
+    /// difference is not the work of the user: both sides are compared again, and nothing is deleted or replaced for it.
+    /// </summary>
+    public void KeepAgreedOnlyWhereHeld(IReadOnlyDictionary<string, LocalEntry> local)
+    {
+        using var transaction = _connection.BeginTransaction();
+        foreach (var (path, agreed) in ReadAgreed())
+        {
+            if (!local.TryGetValue(path, out var held) || held.Kind != agreed.Kind || !string.Equals(held.Stamp, agreed.Stamp, StringComparison.Ordinal))
+            {
+                Execute("DELETE FROM Agreed WHERE Path = $path", ("$path", path));
+            }
+        }
+
+        transaction.Commit();
+        WasCutShort = false;
+    }
+
+    public void WriteMark(string mark) => WriteFact(MarkKey, mark);
 
     /// <summary>
     /// What this computer changed on the server since it last read the journal. The journal must tell of each: if not, the
@@ -94,8 +117,8 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         using var transaction = _connection.BeginTransaction();
         NoteWritten(path, wroteRemote);
         Execute(
-            "INSERT OR REPLACE INTO Agreed VALUES ($path, $kind, $stamp, $tag)",
-            ("$path", path), ("$kind", (int)entry.Kind), ("$stamp", entry.Stamp), ("$tag", entry.Tag));
+            "INSERT OR REPLACE INTO Agreed VALUES ($path, $kind, $stamp, $tag, $hash)",
+            ("$path", path), ("$kind", (int)entry.Kind), ("$stamp", entry.Stamp), ("$tag", entry.Tag), ("$hash", entry.Hash));
         Execute("INSERT OR REPLACE INTO Remote VALUES ($path, $kind, $tag)", ("$path", path), ("$kind", (int)entry.Kind), ("$tag", entry.Tag));
         transaction.Commit();
     }
@@ -174,6 +197,8 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         return reader.Read() && Guid.TryParse(reader.GetString(0), out var id) ? (id, reader.GetString(1)) : null;
     }
 
+    IReadOnlyCollection<string> IPendingUploads.ReadPaths() => Read("SELECT Path FROM Uploads", _ => true).Keys;
+
     public void Remember(string path, Guid id, string stamp) =>
         Execute("INSERT OR REPLACE INTO Uploads VALUES ($path, $id, $stamp)", ("$path", path), ("$id", id.ToString("D")), ("$stamp", stamp));
 
@@ -186,7 +211,11 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
             return;
         }
 
-        WriteFact(RunningKey, value: null);
+        if (!WasCutShort)
+        {
+            WriteFact(RunningKey, value: null);
+        }
+
         _connection.Dispose();
     }
 

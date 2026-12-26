@@ -93,7 +93,7 @@ public sealed class SyncPlannerTests
     {
         var operations = Enumerable.Range(0, deletions).Select(number => new SyncOperation(SyncAction.DeleteLocal, $"f{number}")).ToList();
 
-        new DeletionGuard(MaximumDeletions: 500, MaximumDeletedPercent: 50, MinimumForPercent: 10).Stops(operations, known).Should().Be(expected);
+        new DeletionGuard(MaximumDeletions: 500, MaximumDeletedPercent: 50, MinimumForPercent: 10).Stops(operations, known, agreedFiles: known).Should().Be(expected);
     }
 
     private static SyncSnapshot Snapshot(string local, string remote, AgreedEntry? agreed) => new(

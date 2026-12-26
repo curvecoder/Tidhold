@@ -88,6 +88,41 @@ public sealed class MoveTests
         fixture.Server.Entries.Should().ContainKey("g/29.txt");
     }
 
+    [Fact]
+    public async Task Round_WhenANewFileOnlyLooksLikeTheDeletedOne_SendsItsContent()
+    {
+        using var fixture = await WithAsync("a.txt", "z.txt");
+        var date = File.GetLastWriteTimeUtc(fixture.PathOf("a.txt"));
+        File.Delete(fixture.PathOf("a.txt"));
+        fixture.Write("b.txt", "CONTENT OF A.TXT");
+        File.SetLastWriteTimeUtc(fixture.PathOf("b.txt"), date);
+
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Server.Entries.Keys.Should().Equal("b.txt", "z.txt");
+        fixture.Server.Entries["b.txt"].Content.Should().Be("CONTENT OF A.TXT");
+    }
+
+    [Fact]
+    public async Task Round_WhenANewFolderOnlyLooksLikeTheDeletedOne_SendsWhatItHolds()
+    {
+        using var fixture = await WithAsync("f/a.txt", "f/b.txt", "z.txt");
+        var date = File.GetLastWriteTimeUtc(fixture.PathOf("f/b.txt"));
+        Directory.Move(fixture.PathOf("f"), fixture.PathOf("g"));
+        fixture.Write("g/b.txt", "CONTENT OF F/B.TXT");
+        File.SetLastWriteTimeUtc(fixture.PathOf("g/b.txt"), date);
+
+        for (var round = 0; round < 4; round++)
+        {
+            await fixture.RunAsync();
+        }
+
+        fixture.Server.Entries.Keys.Should().Equal("g", "g/a.txt", "g/b.txt", "z.txt");
+        fixture.Server.Entries["g/b.txt"].Content.Should().Be("CONTENT OF F/B.TXT");
+        fixture.Server.Moved.Should().Contain("g/a.txt", "that file is the same");
+    }
+
     private static async Task<EngineFixture> WithAsync(params string[] paths)
     {
         var fixture = new EngineFixture();

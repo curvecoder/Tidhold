@@ -18,8 +18,11 @@ internal sealed record LocalEntry(EntryKind Kind, string Stamp = "");
 /// <summary>An entry of the server. <paramref name="Tag"/> is its entity tag, the one <c>If-Match</c> compares.</summary>
 internal sealed record RemoteEntry(EntryKind Kind, string Tag = "");
 
-/// <summary>What both sides held when they last agreed on a path.</summary>
-internal sealed record AgreedEntry(EntryKind Kind, string Stamp = "", string Tag = "");
+/// <summary>
+/// What both sides held when they last agreed on a path. <paramref name="Hash"/> is the SHA-256 of the content: two files may
+/// have the same length and date, and only the content tells a renamed file from another one.
+/// </summary>
+internal sealed record AgreedEntry(EntryKind Kind, string Stamp = "", string Tag = "", string Hash = "");
 
 /// <summary>What is known of the two sides when a round starts. A path in none of the maps of a side is missing there.</summary>
 /// <param name="Local">Entries of the computer.</param>

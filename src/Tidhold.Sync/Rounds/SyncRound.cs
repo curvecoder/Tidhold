@@ -27,17 +27,19 @@ internal sealed partial class SyncRound(
     {
         executor.CheckFolder();
         await RefreshRemoteAsync(cancellationToken).ConfigureAwait(false);
-        folder.Today = DateOnly.FromDateTime((server.Date ?? clock.GetUtcNow()).UtcDateTime);
-        var agreed = database.ReadAgreed();
+        var now = clock.GetUtcNow();
+        folder.Today = DateOnly.FromDateTime((server.Date is { } date && date > now ? date : now).UtcDateTime);
         var local = await Task.Run(() => LocalScanner.Scan(folder, names, cancellationToken), cancellationToken).ConfigureAwait(false);
 
         // The disk may have gone away while it was read: everything would look deleted.
         executor.CheckFolder();
+        var agreed = ReadAgreed(local);
+        await server.GiveUpUploadsAsync(path => !local.ContainsKey(path), cancellationToken).ConfigureAwait(false);
         var remote = NameClashes.Mark(local, database.ReadRemote(), agreed, names);
-        var plan = SyncPlanner.Plan(new SyncSnapshot(local, remote, agreed, MayDeleteRemote: !database.WasCutShort));
+        var plan = SyncPlanner.Plan(new SyncSnapshot(local, remote, agreed));
         var guard = new DeletionGuard(settings.MaximumDeletions, settings.MaximumDeletedPercent, settings.MinimumDeletionsForPercent);
         var deletions = plan.Count(SyncPlanner.IsDeletion);
-        if (deletions > agreedDeletions && guard.Stops(plan, agreed.Count))
+        if (deletions > agreedDeletions && guard.Stops(plan, agreed.Count, agreed.Values.Count(entry => entry.Kind == EntryKind.File)))
         {
             LogTooManyDeletions(deletions);
             return new SyncResult(0, [], deletions, RunAgain: false);
@@ -48,9 +50,41 @@ internal sealed partial class SyncRound(
             .Distinct(StringComparer.Ordinal)
             .Select(path => new SyncProblem(path, "This entry is a link, cannot be read, or has a name one of the two sides cannot hold."))
             .ToList();
+        if (plan.Count == 0)
+        {
+            return new SyncResult(0, problems, 0, RunAgain: false);
+        }
+
+        // Before and after: a backup made in the middle of the round is told from one made at its end.
+        Mark();
         var result = await RunPlanAsync(plan, problems, cancellationToken).ConfigureAwait(false);
-        database.EndRound();
+        Mark();
         return result;
+    }
+
+    // What both sides agreed on, without what an accident on this computer makes doubtful.
+    private Dictionary<string, AgreedEntry> ReadAgreed(Dictionary<string, LocalEntry> local)
+    {
+        if (database.WasCutShort || !string.Equals(folder.ReadMark(), database.Mark, StringComparison.Ordinal))
+        {
+            database.KeepAgreedOnlyWhereHeld(local);
+            Mark();
+        }
+
+        // Once its disk goes away, the place it is mounted on is an empty folder: its files must not look deleted.
+        foreach (var disk in folder.ReadOtherDisks())
+        {
+            database.ForgetAgreedBelow(Path.GetRelativePath(folder.Root, disk).Replace(Path.DirectorySeparatorChar, '/'));
+        }
+
+        return database.ReadAgreed();
+    }
+
+    private void Mark()
+    {
+        var mark = Guid.NewGuid().ToString("N");
+        folder.WriteMark(mark);
+        database.WriteMark(mark);
     }
 
     private async Task<SyncResult> RunPlanAsync(IReadOnlyList<SyncOperation> plan, List<SyncProblem> problems, CancellationToken cancellationToken)
@@ -89,11 +123,12 @@ internal sealed partial class SyncRound(
             return;
         }
 
-        // What this computer wrote must be in the journal. If not, a backup was restored that is older than those writes,
+        // What this computer wrote must be in the journal, each path by its own name: a folder made in the same round may be
+        // in the backup without the file it received next. If not, a backup was restored that is older than those writes,
         // even when the server still knows the cursor.
         var written = database.ReadWritten();
         var (told, isKnown) = await FollowAsync(cursor, cancellationToken).ConfigureAwait(false);
-        if (!isKnown || written.Any(path => !IsTold(path, told)))
+        if (!isKnown || written.Any(path => !told.Contains(path)))
         {
             LogServerForgot();
             var tree = await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false);
@@ -195,6 +230,11 @@ internal sealed partial class SyncRound(
         var found = new Dictionary<string, RemoteEntry>(StringComparer.Ordinal);
         foreach (var entry in changes.Entries)
         {
+            if (entry.Path.Length == 0 && entry.Kind != EntryKind.Folder)
+            {
+                throw new ServerUnavailableException(ServerProblem.FilesUnavailable, "The server says that all the files are gone.");
+            }
+
             if (entry.Path.Length > 0)
             {
                 found[entry.Path] = Describe(entry).Value;

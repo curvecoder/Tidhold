@@ -68,6 +68,41 @@ public sealed class HttpSyncServerTests
     }
 
     [Fact]
+    public async Task Upload_WhenTooManyFilesAreHalfSent_LeavesTheOthersGoOn()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, PartsFromBytes = 1 });
+        fixture.Write("a.txt", "one\u001b");
+        using var handler = new AnsweringHandler(_ => Answer(HttpStatusCode.TooManyRequests, "application/problem+json", """{"title":"Too many \u001b[2Junfinished uploads."}"""));
+        using var server = Server(handler, fixture);
+        var upload = () => server.UploadAsync("a.txt", new FileInfo(fixture.PathOf("a.txt")), string.Empty, Token);
+
+        // The words of the server go to a terminal, which would obey the escape character.
+        (await upload.Should().ThrowAsync<SyncException>()).Which.Message.Should().Be("Too many ?[2Junfinished uploads.");
+    }
+
+    [Fact]
+    public async Task GiveUpUploads_WhenAFileIsGone_FreesItsPlaceOnTheServer()
+    {
+        using var fixture = new EngineFixture();
+        var (gone, there) = (Guid.NewGuid(), Guid.NewGuid());
+        fixture.Database.Remember("gone.txt", gone, "1-1");
+        fixture.Database.Remember("there.txt", there, "1-1");
+        List<string> asked = [];
+        using var handler = new AnsweringHandler(request =>
+        {
+            asked.Add($"{request.Method} {request.RequestUri?.AbsolutePath}");
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        using var server = Server(handler, fixture);
+
+        await server.GiveUpUploadsAsync(path => path.StartsWith("gone", StringComparison.Ordinal), Token);
+
+        asked.Should().Equal($"DELETE /dav-sync/uploads/{gone}");
+        fixture.Database.Find("gone.txt").Should().BeNull();
+        fixture.Database.Find("there.txt").Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task Writes_WhenAProxyAnswers200ToEverything_AreNotBelieved()
     {
         using var fixture = new EngineFixture();
