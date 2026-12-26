@@ -23,6 +23,11 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
 
     public string Root { get; } = Path.GetFullPath(root);
 
+    /// <summary>Folders the user keeps out of the synchronisation. They stay as they are on both sides.</summary>
+    public IReadOnlyList<string> Excluded { get; init; } = [];
+
+    public bool IsExcluded(string path) => Excluded.Any(folder => string.Equals(path, folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// The day written on what goes to the trash: the later one of the computer and of the server. A clock that is years
     /// behind, on either side, would have the trash emptied at once.
@@ -96,6 +101,9 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     /// <summary>What a file is, by its length and the date of its last write.</summary>
     public static string StampOf(FileInfo file) => string.Create(CultureInfo.InvariantCulture, $"{file.Length}-{file.LastWriteTimeUtc.Ticks}");
 
+    /// <summary>The length a stamp tells, or 0 when it is empty.</summary>
+    public static long LengthOf(string stamp) => long.TryParse(stamp.Split('-')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var length) ? length : 0;
+
     /// <summary>The stamp of the file at a path, or empty when nothing stands there. A folder or a link is refused.</summary>
     public string CurrentStamp(string path)
     {
@@ -126,6 +134,7 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
         RefuseLinks(path);
         var target = FullPathOf(path);
         Directory.CreateDirectory(Path.GetDirectoryName(target) ?? Root);
+        string? trashed = null;
         if (expected.Length > 0)
         {
             if (!File.Exists(target))
@@ -134,7 +143,8 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
             }
 
             CopyRightsOf(target, incoming);
-            if (!MoveToTrash(path, expected))
+            trashed = Trashed(path, expected);
+            if (trashed is null)
             {
                 return null;
             }
@@ -151,6 +161,12 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
             // Another program wrote there in the last instant. Its file stays, and the next round compares both.
             return null;
         }
+        catch (Exception exception) when (trashed is not null && (exception is IOException or UnauthorizedAccessException))
+        {
+            // The new file is open in another program. Without the old one in its place, it would look deleted by the user.
+            File.Move(trashed, target, overwrite: false);
+            throw;
+        }
 
         return stamp;
     }
@@ -159,25 +175,28 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     /// Moves a file to the trash if it still has <paramref name="expected"/>. It is checked after the move: a program that
     /// wrote it just before gets its file back.
     /// </summary>
-    public bool MoveToTrash(string path, string expected)
+    public bool MoveToTrash(string path, string expected) => Trashed(path, expected) is not null;
+
+    // The path of the file in the trash, or null when it stayed.
+    private string? Trashed(string path, string expected)
     {
         RefuseLinks(path);
         var source = FullPathOf(path);
         if (!File.Exists(source))
         {
-            return false;
+            return null;
         }
 
         var trashed = NewTrashPath(path);
         File.Move(source, trashed);
         if (string.Equals(StampOf(new FileInfo(trashed)), expected, StringComparison.Ordinal))
         {
-            return true;
+            return trashed;
         }
 
         // Without overwriting: if yet another file came, the one in the trash is still there.
         File.Move(trashed, source, overwrite: false);
-        return false;
+        return null;
     }
 
     /// <summary>Moves a folder to the trash when it holds nothing but ignored names. False when something else is in it.</summary>
@@ -240,21 +259,35 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     {
         RefuseLinks(path);
         var source = FullPathOf(path);
-        var isFolder = Directory.Exists(source);
-        var end = path.LastIndexOf('/') + 1;
-        var (folder, name) = (path[..end], path[end..]);
-        var extension = isFolder ? string.Empty : Path.GetExtension(name);
-        var day = clock.GetLocalNow().ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
-        var candidate = $"{folder}{name[..^extension.Length]} (conflict {computer} {day}){extension}";
-        var number = 1;
+        var (isFolder, time, number) = (Directory.Exists(source), clock.GetLocalNow(), 1);
+        var candidate = ConflictName.Of(path, isFolder, computer, time, number);
         while (Path.Exists(FullPathOf(candidate)))
         {
             number++;
-            candidate = string.Create(CultureInfo.InvariantCulture, $"{folder}{name[..^extension.Length]} (conflict {computer} {day} {number}){extension}");
+            candidate = ConflictName.Of(path, isFolder, computer, time, number);
         }
 
         Directory.Move(source, FullPathOf(candidate));
         return candidate;
+    }
+
+    /// <summary>
+    /// Ends a conflict: the copy set aside takes back its first name, or goes to the trash. What is replaced goes to the
+    /// trash too. False when a file changed meanwhile, or when the copy is the last version left.
+    /// </summary>
+    public bool EndConflict(string path, bool keepCopy)
+    {
+        if (ConflictName.OriginalOf(path) is not { } original || CurrentStamp(path) is not { Length: > 0 } stamp)
+        {
+            return false;
+        }
+
+        if (keepCopy)
+        {
+            return Place(FullPathOf(path), original, CurrentStamp(original)) is not null;
+        }
+
+        return Path.Exists(FullPathOf(original)) && MoveToTrash(path, stamp);
     }
 
     public void CreateFolder(string path)

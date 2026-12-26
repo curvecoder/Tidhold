@@ -7,18 +7,22 @@ using Tidhold.Sync.State;
 namespace Tidhold.Sync.Rounds;
 
 /// <summary>One entry that was left alone, and why.</summary>
-internal sealed record SyncProblem(string Path, string Reason);
+internal sealed record SyncProblem(string Path, string Reason, SyncProblemKind Kind);
 
 /// <summary>How a round went.</summary>
 /// <param name="Done">Operations that changed something on either side.</param>
 /// <param name="Problems">Entries left alone, to show to the user.</param>
 /// <param name="NeedsAgreement">Deletions that wait for the user's agreement, or 0. Nothing was done in that case.</param>
 /// <param name="RunAgain">Whether something moved during the round, which another round must look at.</param>
-internal sealed record SyncResult(int Done, IReadOnlyList<SyncProblem> Problems, int NeedsAgreement, bool RunAgain);
+internal sealed record SyncResult(int Done, IReadOnlyList<SyncProblem> Problems, int NeedsAgreement, bool RunAgain)
+{
+    /// <summary>Files kept twice because both sides changed them. The user chooses.</summary>
+    public IReadOnlyList<string> Conflicts { get; init; } = [];
+}
 
 /// <summary>Compares the folder with the server once, and brings both to the same state.</summary>
 internal sealed partial class SyncRound(
-    SyncFolder folder, LocalNames names, ISyncServer server, SyncDatabase database, SyncExecutor executor, SyncSettings settings, TimeProvider clock, ILogger<SyncRound> logger)
+    SyncFolder folder, LocalNames names, ISyncServer server, SyncDatabase database, SyncExecutor executor, SyncMeter meter, SyncSettings settings, TimeProvider clock, ILogger<SyncRound> logger)
 {
     /// <summary>Runs one round.</summary>
     /// <param name="agreedDeletions">Number of deletions the user agreed to, or 0. More than that asks again.</param>
@@ -37,30 +41,56 @@ internal sealed partial class SyncRound(
         var agreed = ReadAgreed(local, otherDisks);
         await server.GiveUpUploadsAsync(path => !local.ContainsKey(path), cancellationToken).ConfigureAwait(false);
         var remote = NameClashes.Mark(local, database.ReadRemote(), agreed, names);
+        LeaveExcluded(local, remote);
+        var conflicts = local.Where(entry => entry.Value.Kind == EntryKind.File && ConflictName.OriginalOf(entry.Key) is not null).Select(entry => entry.Key).Order(StringComparer.Ordinal).ToList();
         var plan = SyncPlanner.Plan(new SyncSnapshot(local, remote, agreed));
         var guard = new DeletionGuard(settings.MaximumDeletions, settings.MaximumDeletedPercent, settings.MinimumDeletionsForPercent);
         var deletions = plan.Count(SyncPlanner.IsDeletion);
         if (deletions > agreedDeletions && guard.Stops(plan, agreed.Count, agreed.Values.Count(entry => entry.Kind == EntryKind.File)))
         {
             LogTooManyDeletions(deletions);
-            return new SyncResult(0, [], deletions, RunAgain: false);
+            return new SyncResult(0, [], deletions, RunAgain: false) { Conflicts = conflicts };
         }
 
         var problems = local.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key)
             .Concat(remote.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key))
             .Distinct(StringComparer.Ordinal)
-            .Select(path => new SyncProblem(path, "This entry is a link, cannot be read, or has a name one of the two sides cannot hold."))
+            .Where(path => !folder.IsExcluded(path))
+            .Select(path => new SyncProblem(path, "This entry is a link, cannot be read, or has a name one of the two sides cannot hold.", SyncProblemKind.CannotBeHeld))
             .ToList();
         if (plan.Count == 0)
         {
-            return new SyncResult(0, problems, 0, RunAgain: false);
+            return new SyncResult(0, problems, 0, RunAgain: false) { Conflicts = conflicts };
         }
 
         // Before and after: a backup made in the middle of the round is told from one made at its end.
         Mark();
-        var result = await RunPlanAsync(plan, problems, cancellationToken).ConfigureAwait(false);
+        meter.Begin(plan);
+        SyncResult result;
+        try
+        {
+            result = await RunPlanAsync(plan, problems, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            meter.End();
+        }
+
         Mark();
-        return result;
+        return result with { Conflicts = conflicts };
+    }
+
+    // The same as what cannot be read: nothing is done at or below it, and the folders above it stay.
+    private void LeaveExcluded(Dictionary<string, LocalEntry> local, Dictionary<string, RemoteEntry> remote)
+    {
+        var held = folder.Excluded.Where(path => local.ContainsKey(path) || remote.ContainsKey(path)).ToList();
+        foreach (var path in local.Keys.Concat(remote.Keys).Where(folder.IsExcluded).ToList())
+        {
+            local.Remove(path);
+            remote.Remove(path);
+        }
+
+        held.ForEach(path => local[path] = new LocalEntry(EntryKind.Unavailable));
     }
 
     // What both sides agreed on, without what an accident on this computer makes doubtful.
@@ -70,6 +100,12 @@ internal sealed partial class SyncRound(
         {
             database.KeepAgreedOnlyWhereHeld(local);
             Mark();
+        }
+
+        // Taken back later, an excluded folder is compared as a new one.
+        foreach (var path in folder.Excluded)
+        {
+            database.ForgetAgreedBelow(path);
         }
 
         // Once its disk goes away, the place it is mounted on is an empty folder: its files must not look deleted.
@@ -99,15 +135,24 @@ internal sealed partial class SyncRound(
         database.EndMark(mark);
     }
 
+    private static SyncProblemKind KindOf(Exception exception) => exception switch
+    {
+        SyncException => SyncProblemKind.Refused,
+        UnauthorizedAccessException => SyncProblemKind.NoAccess,
+        _ => SyncProblemKind.DiskRefuses,
+    };
+
     private async Task<SyncResult> RunPlanAsync(IReadOnlyList<SyncOperation> plan, List<SyncProblem> problems, CancellationToken cancellationToken)
     {
         var (done, runAgain) = (0, false);
         foreach (var operation in plan)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var succeeded = false;
+            meter.Start(operation);
             try
             {
-                var succeeded = await executor.RunAsync(operation, cancellationToken).ConfigureAwait(false);
+                succeeded = await executor.RunAsync(operation, cancellationToken).ConfigureAwait(false);
                 done += succeeded ? 1 : 0;
 
                 // A conflict leaves a new file to send, and what moved meanwhile must be looked at again.
@@ -118,7 +163,11 @@ internal sealed partial class SyncRound(
             {
                 // A file held open, a refused name, a full disk: the other entries go on, and the next round tries again.
                 LogFailed(exception, operation.Action, operation.Path);
-                problems.Add(new SyncProblem(operation.Path, exception.Message));
+                problems.Add(new SyncProblem(operation.Path, exception.Message, KindOf(exception)));
+            }
+            finally
+            {
+                meter.Finish(operation, succeeded);
             }
         }
 

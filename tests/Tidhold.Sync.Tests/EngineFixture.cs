@@ -20,7 +20,7 @@ internal sealed class EngineFixture : IDisposable
     {
     }
 
-    private EngineFixture(DirectoryInfo place, LocalNames? names, SyncSettings? settings, MemoryServer server, string? database, Func<IEnumerable<string>>? mounts = null)
+    private EngineFixture(DirectoryInfo place, LocalNames? names, SyncSettings? settings, MemoryServer server, string? database, Func<IEnumerable<string>>? mounts = null, IReadOnlyList<string>? excluded = null)
     {
         _place = place;
         _isCopy = database is not null;
@@ -29,16 +29,17 @@ internal sealed class EngineFixture : IDisposable
         Directory.CreateDirectory(Root);
         Settings = settings ?? new SyncSettings { SettleTime = TimeSpan.Zero };
         Names = names ?? LocalNames.Of(Settings);
-        Folder = new SyncFolder(Root, Names, TimeProvider.System, mounts ?? (() => Mounts));
+        Folder = new SyncFolder(Root, Names, TimeProvider.System, mounts ?? (() => Mounts)) { Excluded = excluded ?? [] };
         _database = database ?? Path.Combine(_place.FullName, "state", "sync.db");
         Database = new SyncDatabase(_database);
         if (database is null)
         {
-            Database.StartOver(Folder.CreateIdentity());
+            Database.StartOver(Folder.CreateIdentity(), "home");
         }
 
+        Meter = new SyncMeter(Settings, TimeProvider.System);
         var executor = new SyncExecutor(Folder, Server, Database, Settings, "PC", TimeProvider.System);
-        Round = new SyncRound(Folder, Names, Server, Database, executor, Settings, TimeProvider.System, NullLogger<SyncRound>.Instance);
+        Round = new SyncRound(Folder, Names, Server, Database, executor, Meter, Settings, TimeProvider.System, NullLogger<SyncRound>.Instance);
     }
 
     public string Root { get; }
@@ -58,10 +59,12 @@ internal sealed class EngineFixture : IDisposable
 
     public SyncRound Round { get; }
 
+    public SyncMeter Meter { get; }
+
     public Task<SyncResult> RunAsync(bool mayDeleteMany = false) => Round.RunAsync(mayDeleteMany ? int.MaxValue : 0, TestContext.Current.CancellationToken);
 
     /// <summary>The next start of the program on the same folder, after a stop or after a cut.</summary>
-    public EngineFixture Reopen(bool isCut)
+    public EngineFixture Reopen(bool isCut, params string[] excluded)
     {
         var state = Path.GetDirectoryName(_database) ?? _place.FullName;
         if (!isCut)
@@ -79,7 +82,7 @@ internal sealed class EngineFixture : IDisposable
             source.CopyTo(target);
         }
 
-        return new EngineFixture(_place, Names, Settings, Server, Path.Combine(copy, "sync.db"));
+        return new EngineFixture(_place, Names, Settings, Server, Path.Combine(copy, "sync.db"), excluded: excluded);
     }
 
     /// <summary>Copies the synchronised folder with what the client keeps in it, as a backup of the computer does.</summary>

@@ -12,6 +12,9 @@ namespace Tidhold.Sync.Profiles;
 /// <param name="Computer">Name of the computer in the names of conflicts.</param>
 internal sealed record SyncProfile(Uri Server, string UserName, string Folder, string Computer)
 {
+    /// <summary>Folders of the server the user leaves out, by their path.</summary>
+    public IReadOnlyList<string> ExcludedFolders { get; init; } = [];
+
     /// <summary>Name of the profile when none is given.</summary>
     public const string DefaultName = "main";
 
@@ -22,35 +25,35 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
     /// Reads the address of a server. Only HTTPS is accepted, since the password goes with each request, except on the
     /// computer itself.
     /// </summary>
-    public static (Uri? Server, string? Problem) ReadServer(string text)
+    public static (Uri? Server, LinkProblem? Problem) ReadServer(string text)
     {
         var address = text.Contains(Uri.SchemeDelimiter, StringComparison.Ordinal) ? text : Uri.UriSchemeHttps + Uri.SchemeDelimiter + text;
         if (!Uri.TryCreate($"{address.TrimEnd('/')}/", UriKind.Absolute, out var server) || server.Host.Length == 0 || server.UserInfo.Length > 0 || server.Query.Length > 0)
         {
-            return (null, $"{text} is not the address of a server.");
+            return (null, new LinkProblem(LinkProblemKind.ServerNotValid, text));
         }
 
         var isLocal = server.IsLoopback || (IPAddress.TryParse(server.Host, out var ip) && IPAddress.IsLoopback(ip));
         return string.Equals(server.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) || (isLocal && string.Equals(server.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal))
             ? (server, null)
-            : (null, "The address must begin with https://, so that nobody on the way can read the password and the files.");
+            : (null, new LinkProblem(LinkProblemKind.ServerNotProtected, text));
     }
 
     /// <summary>
     /// Reads the folder to synchronise. A whole disk, the user's home and the client's own folders are refused: they hold
     /// files that programs change all the time, or that must not leave the computer.
     /// </summary>
-    public static (string? Folder, string? Problem) ReadFolder(string text, SyncPlaces places)
+    public static (string? Folder, LinkProblem? Problem) ReadFolder(string text, SyncPlaces places)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
-            return (null, "Choose a folder.");
+            return (null, new LinkProblem(LinkProblemKind.FolderMissing));
         }
 
         var given = Path.TrimEndingDirectorySeparator(Path.GetFullPath(text));
         if (new DirectoryInfo(given).LinkTarget is not null)
         {
-            return (null, $"{given} is a link. Choose the folder it leads to.");
+            return (null, new LinkProblem(LinkProblemKind.FolderIsLink, given));
         }
 
         // Kept without any link on the way: a disk mounted inside is recognised by its real path.
@@ -58,7 +61,7 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
         string[] refused = [Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), places.Configuration, places.Data];
         if (string.Equals(Path.GetPathRoot(folder), folder, StringComparison.OrdinalIgnoreCase) || refused.Where(place => place.Length > 0).Any(place => Holds(folder, LinkResolver.Resolve(place))))
         {
-            return (null, $"{folder} is too wide. Choose a folder made for the synchronised files.");
+            return (null, new LinkProblem(LinkProblemKind.FolderTooWide, folder));
         }
 
         // Two links that share files would each take the work of the other for the user's.
@@ -66,7 +69,7 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
         {
             if (Directory.Exists(Path.Combine(above, SyncFolder.OwnFolderName)))
             {
-                return (null, $"{folder} is inside {above}, which is already synchronised.");
+                return (null, new LinkProblem(LinkProblemKind.FolderInsideAnother, folder, above));
             }
         }
 

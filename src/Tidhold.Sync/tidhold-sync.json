@@ -1,5 +1,6 @@
 {
   "TidholdSync": {
+    "StateFolder": "",
     "IgnoredNames": "~$*|~*.tmp|.~lock.*#|*.part|*.crdownload|Thumbs.db|desktop.ini|.DS_Store|._*|.directory",
     "SettleTime": "00:00:02",
     "RoundInterval": "00:05:00",
@@ -13,6 +14,12 @@
     "MaximumDeletions": 500,
     "MaximumDeletedPercent": 50,
     "MinimumDeletionsForPercent": 10,
+    "SpeedWindow": "00:00:10",
+    "ProgressInterval": "00:00:30",
+    "RefreshInterval": "00:00:00.500",
+    "Language": "",
+    "JournalBytes": 1048576,
+    "RecentChanges": 50,
     "TrashDays": 30
   }
 }

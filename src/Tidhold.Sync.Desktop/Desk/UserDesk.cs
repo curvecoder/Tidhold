@@ -1,0 +1,43 @@
+using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using Tidhold.Sync.Desktop.Link;
+
+namespace Tidhold.Sync.Desktop.Desk;
+
+/// <summary>The desktop of the user, through the window.</summary>
+/// <param name="window">Window that asks for a folder.</param>
+/// <param name="session">Start with the session.</param>
+/// <param name="showIn">Shows the interface in another language.</param>
+/// <param name="quit">Ends the application.</param>
+internal sealed class UserDesk(TopLevel window, SessionStart session, Action<CultureInfo> showIn, Action quit) : IDesk
+{
+    // Read at the start: showing in the language of a choice replaces the current one.
+    private readonly CultureInfo _system = CultureInfo.InstalledUICulture;
+
+    public string HomeFolder => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    public bool StartsWithSession
+    {
+        get => session.IsOn;
+        set => session.Set(value);
+    }
+
+    public async Task<string?> PickFolderAsync(string title)
+    {
+        var folders = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false }).ConfigureAwait(true);
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
+
+    public async Task OpenFolderAsync(string folder)
+    {
+        if (Directory.Exists(folder))
+        {
+            await window.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folder)).ConfigureAwait(true);
+        }
+    }
+
+    public void ShowIn(string language) => showIn(language.Length > 0 ? CultureInfo.GetCultureInfo(language) : _system);
+
+    public void Quit() => quit();
+}

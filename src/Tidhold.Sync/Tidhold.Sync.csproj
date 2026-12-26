@@ -6,6 +6,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Tidhold.Sync.Tests" />
+    <InternalsVisibleTo Include="Tidhold.Sync.Desktop" />
+    <InternalsVisibleTo Include="Tidhold.Sync.Desktop.Tests" />
     <InternalsVisibleTo Include="Tidhold.Server.Tests" />
     <InternalsVisibleTo Include="tidhold-sync" />
   </ItemGroup>

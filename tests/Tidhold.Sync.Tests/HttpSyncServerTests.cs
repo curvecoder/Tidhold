@@ -138,12 +138,12 @@ public sealed class HttpSyncServerTests
     }
 
     private static HttpSyncServer Server(HttpMessageHandler handler, EngineFixture fixture) =>
-        new(handler, new Uri("https://cloud.example.org/"), "ana", "password", fixture.Settings, fixture.Database);
+        new(handler, new Uri("https://cloud.example.org/"), "ana", "password", fixture.Settings, fixture.Database, fixture.Meter);
 
     private static SyncRunner Runner(EngineFixture fixture, HttpSyncServer server, Action<SyncStatus> onStatus)
     {
         var executor = new SyncExecutor(fixture.Folder, server, fixture.Database, fixture.Settings, "PC", TimeProvider.System);
-        var round = new SyncRound(fixture.Folder, fixture.Names, server, fixture.Database, executor, fixture.Settings, TimeProvider.System, NullLogger<SyncRound>.Instance);
+        var round = new SyncRound(fixture.Folder, fixture.Names, server, fixture.Database, executor, fixture.Meter, fixture.Settings, TimeProvider.System, NullLogger<SyncRound>.Instance);
         return new SyncRunner(round, server, fixture.Folder, fixture.Settings, TimeProvider.System, onStatus, NullLogger<SyncRunner>.Instance);
     }
 

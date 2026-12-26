@@ -20,6 +20,7 @@ A wrong value stops the program at its start with a message that names the setti
 
 | Setting | Default | Effect |
 |---|---|---|
+| `StateFolder` | empty | Folder of the state of the links: the files already known, the uploads under way, and the app password when the computer has no keyring. Empty, it is `%LOCALAPPDATA%\tidhold-sync` on Windows and `~/.local/share/tidhold-sync` on Linux. Change it in the settings of the application, which moves the state. If you change it here, stop Tidhold Sync and move the content yourself. Choose a folder outside the synchronised ones. |
 | `IgnoredNames` | `~$*\|~*.tmp\|.~lock.*#\|*.part\|*.crdownload\|Thumbs.db\|desktop.ini\|.DS_Store\|._*\|.directory` | Names that stay on the computer and are never sent, separated by `\|` and compared without case. `*` stands for any characters. |
 | `SettleTime` | `00:00:02` | Time a file must stay unchanged before it is sent, so that a file being written is not sent half done. |
 | `RoundInterval` | `00:05:00` | Time between two comparisons when nothing signalled a change. At least 5 seconds. |
@@ -33,6 +34,12 @@ A wrong value stops the program at its start with a message that names the setti
 | `MaximumDeletions` | `500` | Number of deletions in one go above which the synchronisation stops and asks. |
 | `MaximumDeletedPercent` | `50` | Share of the synchronised files, in percent, above which deletions also need an agreement. |
 | `MinimumDeletionsForPercent` | `10` | Number of deletions below which `MaximumDeletedPercent` is not looked at, so that a small folder does not ask all the time. |
+| `SpeedWindow` | `00:00:10` | Time over which the speed of the transfers and the time left are measured. At least 5 seconds. |
+| `ProgressInterval` | `00:00:30` | Time between two lines of progress written by `tidhold-sync` while files are sent or received. At least 5 seconds. |
+| `RefreshInterval` | `00:00:00.500` | Time between two updates of the progress in the window of the application. Longer than zero. |
+| `Language` | empty | Language of the application, `en` or `fr`. Empty, it follows the system. The settings of the application change it. |
+| `JournalBytes` | `1048576` | Size in bytes from which the journal of the application, `journal.log`, starts a new file. The one before is kept as `journal.1.log`. At least 65536. |
+| `RecentChanges` | `50` | Number of recent changes kept for the first page of the application. At least 1. |
 | `TrashDays` | `30` | Days a replaced or deleted file stays in the trash of the synchronised folder. At least 1. |
 
 `TIDHOLD_SYNC_HOME` is an environment variable of its own. It gathers the settings, the profiles and the state in one folder, for a service whose user has no home folder.

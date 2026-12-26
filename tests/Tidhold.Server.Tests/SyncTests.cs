@@ -375,6 +375,7 @@ public sealed class SyncTests
     }
 
     [Theory]
+    [InlineData("/dav-sync/space")]
     [InlineData("/dav-sync/tree")]
     [InlineData("/dav-sync/entry?path=")]
     public async Task EveryRoute_WhenAShareIsNamed_OpensTheOwnFilesOnly(string address)

@@ -22,12 +22,14 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     private readonly Uri _server;
     private readonly SyncSettings _settings;
     private readonly IPendingUploads _uploads;
+    private readonly ITransferMeter _meter;
 
-    public HttpSyncServer(HttpMessageHandler handler, Uri server, string userName, string appPassword, SyncSettings settings, IPendingUploads uploads)
+    public HttpSyncServer(HttpMessageHandler handler, Uri server, string userName, string appPassword, SyncSettings settings, IPendingUploads uploads, ITransferMeter meter)
     {
         _server = server;
         _settings = settings;
         _uploads = uploads;
+        _meter = meter;
 
         // Each request has its own limit, reset by each byte that moves: a large file may take hours.
         _client = new HttpClient(handler) { BaseAddress = server, Timeout = Timeout.InfiniteTimeSpan };
@@ -93,6 +95,13 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
     public Task<ServerEntry> ReadEntryAsync(string path, CancellationToken cancellationToken) =>
         ReadJsonAsync("dav-sync/entry?path=" + Uri.EscapeDataString(path), ReadEntry, cancellationToken);
+
+    /// <summary>
+    /// What the password opens, as a text without meaning that is the same for each password of the same folder. Asked once,
+    /// it also tells whether the address and the password are right.
+    /// </summary>
+    public Task<string> ReadSpaceAsync(CancellationToken cancellationToken) =>
+        ReadJsonAsync("dav-sync/space", answer => answer.GetProperty("space").GetString() ?? string.Empty, cancellationToken);
 
     public async Task<bool> CreateFolderAsync(string path, CancellationToken cancellationToken)
     {
@@ -222,7 +231,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         var source = Open(file);
         await using (source.ConfigureAwait(false))
         {
-            var request = new HttpRequestMessage(HttpMethod.Put, DavAddressOf(path)) { Content = new StreamContent(new WatchedStream(source, limit), _settings.TransferBufferBytes) };
+            var request = new HttpRequestMessage(HttpMethod.Put, DavAddressOf(path)) { Content = new StreamContent(new WatchedStream(source, limit, _meter), _settings.TransferBufferBytes) };
             request.Content.Headers.ContentLength = file.Length;
             AddCondition(request, tag);
             AddDate(request, file);
@@ -257,6 +266,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
             _uploads.Remember(path, state.Id, stamp);
         }
 
+        _meter.Skip(state.Received);
         var source = Open(file);
         await using (source.ConfigureAwait(false))
         {
@@ -324,7 +334,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         source.Position = state.Received;
         var request = new HttpRequestMessage(HttpMethod.Put, string.Create(CultureInfo.InvariantCulture, $"dav-sync/uploads/{state.Id}?offset={state.Received}"))
         {
-            Content = new StreamContent(new WatchedStream(source, limit, length), _settings.TransferBufferBytes),
+            Content = new StreamContent(new WatchedStream(source, limit, _meter, length), _settings.TransferBufferBytes),
         };
         request.Content.Headers.ContentLength = length;
         request.Headers.Add(DigestHeader, Convert.ToBase64String(hash.GetHashAndReset()));
@@ -467,6 +477,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         {
             limit.Reset();
             await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+            _meter.Add(read);
         }
     }
 

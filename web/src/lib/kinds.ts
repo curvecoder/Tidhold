@@ -1,7 +1,7 @@
 /** What an entry holds, as far as its name tells. It picks the icon and the colour of its tile. */
 export type Kind = 'folder' | 'image' | 'video' | 'audio' | 'pdf' | 'document' | 'sheet' | 'slides' | 'archive' | 'code' | 'text' | 'other'
 
-const extensions: Record<Exclude<Kind, 'folder' | 'other'>, string[]> = {
+export const extensions: Record<Exclude<Kind, 'folder' | 'other'>, string[]> = {
   image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'heic', 'heif', 'bmp', 'tif', 'tiff', 'svg', 'raw', 'cr2', 'nef', 'dng'],
   video: ['mp4', 'mkv', 'mov', 'avi', 'webm', 'm4v', 'wmv', 'mpg', 'mpeg', '3gp'],
   audio: ['mp3', 'flac', 'wav', 'ogg', 'opus', 'm4a', 'aac', 'wma', 'aiff'],

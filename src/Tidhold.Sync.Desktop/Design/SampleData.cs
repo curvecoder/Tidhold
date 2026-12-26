@@ -1,0 +1,54 @@
+using Tidhold.Sync.Desktop.Features.Overview;
+using Tidhold.Sync.Desktop.Features.Review;
+using Tidhold.Sync.Desktop.Features.Settings;
+using Tidhold.Sync.Desktop.Features.SignIn;
+using Tidhold.Sync.Desktop.Shell;
+using Tidhold.Sync.Rounds;
+
+namespace Tidhold.Sync.Desktop.Design;
+
+/// <summary>What the views show in the previewer of Visual Studio and in the screenshots.</summary>
+public static class SampleData
+{
+    private const long Megabyte = 1024 * 1024;
+
+    private static readonly SampleHost Usual = new();
+    private static readonly SampleClock Clock = new();
+
+    public static OverviewViewModel Overview => new(Usual, Usual, Clock, () => { });
+
+    public static ReviewViewModel Review => new(Usual, Usual);
+
+    public static SettingsViewModel Settings => new(Usual, Usual);
+
+    public static SignInViewModel SignIn => new(Usual, Usual) { Server = "cloud.example.org", UserName = "camille", Folder = SampleHost.Home("Tidhold") };
+
+    public static ShellViewModel Shell => ShellOf(Usual);
+
+    /// <summary>The first page in the middle of a synchronisation, with a large file on its way.</summary>
+    public static ShellViewModel MovingShell => ShellOf(new SampleHost
+    {
+        Status = new SyncStatus(SyncState.Working, [], LastSuccess: SampleHost.Now),
+        Progress = new SyncProgress(
+            128, 2340, 1229 * Megabyte, 8704 * Megabyte, "Vacances/Film de la plage.mp4", IsUpload: true, 310 * Megabyte, 742 * Megabyte, 24 * Megabyte, new TimeSpan(0, 6, 0)),
+    });
+
+    /// <summary>The first page while both sides are compared.</summary>
+    public static ShellViewModel ComparingShell => ShellOf(new SampleHost { Status = new SyncStatus(SyncState.Working, [], LastSuccess: SampleHost.Now) });
+
+    /// <summary>The first page when the server does not answer.</summary>
+    public static ShellViewModel OfflineShell => ShellOf(new SampleHost { Status = new SyncStatus(SyncState.Offline, []) });
+
+    /// <summary>Before there is a link.</summary>
+    public static ShellViewModel UnlinkedShell => ShellOf(new SampleHost { Profile = null });
+
+    private static ShellViewModel ShellOf(SampleHost host) => new(host, host, Clock);
+
+    // The samples are of one day, whatever the day they are shown.
+    private sealed class SampleClock : TimeProvider
+    {
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+        public override DateTimeOffset GetUtcNow() => SampleHost.Now;
+    }
+}

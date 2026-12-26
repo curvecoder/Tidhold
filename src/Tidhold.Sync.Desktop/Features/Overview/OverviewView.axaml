@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:overview="using:Tidhold.Sync.Desktop.Features.Overview"
+             xmlns:icons="using:Tidhold.Sync.Desktop.Icons"
+             xmlns:design="using:Tidhold.Sync.Desktop.Design"
+             mc:Ignorable="d" d:DesignWidth="792" d:DesignHeight="680"
+             x:Class="Tidhold.Sync.Desktop.Features.Overview.OverviewView"
+             x:DataType="overview:OverviewViewModel">
+
+    <Design.DataContext><x:Static Member="design:SampleData.Overview" /></Design.DataContext>
+
+    <ScrollViewer>
+        <StackPanel Margin="24,32,24,24" Spacing="16">
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" Margin="0,0,0,4">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="title" Text="{DynamicResource overview.title}" />
+                    <TextBlock Classes="secondary" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                    <Button Classes="primary" Command="{Binding OpenFolderCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <icons:SiteIcon Kind="FolderOpen" Width="16" Height="16" />
+                            <TextBlock Text="{DynamicResource overview.openFolder}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="secondary" IsVisible="{Binding IsPaused}" Command="{Binding ResumeCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <icons:SiteIcon Kind="Play" Width="16" Height="16" />
+                            <TextBlock Text="{DynamicResource overview.resume}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="secondary" IsVisible="{Binding !IsPaused}" Command="{Binding PauseCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <icons:SiteIcon Kind="Pause" Width="16" Height="16" />
+                            <TextBlock Text="{DynamicResource overview.pause}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <Border Classes="card">
+                <StackPanel>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="24,20">
+                        <Border Classes="state" Classes.trouble="{Binding IsTrouble}">
+                            <icons:SiteIcon Kind="{Binding StateIcon}" Width="20" Height="20" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Classes="heading" Text="{Binding State}" />
+                            <TextBlock Classes="muted small" Text="{Binding Detail}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Classes="secondary" VerticalAlignment="Center" Command="{Binding SynchroniseCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <icons:SiteIcon Kind="RefreshCw" Width="16" Height="16" />
+                                <TextBlock Text="{DynamicResource overview.syncNow}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <ProgressBar IsVisible="{Binding IsComparing}" IsIndeterminate="True" Margin="24,0,24,20"
+                                 AutomationProperties.Name="{DynamicResource state.comparing}" />
+                    <Panel IsVisible="{Binding IsMoving}">
+                    <StackPanel DataContext="{Binding Progress}" x:DataType="overview:ProgressViewModel" Margin="24,0,24,20" Spacing="8">
+                        <ProgressBar Value="{Binding Percent}" AutomationProperties.Name="{Binding Files}" AutomationProperties.AutomationId="Progress" />
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                            <TextBlock Classes="strong small" Text="{Binding Files}" />
+                            <TextBlock Grid.Column="1" Classes="secondary small" Text="{Binding Volume}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Classes="secondary small" Text="{Binding Pace}" />
+                        </Grid>
+                        <Grid IsVisible="{Binding HasFile}" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,8,0,0">
+                            <icons:SiteIcon Kind="{Binding FileIcon}" Width="20" Height="20" />
+                            <TextBlock Grid.Column="1" Text="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <icons:SiteIcon Grid.Column="2" Kind="{Binding DirectionIcon}" Width="16" Height="16" />
+                            <TextBlock Grid.Column="3" Classes="secondary small" Text="{Binding Direction}" VerticalAlignment="Center" />
+                        </Grid>
+                        <ProgressBar Classes="thin" IsVisible="{Binding IsLargeFile}" Value="{Binding FilePercent}" AutomationProperties.Name="{Binding FileName}" />
+                    </StackPanel>
+                    </Panel>
+                    <Border IsVisible="{Binding NeedsAttention}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="24,12">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                            <icons:SiteIcon Kind="Activity" Width="20" Height="20" Margin="10,0" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Classes="strong" Text="{Binding Attention}" />
+                                <TextBlock Classes="muted small" Text="{DynamicResource attention.detail}" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Classes="secondary" VerticalAlignment="Center" Command="{Binding ReviewCommand}" Content="{DynamicResource attention.review}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Classes="heading" IsVisible="{Binding HasChanges}" Text="{DynamicResource overview.recent}" Margin="0,8,0,-4" />
+
+            <Border Classes="card" IsVisible="{Binding HasChanges}">
+                <StackPanel>
+                    <Grid ColumnDefinitions="*,190,90" Margin="16,8" ColumnSpacing="12">
+                        <TextBlock Classes="muted small strong" Text="{DynamicResource overview.name}" />
+                        <TextBlock Grid.Column="1" Classes="muted small strong" Text="{DynamicResource overview.change}" />
+                        <TextBlock Grid.Column="2" Classes="muted small strong" Text="{DynamicResource overview.time}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Changes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="overview:ChangeRow">
+                                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="16,0" MinHeight="56">
+                                    <Grid ColumnDefinitions="*,190,90" ColumnSpacing="12">
+                                        <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
+                                            <icons:SiteIcon Kind="{Binding Icon}" Width="24" Height="24" Margin="8,0" />
+                                            <TextBlock Grid.Column="1" Classes="strong" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <Border Grid.Column="2" Classes="label-tag" IsVisible="{Binding HasExtension}"><TextBlock Text="{Binding Extension}" /></Border>
+                                            <TextBlock Grid.Column="3" Classes="muted small" Text="{Binding Folder}" IsVisible="{Binding HasFolder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <icons:SiteIcon Kind="{Binding ChangeIcon}" Width="16" Height="16" />
+                                            <TextBlock Classes="secondary" Text="{Binding Change}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Classes="figure" Text="{Binding Time}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

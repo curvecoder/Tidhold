@@ -5,6 +5,7 @@ using Tidhold.Sync.Profiles;
 
 namespace Tidhold.Sync.Tests;
 
+[Collection("Environment")]
 public sealed class SettingsAndProfileTests
 {
     private static readonly SyncPlaces Places = new(Path.Combine(Path.GetTempPath(), "tidhold-none", "config"), Path.Combine(Path.GetTempPath(), "tidhold-none", "data"));

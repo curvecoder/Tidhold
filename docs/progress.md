@@ -347,3 +347,13 @@
 - Asked by the maintainer: the folder of an app password is picked in a window, no longer typed. A file can be picked too,
   which limits the password to its folder and shows the address to give to KeePass (ADR 0044).
 - The save sequence of KeePass (write beside, delete, rename) is covered by a server test. KeePass itself was not run.
+
+## 2026-12-26: lot T57 done
+
+- `src/Tidhold.Sync.Desktop`: Avalonia application with the look of the web interface. Sign-in, synchronisation with progress, files to check, settings, icon near the clock, single instance, start with the session.
+- Engine: progress and speed (`SyncMeter`), last changes, folders left out, end of a conflict, working folder that can be moved (`StateFolder`).
+- Server: `/dav-sync/space` tells which files an app password opens. A new password of another folder is refused.
+- An independent review found 5 serious and 8 medium defects, all fixed. The serious ones, except the exceptions that ended the application, have a test that failed first. The state of a link is now deleted file by file, never as a whole folder.
+- Tried on Windows against a disposable server: 32 files sent with progress, second start, close button, end of the Windows session.
+- Not tried: the previewer of Visual Studio, the menu of the icon near the clock with a mouse, the window on Linux (the engine tests pass there).
+- Known limits: on Linux, leaving out `Photos` also leaves out a folder named `photos`.

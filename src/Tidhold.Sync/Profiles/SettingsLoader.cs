@@ -8,7 +8,8 @@ internal static class SettingsLoader
     /// <summary>Name of the file shipped with the program, which lists every setting with its default.</summary>
     public const string ShippedFile = "tidhold-sync.json";
 
-    private const string Section = "TidholdSync";
+    /// <summary>Section of the settings in each file.</summary>
+    public const string Section = "TidholdSync";
 
     public static SyncSettings Load(SyncPlaces places)
     {

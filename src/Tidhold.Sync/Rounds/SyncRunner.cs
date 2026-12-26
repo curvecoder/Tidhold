@@ -35,7 +35,11 @@ internal enum SyncState
 /// <param name="Deletions">Deletions that wait for an agreement.</param>
 /// <param name="LastSuccess">End of the last round that reached the server.</param>
 /// <param name="Reason">Why it stopped, in the words of the server or of the system.</param>
-internal sealed record SyncStatus(SyncState State, IReadOnlyList<SyncProblem> Problems, int Deletions = 0, DateTimeOffset? LastSuccess = null, string? Reason = null);
+internal sealed record SyncStatus(SyncState State, IReadOnlyList<SyncProblem> Problems, int Deletions = 0, DateTimeOffset? LastSuccess = null, string? Reason = null)
+{
+    /// <summary>Files kept twice because both sides changed them.</summary>
+    public IReadOnlyList<string> Conflicts { get; init; } = [];
+}
 
 /// <summary>
 /// Runs rounds for as long as the program lives: at once when the folder or the server changes, and at regular intervals in
@@ -102,13 +106,13 @@ internal sealed partial class SyncRunner(
             var result = await round.RunAsync(Interlocked.Exchange(ref _agreedDeletions, 0), cancellationToken).ConfigureAwait(false);
             if (result.NeedsAgreement > 0)
             {
-                onStatus(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess));
+                onStatus(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts });
                 return (settings.RoundInterval, false);
             }
 
             _lastSuccess = clock.GetUtcNow();
             Clean(_lastSuccess.Value);
-            onStatus(new SyncStatus(result.Problems.Count > 0 ? SyncState.HasProblems : SyncState.UpToDate, result.Problems, LastSuccess: _lastSuccess));
+            onStatus(new SyncStatus(result.Problems.Count > 0 ? SyncState.HasProblems : SyncState.UpToDate, result.Problems, LastSuccess: _lastSuccess) { Conflicts = result.Conflicts });
             return (settings.RoundInterval, result.RunAgain);
         }
         catch (ServerUnavailableException exception)

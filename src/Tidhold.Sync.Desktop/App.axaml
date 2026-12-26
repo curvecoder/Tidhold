@@ -1,0 +1,31 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:overview="using:Tidhold.Sync.Desktop.Features.Overview"
+             xmlns:review="using:Tidhold.Sync.Desktop.Features.Review"
+             xmlns:settings="using:Tidhold.Sync.Desktop.Features.Settings"
+             xmlns:signIn="using:Tidhold.Sync.Desktop.Features.SignIn"
+             x:Class="Tidhold.Sync.Desktop.App"
+             Name="Tidhold Sync"
+             RequestedThemeVariant="Default">
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Tidhold.Sync.Desktop/Styles/Colours.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme />
+        <StyleInclude Source="avares://Tidhold.Sync.Desktop/Styles/Site.axaml" />
+        <StyleInclude Source="avares://Tidhold.Sync.Desktop/Styles/Icons.axaml" />
+    </Application.Styles>
+
+    <Application.DataTemplates>
+        <DataTemplate DataType="overview:OverviewViewModel"><overview:OverviewView /></DataTemplate>
+        <DataTemplate DataType="review:ReviewViewModel"><review:ReviewView /></DataTemplate>
+        <DataTemplate DataType="settings:SettingsViewModel"><settings:SettingsView /></DataTemplate>
+        <DataTemplate DataType="signIn:SignInViewModel"><signIn:SignInView /></DataTemplate>
+    </Application.DataTemplates>
+</Application>

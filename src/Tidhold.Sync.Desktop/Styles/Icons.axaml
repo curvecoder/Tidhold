@@ -1,0 +1,38 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:icons="using:Tidhold.Sync.Desktop.Icons">
+
+    <!-- The hue each icon has on the site (defaultTones in web/src/lib/icons.ts). The others take the colour of the text. -->
+    <Style Selector="icons|SiteIcon"><Setter Property="Detail" Value="{DynamicResource IconDetail}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Folder]"><Setter Property="Foreground" Value="{DynamicResource ToneYellow}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=File]"><Setter Property="Foreground" Value="{DynamicResource Secondary}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Document]"><Setter Property="Foreground" Value="{DynamicResource ToneBlue}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Text]"><Setter Property="Foreground" Value="{DynamicResource ToneSlate}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Pdf]"><Setter Property="Foreground" Value="{DynamicResource ToneRed}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Sheet]"><Setter Property="Foreground" Value="{DynamicResource ToneGreen}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Code]"><Setter Property="Foreground" Value="{DynamicResource ToneIndigo}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Archive]"><Setter Property="Foreground" Value="{DynamicResource ToneBrown}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Slides]"><Setter Property="Foreground" Value="{DynamicResource ToneOrange}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Image]"><Setter Property="Foreground" Value="{DynamicResource TonePink}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Video]"><Setter Property="Foreground" Value="{DynamicResource ToneTeal}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Audio]"><Setter Property="Foreground" Value="{DynamicResource ToneViolet}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Photos]"><Setter Property="Foreground" Value="{DynamicResource TonePink}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=FolderPlus]"><Setter Property="Foreground" Value="{DynamicResource ToneYellow}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=FolderUp]"><Setter Property="Foreground" Value="{DynamicResource ToneYellow}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Upload]"><Setter Property="Foreground" Value="{DynamicResource ToneBlue}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Shared]"><Setter Property="Foreground" Value="{DynamicResource ToneGreen}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Link]"><Setter Property="Foreground" Value="{DynamicResource ToneTeal}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Trash]"><Setter Property="Foreground" Value="{DynamicResource Secondary}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Chat]"><Setter Property="Foreground" Value="{DynamicResource ToneGreen}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Activity]"><Setter Property="Foreground" Value="{DynamicResource ToneOrange}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Calendar]"><Setter Property="Foreground" Value="{DynamicResource ToneRed}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Contact]"><Setter Property="Foreground" Value="{DynamicResource ToneOrange}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Administration]"><Setter Property="Foreground" Value="{DynamicResource ToneIndigo}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Account]"><Setter Property="Foreground" Value="{DynamicResource Accent}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=SignOut]"><Setter Property="Foreground" Value="{DynamicResource Secondary}" /></Style>
+    <Style Selector="icons|SiteIcon[Kind=Settings]"><Setter Property="Foreground" Value="{DynamicResource ToneSlate}" /></Style>
+
+    <!-- Where a screen gives an icon another hue than its own. -->
+    <Style Selector="icons|SiteIcon.accent"><Setter Property="Foreground" Value="{DynamicResource Accent}" /></Style>
+    <Style Selector="icons|SiteIcon.blue"><Setter Property="Foreground" Value="{DynamicResource ToneBlue}" /></Style>
+</Styles>

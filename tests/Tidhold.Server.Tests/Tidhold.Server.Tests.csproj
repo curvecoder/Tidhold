@@ -37,6 +37,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Tidhold.Sync\Tidhold.Sync.csproj" />
     <ProjectReference Include="..\..\src\Tidhold.Sync.Cli\Tidhold.Sync.Cli.csproj" Aliases="cli" />
+    <ProjectReference Include="..\..\src\Tidhold.Sync.Desktop\Tidhold.Sync.Desktop.csproj" Aliases="desktop" />
     <ProjectReference Include="..\..\src\Tidhold.Server\Tidhold.Server.csproj" />
   </ItemGroup>
 

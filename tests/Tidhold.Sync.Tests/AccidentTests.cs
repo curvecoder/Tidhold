@@ -408,7 +408,7 @@ public sealed class AccidentTests
         Directory.Delete(fixture.Root, recursive: true);
         Directory.CreateDirectory(fixture.Root);
 
-        fixture.Database.StartOver(fixture.Folder.CreateIdentity());
+        fixture.Database.StartOver(fixture.Folder.CreateIdentity(), "home");
         await fixture.RunAsync(mayDeleteMany: true);
 
         fixture.Server.Entries.Should().ContainKey("a.txt");

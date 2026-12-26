@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:settings="using:Tidhold.Sync.Desktop.Features.Settings"
+             xmlns:icons="using:Tidhold.Sync.Desktop.Icons"
+             xmlns:design="using:Tidhold.Sync.Desktop.Design"
+             mc:Ignorable="d" d:DesignWidth="792" d:DesignHeight="680"
+             x:Class="Tidhold.Sync.Desktop.Features.Settings.SettingsView"
+             x:DataType="settings:SettingsViewModel">
+
+    <Design.DataContext><x:Static Member="design:SampleData.Settings" /></Design.DataContext>
+
+    <ScrollViewer>
+        <StackPanel Margin="24,32,24,24" Spacing="16">
+            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                <TextBlock Classes="title" Text="{DynamicResource settings.title}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="secondary" Command="{Binding QuitCommand}" Content="{DynamicResource settings.quit}" />
+            </Grid>
+
+            <TextBlock Classes="strong" IsVisible="{Binding HasNotice}" Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
+            <TextBlock Classes="heading" Text="{DynamicResource settings.link}" />
+            <Border Classes="card">
+                <StackPanel>
+                    <Border Classes="row"><Grid ColumnDefinitions="200,*"><TextBlock Classes="secondary" Text="{DynamicResource settings.server}" /><TextBlock Grid.Column="1" Text="{Binding Server}" /></Grid></Border>
+                    <Border Classes="row"><Grid ColumnDefinitions="200,*"><TextBlock Classes="secondary" Text="{DynamicResource settings.account}" /><TextBlock Grid.Column="1" Text="{Binding Account}" /></Grid></Border>
+                    <Border Classes="row"><Grid ColumnDefinitions="200,*"><TextBlock Classes="secondary" Text="{DynamicResource settings.folder}" /><TextBlock Grid.Column="1" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" /></Grid></Border>
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="200,*,Auto" ColumnSpacing="0">
+                            <TextBlock Classes="secondary" Text="{DynamicResource settings.password}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <TextBox Grid.Column="1" Text="{Binding Password}" PasswordChar="•" Margin="0,0,8,0" AutomationProperties.Name="{DynamicResource settings.password}" />
+                            <Button Grid.Column="2" Classes="secondary" Command="{Binding ChangePasswordCommand}" Content="{DynamicResource settings.change}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <StackPanel IsVisible="{Binding HasFolders}" Spacing="12">
+                <StackPanel Margin="0,8,0,0">
+                    <TextBlock Classes="heading" Text="{DynamicResource settings.folders}" />
+                    <TextBlock Classes="muted small" Text="{DynamicResource settings.foldersDetail}" />
+                </StackPanel>
+                <Border Classes="card" Padding="16,12">
+                    <StackPanel Spacing="12">
+                        <ItemsControl ItemsSource="{Binding Folders}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="settings:FolderChoice">
+                                    <CheckBox IsChecked="{Binding IsSynchronised}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <icons:SiteIcon Kind="Folder" Width="20" Height="20" />
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Classes="secondary" Command="{Binding SaveFoldersCommand}" Content="{DynamicResource settings.save}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <TextBlock Classes="heading" Text="{DynamicResource settings.computer}" Margin="0,8,0,0" />
+            <Border Classes="card">
+                <StackPanel>
+                    <Border Classes="row"><CheckBox IsChecked="{Binding StartsWithSession}" Content="{DynamicResource settings.startWithSession}" /></Border>
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="200,Auto">
+                            <TextBlock Classes="secondary" Text="{DynamicResource settings.language}" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1" MinWidth="200" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name, DataType=settings:LanguageChoice}"
+                                      AutomationProperties.Name="{DynamicResource settings.language}" />
+                        </Grid>
+                    </Border>
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="200,*,Auto">
+                            <TextBlock Classes="secondary" Text="{DynamicResource settings.stateFolder}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                                <TextBlock Text="{Binding StateFolder}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="muted small" Text="{DynamicResource settings.stateFolderDetail}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Classes="secondary" VerticalAlignment="Center" Command="{Binding MoveStateCommand}" Content="{DynamicResource settings.move}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" Padding="16,12" Margin="0,8,0,0">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Classes="strong" IsVisible="{Binding !IsConfirming}" Text="{DynamicResource settings.disconnect}" />
+                        <TextBlock Classes="strong" IsVisible="{Binding IsConfirming}" Text="{DynamicResource settings.confirm}" />
+                        <TextBlock Classes="muted small" Text="{DynamicResource settings.disconnectDetail}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="danger" IsVisible="{Binding !IsConfirming}" Command="{Binding AskToDisconnectCommand}" Content="{DynamicResource settings.disconnect}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConfirming}">
+                        <Button Classes="secondary" Command="{Binding KeepLinkCommand}" Content="{DynamicResource settings.keep}" />
+                        <Button Classes="danger" Command="{Binding DisconnectCommand}" Content="{DynamicResource settings.forget}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

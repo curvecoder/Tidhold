@@ -1,7 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
-using FileForge.IO;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Remote;
@@ -12,6 +9,8 @@ namespace Tidhold.Sync.Cli;
 /// <summary>Runs the commands. It writes to the given output, so that the tests read what the user would.</summary>
 internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Func<Uri, HttpMessageHandler> createHandler, Func<string> askPassword, TextWriter output, ILoggerFactory loggers)
 {
+    private readonly ProfileLinker _linker = new(places, settings, createHandler, loggers);
+
     public async Task<int> RunAsync(SyncCommandLine command, CancellationToken cancellationToken)
     {
         try
@@ -23,7 +22,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
                 _ => await SynchroniseAsync(command, cancellationToken).ConfigureAwait(false),
             };
         }
-        catch (Exception exception) when (exception is ServerUnavailableException or SyncException or FolderUnavailableException or SecretStoreException or SqliteException or JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (ExpectedFailure.Is(exception))
         {
             await output.WriteLineAsync(PlainText.Of(exception.Message)).ConfigureAwait(false);
             return 1;
@@ -32,44 +31,16 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
 
     private async Task<int> ConnectAsync(SyncCommandLine command, CancellationToken cancellationToken)
     {
-        var (server, serverProblem) = SyncProfile.ReadServer(command.Server);
-        var (folder, folderProblem) = SyncProfile.ReadFolder(command.Folder, places);
-        if (server is null || folder is null)
+        var (link, problem) = await _linker.ConnectAsync(command.Profile, command.Server, command.UserName, command.Folder, askPassword, cancellationToken).ConfigureAwait(false);
+        if (link is null)
         {
-            return await FailAsync(serverProblem ?? folderProblem ?? string.Empty).ConfigureAwait(false);
+            return await FailAsync(problem).ConfigureAwait(false);
         }
 
-        if (await SyncProfile.FindOverlapAsync(folder, places, cancellationToken).ConfigureAwait(false) is { } other)
+        await output.WriteLineAsync($"{link.Profile.Folder} is linked to {link.Profile.UserName} on {link.Profile.Server}. Start it with: tidhold-sync run").ConfigureAwait(false);
+        if (!link.IsPasswordProtected)
         {
-            return await FailAsync($"{folder} shares files with {other}, which is already synchronised.").ConfigureAwait(false);
-        }
-
-        var file = places.ProfileFile(command.Profile);
-        if (File.Exists(file))
-        {
-            return await FailAsync($"The profile {command.Profile} is already linked. Run tidhold-sync disconnect first, or give another --name.").ConfigureAwait(false);
-        }
-
-        var password = askPassword();
-        var profile = new SyncProfile(server, command.UserName, folder, Environment.MachineName);
-        var state = places.StateFolder(command.Profile);
-        using (var session = SyncSession.Open(profile, password, state, settings, createHandler(server), _ => { }, loggers))
-        {
-            if (session is null)
-            {
-                return await FailAsync("This profile is in use.").ConfigureAwait(false);
-            }
-
-            await session.ConnectAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        var (store, isProtected) = await PasswordStore.OpenAsync(state, command.Profile, cancellationToken).ConfigureAwait(false);
-        await store.WriteSecretAsync(password, cancellationToken).ConfigureAwait(false);
-        await profile.SaveAsync(file, cancellationToken).ConfigureAwait(false);
-        await output.WriteLineAsync($"{folder} is linked to {command.UserName} on {server}. Start it with: tidhold-sync run").ConfigureAwait(false);
-        if (!isProtected)
-        {
-            await output.WriteLineAsync($"No keyring answers on this computer: the app password is in {state}, which only your user can open.").ConfigureAwait(false);
+            await output.WriteLineAsync($"No keyring answers on this computer: the app password is in {places.StateFolder(command.Profile)}, which only your user can open.").ConfigureAwait(false);
         }
 
         return 0;
@@ -77,41 +48,32 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
 
     private async Task<int> SynchroniseAsync(SyncCommandLine command, CancellationToken cancellationToken)
     {
-        if (await SyncProfile.LoadAsync(places.ProfileFile(command.Profile), cancellationToken).ConfigureAwait(false) is not { } profile)
-        {
-            return await FailAsync($"The profile {command.Profile} is not linked. Run tidhold-sync connect first.").ConfigureAwait(false);
-        }
-
-        var state = places.StateFolder(command.Profile);
-        var (store, _) = await PasswordStore.OpenAsync(state, command.Profile, cancellationToken).ConfigureAwait(false);
-        if (await store.ReadSecretAsync(cancellationToken).ConfigureAwait(false) is not { Length: > 0 } password)
-        {
-            return await FailAsync("The app password cannot be read. Run tidhold-sync disconnect, then connect again.").ConfigureAwait(false);
-        }
-
         var last = SyncState.Starting;
-        using var session = SyncSession.Open(profile, password, state, settings, createHandler(profile.Server), Report, loggers);
+        var (opened, problem) = await _linker.OpenAsync(command.Profile, Report, cancellationToken).ConfigureAwait(false);
+        using var session = opened;
         if (session is null)
         {
-            return await FailAsync("This folder is already synchronised by another program.").ConfigureAwait(false);
+            return await FailAsync(problem).ConfigureAwait(false);
         }
 
         session.Runner.AgreeToDeletions(command.AgreedDeletions);
-
-        if (!command.Once)
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var telling = TellProgressAsync(session.Meter, stop.Token);
+        try
         {
-            return await RunUntilStoppedAsync(session.Runner, cancellationToken).ConfigureAwait(false);
-        }
+            if (!command.Once)
+            {
+                return await RunUntilStoppedAsync(session.Runner, cancellationToken).ConfigureAwait(false);
+            }
 
-        // A conflict or a file that changed asks for another round. A few are enough for a script to end.
-        var again = true;
-        for (var number = 0; again && number < SyncRunner.MaximumFollowingRounds; number++)
+            await RunOnceAsync(session.Runner, cancellationToken).ConfigureAwait(false);
+            return last == SyncState.UpToDate ? 0 : 1;
+        }
+        finally
         {
-            (_, again) = await session.Runner.RunOnceAsync(cancellationToken).ConfigureAwait(false);
-            await Task.Delay(again ? settings.SettleTime : TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
+            await stop.CancelAsync().ConfigureAwait(false);
+            await telling.ConfigureAwait(false);
         }
-
-        return last == SyncState.UpToDate ? 0 : 1;
 
         void Report(SyncStatus status)
         {
@@ -126,6 +88,36 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
             }
 
             last = status.State;
+        }
+    }
+
+    // A conflict or a file that changed asks for another round. A few are enough for a script to end.
+    private async Task RunOnceAsync(SyncRunner runner, CancellationToken cancellationToken)
+    {
+        var again = true;
+        for (var number = 0; again && number < SyncRunner.MaximumFollowingRounds; number++)
+        {
+            (_, again) = await runner.RunOnceAsync(cancellationToken).ConfigureAwait(false);
+            await Task.Delay(again ? settings.SettleTime : TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task TellProgressAsync(SyncMeter meter, CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(settings.ProgressInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (meter.Read() is { } progress)
+                {
+                    await output.WriteLineAsync(Describe(progress)).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The rounds are over, and there is nothing left to tell.
         }
     }
 
@@ -146,21 +138,12 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
 
     private async Task<int> DisconnectAsync(SyncCommandLine command, CancellationToken cancellationToken)
     {
-        var state = places.StateFolder(command.Profile);
-        var alone = SyncSession.Reserve(state);
-        if (alone is null)
+        var (isCleared, problem) = await _linker.DisconnectAsync(command.Profile, cancellationToken).ConfigureAwait(false);
+        if (problem is not null)
         {
-            return await FailAsync("This folder is being synchronised. Stop the other program first.").ConfigureAwait(false);
+            return await FailAsync(problem).ConfigureAwait(false);
         }
 
-        bool isCleared;
-        await using (alone.ConfigureAwait(false))
-        {
-            isCleared = await PasswordStore.ClearAsync(state, command.Profile, cancellationToken).ConfigureAwait(false);
-            File.Delete(places.ProfileFile(command.Profile));
-        }
-
-        Directory.Delete(state, recursive: true);
         if (!isCleared)
         {
             await output.WriteLineAsync("The keyring does not answer: the entry named Tidhold Sync may still be in it. Remove it there.").ConfigureAwait(false);
@@ -168,6 +151,15 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
 
         await output.WriteLineAsync("The link is forgotten. The files stay where they are. Revoke the app password in Tidhold, under My account.").ConfigureAwait(false);
         return 0;
+    }
+
+    private static string Describe(SyncProgress progress)
+    {
+        const double Megabyte = 1024 * 1024;
+        var left = progress.Remaining is { } remaining ? string.Create(CultureInfo.InvariantCulture, $", {Math.Ceiling(remaining.TotalMinutes)} min left") : string.Empty;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} {progress.FilesDone} of {progress.FilesTotal} files, {progress.BytesDone / Megabyte:F1} of {progress.BytesTotal / Megabyte:F1} MB{left}. {PlainText.Of(progress.Path)}");
     }
 
     private static string Describe(SyncStatus status)
@@ -186,9 +178,9 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
         return $"{time} {PlainText.Of(text)}";
     }
 
-    private async Task<int> FailAsync(string message)
+    private async Task<int> FailAsync(LinkProblem? problem)
     {
-        await output.WriteLineAsync(message).ConfigureAwait(false);
+        await output.WriteLineAsync(problem?.Message ?? string.Empty).ConfigureAwait(false);
         return 1;
     }
 }

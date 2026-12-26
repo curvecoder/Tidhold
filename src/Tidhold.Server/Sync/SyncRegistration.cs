@@ -45,6 +45,7 @@ internal static class SyncRegistration
 
         group.AddEndpointFilter(OpenOwnFilesAsync);
         group.AddEndpointFilter(MarkDisksAsync);
+        group.MapGet("/space", SyncEndpoints.SpaceAsync);
         group.MapGet("/tree", SyncEndpoints.TreeAsync);
         group.MapGet("/changes", SyncEndpoints.ChangesAsync);
         group.MapGet("/entry", SyncEndpoints.EntryAsync);

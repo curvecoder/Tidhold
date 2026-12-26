@@ -20,6 +20,7 @@ Une valeur incorrecte arrête le programme au démarrage, avec un message qui no
 
 | Réglage | Défaut | Effet |
 |---|---|---|
+| `StateFolder` | vide | Dossier où Tidhold Sync garde son état : les fichiers déjà connus, les envois en cours, et le mot de passe d’application quand l’ordinateur n’a pas de trousseau. Vide, il s’agit de `%LOCALAPPDATA%\tidhold-sync` sous Windows et de `~/.local/share/tidhold-sync` sous Linux. Changez-le dans les réglages de l’application, qui déplace aussi son contenu. Pour le changer ici, arrêtez Tidhold Sync et déplacez le contenu vous-même. Choisissez un dossier qui n’est pas synchronisé. |
 | `IgnoredNames` | `~$*\|~*.tmp\|.~lock.*#\|*.part\|*.crdownload\|Thumbs.db\|desktop.ini\|.DS_Store\|._*\|.directory` | Noms qui restent sur l'ordinateur et ne sont jamais envoyés, séparés par `\|`, sans tenir compte des majuscules. `*` remplace n'importe quels caractères. |
 | `SettleTime` | `00:00:02` | Durée pendant laquelle un fichier doit rester inchangé avant d'être envoyé, pour ne pas envoyer un fichier en cours d'écriture. |
 | `RoundInterval` | `00:05:00` | Délai entre deux comparaisons quand aucun changement n'a été signalé. Au moins 5 secondes. |
@@ -33,6 +34,12 @@ Une valeur incorrecte arrête le programme au démarrage, avec un message qui no
 | `MaximumDeletions` | `500` | Nombre de suppressions d'un coup au-delà duquel la synchronisation s'arrête et demande l'accord. |
 | `MaximumDeletedPercent` | `50` | Part des fichiers synchronisés, en pour cent, au-delà de laquelle les suppressions demandent aussi un accord. |
 | `MinimumDeletionsForPercent` | `10` | Nombre de suppressions en dessous duquel `MaximumDeletedPercent` n'est pas regardé, pour qu'un petit dossier ne demande pas sans arrêt. |
+| `SpeedWindow` | `00:00:10` | Durée sur laquelle sont mesurés la vitesse des transferts et le temps restant. Au moins 5 secondes. |
+| `ProgressInterval` | `00:00:30` | Délai entre deux lignes d’avancement écrites par `tidhold-sync` pendant l’envoi ou la réception de fichiers. Au moins 5 secondes. |
+| `RefreshInterval` | `00:00:00.500` | Délai entre deux mises à jour de l’avancement dans la fenêtre de l’application. Plus long que zéro. |
+| `Language` | vide | Langue de l’application, `en` ou `fr`. Vide, elle suit celle du système. Les réglages de l’application la changent. |
+| `JournalBytes` | `1048576` | Taille en octets à partir de laquelle le journal de l'application, `journal.log`, passe à un nouveau fichier. Le précédent est gardé sous le nom `journal.1.log`. Au moins 65536. |
+| `RecentChanges` | `50` | Nombre de changements récents gardés pour la première page de l’application. Au moins 1. |
 | `TrashDays` | `30` | Nombre de jours pendant lesquels un fichier remplacé ou supprimé reste dans la corbeille du dossier synchronisé. Au moins 1. |
 
 `TIDHOLD_SYNC_HOME` est une variable d'environnement à part. Elle regroupe les réglages, les profils et l'état dans un seul dossier, pour un service dont l'utilisateur n'a pas de dossier personnel.

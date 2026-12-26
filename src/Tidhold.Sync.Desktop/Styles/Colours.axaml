@@ -1,0 +1,65 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- The colours, radii and fonts of the site (web/src/app.css), under the same names. A test compares both files. -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="Background" Color="#F6F6F4" />
+            <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Sunken" Color="#EFEFEC" />
+            <SolidColorBrush x:Key="Text" Color="#1C1D1F" />
+            <SolidColorBrush x:Key="Secondary" Color="#55585C" />
+            <SolidColorBrush x:Key="Muted" Color="#73777C" />
+            <SolidColorBrush x:Key="Border" Color="#1A1C1D1F" />
+            <SolidColorBrush x:Key="BorderStrong" Color="#2E1C1D1F" />
+            <SolidColorBrush x:Key="Accent" Color="#1D6175" />
+            <SolidColorBrush x:Key="AccentText" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="AccentSoft" Color="#171D6175" />
+            <SolidColorBrush x:Key="Danger" Color="#A23A2F" />
+            <SolidColorBrush x:Key="DangerSoft" Color="#14A23A2F" />
+            <SolidColorBrush x:Key="ToneYellow" Color="#C48A12" />
+            <SolidColorBrush x:Key="TonePink" Color="#D53F8C" />
+            <SolidColorBrush x:Key="ToneTeal" Color="#2C7A7B" />
+            <SolidColorBrush x:Key="ToneViolet" Color="#6B46C1" />
+            <SolidColorBrush x:Key="ToneRed" Color="#C0392B" />
+            <SolidColorBrush x:Key="ToneBlue" Color="#2B6CB0" />
+            <SolidColorBrush x:Key="ToneGreen" Color="#2F855A" />
+            <SolidColorBrush x:Key="ToneOrange" Color="#C05621" />
+            <SolidColorBrush x:Key="ToneBrown" Color="#8A5A44" />
+            <SolidColorBrush x:Key="ToneIndigo" Color="#4C51BF" />
+            <SolidColorBrush x:Key="ToneSlate" Color="#5A6B7D" />
+            <SolidColorBrush x:Key="IconDetail" Color="#FFFFFF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="Background" Color="#141516" />
+            <SolidColorBrush x:Key="Surface" Color="#1B1C1E" />
+            <SolidColorBrush x:Key="Sunken" Color="#232427" />
+            <SolidColorBrush x:Key="Text" Color="#E8E8E6" />
+            <SolidColorBrush x:Key="Secondary" Color="#B0B2B5" />
+            <SolidColorBrush x:Key="Muted" Color="#8A8D91" />
+            <SolidColorBrush x:Key="Border" Color="#1AE8E8E6" />
+            <SolidColorBrush x:Key="BorderStrong" Color="#2EE8E8E6" />
+            <SolidColorBrush x:Key="Accent" Color="#86C5D6" />
+            <SolidColorBrush x:Key="AccentText" Color="#0B1D23" />
+            <SolidColorBrush x:Key="AccentSoft" Color="#1F86C5D6" />
+            <SolidColorBrush x:Key="Danger" Color="#F0938A" />
+            <SolidColorBrush x:Key="DangerSoft" Color="#1FF0938A" />
+            <SolidColorBrush x:Key="ToneYellow" Color="#ECC15F" />
+            <SolidColorBrush x:Key="TonePink" Color="#F48FB1" />
+            <SolidColorBrush x:Key="ToneTeal" Color="#6FD6CF" />
+            <SolidColorBrush x:Key="ToneViolet" Color="#B39DDB" />
+            <SolidColorBrush x:Key="ToneRed" Color="#F28B82" />
+            <SolidColorBrush x:Key="ToneBlue" Color="#8AB4F8" />
+            <SolidColorBrush x:Key="ToneGreen" Color="#81C995" />
+            <SolidColorBrush x:Key="ToneOrange" Color="#F6AD55" />
+            <SolidColorBrush x:Key="ToneBrown" Color="#D2A98F" />
+            <SolidColorBrush x:Key="ToneIndigo" Color="#A3BFFA" />
+            <SolidColorBrush x:Key="ToneSlate" Color="#A9B8C8" />
+            <SolidColorBrush x:Key="IconDetail" Color="#141516" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <CornerRadius x:Key="RadiusControl">8</CornerRadius>
+    <CornerRadius x:Key="RadiusCard">12</CornerRadius>
+    <FontFamily x:Key="Mono">Cascadia Mono, SF Mono, Menlo, Consolas, DejaVu Sans Mono, monospace</FontFamily>
+</ResourceDictionary>

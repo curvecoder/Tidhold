@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Remote;
+using Tidhold.Sync.Rounds;
 
 namespace Tidhold.Sync.State;
 
@@ -14,6 +15,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     private const string CursorKey = "cursor";
     private const string ListedKey = "listed-at";
 
+    private const string SpaceKey = "space";
     private const string RunningKey = "running";
     private const string MarkKey = "mark";
     private const string NextMarkKey = "next-mark";
@@ -24,19 +26,16 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file)) ?? ".");
         _connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString());
-        _connection.Open();
-        Execute(
-            """
-            PRAGMA journal_mode = WAL;
-            PRAGMA synchronous = FULL;
-            CREATE TABLE IF NOT EXISTS Facts (Name TEXT NOT NULL PRIMARY KEY, Value TEXT NOT NULL) WITHOUT ROWID;
-            CREATE TABLE IF NOT EXISTS Agreed (Path TEXT NOT NULL PRIMARY KEY, Kind INTEGER NOT NULL, Stamp TEXT NOT NULL, Tag TEXT NOT NULL, Hash TEXT NOT NULL) WITHOUT ROWID;
-            CREATE TABLE IF NOT EXISTS Remote (Path TEXT NOT NULL PRIMARY KEY, Kind INTEGER NOT NULL, Tag TEXT NOT NULL) WITHOUT ROWID;
-            CREATE TABLE IF NOT EXISTS Written (Path TEXT NOT NULL PRIMARY KEY) WITHOUT ROWID;
-            CREATE TABLE IF NOT EXISTS Uploads (Path TEXT NOT NULL PRIMARY KEY, Id TEXT NOT NULL, Stamp TEXT NOT NULL) WITHOUT ROWID;
-            """);
-        WasCutShort = ReadFact(RunningKey) is not null;
-        WriteFact(RunningKey, "1");
+        try
+        {
+            Prepare();
+        }
+        catch
+        {
+            // A damaged file must stay free to be deleted.
+            _connection.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -45,6 +44,9 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     /// clean stop.
     /// </summary>
     public bool WasCutShort { get; private set; }
+
+    /// <summary>Which files of the server the state is about: the whole home, or the folder an app password is limited to.</summary>
+    public string? Space => ReadFact(SpaceKey);
 
     public string? FolderIdentity => ReadFact(IdentityKey);
 
@@ -72,15 +74,17 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     /// <summary>
     /// Begins with a folder. Whatever was agreed on with another one is forgotten: every file of it would look deleted here.
     /// </summary>
-    public void StartOver(string identity)
+    public void StartOver(string identity, string space)
     {
         using var transaction = _connection.BeginTransaction();
         Execute("DELETE FROM Agreed");
         Execute("DELETE FROM Remote");
         Execute("DELETE FROM Written");
         Execute("DELETE FROM Uploads");
+        Execute("DELETE FROM Changes");
         Execute("DELETE FROM Facts WHERE Name <> $running", ("$running", RunningKey));
         WriteFact(IdentityKey, identity);
+        WriteFact(SpaceKey, space);
         transaction.Commit();
     }
 
@@ -226,6 +230,33 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
 
     void IPendingUploads.Forget(string path) => Execute("DELETE FROM Uploads WHERE Path = $path", ("$path", path));
 
+    /// <summary>Keeps a change to show it, and forgets the oldest ones above <paramref name="kept"/>.</summary>
+    public void NoteChange(SyncChange change, int kept)
+    {
+        Execute(
+            "INSERT INTO Changes (Action, Path, FromPath, At) VALUES ($action, $path, $from, $at)",
+            ("$action", (int)change.Action), ("$path", change.Path), ("$from", change.From), ("$at", change.At.UtcTicks));
+        Execute("DELETE FROM Changes WHERE Id <= (SELECT MAX(Id) FROM Changes) - $kept", ("$kept", kept));
+    }
+
+    /// <summary>The last changes, the newest first.</summary>
+    public IReadOnlyList<SyncChange> ReadChanges()
+    {
+        using var command = Command("SELECT Action, Path, FromPath, At FROM Changes ORDER BY Id DESC");
+        using var reader = command.ExecuteReader();
+        var changes = new List<SyncChange>();
+        while (reader.Read())
+        {
+            changes.Add(new SyncChange((SyncAction)reader.GetInt32(0), reader.GetString(1), reader.GetString(2), new DateTimeOffset(reader.GetInt64(3), TimeSpan.Zero)));
+        }
+
+        return changes;
+    }
+
+    /// <summary>The highest folders of the server, as it was last read.</summary>
+    public IReadOnlyList<string> ReadTopFolders() =>
+        [.. ReadRemote().Where(entry => entry.Value.Kind == EntryKind.Folder && !entry.Key.Contains('/', StringComparison.Ordinal)).Select(entry => entry.Key).Order(StringComparer.CurrentCultureIgnoreCase)];
+
     public void Dispose()
     {
         if (_connection.State != System.Data.ConnectionState.Open)
@@ -255,6 +286,24 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         {
             Execute("INSERT OR REPLACE INTO Remote VALUES ($path, $kind, $tag)", ("$path", path), ("$kind", (int)entry.Kind), ("$tag", entry.Tag));
         }
+    }
+
+    private void Prepare()
+    {
+        _connection.Open();
+        Execute(
+            """
+            PRAGMA journal_mode = WAL;
+            PRAGMA synchronous = FULL;
+            CREATE TABLE IF NOT EXISTS Facts (Name TEXT NOT NULL PRIMARY KEY, Value TEXT NOT NULL) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS Agreed (Path TEXT NOT NULL PRIMARY KEY, Kind INTEGER NOT NULL, Stamp TEXT NOT NULL, Tag TEXT NOT NULL, Hash TEXT NOT NULL) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS Remote (Path TEXT NOT NULL PRIMARY KEY, Kind INTEGER NOT NULL, Tag TEXT NOT NULL) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS Written (Path TEXT NOT NULL PRIMARY KEY) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS Uploads (Path TEXT NOT NULL PRIMARY KEY, Id TEXT NOT NULL, Stamp TEXT NOT NULL) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS Changes (Id INTEGER PRIMARY KEY AUTOINCREMENT, Action INTEGER NOT NULL, Path TEXT NOT NULL, FromPath TEXT NOT NULL, At INTEGER NOT NULL);
+            """);
+        WasCutShort = ReadFact(RunningKey) is not null;
+        WriteFact(RunningKey, "1");
     }
 
     private string? ReadFact(string name)

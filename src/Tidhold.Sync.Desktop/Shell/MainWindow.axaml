@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:shell="using:Tidhold.Sync.Desktop.Shell"
+        xmlns:icons="using:Tidhold.Sync.Desktop.Icons"
+        xmlns:design="using:Tidhold.Sync.Desktop.Design"
+        mc:Ignorable="d" d:DesignWidth="1040" d:DesignHeight="680"
+        x:Class="Tidhold.Sync.Desktop.Shell.MainWindow"
+        x:DataType="shell:ShellViewModel"
+        Title="Tidhold Sync"
+        Width="1040" Height="680" MinWidth="760" MinHeight="520">
+
+    <Design.DataContext><x:Static Member="design:SampleData.Shell" /></Design.DataContext>
+
+    <Grid ColumnDefinitions="Auto,*">
+        <Border IsVisible="{Binding IsLinked}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,1,0" Padding="12,16" Width="248">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="8,4,8,16">
+                    <icons:SiteIcon Classes="accent" Kind="Folder" Width="24" Height="24" />
+                    <TextBlock Text="Tidhold Sync" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="8,16,8,4">
+                    <Ellipse Width="6" Height="6" Fill="{DynamicResource ToneGreen}" IsVisible="{Binding IsConnected}" VerticalAlignment="Center" />
+                    <Ellipse Width="6" Height="6" Fill="{DynamicResource ToneOrange}" IsVisible="{Binding !IsConnected}" VerticalAlignment="Center" />
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding ServerName}" />
+                </StackPanel>
+
+                <ListBox Classes="side" ItemsSource="{Binding Pages}" SelectedItem="{Binding Selected}"
+                         AutomationProperties.Name="{DynamicResource nav.label}" AutomationProperties.AutomationId="Navigation">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="shell:PageLink">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                <icons:SiteIcon Kind="{Binding Icon}" Width="20" Height="20" />
+                                <TextBlock Grid.Column="1" Classes="label" Text="{Binding Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <Border Grid.Column="2" Classes="count" IsVisible="{Binding HasCount}"><TextBlock Text="{Binding Count}" /></Border>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <ContentControl Grid.Column="1" Content="{Binding Page}" />
+    </Grid>
+</Window>

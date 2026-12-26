@@ -37,6 +37,8 @@ Tidhold gets its own client, in this repository, in .NET 10 for Windows and Linu
   resumed after an interruption, and published in one step under the
   same `If-Match` check, quota and replacement gate as any other upload.
 - **Sign-in** uses an app password for files, limited to a folder when the user wants it, and revoked from the account page.
+- **Space.** Paths are told from the folder a password opens. The server gives that folder a text without meaning, kept with
+  the link. A new password that opens another folder is refused, or its files would be taken for those already here.
 
 **Engine.** A library without interface compares three states: the computer, the server, and what both agreed on last
 time, kept in a local SQLite database. A planner without any input or output turns the three states into operations, so
@@ -78,6 +80,22 @@ that every case can be tested. Its rules:
 **Programs.** `tidhold-sync` runs without a window, for a server or a script. A desktop application in Avalonia shows an
 icon near the clock with the state, a pause, the last errors, the folders to synchronise and the conflicts. The app
 password is kept in the system's own store: DPAPI on Windows, the Secret Service on Linux.
+
+**Desktop application.**
+
+- It has the look of the web interface: the same side bar, colours, icons and words. A test compares its colours with those
+  of `web/src/app.css`, and its texts in both languages.
+- Each screen is an `.axaml` view with sample data, so that the Visual Studio previewer shows it filled.
+- It runs the same engine as `tidhold-sync`, through the same linking code, on the same profile.
+- Closing the window hides it and the synchronisation goes on. A second start shows the window of the first one, which is
+  the way back on a desktop without icons near the clock. "Quit" is in the settings too, for the same reason.
+- Progress counts files and bytes. The total is only known once both sides are compared, so the comparison shows no
+  percentage. The time left is shown once the speed is steady.
+- A top-level folder can be left out. It stays as it is on both sides and what was agreed on there is forgotten, so taking
+  it back compares both sides again without deleting anything.
+- The working folder, with the local database and the uploads under way, can be moved to another disk. The trash and the
+  downloads under way stay in the synchronised folder, because a rename on the same disk is what makes a replacement
+  complete or absent.
 
 **First version.** It synchronises the user's own files. Folders shared by others, files shown without being downloaded,
 and phones come later, if they are needed.

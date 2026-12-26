@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Bindings are checked at build time against the x:DataType of each view. -->
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.4" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="LocaleForge" Version="1.1.2" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Tidhold.Sync\Tidhold.Sync.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Written from the icons of the site by web/src/lib/desktopIcons.ts. Embedded, so the previewer finds it too. -->
+    <EmbeddedResource Include="Icons\icons.json" LogicalName="icons.json" />
+    <Content Include="Locales\*.json" Link="Locales\sync\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tidhold.Sync.Desktop.Tests" />
+    <InternalsVisibleTo Include="Tidhold.Server.Tests" />
+  </ItemGroup>
+
+</Project>

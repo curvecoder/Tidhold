@@ -1,0 +1,96 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:review="using:Tidhold.Sync.Desktop.Features.Review"
+             xmlns:icons="using:Tidhold.Sync.Desktop.Icons"
+             xmlns:design="using:Tidhold.Sync.Desktop.Design"
+             mc:Ignorable="d" d:DesignWidth="792" d:DesignHeight="680"
+             x:Class="Tidhold.Sync.Desktop.Features.Review.ReviewView"
+             x:DataType="review:ReviewViewModel">
+
+    <Design.DataContext><x:Static Member="design:SampleData.Review" /></Design.DataContext>
+
+    <ScrollViewer>
+        <StackPanel Margin="24,32,24,24" Spacing="16">
+            <StackPanel Spacing="4" Margin="0,0,0,4">
+                <TextBlock Classes="title" Text="{DynamicResource review.title}" />
+                <TextBlock Classes="secondary" Text="{DynamicResource review.intro}" />
+            </StackPanel>
+
+            <TextBlock Classes="error" IsVisible="{Binding HasNotice}" Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
+            <Border Classes="card" IsVisible="{Binding IsEmpty}" Padding="24,32">
+                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                    <icons:SiteIcon Classes="accent" Kind="Check" Width="24" Height="24" Margin="0,0,0,8" />
+                    <TextBlock Classes="heading" Text="{DynamicResource review.empty}" HorizontalAlignment="Center" />
+                    <TextBlock Classes="muted small" Text="{DynamicResource review.emptyDetail}" />
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" IsVisible="{Binding HasDeletions}" Padding="24,16">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                    <icons:SiteIcon Kind="Trash" Width="24" Height="24" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="strong" Text="{Binding DeletionsText}" />
+                        <TextBlock Classes="muted small" Text="{DynamicResource review.deletionsDetail}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="danger" VerticalAlignment="Center" Command="{Binding AgreeToDeletionsCommand}" Content="{DynamicResource review.agree}" />
+                </Grid>
+            </Border>
+
+            <StackPanel IsVisible="{Binding HasConflicts}" Spacing="12">
+                <StackPanel Margin="0,8,0,0">
+                    <TextBlock Classes="heading" Text="{DynamicResource review.conflicts}" />
+                    <TextBlock Classes="muted small" Text="{DynamicResource review.conflictsDetail}" />
+                </StackPanel>
+                <Border Classes="card">
+                    <ItemsControl ItemsSource="{Binding Conflicts}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="review:ConflictRow">
+                                <Border Classes="row">
+                                    <Grid RowDefinitions="Auto,Auto" RowSpacing="12" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                                        <icons:SiteIcon Kind="{Binding Icon}" Width="24" Height="24" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="muted small" Text="{Binding Copy}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <WrapPanel Grid.Row="1" Grid.Column="1" ItemSpacing="8" LineSpacing="8">
+                                            <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepOriginalCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepOriginal}" />
+                                            <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepCopyCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepCopy}" />
+                                            <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).ShowInFolderCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.show}" />
+                                        </WrapPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding HasProblems}" Spacing="12">
+                <TextBlock Classes="heading" Text="{DynamicResource review.problems}" Margin="0,8,0,0" />
+                <Border Classes="card">
+                    <ItemsControl ItemsSource="{Binding Problems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="review:ProblemRow">
+                                <Border Classes="row">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                                        <icons:SiteIcon Kind="{Binding Icon}" Width="24" Height="24" />
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <TextBlock Classes="strong" Text="{Binding Name}" />
+                                                <TextBlock Classes="muted small" IsVisible="{Binding HasFolder}" Text="{Binding Folder}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <TextBlock Classes="secondary small" Text="{Binding Reason}" ToolTip.Tip="{Binding Detail}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

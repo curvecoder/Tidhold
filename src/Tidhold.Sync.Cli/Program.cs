@@ -19,6 +19,7 @@ try
 {
     places = SyncPlaces.OfThisUser();
     settings = SettingsLoader.Load(places);
+    places = places.With(settings);
 }
 catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or FormatException)
 {

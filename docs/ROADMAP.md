@@ -68,6 +68,6 @@
 | T54 | Tidhold Sync, server part 1 (ADR 0059): a change journal per account read from a given number, a full listing of a folder and everything below it, the original date of files kept beside them on upload, and a test that requires a journal line from every route that writes | done |
 | T55 | Tidhold Sync, server part 2: an event stream that signals a change, and large uploads sent in parts and resumed after an interruption, with the quota, `If-Match` and the replacement gate applied when they are published | done |
 | T56 | Tidhold Sync, engine: the three-state planner, the local database, folder watching on Windows and Linux, conflicts kept twice, deletions sent to the trash, the stop on mass deletion, and `tidhold-sync` without a window. Random sequences on two computers and one server must lose no content | done |
-| T57 | Tidhold Sync, desktop application in Avalonia: sign-in, choice of folders, icon near the clock, pause, errors and conflicts, in English and French | |
+| T57 | Tidhold Sync, desktop application in Avalonia: sign-in, choice of folders, icon near the clock, pause, progress, errors and conflicts, in English and French | done |
 | T58 | Tidhold Sync, delivery: signed packages for Windows and Linux without administrator rights, start with the session, updates, a guide in both languages, and a trial on real computers before it leaves the trial state | |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

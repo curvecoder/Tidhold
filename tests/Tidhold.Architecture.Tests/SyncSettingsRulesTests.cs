@@ -21,6 +21,6 @@ public sealed partial class SyncSettingsRulesTests
         described.Should().BeEquivalentTo(expected);
     }
 
-    [GeneratedRegex(@"^\| `(?<name>\w+)` \| `(?<default>[^`]*)` \|", RegexOptions.Multiline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^\| `(?<name>\w+)` \| (`(?<default>[^`]*)`|empty|vide) \|", RegexOptions.Multiline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Row();
 }

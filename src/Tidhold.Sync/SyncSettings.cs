@@ -4,6 +4,15 @@ namespace Tidhold.Sync;
 internal sealed record SyncSettings
 {
     /// <summary>
+    /// Folder of the state of the links, or empty for the usual one. Changed by hand, the state must be moved too: without
+    /// it, the links stop rather than start again from nothing.
+    /// </summary>
+    public string StateFolder { get; init; } = string.Empty;
+
+    /// <summary>Length from which the journal of the application starts a new file. The one before is kept.</summary>
+    public long JournalBytes { get; init; } = 1024 * 1024;
+
+    /// <summary>
     /// Names left alone on the computer, separated by <c>|</c> and compared without case. <c>*</c> stands for any characters.
     /// </summary>
     public string IgnoredNames { get; init; } = "~$*|~*.tmp|.~lock.*#|*.part|*.crdownload|Thumbs.db|desktop.ini|.DS_Store|._*|.directory";
@@ -47,6 +56,21 @@ internal sealed record SyncSettings
     /// <summary>Deletions below which that share is not looked at.</summary>
     public int MinimumDeletionsForPercent { get; init; } = 10;
 
+    /// <summary>Time over which the speed of the transfers is measured.</summary>
+    public TimeSpan SpeedWindow { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Time between two lines of progress of tidhold-sync.</summary>
+    public TimeSpan ProgressInterval { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Time between two updates of the progress in the window.</summary>
+    public TimeSpan RefreshInterval { get; init; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>Language of the application, such as <c>fr</c>, or empty for the one of the system.</summary>
+    public string Language { get; init; } = string.Empty;
+
+    /// <summary>Last changes kept to be shown.</summary>
+    public int RecentChanges { get; init; } = 50;
+
     /// <summary>Days the files replaced or deleted by the synchronisation stay in the trash of the folder.</summary>
     public int TrashDays { get; init; } = 30;
 
@@ -55,6 +79,8 @@ internal sealed record SyncSettings
     {
         (bool IsValid, string Rule)[] rules =
         [
+            (StateFolder.Length == 0 || Path.IsPathFullyQualified(StateFolder), $"{nameof(StateFolder)} must be a full path"),
+            (Language.Length == 0 || Languages.Contains(Language, StringComparer.OrdinalIgnoreCase), $"{nameof(Language)} must be one of {string.Join(", ", Languages)}, or empty"),
             (SettleTime >= TimeSpan.Zero, $"{nameof(SettleTime)} cannot be negative"),
             (RoundInterval >= MinimumInterval, $"{nameof(RoundInterval)} must be at least {MinimumInterval}"),
             (FullListingInterval >= RoundInterval, $"{nameof(FullListingInterval)} cannot be shorter than {nameof(RoundInterval)}"),
@@ -67,10 +93,24 @@ internal sealed record SyncSettings
             (MaximumDeletions >= 1, $"{nameof(MaximumDeletions)} must be at least 1"),
             (MaximumDeletedPercent is >= 1 and <= 100, $"{nameof(MaximumDeletedPercent)} must be between 1 and 100"),
             (MinimumDeletionsForPercent >= 1, $"{nameof(MinimumDeletionsForPercent)} must be at least 1"),
+            (SpeedWindow >= MinimumInterval, $"{nameof(SpeedWindow)} must be at least {MinimumInterval}"),
+            (ProgressInterval >= MinimumInterval, $"{nameof(ProgressInterval)} must be at least {MinimumInterval}"),
+            (RefreshInterval > TimeSpan.Zero, $"{nameof(RefreshInterval)} must be longer than zero"),
+            (RecentChanges >= 1, $"{nameof(RecentChanges)} must be at least 1"),
+            (JournalBytes >= MinimumPartBytes, $"{nameof(JournalBytes)} must be at least {MinimumPartBytes}"),
             (TrashDays >= 1, $"{nameof(TrashDays)} must be at least 1"),
         ];
         return rules.Where(rule => !rule.IsValid).Select(rule => $"The setting {rule.Rule}.").FirstOrDefault();
     }
+
+    /// <summary>
+    /// Time a running application has to show its window when it is started again. Read before the settings, which only the
+    /// first one uses.
+    /// </summary>
+    public static readonly TimeSpan InstanceAnswerTime = TimeSpan.FromSeconds(1);
+
+    // Those of the texts of the application.
+    private static readonly string[] Languages = ["en", "fr"];
 
     private const long MinimumPartBytes = 65536;
 

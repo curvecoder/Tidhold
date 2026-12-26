@@ -18,6 +18,9 @@ internal sealed record SyncPlaces(string Configuration, string Data)
 
     public string StateFolder(string name) => Path.Combine(Data, name);
 
+    /// <summary>These places, with the state where the settings put it.</summary>
+    public SyncPlaces With(SyncSettings settings) => settings.StateFolder.Length > 0 ? this with { Data = settings.StateFolder } : this;
+
     /// <summary>The places of the user who runs the program.</summary>
     /// <exception cref="InvalidOperationException">The user has no home, as for some services.</exception>
     public static SyncPlaces OfThisUser() =>

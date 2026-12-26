@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:signIn="using:Tidhold.Sync.Desktop.Features.SignIn"
+             xmlns:icons="using:Tidhold.Sync.Desktop.Icons"
+             xmlns:design="using:Tidhold.Sync.Desktop.Design"
+             mc:Ignorable="d" d:DesignWidth="792" d:DesignHeight="680"
+             x:Class="Tidhold.Sync.Desktop.Features.SignIn.SignInView"
+             x:DataType="signIn:SignInViewModel">
+
+    <Design.DataContext><x:Static Member="design:SampleData.SignIn" /></Design.DataContext>
+
+    <ScrollViewer>
+        <StackPanel Width="440" Margin="24,48" Spacing="16" HorizontalAlignment="Center">
+            <StackPanel Spacing="4" Margin="0,0,0,8">
+                <TextBlock Classes="title" Text="{DynamicResource signIn.title}" />
+                <TextBlock Classes="secondary" Text="{DynamicResource signIn.intro}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Classes="field">
+                <Label Content="{DynamicResource signIn.server}" Target="Server" />
+                <TextBox Name="Server" Text="{Binding Server}" PlaceholderText="{DynamicResource signIn.serverHint}" />
+            </StackPanel>
+            <StackPanel Classes="field">
+                <Label Content="{DynamicResource signIn.userName}" Target="UserName" />
+                <TextBox Name="UserName" Text="{Binding UserName}" />
+            </StackPanel>
+            <StackPanel Classes="field">
+                <Label Content="{DynamicResource signIn.password}" Target="Password" />
+                <TextBox Name="Password" Text="{Binding Password}" PasswordChar="•" />
+                <TextBlock Classes="muted small" Text="{DynamicResource signIn.passwordHint}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Classes="field">
+                <Label Content="{DynamicResource signIn.folder}" Target="Folder" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Name="Folder" Text="{Binding Folder}" />
+                    <Button Grid.Column="1" Classes="secondary" Command="{Binding BrowseCommand}" Content="{DynamicResource signIn.browse}" />
+                </Grid>
+            </StackPanel>
+
+            <TextBlock Classes="error" IsVisible="{Binding HasProblem}" Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <Button Classes="primary" IsDefault="True" Command="{Binding ConnectCommand}" Content="{DynamicResource signIn.connect}" />
+                <TextBlock Classes="secondary" IsVisible="{Binding ConnectCommand.IsRunning}" Text="{DynamicResource signIn.connecting}" VerticalAlignment="Center" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

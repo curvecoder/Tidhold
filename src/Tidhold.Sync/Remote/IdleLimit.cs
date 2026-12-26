@@ -46,7 +46,7 @@ internal sealed class IdleLimit : IDisposable
 }
 
 /// <summary>Reads a file for a request, up to a length, and tells its limit that it moves. The file is not closed with it.</summary>
-internal sealed class WatchedStream(Stream source, IdleLimit limit, long? length = null) : Stream
+internal sealed class WatchedStream(Stream source, IdleLimit limit, ITransferMeter meter, long? length = null) : Stream
 {
     private long _left = length ?? long.MaxValue;
 
@@ -69,6 +69,7 @@ internal sealed class WatchedStream(Stream source, IdleLimit limit, long? length
         var read = await source.ReadAsync(buffer[..(int)Math.Min(buffer.Length, _left)], cancellationToken).ConfigureAwait(false);
         _left -= read;
         limit.Reset();
+        meter.Add(read);
         return read;
     }
 
@@ -80,6 +81,7 @@ internal sealed class WatchedStream(Stream source, IdleLimit limit, long? length
         var read = source.Read(buffer, offset, (int)Math.Min(count, _left));
         _left -= read;
         limit.Reset();
+        meter.Add(read);
         return read;
     }
 

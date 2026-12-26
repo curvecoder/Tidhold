@@ -1,3 +1,6 @@
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using FileForge.IO;
 
 namespace Tidhold.Sync.Profiles;
@@ -36,15 +39,52 @@ internal static class PasswordStore
         return isWhereItWasKept;
     }
 
-    private static string FileOf(string stateFolder) => Path.Combine(stateFolder, "password.dat");
+    private static string FileOf(string stateFolder) => Path.Combine(stateFolder, StateFiles.Password);
 
-    /// <summary>Creates a folder nobody else can open. On Windows, the folders of a user already are so.</summary>
+    /// <summary>
+    /// Creates a folder nobody else can open. On Windows, a new folder outside those of the user would be open to every
+    /// user of the computer, who could then change what the client remembers. One that already holds files is left as it is.
+    /// </summary>
     public static void CreateOwnerOnlyFolder(string folder)
     {
-        Directory.CreateDirectory(folder);
-        if (!OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows())
         {
+            var place = new DirectoryInfo(folder);
+            if (!place.Exists)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(place.FullName) ?? folder);
+                place.Create(OwnerOnly());
+            }
+            else if (!place.EnumerateFileSystemInfos().Any())
+            {
+                place.SetAccessControl(OwnerOnly());
+            }
+        }
+        else
+        {
+            Directory.CreateDirectory(folder);
             File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static DirectorySecurity OwnerOnly()
+    {
+        using var user = WindowsIdentity.GetCurrent();
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        IdentityReference[] allowed =
+        [
+            user.User ?? throw new InvalidOperationException("The session has no user."),
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+        ];
+        foreach (var who in allowed)
+        {
+            security.AddAccessRule(new FileSystemAccessRule(
+                who, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        }
+
+        return security;
     }
 }

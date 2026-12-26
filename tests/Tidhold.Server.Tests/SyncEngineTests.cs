@@ -260,10 +260,11 @@ public sealed class SyncEngineTests
             _database = new SyncDatabase(Path.Combine(_place.FullName, "state", "sync.db"));
             var names = LocalNames.Of(settings);
             var folder = new SyncFolder(Folder, names, TimeProvider.System);
-            _database.StartOver(folder.CreateIdentity());
-            _server = new HttpSyncServer(handler, new Uri("https://localhost/"), userName, password, settings, _database);
+            _database.StartOver(folder.CreateIdentity(), "home");
+            var meter = new SyncMeter(settings, TimeProvider.System);
+            _server = new HttpSyncServer(handler, new Uri("https://localhost/"), userName, password, settings, _database, meter);
             var executor = new SyncExecutor(folder, _server, _database, settings, name, TimeProvider.System);
-            _round = new SyncRound(folder, names, _server, _database, executor, settings, TimeProvider.System, NullLogger<SyncRound>.Instance);
+            _round = new SyncRound(folder, names, _server, _database, executor, meter, settings, TimeProvider.System, NullLogger<SyncRound>.Instance);
         }
 
         public string Folder { get; }

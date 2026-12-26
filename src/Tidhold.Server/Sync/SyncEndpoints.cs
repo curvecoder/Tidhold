@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
@@ -15,9 +17,25 @@ namespace Tidhold.Server.Sync;
 /// <param name="Entries">Each path that changed, as it is now. Of a folder, everything below may have changed too.</param>
 internal sealed record SyncChanges(string? Cursor, bool Reset, bool More, IReadOnlyList<SyncEntry> Entries);
 
+/// <summary>What an app password opens.</summary>
+/// <param name="Space">The same for each password of the same folder of the same account. It names neither.</param>
+internal sealed record SyncSpace(string Space);
+
 /// <summary>Routes a synchronisation client reads (ADR 0059).</summary>
 internal static class SyncEndpoints
 {
+    /// <summary>
+    /// Tells which files the password opens. Paths are told from there: a client given a password of another folder would
+    /// otherwise take the files of that folder for those it already has, and replace or delete them.
+    /// </summary>
+    public static async Task<IResult> SpaceAsync(HttpContext context, FileRequestResolver resolver)
+    {
+        var (root, _, failure) = await resolver.ResolveAsync(context, string.Empty, SpaceAccess.Read).ConfigureAwait(false);
+        return root is null
+            ? failure ?? TypedResults.NotFound()
+            : TypedResults.Ok(new SyncSpace(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{root.OwnerId:N}/{root.SpaceFolder}")))));
+    }
+
     /// <summary>
     /// Lists a folder and everything below it, one JSON object per line. The first line holds the cursor, read before the
     /// disk, so that a change made meanwhile is told again rather than missed. The last one says the listing is complete:
