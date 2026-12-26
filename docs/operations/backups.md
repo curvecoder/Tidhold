@@ -126,6 +126,9 @@ tidholdctl restore 20261223-033000
 starts the server and waits for it to answer, as an update does. It refuses a copy whose check failed, or that has no
 manifest, unless you add `--force`.
 
+It also refuses to write to a storage location whose disk is not mounted, which it knows from the missing
+`.tidhold-location-…` file. If the old disk is lost and you restore to a new one, add `--force`.
+
 Nothing is lost by a restore. What it replaces is moved to a `.tidhold-replaced-<time>` folder:
 
 - in the data folder, for the database (`tidhold.db` with its `-wal` and `-shm` files);

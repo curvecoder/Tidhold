@@ -1,8 +1,10 @@
 using System.Buffers;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
 using Tidhold.Server.Storage;
+using Tidhold.Server.Sync;
 
 namespace Tidhold.Server.Files;
 
@@ -31,7 +33,7 @@ internal static partial class FileEndpoints
         return TypedResults.Ok(new FolderListing(relative.Value, entries, truncated, ShareRightText.Of(grant.Access)));
     }
 
-    public static async Task<IResult> CreateFolderAsync(HttpContext context, FolderRequest request, FileRequestResolver resolver, HomePathFollower follower)
+    public static async Task<IResult> CreateFolderAsync(HttpContext context, FolderRequest request, FileRequestResolver resolver, HomePathFollower follower, FileChangeJournal journal)
     {
         var (grant, relative, failure) = await resolver.ResolveAsync(context, request.Path, SpaceAccess.Write).ConfigureAwait(false);
         if (grant is null)
@@ -67,6 +69,7 @@ internal static partial class FileEndpoints
             return Conflict("A file or folder with this name exists already.");
         }
 
+        await journal.RecordAsync(grant.OwnerId, grant.HomePathOf(relative)).ConfigureAwait(false);
         return TypedResults.Created($"/api/files/list?path={Uri.EscapeDataString(relative.Value)}", FileEntry.Of(created));
     }
 
@@ -139,8 +142,14 @@ internal static partial class FileEndpoints
         IOptions<StorageOptions> storage,
         StorageQuotaService quotas,
         FileVersionStore versions,
+        FileChangeJournal journal,
         ILoggerFactory loggers)
     {
+        if (!OriginalDate.TryRead(context.Request, out var originalDate))
+        {
+            return OriginalDate.Refusal();
+        }
+
         var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write).ConfigureAwait(false);
         if (grant is null)
         {
@@ -150,10 +159,7 @@ internal static partial class FileEndpoints
         using var slot = slots.TryTake(grant.UserId, files.Value.MaximumConcurrentUploadsPerUser);
         if (slot is null)
         {
-            return TypedResults.Problem(
-                $"You already send {files.Value.MaximumConcurrentUploadsPerUser} files. Wait for one to finish.",
-                statusCode: StatusCodes.Status429TooManyRequests,
-                title: "Too many uploads at once.");
+            return TooManyUploads(files.Value.MaximumConcurrentUploadsPerUser);
         }
 
         var preconditions = WritePreconditions.Of(context.Request);
@@ -182,8 +188,26 @@ internal static partial class FileEndpoints
             return refusal;
         }
 
-        var target = new UploadTarget(grant, relative, overwrite == true, versions, preconditions);
+        var target = new UploadTarget(grant, relative, overwrite == true, versions, preconditions, journal);
         var (result, kept) = await ReceiveAsync(context, target, files.Value, space, loggers).ConfigureAwait(false);
+        await CompleteAsync(context, target, result, kept, replaced, originalDate, quotas).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Puts a file that already waits whole on the disk of the home at its place, as the end of an upload does.</summary>
+    internal static async Task<IResult> PublishAsync(
+        HttpContext context, string staged, UploadTarget target, long replaced, DateTimeOffset? originalDate, StorageQuotaService quotas, ILoggerFactory loggers)
+    {
+        var (result, kept) = await PublishVersionedAsync(context, staged, target, loggers.CreateLogger(typeof(FileEndpoints))).ConfigureAwait(false);
+        await CompleteAsync(context, target, result, kept, replaced, originalDate, quotas).ConfigureAwait(false);
+        return result;
+    }
+
+    // What follows a file that took its place: its new tag, the quota of the owner and the journal of changes.
+    private static async Task CompleteAsync(
+        HttpContext context, UploadTarget target, IResult result, bool kept, long replaced, DateTimeOffset? originalDate, StorageQuotaService quotas)
+    {
+        var (grant, relative) = (target.Grant, target.Relative);
         if (result is Created<FileEntry> { Value: { Size: { } size } entry })
         {
             // The new tag lets the client save again without reading the file back first.
@@ -193,9 +217,8 @@ internal static partial class FileEndpoints
             // Counted before the reservation ends, so that the bytes are never missing from both. A replaced file kept as a
             // version still counts, so only an unversioned replace frees its length.
             quotas.Added(grant.OwnerId, kept ? size : size - replaced);
+            await target.Journal.RecordUploadAsync(grant.OwnerId, grant.HomePathOf(relative), FileEntityTag.TextOf(entry.ModifiedAt, entry.Size), originalDate).ConfigureAwait(false);
         }
-
-        return result;
     }
 
     private static async Task<(IResult Result, bool Kept)> ReceiveAsync(
@@ -225,7 +248,12 @@ internal static partial class FileEndpoints
         }
     }
 
-    private static IResult? CheckTarget(FileAccessGrant grant, RelativePath relative, bool overwrite, WritePreconditions preconditions)
+    internal static ProblemHttpResult TooManyUploads(int maximumConcurrentUploadsPerUser) => TypedResults.Problem(
+        $"You already send {maximumConcurrentUploadsPerUser} files. Wait for one to finish.",
+        statusCode: StatusCodes.Status429TooManyRequests,
+        title: "Too many uploads at once.");
+
+    internal static IResult? CheckTarget(FileAccessGrant grant, RelativePath relative, bool overwrite, WritePreconditions preconditions)
     {
         if (relative.IsRoot || Directory.Exists(grant.FullPath))
         {
@@ -246,7 +274,7 @@ internal static partial class FileEndpoints
         return !overwrite && File.Exists(grant.FullPath) ? Conflict("A file with this name exists already.") : null;
     }
 
-    private static IResult? CheckSize(long? length, FilesOptions files, UploadSpace space)
+    internal static IResult? CheckSize(long? length, FilesOptions files, UploadSpace space)
     {
         if (length > files.MaximumUploadBytes)
         {
@@ -310,6 +338,29 @@ internal static partial class FileEndpoints
         }
     }
 
+    /// <summary>Copies one part of a file, hashed on the way. Returns its length, or -1 when it stopped before its end.</summary>
+    internal static async Task<long> CopyPartAsync(Stream body, StagedFileWriter writer, IncrementalHash hash, int bufferBytes, CancellationToken cancellationToken)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(bufferBytes);
+        try
+        {
+            long total = 0;
+            int read;
+            while ((read = await ReadBodyAsync(body, buffer.AsMemory(0, bufferBytes), cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                hash.AppendData(buffer, 0, read);
+                await writer.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                total += read;
+            }
+
+            return read == 0 ? total : -1;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
     // A phone that loses its network in the middle of an upload ends the body early. Kestrel reports it by an exception that,
     // left to the error handler, was logged as a server error and counted towards the administrator's error alert.
     // -1 tells the copy that the body stopped before its end.
@@ -334,7 +385,7 @@ internal static partial class FileEndpoints
     // The file being replaced becomes a version first. If the new content then cannot take its place, the version goes back.
     private static async Task<(IResult Result, bool Kept)> PublishVersionedAsync(HttpContext context, string staged, UploadTarget target, ILogger logger)
     {
-        var (grant, relative, overwrite, versions, preconditions) = target;
+        var (grant, relative, overwrite, versions, preconditions, journal) = target;
         var homePath = grant.HomePathOf(relative);
         using var held = overwrite ? await versions.HoldAsync(grant.OwnerId, homePath, context.RequestAborted).ConfigureAwait(false) : null;
 
@@ -374,6 +425,7 @@ internal static partial class FileEndpoints
             {
                 // Nothing is lost: the previous content stays listed as a version, which the user can restore.
                 LogReturnFailed(logger, exception, relative.Value);
+                await journal.RecordAsync(grant.OwnerId, homePath).ConfigureAwait(false);
             }
 
             return (result, false);
@@ -413,13 +465,13 @@ internal static partial class FileEndpoints
         return TypedResults.Created($"/api/files/content?path={Uri.EscapeDataString(relative.Value)}", FileEntry.Of(new FileInfo(grant.FullPath)));
     }
 
-    private static IResult DiskFull() =>
+    internal static IResult DiskFull() =>
         TypedResults.Problem(
             "The disk that holds your files is almost full. The administrator must free space first.",
             statusCode: StatusCodes.Status507InsufficientStorage,
             title: "Not enough space.");
 
-    private static IResult QuotaUsedUp() =>
+    internal static IResult QuotaUsedUp() =>
         TypedResults.Problem(
             "The storage quota of this space is used up: delete files and empty the trash, or ask the administrator for more space.",
             statusCode: StatusCodes.Status507InsufficientStorage,
@@ -460,4 +512,4 @@ internal sealed record UploadSpace(IFreeSpaceReader Reader, string Folder, long 
 }
 
 /// <summary>Where an upload goes, how a file it replaces is kept, and the condition the client set on replacing it.</summary>
-internal sealed record UploadTarget(FileAccessGrant Grant, RelativePath Relative, bool Overwrite, FileVersionStore Versions, WritePreconditions Preconditions);
+internal sealed record UploadTarget(FileAccessGrant Grant, RelativePath Relative, bool Overwrite, FileVersionStore Versions, WritePreconditions Preconditions, FileChangeJournal Journal);

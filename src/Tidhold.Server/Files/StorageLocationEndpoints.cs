@@ -81,6 +81,7 @@ internal static class StorageLocationEndpoints
         }
 
         var location = new StorageLocation { Id = Guid.NewGuid(), Name = name, RootPath = root, CreatedAt = timeProvider.GetUtcNow() };
+        StorageLocationMarker.Write(location);
         database.StorageLocations.Add(location);
         try
         {
@@ -88,6 +89,7 @@ internal static class StorageLocationEndpoints
         }
         catch (DbUpdateException exception) when (ConstraintViolation.IsUniqueViolation(exception))
         {
+            File.Delete(StorageLocationMarker.PathOf(location));
             return Conflict("Another storage location has this name.");
         }
 

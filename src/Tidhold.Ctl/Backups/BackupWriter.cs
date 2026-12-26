@@ -126,6 +126,12 @@ internal sealed class BackupWriter(
                 continue;
             }
 
+            if (location.LacksItsDisk())
+            {
+                problems.Add($"The disk of the storage location {location.Name} ({location.RootPath}) is not mounted: {location.MarkerPath} is missing. Its files are not in this copy.");
+                continue;
+            }
+
             totals = totals.Add(await CopyAsync(location.RootPath, copy, previous, Path.Combine(BackupLayout.FilesFolder, location.Id), sample, problems, cancellationToken).ConfigureAwait(false));
         }
 

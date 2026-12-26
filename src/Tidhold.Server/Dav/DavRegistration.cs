@@ -7,6 +7,7 @@ using Tidhold.Server.Activity;
 using Tidhold.Server.Calendars;
 using Tidhold.Server.Files;
 using Tidhold.Server.Hosting;
+using Tidhold.Server.Sync;
 
 namespace Tidhold.Server.Dav;
 
@@ -81,6 +82,11 @@ internal static class DavRegistration
             .WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider))
             .AddEndpointFilter(DavFolderLimit.OpenFolderAsync);
         MapDavMethods(dav, endpoints.ServiceProvider);
+        endpoints.MapGroup(DavPaths.SyncRoot)
+            .RequireAuthorization(policy)
+            .WithMetadata(new RequestBodyLimit(endpoints.ServiceProvider))
+            .AddEndpointFilter(DavFolderLimit.OpenFolderAsync)
+            .MapSyncRoutes(endpoints.ServiceProvider);
 
         // The folders shared with the user: the root lists them, and each one is served like the home (ADR 0029). An app password
         // limited to one folder sees none of them (ADR 0044).

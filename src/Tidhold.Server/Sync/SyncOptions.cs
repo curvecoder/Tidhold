@@ -1,0 +1,50 @@
+using Tidhold.Server.Settings;
+
+namespace Tidhold.Server.Sync;
+
+/// <summary>Settings of folder synchronisation (ADR 0059).</summary>
+[AppliesAtOnce]
+internal sealed class SyncOptions
+{
+    public const string SectionName = "Tidhold:Sync";
+
+    /// <summary>A shorter interval would only keep the network busy.</summary>
+    public static readonly TimeSpan MinimumKeepAliveInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>Below it, an upload could be deleted while its client waits to try again.</summary>
+    public static readonly TimeSpan MinimumPendingUploadLifetime = TimeSpan.FromHours(1);
+
+    /// <summary>Whether <c>/dav-sync/</c> is served. It also needs WebDAV, whose app passwords it signs in with.</summary>
+    [ReadAtStart]
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>Days the journal of changes is kept. A client away for longer reads the whole folder again.</summary>
+    public int JournalRetentionDays { get; init; } = 90;
+
+    /// <summary>Most lines the journal keeps for one account. A client further behind reads the whole folder again.</summary>
+    public int MaximumJournalLines { get; init; } = 100000;
+
+    /// <summary>Most changes one answer holds. A client asks again until none is left.</summary>
+    public int MaximumChangesPerAnswer { get; init; } = 1000;
+
+    /// <summary>Full listings one account may run at once. More are refused with 429.</summary>
+    public int MaximumConcurrentListings { get; init; } = 2;
+
+    /// <summary>Open streams of changes one account may hold at once. More are refused with 429.</summary>
+    public int MaximumStreamsPerAccount { get; init; } = 20;
+
+    /// <summary>Time between two empty events that keep an idle stream open through the proxies.</summary>
+    public TimeSpan KeepAliveInterval { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Time after which the server ends a stream. The client opens another one.</summary>
+    public TimeSpan StreamLifetime { get; init; } = TimeSpan.FromHours(1);
+
+    /// <summary>Largest part of a file sent in parts, in bytes. A cut loses at most one part.</summary>
+    public long MaximumPartBytes { get; init; } = 32L * 1024 * 1024;
+
+    /// <summary>Files one account may have half sent at once. More are refused with 429.</summary>
+    public int MaximumPendingUploads { get; init; } = 20;
+
+    /// <summary>Time after its last part when an upload left unfinished is deleted.</summary>
+    public TimeSpan PendingUploadLifetime { get; init; } = TimeSpan.FromDays(3);
+}

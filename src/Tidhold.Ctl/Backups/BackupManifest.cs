@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Tidhold.Ctl.Backups;
 
@@ -45,7 +46,18 @@ internal sealed record BackupManifest(
 }
 
 /// <summary>A storage location of the copied database, by the identifier that names its folder in the copy.</summary>
-internal sealed record BackupLocation(string Id, string Name, string RootPath);
+/// <param name="HasMarker">Whether the server wrote a file on the disk that names the location (ADR 0059).</param>
+internal sealed record BackupLocation(string Id, string Name, string RootPath, bool HasMarker = false)
+{
+    /// <summary>Path of that file, the same as the server's.</summary>
+    [JsonIgnore]
+    public string MarkerPath => Path.Combine(RootPath, $".tidhold-location-{Guid.Parse(Id):N}");
+
+    /// <summary>
+    /// Whether the folder of the location is there without its disk. Linux keeps the folder a disk was mounted on, empty.
+    /// </summary>
+    public bool LacksItsDisk() => HasMarker && Directory.Exists(RootPath) && !File.Exists(MarkerPath);
+}
 
 /// <summary>Counts of a copy. <paramref name="SkippedLinks"/> are links found in the data, never followed.</summary>
 internal sealed record BackupTotals(long Files, long Bytes, long CopiedFiles, long CopiedBytes, long LinkedFiles, long SkippedLinks)

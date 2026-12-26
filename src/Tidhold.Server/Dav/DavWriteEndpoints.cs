@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 using Tidhold.Server.Storage;
+using Tidhold.Server.Sync;
 
 namespace Tidhold.Server.Dav;
 
@@ -23,6 +24,7 @@ internal static class DavWriteEndpoints
         IOptions<StorageOptions> storage,
         StorageQuotaService quotas,
         FileVersionStore versions,
+        FileChangeJournal journal,
         ILoggerFactory loggers)
     {
         var (grant, _, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
@@ -32,7 +34,7 @@ internal static class DavWriteEndpoints
         }
 
         var existed = File.Exists(grant.FullPath);
-        var result = await FileEndpoints.UploadAsync(context, path, overwrite: true, resolver, slots, freeSpace, files, storage, quotas, versions, loggers).ConfigureAwait(false);
+        var result = await FileEndpoints.UploadAsync(context, path, overwrite: true, resolver, slots, freeSpace, files, storage, quotas, versions, journal, loggers).ConfigureAwait(false);
         return result switch
         {
             Created<FileEntry> when existed => TypedResults.NoContent(),
@@ -71,7 +73,7 @@ internal static class DavWriteEndpoints
         return await FileOrganizationEndpoints.DeleteAsync(context, path, resolver, follower, trash, users, loggers).ConfigureAwait(false);
     }
 
-    public static async Task<IResult> MkcolAsync(HttpContext context, string? path, FileRequestResolver resolver, HomePathFollower follower)
+    public static async Task<IResult> MkcolAsync(HttpContext context, string? path, FileRequestResolver resolver, HomePathFollower follower, FileChangeJournal journal)
     {
         // A body would describe what to create inside the folder, which Tidhold does not support (RFC 4918 9.3).
         if (context.Request.ContentLength > 0)
@@ -79,7 +81,7 @@ internal static class DavWriteEndpoints
             return TypedResults.StatusCode(StatusCodes.Status415UnsupportedMediaType);
         }
 
-        var result = await FileEndpoints.CreateFolderAsync(context, new FolderRequest(path), resolver, follower).ConfigureAwait(false);
+        var result = await FileEndpoints.CreateFolderAsync(context, new FolderRequest(path), resolver, follower, journal).ConfigureAwait(false);
         return result switch
         {
             Created<FileEntry> => TypedResults.Created(),

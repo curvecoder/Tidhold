@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 
 namespace Tidhold.Server.Tests;
@@ -41,6 +42,24 @@ public sealed class PublicLinkDropTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ana.NamesAsync("Party")).Should().BeEquivalentTo("one.jpg", "one (2).jpg");
+    }
+
+    [Fact]
+    public async Task Drop_WhenAVisitorSendsFiles_NotesThemForTheOwnersDevices()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Party");
+        await ana.UploadFileAsync("Party/one.jpg", [9]);
+        var token = await DropLinkAsync(ana, "Party");
+        using var visitor = PublicLinkTestClient.Visitor(factory);
+
+        using var response = await SendAsync(visitor, token, ("one.jpg", [1]), ("two.jpg", [3]));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var scope = factory.Services.CreateScope();
+        var paths = scope.ServiceProvider.GetRequiredService<TidholdDbContext>().FileChanges.Select(change => change.Path).ToList();
+        paths.Should().Contain(["Party/one (2).jpg", "Party/two.jpg"]);
     }
 
     [Fact]

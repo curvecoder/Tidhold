@@ -130,6 +130,9 @@ tidholdctl restore 20261223-033000
 emplacement de stockage, puis redémarre le serveur et attend qu'il réponde, comme lors d'une mise à jour. La commande
 refuse une copie dont la vérification a échoué, ou qui n'a pas de manifeste, sauf si vous ajoutez `--force`.
 
+Elle refuse aussi d'écrire dans un emplacement dont le disque n'est pas monté : le fichier `.tidhold-location-…` y manque.
+Si l'ancien disque est perdu et que vous restaurez sur un disque neuf, ajoutez `--force`.
+
 Une restauration ne fait rien perdre. Ce qu'elle remplace part dans un dossier `.tidhold-replaced-<heure>` :
 
 - dans le dossier de données, pour la base (`tidhold.db` avec ses fichiers `-wal` et `-shm`) ;

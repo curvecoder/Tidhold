@@ -71,7 +71,7 @@ internal sealed class BackupRestorer(
             return await FailAsync($"The storage locations of the copy {name} cannot be read: {exception.Message} Nothing was changed.").ConfigureAwait(false);
         }
 
-        if (FindUnusableLocation(locations) is { } unusable)
+        if (FindUnusableLocation(locations, force) is { } unusable)
         {
             return await FailAsync(unusable + " Nothing was changed.").ConfigureAwait(false);
         }
@@ -145,7 +145,7 @@ internal sealed class BackupRestorer(
 
     // The copied database names the folders the files go back to. Each must be a storage location the server could have
     // accepted, and must exist: a disk not mounted yet would otherwise receive the files in the folder that hides it.
-    private string? FindUnusableLocation(IReadOnlyList<BackupLocation> locations)
+    private string? FindUnusableLocation(IReadOnlyList<BackupLocation> locations, bool force)
     {
         foreach (var location in locations)
         {
@@ -163,6 +163,11 @@ internal sealed class BackupRestorer(
             if (!Directory.Exists(root))
             {
                 return $"The folder {root} of the storage location {location.Name} does not exist. Mount its disk, or create the folder for the service account, then try again.";
+            }
+
+            if (location.LacksItsDisk() && !force)
+            {
+                return $"The disk of the storage location {location.Name} is not mounted in {root}: {location.MarkerPath} is missing. Mount it, then try again. If this is a new disk, give --force.";
             }
 
             if (new DirectoryInfo(root).LinkTarget is not null)

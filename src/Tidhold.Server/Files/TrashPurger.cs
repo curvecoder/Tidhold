@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Calendars;
 using Tidhold.Server.Data;
+using Tidhold.Server.Sync;
 
 namespace Tidhold.Server.Files;
 
@@ -12,6 +13,8 @@ internal sealed partial class TrashPurger(
     TrashStore trash,
     PimCollectionTrash collections,
     FileVersionStore versions,
+    FileChangeJournal journal,
+    PartialUploadStore partialUploads,
     IOptions<TrashOptions> options,
     IOptions<VersionsOptions> versionOptions,
     TimeProvider clock,
@@ -48,6 +51,8 @@ internal sealed partial class TrashPurger(
         }
 
         await PurgeExpiredVersionsAsync(locations, cancellationToken).ConfigureAwait(false);
+        await journal.PurgeExpiredAsync(cancellationToken).ConfigureAwait(false);
+        await partialUploads.PurgeExpiredAsync(cancellationToken).ConfigureAwait(false);
 
         // Calendars and address books live in the database: no disk can be missing, they expire on the same retention (ADR 0048).
         var purged = await collections.PurgeExpiredAsync(expiry, settings.PurgeBatchSize, cancellationToken).ConfigureAwait(false);

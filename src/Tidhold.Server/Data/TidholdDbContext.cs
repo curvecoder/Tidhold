@@ -85,6 +85,15 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
     /// <summary>The server's Web Push key pair (ADR 0055).</summary>
     public DbSet<Push.PushServerKey> PushServerKeys => Set<Push.PushServerKey>();
 
+    /// <summary>Journal of what changed in each home (ADR 0059).</summary>
+    public DbSet<Sync.FileChange> FileChanges => Set<Sync.FileChange>();
+
+    /// <summary>Original dates of the files sent by synchronisation clients (ADR 0059).</summary>
+    public DbSet<Sync.FileOrigin> FileOrigins => Set<Sync.FileOrigin>();
+
+    /// <summary>Large files that arrive in parts (ADR 0059).</summary>
+    public DbSet<Sync.PartialUpload> PartialUploads => Set<Sync.PartialUpload>();
+
     // The optional modules (ADR 0002) keep their tables, even when switched off, so that switching one on again finds its data.
     private static void ApplyModuleConfigurations(ModelBuilder builder)
     {
@@ -112,6 +121,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         ActivityModel.Configure(builder);
         builder.ApplyConfiguration(new TidholdUserConfiguration());
         Push.PushModel.Configure(builder);
+        Sync.SyncModel.Configure(builder);
         ApplyModuleConfigurations(builder);
         builder.Entity<UserGroup>(group =>
         {

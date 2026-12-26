@@ -22,7 +22,8 @@ internal sealed class AppPasswordAuthenticationHandler(
 {
     public const string SchemeName = "AppPassword";
 
-    private const string BasicPrefix = "Basic ";
+    /// <summary>What comes before the credentials in the <c>Authorization</c> header.</summary>
+    internal const string BasicPrefix = "Basic ";
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {

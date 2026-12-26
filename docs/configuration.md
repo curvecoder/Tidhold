@@ -412,7 +412,7 @@ The API lets a script or a program such as Home Assistant reach Tidhold under `/
 
 ## WebDAV
 
-WebDAV lets a computer or a phone app mount the files of the account's home as a network drive, at `https://<your domain>/dav/` (ADR 0027). It signs in with an app password made on the Account page, never with the account password, and an app password for files opens nothing but `/dav/` and `/dav-shares/`. An app password for calendars and contacts opens none of them (see Calendars and contacts). An app password limited to one folder opens that folder only, shown as the top of `/dav/`, and none of the shares, nor the quota of the account (ADR 0044). If the folder is deleted or replaced, the password opens nothing from then on, even when a folder appears again at the same place. A wrong app password counts against the address like a wrong sign-in (see Sign-in protection) and is logged as `app-password-failed`, which the shipped fail2ban filter reads. Deleted entries go to the trash. A locked entry cannot be changed by another client until the lock is released or expires (ADR 0029). Each file has an entity tag that changes with its content: a client that sends `If-Match` with the tag it read gets `412` when the file changed since, and `If-None-Match: *` refuses to replace an existing file. A folder's tag does not change with the files inside it, so a folder answers `412` to any `If-Match` but `*`. Switched off, the module maps no route and the Account page hides app passwords.
+WebDAV lets a computer or a phone app mount the files of the account's home as a network drive, at `https://<your domain>/dav/` (ADR 0027). It signs in with an app password made on the Account page, never with the account password, and an app password for files opens nothing but `/dav/`, `/dav-shares/` and `/dav-sync/` (see Synchronisation). An app password for calendars and contacts opens none of them (see Calendars and contacts). An app password limited to one folder opens that folder only, shown as the top of `/dav/`, and none of the shares, nor the quota of the account (ADR 0044). If the folder is deleted or replaced, the password opens nothing from then on, even when a folder appears again at the same place. A wrong app password counts against the address like a wrong sign-in (see Sign-in protection) and is logged as `app-password-failed`, which the shipped fail2ban filter reads. Deleted entries go to the trash. A locked entry cannot be changed by another client until the lock is released or expires (ADR 0029). Each file has an entity tag that changes with its content: a client that sends `If-Match` with the tag it read gets `412` when the file changed since, and `If-None-Match: *` refuses to replace an existing file. A folder's tag does not change with the files inside it, so a folder answers `412` to any `If-Match` but `*`. Switched off, the module maps no route and the Account page hides app passwords.
 
 | Setting | Default | Description |
 |---------|---------|-------------|
@@ -424,6 +424,24 @@ WebDAV lets a computer or a phone app mount the files of the account's home as a
 | `Tidhold:Dav:LockTimeout` | `01:00:00` | Lifetime of a lock: while it lasts, other clients and the web interface cannot change the locked entry. Clients renew it before it ends, and an abandoned lock ends with it. At least one second. |
 | `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Locks one account may hold at once. Past it, a new lock is refused with 503. At least 1. |
 | `Tidhold:Dav:Realm` | `Tidhold` | Name the client shows when it asks for the user name and app password. Printable ASCII without quotes or backslashes. |
+
+## Synchronisation
+
+A synchronisation client keeps a folder of a computer the same as the account's files (ADR 0059). It signs in with an app password for files, writes through WebDAV, and uses `/dav-sync/` to list the files, to learn what changed since its last visit, to be told of a change at once, and to send a large file in parts that survive an interruption. The server notes each change made through Tidhold in a journal. A file changed directly on the server's disk is not in it, and clients find it when they list everything again. The module needs WebDAV.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:Sync:Enabled` | `true` | Whether `/dav-sync/` answers. The journal is written either way, so that clients miss nothing while it is off. A change applies after a restart. |
+| `Tidhold:Sync:JournalRetentionDays` | `90` | Days the journal is kept, between 1 and 3650. A computer switched off for longer lists every file again at its next visit. No file is lost or deleted for it. |
+| `Tidhold:Sync:MaximumChangesPerAnswer` | `1000` | Most changes one answer holds, between 1 and 100000. The client asks again for the rest. |
+| `Tidhold:Sync:KeepAliveInterval` | `00:00:30` | Time between two empty events that keep an idle stream open through the proxies. At least one second. |
+| `Tidhold:Sync:MaximumConcurrentListings` | `2` | Full lists of files one account may ask for at once, between 1 and 100. Each one reads every folder. More are refused with 429. |
+| `Tidhold:Sync:MaximumJournalLines` | `100000` | Most changes the journal keeps for one account, between 100 and 10000000. The oldest go first, and a computer that missed them lists every file again. |
+| `Tidhold:Sync:MaximumPartBytes` | `33554432` | Largest part of a large file sent in several parts, in bytes, between 65536 and 1073741824. An interruption loses at most one part. |
+| `Tidhold:Sync:MaximumPendingUploads` | `20` | Files one account may have half sent at once, between 1 and 10000. Their full size counts against the storage quota from the start. |
+| `Tidhold:Sync:MaximumStreamsPerAccount` | `20` | Computers of one account that may wait for changes at once, between 1 and 1000. More are refused with 429. |
+| `Tidhold:Sync:PendingUploadLifetime` | `3.00:00:00` | Time after its last part when an unfinished upload is deleted. At least one hour. |
+| `Tidhold:Sync:StreamLifetime` | `01:00:00` | Time after which the server ends a stream of changes. The client opens another one at once. Not shorter than `KeepAliveInterval`. |
 
 ## Calendars and contacts
 
@@ -573,7 +591,7 @@ over this file and over environment variables. Each setting has one of three lev
 Every change or reset made from the screen, at any level, is written to the security log as a `setting-changed` event,
 with the administrator, the setting and the old and new value. Passwords and tokens are never written.
 
-Rate limits, quotas, the trash, public links, notifications, activity and automatic bans apply at once. Other settings, and
+Rate limits, quotas, the trash, synchronisation, public links, notifications, activity and automatic bans apply at once. Other settings, and
 `Trash:PurgeInterval`, `Notifications:CheckInterval`, `Activity:ScanInterval` and `Activity:DeliveryInterval`, apply
 after a restart.
 

@@ -472,8 +472,8 @@ WebDAV permet à un ordinateur ou à une application de téléphone d'ouvrir les
 lecteur réseau, à l'adresse `https://<votre domaine>/dav/` (ADR 0027).
 
 - Le client se connecte avec un mot de passe d'application créé sur la page **Votre compte**, jamais avec le mot de
-  passe du compte. Un mot de passe d'application pour les fichiers ne donne accès qu'à `/dav/` et
-  `/dav-shares/`. Un mot de passe d'application pour les agendas et contacts n'ouvre ni l'un ni l'autre (voir la
+  passe du compte. Un mot de passe d'application pour les fichiers ne donne accès qu'à `/dav/`,
+  `/dav-shares/` et `/dav-sync/` (voir la section Synchronisation). Un mot de passe d'application pour les agendas et contacts n'ouvre ni l'un ni l'autre (voir la
   section Agendas et contacts).
 - Un mot de passe d'application limité à un dossier n'ouvre que ce dossier, présenté comme le haut de `/dav/`. Il
   n'ouvre aucun partage et ne montre pas l'espace occupé par le compte (ADR 0044). Si le dossier est supprimé ou
@@ -501,6 +501,34 @@ lecteur réseau, à l'adresse `https://<votre domaine>/dav/` (ADR 0027).
 | `Tidhold:Dav:LockTimeout` | `01:00:00` | Durée de vie d'un verrou. Tant qu'il dure, ni les autres clients ni l'interface web ne peuvent modifier l'élément verrouillé. Les clients renouvellent leur verrou avant son expiration, et un verrou abandonné expire au bout de ce délai. Au moins une seconde. |
 | `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Nombre de verrous qu'un compte peut détenir en même temps. Au-delà, un nouveau verrou est refusé avec 503. Au moins 1. |
 | `Tidhold:Dav:Realm` | `Tidhold` | Nom que le client affiche quand il demande le nom d'utilisateur et le mot de passe d'application. Caractères ASCII imprimables, sans guillemets ni barres obliques inverses. |
+
+## Synchronisation
+
+Un client de synchronisation garde un dossier de l'ordinateur identique aux fichiers du compte (ADR 0059). Il se
+connecte avec un mot de passe d'application pour les fichiers et écrit par WebDAV. Les adresses `/dav-sync/` lui servent
+à :
+
+- lister les fichiers ;
+- savoir ce qui a changé depuis sa dernière visite ;
+- être prévenu aussitôt d'un changement ;
+- envoyer un gros fichier en plusieurs parties, qui reprennent après une coupure.
+
+Le serveur note dans un journal chaque changement fait dans Tidhold. Un fichier modifié directement sur le disque du
+serveur n'y figure pas. Les clients le trouvent quand ils relisent la liste complète. Ce module a besoin de WebDAV.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:Sync:Enabled` | `true` | Active les adresses `/dav-sync/`. Le journal est tenu même quand elles sont désactivées, pour que les clients ne manquent rien. Le changement s'applique après un redémarrage. |
+| `Tidhold:Sync:JournalRetentionDays` | `90` | Nombre de jours pendant lesquels le journal est conservé, entre 1 et 3650. Un ordinateur resté éteint plus longtemps relit la liste complète à sa prochaine visite, sans qu'aucun fichier soit perdu ou supprimé. |
+| `Tidhold:Sync:MaximumChangesPerAnswer` | `1000` | Nombre maximal de changements par réponse, entre 1 et 100000. Le client redemande la suite. |
+| `Tidhold:Sync:KeepAliveInterval` | `00:00:30` | Intervalle entre deux événements vides, qui gardent ouvert un flux sans activité à travers les proxys. Une seconde au minimum. |
+| `Tidhold:Sync:MaximumConcurrentListings` | `2` | Nombre de listes complètes qu'un compte peut demander en même temps, entre 1 et 100. Chacune lit tous les dossiers. Au-delà, la réponse est 429. |
+| `Tidhold:Sync:MaximumJournalLines` | `100000` | Nombre maximal de changements conservés par compte, entre 100 et 10000000. Les plus anciens partent en premier, et un ordinateur qui les a manqués relit la liste complète. |
+| `Tidhold:Sync:MaximumPartBytes` | `33554432` | Taille maximale, en octets, d'une partie quand un gros fichier est envoyé en plusieurs fois, entre 65536 et 1073741824. Une coupure fait perdre une partie au plus. |
+| `Tidhold:Sync:MaximumPendingUploads` | `20` | Nombre de fichiers qu'un compte peut avoir en cours d'envoi, entre 1 et 10000. Leur taille complète est réservée dans le quota dès le début. |
+| `Tidhold:Sync:MaximumStreamsPerAccount` | `20` | Nombre d'ordinateurs d'un même compte qui peuvent attendre les changements en même temps, entre 1 et 1000. Au-delà, la réponse est 429. |
+| `Tidhold:Sync:PendingUploadLifetime` | `3.00:00:00` | Délai après la dernière partie reçue au bout duquel un envoi inachevé est supprimé. Une heure au minimum. |
+| `Tidhold:Sync:StreamLifetime` | `01:00:00` | Durée au bout de laquelle le serveur ferme un flux de changements. Le client en rouvre un aussitôt. Ne peut pas être inférieure à `KeepAliveInterval`. |
 
 ## Agendas et contacts
 
@@ -677,7 +705,7 @@ Tout changement fait depuis cet écran, comme tout retour à la valeur d'origine
 l'événement `setting-changed`, quel que soit le niveau du réglage. L'entrée indique l'administrateur, le réglage,
 l'ancienne et la nouvelle valeur. Les mots de passe et les jetons n'y figurent jamais.
 
-Les limites de requêtes, les quotas, la corbeille, les liens publics, les notifications, l'activité et les
+Les limites de requêtes, les quotas, la corbeille, la synchronisation, les liens publics, les notifications, l'activité et les
 bannissements automatiques s'appliquent immédiatement. Les autres réglages, ainsi que `Trash:PurgeInterval`,
 `Notifications:CheckInterval`, `Activity:ScanInterval` et `Activity:DeliveryInterval`, s'appliquent après un
 redémarrage.

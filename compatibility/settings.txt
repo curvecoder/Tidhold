@@ -271,6 +271,17 @@ Tidhold:SignInProtection:MaximumLockoutDuration
 Tidhold:SignInProtection:TrackedAddresses
 Tidhold:Storage:DataDirectory
 Tidhold:Storage:MinimumFreeSpaceMegabytes
+Tidhold:Sync:Enabled
+Tidhold:Sync:JournalRetentionDays
+Tidhold:Sync:KeepAliveInterval
+Tidhold:Sync:MaximumChangesPerAnswer
+Tidhold:Sync:MaximumConcurrentListings
+Tidhold:Sync:MaximumJournalLines
+Tidhold:Sync:MaximumPartBytes
+Tidhold:Sync:MaximumPendingUploads
+Tidhold:Sync:MaximumStreamsPerAccount
+Tidhold:Sync:PendingUploadLifetime
+Tidhold:Sync:StreamLifetime
 Tidhold:TextEditor:Extensions
 Tidhold:TextEditor:MaximumBytes
 Tidhold:Thumbnails:BusyRetryAfter

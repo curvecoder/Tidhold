@@ -11,11 +11,15 @@ internal static class DavPaths
     /// <summary>The folders shared with the user, one below the other (ADR 0029).</summary>
     public const string SharesRoot = "/dav-shares";
 
+    /// <summary>What synchronisation clients read (ADR 0059). They write through <see cref="Root"/>.</summary>
+    public const string SyncRoot = "/dav-sync";
+
     private const string PlaceItem = "Tidhold.DavPlace";
 
     /// <summary>Whether the request is one of WebDAV's, which signs in with an app password only.</summary>
     public static bool IsDav(PathString path) =>
-        path.StartsWithSegments(Root, StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments(SharesRoot, StringComparison.OrdinalIgnoreCase);
+        path.StartsWithSegments(Root, StringComparison.OrdinalIgnoreCase) || path.StartsWithSegments(SharesRoot, StringComparison.OrdinalIgnoreCase)
+        || path.StartsWithSegments(SyncRoot, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Makes the links of the request and its <c>Destination</c> header relative to the share named <paramref name="name"/>.</summary>
     public static void UseShare(HttpContext context, string name) =>

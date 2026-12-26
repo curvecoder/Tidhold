@@ -179,6 +179,41 @@ public sealed class BackupRestorerTests
     }
 
     [Fact]
+    public async Task Restore_WhenTheDiskOfALocationIsNotMounted_RefusesUnlessForced()
+    {
+        using var fixture = new BackupFixture();
+        fixture.MarkLocations();
+        var copy = await fixture.BackUpAsync();
+        Directory.Delete(fixture.PhotosRoot, recursive: true);
+        Directory.CreateDirectory(fixture.PhotosRoot);
+
+        var refused = await fixture.Restorer.RestoreAsync(copy, force: false, Token);
+        var written = Directory.EnumerateFileSystemEntries(fixture.PhotosRoot).ToList();
+        var forced = await fixture.Restorer.RestoreAsync(copy, force: true, Token);
+
+        refused.Should().BeFalse();
+        written.Should().BeEmpty();
+        fixture.Output.ToString().Should().Contain("is not mounted");
+        forced.Should().BeTrue(fixture.Output.ToString());
+        File.Exists(BackupFixture.MarkerOf(fixture.PhotosRoot, BackupFixture.PhotosLocation)).Should().BeTrue("the copy holds the marker too");
+    }
+
+    [Fact]
+    public async Task Backup_WhenTheDiskOfALocationIsNotMounted_FailsItsCheckAndKeepsTheOlderCopies()
+    {
+        using var fixture = new BackupFixture();
+        fixture.MarkLocations();
+        await fixture.BackUpAsync();
+        Directory.Delete(fixture.PhotosRoot, recursive: true);
+        Directory.CreateDirectory(fixture.PhotosRoot);
+
+        var passed = await fixture.Writer.WriteAsync(Token);
+
+        passed.Should().BeFalse();
+        fixture.Output.ToString().Should().Contain("is not mounted").And.Contain("No older copy was removed");
+    }
+
+    [Fact]
     public async Task Restore_WhenTheCopyDoesNotExist_Refuses()
     {
         using var fixture = new BackupFixture();

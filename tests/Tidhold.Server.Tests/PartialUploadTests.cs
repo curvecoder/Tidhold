@@ -1,0 +1,290 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Tidhold.Server.Data;
+using Tidhold.Server.Sync;
+using static Tidhold.Server.Tests.DavTestClients;
+
+namespace Tidhold.Server.Tests;
+
+/// <summary>Large files sent in parts, resumed after a cut, and published whole (ADR 0059).</summary>
+public sealed class PartialUploadTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Publish_WhenEveryPartArrived_PutsTheWholeFileInPlace()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var date = new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero);
+
+        var id = await BeginAsync(client, "film.mkv", 10);
+        (await PartAsync(client, id, 0, "hello")).Should().Be((HttpStatusCode.OK, 5));
+        var before = await ana.NamesAsync(string.Empty);
+        (await PartAsync(client, id, 5, "world")).Should().Be((HttpStatusCode.OK, 10));
+        using var published = await PublishAsync(client, id, request => request.Headers.TryAddWithoutValidation("Tidhold-Modified-At", date.ToString("O")));
+        using var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, "/dav/film.mkv"), Token);
+
+        before.Should().BeEmpty("nothing shows before the file is whole");
+        published.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        published.Headers.ETag.Should().Be(head.Headers.ETag);
+        (await client.GetStringAsync(new Uri("/dav/film.mkv", UriKind.Relative), Token)).Should().Be("helloworld");
+        (await StateAsync(client, id)).Status.Should().Be(HttpStatusCode.NotFound);
+        Waiting(factory).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Part_WhenTheServerStoppedInTheMiddle_GoesOnFromTheLastCheckedByte()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var id = await BeginAsync(client, "film.mkv", 10);
+        await PartAsync(client, id, 0, "hello");
+
+        // What a part cut by a crash leaves: bytes past the ones the row counts.
+        await File.AppendAllTextAsync(Waiting(factory).Single(), "garbage", Token);
+        var state = await StateAsync(client, id);
+        var part = await PartAsync(client, id, 5, "world");
+        using var published = await PublishAsync(client, id);
+
+        state.Should().Be((HttpStatusCode.OK, 5));
+        part.Status.Should().Be(HttpStatusCode.OK);
+        published.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await client.GetStringAsync(new Uri("/dav/film.mkv", UriKind.Relative), Token)).Should().Be("helloworld");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public async Task Part_WhenTheWaitingBytesAreGone_StartsAgainInsteadOfFillingWithZeros(int left)
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var id = await BeginAsync(client, "film.mkv", 10);
+        await PartAsync(client, id, 0, "hello");
+        var waiting = Waiting(factory).Single();
+        if (left == 0)
+        {
+            File.Delete(waiting);
+        }
+        else
+        {
+            await File.WriteAllTextAsync(waiting, "hel", Token);
+        }
+
+        var part = await PartAsync(client, id, 5, "world");
+        using var published = await PublishAsync(client, id);
+
+        part.Status.Should().Be(HttpStatusCode.Gone);
+        published.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ana.NamesAsync(string.Empty)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Part_WhenItsContentDoesNotMatchItsDigest_IsNotKept()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var id = await BeginAsync(client, "film.mkv", 5);
+
+        var damaged = await PartAsync(client, id, 0, "hellO", digestOf: "hello");
+        var state = await StateAsync(client, id);
+        var again = await PartAsync(client, id, 0, "hello");
+
+        damaged.Status.Should().Be(HttpStatusCode.UnprocessableEntity);
+        state.Received.Should().Be(0);
+        again.Should().Be((HttpStatusCode.OK, 5));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(9)]
+    [InlineData(-1)]
+    public async Task Part_WhenItDoesNotStartWhereTheLastOneEnded_SaysWhereToGoOn(long offset)
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var id = await BeginAsync(client, "film.mkv", 10);
+        await PartAsync(client, id, 0, "hello");
+
+        (await PartAsync(client, id, offset, "x")).Should().Be((HttpStatusCode.Conflict, 5));
+    }
+
+    [Theory]
+    [InlineData("hello world, too long")]
+    [InlineData("")]
+    public async Task Part_WhenItIsEmptyOrGoesPastTheFile_IsRefused(string text)
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var id = await BeginAsync(client, "film.mkv", 10);
+
+        (await PartAsync(client, id, 0, text)).Status.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Publish_WhenPartsAreMissing_IsRefused()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var id = await BeginAsync(client, "film.mkv", 10);
+        await PartAsync(client, id, 0, "hello");
+
+        using var response = await PublishAsync(client, id);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ana.NamesAsync(string.Empty)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Publish_WhenTheFileChangedMeanwhile_KeepsTheOtherVersionAndTheParts()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        (await client.PutAsync("/dav/a.txt", new StringContent("one"), Token)).Dispose();
+        using var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, "/dav/a.txt"), Token);
+        var seen = head.Headers.ETag?.ToString();
+        var id = await BeginAsync(client, "a.txt", 5);
+        await PartAsync(client, id, 0, "hello");
+        (await client.PutAsync("/dav/a.txt", new StringContent("another"), Token)).Dispose();
+
+        using var response = await PublishAsync(client, id, request => request.Headers.TryAddWithoutValidation("If-Match", seen));
+
+        response.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        (await client.GetStringAsync(new Uri("/dav/a.txt", UriKind.Relative), Token)).Should().Be("another");
+        (await StateAsync(client, id)).Should().Be((HttpStatusCode.OK, 5));
+    }
+
+    [Fact]
+    public async Task Begin_WhenTheUploadsThatWaitUseTheQuota_IsRefused()
+    {
+        using var factory = new TidholdServerFactory(settings: new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Quotas:DefaultBytes"] = "100" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        await BeginAsync(client, "a", 60);
+
+        using var response = await client.PostAsync("/dav-sync/uploads?path=b&size=60", content: null, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.InsufficientStorage);
+    }
+
+    [Fact]
+    public async Task Begin_WhenTooManyUploadsWait_IsRefusedUntilOneIsGivenUp()
+    {
+        using var factory = new TidholdServerFactory(settings: new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Sync:MaximumPendingUploads"] = "1" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var id = await BeginAsync(client, "a", 5);
+        await PartAsync(client, id, 0, "hel");
+
+        using var refused = await client.PostAsync("/dav-sync/uploads?path=b&size=5", content: null, Token);
+        using var givenUp = await client.DeleteAsync($"/dav-sync/uploads/{id}", Token);
+        using var accepted = await client.PostAsync("/dav-sync/uploads?path=b&size=5", content: null, Token);
+
+        refused.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        givenUp.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        accepted.StatusCode.Should().Be(HttpStatusCode.Created);
+        Waiting(factory).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task EveryRoute_WithThePasswordOfSomeoneElseOrOfAnotherFolder_Answers404()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        await ana.CreateFolderAsync("Vault");
+        using var hers = await DeviceAsync(factory, ana, "ana", "PC");
+        using var his = await DeviceAsync(factory, bob, "bob", "PC");
+        using var limited = await FolderDeviceAsync(factory, ana, "ana", "Vault");
+        var id = await BeginAsync(hers, "film.mkv", 5);
+
+        foreach (var client in new[] { his, limited })
+        {
+            (await StateAsync(client, id)).Status.Should().Be(HttpStatusCode.NotFound);
+            (await PartAsync(client, id, 0, "hello")).Status.Should().Be(HttpStatusCode.NotFound);
+            using var published = await PublishAsync(client, id);
+            using var givenUp = await client.DeleteAsync($"/dav-sync/uploads/{id}", Token);
+            published.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            givenUp.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        (await StateAsync(hers, id)).Should().Be((HttpStatusCode.OK, 0));
+    }
+
+    [Fact]
+    public async Task PurgeExpired_WhenAnUploadWasLeftAlone_DeletesItAndKeepsTheOthers()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var old = await BeginAsync(client, "old", 5);
+        var recent = await BeginAsync(client, "recent", 5);
+        await PartAsync(client, old, 0, "hel");
+        await PartAsync(client, recent, 0, "hel");
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var longAgo = DateTimeOffset.UtcNow.AddYears(-1);
+            await scope.ServiceProvider.GetRequiredService<TidholdDbContext>().PartialUploads
+                .Where(upload => upload.Id == old)
+                .ExecuteUpdateAsync(update => update.SetProperty(upload => upload.UpdatedAt, longAgo), Token);
+            await scope.ServiceProvider.GetRequiredService<PartialUploadStore>().PurgeExpiredAsync(Token);
+        }
+
+        (await StateAsync(client, old)).Status.Should().Be(HttpStatusCode.NotFound);
+        (await StateAsync(client, recent)).Should().Be((HttpStatusCode.OK, 3));
+        Waiting(factory).Should().ContainSingle();
+    }
+
+    private static string[] Waiting(TidholdServerFactory factory) =>
+        [.. Directory.EnumerateFiles(factory.DataDirectory, "*.resume", SearchOption.AllDirectories)];
+
+    private static async Task<Guid> BeginAsync(HttpClient client, string path, long size)
+    {
+        using var response = await client.PostAsync($"/dav-sync/uploads?path={Uri.EscapeDataString(path)}&size={size}", content: null, Token);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        return (await response.ReadJsonAsync(Token)).GetProperty("id").GetGuid();
+    }
+
+    private static async Task<(HttpStatusCode Status, long Received)> PartAsync(HttpClient client, Guid id, long offset, string text, string? digestOf = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/dav-sync/uploads/{id}?offset={offset}") { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(text)) };
+        request.Headers.Add("Tidhold-Sha256", Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(digestOf ?? text))));
+        using var response = await client.SendAsync(request, Token);
+        return (response.StatusCode, await ReceivedAsync(response));
+    }
+
+    private static async Task<(HttpStatusCode Status, long Received)> StateAsync(HttpClient client, Guid id)
+    {
+        using var response = await client.GetAsync($"/dav-sync/uploads/{id}", Token);
+        return (response.StatusCode, await ReceivedAsync(response));
+    }
+
+    private static async Task<long> ReceivedAsync(HttpResponseMessage response)
+    {
+        var body = await response.ReadJsonAsync(Token);
+        return body.ValueKind == JsonValueKind.Object && body.TryGetProperty("received", out var received) ? received.GetInt64() : -1;
+    }
+
+    private static Task<HttpResponseMessage> PublishAsync(HttpClient client, Guid id, Action<HttpRequestMessage>? prepare = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/dav-sync/uploads/{id}/publish");
+        prepare?.Invoke(request);
+        return client.SendAsync(request, Token);
+    }
+}

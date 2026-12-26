@@ -12,7 +12,7 @@ personnels. Le dossier personnel de chaque compte se trouve dans l'un de ces emp
 | <kbd>1</kbd> | **Nom de l'emplacement** | Le nom sous lequel l'emplacement apparaît, par exemple `Disque USB`. |
 | <kbd>2</kbd> | **Dossier sur le serveur** | Un dossier dans lequel le serveur peut écrire, par exemple un disque monté dans le conteneur. Il ne doit pas se trouver à l'intérieur d'un autre emplacement. |
 | <kbd>3</kbd> | **Ajouter l'emplacement** | Ajoute l'emplacement. |
-| <kbd>4</kbd> | **Emplacements de stockage** | Les emplacements, leur dossier et le nombre de dossiers personnels qu'ils contiennent. Un emplacement inaccessible est signalé. |
+| <kbd>4</kbd> | **Emplacements de stockage** | Les emplacements, leur dossier et le nombre de dossiers personnels qu'ils contiennent. Un emplacement inaccessible est signalé, même quand son dossier existe mais que le disque n'est pas monté. |
 | <kbd>5</kbd> | **Définir par défaut** | Les dossiers personnels des nouveaux comptes seront créés dans cet emplacement. |
 | <kbd>6</kbd> | **Utilisateur** | Le compte dont vous voulez déplacer les fichiers. |
 | <kbd>7</kbd> | **Déplacer vers** | L'emplacement de destination. |

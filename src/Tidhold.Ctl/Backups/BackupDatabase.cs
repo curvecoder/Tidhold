@@ -70,12 +70,19 @@ internal static class BackupDatabase
         using var connection = Open(file, SqliteOpenMode.ReadOnly);
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT Id, Name, RootPath FROM StorageLocations ORDER BY Name";
+        command.CommandText = "SELECT * FROM StorageLocations ORDER BY Name";
         using var reader = command.ExecuteReader();
+
+        // A copy made before the markers existed has no such column.
+        var hasMarkers = Enumerable.Range(0, reader.FieldCount).Any(column => string.Equals(reader.GetName(column), "Marker", StringComparison.Ordinal));
         var locations = new List<BackupLocation>();
         while (reader.Read())
         {
-            locations.Add(new BackupLocation(reader.GetGuid(0).ToString("D"), reader.GetString(1), reader.GetString(2)));
+            locations.Add(new BackupLocation(
+                reader.GetGuid(reader.GetOrdinal("Id")).ToString("D"),
+                reader.GetString(reader.GetOrdinal("Name")),
+                reader.GetString(reader.GetOrdinal("RootPath")),
+                hasMarkers && reader.GetInt64(reader.GetOrdinal("Marker")) != 0));
         }
 
         return locations;

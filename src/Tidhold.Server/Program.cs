@@ -25,6 +25,7 @@ using Tidhold.Server.Push;
 using Tidhold.Server.Security;
 using Tidhold.Server.Settings;
 using Tidhold.Server.Storage;
+using Tidhold.Server.Sync;
 
 // The same program decodes each image for a thumbnail in a separate process, so that a crafted image never reaches the
 // server's memory (ADR 0018).
@@ -63,6 +64,7 @@ builder.Services.AddTidholdOperations(builder.Configuration);
 builder.Services.AddTidholdSettings(builder.Configuration);
 builder.Services.AddTidholdChat(builder.Configuration);
 builder.Services.AddTidholdDav(builder.Configuration);
+builder.Services.AddTidholdSync(builder.Configuration);
 builder.Services.AddTidholdCalendars(builder.Configuration);
 builder.Services.AddTidholdActivity(builder.Configuration);
 builder.Services.AddTidholdPush(builder.Configuration);

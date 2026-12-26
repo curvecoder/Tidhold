@@ -68,9 +68,21 @@ internal sealed partial class FileVersionStore(
             .ConfigureAwait(false);
         foreach (var version in extra)
         {
-            await DeleteAsync(version, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await DeleteAsync(version, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Someone downloads this old version. The file itself was saved, which must not be reported as a failure. The
+                // next replace of the file, or the end of the retention, deletes the version.
+                LogVersionKept(exception, version.Id);
+            }
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The version {Id} is over the most kept per file but could not be deleted yet.")]
+    private partial void LogVersionKept(Exception exception, Guid id);
 
     /// <summary>The versions of the file, newest first.</summary>
     public Task<List<FileVersion>> ListAsync(Guid ownerId, string homePath, CancellationToken cancellationToken) =>

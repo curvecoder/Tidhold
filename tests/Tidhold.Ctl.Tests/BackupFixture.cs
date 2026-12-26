@@ -139,6 +139,16 @@ internal sealed class BackupFixture : IDisposable
         folder.Delete();
     }
 
+    /// <summary>Adds what a server that marks its disks writes: the column, and the file of each location.</summary>
+    public void MarkLocations()
+    {
+        Execute("ALTER TABLE StorageLocations ADD COLUMN Marker INTEGER NOT NULL DEFAULT 2");
+        File.WriteAllText(MarkerOf(DefaultRoot, DefaultLocation), string.Empty);
+        File.WriteAllText(MarkerOf(PhotosRoot, PhotosLocation), string.Empty);
+    }
+
+    public static string MarkerOf(string root, Guid location) => Path.Combine(root, $".tidhold-location-{location:N}");
+
     private void CreateDatabase()
     {
         Execute("PRAGMA journal_mode = WAL");

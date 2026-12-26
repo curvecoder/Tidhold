@@ -12,7 +12,7 @@ location.
 | <kbd>1</kbd> | **Location name** | The name shown for the location, such as `Disque USB`. |
 | <kbd>2</kbd> | **Folder on the server** | A folder the server can write to, for example a disk mounted in the container. It must not be inside another location. |
 | <kbd>3</kbd> | **Add the location** | Adds the location. |
-| <kbd>4</kbd> | **Storage locations** | The locations, their folder and the number of homes in each. A location that cannot be reached is marked. |
+| <kbd>4</kbd> | **Storage locations** | The locations, their folder and the number of homes in each. A location that cannot be reached is marked, also when its folder is there but the disk is not mounted. |
 | <kbd>5</kbd> | **Make default** | New accounts get their home in this location. |
 | <kbd>6</kbd> | **User** | The account whose files you want to move. |
 | <kbd>7</kbd> | **Move to** | The location to move them to. |

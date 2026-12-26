@@ -8,7 +8,7 @@ namespace Tidhold.Server.Files;
 /// (ADRs 0009, 0010 and 0028), and folder-limited app passwords on their folder when it moves, detached when it goes (ADR 0044). Paths are compared the way the file system compares names, so that an entry Windows sees as the
 /// same one is followed.
 /// </summary>
-internal sealed class HomePathFollower(TidholdDbContext database, FileVersionStore versions, FileLockStore locks)
+internal sealed class HomePathFollower(TidholdDbContext database, FileVersionStore versions, FileLockStore locks, Sync.FileChangeJournal journal)
 {
     private static StringComparison NameComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -40,6 +40,7 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
         }
 
         await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await journal.RecordMoveAsync(ownerId, from, to).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -66,6 +67,8 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
         {
             await versions.ForgetAllAsync(gone).ConfigureAwait(false);
         }
+
+        await journal.RecordRemovalAsync(ownerId, removed).ConfigureAwait(false);
     }
 
     // An account may hold many versions: on Linux, whose names compare exactly, the database picks them. Windows compares in memory.

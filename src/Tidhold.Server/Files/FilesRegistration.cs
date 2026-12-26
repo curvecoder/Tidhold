@@ -61,7 +61,10 @@ internal static class FilesRegistration
         services.AddSingleton<UploadSlots>();
         services.AddSingleton<DirectorySearchLimiter>();
 
-        // Registered after the database, so that the migrations have run when it reads the locations.
+        // Registered after the database, so that the migrations have run when it reads the locations. The disks are marked
+        // first: the next ones only touch those in place.
+        services.AddScoped<StorageLocationMarker>();
+        services.AddHostedService<StorageLocationMarkerStartup>();
         services.AddHostedService<UploadLeftoverStartup>();
         services.AddHostedService<ComposedNamesStartup>();
         return services.AddTrash(configuration).AddHomeMoves(configuration).AddQuotas(configuration).AddTextEditor(configuration);

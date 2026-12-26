@@ -167,7 +167,9 @@ with the default settings:
     ├── trash/<user id>/<version id>/content  an earlier version of a replaced file
     ├── trash/.restoring/       entries being restored
     ├── deleted/<record id>/home, trash       files of a deleted account
+    ├── .tidhold-location-<id>  proves that the right disk is mounted
     ├── .uploads/<id>.part      uploads under way
+    ├── .uploads/<id>.resume    large files sent in parts, until they are whole
     ├── .moves/<move id>/       a home being copied here
     └── .moved/<move id>/       a home set aside after it was moved away
 ```
@@ -179,6 +181,10 @@ moved into place once fully received, so a cut-off transfer never leaves half a 
 trash are set aside under `deleted/` until an administrator removes them
 ([ADR 0020](adr/0020-account-deletion.md)). The quota of an account counts its home and its trash
 ([ADR 0021](adr/0021-storage-quotas.md)).
+
+On Linux, the folder a disk is mounted on still exists, empty, when the disk is absent. The `.tidhold-location-<id>` file
+tells the two apart: when it is missing, the location counts as unavailable, and nothing is read from it or written to it
+([ADR 0059](adr/0059-tidhold-sync-client.md)).
 
 Outside the data directory:
 
@@ -253,6 +259,11 @@ of the collection's owner, and reports read objects by batches.
 Every collection is opened through its owner or a grant to the caller or one of their groups, and anything else
 answers 404, so an account cannot learn that another account's calendar exists.
 
+A synchronisation client signs in the same way and stays in the folder of its app password
+([ADR 0059](adr/0059-tidhold-sync-client.md)). The server calls an entry missing only when the disk says so. What it cannot
+read or open is `unavailable`, and `/dav-sync/tree` ends with a line that says the listing is complete, left out when the
+disk went away or the home moved meanwhile. A cut listing therefore never passes for deleted files.
+
 ### Public links and drop links
 
 A public link carries a token of 256 random bits. Only its SHA-256 hash is stored, and the token is shown once. Every
@@ -326,8 +337,9 @@ in the [configuration reference](configuration.md).
 | `DataDirectoryStartupCheck` | `Storage` | At start | Creates the data directory on first run and stops the start when it cannot be written. |
 | `KeyFolderStartupCheck` | `Security` | At start | Stops the start when the keys folder cannot be written. |
 | `DatabaseMigrator` | `Data` | At start | Copies the database to `backups/` when the release changes an existing schema, then migrates it. Keeps `Tidhold:Database:BackupsToKeep` copies. |
+| `StorageLocationMarkerStartup` | `Files` | At start | Marks the disks of locations made by an earlier version, and logs a location whose disk is not the one Tidhold knows. |
 | `UploadLeftoverStartup` | `Files` | At start | Deletes the partial files of uploads cut off by a stop or a crash. |
-| `TrashPurgeWorker` | `Files` | At start, then every `Tidhold:Trash:PurgeInterval` | Removes what a stop left half-way in the trash, then deletes the trash entries and earlier versions past their retention. |
+| `TrashPurgeWorker` | `Files` | At start, then every `Tidhold:Trash:PurgeInterval` | Removes what a stop left half-way in the trash, then deletes the trash entries, the earlier versions, the lines of the change journal and the unfinished uploads past their retention. |
 | `HomeMoveWorker` | `Files` | At start, then on demand | Recovers a move left half-way, then runs the queued home moves one at a time. |
 | `PreviewCacheTrimmer` | `Previews` | At start, then every `Tidhold:Thumbnails:CacheTrimInterval` | Removes leftover work folders, then trims the thumbnail and document caches to their maximum sizes, least recently used first. |
 | `SecretsAtRestUpgrade` | `Accounts` | At start | Encrypts the second-factor secrets an earlier version wrote in clear. |

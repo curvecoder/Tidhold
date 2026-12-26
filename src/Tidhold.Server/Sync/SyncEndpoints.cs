@@ -1,0 +1,121 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Tidhold.Server.Data;
+using Tidhold.Server.Files;
+
+namespace Tidhold.Server.Sync;
+
+/// <summary>What changed since a cursor.</summary>
+/// <param name="Cursor">Where the client stands once it has read these entries, or null when it must read everything again.</param>
+/// <param name="Reset">
+/// Whether the cursor is unknown here, because it is too old or because the server went back to a backup. The client reads the
+/// whole tree and deletes nothing for that round: a file absent from a restored server is not a deleted file.
+/// </param>
+/// <param name="More">Whether other changes wait for another request.</param>
+/// <param name="Entries">Each path that changed, as it is now. Of a folder, everything below may have changed too.</param>
+internal sealed record SyncChanges(string? Cursor, bool Reset, bool More, IReadOnlyList<SyncEntry> Entries);
+
+/// <summary>Routes a synchronisation client reads (ADR 0059).</summary>
+internal static class SyncEndpoints
+{
+    /// <summary>
+    /// Lists a folder and everything below it, one JSON object per line. The first line holds the cursor, read before the
+    /// disk, so that a change made meanwhile is told again rather than missed. The last one says the listing is complete:
+    /// without it, a client must not take an absent file for a deleted one.
+    /// </summary>
+    public static async Task<IResult> TreeAsync(
+        HttpContext context, string? path, FileRequestResolver resolver, FileChangeJournal journal, FileNameRules rules, SyncListingSlots slots, IOptions<SyncOptions> options)
+    {
+        var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
+        if (grant is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        var folder = new DirectoryInfo(grant.FullPath);
+        if (!folder.Exists)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This folder does not exist.");
+        }
+
+        if (slots.TryTake(grant.UserId, options.Value.MaximumConcurrentListings) is not { } slot)
+        {
+            return TypedResults.Problem(
+                "Other devices of this account list its files. Try again in a moment.", statusCode: StatusCodes.Status429TooManyRequests, title: "Too many listings at once.");
+        }
+
+        // Given back with the response, which is written after this method returns.
+        context.Response.RegisterForDispose(slot);
+        var cursor = await journal.LatestAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
+        var dates = await journal.OriginalDatesBelowAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
+        return TypedResults.Stream(
+            output => SyncTreeWriter.WriteAsync(
+                output, new SyncTree(folder, relative, grant, dates, rules), cursor, () => IsStillThereAsync(context, resolver, grant), context.RequestAborted),
+            "application/x-ndjson");
+    }
+
+    /// <summary>One entry as it is now. A client asks before it deletes a copy whose file a listing does not show.</summary>
+    public static async Task<IResult> EntryAsync(HttpContext context, string? path, FileRequestResolver resolver, SyncEntryReader reader)
+    {
+        var (root, _, failure) = await resolver.ResolveAsync(context, string.Empty, SpaceAccess.Read).ConfigureAwait(false);
+        if (root is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        var entry = await reader.ReadAsync(context, path ?? string.Empty).ConfigureAwait(false);
+        return await IsStillThereAsync(context, resolver, root).ConfigureAwait(false) ? TypedResults.Ok(entry) : WentAway();
+    }
+
+    public static async Task<IResult> ChangesAsync(
+        HttpContext context, string? since, FileRequestResolver resolver, SyncEntryReader reader, TidholdDbContext database, IOptions<SyncOptions> options)
+    {
+        var (root, _, failure) = await resolver.ResolveAsync(context, string.Empty, SpaceAccess.Read).ConfigureAwait(false);
+        if (root is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        if (SyncCursor.Parse(since) is not { } cursor
+            || !await database.FileChanges.AnyAsync(change => change.OwnerId == root.OwnerId && change.Id == cursor.Id && change.Mark == cursor.Mark, context.RequestAborted).ConfigureAwait(false))
+        {
+            return TypedResults.Ok(new SyncChanges(null, Reset: true, More: false, []));
+        }
+
+        var maximum = options.Value.MaximumChangesPerAnswer;
+        var lines = await database.FileChanges.AsNoTracking()
+            .Where(change => change.OwnerId == root.OwnerId && change.Id > cursor.Id)
+            .OrderBy(change => change.Id)
+            .Take(maximum + 1)
+            .ToListAsync(context.RequestAborted)
+            .ConfigureAwait(false);
+        var more = lines.Count > maximum;
+        var read = more ? lines[..maximum] : lines;
+        var entries = new List<SyncEntry>();
+        foreach (var path in read.Select(line => SyncPaths.BelowSpace(line.Path, root.SpaceFolder)).OfType<string>().Distinct(StringComparer.Ordinal))
+        {
+            entries.Add(await reader.ReadAsync(context, path).ConfigureAwait(false));
+        }
+
+        // A disk that went away while the entries were read makes every one of them look deleted.
+        if (!await IsStillThereAsync(context, resolver, root).ConfigureAwait(false))
+        {
+            return WentAway();
+        }
+
+        var last = read.Count == 0 ? cursor : new SyncCursor(read[^1].Id, read[^1].Mark);
+        return TypedResults.Ok(new SyncChanges(last.ToString(), Reset: false, more, entries));
+    }
+
+    // Whether the space a request started with is still at the same place, on a disk that answers. Neither a detached disk nor
+    // a home moved to another disk while it was read (ADR 0013) may pass for deleted files.
+    private static async Task<bool> IsStillThereAsync(HttpContext context, FileRequestResolver resolver, FileAccessGrant started)
+    {
+        var (now, _, _) = await resolver.ResolveAsync(context, string.Empty, SpaceAccess.Read).ConfigureAwait(false);
+        return now is not null && string.Equals(now.RootPath, started.RootPath, StringComparison.Ordinal);
+    }
+
+    private static IResult WentAway() =>
+        TypedResults.Problem(
+            "The disk that holds these files changed or went away during the request.", statusCode: StatusCodes.Status503ServiceUnavailable, title: "Your files are unavailable.");
+}

@@ -177,7 +177,9 @@ fournis), avec les réglages par défaut :
     ├── trash/<id utilisateur>/<id version>/content   une version précédente d'un fichier remplacé
     ├── trash/.restoring/                             entrées en cours de restauration
     ├── deleted/<id fiche>/home, trash                fichiers d'un compte supprimé
+    ├── .tidhold-location-<id>                        prouve que le bon disque est monté
     ├── .uploads/<id>.part                            envois en cours
+    ├── .uploads/<id>.resume                          gros fichiers envoyés en plusieurs parties, jusqu'à la dernière
     ├── .moves/<id déplacement>/                      dossier personnel en cours de copie vers cet emplacement
     └── .moved/<id déplacement>/                      dossier personnel mis de côté après son déplacement
 ```
@@ -190,6 +192,10 @@ donc jamais de fichier à moitié écrit dans un dossier personnel. Le dossier p
 supprimé sont mis de côté sous `deleted/` jusqu'à ce qu'un administrateur les retire
 ([ADR 0020](adr/0020-account-deletion.md)). Le quota d'un compte inclut son dossier personnel et sa corbeille
 ([ADR 0021](adr/0021-storage-quotas.md)).
+
+Sous Linux, le dossier où un disque est monté existe toujours, mais vide, quand le disque est absent. Le fichier
+`.tidhold-location-<id>` permet de faire la différence. S'il manque, l'emplacement est considéré comme indisponible :
+Tidhold n'y lit et n'y écrit rien ([ADR 0059](adr/0059-tidhold-sync-client.md)).
 
 Hors du dossier de données :
 
@@ -286,6 +292,12 @@ fiches comptent dans le quota de stockage du propriétaire de l'agenda, et les r
 Chaque agenda ou carnet d'adresses n'est ouvert que par son propriétaire ou par un partage accordé à l'appelant ou à l'un
 de ses groupes. Tout le reste répond 404 : un compte ne peut donc pas savoir qu'un agenda d'un autre compte existe.
 
+Un client de synchronisation se connecte de la même façon et reste dans le dossier de son mot de passe d'application
+([ADR 0059](adr/0059-tidhold-sync-client.md)). Le serveur ne déclare un élément absent que si le disque le confirme. Ce
+qu'il ne peut pas lire ou ouvrir est marqué `unavailable`. La réponse de `/dav-sync/tree` se termine par une ligne qui
+indique que la liste est complète. Cette ligne manque si le disque a disparu ou si le dossier personnel a été déplacé
+entre-temps. Une liste coupée ne peut donc pas passer pour des fichiers supprimés.
+
 ### Liens publics et liens de dépôt
 
 Un lien public porte un jeton de 256 bits aléatoires. Seule son empreinte SHA-256 est enregistrée, et le jeton n'est
@@ -370,8 +382,9 @@ requête. Leurs réglages sont décrits dans la [référence de configuration](c
 | `DataDirectoryStartupCheck` | `Storage` | Au démarrage | Crée le dossier de données au premier lancement et empêche le démarrage si le serveur ne peut pas y écrire. |
 | `KeyFolderStartupCheck` | `Security` | Au démarrage | Empêche le démarrage si le serveur ne peut pas écrire dans le dossier des clés. |
 | `DatabaseMigrator` | `Data` | Au démarrage | Copie la base dans `backups/` quand la version modifie un schéma existant, puis migre la base. Conserve `Tidhold:Database:BackupsToKeep` copies. |
+| `StorageLocationMarkerStartup` | `Files` | Au démarrage | Marque les disques des emplacements créés par une version antérieure, et signale dans le journal un emplacement dont le disque n'est pas celui que Tidhold connaît. |
 | `UploadLeftoverStartup` | `Files` | Au démarrage | Supprime les fichiers partiels des envois interrompus par un arrêt ou un plantage. |
-| `TrashPurgeWorker` | `Files` | Au démarrage, puis à chaque intervalle `Tidhold:Trash:PurgeInterval` | Nettoie ce qu'un arrêt a laissé à mi-chemin dans la corbeille, puis supprime les entrées de la corbeille et les versions précédentes dont la durée de conservation est écoulée. |
+| `TrashPurgeWorker` | `Files` | Au démarrage, puis à chaque intervalle `Tidhold:Trash:PurgeInterval` | Nettoie ce qu'un arrêt a laissé à mi-chemin dans la corbeille, puis supprime les entrées de la corbeille, les versions précédentes, les lignes du journal des changements et les envois inachevés dont la durée de conservation est écoulée. |
 | `HomeMoveWorker` | `Files` | Au démarrage, puis à la demande | Reprend un déplacement interrompu, puis exécute un par un les déplacements de dossiers personnels en attente. |
 | `PreviewCacheTrimmer` | `Previews` | Au démarrage, puis à chaque intervalle `Tidhold:Thumbnails:CacheTrimInterval` | Supprime les dossiers de travail restants, puis ramène les caches de miniatures et de documents à leur taille maximale, en commençant par les éléments utilisés le moins récemment. |
 | `SecretsAtRestUpgrade` | `Accounts` | Au démarrage | Chiffre les secrets de second facteur qu'une version antérieure a enregistrés en clair. |

@@ -205,12 +205,28 @@ internal sealed partial class TrashStore(
         }
         finally
         {
+            RemoveStaging(staging);
+        }
+    }
+
+    private void RemoveStaging(string staging)
+    {
+        try
+        {
             if (Directory.Exists(staging))
             {
                 FolderTreeRemover.Delete(staging);
             }
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The entry is back in the home, or the copy failed and says so itself. The next start removes what is left here.
+            LogStagingKept(exception, staging);
+        }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not remove {Path}, used to restore an entry of the trash. The next start tries again.")]
+    private partial void LogStagingKept(Exception exception, string path);
 
     private (string Path, string Target)? FreeName(TrashItem item, string parentFullPath)
     {

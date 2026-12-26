@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Api;
 using Tidhold.Server.Data;
+using Tidhold.Server.Sync;
 
 namespace Tidhold.Server.Files;
 
@@ -99,6 +100,7 @@ internal static partial class FileVersionEndpoints
         FileRequestResolver resolver,
         FileVersionStore store,
         UserManager<TidholdUser> users,
+        FileChangeJournal journal,
         ILoggerFactory loggers)
     {
         var (version, grant, relative, refusal) = await FindAsync(context, id, path, SpaceAccess.Write, resolver, store).ConfigureAwait(false);
@@ -110,6 +112,7 @@ internal static partial class FileVersionEndpoints
         try
         {
             var failure = await store.RestoreAsync(version, grant, grant.HomePathOf(relative), users.GetUserName(context.User) ?? string.Empty, context.RequestAborted).ConfigureAwait(false);
+            await journal.RecordAsync(grant.OwnerId, grant.HomePathOf(relative)).ConfigureAwait(false);
             return failure switch
             {
                 null => TypedResults.NoContent(),
@@ -122,7 +125,9 @@ internal static partial class FileVersionEndpoints
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // A file held open or a permission the server lacks: the file and its versions are as they were.
+            // A file held open or a permission the server lacks: the file and its versions are as they were. Noted all the
+            // same, in case the current content could not go back in place.
+            await journal.RecordAsync(grant.OwnerId, grant.HomePathOf(relative)).ConfigureAwait(false);
             LogRestoreFailed(loggers.CreateLogger(LogCategory), exception, version.Id);
             return TypedResults.Problem("The file is in use or the server may not write it. Try again in a moment.", statusCode: StatusCodes.Status409Conflict, title: "The version could not be restored.");
         }

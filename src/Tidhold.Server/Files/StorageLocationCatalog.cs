@@ -12,8 +12,12 @@ internal sealed class StorageLocationCatalog(
     IOptions<StorageOptions> storage,
     TimeProvider timeProvider)
 {
-    /// <summary>Whether the folder of a location can be reached now. A removed disk or a lost network share cannot.</summary>
-    public static bool IsAvailable(StorageLocation location) => Directory.Exists(location.RootPath);
+    /// <summary>
+    /// Whether the disk of a location can be reached now. A removed disk or a lost network share cannot, even when the empty
+    /// folder it was mounted on is still there: the marker tells them apart.
+    /// </summary>
+    public static bool IsAvailable(StorageLocation location) =>
+        Directory.Exists(location.RootPath) && (location.Marker == StorageMarker.None || File.Exists(StorageLocationMarker.PathOf(location)));
 
     /// <summary>The location where new homes go, created with its folder when no location exists yet.</summary>
     public async Task<StorageLocation> GetDefaultAsync(CancellationToken cancellationToken)
@@ -34,6 +38,7 @@ internal sealed class StorageLocationCatalog(
             IsDefault = true,
             CreatedAt = timeProvider.GetUtcNow(),
         };
+        StorageLocationMarker.Write(created);
         database.StorageLocations.Add(created);
         try
         {
@@ -44,6 +49,7 @@ internal sealed class StorageLocationCatalog(
         {
             // Two first requests raced to create the default location. The other one won, so its row is the default.
             database.Entry(created).State = EntityState.Detached;
+            File.Delete(StorageLocationMarker.PathOf(created));
             return await database.StorageLocations.FirstAsync(location => location.IsDefault, cancellationToken).ConfigureAwait(false);
         }
     }

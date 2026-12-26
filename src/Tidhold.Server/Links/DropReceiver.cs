@@ -5,6 +5,7 @@ using Microsoft.Net.Http.Headers;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 using Tidhold.Server.Storage;
+using Tidhold.Server.Sync;
 
 namespace Tidhold.Server.Links;
 
@@ -25,6 +26,7 @@ internal sealed partial class DropReceiver(
     IFreeSpaceReader freeSpace,
     StorageQuotaService quotas,
     FileNameRules rules,
+    FileChangeJournal journal,
     IOptions<FilesOptions> files,
     IOptions<StorageOptions> storage,
     IOptions<PublicLinksOptions> links,
@@ -193,32 +195,41 @@ internal sealed partial class DropReceiver(
         }
 
         var placed = 0L;
-        foreach (var file in staged)
+        var paths = new List<string>();
+        try
         {
-            var length = new FileInfo(file.StagedPath).Length;
-            if (!Place(file, folder.FullPath))
+            foreach (var file in staged)
             {
-                quotas.Added(link.OwnerId, placed);
-                return DropOutcome.Refused(StatusCodes.Status409Conflict, "This folder has too many files with one of these names.") with { CountedBytes = total };
-            }
+                var length = new FileInfo(file.StagedPath).Length;
+                if (Place(file, folder.FullPath) is not { } name)
+                {
+                    return DropOutcome.Refused(StatusCodes.Status409Conflict, "This folder has too many files with one of these names.") with { CountedBytes = total };
+                }
 
-            placed += length;
+                placed += length;
+                paths.Add(folder.HomePathOf(name));
+            }
+        }
+        finally
+        {
+            // Whatever stopped the others, the files already placed are there.
+            quotas.Added(link.OwnerId, placed);
+            await journal.RecordAsync(link.OwnerId, paths).ConfigureAwait(false);
         }
 
-        quotas.Added(link.OwnerId, placed);
         return new DropOutcome(staged.Select(file => file.Name).ToList(), StatusCodes.Status200OK, null);
     }
 
     // A taken name is never replaced: the visitor does not see the folder and must not overwrite what is in it.
-    private bool Place(StagedFile file, string folderPath)
+    private RelativePath? Place(StagedFile file, string folderPath)
     {
         for (var number = 1; number <= MaximumNameNumber; number++)
         {
             var name = number == 1 ? file.Name : NumberedName.Of(file.Name, number, isFolder: false);
             var target = Path.Combine(folderPath, name);
-            if (RelativePath.Parse(name, rules).Path is null)
+            if (RelativePath.Parse(name, rules).Path is not { } placed)
             {
-                return false;
+                return null;
             }
 
             if (File.Exists(target) || Directory.Exists(target))
@@ -229,7 +240,7 @@ internal sealed partial class DropReceiver(
             try
             {
                 File.Move(file.StagedPath, target, overwrite: false);
-                return true;
+                return placed;
             }
             catch (IOException) when (File.Exists(target) || Directory.Exists(target))
             {
@@ -237,7 +248,7 @@ internal sealed partial class DropReceiver(
             }
         }
 
-        return false;
+        return null;
     }
 
     // Browsers send the bare name. Some older ones send the whole path the file had on the visitor's computer.

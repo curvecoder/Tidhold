@@ -88,6 +88,7 @@ internal static class DavTransferEndpoints
             }
 
             services.Quotas.Added(target.OwnerId, size);
+            await services.Journal.RecordAsync(target.OwnerId, target.HomePathOf(plan.TargetPath)).ConfigureAwait(false);
             return plan.Replaces ? TypedResults.NoContent() : TypedResults.Created();
         }
         finally
@@ -255,4 +256,5 @@ internal sealed record CopyServices(
     IFreeSpaceReader FreeSpace,
     IOptions<StorageOptions> Storage,
     IFolderCopier Copier,
-    HomePathFollower Follower);
+    HomePathFollower Follower,
+    Sync.FileChangeJournal Journal);
