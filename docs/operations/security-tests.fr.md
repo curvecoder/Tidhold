@@ -184,6 +184,9 @@ contre l'instance jetable :
    - un chemin sous `/dav`, `/dav-shares/<partage>`, `/dav-calendars`, `/dav-contacts`, `/dav-principal` ou une adresse
      `.well-known`. De temps en temps, ce chemin est modifié pour tenter d'en sortir : `..` et `%2e%2e`, `%2f`, barres
      obliques inverses, `%00`, barres doublées, segments très longs, Unicode et UTF-8 invalide, noms d'autres partages.
+   - une requête sur cinq vise les routes de Tidhold Sync (`/dav-sync`) : listes, changements et envois en plusieurs
+     parties, avec des tailles, des positions, des empreintes et des dates fausses. Le flux d'événements est laissé de
+     côté, car il reste ouvert exprès.
    - des en-têtes `Depth`, `Destination`, `Overwrite`, `If`, `Lock-Token`, `Timeout`, `Range`, `If-Match` et
      `If-None-Match`, valides ou non, avec les jetons de verrou que le serveur a donnés pendant l'exécution.
    - un corps : XML pour chaque rapport et chaque requête de propriétés, objet iCalendar ou vCard, ou octets au hasard.

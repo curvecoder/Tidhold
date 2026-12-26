@@ -211,7 +211,8 @@ public sealed class PreviewTests
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["Tidhold:Previews:LibreOfficePath"] = FakeOffice.Create(tools, behaviour),
-            ["Tidhold:Previews:ConversionTimeout"] = "00:00:03",
+            // Short only for the program that never ends: under the load of the whole suite, starting the others takes longer.
+            ["Tidhold:Previews:ConversionTimeout"] = behaviour == FakeOffice.Behaviour.Hangs ? "00:00:03" : "00:01:00",
         };
         foreach (var (key, value) in settings)
         {

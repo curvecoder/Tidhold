@@ -21,13 +21,15 @@ internal static class DavTransferEndpoints
             return refusal ?? TypedResults.BadRequest();
         }
 
+        // Held over both steps, or another request could take the name once the replaced entry is in the trash.
+        using var held = await follower.HoldAsync(plan.Source.OwnerId, plan.Source.HomePathOf(plan.TargetPath), context.RequestAborted).ConfigureAwait(false);
         refusal = await ClearDestinationAsync(context, plan, resolver, follower, trash, users, loggers).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;
         }
 
-        var result = await FileOrganizationEndpoints.MoveAsync(context, new MoveRequest(path, plan.TargetPath.Value), resolver, follower, loggers).ConfigureAwait(false);
+        var result = await FileOrganizationEndpoints.MoveHeldAsync(context, new MoveRequest(path, plan.TargetPath.Value), resolver, follower, loggers).ConfigureAwait(false);
         return Answer(result, plan.Replaces);
     }
 
@@ -74,27 +76,49 @@ internal static class DavTransferEndpoints
                 return staged;
             }
 
-            // The entry it replaces goes to the trash only once the copy is known to fit, so a refused copy changes nothing.
-            refusal = await ClearDestinationAsync(context, plan, resolver, services.Follower, trash, users, loggers).ConfigureAwait(false);
-            if (refusal is not null)
-            {
-                return refusal;
-            }
-
-            await services.Follower.ForgetAsync(target.OwnerId, target.HomePathOf(plan.TargetPath), context.RequestAborted).ConfigureAwait(false);
-            if (staging.Publish(plan.SourceIsFolder) is { } taken)
-            {
-                return taken;
-            }
-
-            services.Quotas.Added(target.OwnerId, size);
-            await services.Journal.RecordAsync(target.OwnerId, target.HomePathOf(plan.TargetPath)).ConfigureAwait(false);
-            return plan.Replaces ? TypedResults.NoContent() : TypedResults.Created();
+            return await PublishAsync(context, plan, target, staging, size, resolver, services, trash, users, loggers).ConfigureAwait(false);
         }
         finally
         {
             staging.Remove();
         }
+    }
+
+    private static async Task<IResult> PublishAsync(
+        HttpContext context,
+        TransferPlan plan,
+        FileAccessGrant target,
+        CopyStaging staging,
+        long size,
+        FileRequestResolver resolver,
+        CopyServices services,
+        TrashStore trash,
+        UserManager<TidholdUser> users,
+        ILoggerFactory loggers)
+    {
+        // The entry it replaces goes to the trash only once the copy is known to fit, so a refused copy changes nothing.
+        using var held = await services.Follower.HoldAsync(target.OwnerId, target.HomePathOf(plan.TargetPath), context.RequestAborted).ConfigureAwait(false);
+        var refusal = await ClearDestinationAsync(context, plan, resolver, services.Follower, trash, users, loggers).ConfigureAwait(false);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        // Someone may have made an entry there while the copy was staged. It keeps its shares, links and versions.
+        if (File.Exists(target.FullPath) || Directory.Exists(target.FullPath))
+        {
+            return TypedResults.StatusCode(StatusCodes.Status412PreconditionFailed);
+        }
+
+        await services.Follower.ForgetAsync(target.OwnerId, target.HomePathOf(plan.TargetPath), context.RequestAborted).ConfigureAwait(false);
+        if (staging.Publish(plan.SourceIsFolder) is { } taken)
+        {
+            return taken;
+        }
+
+        services.Quotas.Added(target.OwnerId, size);
+        await services.Journal.RecordAsync(target.OwnerId, target.HomePathOf(plan.TargetPath)).ConfigureAwait(false);
+        return plan.Replaces ? TypedResults.NoContent() : TypedResults.Created();
     }
 
     // Copies into the staging folder and measures what was written: a folder can grow while it is copied, and the
@@ -233,7 +257,7 @@ internal static class DavTransferEndpoints
             return null;
         }
 
-        var deleted = await FileOrganizationEndpoints.DeleteAsync(context, plan.TargetPath.Value, resolver, follower, trash, users, loggers).ConfigureAwait(false);
+        var deleted = await FileOrganizationEndpoints.DeleteHeldAsync(context, plan.TargetPath.Value, resolver, follower, trash, users, loggers).ConfigureAwait(false);
         return deleted is NoContent ? null : deleted;
     }
 

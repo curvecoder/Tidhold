@@ -17,6 +17,7 @@ internal static class PublicLinkEndpoints
         HttpContext context,
         LinkRequest request,
         FileRequestResolver resolver,
+        HomePathFollower follower,
         TidholdDbContext database,
         IPasswordHasher<PublicLink> hasher,
         IOptions<PublicLinksOptions> options,
@@ -51,7 +52,7 @@ internal static class PublicLinkEndpoints
         var isFolder = Directory.Exists(grant.FullPath);
         if (!isFolder && !File.Exists(grant.FullPath))
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This file or folder does not exist.");
+            return NoSuchEntry();
         }
 
         if (request.Drop && !isFolder)
@@ -66,11 +67,30 @@ internal static class PublicLinkEndpoints
         }
 
         var (token, hash) = RandomToken.Create();
-        var created = new PublicLink
+        var created = Describe(grant.OwnerId, grant.HomePathOf(relative), isFolder, hash, request, now, options.Value);
+        created.PasswordHash = request.Password is { } password ? await hashing.RunAsync(() => Task.FromResult(hasher.HashPassword(created, password)), context.RequestAborted).ConfigureAwait(false) : null;
+
+        // Held once the password is hashed, which may wait for its turn. The entry may have moved or gone until then.
+        using var held = await follower.HoldAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
+        if (isFolder ? !Directory.Exists(grant.FullPath) : !File.Exists(grant.FullPath))
+        {
+            return NoSuchEntry();
+        }
+
+        database.PublicLinks.Add(created);
+        await database.SaveChangesAsync(context.RequestAborted).ConfigureAwait(false);
+        return TypedResults.Created($"/api/links/{created.Id}", new LinkCreated(created.Id, token, created.ExpiresAt));
+    }
+
+    private static IResult NoSuchEntry() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This file or folder does not exist.");
+
+    private static PublicLink Describe(Guid ownerId, string homePath, bool isFolder, byte[] hash, LinkRequest request, DateTimeOffset now, PublicLinksOptions options) =>
+        new()
         {
             Id = Guid.NewGuid(),
-            OwnerId = grant.OwnerId,
-            Path = grant.HomePathOf(relative),
+            OwnerId = ownerId,
+            Path = homePath,
             IsFolder = isFolder,
             TokenHash = hash,
             CreatedAt = now,
@@ -78,13 +98,8 @@ internal static class PublicLinkEndpoints
             ExpiresAt = request.ExpiresAt.ToUniversalTime(),
             DownloadLimit = request.DownloadLimit,
             IsDrop = request.Drop,
-            DropLimitBytes = request.Drop ? (long)(request.DropLimitMegabytes ?? options.Value.MaximumDropMegabytes) * BytesPerMegabyte : null,
+            DropLimitBytes = request.Drop ? (long)(request.DropLimitMegabytes ?? options.MaximumDropMegabytes) * BytesPerMegabyte : null,
         };
-        created.PasswordHash = request.Password is { } password ? await hashing.RunAsync(() => Task.FromResult(hasher.HashPassword(created, password)), context.RequestAborted).ConfigureAwait(false) : null;
-        database.PublicLinks.Add(created);
-        await database.SaveChangesAsync(context.RequestAborted).ConfigureAwait(false);
-        return TypedResults.Created($"/api/links/{created.Id}", new LinkCreated(created.Id, token, created.ExpiresAt));
-    }
 
     public static async Task<IResult> ListAsync(HttpContext context, UserManager<TidholdUser> users, TidholdDbContext database, TimeProvider clock)
     {

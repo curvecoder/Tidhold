@@ -373,3 +373,11 @@
 - Every French page is written from what the reader wants to know, no longer from the English sentences. The maintainer approved the tone on the home page.
 - New page `docs/operations/security-results.md`, and a section of the index for the measurements of performance and security.
 - Facts corrected in both languages on the way: settings file of ntfy, outbound connections, sign-ins per second, pipeline and background services of the architecture page.
+
+## 2026-12-26: what the scans of 0.12.0 found
+
+- ZAP got one internal error from `POST /api/files/move`: a share made between the move on the disk and the one in the database. The first share stayed on the free path, for the next folder of that name to inherit. Present since the shares exist.
+- Changes of one home now run one at a time (`HomePathFollower.HoldAsync`): moves, deletions, new folders, restores from the trash, WebDAV copies, new shares, links and app passwords. Order: the gate of the file, then the one of the home. Never the other way round.
+- An independent review of that fix found more: a row deleted meanwhile undid the changes of all the others (`SaveIgnoringGoneRowsAsync`), and a WebDAV copy forgot the shares and versions of an entry made while it was staged.
+- The WebDAV fuzzer now covers the routes of `/dav-sync`, except the event stream. An internal error reported by ZAP counts as high, no longer low.
+- Dependabot waits seven days before it offers a new version. Security updates do not wait.

@@ -43,6 +43,21 @@ public sealed class ReleaseArchiveBuilderTests : IDisposable
     }
 
     [Fact]
+    public async Task RecordChecksum_WhenAFileOfTheReleaseIsNoArchive_AddsItToTheListWithItsChecksum()
+    {
+        // The packages of Tidhold Sync join the signed list this way.
+        var output = Path.Combine(directory.FullName, "out");
+        await ReleaseArchiveBuilder.WriteAsync(Staging("2.0.0"), Path.Combine(output, "tidhold-2.0.0-linux-x64.tar.gz"), [], Token);
+        var installer = Path.Combine(output, "Setup.exe");
+        await File.WriteAllTextAsync(installer, "installer", Token);
+
+        await ReleaseArchiveBuilder.RecordChecksumAsync(installer, Token);
+
+        (await File.ReadAllLinesAsync(Path.Combine(output, "SHA256SUMS.txt"), Token)).Should().HaveCount(2);
+        (await ReleaseChecksum.FindProblemAsync(installer, Token)).Should().BeNull();
+    }
+
+    [Fact]
     public async Task Write_WhenRunOnAnySystem_EndsChecksumLinesWithLineFeedsOnly()
     {
         // sha256sum -c on Linux reads a carriage return as part of the file name and fails on every line.

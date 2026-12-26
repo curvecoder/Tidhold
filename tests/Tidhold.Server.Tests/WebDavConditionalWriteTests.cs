@@ -190,6 +190,35 @@ public sealed class WebDavConditionalWriteTests
         (await File.ReadAllTextAsync(onDisk, Token)).Should().Be("second version");
     }
 
+    [Fact]
+    public async Task Copy_WhenAFolderTakesTheNameMeanwhile_LeavesTheSharesOfThatFolder()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "Laptop");
+        (await ana.UploadAsync("report.txt")).Dispose();
+        await ana.CreateFolderAsync("Photos");
+        var share = await ana.ShareAsync("Photos");
+        var home = Path.Combine(factory.DataDirectory, "files", "homes", ana.UserId.ToString("N"));
+        Directory.Move(Path.Combine(home, "Photos"), Path.Combine(home, "aside"));
+        var gate = factory.Services.GetRequiredService<FileReplaceGate>();
+
+        Task<HttpResponseMessage> copying;
+        using (await gate.EnterAsync(ana.UserId, "/", Token))
+        {
+            // The copy found the name free and waits for its turn. The folder comes back, with the share it has in the database.
+            copying = client.SendAsync(Transfer("COPY", "/dav/report.txt", "/dav/Photos", overwrite: false), Token);
+            var finishedWhileHeld = await Task.WhenAny(copying, Task.Delay(TimeSpan.FromMilliseconds(500), Token)) == copying;
+            finishedWhileHeld.Should().BeFalse("a copy must wait for the change that holds the home");
+            Directory.Move(Path.Combine(home, "aside"), Path.Combine(home, "Photos"));
+        }
+
+        using var copied = await copying;
+
+        copied.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        (await ana.GetJsonAsync("/api/shares")).EnumerateArray().Select(entry => entry.GetProperty("id").GetGuid()).Should().Equal(share);
+    }
+
     [Theory]
     [InlineData("DELETE")]
     [InlineData("MOVE")]

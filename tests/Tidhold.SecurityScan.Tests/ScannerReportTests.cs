@@ -24,6 +24,21 @@ public sealed class ScannerReportTests
     }
 
     [Fact]
+    public void ReadZap_WhenTheServerAnsweredWithAnInternalError_ReturnsAHighFinding()
+    {
+        // ZAP calls it low. Here it is a defect of the server, whatever it leads to.
+        const string report = """
+            {"site":[{"alerts":[
+              {"pluginid":"100000","alert":"A Server Error response code was returned by the server","riskcode":"1","instances":[{"uri":"https://host/api/files/move","method":"POST"}]},
+              {"pluginid":"100000","alert":"A Client Error response code was returned by the server","riskcode":"0","instances":[]}]}]}
+            """;
+
+        var findings = ScannerReport.ReadZap(report);
+
+        findings.Select(finding => finding.Risk).Should().Equal(Risk.High, Risk.Info);
+    }
+
+    [Fact]
     public void ReadNuclei_WhenLinesHoldFindings_ReturnsOnePerLineWithItsSeverity()
     {
         string[] lines =

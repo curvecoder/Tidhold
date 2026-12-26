@@ -46,6 +46,7 @@ internal sealed record DavRequest(
 /// <param name="AddressBookPath">Path of an address book, ending with a slash, or empty when calendars are switched off.</param>
 /// <param name="CanaryUri"><c>file:///</c> address of the file whose content must never come back.</param>
 /// <param name="LockTokens">Lock tokens the server handed out during the run.</param>
+/// <param name="UploadIds">Uploads in parts the server began during the run.</param>
 internal sealed record DavTargets(
     string Origin,
     string UserName,
@@ -55,4 +56,5 @@ internal sealed record DavTargets(
     string CalendarPath,
     string AddressBookPath,
     string CanaryUri,
-    IReadOnlyList<string> LockTokens);
+    IReadOnlyList<string> LockTokens,
+    IReadOnlyList<string> UploadIds);

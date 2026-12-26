@@ -143,6 +143,8 @@ instance:
    - paths below `/dav`, `/dav-shares/<share>`, `/dav-calendars`, `/dav-contacts`, `/dav-principal` and the
      `.well-known` addresses, now and then changed to leave them: `..` and `%2e%2e`, `%2f`, backslashes, `%00`, doubled
      slashes, very long segments, unicode and invalid UTF-8, names of other shares.
+   - one request in five goes to the routes of Tidhold Sync (`/dav-sync`): listings, changes and uploads in parts, with wrong
+     sizes, offsets, digests and dates. The stream of events is left out, since it stays open on purpose.
    - the headers `Depth`, `Destination`, `Overwrite`, `If`, `Lock-Token`, `Timeout`, `Range`, `If-Match` and
      `If-None-Match`, valid or not, with the lock tokens the server handed out during the run.
    - XML bodies of every report and property request, iCalendar and vCard objects, and random bytes, valid first, then

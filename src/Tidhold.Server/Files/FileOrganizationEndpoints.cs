@@ -11,6 +11,22 @@ internal static class FileOrganizationEndpoints
 
     public static async Task<IResult> MoveAsync(HttpContext context, MoveRequest request, FileRequestResolver resolver, HomePathFollower follower, ILoggerFactory loggers)
     {
+        var (target, targetPath, failure) = await resolver.ResolveAsync(context, request.To, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);
+        if (target is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        using var held = await follower.HoldAsync(target.OwnerId, target.HomePathOf(targetPath), context.RequestAborted).ConfigureAwait(false);
+        return await MoveHeldAsync(context, request, resolver, follower, loggers).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The move itself, for a caller that holds the home. The paths are resolved here, under the hold: while the request waited,
+    /// the folder of a share may have moved and left its place to another one.
+    /// </summary>
+    public static async Task<IResult> MoveHeldAsync(HttpContext context, MoveRequest request, FileRequestResolver resolver, HomePathFollower follower, ILoggerFactory loggers)
+    {
         // Both paths resolve in the space the request names, so a move never hands data to another owner (ADR 0009).
         var (source, sourcePath, sourceFailure) = await resolver.ResolveAsync(context, request.From, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);
         if (source is null)
@@ -62,6 +78,20 @@ internal static class FileOrganizationEndpoints
     }
 
     public static async Task<IResult> DeleteAsync(
+        HttpContext context, string? path, FileRequestResolver resolver, HomePathFollower follower, TrashStore trash, UserManager<TidholdUser> users, ILoggerFactory loggers)
+    {
+        var (grant, _, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);
+        if (grant is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        using var held = await follower.HoldAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
+        return await DeleteHeldAsync(context, path, resolver, follower, trash, users, loggers).ConfigureAwait(false);
+    }
+
+    /// <summary>The delete itself, for a caller that holds the home. The path is resolved under the hold, as for a move.</summary>
+    public static async Task<IResult> DeleteHeldAsync(
         HttpContext context, string? path, FileRequestResolver resolver, HomePathFollower follower, TrashStore trash, UserManager<TidholdUser> users, ILoggerFactory loggers)
     {
         var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);

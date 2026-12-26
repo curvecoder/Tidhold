@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Runs the static security analysis of Tidhold's sources with Semgrep CE and CodeQL (ADR 0057).
 
@@ -37,7 +37,8 @@ function Write-Step ($message) {
     Write-Host "`n=== $message ===" -ForegroundColor Cyan
 }
 
-$accepted = @(Get-Content (Join-Path $root "security\accepted-sast.json") -Raw | ConvertFrom-Json)
+# Not inside @(): Windows PowerShell 5.1 returns the list as one object, and no entry would match.
+$accepted = Get-Content (Join-Path $root "security\accepted-sast.json") -Raw | ConvertFrom-Json
 function Test-Accepted ($tool, $rule, $path) {
     $normalized = $path.Replace('\', '/').TrimStart('/')
     return @($accepted | Where-Object { $_.tool -eq $tool -and $_.rule -eq $rule -and $normalized.EndsWith($_.path) }).Count -gt 0

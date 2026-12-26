@@ -22,6 +22,13 @@ internal sealed class DavRequestGenerator(int seed, DavFuzzSettings settings)
     public DavRequest Next(DavTargets targets)
     {
         _number++;
+        if (_random.Chance(settings.SynchronisationPercent))
+        {
+            var sync = DavSyncGrammar.Next(_random, _number, targets, settings);
+            var (used, wrong) = Credential(DavFamily.Files, targets.UserName);
+            return sync with { Credential = used, BrokenAuthorization = wrong };
+        }
+
         var target = DavPathGrammar.Pick(_random, targets);
         var method = Method();
         var path = DavPathGrammar.Mutate(_random, target.Path);

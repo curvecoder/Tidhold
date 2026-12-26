@@ -25,7 +25,7 @@ internal sealed class FileChangeJournal(TidholdDbContext database, SyncSignals s
 
         var now = clock.GetUtcNow();
         database.FileChanges.AddRange(paths.Select(path => new FileChange { OwnerId = ownerId, Path = path, Mark = NewMark(), At = now }));
-        await database.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+        await database.SaveIgnoringGoneRowsAsync(CancellationToken.None).ConfigureAwait(false);
         signals.Changed(ownerId, paths);
     }
 

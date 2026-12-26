@@ -8,9 +8,37 @@ namespace Tidhold.Server.Files;
 /// (ADRs 0009, 0010 and 0028), and folder-limited app passwords on their folder when it moves, detached when it goes (ADR 0044). Paths are compared the way the file system compares names, so that an entry Windows sees as the
 /// same one is followed.
 /// </summary>
-internal sealed class HomePathFollower(TidholdDbContext database, FileVersionStore versions, FileLockStore locks, Sync.FileChangeJournal journal)
+internal sealed class HomePathFollower(TidholdDbContext database, FileVersionStore versions, FileLockStore locks, FileReplaceGate gate, Sync.FileChangeJournal journal)
 {
+    // No path of a home starts with a slash, so this never waits for the replace of a file.
+    private const string WholeHome = "/";
+
     private static StringComparison NameComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    /// <summary>
+    /// Waits for the other moves, deletions and new shares or links of the home, then holds them until the returned object is
+    /// disposed. The disk and the database change one after the other: a share made between the two would be refused or lost,
+    /// and one left on a free path would go to the next entry of that name. Take it before the checks on the disk, never twice.
+    /// </summary>
+    public Task<IDisposable> HoldAsync(Guid ownerId, CancellationToken cancellationToken) => gate.EnterAsync(ownerId, WholeHome, cancellationToken);
+
+    /// <summary>
+    /// The same as <see cref="HoldAsync(Guid, CancellationToken)"/>, for a change that puts an entry at <paramref name="target"/>:
+    /// also waits for a replace of that file, which leaves its path empty for a moment. The file comes first, everywhere.
+    /// </summary>
+    public async Task<IDisposable> HoldAsync(Guid ownerId, string target, CancellationToken cancellationToken)
+    {
+        var file = await versions.HoldAsync(ownerId, target, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return new TwoHolds(await HoldAsync(ownerId, cancellationToken).ConfigureAwait(false), file);
+        }
+        catch (OperationCanceledException)
+        {
+            file.Dispose();
+            throw;
+        }
+    }
 
     /// <summary>Rewrites the path of the shares and links at or below <paramref name="from"/>.</summary>
     public async Task FollowMoveAsync(Guid ownerId, string from, string to, CancellationToken cancellationToken)
@@ -39,7 +67,7 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
             version.Path = to + version.Path[from.Length..];
         }
 
-        await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await database.SaveIgnoringGoneRowsAsync(cancellationToken).ConfigureAwait(false);
         await journal.RecordMoveAsync(ownerId, from, to).ConfigureAwait(false);
     }
 
@@ -59,7 +87,7 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
             password.FolderDetached = true;
         }
 
-        await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await database.SaveIgnoringGoneRowsAsync(cancellationToken).ConfigureAwait(false);
 
         // The versions of a file that is gone must not show on a new file of the same name, which another user may read (ADR 0028).
         var gone = await VersionsAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false);
@@ -102,6 +130,15 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
     {
         var owned = await database.PublicLinks.Where(link => link.OwnerId == ownerId).ToListAsync(cancellationToken).ConfigureAwait(false);
         return [.. owned.Where(link => IsAtOrBelow(link.Path, path))];
+    }
+
+    private sealed class TwoHolds(IDisposable home, IDisposable file) : IDisposable
+    {
+        public void Dispose()
+        {
+            home.Dispose();
+            file.Dispose();
+        }
     }
 
     private static bool IsAtOrBelow(string path, string folder) =>

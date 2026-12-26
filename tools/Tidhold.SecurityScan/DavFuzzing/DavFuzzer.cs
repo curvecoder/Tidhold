@@ -42,6 +42,7 @@ internal sealed class DavRunTally
 /// </summary>
 internal sealed class DavFuzzer(HttpClient client, DavFuzzSettings settings, TimeProvider time)
 {
+    private const string UploadsPath = "/dav-sync/uploads/";
     private const string ReadinessPath = "/health/ready";
 
     // Paths are sent as generated: without this, Uri would resolve dot segments, unescape and turn backslashes into slashes
@@ -56,6 +57,7 @@ internal sealed class DavFuzzer(HttpClient client, DavFuzzSettings settings, Tim
         var log = new DavFindingLog();
         var tally = new DavRunTally();
         var lockTokens = new List<string>();
+        var uploads = new List<string>();
         var started = time.GetTimestamp();
         while (time.GetElapsedTime(started) < plan.Duration)
         {
@@ -64,15 +66,16 @@ internal sealed class DavFuzzer(HttpClient client, DavFuzzSettings settings, Tim
                 await RestoreTargetsAsync(preparation, plan, cancellationToken).ConfigureAwait(false);
             }
 
-            var request = generator.Next(preparation.Targets with { LockTokens = lockTokens });
-            var (outcome, lockToken) = await SendAsync(request, preparation, plan, cancellationToken).ConfigureAwait(false);
+            var request = generator.Next(preparation.Targets with { LockTokens = lockTokens, UploadIds = uploads });
+            var (outcome, lockToken, upload) = await SendAsync(request, preparation, plan, cancellationToken).ConfigureAwait(false);
             tally.Add(outcome);
             if (DavOutcomeClassifier.Classify(request, outcome, settings.DavBodyLimitBytes) is { } kind)
             {
                 log.Record(request, outcome, kind);
             }
 
-            KeepLockToken(lockTokens, lockToken);
+            Keep(lockTokens, lockToken, settings.KeptLockTokens);
+            Keep(uploads, upload, settings.KeptUploads);
             if (await HasStoppedAsync(tally, preparation.Targets.Origin, plan, cancellationToken).ConfigureAwait(false))
             {
                 break;
@@ -105,12 +108,12 @@ internal sealed class DavFuzzer(HttpClient client, DavFuzzSettings settings, Tim
         return await ReadinessProblemAsync(origin, plan, cancellationToken).ConfigureAwait(false) is not null;
     }
 
-    private async Task<(DavOutcome Outcome, string? LockToken)> SendAsync(DavRequest request, DavFuzzPreparation preparation, DavFuzzPlan plan, CancellationToken cancellationToken)
+    private async Task<(DavOutcome Outcome, string? LockToken, string? Upload)> SendAsync(DavRequest request, DavFuzzPreparation preparation, DavFuzzPlan plan, CancellationToken cancellationToken)
     {
         if (!Uri.TryCreate(preparation.Targets.Origin + request.Path, in RawPath, out var address))
         {
             // Not a URI HttpClient can send: the server never sees it, so it says nothing about the server.
-            return (DavOutcome.Unsent(), null);
+            return (DavOutcome.Unsent(), null, null);
         }
 
         using var message = DavRequestMessage.Create(request, address, preparation.Credentials);
@@ -121,16 +124,16 @@ internal sealed class DavFuzzer(HttpClient client, DavFuzzSettings settings, Tim
             using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             var leaked = await HoldsCanaryAsync(response, plan.CanaryToken, timeout.Token).ConfigureAwait(false);
             var outcome = DavOutcome.Answered((int)response.StatusCode, leaked, response.Headers.RetryAfter is not null);
-            return (outcome, LockTokenOf(response));
+            return (outcome, LockTokenOf(response), UploadOf(response));
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return (DavOutcome.Timeout(), null);
+            return (DavOutcome.Timeout(), null, null);
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException)
         {
             // The connection was closed or reset before the answer ended. The classifier decides whether that was expected.
-            return (DavOutcome.Lost(), null);
+            return (DavOutcome.Lost(), null, null);
         }
     }
 
@@ -155,7 +158,13 @@ internal sealed class DavFuzzer(HttpClient client, DavFuzzSettings settings, Tim
     private static string? LockTokenOf(HttpResponseMessage response) =>
         response.Headers.TryGetValues("Lock-Token", out var values) ? values.FirstOrDefault()?.Trim().TrimStart('<').TrimEnd('>') : null;
 
-    private void KeepLockToken(List<string> tokens, string? token)
+    // The address of an upload in parts the server just began ends with its identifier.
+    private static string? UploadOf(HttpResponseMessage response) =>
+        response.Headers.Location?.OriginalString is { } location && location.Contains(UploadsPath, StringComparison.Ordinal)
+            ? location[(location.LastIndexOf('/') + 1)..]
+            : null;
+
+    private static void Keep(List<string> tokens, string? token, int kept)
     {
         if (string.IsNullOrEmpty(token))
         {
@@ -163,7 +172,7 @@ internal sealed class DavFuzzer(HttpClient client, DavFuzzSettings settings, Tim
         }
 
         tokens.Add(token);
-        if (tokens.Count > settings.KeptLockTokens)
+        if (tokens.Count > kept)
         {
             tokens.RemoveAt(0);
         }

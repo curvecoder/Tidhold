@@ -13,6 +13,7 @@ namespace Tidhold.SecurityScan.Evaluation;
 internal static partial class ScannerReport
 {
     private const string DeletedResourceCheck = "ST301";
+    private const string StatusCodeAlert = "100000";
 
     public static IReadOnlyList<Finding> ReadZap(string json)
     {
@@ -23,10 +24,14 @@ internal static partial class ScannerReport
                 "zap",
                 Text(alert, "pluginid"),
                 Text(alert, "alert"),
-                ZapRisk(Text(alert, "riskcode")),
+                IsServerError(alert) ? Risk.High : ZapRisk(Text(alert, "riskcode")),
                 ZapLocation(alert.GetProperty("instances"))))
             .ToList();
     }
+
+    // ZAP calls an answer 500 a low risk. It is an error the server did not foresee, and the WebDAV fuzzer calls it high too.
+    private static bool IsServerError(JsonElement alert) =>
+        string.Equals(Text(alert, "pluginid"), StatusCodeAlert, StringComparison.Ordinal) && Text(alert, "alert").Contains("Server Error", StringComparison.Ordinal);
 
     public static IReadOnlyList<Finding> ReadNuclei(IEnumerable<string> lines) =>
         lines.Where(line => !string.IsNullOrWhiteSpace(line))

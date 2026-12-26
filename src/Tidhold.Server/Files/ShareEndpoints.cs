@@ -7,7 +7,7 @@ namespace Tidhold.Server.Files;
 /// <summary>Creating and removing shares, and the lists of shares (ADR 0009).</summary>
 internal static class ShareEndpoints
 {
-    public static async Task<IResult> CreateAsync(HttpContext context, ShareRequest request, FileRequestResolver resolver, TidholdDbContext database, TimeProvider clock)
+    public static async Task<IResult> CreateAsync(HttpContext context, ShareRequest request, FileRequestResolver resolver, HomePathFollower follower, TidholdDbContext database, TimeProvider clock)
     {
         // The folder must be one of the caller's home: the share query parameter is not honoured here.
         if (context.Request.Query.ContainsKey("share"))
@@ -21,6 +21,7 @@ internal static class ShareEndpoints
             return failure ?? TypedResults.NotFound();
         }
 
+        using var held = await follower.HoldAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
         if (relative.IsRoot || File.Exists(grant.FullPath))
         {
             return TypedResults.Problem("Share a folder of your home. A single file goes through a public link.", statusCode: StatusCodes.Status409Conflict, title: "This cannot be shared.");

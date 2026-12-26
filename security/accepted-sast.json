@@ -2,6 +2,12 @@
   {
     "tool": "semgrep",
     "rule": "csharp.lang.security.sqli.csharp-sqli.csharp-sqli",
+    "path": "src/Tidhold.Sync/State/SyncDatabase.cs",
+    "reason": "Private method of the class. Every statement given to it is a constant, and every value goes through a parameter."
+  },
+  {
+    "tool": "semgrep",
+    "rule": "csharp.lang.security.sqli.csharp-sqli.csharp-sqli",
     "path": "src/Tidhold.Ctl/Backups/BackupDatabase.cs",
     "reason": "The PRAGMA takes a constant integer of the class. No input reaches the command text."
   },

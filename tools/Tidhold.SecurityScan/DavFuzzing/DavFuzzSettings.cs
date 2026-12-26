@@ -34,6 +34,12 @@ internal sealed record DavFuzzSettings
     /// <summary>Lock tokens the server handed out that later requests may name, the newest kept.</summary>
     public int KeptLockTokens { get; init; } = 20;
 
+    /// <summary>Share of requests, in percent, aimed at the routes of synchronisation clients.</summary>
+    public int SynchronisationPercent { get; init; } = 20;
+
+    /// <summary>Uploads in parts the server began that later requests may name, the newest kept.</summary>
+    public int KeptUploads { get; init; } = 5;
+
     /// <summary>Connection failures in a row after which the run checks whether the server still answers, and stops when it does not.</summary>
     public int FailuresBeforeHealthCheck { get; init; } = 5;
 

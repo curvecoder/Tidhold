@@ -5,6 +5,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A version published by someone who took over a package is usually withdrawn within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     ignore:
       # Shared frameworks come from a private feed that Dependabot cannot read. They are updated by hand.
@@ -15,4 +18,7 @@ updates:
     directory: /web
     schedule:
       interval: weekly
+    # A version published by someone who took over a package is usually withdrawn within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5

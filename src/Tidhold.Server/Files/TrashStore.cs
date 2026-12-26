@@ -117,7 +117,7 @@ internal sealed partial class TrashStore(
     /// </summary>
     /// <exception cref="IOException">The file system refused the restore. The entry stays in the trash.</exception>
     /// <exception cref="HomeMoveException">The copy to the home's location failed its check. The entry stays in the trash.</exception>
-    public async Task<TrashRestore> RestoreAsync(TrashItem item, FileAccessGrant parent, CancellationToken cancellationToken)
+    public async Task<TrashRestore> RestoreAsync(TrashItem item, FileAccessGrant parent, HomePathFollower follower, CancellationToken cancellationToken)
     {
         var location = await LocationOfAsync(item, cancellationToken).ConfigureAwait(false);
         if (location is null)
@@ -134,6 +134,39 @@ internal sealed partial class TrashStore(
             return new TrashRestore(null, TrashRestoreFailure.FilesGone);
         }
 
+        // Another disk: copied before the home is held, since a large entry takes minutes and the account's other changes wait.
+        var staging = item.LocationId == parent.LocationId ? null : Path.Combine(parent.LocationRootPath, Folder, RestoringFolder, Guid.NewGuid().ToString("N"));
+        TrashRestore restored;
+        try
+        {
+            if (staging is not null)
+            {
+                RefuseLinks(parent.LocationRootPath, staging);
+                await copier.CopyAsync(folder, staging, _ => { }, cancellationToken).ConfigureAwait(false);
+            }
+
+            restored = await PlaceAsync(item, Path.Combine(staging ?? folder, item.Name), parent, follower, cancellationToken).ConfigureAwait(false);
+            if (restored.Path is null)
+            {
+                return restored;
+            }
+        }
+        finally
+        {
+            RemoveStaging(staging);
+        }
+
+        // The entry is back: its row goes first, so that a folder the file system keeps cannot be restored a second time.
+        await DropAsync(item.Id, CancellationToken.None).ConfigureAwait(false);
+        RemoveItemFolder(folder);
+        return restored;
+    }
+
+    // Copied next to the target with a read-back check or already on its disk, the entry goes into place by one rename: the
+    // home never shows a partial entry.
+    private async Task<TrashRestore> PlaceAsync(TrashItem item, string source, FileAccessGrant parent, HomePathFollower follower, CancellationToken cancellationToken)
+    {
+        using var held = await follower.HoldAsync(parent.OwnerId, cancellationToken).ConfigureAwait(false);
         if (!CreateParent(parent.FullPath))
         {
             return new TrashRestore(null, TrashRestoreFailure.ParentIsAFile);
@@ -144,18 +177,11 @@ internal sealed partial class TrashStore(
             return new TrashRestore(null, TrashRestoreFailure.NameUnavailable);
         }
 
-        if (item.LocationId == parent.LocationId)
-        {
-            MoveEntry(source, target, item.IsFolder);
-        }
-        else
-        {
-            await CopyAcrossAsync(item, folder, parent.LocationRootPath, target, cancellationToken).ConfigureAwait(false);
-        }
+        MoveEntry(source, target, item.IsFolder);
 
-        // The entry is back: its row goes first, so that a folder the file system keeps cannot be restored a second time.
-        await DropAsync(item.Id, CancellationToken.None).ConfigureAwait(false);
-        RemoveItemFolder(folder);
+        // A share or link still naming the free path belongs to an entry that left without being forgotten. The restored entry
+        // must not inherit it, and the disk has changed already, so this runs even when the client has left.
+        await follower.ForgetAsync(parent.OwnerId, path, CancellationToken.None).ConfigureAwait(false);
         return new TrashRestore(path, null);
     }
 
@@ -193,27 +219,11 @@ internal sealed partial class TrashStore(
         return StorageLocationCatalog.IsAvailable(location) ? location : null;
     }
 
-    private async Task CopyAcrossAsync(TrashItem item, string itemFolder, string targetRoot, string target, CancellationToken cancellationToken)
-    {
-        // Copied next to the target with a read-back check, then renamed into place: the home never shows a partial entry.
-        var staging = Path.Combine(targetRoot, Folder, RestoringFolder, Guid.NewGuid().ToString("N"));
-        RefuseLinks(targetRoot, staging);
-        try
-        {
-            await copier.CopyAsync(itemFolder, staging, _ => { }, cancellationToken).ConfigureAwait(false);
-            MoveEntry(Path.Combine(staging, item.Name), target, item.IsFolder);
-        }
-        finally
-        {
-            RemoveStaging(staging);
-        }
-    }
-
-    private void RemoveStaging(string staging)
+    private void RemoveStaging(string? staging)
     {
         try
         {
-            if (Directory.Exists(staging))
+            if (staging is not null && Directory.Exists(staging))
             {
                 FolderTreeRemover.Delete(staging);
             }
@@ -221,7 +231,7 @@ internal sealed partial class TrashStore(
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The entry is back in the home, or the copy failed and says so itself. The next start removes what is left here.
-            LogStagingKept(exception, staging);
+            LogStagingKept(exception, staging ?? string.Empty);
         }
     }
 

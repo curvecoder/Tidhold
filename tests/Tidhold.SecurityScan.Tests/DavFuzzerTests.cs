@@ -96,7 +96,7 @@ public sealed class DavFuzzerTests : IDisposable
     {
         using var client = new HttpClient(handler, disposeHandler: false);
         var targets = new DavTargets(Origin, "scanner", "Documents", "Documents/notes.txt", ["Documents"], "/dav-calendars/0f8fad5bd9cb469fa16570867728950e/",
-            "/dav-contacts/7c9e6679742540de944be07fc1f90ae7/", "file:///C:/reports/dav-fuzz/xxe-canary.txt", []);
+            "/dav-contacts/7c9e6679742540de944be07fc1f90ae7/", "file:///C:/reports/dav-fuzz/xxe-canary.txt", [], []);
         var preparation = new DavFuzzPreparation(new DavCredentials("scanner", FilesPassword, CalendarsPassword), targets);
         var fuzzer = new DavFuzzer(client, Settings, TimeProvider.System);
         return await fuzzer.RunAsync(preparation, new DavFuzzPlan(Seed: 3, duration, requestTimeout ?? TimeSpan.FromSeconds(5), CanaryToken), Token);

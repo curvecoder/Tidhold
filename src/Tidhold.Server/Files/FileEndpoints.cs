@@ -41,6 +41,7 @@ internal static partial class FileEndpoints
             return failure ?? TypedResults.NotFound();
         }
 
+        using var held = await follower.HoldAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
         if (request.KeepExisting && !relative.IsRoot && Directory.Exists(grant.FullPath))
         {
             return TypedResults.Ok(FileEntry.Of(new DirectoryInfo(grant.FullPath)));

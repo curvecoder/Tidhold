@@ -4,6 +4,7 @@ using Tidhold.Server.Accounts;
 using Tidhold.Server.Api;
 using Tidhold.Server.Calendars;
 using Tidhold.Server.Data;
+using Tidhold.Server.Files;
 using Tidhold.Server.Hosting;
 
 namespace Tidhold.Server.Dav;
@@ -42,6 +43,7 @@ internal static class AppPasswordEndpoints
         AppPasswordStore store,
         AppPasswordFolderResolver folders,
         EnabledModules modules,
+        HomePathFollower follower,
         IOptions<DavOptions> options)
     {
         var name = request.Name.Trim();
@@ -80,6 +82,7 @@ internal static class AppPasswordEndpoints
                 title: "Too many app passwords.");
         }
 
+        using var held = await follower.HoldAsync(user.Id, context.RequestAborted).ConfigureAwait(false);
         var (folder, folderError) = await folders.ResolveAsync(user.Id, request.Folder, context.RequestAborted).ConfigureAwait(false);
         if (folderError is not null)
         {

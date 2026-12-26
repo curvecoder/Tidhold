@@ -126,14 +126,7 @@ internal static partial class TrashEndpoints
 
         try
         {
-            var restore = await trash.RestoreAsync(item, grant, context.RequestAborted).ConfigureAwait(false);
-            if (restore.Path is { } restored)
-            {
-                // A share or link still naming the free path belongs to an entry that left without being forgotten. The restored
-                // entry must not inherit it, and the disk has changed already, so this runs even when the client has left.
-                await follower.ForgetAsync(grant.OwnerId, restored, CancellationToken.None).ConfigureAwait(false);
-            }
-
+            var restore = await trash.RestoreAsync(item, grant, follower, context.RequestAborted).ConfigureAwait(false);
             return restore switch
             {
                 { Path: { } path } => TypedResults.Ok(new RestoredEntry(path, TrashKind.Of(item), path[(path.LastIndexOf('/') + 1)..])),

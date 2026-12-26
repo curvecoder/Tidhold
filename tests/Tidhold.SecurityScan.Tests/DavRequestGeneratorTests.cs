@@ -7,6 +7,7 @@ namespace Tidhold.SecurityScan.Tests;
 public sealed class DavRequestGeneratorTests
 {
     private const int Count = 2000;
+    private const string UploadId = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
     private const string CanaryUri = "file:///C:/reports/dav-fuzz/xxe-canary.txt";
 
     private static readonly DavTargets Targets = new(
@@ -18,7 +19,8 @@ public sealed class DavRequestGeneratorTests
         "/dav-calendars/0f8fad5bd9cb469fa16570867728950e/",
         "/dav-contacts/7c9e6679742540de944be07fc1f90ae7/",
         CanaryUri,
-        ["opaquelocktoken:1b4e28ba-2fa1-11d2-883f-0016d3cca427"]);
+        ["opaquelocktoken:1b4e28ba-2fa1-11d2-883f-0016d3cca427"],
+        [UploadId]);
 
     [Fact]
     public void Next_WhenTheSeedIsTheSame_GeneratesTheSameRequests()
@@ -60,6 +62,34 @@ public sealed class DavRequestGeneratorTests
             .And.Contain(route => route.StartsWith("/dav-contacts/", StringComparison.Ordinal))
             .And.Contain(route => route.StartsWith("/dav-principal/", StringComparison.Ordinal))
             .And.Contain(route => route.StartsWith("/.well-known/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Next_OverARun_AimsAtEverySynchronisationRouteThatEnds()
+    {
+        string[] expected =
+        [
+            "GET /dav-sync/space", "GET /dav-sync/tree", "GET /dav-sync/changes", "GET /dav-sync/entry", "POST /dav-sync/uploads",
+            "GET /dav-sync/uploads/{id}", "PUT /dav-sync/uploads/{id}", "DELETE /dav-sync/uploads/{id}", "POST /dav-sync/uploads/{id}/publish",
+        ];
+
+        var requests = Generate(seed: 13);
+
+        requests.Select(request => $"{request.Method} {request.Route}").Should().Contain(expected);
+        requests.Should().Contain(request => request.Path.Contains(UploadId, StringComparison.Ordinal), "a part only reaches its handler with an upload the server began")
+            .And.NotContain(request => request.Route == "/dav-sync/events", "that stream stays open by design");
+    }
+
+    [Fact]
+    public void Next_OverARun_SendsPartsWithTheirRealDigestMostOfTheTime()
+    {
+        var parts = Generate(seed: 14).Where(request => request is { Method: "PUT", Route: "/dav-sync/uploads/{id}" }).ToList();
+
+        var valid = parts.Count(part => part.Headers.Any(header =>
+            string.Equals(header.Name, "Tidhold-Sha256", StringComparison.Ordinal)
+            && string.Equals(header.Value, Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(part.Body.Span)), StringComparison.Ordinal)));
+
+        valid.Should().BeInRange(parts.Count / 2, parts.Count - 1);
     }
 
     [Fact]

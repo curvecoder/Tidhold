@@ -42,7 +42,7 @@ internal sealed class DavFuzzSetup(HttpClient client)
         var calendarPath = calendars is null ? string.Empty : await CreateCollectionAsync(session, "calendar", cancellationToken).ConfigureAwait(false);
         var addressBookPath = calendars is null ? string.Empty : await CreateCollectionAsync(session, "addressbook", cancellationToken).ConfigureAwait(false);
         var credentials = new DavCredentials(InstanceSeeder.UserName, files, calendars ?? string.Empty);
-        var targets = new DavTargets(origin, InstanceSeeder.UserName, InstanceSeeder.Folder, InstanceSeeder.File, ShareNames, calendarPath, addressBookPath, canaryUri, []);
+        var targets = new DavTargets(origin, InstanceSeeder.UserName, InstanceSeeder.Folder, InstanceSeeder.File, ShareNames, calendarPath, addressBookPath, canaryUri, [], []);
         return new DavFuzzPreparation(credentials, targets);
     }
 
