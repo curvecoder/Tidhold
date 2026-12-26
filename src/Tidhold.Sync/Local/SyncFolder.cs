@@ -1,4 +1,5 @@
 using System.Globalization;
+using FileForge.IO;
 
 namespace Tidhold.Sync.Local;
 
@@ -41,12 +42,12 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     public void WriteMark(string mark)
     {
         RefuseLink(OwnFolder);
-        File.WriteAllText(Path.Combine(OwnFolder, MarkFile), mark);
+        AtomicFileWriter.WriteAllText(Path.Combine(OwnFolder, MarkFile), mark);
     }
 
     /// <summary>
     /// The folders below this one where another disk is mounted. They are left alone: without their disk, they would look
-    /// emptied by the user. On Windows such a folder is a link, which is left alone anyway.
+    /// emptied by the user. On Windows they are recognised while the folder is read.
     /// </summary>
     public IReadOnlySet<string> ReadOtherDisks()
     {

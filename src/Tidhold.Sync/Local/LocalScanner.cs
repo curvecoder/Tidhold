@@ -5,10 +5,9 @@ namespace Tidhold.Sync.Local;
 /// <summary>Reads the whole synchronised folder. What cannot be read is said to be unavailable, never left out.</summary>
 internal static class LocalScanner
 {
-    public static Dictionary<string, LocalEntry> Scan(SyncFolder folder, LocalNames names, CancellationToken cancellationToken)
+    public static Dictionary<string, LocalEntry> Scan(SyncFolder folder, LocalNames names, IReadOnlySet<string> otherDisks, CancellationToken cancellationToken)
     {
         var found = new Dictionary<string, LocalEntry>(StringComparer.Ordinal);
-        var otherDisks = folder.ReadOtherDisks();
         var waiting = new Stack<(DirectoryInfo Folder, string Path)>([(new DirectoryInfo(folder.Root), string.Empty)]);
         while (waiting.TryPop(out var next))
         {
@@ -47,6 +46,12 @@ internal static class LocalScanner
 
         if (info is not FileInfo file)
         {
+            // Other programs mark their folders too, as those kept online: only the disks are left alone.
+            if (OperatingSystem.IsWindows() && info.Attributes.HasFlag(FileAttributes.ReparsePoint) && WindowsVolumeMount.IsAt(info.FullName))
+            {
+                return new LocalEntry(EntryKind.Unavailable);
+            }
+
             return new LocalEntry(EntryKind.Folder);
         }
 

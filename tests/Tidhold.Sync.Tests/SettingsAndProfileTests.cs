@@ -52,6 +52,21 @@ public sealed class SettingsAndProfileTests
     }
 
     [Fact]
+    public void VolumeMount_WhenAskedAboutADiskAndAFolder_TellsThemApart()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Linux lists its mounted disks.");
+            return;
+        }
+
+        var folder = Path.GetTempPath();
+
+        Local.WindowsVolumeMount.IsAt(Path.GetPathRoot(folder) ?? "C:").Should().BeTrue();
+        Local.WindowsVolumeMount.IsAt(folder).Should().BeFalse();
+    }
+
+    [Fact]
     public void Of_WhenThePlaceIsRelative_RefusesIt()
     {
         var places = () => SyncPlaces.Of("tidhold-sync", "tidhold-sync");

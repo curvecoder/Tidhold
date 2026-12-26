@@ -24,6 +24,7 @@ A wrong value stops the program at its start with a message that names the setti
 | `SettleTime` | `00:00:02` | Time a file must stay unchanged before it is sent, so that a file being written is not sent half done. |
 | `RoundInterval` | `00:05:00` | Time between two comparisons when nothing signalled a change. At least 5 seconds. |
 | `FullListingInterval` | `1.00:00:00` | Time between two full readings of the server, which find what was changed directly on its disk. Not shorter than `RoundInterval`. |
+| `MaximumFolderListings` | `20` | Number of changed folders read one by one. Above it, everything on the server is listed in a single request, so that the server does not refuse too many requests. At least 1. |
 | `RetryDelay` | `00:00:30` | Wait before trying again when the server or the folder does not answer. At least 5 seconds. |
 | `RequestTimeout` | `00:02:00` | Longest silence of the server during a request. A transfer that advances is never cut. At least 5 seconds. |
 | `ConnectionLifetime` | `00:05:00` | Time after which a connection is made again, so that a new address of the server is noticed. At least 5 seconds. |

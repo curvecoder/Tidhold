@@ -29,11 +29,12 @@ internal sealed partial class SyncRound(
         await RefreshRemoteAsync(cancellationToken).ConfigureAwait(false);
         var now = clock.GetUtcNow();
         folder.Today = DateOnly.FromDateTime((server.Date is { } date && date > now ? date : now).UtcDateTime);
-        var local = await Task.Run(() => LocalScanner.Scan(folder, names, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var otherDisks = folder.ReadOtherDisks();
+        var local = await Task.Run(() => LocalScanner.Scan(folder, names, otherDisks, cancellationToken), cancellationToken).ConfigureAwait(false);
 
         // The disk may have gone away while it was read: everything would look deleted.
         executor.CheckFolder();
-        var agreed = ReadAgreed(local);
+        var agreed = ReadAgreed(local, otherDisks);
         await server.GiveUpUploadsAsync(path => !local.ContainsKey(path), cancellationToken).ConfigureAwait(false);
         var remote = NameClashes.Mark(local, database.ReadRemote(), agreed, names);
         var plan = SyncPlanner.Plan(new SyncSnapshot(local, remote, agreed));
@@ -63,16 +64,16 @@ internal sealed partial class SyncRound(
     }
 
     // What both sides agreed on, without what an accident on this computer makes doubtful.
-    private Dictionary<string, AgreedEntry> ReadAgreed(Dictionary<string, LocalEntry> local)
+    private Dictionary<string, AgreedEntry> ReadAgreed(Dictionary<string, LocalEntry> local, IReadOnlySet<string> otherDisks)
     {
-        if (database.WasCutShort || !string.Equals(folder.ReadMark(), database.Mark, StringComparison.Ordinal))
+        if (database.WasCutShort || !database.Knows(folder.ReadMark()))
         {
             database.KeepAgreedOnlyWhereHeld(local);
             Mark();
         }
 
         // Once its disk goes away, the place it is mounted on is an empty folder: its files must not look deleted.
-        foreach (var disk in folder.ReadOtherDisks())
+        foreach (var disk in otherDisks)
         {
             database.ForgetAgreedBelow(Path.GetRelativePath(folder.Root, disk).Replace(Path.DirectorySeparatorChar, '/'));
         }
@@ -83,8 +84,19 @@ internal sealed partial class SyncRound(
     private void Mark()
     {
         var mark = Guid.NewGuid().ToString("N");
-        folder.WriteMark(mark);
-        database.WriteMark(mark);
+        database.BeginMark(folder.ReadMark(), mark);
+        try
+        {
+            folder.WriteMark(mark);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A full disk above all: the deletions that would free it must go on. The folder keeps its mark, still known.
+            LogNotMarked(exception);
+            return;
+        }
+
+        database.EndMark(mark);
     }
 
     private async Task<SyncResult> RunPlanAsync(IReadOnlyList<SyncOperation> plan, List<SyncProblem> problems, CancellationToken cancellationToken)
@@ -126,18 +138,24 @@ internal sealed partial class SyncRound(
         // What this computer wrote must be in the journal, each path by its own name: a folder made in the same round may be
         // in the backup without the file it received next. If not, a backup was restored that is older than those writes,
         // even when the server still knows the cursor.
-        var written = database.ReadWritten();
-        var (told, isKnown) = await FollowAsync(cursor, cancellationToken).ConfigureAwait(false);
-        if (!isKnown || written.Any(path => !told.Contains(path)))
+        var (_, isKnown) = await FollowAsync(cursor, cancellationToken).ConfigureAwait(false);
+        var untold = database.ReadWritten();
+        if (!isKnown || untold.Count > 0)
         {
-            LogServerForgot();
             var tree = await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false);
             var held = EntriesOf(tree);
-            Replace(tree, held, database.ReadAgreed().Where(entry => !IsSame(held.GetValueOrDefault(entry.Key), entry.Value)).Select(entry => entry.Key));
-            return;
+            var agreed = database.ReadAgreed();
+            if (!isKnown || untold.Any(path => !IsSame(held.GetValueOrDefault(path), agreed.GetValueOrDefault(path))))
+            {
+                LogServerForgot();
+                Replace(tree, held, agreed.Where(entry => !IsSame(held.GetValueOrDefault(entry.Key), entry.Value)).Select(entry => entry.Key));
+                return;
+            }
+
+            // All of it is there as it was written: only the word of it is missing, as for a folder that already existed.
+            database.ForgetWritten();
         }
 
-        database.ForgetWritten();
         if (clock.GetUtcNow() - database.ListedAt >= settings.FullListingInterval)
         {
             await CompareListingAsync(cancellationToken).ConfigureAwait(false);
@@ -208,12 +226,12 @@ internal sealed partial class SyncRound(
         return held;
     }
 
-    private static bool IsSame(RemoteEntry? now, AgreedEntry agreed) => now is not null && now.Kind == agreed.Kind && string.Equals(now.Tag, agreed.Tag, StringComparison.Ordinal);
+    private static bool IsSame(RemoteEntry? now, AgreedEntry? agreed) => now?.Kind == agreed?.Kind && string.Equals(now?.Tag, agreed?.Tag, StringComparison.Ordinal);
 
     // A line about a folder covers all it holds, and one about the top covers everything.
     private static bool IsTold(string path, HashSet<string> told)
     {
-        for (var current = path; current.Length > 0; current = current.LastIndexOf('/') is > 0 and var end ? current[..end] : string.Empty)
+        for (var current = path; current.Length > 0; current = ParentOf(current))
         {
             if (told.Contains(current))
             {
@@ -240,17 +258,36 @@ internal sealed partial class SyncRound(
                 found[entry.Path] = Describe(entry).Value;
             }
 
-            if (entry.Kind == EntryKind.Folder)
-            {
-                foreach (var below in (await ReadWholeAsync(entry.Path, cancellationToken).ConfigureAwait(false)).Entries)
-                {
-                    found[below.Path] = Describe(below).Value;
-                }
-            }
+        }
+
+        foreach (var below in await ReadBelowAsync(changes, cancellationToken).ConfigureAwait(false))
+        {
+            found[below.Path] = Describe(below).Value;
         }
 
         database.ApplyRemote(changes.Entries.Select(entry => entry.Path), found, changes.Cursor);
     }
+
+    // What the changed folders hold. The listing of a folder covers those below it.
+    private async Task<IReadOnlyList<ServerEntry>> ReadBelowAsync(ServerChanges changes, CancellationToken cancellationToken)
+    {
+        var folders = changes.Entries.Where(entry => entry.Kind == EntryKind.Folder).Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal);
+        var highest = folders.Where(path => path.Length == 0 || !IsTold(ParentOf(path), folders)).ToList();
+        if (highest.Count > settings.MaximumFolderListings)
+        {
+            return [.. (await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false)).Entries.Where(entry => IsTold(entry.Path, folders))];
+        }
+
+        var below = new List<ServerEntry>();
+        foreach (var path in highest)
+        {
+            below.AddRange((await ReadWholeAsync(path, cancellationToken).ConfigureAwait(false)).Entries);
+        }
+
+        return below;
+    }
+
+    private static string ParentOf(string path) => path.LastIndexOf('/') is > 0 and var end ? path[..end] : string.Empty;
 
     private async Task<ServerTree> ReadWholeAsync(string path, CancellationToken cancellationToken)
     {
@@ -265,6 +302,9 @@ internal sealed partial class SyncRound(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Action} {Path} failed. The next round tries again.")]
     private partial void LogFailed(Exception exception, SyncAction action, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The mark of the round could not be written in the folder. The synchronisation goes on.")]
+    private partial void LogNotMarked(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The server no longer knows what this computer last saw, as after a restored backup. Nothing is deleted this time.")]
     private partial void LogServerForgot();

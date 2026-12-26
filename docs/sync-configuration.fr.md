@@ -24,6 +24,7 @@ Une valeur incorrecte arrête le programme au démarrage, avec un message qui no
 | `SettleTime` | `00:00:02` | Durée pendant laquelle un fichier doit rester inchangé avant d'être envoyé, pour ne pas envoyer un fichier en cours d'écriture. |
 | `RoundInterval` | `00:05:00` | Délai entre deux comparaisons quand aucun changement n'a été signalé. Au moins 5 secondes. |
 | `FullListingInterval` | `1.00:00:00` | Délai entre deux lectures complètes du serveur, qui trouvent ce qui a été modifié directement sur son disque. Pas plus court que `RoundInterval`. |
+| `MaximumFolderListings` | `20` | Nombre de dossiers modifiés lus un par un. Au-delà, tout le contenu du serveur est lu en une seule requête, pour éviter que le serveur refuse des requêtes trop nombreuses. Au moins 1. |
 | `RetryDelay` | `00:00:30` | Attente avant un nouvel essai quand le serveur ou le dossier ne répond pas. Au moins 5 secondes. |
 | `RequestTimeout` | `00:02:00` | Silence le plus long accepté du serveur pendant une requête. Un transfert qui avance n'est jamais coupé. Au moins 5 secondes. |
 | `ConnectionLifetime` | `00:05:00` | Durée après laquelle une connexion est refaite, pour remarquer un changement d'adresse du serveur. Au moins 5 secondes. |

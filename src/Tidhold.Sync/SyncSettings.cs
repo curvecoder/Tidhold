@@ -17,6 +17,12 @@ internal sealed record SyncSettings
     /// <summary>Time between two full listings of the server, which find what was changed on its disk outside Tidhold.</summary>
     public TimeSpan FullListingInterval { get; init; } = TimeSpan.FromHours(24);
 
+    /// <summary>
+    /// Changed folders listed one by one. Above it, the whole server is listed in one request, or so many requests would
+    /// reach the limit of the server.
+    /// </summary>
+    public int MaximumFolderListings { get; init; } = 20;
+
     /// <summary>Time to wait after a failure of the network or of the server.</summary>
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(30);
 
@@ -52,6 +58,7 @@ internal sealed record SyncSettings
             (SettleTime >= TimeSpan.Zero, $"{nameof(SettleTime)} cannot be negative"),
             (RoundInterval >= MinimumInterval, $"{nameof(RoundInterval)} must be at least {MinimumInterval}"),
             (FullListingInterval >= RoundInterval, $"{nameof(FullListingInterval)} cannot be shorter than {nameof(RoundInterval)}"),
+            (MaximumFolderListings >= 1, $"{nameof(MaximumFolderListings)} must be at least 1"),
             (RetryDelay >= MinimumInterval, $"{nameof(RetryDelay)} must be at least {MinimumInterval}"),
             (RequestTimeout >= MinimumInterval, $"{nameof(RequestTimeout)} must be at least {MinimumInterval}"),
             (ConnectionLifetime >= MinimumInterval, $"{nameof(ConnectionLifetime)} must be at least {MinimumInterval}"),

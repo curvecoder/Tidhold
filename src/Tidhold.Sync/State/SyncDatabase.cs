@@ -16,6 +16,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
 
     private const string RunningKey = "running";
     private const string MarkKey = "mark";
+    private const string NextMarkKey = "next-mark";
 
     private readonly SqliteConnection _connection;
 
@@ -47,8 +48,12 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
 
     public string? FolderIdentity => ReadFact(IdentityKey);
 
-    /// <summary>The mark last written both here and in the folder, or null.</summary>
-    public string? Mark => ReadFact(MarkKey);
+    /// <summary>
+    /// Whether a mark read in the folder is the one it should have. The next one counts too: a full disk or a stop between
+    /// the two writes is not a restored backup.
+    /// </summary>
+    public bool Knows(string? mark) =>
+        string.Equals(mark, ReadFact(MarkKey), StringComparison.Ordinal) || (mark is not null && string.Equals(mark, ReadFact(NextMarkKey), StringComparison.Ordinal));
 
     public string? Cursor => ReadFact(CursorKey);
 
@@ -98,11 +103,27 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         WasCutShort = false;
     }
 
-    public void WriteMark(string mark) => WriteFact(MarkKey, mark);
+    /// <summary>Notes the mark the folder has and the one it is about to receive, before it is written there.</summary>
+    public void BeginMark(string? current, string next)
+    {
+        using var transaction = _connection.BeginTransaction();
+        WriteFact(MarkKey, current);
+        WriteFact(NextMarkKey, next);
+        transaction.Commit();
+    }
+
+    /// <summary>Notes that the folder has received its new mark: the one before is that of a backup from now on.</summary>
+    public void EndMark(string mark)
+    {
+        using var transaction = _connection.BeginTransaction();
+        WriteFact(MarkKey, mark);
+        WriteFact(NextMarkKey, value: null);
+        transaction.Commit();
+    }
 
     /// <summary>
     /// What this computer changed on the server since it last read the journal. The journal must tell of each: if not, the
-    /// server went back to an older backup.
+    /// server went back to an older backup. Each path leaves with the page that tells of it, even if the next page fails.
     /// </summary>
     public IReadOnlyCollection<string> ReadWritten() => Read("SELECT Path FROM Written", _ => true).Keys;
 
@@ -175,7 +196,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
 
     /// <summary>
     /// Applies changes told by the server, with the cursor they lead to. What was known below <paramref name="replaced"/>
-    /// is dropped first.
+    /// is dropped first. The paths told are no longer waited for.
     /// </summary>
     public void ApplyRemote(IEnumerable<string> replaced, IEnumerable<KeyValuePair<string, RemoteEntry>> entries, string cursor)
     {
@@ -183,6 +204,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         foreach (var path in replaced)
         {
             Execute("DELETE FROM Remote WHERE $path = '' OR Path = $path OR substr(Path, 1, length($path) + 1) = $path || '/'", ("$path", path));
+            Execute("DELETE FROM Written WHERE Path = $path", ("$path", path));
         }
 
         WriteRemote(entries);

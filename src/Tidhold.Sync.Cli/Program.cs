@@ -33,15 +33,19 @@ Console.CancelKeyPress += (_, cancel) =>
     stop.Cancel();
 };
 
-// systemd stops a service with SIGTERM. Ended without it, the next start would take the stop for a power cut.
-using var terminated = PosixSignalRegistration.Create(PosixSignal.SIGTERM, signal =>
-{
-    signal.Cancel = true;
-    stop.Cancel();
-});
+// systemd stops a service with SIGTERM, and a closed terminal sends SIGHUP. Ended without them, the next start would take the
+// stop for a power cut.
+using var terminated = PosixSignalRegistration.Create(PosixSignal.SIGTERM, StopCleanly);
+using var closed = PosixSignalRegistration.Create(PosixSignal.SIGHUP, StopCleanly);
 using var loggers = LoggerFactory.Create(logging => logging.AddSimpleConsole(options => options.SingleLine = true).SetMinimumLevel(LogLevel.Warning));
 var commands = new SyncCommands(places, settings, server => HttpSyncServer.CreateHandler(settings, server), AskPassword, Console.Out, loggers);
 return await commands.RunAsync(command, stop.Token).ConfigureAwait(false);
+
+void StopCleanly(PosixSignalContext signal)
+{
+    signal.Cancel = true;
+    stop.Cancel();
+}
 
 // Read without showing it, and never from the command line, where other users of the computer could see it.
 static string AskPassword()

@@ -57,6 +57,8 @@ that every case can be tested. Its rules:
 - After a stop that was a cut, the disk may have lost files the database remembers, or brought old versions back. What was
   agreed on is forgotten wherever the folder differs, before anything else, so both sides are compared again: nothing is
   deleted, and two versions are both kept. This stays due until a round has read the folder, even over a clean stop.
+- What the client writes must come back in the journal, each path by its own name. A path that does not come back is compared
+  with a full listing: if the server does not hold it as it was written, an older backup was restored, and nothing is deleted.
 - Each round that changes something writes the same mark in the folder and in the database. Two marks that differ mean that
   one of them comes from a backup of the computer, which is treated like a cut.
 - A renamed file is sent as a move only if its content is the same, by its SHA-256. The same length and date are not enough.
@@ -116,6 +118,9 @@ and phones come later, if they are needed.
 ### Risks
 - The guard counts deletions, not replacements: a server taken over by someone could replace every file in one round. The
   originals stay in the trash of the computer.
+- A backup of the server whose files are older than its database: the journal tells of a file the disk no longer holds, which
+  looks like a deletion. The file of the computer goes to its trash, where it stays 30 days by default.
+- A backup of the computer put back over the folder while the client runs. It must be stopped first.
 - A folder deleted on a computer takes along a file another one adds in the same second. It is in the trash of the server.
 - Loss of files through a defect. The planner is tested with random sequences of changes, cuts and conflicts on two
   computers and one server, and each sequence must end with no content lost. The first releases are marked as trials.

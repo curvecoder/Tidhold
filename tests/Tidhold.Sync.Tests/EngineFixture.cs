@@ -15,12 +15,12 @@ internal sealed class EngineFixture : IDisposable
     private readonly bool _isCopy;
     private readonly string _database;
 
-    public EngineFixture(LocalNames? names = null, SyncSettings? settings = null, MemoryServer? server = null)
-        : this(Directory.CreateTempSubdirectory("tidhold-sync-tests-"), names, settings, server ?? new MemoryServer(), database: null)
+    public EngineFixture(LocalNames? names = null, SyncSettings? settings = null, MemoryServer? server = null, Func<IEnumerable<string>>? mounts = null)
+        : this(Directory.CreateTempSubdirectory("tidhold-sync-tests-"), names, settings, server ?? new MemoryServer(), database: null, mounts)
     {
     }
 
-    private EngineFixture(DirectoryInfo place, LocalNames? names, SyncSettings? settings, MemoryServer server, string? database)
+    private EngineFixture(DirectoryInfo place, LocalNames? names, SyncSettings? settings, MemoryServer server, string? database, Func<IEnumerable<string>>? mounts = null)
     {
         _place = place;
         _isCopy = database is not null;
@@ -29,7 +29,7 @@ internal sealed class EngineFixture : IDisposable
         Directory.CreateDirectory(Root);
         Settings = settings ?? new SyncSettings { SettleTime = TimeSpan.Zero };
         Names = names ?? LocalNames.Of(Settings);
-        Folder = new SyncFolder(Root, Names, TimeProvider.System, () => Mounts);
+        Folder = new SyncFolder(Root, Names, TimeProvider.System, mounts ?? (() => Mounts));
         _database = database ?? Path.Combine(_place.FullName, "state", "sync.db");
         Database = new SyncDatabase(_database);
         if (database is null)
@@ -147,6 +147,18 @@ internal sealed class MemoryServer : ISyncServer
     /// <summary>A file whose download fails, or null.</summary>
     public string? Unreadable { get; set; }
 
+    /// <summary>Lines of the journal in one answer.</summary>
+    public int PageSize { get; set; } = int.MaxValue;
+
+    /// <summary>Whether the journal tells only of the paths in <see cref="Journal"/>, as the real one does.</summary>
+    public bool IsExact { get; set; }
+
+    /// <summary>Requests that are still answered, before the server refuses them for a while.</summary>
+    public int Allowed { get; set; } = int.MaxValue;
+
+    /// <summary>Unfinished uploads the client was asked to give up, by the paths that are gone.</summary>
+    public Func<string, bool> IsGivenUp { get; private set; } = _ => false;
+
     /// <summary>Whether the journal says the whole space is gone.</summary>
     public bool IsTopGone { get; set; }
 
@@ -191,8 +203,16 @@ internal sealed class MemoryServer : ISyncServer
         Entries[path] = (content, $"\"{_version}\"");
     }
 
-    public Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken) =>
-        Failure is { } problem ? throw new ServerUnavailableException(problem, "The request failed.") : Task.FromResult(new ServerTree(Cursor, [.. Entries.Keys.Where(key => !Unlisted.Contains(key)).Where(key => path.Length == 0 || key.StartsWith(path + "/", StringComparison.Ordinal)).Select(Describe)], !IsListingCut));
+    public Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken)
+    {
+        if (Failure is { } problem)
+        {
+            throw new ServerUnavailableException(problem, "The request failed.");
+        }
+
+        Count();
+        return Task.FromResult(new ServerTree(Cursor, [.. Entries.Keys.Where(key => !Unlisted.Contains(key)).Where(key => path.Length == 0 || key.StartsWith(path + "/", StringComparison.Ordinal)).Select(Describe)], !IsListingCut));
+    }
 
     // The tests change entries directly: the journal always tells that anything may have changed, then of each write.
     public Task<ServerChanges> ReadChangesAsync(string cursor, CancellationToken cancellationToken)
@@ -207,8 +227,13 @@ internal sealed class MemoryServer : ISyncServer
             return Task.FromResult(new ServerChanges(string.Empty, Reset: true, More: false, []));
         }
 
-        IEnumerable<ServerEntry> told = [new ServerEntry(string.Empty, IsTopGone ? EntryKind.Missing : EntryKind.Folder), .. Journal.Skip(int.Parse(cursor, CultureInfo.InvariantCulture)).Distinct(StringComparer.Ordinal).Select(Describe)];
-        return Task.FromResult(new ServerChanges(Cursor, Reset: false, More: false, IsSilent ? [] : [.. told]));
+        Count();
+        var start = int.Parse(cursor, CultureInfo.InvariantCulture);
+        var read = Journal.Skip(start).Take(PageSize).ToList();
+        var whole = new ServerEntry(string.Empty, IsTopGone ? EntryKind.Missing : EntryKind.Folder);
+        IEnumerable<ServerEntry> top = IsExact ? [] : [whole];
+        IReadOnlyList<ServerEntry> told = IsSilent ? [] : [.. top, .. read.Distinct(StringComparer.Ordinal).Select(Describe)];
+        return Task.FromResult(new ServerChanges((start + read.Count).ToString(CultureInfo.InvariantCulture), Reset: false, More: start + read.Count < Journal.Count, told));
     }
 
     public Task<ServerEntry> ReadEntryAsync(string path, CancellationToken cancellationToken) => Task.FromResult(Describe(path));
@@ -237,7 +262,11 @@ internal sealed class MemoryServer : ISyncServer
         return Entries[path].Tag;
     }
 
-    public Task GiveUpUploadsAsync(Func<string, bool> isGone, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task GiveUpUploadsAsync(Func<string, bool> isGone, CancellationToken cancellationToken)
+    {
+        IsGivenUp = isGone;
+        return Task.CompletedTask;
+    }
 
     public async Task<ServerEntry?> DownloadAsync(string path, string tag, string target, CancellationToken cancellationToken)
     {
@@ -300,6 +329,14 @@ internal sealed class MemoryServer : ISyncServer
     }
 
     private string Cursor => Journal.Count.ToString(CultureInfo.InvariantCulture);
+
+    private void Count()
+    {
+        if (Allowed-- <= 0)
+        {
+            throw new ServerUnavailableException(ServerProblem.Unreachable, "Too many requests.");
+        }
+    }
 
     private void Keep(string path)
     {

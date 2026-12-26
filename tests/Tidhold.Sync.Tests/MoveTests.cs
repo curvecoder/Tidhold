@@ -107,7 +107,7 @@ public sealed class MoveTests
     [Fact]
     public async Task Round_WhenANewFolderOnlyLooksLikeTheDeletedOne_SendsWhatItHolds()
     {
-        using var fixture = await WithAsync("f/a.txt", "f/b.txt", "z.txt");
+        using var fixture = await WithAsync("f/longer.txt", "f/b.txt", "z.txt");
         var date = File.GetLastWriteTimeUtc(fixture.PathOf("f/b.txt"));
         Directory.Move(fixture.PathOf("f"), fixture.PathOf("g"));
         fixture.Write("g/b.txt", "CONTENT OF F/B.TXT");
@@ -118,9 +118,9 @@ public sealed class MoveTests
             await fixture.RunAsync();
         }
 
-        fixture.Server.Entries.Keys.Should().Equal("g", "g/a.txt", "g/b.txt", "z.txt");
+        fixture.Server.Entries.Keys.Should().Equal("g", "g/b.txt", "g/longer.txt", "z.txt");
         fixture.Server.Entries["g/b.txt"].Content.Should().Be("CONTENT OF F/B.TXT");
-        fixture.Server.Moved.Should().Contain("g/a.txt", "that file is the same");
+        fixture.Server.Moved.Should().Contain("g/longer.txt", "that file is the same");
     }
 
     private static async Task<EngineFixture> WithAsync(params string[] paths)

@@ -117,6 +117,84 @@ public sealed class AccidentTests
     }
 
     [Fact]
+    public async Task Round_WhenTheJournalWasReadInTwoTimes_TakesNothingForARestoredBackup()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.IsExact = true;
+        fixture.Server.Put("c.txt", "deleted elsewhere");
+        await fixture.RunAsync();
+        fixture.Write("a.txt", "one");
+        fixture.Write("b.txt", "two");
+        await fixture.RunAsync();
+        fixture.Server.Entries.Remove("c.txt");
+        fixture.Server.Put("a.txt", "one, edited elsewhere");
+        fixture.Server.Journal.AddRange(["c.txt", "a.txt"]);
+
+        // The first page tells of what this computer sent, and the second one is refused.
+        fixture.Server.PageSize = 2;
+        fixture.Server.Allowed = 1;
+        var round = () => fixture.RunAsync();
+        await round.Should().ThrowAsync<Remote.ServerUnavailableException>();
+        fixture.Server.Allowed = int.MaxValue;
+        await fixture.RunAsync();
+
+        fixture.Server.Entries.Keys.Should().Equal("a.txt", "b.txt");
+        fixture.Read().Values.Should().BeEquivalentTo("one, edited elsewhere", "two");
+    }
+
+    [Fact]
+    public async Task Round_WhenAFolderItMadeIsNotInTheJournal_ComparesBeforeItTakesTheServerForRestored()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.IsExact = true;
+        fixture.Server.Put("c.txt", "deleted elsewhere");
+        await fixture.RunAsync();
+        Directory.CreateDirectory(fixture.PathOf("f"));
+        await fixture.RunAsync();
+
+        // The folder was already on the disk of the server, without a word in the journal.
+        fixture.Server.Journal.Clear();
+        fixture.Server.Entries.Remove("c.txt");
+        fixture.Server.Journal.Add("c.txt");
+        fixture.Database.ApplyRemote([], [], "0");
+        await fixture.RunAsync();
+
+        fixture.Server.Entries.Keys.Should().Equal("f");
+        fixture.Read().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Round_WhenTheJournalTellsOfManyFolders_ListsThemInAFewRequests()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.IsExact = true;
+        await fixture.RunAsync();
+        foreach (var number in Enumerable.Range(0, 200))
+        {
+            fixture.Server.Put($"f{number}/g/a.txt", "one");
+            fixture.Server.Journal.AddRange([$"f{number}", $"f{number}/g", $"f{number}/g/a.txt"]);
+        }
+
+        fixture.Server.Put("untold.txt", "the next full listing tells of it");
+        fixture.Server.Allowed = 30;
+        await fixture.RunAsync();
+
+        fixture.Read().Should().HaveCount(200).And.ContainKey("f199/g/a.txt");
+    }
+
+    [Fact]
+    public async Task Round_WhenItStarts_GivesUpTheUnfinishedUploadsOfFilesThatAreGone()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("there.txt", "one");
+
+        await fixture.RunAsync();
+
+        fixture.Server.IsGivenUp("there.txt").Should().BeFalse();
+        fixture.Server.IsGivenUp("gone.txt").Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Round_AfterACutWhenAFileCannotComeBackAtOnce_StillDoesNotDeleteIt()
     {
         using var fixture = new EngineFixture();
@@ -187,6 +265,63 @@ public sealed class AccidentTests
 
         fixture.Server.Entries["a.txt"].Content.Should().Be("one, then more");
         fixture.Server.Entries.Should().ContainKey("b.txt");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Round_WhenTheMarkWasOnlyHalfWritten_TakesTheWorkOfTheUserAsItIs(bool isInTheFolder)
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "one");
+        fixture.Server.Put("b.txt", "two");
+        await fixture.RunAsync();
+        fixture.Database.BeginMark(fixture.Folder.ReadMark(), "next");
+        if (isInTheFolder)
+        {
+            fixture.Folder.WriteMark("next");
+        }
+
+        File.Delete(fixture.PathOf("a.txt"));
+        await fixture.RunAsync();
+
+        fixture.Server.Entries.Keys.Should().Equal("b.txt");
+    }
+
+    [Fact]
+    public async Task Round_WhenTheMarkCannotBeWritten_StillSendsAndDeletes()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "one");
+        fixture.Server.Put("b.txt", "two");
+        await fixture.RunAsync();
+        var mark = Path.Combine(fixture.Root, SyncFolder.OwnFolderName, "mark");
+        File.Delete(mark);
+        Directory.CreateDirectory(Path.Combine(mark, "in the way"));
+        fixture.Database.BeginMark(current: null, "next");
+
+        File.Delete(fixture.PathOf("a.txt"));
+        fixture.Write("c.txt", "three");
+        await fixture.RunAsync();
+
+        fixture.Server.Entries.Keys.Should().Equal("b.txt", "c.txt");
+    }
+
+    [Fact]
+    public async Task Round_WhenADiskGoesAwayWhileTheFolderIsRead_DeletesNothing()
+    {
+        var disks = new Queue<string[]>();
+        using var fixture = new EngineFixture(mounts: () => disks.TryDequeue(out var mounted) ? mounted : []);
+        fixture.Write("Photos/a.jpg", "one");
+        await fixture.RunAsync();
+
+        // Mounted when the folder is read, gone right after.
+        disks.Enqueue([fixture.PathOf("Photos")]);
+        await fixture.RunAsync();
+        File.Delete(fixture.PathOf("Photos/a.jpg"));
+        await fixture.RunAsync();
+
+        fixture.Server.Entries.Should().ContainKey("Photos/a.jpg");
     }
 
     [Fact]

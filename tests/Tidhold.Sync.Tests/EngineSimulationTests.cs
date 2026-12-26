@@ -25,7 +25,7 @@ public sealed class EngineSimulationTests
             var server = new MemoryServer();
             using var first = new EngineFixture(server: server);
             using var second = new EngineFixture(server: server);
-            var people = new People(random, server, [first, second]);
+            using var people = new People(random, server, [first, second]);
 
             for (var step = 0; step < 25; step++)
             {
@@ -37,18 +37,28 @@ public sealed class EngineSimulationTests
         }
     }
 
-    private sealed class People(Random random, MemoryServer server, EngineFixture[] computers)
+    private sealed class People(Random random, MemoryServer server, EngineFixture[] computers) : IDisposable
     {
         private readonly HashSet<string> _wanted = new(StringComparer.Ordinal);
         private readonly HashSet<string> _forsaken = new(StringComparer.Ordinal);
         private readonly HashSet<string> _written = new(StringComparer.Ordinal);
         private readonly List<string> _history = [];
+        private readonly List<EngineFixture> _reopened = [];
 
         public string History => string.Join('\n', _history);
 
         public async Task StepAsync()
         {
             var number = random.Next(computers.Length);
+            if (random.Next(10) == 0)
+            {
+                var isCut = random.Next(2) == 0;
+                _history.Add($"{number} {(isCut ? "is cut" : "stops")} and starts again");
+                computers[number] = computers[number].Reopen(isCut);
+                _reopened.Add(computers[number]);
+                return;
+            }
+
             if (random.Next(3) > 0)
             {
                 Change(number);
@@ -60,9 +70,22 @@ public sealed class EngineSimulationTests
                 server.Meanwhile = () => Change(random.Next(computers.Length));
             }
 
-            _history.Add($"round of {number}");
-            await computers[number].RunAsync(mayDeleteMany: true);
+            // Now and then the server fails on a file, or stops answering in the middle.
+            server.Unreadable = random.Next(6) == 0 ? Paths[random.Next(Paths.Length)] : null;
+            server.Allowed = random.Next(6) == 0 ? random.Next(2) : int.MaxValue;
+            _history.Add($"round of {number}, {server.Unreadable} unreadable, {server.Allowed} requests");
+            try
+            {
+                await computers[number].RunAsync(mayDeleteMany: true);
+            }
+            catch (Remote.ServerUnavailableException)
+            {
+                _history.Add("the server went away");
+            }
+
             server.Meanwhile = null;
+            server.Unreadable = null;
+            server.Allowed = int.MaxValue;
         }
 
         public async Task SettleAsync()
@@ -75,6 +98,8 @@ public sealed class EngineSimulationTests
                 }
             }
         }
+
+        public void Dispose() => _reopened.ForEach(computer => computer.Dispose());
 
         public string? FindProblem()
         {

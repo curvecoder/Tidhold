@@ -195,9 +195,20 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
         if (!await IsSameContentAsync(operation, cancellationToken).ConfigureAwait(false))
         {
             // Something else with the same length and date. It is sent as new, and the next round deletes the old one.
-            _ = operation.Stamp.Length > 0
+            if (operation.Stamp.Length > 0 && !IsSettled(new FileInfo(folder.FullPathOf(operation.Path))))
+            {
+                return false;
+            }
+
+            var isSent = operation.Stamp.Length > 0
                 ? await UploadAsync(operation with { Action = SyncAction.Upload, Tag = string.Empty, From = string.Empty }, cancellationToken).ConfigureAwait(false)
                 : await CreateRemoteFolderAsync(operation.Path, cancellationToken).ConfigureAwait(false);
+            if (!isSent)
+            {
+                // Something has that name there. Without this, the same move would be planned and refused for ever.
+                database.ForgetAgreedBelow(operation.From);
+            }
+
             return false;
         }
 
