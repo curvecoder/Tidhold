@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.State;
 
@@ -54,9 +55,9 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         return true;
     }, cancellationToken);
 
-    public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken) => AloneAsync(async token =>
+    public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "") => AloneAsync(async token =>
     {
-        var (link, problem) = await Linker.ConnectAsync(MainLink, server, userName, folder, () => password, token).ConfigureAwait(true);
+        var (link, problem) = await Linker.ConnectAsync(MainLink, server, userName, folder, () => password, token, remoteFolder).ConfigureAwait(true);
         if (link is not null)
         {
             Failure = null;
@@ -97,7 +98,7 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
     }
 
-    public void AgreeToDeletions(string link, int count) => Find(link)?.AgreeToDeletions(count);
+    public void Answer(string link, DeletionAnswer answer) => Find(link)?.Answer(answer);
 
     public Task<bool> EndConflictAsync(string link, string path, bool keepCopy) =>
         AloneAsync(_ => Find(link)?.EndConflictAsync(path, keepCopy) ?? Task.FromResult(false), CancellationToken.None);
@@ -108,21 +109,23 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         return Task.Run(() => KnownEntries.Read(file, folder), CancellationToken.None);
     }
 
-    // The main link leaves out what the others take, which it reads when it opens.
+    public Task<IReadOnlyList<KnownEntry>> BrowseAsync(string folder, CancellationToken cancellationToken) => Linker.BrowseAsync(MainLink, folder, cancellationToken);
+
+    // Each link leaves out what the others take, which it reads when it opens.
     public Task<LinkProblem?> AddAsync(FolderPair pair, CancellationToken cancellationToken) =>
-        WhileClosedAsync([MainLink], async token => (await Linker.AddAsync(MainLink, pair, token).ConfigureAwait(true)).Problem, cancellationToken);
+        WhileClosedAsync(null, async token => (await Linker.AddAsync(MainLink, pair, token).ConfigureAwait(true)).Problem, cancellationToken);
 
     public Task<LinkProblem?> ChangeAsync(string link, FolderPair pair, CancellationToken cancellationToken) =>
-        WhileClosedAsync([MainLink, link], token => Linker.ChangeAsync(link, pair, token), cancellationToken);
+        WhileClosedAsync(null, token => Linker.ChangeAsync(link, pair, token), cancellationToken);
 
-    public Task<LinkProblem?> RemoveAsync(string link) => WhileClosedAsync([MainLink, link], async token =>
+    public Task<LinkProblem?> RemoveAsync(string link) => WhileClosedAsync(null, async token =>
     {
         var (isCleared, problem) = await Linker.RemoveAsync(link, token).ConfigureAwait(true);
         return Tell(isCleared, problem);
     }, CancellationToken.None);
 
-    public Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> paths) =>
-        WhileClosedAsync([link], token => Linker.ExcludeAsync(link, paths, token), CancellationToken.None);
+    public Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack) =>
+        WhileClosedAsync([link], token => Linker.ExcludeAsync(link, leftOut, takenBack, token), CancellationToken.None);
 
     public Task<LinkProblem?> ChangePasswordAsync(string password, CancellationToken cancellationToken) =>
         WhileClosedAsync(null, token => Linker.ChangePasswordAsync(MainLink, password, token), cancellationToken);

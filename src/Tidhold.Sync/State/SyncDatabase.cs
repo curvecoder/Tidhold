@@ -182,6 +182,18 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         Execute("DELETE FROM Agreed WHERE Path > $first AND Path < $end", ("$first", first), ("$end", end));
     }
 
+    /// <summary>Forgets what was agreed at and below several paths, all or none.</summary>
+    public void ForgetAgreedBelow(IReadOnlyCollection<string> paths)
+    {
+        using var transaction = _connection.BeginTransaction();
+        foreach (var path in paths)
+        {
+            ForgetAgreedBelow(path);
+        }
+
+        transaction.Commit();
+    }
+
     /// <summary>Forgets what was agreed on for some paths: both sides are compared there as for a new folder.</summary>
     public void ForgetAgreed(Func<string, bool> isConcerned)
     {

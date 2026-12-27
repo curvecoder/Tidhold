@@ -29,7 +29,7 @@ internal static partial class StateMover
         }
 
         // Synchronised, the state would change at each round and start the next one.
-        if (await SyncProfile.FindOverlapAsync(LinkResolver.Resolve(target), isForFiles: false, places, except: string.Empty, cancellationToken).ConfigureAwait(false) is { } synchronised)
+        if (await SyncProfile.FindOverlapAsync(LinkResolver.Resolve(target), places, cancellationToken).ConfigureAwait(false) is { } synchronised)
         {
             return new LinkProblem(LinkProblemKind.StateFolderSynchronised, target, synchronised);
         }

@@ -1,3 +1,4 @@
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.State;
 
@@ -23,7 +24,8 @@ internal interface ISyncHost
     /// <summary>Folder of the state of the links.</summary>
     string StateFolder { get; }
 
-    Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken);
+    /// <summary>Links the main folder, to one folder of Tidhold or to all the files when <paramref name="remoteFolder"/> is empty.</summary>
+    Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "");
 
     /// <summary>Pauses a link, or all of them when it is null.</summary>
     Task PauseAsync(string? link = null);
@@ -33,13 +35,17 @@ internal interface ISyncHost
     /// <summary>Starts a round of every link soon.</summary>
     void Synchronise();
 
-    void AgreeToDeletions(string link, int count);
+    /// <summary>What the user wants of the deletions a link announced.</summary>
+    void Answer(string link, DeletionAnswer answer);
 
     /// <summary>Ends a conflict. False when a file changed meanwhile.</summary>
     Task<bool> EndConflictAsync(string link, string path, bool keepCopy);
 
     /// <summary>What a folder of Tidhold holds, as a link knows it.</summary>
     Task<IReadOnlyList<KnownEntry>> ListAsync(string link, string folder);
+
+    /// <summary>What a folder of Tidhold holds, asked of the server. A link may follow only a part of it.</summary>
+    Task<IReadOnlyList<KnownEntry>> BrowseAsync(string folder, CancellationToken cancellationToken);
 
     /// <summary>Links another folder, or some files of it, to a folder of Tidhold.</summary>
     Task<LinkProblem?> AddAsync(FolderPair pair, CancellationToken cancellationToken);
@@ -50,8 +56,8 @@ internal interface ISyncHost
     /// <summary>Forgets an added link. The files stay on both sides.</summary>
     Task<LinkProblem?> RemoveAsync(string link);
 
-    /// <summary>Leaves out files and folders of a link.</summary>
-    Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> paths);
+    /// <summary>Leaves out more files and folders of a link, and takes some back.</summary>
+    Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack);
 
     Task<LinkProblem?> ChangePasswordAsync(string password, CancellationToken cancellationToken);
 

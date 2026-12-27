@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Remote;
 using Tidhold.Sync.Rounds;
@@ -38,7 +39,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
 
     private async Task<int> ConnectAsync(SyncCommandLine command, CancellationToken cancellationToken)
     {
-        var (link, problem) = await _linker.ConnectAsync(command.Profile, command.Server, command.UserName, command.Folder, askPassword, cancellationToken).ConfigureAwait(false);
+        var (link, problem) = await _linker.ConnectAsync(command.Profile, command.Server, command.UserName, command.Folder, askPassword, cancellationToken, command.RemoteFolder ?? string.Empty).ConfigureAwait(false);
         if (link is null)
         {
             return await FailAsync(problem).ConfigureAwait(false);
@@ -61,15 +62,19 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
             return await FailAsync(new LinkProblem(LinkProblemKind.NotLinked, command.Folder.Length > 0 ? command.Folder : command.Profile)).ConfigureAwait(false);
         }
 
-        // The number was announced for one folder. It must not agree to the deletions of another.
-        if (command.AgreedDeletions > 0 && links.Count > 1)
+        // The number was announced for one folder. It must not answer for another.
+        if (command.Answer is not null && links.Count > 1)
         {
             await _output.WriteLineAsync("Several folders are linked: say which one with --folder.").ConfigureAwait(false);
             return 1;
         }
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var results = await Task.WhenAll(links.Select(link => SynchroniseOrStopAsync(link.Name, links.Count > 1 ? link.Profile.Folder : string.Empty, command, stop))).ConfigureAwait(false);
+        // The commands printed for the user must reach this very link, also when only one of several runs.
+        var hasSeveral = (await Folders.FindAsync(command.Profile, string.Empty, cancellationToken).ConfigureAwait(false)).Count > 1;
+        var profile = string.Equals(command.Profile, SyncProfile.DefaultName, StringComparison.Ordinal) ? string.Empty : $" --name \"{command.Profile}\"";
+        var followed = links.Select(link => new FollowedLink(link.Name, links.Count > 1 ? link.Profile.Folder : string.Empty, hasSeveral ? $"{profile} --folder \"{link.Profile.Folder}\"" : profile));
+        var results = await Task.WhenAll(followed.Select(link => SynchroniseOrStopAsync(link, command, stop))).ConfigureAwait(false);
         if (!command.Once && cancellationToken.IsCancellationRequested)
         {
             await _output.WriteLineAsync("Stopped.").ConfigureAwait(false);
@@ -80,11 +85,11 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
 
     // One folder that ends, or that does not even open, ends the program, which the system then starts again. Left alone among
     // the others, nobody would see that it does not work.
-    private async Task<int> SynchroniseOrStopAsync(string name, string folder, SyncCommandLine command, CancellationTokenSource stop)
+    private async Task<int> SynchroniseOrStopAsync(FollowedLink link, SyncCommandLine command, CancellationTokenSource stop)
     {
         try
         {
-            return await FollowAsync(name, folder, command, stop).ConfigureAwait(false);
+            return await FollowAsync(link, command, stop).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested && !command.Once)
         {
@@ -101,17 +106,21 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
     }
 
     // One folder. Its name is told with each line when there are several.
-    private async Task<int> FollowAsync(string name, string folder, SyncCommandLine command, CancellationTokenSource stop)
+    private async Task<int> FollowAsync(FollowedLink link, SyncCommandLine command, CancellationTokenSource stop)
     {
         var last = SyncState.Starting;
-        var (opened, problem) = await _linker.OpenAsync(name, Report, stop.Token).ConfigureAwait(false);
+        var (opened, problem) = await _linker.OpenAsync(link.Name, Report, stop.Token).ConfigureAwait(false);
         using var session = opened;
         if (session is null)
         {
             return await FailAsync(problem).ConfigureAwait(false);
         }
 
-        session.Runner.AgreeToDeletions(command.AgreedDeletions);
+        if (command.Answer is { } answer)
+        {
+            session.Runner.Answer(answer);
+        }
+
         using var rounds = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
         var telling = TellProgressAsync(session.Meter, rounds.Token);
         try
@@ -140,7 +149,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
 
             if (status.State != last || status.Problems.Count > 0)
             {
-                _output.WriteLine(Describe(status, folder));
+                _output.WriteLine(Describe(status, link));
             }
 
             last = status.State;
@@ -221,21 +230,43 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
             $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} {progress.FilesDone} of {progress.FilesTotal} files, {progress.BytesDone / Megabyte:F1} of {progress.BytesTotal / Megabyte:F1} MB{left}. {PlainText.Of(progress.Path)}");
     }
 
-    private static string Describe(SyncStatus status, string folder)
+    private static string Describe(SyncStatus status, FollowedLink link)
     {
-        var only = folder.Length > 0 ? $" --folder \"{folder}\"" : string.Empty;
         var time = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-        var text = status.State switch
+        string[] lines = status.State switch
         {
-            SyncState.UpToDate => "Up to date.",
-            SyncState.HasProblems => "Up to date, except for: " + string.Join(" ", status.Problems.Select(problem => $"{problem.Path} ({problem.Reason})")),
-            SyncState.SignInRefused => "The app password is refused. Create another one in Tidhold, then disconnect and connect again.",
-            SyncState.NeedsAgreement => string.Create(CultureInfo.InvariantCulture, $"{status.Deletions} files would be deleted. Nothing was changed. If this is right, run tidhold-sync run --once{only} --agree-to-deletions {status.Deletions}."),
-            _ => status.Reason ?? "The server does not answer.",
+            SyncState.UpToDate => ["Up to date."],
+            SyncState.HasProblems => ["Up to date, except for: " + string.Join(" ", status.Problems.Select(problem => $"{problem.Path} ({problem.Reason})"))],
+            SyncState.SignInRefused => ["The app password is refused. Create another one in Tidhold, then disconnect and connect again."],
+            SyncState.NeedsAgreement => Describe(status, status.Pending, $"tidhold-sync run --once{link.Options}"),
+            _ => [status.Reason ?? "The server does not answer."],
         };
 
-        // File names and the words of a server go to a terminal, which obeys some characters.
-        return $"{time} {PlainText.Of(folder.Length > 0 ? $"{folder}: {text}" : text)}";
+        // File names and the words of a server go to a terminal, which obeys some characters. Line by line, or the ends of the
+        // lines would be taken for some of them.
+        var folder = link.Folder.Length > 0 ? $"{link.Folder}: " : string.Empty;
+        return $"{time} {PlainText.Of(folder)}{string.Join(Environment.NewLine, lines.Select(PlainText.Of))}";
+    }
+
+    // The three answers of the window, each with its command.
+    private static string[] Describe(SyncStatus status, PendingDeletions? pending, string command)
+    {
+        var count = status.Deletions.ToString(CultureInfo.InvariantCulture);
+        var named = pending?.TakeFirstPlaces() ?? [];
+        var left = (pending?.Places.Count ?? 0) - named.Count;
+        var others = left > 0 ? string.Create(CultureInfo.InvariantCulture, $" and {left} more") : string.Empty;
+        var lines = new List<string>
+        {
+            $"{count} files or folders are gone from one side: {string.Join(", ", named)}{others}. Nothing was changed.",
+            $"To delete them on the other side too: {command} --agree-to-deletions {count}",
+            $"To send or download them again: {command} --put-back {count}",
+        };
+        if (pending is { CanLeaveOut: true })
+        {
+            lines.Add($"To keep them without synchronising them: {command} --keep-unsynchronised {count}");
+        }
+
+        return [.. lines];
     }
 
     private async Task<int> FailAsync(LinkProblem? problem)
@@ -243,4 +274,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
         await _output.WriteLineAsync(problem?.Message ?? string.Empty).ConfigureAwait(false);
         return 1;
     }
+
+    // One link that runs: its folder when several are told apart, and the options that name it in a command.
+    private sealed record FollowedLink(string Name, string Folder, string Options);
 }

@@ -35,6 +35,10 @@ public sealed partial class SignInViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     public partial string Folder { get; set; }
 
+    /// <summary>The only folder of Tidhold to follow, or empty for everything.</summary>
+    [ObservableProperty]
+    public partial string RemoteFolder { get; set; } = string.Empty;
+
     /// <summary>Why the last try failed, or empty.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProblem))]
@@ -50,7 +54,7 @@ public sealed partial class SignInViewModel : ObservableObject
         Problem = string.Empty;
         try
         {
-            var problem = await _host.ConnectAsync(Server.Trim(), UserName.Trim(), Folder.Trim(), Password.Trim(), cancellationToken).ConfigureAwait(true);
+            var problem = await _host.ConnectAsync(Server.Trim(), UserName.Trim(), Folder.Trim(), Password.Trim(), cancellationToken, RemoteFolder.Trim()).ConfigureAwait(true);
             Problem = problem is null ? string.Empty : ProblemText.Of(problem);
             Password = problem is null ? string.Empty : Password;
         }

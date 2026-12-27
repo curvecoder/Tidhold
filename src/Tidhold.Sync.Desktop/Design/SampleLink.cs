@@ -7,6 +7,8 @@ namespace Tidhold.Sync.Desktop.Design;
 /// <summary>A linked folder that never changes.</summary>
 internal sealed record SampleLink(string Name, SyncProfile Profile, SyncStatus? Status) : ISyncLink
 {
+    public SyncProfile Profile { get; set; } = Profile;
+
     public SyncStatus? Settled => Status?.State == SyncState.Working ? null : Status;
 
     public LinkProblem? Problem { get; init; }

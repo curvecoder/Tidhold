@@ -2,6 +2,8 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Tidhold.Sync.Desktop.Link;
+using Tidhold.Sync.Local;
+using Tidhold.Sync.State;
 
 namespace Tidhold.Sync.Desktop.Desk;
 
@@ -34,6 +36,10 @@ internal sealed class UserDesk(TopLevel window, SessionStart session, Action<Cul
         var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, AllowMultiple = false }).ConfigureAwait(true);
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
+
+    // Away from the thread of the window: a disk may take its time to wake up.
+    public Task<IReadOnlyList<KnownEntry>> ReadFolderAsync(string root, string path, SyncSettings settings) =>
+        Task.Run(() => LocalFolderReader.Read(root, path, LocalNames.Of(settings)), CancellationToken.None);
 
     public async Task OpenFolderAsync(string folder)
     {

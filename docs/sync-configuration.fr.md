@@ -43,6 +43,7 @@ cause.
 | `MaximumDeletions` | `500` | Nombre de suppressions d'un coup au-delà duquel Tidhold Sync s'arrête et vous demande votre accord. |
 | `MaximumDeletedPercent` | `50` | Même protection, en pourcentage des fichiers synchronisés. Si les suppressions dépassent cette part, Tidhold Sync demande aussi votre accord. |
 | `MinimumDeletionsForPercent` | `10` | Nombre de suppressions en dessous duquel `MaximumDeletedPercent` ne compte pas. Sans ce minimum, un petit dossier demanderait votre accord sans arrêt. |
+| `MaximumPlacesLeftOut` | `100` | Nombre de fichiers et de dossiers que Tidhold Sync peut décocher d'un coup quand vous choisissez de garder des fichiers sans les synchroniser. Au-delà, ce choix n'est pas proposé. |
 | `SpeedWindow` | `00:00:10` | Période sur laquelle Tidhold Sync mesure la vitesse des transferts et calcule le temps restant. Minimum : 5 secondes. |
 | `ProgressInterval` | `00:00:30` | Temps entre deux lignes d'avancement affichées par `tidhold-sync` pendant un transfert. Minimum : 5 secondes. |
 | `RefreshInterval` | `00:00:00.500` | Temps entre deux mises à jour de l'avancement dans la fenêtre de l'application. Doit dépasser zéro. |

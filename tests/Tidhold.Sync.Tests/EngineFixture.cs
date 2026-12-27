@@ -62,7 +62,7 @@ internal sealed class EngineFixture : IDisposable
 
     public SyncMeter Meter { get; }
 
-    public Task<SyncResult> RunAsync(bool mayDeleteMany = false) => Round.RunAsync(mayDeleteMany ? int.MaxValue : 0, TestContext.Current.CancellationToken);
+    public Task<SyncResult> RunAsync(bool mayDeleteMany = false) => Round.RunAsync(mayDeleteMany ? new DeletionAnswer(DeletionChoice.DeleteToo, int.MaxValue) : null, TestContext.Current.CancellationToken);
 
     /// <summary>The next start of the program on the same folder, after a stop or after a cut.</summary>
     public EngineFixture Reopen(bool isCut, params string[] excluded)

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Tidhold.Sync.Desktop.Link;
 using Tidhold.Sync.Desktop.Texts;
 using Tidhold.Sync.Profiles;
+using Tidhold.Sync.State;
 
 namespace Tidhold.Sync.Desktop.Features.Folders;
 
@@ -15,6 +16,15 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     private readonly Action _close;
     private readonly ISyncLink? _link;
     private readonly bool _mayTakeFile;
+
+    // What the server told while the page is open: each letter typed must not ask it again.
+    private readonly Dictionary<string, Task<IReadOnlyList<KnownEntry>>> _space = new(StringComparer.Ordinal);
+
+    // The choices when the page opened. Only what the user changes is saved: a round may leave out more meanwhile.
+    private readonly IReadOnlyList<string> _before;
+
+    // Shared by the trees: a list stays on screen while the next one is read, and what is cleared there counts.
+    private HashSet<string> _leftOut;
     private IReadOnlyList<string> _files;
     private RemoteTree? _content;
 
@@ -28,6 +38,8 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     internal FolderEditorViewModel(ISyncHost host, IDesk desk, ISyncLink? link, string folder, IReadOnlyList<string> files, Action close)
     {
         (_host, _desk, _link, _files, _close) = (host, desk, link, files, close);
+        _before = link?.Profile.ExcludedFolders ?? [];
+        _leftOut = _before.ToHashSet(StringComparer.OrdinalIgnoreCase);
         _mayTakeFile = link is null && files.Count == 0;
         Folder = folder;
         RemoteFolder = link?.Profile.RemoteFolder ?? (files.Count > 0 ? string.Empty : Path.GetFileName(folder));
@@ -46,8 +58,8 @@ public sealed partial class FolderEditorViewModel : ObservableObject
 
     public bool IsOfFiles => _files.Count > 0;
 
-    /// <summary>Whether the folder of Tidhold may be chosen. The main folder holds everything.</summary>
-    public bool CanChooseRemote => _link is null || _link.Profile.Main.Length > 0;
+    /// <summary>Whether this is the main folder, which may follow everything.</summary>
+    public bool IsMain => _link is { Profile.Main.Length: 0 };
 
     public bool IsNew => _link is null;
 
@@ -60,7 +72,12 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     public partial string RemoteFolder { get; set; }
 
     /// <summary>What may be chosen in Tidhold.</summary>
-    public string RemoteDetail => UserText.Of(_mayTakeFile ? "folders.remoteOrFile" : "folders.remoteDetail");
+    public string RemoteDetail => (IsMain, _mayTakeFile) switch
+    {
+        (true, _) => UserText.Of("folders.remoteOrAll"),
+        (_, true) => UserText.Of("folders.remoteOrFile"),
+        _ => UserText.Of("folders.remoteDetail"),
+    };
 
     /// <summary>What was clicked in the tree of Tidhold: a folder, or a file to synchronise alone.</summary>
     [ObservableProperty]
@@ -75,26 +92,23 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     /// <summary>Folders of Tidhold to choose from.</summary>
     public ObservableCollection<RemoteNode> RemoteFolders { get; } = [];
 
-    public bool HasRemoteFolders => CanChooseRemote && RemoteFolders.Count > 0;
+    public bool HasRemoteFolders => RemoteFolders.Count > 0;
 
     /// <summary>What the link holds, to leave some of it out.</summary>
     public ObservableCollection<RemoteNode> Content { get; } = [];
 
     public bool HasContent => Content.Count > 0;
 
-    private bool CanSave => !string.IsNullOrWhiteSpace(Folder) && (!string.IsNullOrWhiteSpace(RemoteFolder) || IsOfFiles || !CanChooseRemote);
+    private bool CanSave => !string.IsNullOrWhiteSpace(Folder) && (!string.IsNullOrWhiteSpace(RemoteFolder) || IsOfFiles || IsMain);
 
     /// <summary>Reads the first level of both trees.</summary>
     internal async Task ReadAsync()
     {
         try
         {
-            if (CanChooseRemote && _host.Links is [var main, ..])
-            {
-                var tree = new RemoteTree(_host, main.Name, string.Empty, [], Tell) { OnlyFolders = !_mayTakeFile };
-                Fill(RemoteFolders, await tree.ReadAsync(string.Empty).ConfigureAwait(true));
-                OnPropertyChanged(nameof(HasRemoteFolders));
-            }
+            var tree = new RemoteTree(ReadSpaceAsync, new HashSet<string>(StringComparer.OrdinalIgnoreCase), Tell) { OnlyFolders = !_mayTakeFile };
+            Fill(RemoteFolders, await tree.ReadAsync(string.Empty).ConfigureAwait(true));
+            OnPropertyChanged(nameof(HasRemoteFolders));
         }
         catch (Exception exception) when (ExpectedFailure.Is(exception))
         {
@@ -104,38 +118,88 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         await ReadContentAsync().ConfigureAwait(true);
     }
 
-    // What the chosen folder holds: as its own link knows it, or as the main one does before there is a link.
+    // What both folders hold, so that a part may be left out before anything is sent or downloaded.
     private async Task ReadContentAsync()
     {
         var tree = IsOfFiles ? null : CreateContent();
         _content = tree;
-        try
-        {
-            var read = tree is null ? [] : await tree.ReadAsync(string.Empty).ConfigureAwait(true);
+        var read = tree is null ? [] : await tree.ReadAsync(string.Empty).ConfigureAwait(true);
 
-            // Another folder was typed meanwhile, and its content is on its way.
-            if (ReferenceEquals(tree, _content))
-            {
-                Fill(Content, read);
-                OnPropertyChanged(nameof(HasContent));
-            }
-        }
-        catch (Exception exception) when (ExpectedFailure.Is(exception))
+        // Another folder was typed meanwhile, and its content is on its way.
+        if (ReferenceEquals(tree, _content))
         {
-            Tell(exception);
+            Fill(Content, read);
+            OnPropertyChanged(nameof(HasContent));
         }
     }
 
-    private RemoteTree? CreateContent()
+    private RemoteTree CreateContent()
     {
-        var remote = RemoteFolder.Trim().Trim('/');
-        if (_link is { Profile: var profile } && string.Equals(remote, profile.RemoteFolder, StringComparison.Ordinal))
+        var (folder, remote) = (Folder.Trim(), RemoteFolder.Trim().Trim('/'));
+        var profile = _link?.Profile ?? _host.Profile;
+        var wanted = profile is null ? null : profile with { Folder = folder, RemoteFolder = remote, Files = [] };
+        var taken = wanted is null || !Path.IsPathFullyQualified(folder) ? [] : FindTaken(wanted);
+        return new RemoteTree(path => ReadBothAsync(folder, remote, path), _leftOut, Tell) { Taken = taken };
+    }
+
+    // What the other links have, and what they had: the change leaves it out, or its old copies would be sent.
+    private IReadOnlyList<string> FindTaken(SyncProfile wanted)
+    {
+        var name = _link?.Name ?? string.Empty;
+        var links = _host.Links.Select(link => (link.Name, link.Profile)).ToList();
+        var released = _link is null ? [] : TakenPaths.Released(name, _link.Profile, wanted, links);
+        return [.. TakenPaths.Of(name, wanted, links), .. released];
+    }
+
+    private async Task<IReadOnlyList<KnownEntry>> ReadBothAsync(string folder, string remote, string path)
+    {
+        var onComputer = await _desk.ReadFolderAsync(folder, path, _host.Settings).ConfigureAwait(true);
+        IReadOnlyList<KnownEntry> inTidhold = [];
+        try
         {
-            var taken = _host.Links.Where(link => string.Equals(link.Profile.Main, _link.Name, StringComparison.Ordinal)).SelectMany(link => RemotePaths.Of(link.Profile));
-            return new RemoteTree(_host, _link.Name, string.Empty, profile.ExcludedFolders, Tell) { Taken = [.. taken] };
+            inTidhold = await ReadRemoteAsync(remote, path).ConfigureAwait(true);
+        }
+        catch (Exception exception) when (ExpectedFailure.Is(exception))
+        {
+            // The user may still choose among the files of the computer.
+            Tell(exception);
         }
 
-        return remote.Length > 0 && _host.Links is [var main, ..] ? new RemoteTree(_host, main.Name, remote, _link?.Profile.ExcludedFolders ?? [], Tell) : null;
+        return [.. inTidhold.UnionBy(onComputer, entry => entry.Path, StringComparer.OrdinalIgnoreCase).OrderBy(entry => !entry.IsFolder).ThenBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    // As its own link knows it, or as the server tells it for another folder.
+    private async Task<IReadOnlyList<KnownEntry>> ReadRemoteAsync(string remote, string path)
+    {
+        if (_link is { Profile: var profile } && string.Equals(remote, profile.RemoteFolder, StringComparison.Ordinal))
+        {
+            return await _host.ListAsync(_link.Name, path).ConfigureAwait(true);
+        }
+
+        if (remote.Length == 0)
+        {
+            return IsMain ? await ReadSpaceAsync(path).ConfigureAwait(true) : [];
+        }
+
+        var entries = await ReadSpaceAsync(path.Length == 0 ? remote : $"{remote}/{path}").ConfigureAwait(true);
+        return [.. entries.Select(entry => entry with { Path = entry.Path[(remote.Length + 1)..] })];
+    }
+
+    private Task<IReadOnlyList<KnownEntry>> ReadSpaceAsync(string folder)
+    {
+        if (_space.TryGetValue(folder, out var known) && !known.IsFaulted)
+        {
+            return known;
+        }
+
+        return _space[folder] = AskAsync();
+
+        // A folder its parent does not have is not asked for: it is a name being typed.
+        async Task<IReadOnlyList<KnownEntry>> AskAsync()
+        {
+            var isKnown = folder.Length == 0 || (await ReadSpaceAsync(RemoteTree.ParentOf(folder)).ConfigureAwait(true)).Any(entry => entry.IsFolder && string.Equals(entry.Path, folder, StringComparison.OrdinalIgnoreCase));
+            return isKnown ? await _host.BrowseAsync(folder, CancellationToken.None).ConfigureAwait(true) : [];
+        }
     }
 
     partial void OnChosenRemoteChanged(RemoteNode? value)
@@ -162,8 +226,21 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         SaveCommand.NotifyCanExecuteChanged();
     }
 
-    // It tells its own failure, and nobody waits for it.
+    // They tell their own failure, and nobody waits for them.
     partial void OnRemoteFolderChanged(string value) => _ = ReadContentAsync();
+
+    partial void OnFolderChanged(string value)
+    {
+        // The names cleared in another folder mean nothing in this one, unless the link moves with its files.
+        if (_link is null)
+        {
+            _leftOut = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Fill(Content, []);
+            OnPropertyChanged(nameof(HasContent));
+        }
+
+        _ = ReadContentAsync();
+    }
 
     [RelayCommand]
     private async Task BrowseAsync() => Folder = await _desk.PickFolderAsync(UserText.Of("signIn.chooseFolder")).ConfigureAwait(true) ?? Folder;
@@ -193,7 +270,11 @@ public sealed partial class FolderEditorViewModel : ObservableObject
 
     private async Task<LinkProblem?> ApplyAsync(CancellationToken cancellationToken)
     {
-        var pair = new FolderPair(Folder.Trim(), RemoteFolder.Trim().Trim('/'), _files) { Excluded = _content?.ReadLeftOut() };
+        var pair = new FolderPair(Folder.Trim(), RemoteFolder.Trim().Trim('/'), _files)
+        {
+            Excluded = IsOfFiles ? [] : [.. _leftOut.Except(_before, StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal)],
+            TakenBack = IsOfFiles ? [] : [.. _before.Except(_leftOut, StringComparer.OrdinalIgnoreCase)],
+        };
         if (_link is null)
         {
             return await _host.AddAsync(pair, cancellationToken).ConfigureAwait(true);
@@ -207,8 +288,8 @@ public sealed partial class FolderEditorViewModel : ObservableObject
             return await _host.ChangeAsync(_link.Name, pair, cancellationToken).ConfigureAwait(true);
         }
 
-        return pair.Excluded is { } leftOut && !leftOut.ToHashSet(StringComparer.Ordinal).SetEquals(before.ExcludedFolders)
-            ? await _host.ExcludeAsync(_link.Name, leftOut).ConfigureAwait(true)
+        return pair.Excluded.Count + pair.TakenBack.Count > 0
+            ? await _host.ExcludeAsync(_link.Name, pair.Excluded, pair.TakenBack).ConfigureAwait(true)
             : null;
     }
 

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
 
@@ -42,7 +43,7 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
     /// <summary>Starts a round soon.</summary>
     public void Signal() => _session?.Runner.Signal();
 
-    public void AgreeToDeletions(int count) => _session?.Runner.AgreeToDeletions(count);
+    public void Answer(DeletionAnswer answer) => _session?.Runner.Answer(answer);
 
     /// <summary>Ends a conflict. False when a file changed meanwhile, or when the link is not open.</summary>
     public async Task<bool> EndConflictAsync(string path, bool keepCopy)

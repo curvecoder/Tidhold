@@ -1,0 +1,107 @@
+using Tidhold.Sync.Local;
+
+namespace Tidhold.Sync.Planning;
+
+/// <summary>What the user wants of deletions that waited (ADR 0063).</summary>
+internal enum DeletionChoice
+{
+    /// <summary>Delete on the other side too.</summary>
+    DeleteToo,
+
+    /// <summary>Keep the files where they are, without synchronising them any more.</summary>
+    LeaveOut,
+
+    /// <summary>Send or download them again.</summary>
+    PutBack,
+}
+
+/// <summary>An answer of the user. It is good for the deletions that were announced, and others are asked about again.</summary>
+/// <param name="Choice">What the user wants.</param>
+/// <param name="Count">How many deletions were announced.</param>
+/// <param name="Shown">What the user saw, or null when only the number is known, as on the command line.</param>
+internal sealed record DeletionAnswer(DeletionChoice Choice, int Count, PendingDeletions? Shown = null)
+{
+    /// <summary>Whether the answer was given for these deletions.</summary>
+    public bool Covers(PendingDeletions pending)
+    {
+        if (pending.Count > Count || Shown is not { } shown)
+        {
+            return pending.Count <= Count;
+        }
+
+        // A folder that came back in part still stands for what it lacks.
+        var places = shown.Places.ToHashSet(StringComparer.Ordinal);
+        return pending.LostInTidhold <= shown.LostInTidhold
+            && pending.Count - pending.LostInTidhold <= shown.Count - shown.LostInTidhold
+            && pending.Places.All(path => IsAtOrBelow(path, places));
+    }
+
+    private static bool IsAtOrBelow(string path, HashSet<string> places)
+    {
+        for (var end = path.Length; end > 0; end = path.LastIndexOf('/', end - 1))
+        {
+            if (places.Contains(path[..end]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+/// <summary>Deletions that wait for the user.</summary>
+/// <param name="Count">How many entries.</param>
+/// <param name="LostInTidhold">How many of them are gone from Tidhold. The others are gone from the computer.</param>
+/// <param name="Places">The highest files and folders one side lost, which stand for all the entries.</param>
+/// <param name="CanLeaveOut">Whether they may be kept without being synchronised.</param>
+internal sealed record PendingDeletions(int Count, int LostInTidhold, IReadOnlyList<string> Places, bool CanLeaveOut)
+{
+    // Enough to recognise what is meant. A longer list would not be read.
+    private const int Named = 5;
+
+    /// <summary>Tells the places to name to the user.</summary>
+    public IReadOnlyList<string> TakeFirstPlaces() => [.. Places.Take(Named)];
+
+    /// <summary>Tells the deletions of a plan.</summary>
+    /// <param name="deletions">The deletions.</param>
+    /// <param name="snapshot">What the plan was made from.</param>
+    /// <param name="folder">The synchronised folder.</param>
+    /// <param name="maximumPlaces">Most places that may be left out at once.</param>
+    public static PendingDeletions Of(IReadOnlyCollection<SyncOperation> deletions, SyncSnapshot snapshot, SyncFolder folder, int maximumPlaces)
+    {
+        var inTidhold = deletions.Where(operation => operation.Action == SyncAction.DeleteLocal).Select(operation => operation.Path).ToList();
+        var onComputer = deletions.Where(operation => operation.Action != SyncAction.DeleteLocal).Select(operation => operation.Path).ToList();
+        var places = FindPlaces(inTidhold, snapshot.Remote.ContainsKey, snapshot.Remote.Keys, snapshot.Agreed, maximumPlaces)
+            .Concat(FindPlaces(onComputer, snapshot.Local.ContainsKey, snapshot.Local.Keys, snapshot.Agreed, maximumPlaces))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return new PendingDeletions(deletions.Count, inTidhold.Count, places, places.Count <= maximumPlaces && !places.Exists(folder.IsNamed));
+    }
+
+    private static HashSet<string> FindPlaces(List<string> lost, Func<string, bool> isHeld, IEnumerable<string> held, IReadOnlyDictionary<string, AgreedEntry> agreed, int maximum)
+    {
+        var places = lost.Select(path => HighestLost(path, isHeld, agreed)).ToHashSet(StringComparer.Ordinal);
+        if (places.Count <= maximum)
+        {
+            return places;
+        }
+
+        // A folder emptied of its many files stands for them, as long as it holds nothing else on that side.
+        var notEmpty = held.Select(ParentOf).ToHashSet(StringComparer.Ordinal);
+        return places.Select(path => ParentOf(path) is { Length: > 0 } parent && !notEmpty.Contains(parent) ? parent : path).ToHashSet(StringComparer.Ordinal);
+    }
+
+    private static string HighestLost(string path, Func<string, bool> isHeld, IReadOnlyDictionary<string, AgreedEntry> agreed)
+    {
+        for (var above = ParentOf(path); above.Length > 0 && !isHeld(above) && agreed.ContainsKey(above); above = ParentOf(above))
+        {
+            path = above;
+        }
+
+        return path;
+    }
+
+    private static string ParentOf(string path) => path.LastIndexOf('/') is >= 0 and var end ? path[..end] : string.Empty;
+}

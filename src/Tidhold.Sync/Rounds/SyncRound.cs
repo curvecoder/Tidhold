@@ -12,12 +12,15 @@ internal sealed record SyncProblem(string Path, string Reason, SyncProblemKind K
 /// <summary>How a round went.</summary>
 /// <param name="Done">Operations that changed something on either side.</param>
 /// <param name="Problems">Entries left alone, to show to the user.</param>
-/// <param name="NeedsAgreement">Deletions that wait for the user's agreement, or 0. Nothing was done in that case.</param>
+/// <param name="NeedsAgreement">Deletions that wait for the user's answer, or 0. Nothing was done in that case.</param>
 /// <param name="RunAgain">Whether something moved during the round, which another round must look at.</param>
 internal sealed record SyncResult(int Done, IReadOnlyList<SyncProblem> Problems, int NeedsAgreement, bool RunAgain)
 {
     /// <summary>Files kept twice because both sides changed them. The user chooses.</summary>
     public IReadOnlyList<string> Conflicts { get; init; } = [];
+
+    /// <summary>What waits for an answer, or null.</summary>
+    public PendingDeletions? Pending { get; init; }
 }
 
 /// <summary>Compares the folder with the server once, and brings both to the same state.</summary>
@@ -28,9 +31,9 @@ internal sealed partial class SyncRound(
     public Func<IReadOnlyList<string>, CancellationToken, Task>? OnLeftOut { get; set; }
 
     /// <summary>Runs one round.</summary>
-    /// <param name="agreedDeletions">Number of deletions the user agreed to, or 0. More than that asks again.</param>
+    /// <param name="answer">What the user wants of the deletions announced by the last round, or null.</param>
     /// <param name="cancellationToken">Stops between two operations, or in the middle of a transfer.</param>
-    public async Task<SyncResult> RunAsync(int agreedDeletions, CancellationToken cancellationToken)
+    public async Task<SyncResult> RunAsync(DeletionAnswer? answer, CancellationToken cancellationToken)
     {
         executor.CheckFolder();
         await RefreshRemoteAsync(cancellationToken).ConfigureAwait(false);
@@ -47,16 +50,11 @@ internal sealed partial class SyncRound(
         await FollowRenamesAsync(local, remote, agreed, cancellationToken).ConfigureAwait(false);
         LeaveExcluded(local, remote);
         var conflicts = local.Where(entry => entry.Value.Kind == EntryKind.File && ConflictName.OriginalOf(entry.Key) is not null).Select(entry => entry.Key).Order(StringComparer.Ordinal).ToList();
-        var plan = SyncPlanner.Plan(new SyncSnapshot(local, remote, agreed));
-        var guard = new DeletionGuard(settings.MaximumDeletions, settings.MaximumDeletedPercent, settings.MinimumDeletionsForPercent);
-        var deletions = plan.Count(SyncPlanner.IsDeletion);
-
-        // A file followed by its name is all its link is about: losing it is never usual.
-        var losesNamed = plan.Any(operation => SyncPlanner.IsDeletion(operation) && folder.IsNamed(operation.Path));
-        if (deletions > agreedDeletions && (losesNamed || guard.Stops(plan, agreed.Count, agreed.Values.Count(entry => entry.Kind == EntryKind.File))))
+        var snapshot = new SyncSnapshot(local, remote, agreed);
+        var plan = SyncPlanner.Plan(snapshot);
+        if (await FindPendingAsync(answer, plan, snapshot, cancellationToken).ConfigureAwait(false) is { } pending)
         {
-            LogTooManyDeletions(deletions);
-            return new SyncResult(0, [], deletions, RunAgain: false) { Conflicts = conflicts };
+            return pending with { Conflicts = conflicts };
         }
 
         var problems = local.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key)
@@ -85,6 +83,63 @@ internal sealed partial class SyncRound(
 
         Mark();
         return result with { Conflicts = conflicts };
+    }
+
+    // How the round ends when many files are gone from one side, or null when it may go on.
+    private async Task<SyncResult?> FindPendingAsync(DeletionAnswer? answer, IReadOnlyList<SyncOperation> plan, SyncSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        var deletions = plan.Where(SyncPlanner.IsDeletion).ToList();
+        if (deletions.Count == 0)
+        {
+            return null;
+        }
+
+        // A file followed by its name is all its link is about: losing it is never usual.
+        var guard = new DeletionGuard(settings.MaximumDeletions, settings.MaximumDeletedPercent, settings.MinimumDeletionsForPercent);
+        var mustAsk = deletions.Exists(operation => folder.IsNamed(operation.Path)) || guard.Stops(plan, snapshot.Agreed.Count, snapshot.Agreed.Values.Count(entry => entry.Kind == EntryKind.File));
+        if (answer is null && !mustAsk)
+        {
+            return null;
+        }
+
+        var pending = PendingDeletions.Of(deletions, snapshot, folder, settings.MaximumPlacesLeftOut);
+        var isAnswered = answer?.Covers(pending) == true;
+        if (isAnswered ? answer?.Choice == DeletionChoice.DeleteToo : !mustAsk)
+        {
+            return null;
+        }
+
+        if (isAnswered && await SettleAsync(answer?.Choice, pending, cancellationToken).ConfigureAwait(false))
+        {
+            return new SyncResult(0, [], 0, RunAgain: true);
+        }
+
+        LogTooManyDeletions(deletions.Count);
+        return new SyncResult(0, [], deletions.Count, RunAgain: false) { Pending = pending };
+    }
+
+    // The user keeps what the other side lost (ADR 0063). Nothing is copied here: the next round compares both sides again.
+    private async Task<bool> SettleAsync(DeletionChoice? choice, PendingDeletions pending, CancellationToken cancellationToken)
+    {
+        if (choice == DeletionChoice.PutBack)
+        {
+            database.ForgetAgreedBelow(pending.Places);
+            return true;
+        }
+
+        if (!pending.CanLeaveOut)
+        {
+            return false;
+        }
+
+        // Kept before anything is done: a stop in the middle must not forget it.
+        if (OnLeftOut is { } keep)
+        {
+            await keep(pending.Places, cancellationToken).ConfigureAwait(false);
+        }
+
+        folder.Excluded = [.. folder.Excluded, .. pending.Places];
+        return true;
     }
 
     // The same as what cannot be read: nothing is done at or below it, and the folders above it stay.

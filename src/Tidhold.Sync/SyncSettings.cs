@@ -56,6 +56,9 @@ internal sealed record SyncSettings
     /// <summary>Deletions below which that share is not looked at.</summary>
     public int MinimumDeletionsForPercent { get; init; } = 10;
 
+    /// <summary>Most files and folders that may be left out at once, when deletions wait for an answer.</summary>
+    public int MaximumPlacesLeftOut { get; init; } = 100;
+
     /// <summary>Time over which the speed of the transfers is measured.</summary>
     public TimeSpan SpeedWindow { get; init; } = TimeSpan.FromSeconds(10);
 
@@ -103,6 +106,7 @@ internal sealed record SyncSettings
             (PartsFromBytes >= MinimumPartBytes, $"{nameof(PartsFromBytes)} must be at least {MinimumPartBytes}"),
             (TransferBufferBytes is >= 4096 and <= 16777216, $"{nameof(TransferBufferBytes)} must be between 4096 and 16777216"),
             (MaximumDeletions >= 1, $"{nameof(MaximumDeletions)} must be at least 1"),
+            (MaximumPlacesLeftOut >= 1, $"{nameof(MaximumPlacesLeftOut)} must be at least 1"),
             (MaximumDeletedPercent is >= 1 and <= 100, $"{nameof(MaximumDeletedPercent)} must be between 1 and 100"),
             (MinimumDeletionsForPercent >= 1, $"{nameof(MinimumDeletionsForPercent)} must be at least 1"),
             (SpeedWindow >= MinimumInterval, $"{nameof(SpeedWindow)} must be at least {MinimumInterval}"),

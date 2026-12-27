@@ -39,6 +39,12 @@
                 </Grid>
             </StackPanel>
 
+            <StackPanel Classes="field">
+                <Label Content="{DynamicResource folders.remote}" Target="RemoteFolder" />
+                <TextBox Name="RemoteFolder" Text="{Binding RemoteFolder}" PlaceholderText="{DynamicResource signIn.remoteHint}" />
+                <TextBlock Classes="muted small" Text="{DynamicResource signIn.remoteDetail}" TextWrapping="Wrap" />
+            </StackPanel>
+
             <TextBlock Classes="error" IsVisible="{Binding HasProblem}" Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
             <StackPanel Orientation="Horizontal" Spacing="16">
                 <Button Classes="primary" IsDefault="True" Command="{Binding ConnectCommand}" Content="{DynamicResource signIn.connect}" />

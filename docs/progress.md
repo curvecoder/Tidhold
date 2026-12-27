@@ -406,3 +406,12 @@
 - WebDAV fuzzer: a null character in the path is refused before the body is read, and the client may see a closed connection. This is no longer counted as a hang.
 - Tag `v0.13.0` is local, on `3cb8f63`. Archives tested: fresh install, update from 0.12.0, real synchronisation with several folders, rollback. Not run: the Windows installer.
 - `v0.13.0` published on 2026-12-27. The twelve files were downloaded without signing in: checksums and signature are good.
+
+## 2026-12-27: lot T61, choices in Tidhold Sync (ADR 0063)
+
+- Pending deletions have three answers: delete too, put back, keep without synchronising. The page names the folders and the side that lost them.
+- The main folder may go with one folder of Tidhold. A linked folder may be inside another one. The editor lists the files of the computer too, so a private one is left out before the first round.
+- An independent review found six defects before the commit, all reproduced by a failing test first. The worst sent an old copy of a file that another link follows, after the main folder went with another folder.
+- `FolderPair.Excluded` and `TakenBack` are now differences from the choices the link has. This replaces the whole list of T59.
+- One logo, the folder with a T, in `web/src/lib/icons.ts`. `favicon.svg` is checked against it, and `scripts/Render-AppIcons.ps1` draws the PNG files and `app.ico`.
+- Known: the interface and WebDAV show the date the server received a file, not its original date, which is kept in the database.

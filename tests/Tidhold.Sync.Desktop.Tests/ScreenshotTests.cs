@@ -29,6 +29,20 @@ public sealed class ScreenshotTests
             return shell;
         },
         ["review"] = () => PageOf(2),
+        ["deletions"] = () =>
+        {
+            var shell = SampleData.DeletionsShell;
+            shell.Select(2);
+            return shell;
+        },
+        ["new-folder"] = () =>
+        {
+            var shell = SampleData.NewFolderShell;
+            var content = ((FoldersViewModel)shell.Pages[1].Page).Editor?.Content ?? [];
+            content[1].IsExpanded = true;
+            content[1].Children[0].IsSynchronised = false;
+            return shell;
+        },
         ["settings"] = () => PageOf(3),
         ["update"] = () => SampleData.UpdateShell,
     };
@@ -61,6 +75,12 @@ public sealed class ScreenshotTests
     [InlineData("review", "fr", false)]
     [InlineData("review", "fr", true)]
     [InlineData("review", "en", false)]
+    [InlineData("deletions", "fr", false)]
+    [InlineData("deletions", "fr", true)]
+    [InlineData("deletions", "en", false)]
+    [InlineData("new-folder", "fr", false)]
+    [InlineData("new-folder", "fr", true)]
+    [InlineData("new-folder", "en", false)]
     [InlineData("settings", "fr", false)]
     [InlineData("settings", "fr", true)]
     [InlineData("settings", "en", false)]
@@ -72,7 +92,7 @@ public sealed class ScreenshotTests
         application.RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
         var window = new MainWindow { DataContext = Screens[screen]() };
         window.Show();
-        if (screen is "settings" or "folder")
+        if (screen is "settings" or "folder" or "new-folder")
         {
             // Tall enough to show the whole page.
             window.Height = 1080;

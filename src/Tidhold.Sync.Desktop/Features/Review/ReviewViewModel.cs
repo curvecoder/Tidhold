@@ -5,6 +5,7 @@ using Tidhold.Sync.Desktop.Icons;
 using Tidhold.Sync.Desktop.Link;
 using Tidhold.Sync.Desktop.Texts;
 using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
 
@@ -29,17 +30,26 @@ public sealed record ProblemRow(string Name, string Folder, IconKind Icon, strin
     public bool HasFolder => Folder.Length > 0;
 }
 
-/// <summary>Deletions that wait for an agreement.</summary>
+/// <summary>Deletions that wait for an answer (ADR 0063).</summary>
 /// <param name="Link">Link of the folder.</param>
 /// <param name="Count">How many.</param>
 /// <param name="Text">The number, in the language of the interface.</param>
 /// <param name="Folder">The folder when there are several, or empty.</param>
-public sealed record DeletionRow(string Link, int Count, string Text, string Folder)
+/// <param name="Places">Which files and folders are gone, and from which side, or empty.</param>
+/// <param name="PutBack">Text of the button that sends or downloads them again.</param>
+/// <param name="LeaveOut">Text of the button that keeps them where they are.</param>
+/// <param name="CanLeaveOut">Whether that button is offered.</param>
+public sealed record DeletionRow(string Link, int Count, string Text, string Folder, string Places, string PutBack, string LeaveOut, bool CanLeaveOut)
 {
+    /// <summary>What this line is about, which the answer goes with.</summary>
+    internal PendingDeletions? Pending { get; init; }
+
     public bool HasFolder => Folder.Length > 0;
+
+    public bool HasPlaces => Places.Length > 0;
 }
 
-/// <summary>What waits for the user: deletions to agree to, conflicts, and files left alone.</summary>
+/// <summary>What waits for the user: deletions to answer for, conflicts, and files left alone.</summary>
 public sealed partial class ReviewViewModel : ObservableObject
 {
     private readonly ISyncHost _host;
@@ -83,7 +93,7 @@ public sealed partial class ReviewViewModel : ObservableObject
     {
         // Nothing waits for a link that is paused. While a round runs, the list of the last one stays.
         var waiting = _host.Links.Where(link => link.Settled is not null).Select(link => (Link: link, Status: link.Settled ?? throw new InvalidOperationException("Only settled links are kept."))).ToList();
-        Replace(Deletions, waiting.Where(each => each.Status.Deletions > 0 && !IsDecided(each.Link, each.Status, string.Empty)).Select(each => RowOf(each.Link, each.Status.Deletions)));
+        Replace(Deletions, waiting.Where(each => each.Status.Deletions > 0 && !IsDecided(each.Link, each.Status, string.Empty)).Select(each => RowOf(each.Link, each.Status)));
         Replace(Conflicts, waiting.SelectMany(each => each.Status.Conflicts.Where(path => !IsDecided(each.Link, each.Status, path)).Select(path => RowOf(each.Link, path))));
         Replace(Problems, waiting.SelectMany(each => each.Status.Problems.Select(problem => RowOf(each.Link, problem))));
         Notice = waiting.Count > 0 ? Notice : string.Empty;
@@ -102,9 +112,17 @@ public sealed partial class ReviewViewModel : ObservableObject
         : Task.CompletedTask;
 
     [RelayCommand]
-    private void AgreeToDeletions(DeletionRow row)
+    private void AgreeToDeletions(DeletionRow row) => Answer(row, DeletionChoice.DeleteToo);
+
+    [RelayCommand]
+    private void PutBack(DeletionRow row) => Answer(row, DeletionChoice.PutBack);
+
+    [RelayCommand]
+    private void LeaveOut(DeletionRow row) => Answer(row, DeletionChoice.LeaveOut);
+
+    private void Answer(DeletionRow row, DeletionChoice choice)
     {
-        _host.AgreeToDeletions(row.Link, row.Count);
+        _host.Answer(row.Link, new DeletionAnswer(choice, row.Count, row.Pending));
         Decide(row.Link, string.Empty);
     }
 
@@ -147,8 +165,39 @@ public sealed partial class ReviewViewModel : ObservableObject
         }
     }
 
-    private DeletionRow RowOf(ISyncLink link, int count) =>
-        new(link.Name, count, UserText.Of("review.deletions", count), _host.Links.Count > 1 ? link.Profile.Folder : string.Empty);
+    private DeletionRow RowOf(ISyncLink link, SyncStatus status)
+    {
+        var (lost, putBack, leaveOut) = TextsOf(status.Pending);
+        var places = status.Pending is { Places.Count: > 0 } pending ? UserText.Of(lost, NamesOf(pending)) : string.Empty;
+        return new DeletionRow(
+            link.Name,
+            status.Deletions,
+            UserText.Of("review.deletions", status.Deletions),
+            _host.Links.Count > 1 ? link.Profile.Folder : string.Empty,
+            places,
+            UserText.Of(putBack),
+            UserText.Of(leaveOut),
+            status.Pending is { CanLeaveOut: true })
+        {
+            Pending = status.Pending,
+        };
+    }
+
+    // The texts of the side that lost the files.
+    private static (string Lost, string PutBack, string LeaveOut) TextsOf(PendingDeletions? pending) => pending switch
+    {
+        { LostInTidhold: var lost } when lost == pending.Count => ("review.lostInTidhold", "review.putBackInTidhold", "review.leaveOutInTidhold"),
+        { LostInTidhold: 0 } => ("review.lostHere", "review.putBackHere", "review.leaveOutHere"),
+        _ => ("review.lostBoth", "review.putBackBoth", "review.leaveOutBoth"),
+    };
+
+    private static string NamesOf(PendingDeletions pending)
+    {
+        var first = pending.TakeFirstPlaces();
+        var names = string.Join(", ", first);
+        var others = pending.Places.Count - first.Count;
+        return others > 0 ? UserText.Of("review.andOthers", names, others) : names;
+    }
 
     private static ConflictRow RowOf(ISyncLink link, string path)
     {

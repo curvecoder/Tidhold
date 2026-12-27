@@ -5,13 +5,16 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using AwesomeAssertions;
 using Tidhold.Sync.Desktop.Design;
+using Tidhold.Sync.Desktop.Features.Folders;
 using Tidhold.Sync.Desktop.Features.Review;
 using Tidhold.Sync.Desktop.Features.Settings;
 using Tidhold.Sync.Desktop.Icons;
 using Tidhold.Sync.Desktop.Shell;
 using Tidhold.Sync.Desktop.Texts;
 using Tidhold.Sync.Planning;
+using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
+using Tidhold.Sync.State;
 
 namespace Tidhold.Sync.Desktop.Tests;
 
@@ -117,10 +120,132 @@ public sealed class PageTests
         var host = new SampleHost { Status = new SyncStatus(SyncState.NeedsAgreement, [], 612) };
         var review = new ReviewViewModel(host, host);
 
-        review.Deletions.Should().ContainSingle().Which.Text.Should().Be("612 deletions wait for your agreement");
+        review.Deletions.Should().ContainSingle().Which.Text.Should().Be("612 deletions wait for your answer");
         review.Count.Should().Be(1);
         review.AgreeToDeletionsCommand.Execute(review.Deletions[0]);
         review.IsEmpty.Should().BeTrue();
+    });
+
+    [Fact]
+    public Task Review_WhenAFolderIsGoneFromTidhold_OffersToKeepItOrToPutItBack() => InEnglishAsync(() =>
+    {
+        var pending = new PendingDeletions(612, 612, ["Album", "Notes", "a", "b", "c", "d", "e"], CanLeaveOut: true);
+        var host = new SampleHost { Status = new SyncStatus(SyncState.NeedsAgreement, [], 612) { Pending = pending } };
+        var review = new ReviewViewModel(host, host);
+
+        var row = review.Deletions.Should().ContainSingle().Subject;
+        row.Should().BeEquivalentTo(new
+        {
+            Places = "Gone from Tidhold, still on this computer: Album, Notes, a, b, c and 2 others",
+            PutBack = "Put back in Tidhold",
+            LeaveOut = "Keep here without synchronising",
+            CanLeaveOut = true,
+        });
+        review.LeaveOutCommand.Execute(row);
+        host.Answered.Should().Be(new DeletionAnswer(DeletionChoice.LeaveOut, 612, pending));
+        review.IsEmpty.Should().BeTrue();
+        review.PutBackCommand.Execute(row);
+        host.Answered.Should().Be(new DeletionAnswer(DeletionChoice.PutBack, 612, pending));
+    });
+
+    [Theory]
+    [InlineData(0, "Gone from this computer, still in Tidhold: Album", "Put back on this computer", "Keep in Tidhold only")]
+    [InlineData(5, "Gone from one side only: Album", "Put back on both sides", "Keep without synchronising")]
+    public Task Review_WhenTheComputerLostFiles_SaysWhichSide(int lostInTidhold, string places, string putBack, string leaveOut) => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Status = new SyncStatus(SyncState.NeedsAgreement, [], 12) { Pending = new PendingDeletions(12, lostInTidhold, ["Album"], CanLeaveOut: false) } };
+
+        new ReviewViewModel(host, host).Deletions[0].Should().BeEquivalentTo(new { Places = places, PutBack = putBack, LeaveOut = leaveOut, CanLeaveOut = false });
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenFilesAreOnlyOnTheComputer_LetsThemBeLeftOutBeforeTheyAreSent() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { OnComputer = [new KnownEntry("Keys", IsFolder: true), new KnownEntry("Keys/base.kdbx", IsFolder: false), new KnownEntry("a.txt", IsFolder: false)] };
+        var editor = new FolderEditorViewModel(host, host, link: null, "D:/Home", [], () => { });
+        _ = editor.ReadAsync();
+
+        editor.Content.Select(node => node.Name).Should().Equal("Keys", "a.txt");
+        editor.Content[0].IsExpanded = true;
+        editor.Content[0].Children.Should().ContainSingle().Which.IsSynchronised = false;
+        editor.RemoteFolder = "Papers";
+        editor.SaveCommand.Execute(null);
+
+        host.Linked.Should().BeEquivalentTo(new FolderPair("D:/Home", "Papers", []) { Excluded = ["Keys/base.kdbx"] });
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenAFileIsClearedWhileTheListIsReadAgain_KeepsTheChoice() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { OnComputer = [new KnownEntry("base.kdbx", IsFolder: false), new KnownEntry("a.txt", IsFolder: false)] };
+        var editor = new FolderEditorViewModel(host, host, link: null, "D:/Home", [], () => { });
+        _ = editor.ReadAsync();
+        host.Disk = new TaskCompletionSource().Task;
+
+        editor.RemoteFolder = "Papers";
+        editor.Content.Single(node => string.Equals(node.Name, "base.kdbx", StringComparison.Ordinal)).IsSynchronised = false;
+        editor.SaveCommand.Execute(null);
+
+        host.Linked.Should().BeEquivalentTo(new { Excluded = new[] { "base.kdbx" } });
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenAnotherFolderIsChosen_ShowsNothingOfTheLastOne() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { OnComputer = [new KnownEntry("base.kdbx", IsFolder: false)] };
+        var editor = new FolderEditorViewModel(host, host, link: null, "D:/Home", [], () => { });
+        _ = editor.ReadAsync();
+        host.Disk = new TaskCompletionSource().Task;
+
+        editor.Folder = "D:/Other";
+
+        editor.Content.Should().BeEmpty("a choice made there would be about another folder");
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenMoreWasLeftOutMeanwhile_DoesNotTakeItBack() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost();
+        var link = new SampleLink("main", (host.Profile ?? throw new InvalidOperationException("The sample is linked.")) with { ExcludedFolders = ["Archives"] }, null);
+        var editor = new FolderEditorViewModel(host, host, link, link.Profile.Folder, [], () => { });
+        _ = editor.ReadAsync();
+        link.Profile = link.Profile with { ExcludedFolders = ["Archives", "Work"] };
+
+        editor.SaveCommand.Execute(null);
+        host.LeftOut.Should().BeNull("the user changed nothing");
+        editor.Content.Single(node => string.Equals(node.Name, "Photos", StringComparison.Ordinal)).IsSynchronised = false;
+        editor.SaveCommand.Execute(null);
+
+        host.LeftOut.Should().Contain("Photos").And.NotContain("Archives", "only what the user changed is saved");
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenALinkIsInsideTheFolder_LeavesItToThatLink() => InEnglishAsync(() =>
+    {
+        var home = SampleHost.Home("Documents");
+        var host = new SampleHost { Added = [new SampleLink("keys", ProfileOf(Path.Combine(home, "Keys")) with { RemoteFolder = "Keys" }, null)], OnComputer = [new KnownEntry("Keys", IsFolder: true), new KnownEntry("a.txt", IsFolder: false)] };
+        var editor = new FolderEditorViewModel(host, host, link: null, home, [], () => { });
+        _ = editor.ReadAsync();
+
+        editor.Content.Select(node => (node.Name, node.CanChoose, node.IsSynchronised)).Should().Equal(("Keys", !OperatingSystem.IsWindows(), !OperatingSystem.IsWindows()), ("a.txt", true, true));
+
+        static SyncProfile ProfileOf(string folder) => new(new Uri("https://cloud.example.org/"), "camille", folder, "PC") { Main = SyncProfile.DefaultName };
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenItIsTheMainFolder_MayFollowOneFolderOrEverything() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost();
+        var editor = new FolderEditorViewModel(host, host, host.Links[0], host.Links[0].Profile.Folder, [], () => { });
+        _ = editor.ReadAsync();
+
+        editor.SaveCommand.CanExecute(null).Should().BeTrue("empty means everything");
+        editor.RemoteDetail.Should().StartWith("Choose one, or leave it empty");
+        editor.ChosenRemote = editor.RemoteFolders.Single(node => string.Equals(node.Name, "Photos", StringComparison.Ordinal));
+        editor.Content.Select(node => node.Name).Should().Equal("2025", "2026", "Archives");
+        editor.SaveCommand.Execute(null);
+
+        host.Linked.Should().BeEquivalentTo(new { RemoteFolder = "Photos", Files = Array.Empty<string>() });
     });
 
     [Fact]

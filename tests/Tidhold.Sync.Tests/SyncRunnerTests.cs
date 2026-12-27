@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Remote;
 using Tidhold.Sync.Rounds;
 
@@ -54,7 +55,7 @@ public sealed class SyncRunnerTests
         await DeleteThreeAsync(fixture, runner);
         await runner.RunOnceAsync(Token);
         var asked = last;
-        runner.AgreeToDeletions(3);
+        runner.Answer(new DeletionAnswer(DeletionChoice.DeleteToo, 3));
         await runner.RunOnceAsync(Token);
         var remaining = fixture.Server.Entries.Count;
         await DeleteThreeAsync(fixture, runner);

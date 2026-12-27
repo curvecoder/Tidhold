@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Tidhold.Server.Data;
 using Tidhold.Sync;
 using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Remote;
 using Tidhold.Sync.Rounds;
 using Tidhold.Sync.State;
@@ -272,7 +273,7 @@ public sealed class SyncEngineTests
         public static async Task<Computer> ConnectAsync(TidholdServerFactory factory, ShareTestSession user, string name, SyncSettings? settings = null, string? password = null) =>
             new(factory.Server.CreateHandler(), "ana", password ?? (await CreateAppPasswordAsync(user, name)).Password, name, settings ?? new SyncSettings { SettleTime = TimeSpan.Zero });
 
-        public Task<SyncResult> RoundAsync(bool mayDeleteMany = false) => _round.RunAsync(mayDeleteMany ? int.MaxValue : 0, Token);
+        public Task<SyncResult> RoundAsync(bool mayDeleteMany = false) => _round.RunAsync(mayDeleteMany ? new DeletionAnswer(DeletionChoice.DeleteToo, int.MaxValue) : null, Token);
 
         public string PathOf(string path) => Path.Combine([Folder, .. path.Split('/')]);
 

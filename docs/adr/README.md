@@ -64,3 +64,4 @@
 | [0060](0060-packages-and-updates-of-tidhold-sync.md) | Packages and updates of Tidhold Sync, with Velopack and our own signature | accepted | 2026-12-26 |
 | [0061](0061-several-folders-in-tidhold-sync.md) | Several folders of the computer in Tidhold Sync | accepted | 2026-12-27 |
 | [0062](0062-request-limit-of-the-synchronisation.md) | A request limit apart for the synchronisation | accepted | 2026-12-27 |
+| [0063](0063-choices-for-pending-deletions-and-a-narrower-main-folder.md) | Choices for pending deletions, and a main folder that goes with one folder | accepted | 2026-12-27 |

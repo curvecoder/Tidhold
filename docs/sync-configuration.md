@@ -36,6 +36,7 @@ A wrong value stops the program at its start with a message that names the setti
 | `MaximumDeletions` | `500` | Number of deletions in one go above which the synchronisation stops and asks. |
 | `MaximumDeletedPercent` | `50` | Share of the synchronised files, in percent, above which deletions also need an agreement. |
 | `MinimumDeletionsForPercent` | `10` | Number of deletions below which `MaximumDeletedPercent` is not looked at, so that a small folder does not ask all the time. |
+| `MaximumPlacesLeftOut` | `100` | Number of files and folders that may be left out at once when you choose to keep files without synchronising them. Above it, that choice is not offered. |
 | `SpeedWindow` | `00:00:10` | Time over which the speed of the transfers and the time left are measured. At least 5 seconds. |
 | `ProgressInterval` | `00:00:30` | Time between two lines of progress written by `tidhold-sync` while files are sent or received. At least 5 seconds. |
 | `RefreshInterval` | `00:00:00.500` | Time between two updates of the progress in the window of the application. Longer than zero. |

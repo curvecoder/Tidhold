@@ -4,7 +4,9 @@ using Tidhold.Sync.Desktop.Features.Review;
 using Tidhold.Sync.Desktop.Features.Settings;
 using Tidhold.Sync.Desktop.Features.SignIn;
 using Tidhold.Sync.Desktop.Shell;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Rounds;
+using Tidhold.Sync.State;
 
 namespace Tidhold.Sync.Desktop.Design;
 
@@ -71,6 +73,33 @@ public static class SampleData
 
     /// <summary>With several linked folders.</summary>
     public static ShellViewModel SeveralShell => ShellOf(Several);
+
+    /// <summary>When a folder of many files is gone from Tidhold.</summary>
+    public static ShellViewModel DeletionsShell => ShellOf(new SampleHost
+    {
+        Status = new SyncStatus(SyncState.NeedsAgreement, [], 612, SampleHost.Now) { Pending = new PendingDeletions(612, 612, ["Archives/2024", "Archives/2025"], CanLeaveOut: true) },
+    });
+
+    /// <summary>While a folder is added, whose files are only on the computer so far.</summary>
+    public static ShellViewModel NewFolderShell
+    {
+        get
+        {
+            var host = new SampleHost
+            {
+                OnComputer =
+                [
+                    new KnownEntry("Impôts", IsFolder: true), new KnownEntry("Mots de passe", IsFolder: true), new KnownEntry("Recettes", IsFolder: true),
+                    new KnownEntry("Mots de passe/Famille.kdbx", IsFolder: false), new KnownEntry("Mots de passe/Lisez-moi.txt", IsFolder: false), new KnownEntry("Lettre.docx", IsFolder: false),
+                ],
+            };
+            var shell = ShellOf(host);
+            shell.Select(1);
+            var folders = (FoldersViewModel)shell.Pages[1].Page;
+            folders.AddFolderCommand.Execute(null);
+            return shell;
+        }
+    }
 
     /// <summary>Before there is a link.</summary>
     public static ShellViewModel UnlinkedShell => ShellOf(new SampleHost { Profile = null });

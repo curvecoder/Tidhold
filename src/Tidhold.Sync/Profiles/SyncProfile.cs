@@ -85,16 +85,15 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
     }
 
     /// <summary>
-    /// The folder above this one that is already synchronised, by this user or by another program, or null. Two links that
-    /// share files would each take the work of the other for the user's.
+    /// The folder above this one that another user or another program already synchronises, or null. Two links that share
+    /// files would each take the work of the other for the user's. Those of this user leave each other their files.
     /// </summary>
     public static async Task<string?> FindAboveAsync(string folder, SyncPlaces places, CancellationToken cancellationToken)
     {
-        // A folder of which only some files are followed does not hold what is below it.
-        var ofFiles = (await LoadAllAsync(places, cancellationToken).ConfigureAwait(false)).Where(link => link.Profile.Files.Count > 0).Select(link => link.Profile.Folder).ToList();
+        var own = (await LoadAllAsync(places, cancellationToken).ConfigureAwait(false)).Select(link => link.Profile.Folder).ToList();
         for (var above = Path.GetDirectoryName(folder); above is not null; above = Path.GetDirectoryName(above))
         {
-            if (SyncFolder.IsLinked(above) && !ofFiles.Contains(above, StringComparer.OrdinalIgnoreCase))
+            if (SyncFolder.IsLinked(above) && !own.Contains(above, StringComparer.OrdinalIgnoreCase))
             {
                 return above;
             }
@@ -133,20 +132,26 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
         }
     }
 
-    /// <summary>The folder of another link that shares files with this one, or null.</summary>
+    /// <summary>Whether another link has this very folder. Each keeps its own marks there, and there is room for one.</summary>
     /// <param name="folder">Folder to look at.</param>
-    /// <param name="isForFiles">Whether only some files of it are synchronised.</param>
     /// <param name="places">Folders of the client.</param>
     /// <param name="except">Name of the link that changes, or empty.</param>
     /// <param name="cancellationToken">Gives up the search.</param>
-    public static async Task<string?> FindOverlapAsync(string folder, bool isForFiles, SyncPlaces places, string except, CancellationToken cancellationToken)
+    public static async Task<string?> FindSameAsync(string folder, SyncPlaces places, string except, CancellationToken cancellationToken) =>
+        (await LoadAllAsync(places, cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(link => !string.Equals(link.Name, except, StringComparison.Ordinal) && Holds(link.Profile.Folder, folder) && Holds(folder, link.Profile.Folder)).Profile?.Folder;
+
+    /// <summary>The folder of a link that holds this one or is inside it, or null.</summary>
+    /// <param name="folder">Folder to look at.</param>
+    /// <param name="places">Folders of the client.</param>
+    /// <param name="cancellationToken">Gives up the search.</param>
+    public static async Task<string?> FindOverlapAsync(string folder, SyncPlaces places, CancellationToken cancellationToken)
     {
-        foreach (var (name, other) in await LoadAllAsync(places, cancellationToken).ConfigureAwait(false))
+        foreach (var (_, other) in await LoadAllAsync(places, cancellationToken).ConfigureAwait(false))
         {
             // Followed files are at the top of their folder: another link may lie below, but not in the same place.
             var isInside = Holds(other.Folder, folder) && (other.Files.Count == 0 || Holds(folder, other.Folder));
-            var isAbove = Holds(folder, other.Folder) && (!isForFiles || Holds(other.Folder, folder));
-            if (!string.Equals(name, except, StringComparison.Ordinal) && (isInside || isAbove))
+            if (isInside || Holds(folder, other.Folder))
             {
                 return other.Folder;
             }

@@ -485,8 +485,8 @@ public sealed class AccidentTests
         var inner = Path.Combine(place, "outer", "inner");
         await new Profiles.SyncProfile(new Uri("https://cloud.example.org/"), "ana", Path.Combine(place, "outer"), "PC").SaveAsync(places.ProfileFile("main"), TestContext.Current.CancellationToken);
 
-        var found = await Profiles.SyncProfile.FindOverlapAsync(inner, isForFiles: false, places, except: string.Empty, TestContext.Current.CancellationToken);
-        var other = await Profiles.SyncProfile.FindOverlapAsync(Path.Combine(place, "elsewhere"), isForFiles: false, places, except: string.Empty, TestContext.Current.CancellationToken);
+        var found = await Profiles.SyncProfile.FindOverlapAsync(inner, places, TestContext.Current.CancellationToken);
+        var other = await Profiles.SyncProfile.FindOverlapAsync(Path.Combine(place, "elsewhere"), places, TestContext.Current.CancellationToken);
         Directory.Delete(place, recursive: true);
 
         found.Should().Be(Path.Combine(place, "outer"));

@@ -54,7 +54,9 @@ you get from `Get-FileHash` on Windows or `sha256sum` on Linux. The
    to a folder: only that folder is then synchronised. If you do not see this part, ask the administrator to turn WebDAV
    on.
 2. In Tidhold Sync, give the address of Tidhold, your user name and that password.
-3. Choose the folder of the computer, then select **Link**.
+3. Choose the folder of the computer.
+4. Leave **Folder in Tidhold** empty to follow all your files, or name the only folder to follow.
+5. Select **Link**.
 
 If the folder already holds files, nothing is deleted. Tidhold Sync compares both sides, sends what the server lacks and
 receives what the computer lacks. A file that differs between the two sides is kept twice.
@@ -65,20 +67,25 @@ The first version synchronises your own files. Folders that others share with yo
 
 ![The synchronised folders](../images/sync/folders.en.png)
 
-The folder chosen at the start is the main one: it follows all your Tidhold files. You can add others, which stay where
-they are on the computer. For instance, `D:\Photos` can follow the `Photos` folder of Tidhold.
+The folder chosen at the start is the main one. Unless you chose a folder of Tidhold, it follows all your files, and each
+new folder made in Tidhold arrives there. To have it follow only one, select **Change** and choose that folder. You can add
+other folders, which stay where they are on the computer. For instance, `D:\Photos` can follow the `Photos` folder of Tidhold.
 
 1. Open **Folders**, select **Add a folder** and choose a folder of the computer.
 2. Choose the folder of Tidhold that goes with it, or type a new name to create one.
-3. Clear what you do not want to synchronise, then select **Save**.
+3. Clear the folders and files to leave out, then select **Save**. The list shows what is on the computer and in Tidhold.
+   What you clear is never sent.
 
-![The choice of the folders and of what they hold](../images/sync/folder.en.png)
+![Adding a folder, with a password database left out](../images/sync/new-folder.en.png)
 
 The files may exist on one side only. To bring a folder that is only in Tidhold to the computer, choose an empty folder in
 the first step.
 
 An added folder is no longer updated in the main one, so that you do not hold the same files twice. The copy that was
 already there stays: you can delete it, and nothing changes in Tidhold.
+
+**A folder may hold another one that is already synchronised.** Each keeps its own files: the outer one leaves out what the
+other synchronises, and its box is greyed out. Two links cannot have the very same folder.
 
 **For a single file**, such as a password database, select **Add a file**. When it is only in Tidhold, go through **Add a
 folder** and select the file in the list. The rest of its folder is neither read nor sent.
@@ -88,8 +95,8 @@ The menu of each line changes a link at any time:
 - **Change:** another place, another folder of Tidhold, or other files left out. To change the place, move the files
   first, then give the new folder: nothing is sent or downloaded again.
 - **Pause:** the other folders go on. The pause ends the next time the application starts.
-- **Remove:** the folder is no longer synchronised, and its files stay on both sides. The main folder goes on leaving it
-  out. To have it there again, change the main folder and select it.
+- **Remove:** the folder is no longer synchronised, and its files stay on both sides. The other folders go on leaving
+  it out. To have it there again, change one of them and select it.
 
 ## Free space on the computer
 
@@ -122,10 +129,24 @@ The **To check** screen gathers three situations:
 - **Changed on both sides.** The same file changed on two devices before they synchronised. Both versions are there, and
   the name of the second one holds `conflict`, the computer and the date. Open them, then choose the one to keep. The
   other goes to the trash.
-- **Deletions that wait.** Many files went away at once, or a file you synchronise alone. Tidhold Sync stops and asks for your agreement, because this is
-  sometimes a mistake or an unplugged disk.
+- **Deletions that wait.** Many files went away at once, or a file you synchronise alone. Tidhold Sync stops and asks what
+  to do, as explained below.
 - **Not synchronised.** The file is open in another program, the disk is full, or one of the two systems does not allow
   its name. The reason is under its name.
+
+### Answer for deletions that wait
+
+![Deletions that wait](../images/sync/deletions.en.png)
+
+Tidhold Sync names the folders concerned and the side they are gone from. Nothing changes until you choose:
+
+- **Put back:** the files are sent to Tidhold again, or downloaded to the computer. This is the right choice after a
+  mistake.
+- **Keep without synchronising:** the files stay where they still are, and their folder is cleared. They no longer have a
+  copy on the other side. You can select that folder again later with **Folders > Change**.
+- **Delete too:** the files are deleted on the other side. They go to the trash.
+
+The second choice is not offered for a file synchronised alone, nor when too many different folders are concerned.
 
 ## Get a deleted or replaced file back
 
@@ -165,7 +186,7 @@ The app password is asked for next, and is not shown.
 To synchronise other folders, a single file, or to leave something out:
 
 ```sh
-tidhold-sync add ~/Photos Photos
+tidhold-sync add ~/Photos Photos --without Drafts
 tidhold-sync add ~/Documents Papers --file "Passwords.kdbx"
 tidhold-sync leave-out ~/Photos Drafts/2025
 tidhold-sync change ~/Photos /mnt/disk/Photos
@@ -173,7 +194,8 @@ tidhold-sync remove ~/Photos
 tidhold-sync list
 ```
 
-Stop the synchronisation before these commands, then start it again.
+Stop the synchronisation before these commands, then start it again. When many files are gone from one side, the program
+stops and shows the three possible commands: delete too, put back, or keep without synchronising.
 
 To keep the synchronisation running, create `~/.config/systemd/user/tidhold-sync.service`:
 

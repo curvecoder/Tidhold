@@ -1,3 +1,5 @@
+using Tidhold.Sync.State;
+
 namespace Tidhold.Sync.Desktop.Link;
 
 /// <summary>What the pages ask of the desktop of the user.</summary>
@@ -11,6 +13,9 @@ internal interface IDesk
 
     /// <summary>Asks for a file, or returns null when the user gives up.</summary>
     Task<string?> PickFileAsync(string title);
+
+    /// <summary>What a folder of the computer holds, told from the folder to synchronise.</summary>
+    Task<IReadOnlyList<KnownEntry>> ReadFolderAsync(string root, string path, SyncSettings settings);
 
     /// <summary>Opens a folder in the file manager.</summary>
     Task OpenFolderAsync(string folder);

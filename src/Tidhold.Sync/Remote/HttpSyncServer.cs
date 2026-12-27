@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
+using Tidhold.Sync.State;
 
 namespace Tidhold.Sync.Remote;
 
@@ -103,6 +104,36 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     /// </summary>
     public Task<string> ReadSpaceAsync(CancellationToken cancellationToken) =>
         ReadJsonAsync("dav-sync/space", answer => answer.GetProperty("space").GetString() ?? string.Empty, cancellationToken, mayWait: false);
+
+    /// <summary>
+    /// What a folder holds, not below, or nothing when it is not there. Someone waits for it in front of a window.
+    /// </summary>
+    public async Task<IReadOnlyList<KnownEntry>> ReadFolderAsync(string path, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        using var response = await SendAsync(MakeRequest, limit, mayWait: false).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound && path.Length > 0)
+        {
+            return [];
+        }
+
+        await RefuseAsync(response, limit, HttpStatusCode.MultiStatus).ConfigureAwait(false);
+        return await limit.RunAsync(async token =>
+        {
+            var answer = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            await using (answer.ConfigureAwait(false))
+            {
+                return await DavListing.ReadAsync(answer, path, token).ConfigureAwait(false);
+            }
+        }).ConfigureAwait(false);
+
+        HttpRequestMessage MakeRequest()
+        {
+            var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), DavAddressOf(path));
+            request.Headers.Add("Depth", "1");
+            return request;
+        }
+    }
 
     public async Task<bool> CreateFolderAsync(string path, CancellationToken cancellationToken)
     {

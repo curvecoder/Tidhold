@@ -77,7 +77,7 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public bool IsReachable { get; init; } = true;
 
-    public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);
+    public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "") => Task.FromResult<LinkProblem?>(null);
 
     public Task PauseAsync(string? link = null) => Task.CompletedTask;
 
@@ -88,10 +88,10 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
         // A sample has nothing to synchronise.
     }
 
-    public void AgreeToDeletions(string link, int count)
-    {
-        // A sample has nothing to delete.
-    }
+    /// <summary>What the user answered last about deletions.</summary>
+    public DeletionAnswer? Answered { get; private set; }
+
+    public void Answer(string link, DeletionAnswer answer) => Answered = answer;
 
     public Task<bool> EndConflictAsync(string link, string path, bool keepCopy) => Task.FromResult(true);
 
@@ -105,13 +105,37 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
         _ => [],
     });
 
-    public Task<LinkProblem?> AddAsync(FolderPair pair, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);
+    public Task<IReadOnlyList<KnownEntry>> BrowseAsync(string folder, CancellationToken cancellationToken) => ListAsync(SyncProfile.DefaultName, folder);
 
-    public Task<LinkProblem?> ChangeAsync(string link, FolderPair pair, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);
+    /// <summary>What the folders of the computer hold beside what Tidhold has.</summary>
+    public IReadOnlyList<KnownEntry> OnComputer { get; init; } = [];
+
+    /// <summary>What the disk waits for before it answers.</summary>
+    public Task Disk { get; set; } = Task.CompletedTask;
+
+    public async Task<IReadOnlyList<KnownEntry>> ReadFolderAsync(string root, string path, SyncSettings settings)
+    {
+        await Disk.ConfigureAwait(true);
+        return [.. OnComputer.Where(entry => string.Equals(entry.Path[..Math.Max(entry.Path.LastIndexOf('/'), 0)], path, StringComparison.Ordinal))];
+    }
+
+    /// <summary>What was last linked or changed.</summary>
+    public FolderPair? Linked { get; private set; }
+
+    public Task<LinkProblem?> AddAsync(FolderPair pair, CancellationToken cancellationToken) => LinkAsync(pair);
+
+    public Task<LinkProblem?> ChangeAsync(string link, FolderPair pair, CancellationToken cancellationToken) => LinkAsync(pair);
 
     public Task<LinkProblem?> RemoveAsync(string link) => Task.FromResult<LinkProblem?>(null);
 
-    public Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> paths) => Task.FromResult<LinkProblem?>(null);
+    /// <summary>What the last change of the choices leaves out.</summary>
+    public IReadOnlyList<string>? LeftOut { get; private set; }
+
+    public Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack)
+    {
+        LeftOut = leftOut;
+        return Task.FromResult<LinkProblem?>(null);
+    }
 
     public Task<LinkProblem?> ChangePasswordAsync(string password, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);
 
@@ -127,7 +151,7 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public Task<LinkProblem?> DisconnectAsync() => Task.FromResult<LinkProblem?>(null);
 
-    public Task<string?> PickFolderAsync(string title) => Task.FromResult<string?>(null);
+    public Task<string?> PickFolderAsync(string title) => Task.FromResult(OnComputer.Count > 0 ? Home("Documents") : null);
 
     public Task<string?> PickFileAsync(string title) => Task.FromResult<string?>(null);
 
@@ -154,6 +178,12 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     }
 
     public static string Home(params string[] names) => string.Join('\\', ["C:", "Users", "Camille", .. names]);
+
+    private Task<LinkProblem?> LinkAsync(FolderPair pair)
+    {
+        Linked = pair;
+        return Task.FromResult<LinkProblem?>(null);
+    }
 
     private IReadOnlyList<ISyncLink> ReadLinks() => Profile is null
         ? []

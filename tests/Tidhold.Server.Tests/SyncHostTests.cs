@@ -90,7 +90,7 @@ public sealed class SyncHostTests : IDisposable
 
         var elsewhere = Path.Combine(_place.FullName, "elsewhere");
         (await host.MoveStateAsync(elsewhere, Token)).Should().BeNull();
-        await host.ExcludeAsync(SyncProfile.DefaultName, ["photos"]);
+        await host.ExcludeAsync(SyncProfile.DefaultName, ["photos"], []);
         File.Delete(FileOf("photos/a.txt"));
         await File.WriteAllTextAsync(FileOf("b.txt"), "two", Token);
         await UntilAsync(() => ChangesOf(host).Any(change => string.Equals(change.Path, "b.txt", StringComparison.Ordinal)));
@@ -120,7 +120,7 @@ public sealed class SyncHostTests : IDisposable
         await host.PauseAsync(added);
         host.Links.Select(link => link.IsPaused).Should().Equal(false, true);
         await host.ResumeAsync(added);
-        await host.ExcludeAsync(added, ["raw/a.jpg"]);
+        await host.ExcludeAsync(added, ["raw/a.jpg"], []);
         File.Delete(Path.Combine(pictures, "raw", "a.jpg"));
         await File.WriteAllTextAsync(Path.Combine(pictures, "b.jpg"), "two", Token);
         await UntilAsync(() => host.Links[1].Changes.Any(change => string.Equals(change.Path, "b.jpg", StringComparison.Ordinal)));

@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Remote;
 
 namespace Tidhold.Sync.Rounds;
@@ -25,7 +26,7 @@ internal enum SyncState
     /// <summary>The folder is not there or is another one. Nothing is done until it is back.</summary>
     FolderUnavailable,
 
-    /// <summary>Many deletions wait for the user's agreement.</summary>
+    /// <summary>Many deletions wait for the user's answer.</summary>
     NeedsAgreement,
 
     /// <summary>The folder of Tidhold that goes with this one is gone. Nothing is done until it is back or the link changes.</summary>
@@ -35,13 +36,16 @@ internal enum SyncState
 /// <summary>What the user is shown.</summary>
 /// <param name="State">What the synchronisation is doing.</param>
 /// <param name="Problems">Entries left alone.</param>
-/// <param name="Deletions">Deletions that wait for an agreement.</param>
+/// <param name="Deletions">Deletions that wait for an answer.</param>
 /// <param name="LastSuccess">End of the last round that reached the server.</param>
 /// <param name="Reason">Why it stopped, in the words of the server or of the system.</param>
 internal sealed record SyncStatus(SyncState State, IReadOnlyList<SyncProblem> Problems, int Deletions = 0, DateTimeOffset? LastSuccess = null, string? Reason = null)
 {
     /// <summary>Files kept twice because both sides changed them.</summary>
     public IReadOnlyList<string> Conflicts { get; init; } = [];
+
+    /// <summary>What waits for an answer, or null.</summary>
+    public PendingDeletions? Pending { get; init; }
 }
 
 /// <summary>
@@ -60,15 +64,15 @@ internal sealed partial class SyncRunner(
     private readonly Channel<bool> _signals = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private DateTimeOffset? _lastSuccess;
     private DateOnly? _cleanedOn;
-    private int _agreedDeletions;
+    private DeletionAnswer? _answer;
 
     /// <summary>Starts a round soon.</summary>
     public void Signal() => _signals.Writer.TryWrite(true);
 
-    /// <summary>The user agrees to as many deletions as the last status announced. The next round asks again for more.</summary>
-    public void AgreeToDeletions(int count)
+    /// <summary>What the user wants of the deletions the last status announced. The next round asks again for more.</summary>
+    public void Answer(DeletionAnswer answer)
     {
-        Interlocked.Exchange(ref _agreedDeletions, count);
+        Interlocked.Exchange(ref _answer, answer);
         Signal();
     }
 
@@ -106,10 +110,10 @@ internal sealed partial class SyncRunner(
         onStatus(new SyncStatus(SyncState.Working, [], LastSuccess: _lastSuccess));
         try
         {
-            var result = await round.RunAsync(Interlocked.Exchange(ref _agreedDeletions, 0), cancellationToken).ConfigureAwait(false);
+            var result = await round.RunAsync(Interlocked.Exchange(ref _answer, null), cancellationToken).ConfigureAwait(false);
             if (result.NeedsAgreement > 0)
             {
-                onStatus(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts });
+                onStatus(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts, Pending = result.Pending });
                 return (settings.RoundInterval, false);
             }
 
@@ -253,8 +257,9 @@ internal sealed partial class SyncRunner(
 
     private void SignalUnlessOwn(FileSystemEventArgs change)
     {
-        var name = change.Name ?? string.Empty;
-        if (!name.StartsWith(SyncFolder.OwnFolderName, StringComparison.Ordinal) && folder.IsFollowed(name.Replace(Path.DirectorySeparatorChar, '/')))
+        // Its own folder, or the one of another link inside this one.
+        var name = (change.Name ?? string.Empty).Replace(Path.DirectorySeparatorChar, '/');
+        if (!name.Split('/').Contains(SyncFolder.OwnFolderName, StringComparer.Ordinal) && folder.IsFollowed(name))
         {
             Signal();
         }

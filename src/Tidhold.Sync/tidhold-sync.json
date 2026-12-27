@@ -12,6 +12,7 @@
     "PartsFromBytes": 16777216,
     "TransferBufferBytes": 131072,
     "MaximumDeletions": 500,
+    "MaximumPlacesLeftOut": 100,
     "MaximumDeletedPercent": 50,
     "MinimumDeletionsForPercent": 10,
     "SpeedWindow": "00:00:10",

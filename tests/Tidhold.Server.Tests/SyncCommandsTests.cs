@@ -111,6 +111,29 @@ public sealed class SyncCommandsTests : IDisposable
         File.Exists(Places.ProfileFile("main")).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task Run_WhenManyFilesAreGone_PrintsCommandsForThisLinkOnTheirOwnLines()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        await RunAsync(factory, password, "connect", "https://localhost", "ana", Folder, "--name", "work");
+        await RunAsync(factory, password, "add", Path.Combine(_place.FullName, "pictures"), "Pictures", "--name", "work");
+        Directory.CreateDirectory(Path.Combine(Folder, "Album"));
+        foreach (var number in Enumerable.Range(0, 12))
+        {
+            await File.WriteAllTextAsync(Path.Combine(Folder, "Album", $"{number}.txt"), $"content {number}", Token);
+        }
+
+        await RunAsync(factory, password, "run", "--once", "--name", "work", "--folder", Folder);
+        Directory.Delete(Path.Combine(Folder, "Album"), recursive: true);
+
+        var asked = await RunAsync(factory, password, "run", "--once", "--name", "work", "--folder", Folder);
+
+        asked.Output.Split(Environment.NewLine).Should().Contain($"To send or download them again: tidhold-sync run --once --name \"work\" --folder \"{Folder}\" --put-back 13");
+        asked.Output.Should().Contain("Album").And.NotContain("??");
+    }
+
     private async Task<(int Code, string Output)> RunAsync(TidholdServerFactory factory, string password, params string[] arguments)
     {
         var output = new StringWriter();

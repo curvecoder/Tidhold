@@ -37,7 +37,7 @@
                     </Grid>
                     <TextBlock Classes="muted small" IsVisible="{Binding !IsNew}" Text="{DynamicResource folders.moveFirst}" TextWrapping="Wrap" />
                 </StackPanel>
-                <StackPanel Classes="field" IsVisible="{Binding CanChooseRemote}">
+                <StackPanel Classes="field">
                     <Label Target="RemoteFolder" Content="{DynamicResource folders.remote}" />
                     <TextBox Name="RemoteFolder" Text="{Binding RemoteFolder}" />
                     <TextBlock Classes="muted small" Text="{Binding RemoteDetail}" TextWrapping="Wrap" />
