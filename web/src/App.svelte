@@ -40,6 +40,8 @@
   import SideBar from './components/SideBar.svelte'
   import UploadPanel from './components/UploadPanel.svelte'
   import LazyView from './components/LazyView.svelte'
+  import QuestionDialog from './components/QuestionDialog.svelte'
+  import { unsavedText } from './lib/unsaved.svelte'
   import FilesScreen from './screens/FilesScreen.svelte'
   import SignInScreen from './screens/SignInScreen.svelte'
 
@@ -55,6 +57,7 @@
   let route = $state<Route>(parseRoute(location.hash))
   let session = $state<SignInState | null>(null)
   let loadError = $state('')
+  let endedUnsaved = $state(false)
   const section = $derived(sectionOf(route))
 
   // Below this width the side bar leaves the page and opens as a drawer from the menu button of the top bar.
@@ -141,10 +144,22 @@
   )
 
   // The music of one account never plays on for the next: it stops on sign-out and whenever someone else signs in.
-  const playerAccount = $derived(session?.user?.userName)
+  // So do the uploads left, the deletions shown and the last search: the next person must not see them, nor send files
+  // of someone else into their own folders. Every way out comes here, "sign out everywhere" and an ended session included.
+  const workAccount = $derived(session?.user?.userName)
+
+  function forgetWork() {
+    player.stop()
+    uploads.cancelAll()
+    uploads.clearFinished()
+    fileDeletions.reset()
+    trashDeletions.reset()
+    searchText = ''
+  }
+
   $effect(() => {
-    void playerAccount
-    return () => player.stop()
+    void workAccount
+    return forgetWork
   })
 
   // Kept by the application: the browser offers the installation once, early, whatever screen is open.
@@ -229,13 +244,13 @@
     void refreshStorage()
   })
 
-  // Closing or reloading the tab would stop the uploads that are left.
+  // Closing or reloading the tab would stop the uploads that are left, and lose the text not saved.
   $effect(() => {
-    if (!uploads.running) {
-      return
+    const warn = (event: BeforeUnloadEvent) => {
+      if (uploads.running || unsavedText.any) {
+        event.preventDefault()
+      }
     }
-
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   })
@@ -243,6 +258,7 @@
   async function refresh() {
     try {
       session = await api.state<SignInState>()
+      endedUnsaved = false
       useLanguage(pickLanguage(session.user?.language, navigator.languages, languages.map((language) => language.tag)))
       loadError = ''
     } catch (error) {
@@ -254,17 +270,30 @@
     location.hash = hrefOf(target)
   }
 
+  // The session ended elsewhere, or was ended: the screen in place would go on showing what it had read. Asked once per
+  // sign-in, so that a server that keeps refusing is not asked again and again.
+  let endChecked = false
+  api.onSignedOut = () => {
+    // The sign-in page would take the place of the text: it stays, to be copied. Once closed, the next refusal opens the sign-in page.
+    if (unsavedText.any) {
+      endedUnsaved = true
+      return
+    }
+
+    if (!endChecked && session?.user) {
+      endChecked = true
+      void refresh()
+    }
+  }
+
   async function signedIn() {
+    endChecked = false
     await refresh()
     go({ name: 'home' })
   }
 
   async function signOut() {
-    player.stop()
-    uploads.cancelAll()
-    uploads.clearFinished()
-    fileDeletions.reset()
-    trashDeletions.reset()
+    forgetWork()
     clearOwnCaches(window.caches).catch((error: unknown) => console.warn('The offline copy of the app could not be cleared.', error))
     // Signing out of this browser does not change the account's stamp, so the device is forgotten here, while still signed in.
     await forgetThisDevice(api).catch((error: unknown) => console.warn('Notifications on this device could not be turned off.', error))
@@ -277,7 +306,19 @@
   }
 
   onMount(() => {
-    const followHash = () => (route = parseRoute(location.hash))
+    // The address has already changed when the event comes: with unsaved text it goes back until the user has answered.
+    let followed = location.hash
+    const followHash = () => {
+      const wanted = location.hash
+      if (unsavedText.any && wanted !== followed) {
+        history.replaceState(history.state, '', followed === '' ? location.pathname : followed)
+        unsavedText.leave(() => (location.hash = wanted))
+        return
+      }
+
+      followed = wanted
+      route = parseRoute(wanted)
+    }
     window.addEventListener('hashchange', followHash)
     const followWidth = () => {
       narrow = narrowQuery.matches
@@ -340,7 +381,7 @@
   {:else if route.name === 'chat' && chatOn}
     {@const conversation = route.conversation}
     <LazyView part={chatScreen}>{#snippet children(ChatScreen)}<ChatScreen {chat} {conversation} error={chatError} />{/snippet}</LazyView>
-  {:else if route.name === 'not-found' || route.name === 'calendars'}
+  {:else if route.name === 'not-found' || route.name === 'calendars' || route.name === 'chat'}
     <p>{t('app.not-found')} <a href="#/">{t('app.back-to-files')}</a></p>
   {:else}
     <FilesScreen {api} {uploads} {player} path={route.name === 'files' ? route.path : ''} share={route.name === 'files' ? route.share : undefined} />
@@ -386,9 +427,12 @@
           <Icon name="activity" />
           {#if activityUnread > 0}<span class="dot-count" aria-hidden="true"></span>{/if}
         </a>
-        <AccountMenu {user} {calendarsOn} onSignOut={signOut} />
+        <AccountMenu {user} {calendarsOn} onSignOut={() => unsavedText.leave(signOut)} />
       </header>
       <main>
+        {#if endedUnsaved}
+          <p class="error" role="alert">{t('app.session-ended-unsaved')}</p>
+        {/if}
         {#if loadError}
           <p class="error" role="alert">{loadError}</p>
           <button type="button" onclick={refresh}>{t('app.try-again')}</button>
@@ -403,7 +447,8 @@
 {:else}
   <header class="visitor">
     <h1>
-      <a href="#/"><Icon name="logo" size={24} />Tidhold</a>
+      <!-- An account link takes its token out of the address without a change of page, so the logo sets the page itself. -->
+      <a href="#/" onclick={() => (route = { name: 'home' })}><Icon name="logo" size={24} />Tidhold</a>
     </h1>
   </header>
   <main>
@@ -423,6 +468,8 @@
   </main>
   {@render readinessFooter()}
 {/if}
+
+<QuestionDialog pending={unsavedText.questions} />
 
 <style>
   /* Signed in: the side bar on the left, the top bar and the screen on the right (T41). */

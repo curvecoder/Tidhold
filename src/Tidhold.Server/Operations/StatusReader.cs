@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
+using Tidhold.Server.Files;
 using Tidhold.Server.Health;
 using Tidhold.Server.Storage;
 
@@ -37,7 +38,7 @@ internal sealed class StatusReader(
         var locationStatuses = new List<DiskStatus>(locations.Count);
         foreach (var location in locations)
         {
-            locationStatuses.Add(await MeasureAsync(location.Name, location.RootPath, cancellationToken).ConfigureAwait(false));
+            locationStatuses.Add(await MeasureAsync(location.Name, location.RootPath, () => StorageLocationCatalog.IsAvailable(location), cancellationToken).ConfigureAwait(false));
         }
 
         return new ServerStatus(
@@ -46,7 +47,7 @@ internal sealed class StatusReader(
             startedAt,
             (long)(clock.GetUtcNow() - startedAt).TotalSeconds,
             [.. report.Entries.Select(entry => new CheckView(entry.Key, entry.Value.Status.ToString(), entry.Value.Description)).OrderBy(check => check.Name, StringComparer.Ordinal)],
-            await MeasureAsync("data", storage.Value.DataDirectory, cancellationToken).ConfigureAwait(false),
+            await MeasureAsync("data", storage.Value.DataDirectory, () => Directory.Exists(storage.Value.DataDirectory), cancellationToken).ConfigureAwait(false),
             locationStatuses,
             new AccountCounts(people.Sum(group => group.Count), people.Where(group => !group.IsDisabled).Sum(group => group.Count), accounts.Where(group => group.IsServiceAccount).Sum(group => group.Count)),
             alerts.Pending(),
@@ -54,11 +55,11 @@ internal sealed class StatusReader(
     }
 
     // An unplugged disk can make the reads hang: they run aside and are given up after the probe timeout of the health checks.
-    private async Task<DiskStatus> MeasureAsync(string name, string directory, CancellationToken cancellationToken)
+    private async Task<DiskStatus> MeasureAsync(string name, string directory, Func<bool> isReachable, CancellationToken cancellationToken)
     {
         try
         {
-            return await Task.Run(() => Measure(name, directory), cancellationToken)
+            return await Task.Run(() => Measure(name, directory, isReachable), cancellationToken)
                 .WaitAsync(healthSettings.Value.StorageProbeTimeout, clock, cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -69,8 +70,8 @@ internal sealed class StatusReader(
         }
     }
 
-    private DiskStatus Measure(string name, string directory) =>
-        Directory.Exists(directory)
+    private DiskStatus Measure(string name, string directory, Func<bool> isReachable) =>
+        isReachable()
             ? new DiskStatus(name, Reachable: true, disks.GetAvailableBytes(directory), disks.GetTotalBytes(directory))
             : new DiskStatus(name, Reachable: false, FreeBytes: null, TotalBytes: null);
 }

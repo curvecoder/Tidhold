@@ -10,15 +10,24 @@ internal sealed partial class MountedDriveFreeSpaceReader(ILogger<MountedDriveFr
 
     public long? GetTotalBytes(string directory) => Read(directory, drive => drive.TotalSize);
 
+    /// <summary>The deepest of <paramref name="mounts"/> that holds <paramref name="directory"/>, or null when none does.</summary>
+    internal static string? MountOf(string directory, IEnumerable<string> mounts, StringComparison comparison) =>
+        mounts.Where(mount => Holds(mount, directory, comparison)).MaxBy(mount => mount.Length);
+
+    // "/mnt/data" does not hold "/mnt/data2": the name must end where the mount does.
+    private static bool Holds(string mount, string directory, StringComparison comparison) =>
+        directory.StartsWith(mount, comparison)
+        && (directory.Length == mount.Length || Path.EndsInDirectorySeparator(mount) || directory[mount.Length] == Path.DirectorySeparatorChar || directory[mount.Length] == Path.AltDirectorySeparatorChar);
+
     private long? Read(string directory, Func<DriveInfo, long> measure)
     {
         try
         {
             var fullPath = Path.GetFullPath(directory);
             var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            var drive = DriveInfo.GetDrives()
-                .Where(candidate => candidate.IsReady && fullPath.StartsWith(candidate.RootDirectory.FullName, comparison))
-                .MaxBy(candidate => candidate.RootDirectory.FullName.Length);
+            var drives = DriveInfo.GetDrives().Where(candidate => candidate.IsReady).ToList();
+            var mount = MountOf(fullPath, drives.Select(candidate => candidate.RootDirectory.FullName), comparison);
+            var drive = drives.Find(candidate => string.Equals(candidate.RootDirectory.FullName, mount, StringComparison.Ordinal));
 
             return drive is null ? null : measure(drive);
         }

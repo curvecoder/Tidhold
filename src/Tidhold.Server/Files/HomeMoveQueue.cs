@@ -34,14 +34,24 @@ internal sealed class HomeMoveQueue : IDisposable
         return cancel;
     }
 
-    public void Unregister(Guid moveId) => _running.TryRemove(moveId, out _);
+    public void Unregister(Guid moveId)
+    {
+        lock (_gate)
+        {
+            _running.TryRemove(moveId, out _);
+        }
+    }
 
     /// <summary>Stops the copy of <paramref name="moveId"/> if it is running in this process.</summary>
     public void Cancel(Guid moveId)
     {
-        if (_running.TryGetValue(moveId, out var cancel))
+        // Under the lock of Unregister, which the worker calls before it disposes the source.
+        lock (_gate)
         {
-            cancel.Cancel();
+            if (_running.TryGetValue(moveId, out var cancel))
+            {
+                cancel.Cancel();
+            }
         }
     }
 

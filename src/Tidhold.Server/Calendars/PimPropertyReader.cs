@@ -65,6 +65,15 @@ internal sealed class PimPropertyReader(HttpContext context, int maximumObjectBy
     public static string SyncTokenOf(Guid collectionId, long revision) =>
         $"urn:tidhold:sync:{collectionId.ToString("N", CultureInfo.InvariantCulture)}:{revision.ToString(CultureInfo.InvariantCulture)}";
 
+    /// <summary>
+    /// The token of a page. During a first reading it also carries the revision that reading began at: what was removed
+    /// before was never sent, so the rest can be read even when those removals are no longer known.
+    /// </summary>
+    public static string SyncTokenOf(Guid collectionId, PimChangePage page) =>
+        page.RemovalsSince > page.Revision
+            ? string.Create(CultureInfo.InvariantCulture, $"{SyncTokenOf(collectionId, page.Revision)}-{page.RemovalsSince}")
+            : SyncTokenOf(collectionId, page.Revision);
+
     /// <summary>The media type of the objects of a kind.</summary>
     public static string MediaTypeOf(PimKind kind) => kind == PimKind.Calendar ? "text/calendar; charset=utf-8" : "text/vcard; charset=utf-8";
 
@@ -168,7 +177,7 @@ internal sealed class PimPropertyReader(HttpContext context, int maximumObjectBy
         return name switch
         {
             _ when name == ResourceType => new XElement(name, new XElement(WebDav + "collection"), new XElement(isCalendar ? CalDav + "calendar" : CardDav + "addressbook")),
-            _ when name == DisplayName => new XElement(name, opened.IsOwner ? collection.Name : $"{collection.Name} ({opened.OwnerName})"),
+            _ when name == DisplayName => new XElement(name, XmlCharacters.Keep(opened.IsOwner ? collection.Name : $"{collection.Name} ({opened.OwnerName})")),
             _ when name == Owner && opened.IsOwner => Href(name, PimPaths.PrincipalHref(context)),
             _ when name == Privileges => PrivilegeSet(PrivilegesOf(opened.Access)),
             _ when name == SupportedReports => ReportSet(isCalendar),
@@ -191,7 +200,7 @@ internal sealed class PimPropertyReader(HttpContext context, int maximumObjectBy
             _ when name == ContentType => new XElement(name, MediaTypeOf(resource.Kind)),
             _ when name == ContentLength => new XElement(name, item.Size.ToString(CultureInfo.InvariantCulture)),
             _ when name == LastModified => new XElement(name, item.ModifiedAt.ToUniversalTime().ToString("R", CultureInfo.InvariantCulture)),
-            _ when (name == CalendarData && resource.Kind == PimKind.Calendar) || (name == CardData && resource.Kind == PimKind.AddressBook) => new XElement(name, item.Data),
+            _ when (name == CalendarData && resource.Kind == PimKind.Calendar) || (name == CardData && resource.Kind == PimKind.AddressBook) => new XElement(name, XmlCharacters.Keep(item.Data)),
             _ => null,
         };
     }

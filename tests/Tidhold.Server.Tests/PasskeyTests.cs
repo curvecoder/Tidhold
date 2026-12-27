@@ -125,7 +125,7 @@ public sealed class PasskeyTests
         using (var setup = await SignedInSessionAsync(factory))
         {
             (await RegisterAsync(setup, authenticator, "Phone")).Dispose();
-            using var removed = await setup.DeleteAsync($"/api/account/passkeys/{authenticator.CredentialId}", Token);
+            using var removed = await setup.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = AccountSeeder.Password }, Token);
             removed.StatusCode.Should().Be(HttpStatusCode.NoContent);
         }
 
@@ -151,7 +151,7 @@ public sealed class PasskeyTests
 
         using var bob = await ApiSession.StartAsync(factory, Token);
         (await bob.SignInAsync("bob", AccountSeeder.Password, Token)).Dispose();
-        using var response = await bob.DeleteAsync($"/api/account/passkeys/{authenticator.CredentialId}", Token);
+        using var response = await bob.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = AccountSeeder.Password }, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -199,6 +199,36 @@ public sealed class PasskeyTests
     }
 
     [Fact]
+    public async Task Remove_WhenCurrentPasswordIsWrong_Answers400AndKeepsThePasskey()
+    {
+        using var factory = new TidholdServerFactory();
+        await factory.CreateUserAsync(UserName);
+        using var authenticator = new SoftwareAuthenticator();
+        using var session = await SignedInSessionAsync(factory);
+        (await RegisterAsync(session, authenticator, "Phone")).Dispose();
+
+        using var response = await session.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = "wrong password here" }, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await PasskeyCountAsync(factory)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Remove_WhenItWasTheLastFactor_TheSessionNoLongerCountsAsTwoFactors()
+    {
+        using var factory = new TidholdServerFactory();
+        await factory.CreateUserAsync(UserName);
+        using var authenticator = new SoftwareAuthenticator();
+        using var session = await SignedInSessionAsync(factory);
+        (await RegisterAsync(session, authenticator, "Phone")).Dispose();
+
+        (await session.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = AccountSeeder.Password }, Token)).EnsureSuccessStatusCode();
+        var state = await session.GetStateAsync(Token);
+
+        state.GetProperty("user").GetProperty("secondFactorUsed").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Remove_WhenSessionUsedOnlyThePassword_Answers403()
     {
         using var factory = new TidholdServerFactory();
@@ -210,7 +240,7 @@ public sealed class PasskeyTests
         }
 
         using var passwordOnly = await SignedInSessionAsync(factory);
-        using var response = await passwordOnly.DeleteAsync($"/api/account/passkeys/{authenticator.CredentialId}", Token);
+        using var response = await passwordOnly.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = AccountSeeder.Password }, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await PasskeyCountAsync(factory)).Should().Be(1);

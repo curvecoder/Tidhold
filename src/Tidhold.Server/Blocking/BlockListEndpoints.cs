@@ -53,6 +53,11 @@ internal static class BlockListEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: $"This network contains {protectedAddress}.");
         }
 
+        // As for an automatic ban, the transaction starts with BEGIN IMMEDIATE: two entries added at once cannot both take the
+        // last room.
+        var transaction = await database.Database.BeginTransactionAsync(context.RequestAborted).ConfigureAwait(false);
+        await using var _ = transaction.ConfigureAwait(false);
+
         // Expired rows are removed here so that they neither count against the limit nor stay invisible in the list.
         var now = timeProvider.GetUtcNow();
         await database.BlockedNetworks.Where(entry => entry.ExpiresAt != null && entry.ExpiresAt <= now)
@@ -73,6 +78,7 @@ internal static class BlockListEndpoints
         };
         database.BlockedNetworks.Add(entry);
         await database.SaveChangesAsync(context.RequestAborted).ConfigureAwait(false);
+        await transaction.CommitAsync(context.RequestAborted).ConfigureAwait(false);
         blockList.Invalidate();
 
         return TypedResults.Created(

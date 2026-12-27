@@ -24,7 +24,7 @@ internal sealed record PimPropertyFilter(string Name, bool MustBeAbsent, bool Al
 {
     public bool Matches(IReadOnlyList<ContentLine> properties)
     {
-        var values = properties.Where(property => string.Equals(property.Name, Name, StringComparison.Ordinal)).Select(property => property.Value).ToList();
+        var values = properties.Where(property => IsNamed(property.Name)).Select(property => property.Value).ToList();
         if (MustBeAbsent || values.Count == 0)
         {
             return MustBeAbsent && values.Count == 0;
@@ -33,6 +33,11 @@ internal sealed record PimPropertyFilter(string Name, bool MustBeAbsent, bool Al
         bool Holds(PimTextMatch match) => values.Exists(match.Matches);
         return TextMatches.Count == 0 || (AllOf ? TextMatches.All(Holds) : TextMatches.Any(Holds));
     }
+
+    // A name without a group stands for the property in any group, such as "item1.EMAIL" (RFC 6352 10.5.1).
+    private bool IsNamed(string property) =>
+        string.Equals(property, Name, StringComparison.Ordinal)
+        || (!Name.Contains('.', StringComparison.Ordinal) && property.EndsWith("." + Name, StringComparison.Ordinal));
 }
 
 /// <summary>

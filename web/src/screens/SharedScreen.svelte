@@ -37,7 +37,10 @@
 <ErrorText message={loading.error} />
 
 {#if managing !== null}
-  <SharePanel {api} target={{ shareId: managing.shareId }} isOwner={managing.isOwner} onClose={closePanel} />
+  <!-- A new panel for each share: it reads its share once, when it opens. -->
+  {#key managing.shareId}
+    <SharePanel {api} target={{ shareId: managing.shareId }} isOwner={managing.isOwner} onClose={closePanel} />
+  {/key}
 {/if}
 
 <section class="card">

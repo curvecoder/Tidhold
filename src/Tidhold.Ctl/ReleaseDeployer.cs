@@ -116,20 +116,24 @@ internal sealed class ReleaseDeployer(
             return await FailAsync(link + " Nothing was changed.").ConfigureAwait(false);
         }
 
-        if (await service.RunAsync(ServiceAction.Stop, cancellationToken).ConfigureAwait(false) is { } notStopped)
+        // Not interrupted from here on: a rollback given up half-way would leave the server down. Ctrl+C also reaches systemctl,
+        // while the service manager goes on with the stop, so a stop reported as failed is followed by a start too.
+        if (await service.RunAsync(ServiceAction.Stop, CancellationToken.None).ConfigureAwait(false) is { } notStopped)
         {
-            return await FailAsync($"The server could not be stopped ({notStopped}). Nothing was changed.").ConfigureAwait(false);
+            await output.WriteLineAsync($"The server could not be stopped ({notStopped}). Nothing was changed.").ConfigureAwait(false);
+            await ReportSwitchAsync(current, ServiceAction.Start, CancellationToken.None).ConfigureAwait(false);
+            return false;
         }
 
         // Checked again once the server is stopped: until then it could still plant a link, as its last act.
         if (restorer.FindLinkProblem(backup) is { } planted)
         {
             await output.WriteLineAsync(planted + " Nothing was changed.").ConfigureAwait(false);
-            await ReportSwitchAsync(current, ServiceAction.Start, cancellationToken).ConfigureAwait(false);
+            await ReportSwitchAsync(current, ServiceAction.Start, CancellationToken.None).ConfigureAwait(false);
             return false;
         }
 
-        return await RestoreAndSwitchAsync(backup, current, previous, cancellationToken).ConfigureAwait(false);
+        return await RestoreAndSwitchAsync(backup, current, previous, CancellationToken.None).ConfigureAwait(false);
     }
 
     private async Task<bool> RestoreAndSwitchAsync(string backup, ReleaseVersion current, ReleaseVersion previous, CancellationToken cancellationToken)
@@ -139,10 +143,14 @@ internal sealed class ReleaseDeployer(
         {
             aside = restorer.Restore(backup);
         }
+        catch (DatabaseNotPutBackException exception)
+        {
+            return await FailAsync($"The database could not be restored: {exception.Message} The server stays stopped.").ConfigureAwait(false);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The server is stopped: start the current release again rather than leave the service down.
-            await output.WriteLineAsync($"The database could not be restored: {exception.Message} Files named *.replaced-* beside {options.Value.DatabaseFile} hold what was set aside.").ConfigureAwait(false);
+            await output.WriteLineAsync($"The database could not be restored: {exception.Message} A copy made before the attempt, if there is one, is beside {options.Value.DatabaseFile}, named *.replaced-*.").ConfigureAwait(false);
             await ReportSwitchAsync(current, ServiceAction.Start, cancellationToken).ConfigureAwait(false);
             return false;
         }

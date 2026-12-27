@@ -45,6 +45,24 @@ public sealed class SyncEventTests
     }
 
     [Fact]
+    public async Task Stream_WhenTheFolderOfItsPasswordIsRenamed_EndsSoThatTheClientFollowsIt()
+    {
+        using var factory = new TidholdServerFactory(settings: new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Sync:KeepAliveInterval"] = "00:00:01" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Vault");
+        using var limited = await FolderDeviceAsync(factory, ana, "ana", "Vault");
+        using var stream = await OpenAsync(limited);
+        await ReadUntilAsync(stream, "event: ping");
+
+        (await ana.MoveAsync("Vault", "Archive")).EnsureSuccessStatusCode();
+        await ana.CreateFolderAsync("Vault");
+        (await ana.UploadAsync("Vault/another.txt")).Dispose();
+        await ReadUntilAsync(stream, "never sent");
+
+        (await stream.ReadLineAsync(Token)).Should().BeNull("the stream ended");
+    }
+
+    [Fact]
     public async Task Stream_WhenItsPasswordIsRevoked_Ends()
     {
         using var factory = new TidholdServerFactory(settings: new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Sync:KeepAliveInterval"] = "00:00:01" });

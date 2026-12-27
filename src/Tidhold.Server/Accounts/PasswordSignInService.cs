@@ -38,7 +38,7 @@ internal sealed class PasswordSignInService(
         }
 
         // Read inside the gate, so the failure count Identity updates is the current one.
-        var user = await users.FindByNameAsync(userName).ConfigureAwait(false);
+        var user = await FindCurrentAsync(userName, context.RequestAborted).ConfigureAwait(false);
         // A disabled account, or one still waiting for its invitation to be used, answers like a wrong password, with the
         // same hashing time, so the answer does not tell which accounts exist.
         if (user is null || user.IsDisabled || user.PasswordHash is null || await users.IsLockedOutAsync(user).ConfigureAwait(false))
@@ -87,6 +87,17 @@ internal sealed class PasswordSignInService(
 
         await lockout.AfterFailureAsync(user, result).ConfigureAwait(false);
         return failures.Fail(context, SecurityEventKind.SignInFailed);
+    }
+
+    private async Task<TidholdUser?> FindCurrentAsync(string userName, CancellationToken cancellationToken)
+    {
+        var user = await users.FindByNameAsync(userName).ConfigureAwait(false);
+        if (user is not null)
+        {
+            await lockout.ReadAgainAsync(user, cancellationToken).ConfigureAwait(false);
+        }
+
+        return user;
     }
 
     // A check that replaced the stored hash renewed the security stamp, which would end the session this check is made from

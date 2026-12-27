@@ -133,6 +133,7 @@ internal static class SecondFactorEndpoints
 
         await users.SetTwoFactorEnabledAsync(user, enabled: false).ConfigureAwait(false);
         await users.ResetAuthenticatorKeyAsync(user).ConfigureAwait(false);
+        await users.GenerateNewTwoFactorRecoveryCodesAsync(user, number: 0).ConfigureAwait(false);
 
         // The factor this session may have been opened with is gone: it no longer counts as two factors.
         await SessionRenewal.SignInAgainAsync(context, signIn, user, secondFactorUsed: false).ConfigureAwait(false);

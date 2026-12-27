@@ -30,6 +30,7 @@ internal static class CalendarRegistration
                 $"The setting {section}:ObjectsPerRead must be between 1 and {PimObjectStore.LargestRead}.")
             .Validate(options => options.MaximumImportBytes >= smallestBody, $"The setting {section}:MaximumImportBytes must be at least {smallestBody}.")
             .Validate(options => options.MaximumImportObjects >= 1, $"The setting {section}:MaximumImportObjects must be at least 1.")
+            .Validate(options => options.MaximumImportTextBytes >= smallestBody, $"The setting {section}:MaximumImportTextBytes must be at least {smallestBody}.")
             .Validate(options => options.ChangeRetentionDays >= 0, $"The setting {section}:ChangeRetentionDays cannot be negative.")
             .Validate(
                 options => options.NameMaximumLength is >= 1 and <= PimConfiguration.StoredNameMaximumLength,

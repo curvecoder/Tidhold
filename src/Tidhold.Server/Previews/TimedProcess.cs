@@ -42,16 +42,32 @@ internal static class TimedProcess
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            process.Kill(entireProcessTree: true);
+            await StopAsync(process, timeout).ConfigureAwait(false);
             return new TimedProcessOutcome(TimedProcessState.TimedOut, -1, Read(error));
         }
         catch (OperationCanceledException)
         {
-            process.Kill(entireProcessTree: true);
+            await StopAsync(process, timeout).ConfigureAwait(false);
             throw;
         }
 
         return new TimedProcessOutcome(TimedProcessState.Exited, process.ExitCode, Read(error));
+    }
+
+    // Waits for the end: the caller then reads and removes the work folder, which a program still running could change. The
+    // system ends a killed program at once, except one stuck on a disk that no longer answers.
+    private static async Task StopAsync(Process process, TimeSpan timeout)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+            using var limit = new CancellationTokenSource(timeout);
+            await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException or OperationCanceledException)
+        {
+            // It ended by itself in the last instant, or the system cannot end it. The caller treats it as failed either way.
+        }
     }
 
     private static void Keep(StringBuilder error, string? line)

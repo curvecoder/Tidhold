@@ -62,23 +62,11 @@ internal sealed class DavXml(int statusCode, Func<XmlWriter, Task> write) : IRes
         });
 
     /// <summary>The answer to LOCK: an exclusive write lock with its token, on the entry or on everything below a folder.</summary>
-    public static DavXml Lock(int statusCode, string href, string token, bool infinite, TimeSpan timeout) =>
+    public static DavXml Lock(int statusCode, DavLock taken) =>
         new(statusCode, async writer =>
         {
             await writer.WriteStartElementAsync(Prefix, "prop", Namespace).ConfigureAwait(false);
-            await writer.WriteStartElementAsync(Prefix, "lockdiscovery", Namespace).ConfigureAwait(false);
-            await writer.WriteStartElementAsync(Prefix, "activelock", Namespace).ConfigureAwait(false);
-            await WriteLockKindAsync(writer).ConfigureAwait(false);
-            await writer.WriteElementStringAsync(Prefix, "depth", Namespace, infinite ? "infinity" : "0").ConfigureAwait(false);
-            await writer.WriteElementStringAsync(Prefix, "timeout", Namespace, $"Second-{(long)timeout.TotalSeconds}").ConfigureAwait(false);
-            await writer.WriteStartElementAsync(Prefix, "locktoken", Namespace).ConfigureAwait(false);
-            await writer.WriteElementStringAsync(Prefix, "href", Namespace, token).ConfigureAwait(false);
-            await writer.WriteEndElementAsync().ConfigureAwait(false);
-            await writer.WriteStartElementAsync(Prefix, "lockroot", Namespace).ConfigureAwait(false);
-            await writer.WriteElementStringAsync(Prefix, "href", Namespace, href).ConfigureAwait(false);
-            await writer.WriteEndElementAsync().ConfigureAwait(false);
-            await writer.WriteEndElementAsync().ConfigureAwait(false);
-            await writer.WriteEndElementAsync().ConfigureAwait(false);
+            await WriteLocksAsync(writer, [taken]).ConfigureAwait(false);
             await writer.WriteEndElementAsync().ConfigureAwait(false);
         });
 
@@ -123,6 +111,7 @@ internal sealed class DavXml(int statusCode, Func<XmlWriter, Task> write) : IRes
             await writer.WriteElementStringAsync(Prefix, "quota-available-bytes", Namespace, quota.AvailableBytes.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
         }
 
+        await WriteLocksAsync(writer, resource.Locks).ConfigureAwait(false);
         await writer.WriteStartElementAsync(Prefix, "supportedlock", Namespace).ConfigureAwait(false);
         await writer.WriteStartElementAsync(Prefix, "lockentry", Namespace).ConfigureAwait(false);
         await WriteLockKindAsync(writer).ConfigureAwait(false);
@@ -131,6 +120,27 @@ internal sealed class DavXml(int statusCode, Func<XmlWriter, Task> write) : IRes
         await writer.WriteEndElementAsync().ConfigureAwait(false);
         await writer.WriteElementStringAsync(Prefix, "status", Namespace, "HTTP/1.1 200 OK").ConfigureAwait(false);
         await writer.WriteEndElementAsync().ConfigureAwait(false);
+        await writer.WriteEndElementAsync().ConfigureAwait(false);
+    }
+
+    private static async Task WriteLocksAsync(XmlWriter writer, IEnumerable<DavLock> locks)
+    {
+        await writer.WriteStartElementAsync(Prefix, "lockdiscovery", Namespace).ConfigureAwait(false);
+        foreach (var held in locks)
+        {
+            await writer.WriteStartElementAsync(Prefix, "activelock", Namespace).ConfigureAwait(false);
+            await WriteLockKindAsync(writer).ConfigureAwait(false);
+            await writer.WriteElementStringAsync(Prefix, "depth", Namespace, held.Infinite ? "infinity" : "0").ConfigureAwait(false);
+            await writer.WriteElementStringAsync(Prefix, "timeout", Namespace, string.Create(CultureInfo.InvariantCulture, $"Second-{(long)held.Remaining.TotalSeconds}")).ConfigureAwait(false);
+            await writer.WriteStartElementAsync(Prefix, "locktoken", Namespace).ConfigureAwait(false);
+            await writer.WriteElementStringAsync(Prefix, "href", Namespace, held.Token).ConfigureAwait(false);
+            await writer.WriteEndElementAsync().ConfigureAwait(false);
+            await writer.WriteStartElementAsync(Prefix, "lockroot", Namespace).ConfigureAwait(false);
+            await writer.WriteElementStringAsync(Prefix, "href", Namespace, held.RootHref).ConfigureAwait(false);
+            await writer.WriteEndElementAsync().ConfigureAwait(false);
+            await writer.WriteEndElementAsync().ConfigureAwait(false);
+        }
+
         await writer.WriteEndElementAsync().ConfigureAwait(false);
     }
 

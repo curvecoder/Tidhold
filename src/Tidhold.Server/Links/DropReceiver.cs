@@ -82,7 +82,7 @@ internal sealed partial class DropReceiver(
         {
             var budget = new DropBudget(remaining, reservation.RemainingBytes);
             var refusal = await StageAsync(context, new MultipartReader(boundary, context.Request.Body), folder, budget, staged).ConfigureAwait(false);
-            return refusal ?? await PublishAsync(context, link, folder, staged).ConfigureAwait(false);
+            return refusal ?? await PublishAsync(context, link, folder, staged, reservation).ConfigureAwait(false);
         }
         finally
         {
@@ -175,7 +175,8 @@ internal sealed partial class DropReceiver(
         _ => null,
     };
 
-    private async Task<DropOutcome> PublishAsync(HttpContext context, PublicLink link, FileAccessGrant folder, List<StagedFile> staged)
+    private async Task<DropOutcome> PublishAsync(
+        HttpContext context, PublicLink link, FileAccessGrant folder, List<StagedFile> staged, QuotaReservation reservation)
     {
         var total = staged.Sum(file => new FileInfo(file.StagedPath).Length);
 
@@ -201,9 +202,9 @@ internal sealed partial class DropReceiver(
             foreach (var file in staged)
             {
                 var length = new FileInfo(file.StagedPath).Length;
-                if (Place(file, folder.FullPath) is not { } name)
+                if (Place(file, folder) is not { } name)
                 {
-                    return DropOutcome.Refused(StatusCodes.Status409Conflict, "This folder has too many files with one of these names.") with { CountedBytes = total };
+                    return DropOutcome.Refused(StatusCodes.Status409Conflict, "This folder has too many files with one of these names.") with { CountedBytes = placed };
                 }
 
                 placed += length;
@@ -212,23 +213,34 @@ internal sealed partial class DropReceiver(
         }
         finally
         {
-            // Whatever stopped the others, the files already placed are there.
-            quotas.Added(link.OwnerId, placed);
+            // Whatever stopped the others, the files already placed are there: they are counted first, whatever follows.
+            quotas.Added(link.OwnerId, reservation, placed);
             await journal.RecordAsync(link.OwnerId, paths).ConfigureAwait(false);
+
+            // The link gets back the room of the others.
+            if (paths.Count < count)
+            {
+                await database.PublicLinks.Where(row => row.Id == link.Id)
+                    .ExecuteUpdateAsync(
+                        update => update.SetProperty(row => row.DroppedBytes, row => row.DroppedBytes - (total - placed)).SetProperty(row => row.DroppedFiles, row => row.DroppedFiles - (count - paths.Count)),
+                        CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
         }
 
         return new DropOutcome(staged.Select(file => file.Name).ToList(), StatusCodes.Status200OK, null);
     }
 
     // A taken name is never replaced: the visitor does not see the folder and must not overwrite what is in it.
-    private RelativePath? Place(StagedFile file, string folderPath)
+    private RelativePath? Place(StagedFile file, FileAccessGrant folder)
     {
         for (var number = 1; number <= MaximumNameNumber; number++)
         {
             var name = number == 1 ? file.Name : NumberedName.Of(file.Name, number, isFolder: false);
-            var target = Path.Combine(folderPath, name);
-            if (RelativePath.Parse(name, rules).Path is not { } placed)
+            var target = Path.Combine(folder.FullPath, name);
+            if (RelativePath.Parse(name, rules).Path is not { } placed || RelativePath.Parse(folder.HomePathOf(placed), rules).Path is null)
             {
+                // The name, or the path it makes in this folder, is longer than the rest of the server accepts.
                 return null;
             }
 

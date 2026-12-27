@@ -22,9 +22,15 @@
     let current = true
     answer = null
     void loading.run(async () => {
-      const found = await api.get<SearchAnswer>(`/api/files/search?q=${encodeURIComponent(text)}`)
-      if (current) {
-        answer = found
+      try {
+        const found = await api.get<SearchAnswer>(`/api/files/search?q=${encodeURIComponent(text)}`)
+        if (current) {
+          answer = found
+        }
+      } catch (error) {
+        if (current) {
+          throw error
+        }
       }
     })
     return () => (current = false)

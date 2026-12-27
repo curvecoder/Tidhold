@@ -59,6 +59,7 @@ Options and settings:
 | | `TIDHOLD_REPOSITORY` | `curvecoder/Tidhold` | GitHub repository of the releases. |
 | | `TIDHOLD_RELEASES_URL` | `https://github.com/<repository>/releases/download` | Where release files are downloaded from (`<url>/v<version>/<file>`). |
 | | `TIDHOLD_API_URL` | `https://api.github.com` | GitHub API used to find the latest release. |
+| | `TIDHOLD_APT_WAIT` | `300` | Seconds to wait while another program uses `apt`, such as the daily updates of the system. |
 
 ## Manual installation
 

@@ -11,17 +11,18 @@ internal sealed class SecondFactorSignInService(
     ClientFailureRecorder failures,
     CredentialCheckGate gate,
     AccountLockout lockout,
-    TidholdDbContext database,
-    LockdownState lockdown)
+    LockdownState lockdown,
+    UserManager<TidholdUser> users)
 {
     public Task<SignInOutcome> AuthenticatorCodeAsync(HttpContext context, SecondFactorSignInRequest request) =>
-        CheckAsync(context, () => signIn.TwoFactorAuthenticatorSignInAsync(Compact(request.Code), request.RememberMe, rememberClient: false));
+        CheckAsync(context, () => signIn.TwoFactorAuthenticatorSignInAsync(Compact(request.Code), request.RememberMe, rememberClient: false), boundByLockout: true);
 
+    // Identity throws on an empty code rather than refusing it: it is refused here, and counted as any wrong code.
     // Recovery codes are random enough that Identity does not lock the account on them. The address guard still counts failures.
     public Task<SignInOutcome> RecoveryCodeAsync(HttpContext context, RecoveryCodeSignInRequest request) =>
-        CheckAsync(context, () => signIn.TwoFactorRecoveryCodeSignInAsync(request.Code.Trim()));
+        CheckAsync(context, () => request.Code.Trim() is { Length: > 0 } code ? signIn.TwoFactorRecoveryCodeSignInAsync(code) : Task.FromResult(SignInResult.Failed), boundByLockout: false);
 
-    private async Task<SignInOutcome> CheckAsync(HttpContext context, Func<Task<SignInResult>> check)
+    private async Task<SignInOutcome> CheckAsync(HttpContext context, Func<Task<SignInResult>> check, bool boundByLockout)
     {
         // No password step, or one older than the second-factor timeout: nothing to guess against, so nothing is counted.
         var user = await signIn.GetTwoFactorAuthenticationUserAsync().ConfigureAwait(false);
@@ -37,10 +38,11 @@ internal sealed class SecondFactorSignInService(
             return new SignInOutcome(SignInOutcomeKind.AddressLocked, retryAfter);
         }
 
-        // Read again inside the gate: Identity finds the account through this request's database context, which still holds
-        // the failure count from before the wait, and a stale count lets parallel guesses escape the lockout.
-        await database.Entry(user).ReloadAsync(context.RequestAborted).ConfigureAwait(false);
-        if (user.IsDisabled)
+        // An account whose second factors were removed since the password step has no second step left to finish: a recovery
+        // code saved before an administrator was recovered must not open it (ADR 0036). While the account is locked, a code is
+        // refused without being tried, so going on does not make the lockout longer.
+        await lockout.ReadAgainAsync(user, context.RequestAborted).ConfigureAwait(false);
+        if (user.IsDisabled || !user.TwoFactorEnabled || (boundByLockout && await users.IsLockedOutAsync(user).ConfigureAwait(false)))
         {
             return failures.Fail(context, SecurityEventKind.SecondFactorFailed);
         }

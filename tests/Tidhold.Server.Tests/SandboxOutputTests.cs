@@ -72,6 +72,22 @@ public sealed class SandboxOutputTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadTextAsync_WhenTheOutputIsText_WritesNothingInTheHostileFolder()
+    {
+        var output = Path.Combine(_folder, "error.txt");
+        await File.WriteAllTextAsync(output, "The image is damaged.", Token);
+        using var watcher = new FileSystemWatcher(_folder) { EnableRaisingEvents = true };
+        var created = new List<string>();
+        watcher.Created += (_, entry) => created.Add(entry.Name ?? string.Empty);
+
+        var text = await SandboxOutput.ReadTextAsync(output, 9, Token);
+        await Task.Delay(200, Token);
+
+        text.Should().Be("The image");
+        created.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task CopyAsync_WhenTheOutputIsMissing_ReturnsFalse()
     {
         var copied = await SandboxOutput.CopyAsync(Path.Combine(_folder, "none"), Path.Combine(_folder, "copy"), Limit, Token);

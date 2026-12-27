@@ -173,16 +173,10 @@ internal static class PartialUploadEndpoints
             return Gone();
         }
 
-        // Other files may have used the room since the upload began.
-        var replaced = ReplacedBytes(grant);
-        using var reservation = await services.Quotas.ReserveAsync(grant.OwnerId, upload.Size - replaced, context.RequestAborted).ConfigureAwait(false);
-        if (reservation.RemainingBytes != long.MaxValue && upload.Size > reservation.RemainingBytes + replaced)
-        {
-            return FileEndpoints.QuotaUsedUp();
-        }
-
-        var target = new UploadTarget(grant, relative, Overwrite: true, services.Versions, preconditions, services.Journal);
-        var result = await FileEndpoints.PublishAsync(context, staged, target, replaced, originalDate, services.Quotas, services.Loggers).ConfigureAwait(false);
+        // Holds nothing yet: the publish checks the room the file needs, since other files may have used it meanwhile.
+        using var reservation = await services.Quotas.ReserveAsync(grant.OwnerId, 0, context.RequestAborted).ConfigureAwait(false);
+        var target = new UploadTarget(grant, relative, Overwrite: true, services.Versions, preconditions, services.Journal, reservation);
+        var result = await FileEndpoints.PublishAsync(context, staged, target, originalDate, services.Quotas, services.Loggers).ConfigureAwait(false);
         if (result is not Created<FileEntry>)
         {
             // The parts stay: a client may publish again once the file is free, or give the upload up.
@@ -233,9 +227,11 @@ internal static class PartialUploadEndpoints
             return (null, null, relative, failure ?? NotFound());
         }
 
-        // The home moved to another disk meanwhile: the parts stayed on the old one, and the upload starts again.
+        // The home moved to another disk meanwhile: the parts stayed on the old one, and the upload starts again. Forgotten, or
+        // it would keep one of the account's places until it expires.
         if (grant.LocationId != upload.LocationId)
         {
+            await services.Store.ForgetAsync(upload).ConfigureAwait(false);
             return (null, null, relative, Gone());
         }
 

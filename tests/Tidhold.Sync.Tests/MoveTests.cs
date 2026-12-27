@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Tidhold.Sync.Local;
 
 namespace Tidhold.Sync.Tests;
 
@@ -45,6 +46,22 @@ public sealed class MoveTests
 
         fixture.Server.Entries.Keys.Should().Equal("photo.txt");
         (await fixture.RunAsync()).Done.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Round_WhenOnlyTheCaseChangesOfAFileEditedOnTheServer_ReportsTheVersionItCannotTake()
+    {
+        using var fixture = new EngineFixture(new LocalNames(IsWindows: true, []));
+        fixture.Write("Photo.txt", "first");
+        await fixture.RunAsync();
+        File.Move(fixture.PathOf("Photo.txt"), fixture.PathOf("photo.txt"));
+        fixture.Server.Put("Photo.txt", "edited there");
+
+        await fixture.RunAsync();
+        var result = await fixture.RunAsync();
+
+        fixture.Server.Entries["Photo.txt"].Content.Should().Be("edited there");
+        result.Problems.Should().ContainSingle();
     }
 
     [Fact]

@@ -14,6 +14,7 @@ public static class FakeSandbox
         Runs,
         Hangs,
         Forges,
+        CannotStart,
     }
 
     public static string Create(string directory, Behaviour behaviour)
@@ -25,6 +26,7 @@ public static class FakeSandbox
             var action = behaviour switch
             {
                 Behaviour.Hangs => "ping -n 60 127.0.0.1 >nul",
+                Behaviour.CannotStart => "exit /b 1",
                 Behaviour.Forges => "echo not a thumbnail> \"%~3\\thumbnail.webp\"\r\nexit /b 0",
                 _ => "%*\r\nexit /b %errorlevel%",
             };
@@ -36,6 +38,7 @@ public static class FakeSandbox
         var command = behaviour switch
         {
             Behaviour.Hangs => "sleep 60",
+            Behaviour.CannotStart => "exit 1",
             Behaviour.Forges => "for work; do :; done\necho 'not a thumbnail' > \"$work/thumbnail.webp\"",
             _ => "exec \"$@\"",
         };

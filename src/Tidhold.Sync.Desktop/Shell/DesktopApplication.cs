@@ -48,15 +48,22 @@ internal sealed class DesktopApplication
             }
         };
 
-        // While the thread of the window still runs: a change under way goes on there. The end of the session comes here too.
-        lifetime.Exit += (_, _) => Finish(host.DisposeAsync().AsTask());
         var hue = application.TryGetResource("Accent", application.ActualThemeVariant, out var accent) && accent is IBrush brush ? brush : Brushes.Teal;
         _window.Icon = _tray.Icon = AppIcon.Create(hue);
         _tray.Clicked += (_, _) => Show();
         TrayIcon.SetIcons(application, [_tray]);
         _shell = Build();
         _timer = new DispatcherTimer(host.Settings.RefreshInterval, DispatcherPriority.Background, (_, _) => Refresh(_shell.ShowProgress));
-        _ = CreateSearchTimer(host.Settings, SearchUpdate);
+
+        // While the thread of the window still runs: a change under way goes on there. The end of the session comes here too.
+        var searches = CreateSearchTimer(host.Settings, SearchUpdate);
+        lifetime.Exit += (_, _) =>
+        {
+            // Nothing may read the links while they close.
+            _timer.Stop();
+            searches.Stop();
+            Finish(host.DisposeAsync().AsTask());
+        };
         _updates.Updated += (_, _) => Refresh(_shell.Show);
         host.Updated += (_, _) => Refresh(_shell.Show);
     }

@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { closeOnBack } from '../lib/back'
   import { documentErrorKey, stepZoom, zoomLevels } from '../lib/documents'
   import { contentUrl } from '../lib/files'
   import { t, tn } from '../lib/i18n.svelte'
+  import { openModal } from '../lib/modal'
   import { openPdf, type PdfDocument } from '../lib/pdf'
   import { previewUrl } from '../lib/previews'
   import DocumentPage from './DocumentPage.svelte'
@@ -13,7 +15,7 @@
 
   let { path, name, share, onClose }: { path: string; name: string; share?: string; onClose: () => void } = $props()
 
-  let dialog: HTMLDivElement | undefined = $state()
+  let dialog: HTMLDialogElement | undefined = $state()
   let stage: HTMLDivElement | undefined = $state()
   let stageWidth = $state(0)
   let attempt = $state(0)
@@ -27,9 +29,7 @@
   const widestPage = 900
   const pageWidth = $derived(Math.max(0, Math.min(stageWidth - 2 * margin, widestPage)) * zoom)
 
-  $effect(() => {
-    dialog?.focus()
-  })
+  onMount(() => openModal(dialog))
 
   $effect(() => closeOnBack(() => onClose()))
 
@@ -88,15 +88,10 @@
     reopening = true
     attempt += 1
   }
-
-  function onKey(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      onClose()
-    }
-  }
 </script>
 
-<div class="viewer" role="dialog" aria-modal="true" aria-label={t('document.label', { name })} tabindex="-1" bind:this={dialog} onkeydown={onKey}>
+<!-- Escape closes the native dialog itself, and its close event closes the viewer. -->
+<dialog class="viewer" aria-label={t('document.label', { name })} bind:this={dialog} onclose={onClose}>
   <header>
     <p class="title">
       <span class="name">{name}</span>
@@ -126,14 +121,20 @@
       {/each}
     {/if}
   </div>
-</div>
+</dialog>
 
 <style>
   .viewer {
     position: fixed;
     inset: 0;
-    z-index: 50;
     display: flex;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
     flex-direction: column;
     background: rgb(12 12 13 / 96%);
     color: #e8e8e6;

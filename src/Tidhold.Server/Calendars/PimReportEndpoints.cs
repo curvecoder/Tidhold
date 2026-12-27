@@ -108,7 +108,8 @@ internal static class PimReportEndpoints
         }
 
         var name = component is null ? null : NameOf(component);
-        return Multistatus(report.Responses(report.Objects.QueryAsync(report.Opened.Collection.Id, name, start, end)));
+        var isAbsent = component?.Element(CalDav + "is-not-defined") is not null;
+        return Multistatus(report.Responses(report.Objects.QueryAsync(report.Opened.Collection.Id, isAbsent ? null : name, isAbsent ? name : null, start, end)));
     }
 
     private static IResult CardQueryOf(PimReport report, XElement root)
@@ -126,8 +127,8 @@ internal static class PimReportEndpoints
     {
         var collection = report.Opened.Collection;
         var token = root.Element(WebDav + "sync-token")?.Value.Trim() ?? string.Empty;
-        var since = token.Length == 0 ? 0 : RevisionOf(token, collection);
-        if (since is not { } revision)
+        var start = token.Length == 0 ? new SyncStart(0, null) : StartOf(token, collection);
+        if (start is null)
         {
             return Error(StatusCodes.Status403Forbidden, WebDav + "valid-sync-token");
         }
@@ -137,8 +138,13 @@ internal static class PimReportEndpoints
             return TypedResults.BadRequest();
         }
 
-        var page = await report.Objects.ChangesAsync(collection.Id, revision, withRemovals: token.Length > 0, Math.Min(limit ?? maximumResults, maximumResults), cancellationToken)
+        var page = await report.Objects.ChangesAsync(collection.Id, start.Since, start.RemovalsSince, Math.Min(limit ?? maximumResults, maximumResults), cancellationToken)
             .ConfigureAwait(false);
+        if (page is null)
+        {
+            return Error(StatusCodes.Status403Forbidden, WebDav + "valid-sync-token");
+        }
+
         var answers = report.Batched(page.Changes, change => change.Removed ? null : change.Name, ChangeAnswer);
         if (page.Truncated)
         {
@@ -146,7 +152,7 @@ internal static class PimReportEndpoints
             answers = answers.Append(StatusResponse(collectionHref, StatusCodes.Status507InsufficientStorage));
         }
 
-        return Multistatus(answers, () => PimPropertyReader.SyncTokenOf(collection.Id, page.Revision));
+        return Multistatus(answers, () => PimPropertyReader.SyncTokenOf(collection.Id, page));
     }
 
     // A removed name, or an object deleted since its change was read, is answered 404.
@@ -171,18 +177,28 @@ internal static class PimReportEndpoints
         return true;
     }
 
-    // A token of this collection, no newer than its revision, and no older than the removals it still remembers.
-    private static long? RevisionOf(string token, PimCollection collection)
+    // Where a token goes on from. It must be one of this collection, no newer than its revision, and the removals its client
+    // does not know yet must all be remembered.
+    private static SyncStart? StartOf(string token, PimCollection collection)
     {
         var expected = SyncTokenPrefix + collection.Id.ToString("N", CultureInfo.InvariantCulture) + ":";
-        if (!token.StartsWith(expected, StringComparison.Ordinal)
-            || !long.TryParse(token.AsSpan(expected.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var revision))
+        if (!token.StartsWith(expected, StringComparison.Ordinal))
         {
             return null;
         }
 
-        return revision <= collection.Revision && revision >= collection.PrunedRevision ? revision : null;
+        var parts = token[expected.Length..].Split('-', 2);
+        if (!long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var revision)
+            || !long.TryParse(parts[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var began))
+        {
+            return null;
+        }
+
+        var removalsSince = Math.Max(revision, began);
+        return removalsSince <= collection.Revision && removalsSince >= collection.PrunedRevision ? new SyncStart(revision, removalsSince) : null;
     }
+
+    private sealed record SyncStart(long Since, long? RemovalsSince);
 
     /// <summary>
     /// The vCard version the client names on <c>address-data</c>, or null when it names none: cards are then answered as

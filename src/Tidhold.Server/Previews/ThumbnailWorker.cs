@@ -15,6 +15,10 @@ internal static class ThumbnailWorker
     public const string RequestName = "request.json";
     public const string OutputName = "thumbnail.webp";
     public const string ErrorName = "error.txt";
+
+    /// <summary>Written as soon as the process runs: without it, a failure is the one of the sandbox and not of the image.</summary>
+    public const string StartedName = "started";
+
     public const int Made = 0;
     public const int Unsupported = 3;
     public const int Failed = 4;
@@ -25,6 +29,7 @@ internal static class ThumbnailWorker
         StreamWriter error;
         try
         {
+            File.WriteAllBytes(Path.Combine(work, StartedName), []);
             error = new StreamWriter(Path.Combine(work, ErrorName));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

@@ -33,6 +33,16 @@ public sealed class FreeSpaceTests
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Be("Healthy");
     }
 
+    [Theory]
+    [InlineData("/mnt/data2/files", "/")]
+    [InlineData("/mnt/data/files", "/mnt/data")]
+    [InlineData("/mnt/data", "/mnt/data")]
+    [InlineData("/srv", "/")]
+    public void MountOf_WhenANameOnlyStartsLikeAMount_GivesTheDiskThatHoldsIt(string directory, string expected)
+    {
+        MountedDriveFreeSpaceReader.MountOf(directory, ["/", "/mnt/data"], StringComparison.Ordinal).Should().Be(expected);
+    }
+
     [Fact]
     public async Task HealthReady_WhenFreeSpaceCannotBeRead_ReturnsDegraded()
     {

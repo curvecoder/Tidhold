@@ -25,6 +25,23 @@ public sealed class BackupRestorerTests
     }
 
     [Fact]
+    public async Task Restore_WhenTheDatabaseCannotTakeItsPlace_LeavesThePreviousOne()
+    {
+        using var fixture = new BackupFixture();
+        var copy = await fixture.BackUpAsync();
+        fixture.Execute("CREATE TABLE Later (Id INTEGER)");
+        var before = await File.ReadAllBytesAsync(fixture.DatabaseFile, Token);
+        using var interruption = new CancellationTokenSource();
+        await interruption.CancelAsync();
+
+        var restore = () => fixture.Restorer.RestoreAsync(copy, force: false, interruption.Token);
+
+        await restore.Should().ThrowAsync<OperationCanceledException>();
+        (await File.ReadAllBytesAsync(fixture.DatabaseFile, Token)).Should().Equal(before);
+        Directory.EnumerateFiles(fixture.Data, "*.restoring").Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Restore_WhenTheBackupDiskIsReadOnly_RestoresFromIt()
     {
         using var fixture = new BackupFixture();

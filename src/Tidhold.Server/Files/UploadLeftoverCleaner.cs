@@ -12,25 +12,39 @@ internal sealed partial class UploadLeftoverCleaner(TidholdDbContext database, I
     public async Task RemoveLeftoversAsync(CancellationToken cancellationToken)
     {
         var locations = await database.StorageLocations.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var uploads in locations.Where(StorageLocationCatalog.IsAvailable).Select(location => Path.Combine(location.RootPath, UploadsFolder)))
+        foreach (var root in locations.Where(StorageLocationCatalog.IsAvailable).Select(location => location.RootPath))
         {
-            if (!Directory.Exists(uploads))
+            // A link to elsewhere, put there by hand, would have files outside the location deleted.
+            var uploads = Path.Combine(root, UploadsFolder);
+            if (!Directory.Exists(uploads) || FileAccessPolicy.HasLinkBelow(root, uploads))
             {
                 continue;
             }
 
-            foreach (var leftover in Directory.EnumerateFiles(uploads, "*.part"))
+            foreach (var leftover in Directory.EnumerateFiles(uploads, "*.part").ToList())
             {
-                File.Delete(leftover);
-                LogLeftoverRemoved(leftover);
+                Remove(leftover, File.Delete);
             }
 
             // A WebDAV copy of a folder stages it here, with the copier's own folder of partial files beside it.
-            foreach (var leftover in Directory.EnumerateDirectories(uploads).Where(IsPartialFolder))
+            foreach (var leftover in Directory.EnumerateDirectories(uploads).Where(IsPartialFolder).ToList())
             {
-                FolderTreeRemover.Delete(leftover);
-                LogLeftoverRemoved(leftover);
+                Remove(leftover, FolderTreeRemover.Delete);
             }
+        }
+    }
+
+    private void Remove(string leftover, Action<string> delete)
+    {
+        try
+        {
+            delete(leftover);
+            LogLeftoverRemoved(leftover);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The server must start even when a partial file is held open. It only takes disk space until the next start.
+            LogLeftoverKept(exception, leftover);
         }
     }
 
@@ -39,6 +53,9 @@ internal sealed partial class UploadLeftoverCleaner(TidholdDbContext database, I
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Removed {Path}, left by an upload that did not finish.")]
     private partial void LogLeftoverRemoved(string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Path}, left by an upload that did not finish, could not be deleted. The next start tries again.")]
+    private partial void LogLeftoverKept(Exception exception, string path);
 }
 
 /// <summary>Runs <see cref="UploadLeftoverCleaner"/> once at start, before any request is served.</summary>

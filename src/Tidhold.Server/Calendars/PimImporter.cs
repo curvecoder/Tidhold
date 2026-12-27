@@ -13,6 +13,7 @@ internal enum PimImportRefusal
     ReadOnly,
     FileTooLarge,
     TooManyObjects,
+    TextTooLong,
     NotUtf8,
     Empty,
 }
@@ -70,7 +71,7 @@ internal sealed class PimImporter(
         var needed = checkedFile.Objects.Sum(item => item.Bytes);
         using var reservation = await quotas.ReserveAsync(collection.OwnerId, needed, cancellationToken).ConfigureAwait(false);
         var outcome = await writer.WriteAsync(collection.Id, checkedFile.Objects, reservation.RemainingBytes, cancellationToken).ConfigureAwait(false);
-        quotas.Added(collection.OwnerId, Math.Max(0, outcome.AddedBytes));
+        quotas.Added(collection.OwnerId, reservation, Math.Max(0, outcome.AddedBytes));
         return new PimImportResult(null, collection.Kind, ReportOf(outcome, checkedFile.RefusedObjects));
     }
 
@@ -86,7 +87,7 @@ internal sealed class PimImporter(
             PimFileSplit split;
             try
             {
-                split = await PimFileSplitter.SplitAsync(reader, kind, limits.MaximumImportObjects, cancellationToken).ConfigureAwait(false);
+                split = await PimFileSplitter.SplitAsync(reader, kind, limits.ImportLimits(), cancellationToken).ConfigureAwait(false);
             }
             catch (DecoderFallbackException)
             {
@@ -109,6 +110,11 @@ internal sealed class PimImporter(
         if (split.TooMany)
         {
             return PimImportRefusal.TooManyObjects;
+        }
+
+        if (split.TooLong)
+        {
+            return PimImportRefusal.TextTooLong;
         }
 
         return split.Parts.Count == 0 ? PimImportRefusal.Empty : null;
@@ -147,10 +153,13 @@ internal sealed class PimImporter(
     // The object ready to store, or the reason it is refused.
     private static (PimImportObject? Item, string? Reason) Read(PimFilePart part, PimKind kind, string name, int maximumObjectBytes)
     {
-        if (part.Text is not { } text)
+        if (part.Text is not { } written)
         {
             return (null, part.Refusal);
         }
+
+        // Some programs export control characters. An event is worth more than a character nobody sees, so only that one goes.
+        var text = XmlCharacters.Keep(written);
 
         var bytes = Encoding.UTF8.GetByteCount(text);
         if (bytes > maximumObjectBytes)

@@ -357,6 +357,25 @@ public sealed class FileTransferTests
     }
 
     [Fact]
+    public async Task RemoveLeftovers_WhenAPartialFileCannotBeDeleted_DeletesTheOthersAndGoesOn()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to delete an open file.");
+        using var factory = new TidholdServerFactory();
+        using var ana = await SignInAsync(factory, "ana");
+        await ListAsync(ana, string.Empty);
+        var uploads = Directory.CreateDirectory(Path.Combine(factory.DataDirectory, "files", ".uploads")).FullName;
+        await File.WriteAllBytesAsync(Path.Combine(uploads, "b.part"), [1], Token);
+        await using var open = new FileStream(Path.Combine(uploads, "a.part"), FileMode.Create, FileAccess.Write, FileShare.None);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<UploadLeftoverCleaner>().RemoveLeftoversAsync(Token);
+        }
+
+        Directory.EnumerateFiles(uploads).Select(Path.GetFileName).Should().Equal("a.part");
+    }
+
+    [Fact]
     public async Task RemoveLeftovers_WhenAFolderCopyWasInterrupted_DeletesItsPartialFolders()
     {
         using var factory = new TidholdServerFactory();

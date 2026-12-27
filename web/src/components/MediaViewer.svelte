@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { closeOnBack } from '../lib/back'
   import { contentUrl } from '../lib/files'
   import { t } from '../lib/i18n.svelte'
+  import { openModal } from '../lib/modal'
   import { mediaUrl, stepIndex, swipeStep, type MediaItem } from '../lib/media'
   import ChevronLeft from '@lucide/svelte/icons/chevron-left'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
@@ -12,27 +14,37 @@
 
   // Starts on the file the user opened, then moves on its own.
   // svelte-ignore state_referenced_locally
-  let index = $state(start)
-  const item = $derived(items[index])
+  let path = $state(items[start].path)
+  // Followed by its path: the list changes when a file of the folder is deleted or added meanwhile.
+  const index = $derived(items.findIndex((entry) => entry.path === path))
+  const item = $derived(items[Math.max(0, index)])
   const glyph = { size: 18, strokeWidth: 1.5, 'aria-hidden': true } as const
 
-  let dialog: HTMLDivElement | undefined = $state()
+  let dialog: HTMLDialogElement | undefined = $state()
   let pointer: { x: number; y: number } | null = null
 
+  onMount(() => openModal(dialog))
+
+  // The file on screen was deleted.
   $effect(() => {
-    dialog?.focus()
+    if (index < 0) {
+      onClose()
+    }
   })
 
   $effect(() => closeOnBack(() => onClose()))
 
   function move(delta: number) {
-    index = stepIndex(index, delta, items.length)
+    path = items[stepIndex(index, delta, items.length)].path
   }
 
   function onKey(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      onClose()
-    } else if (event.key === 'ArrowRight') {
+    // On the video itself, the arrows move through the film.
+    if (event.target instanceof HTMLVideoElement) {
+      return
+    }
+
+    if (event.key === 'ArrowRight') {
       move(1)
     } else if (event.key === 'ArrowLeft') {
       move(-1)
@@ -48,15 +60,8 @@
   }
 </script>
 
-<div
-  class="viewer"
-  role="dialog"
-  aria-modal="true"
-  aria-label={t('viewer.label', { name: item.name })}
-  tabindex="-1"
-  bind:this={dialog}
-  onkeydown={onKey}
->
+<!-- Escape closes the native dialog itself, and its close event closes the viewer. -->
+<dialog class="viewer" aria-label={t('viewer.label', { name: item.name })} bind:this={dialog} onkeydown={onKey} onclose={onClose}>
   <header>
     <p class="title">
       <span class="name">{item.name}</span>
@@ -87,14 +92,20 @@
 
   <button type="button" class="icon step previous" onclick={() => move(-1)} disabled={index === 0} aria-label={t('viewer.previous')} title={t('viewer.previous')}><ChevronLeft {...glyph} /></button>
   <button type="button" class="icon step next" onclick={() => move(1)} disabled={index === items.length - 1} aria-label={t('viewer.next')} title={t('viewer.next')}><ChevronRight {...glyph} /></button>
-</div>
+</dialog>
 
 <style>
   .viewer {
     position: fixed;
     inset: 0;
-    z-index: 50;
     display: grid;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
     background: rgb(12 12 13 / 96%);

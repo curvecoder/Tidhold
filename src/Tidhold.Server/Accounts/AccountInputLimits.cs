@@ -46,6 +46,12 @@ internal sealed class AccountInputLimits(IOptions<AccountOptions> options, IOpti
             return new Dictionary<string, string[]>(StringComparer.Ordinal) { ["name"] = ["Give the passkey a name, such as the device it is on."] };
         }
 
+        // Identity throws on an empty credential rather than refusing it, as for an assertion.
+        if (string.IsNullOrWhiteSpace(request.Credential))
+        {
+            return new Dictionary<string, string[]>(StringComparer.Ordinal) { ["credential"] = ["The passkey could not be verified. Start again from this page."] };
+        }
+
         return Errors(Field("name", request.Name, passkeys.Value.NameMaximumLength), Password("currentPassword", request.CurrentPassword));
     }
 

@@ -147,6 +147,51 @@ public sealed class ServerSettingsTests
     }
 
     [Fact]
+    public async Task Reset_WhenTheDefaultDoesNotGoWithAnotherStoredValue_Answers400AndKeepsTheValue()
+    {
+        const string maximum = "Tidhold:PublicLinks:MaximumDropFilesPerLink";
+        const string perDrop = "Tidhold:PublicLinks:MaximumDropFiles";
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
+        (await SetAsync(administrator, maximum, "900000")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await SetAsync(administrator, perDrop, "800000")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        using var reset = await administrator.DeleteAsync($"/api/admin/settings/{maximum}", Token);
+
+        reset.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await reset.Content.ReadAsStringAsync(Token)).Should().Contain("MaximumDropFilesPerLink must be at least");
+        (await ListAsync(administrator))[maximum].GetProperty("value").GetString().Should().Be("900000");
+    }
+
+    [Fact]
+    public async Task Set_WhenAnotherSettingsClassWouldRefuseTheNextStart_Answers400()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
+
+        using var response = await SetAsync(administrator, "Tidhold:BlockList:MaximumEntries", "1");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync(Token)).Should().Contain("AutoBan:MaximumEntries");
+    }
+
+    [Fact]
+    public async Task Set_WhenTheOtherSettingWasChangedSinceTheStart_ComparesWithItsNewValue()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
+        using var shortened = await SetAsync(administrator, "Tidhold:BlockList:MaximumEntries", "3000");
+
+        using var response = await SetAsync(administrator, "Tidhold:AutoBan:MaximumEntries", "5000");
+
+        shortened.IsSuccessStatusCode.Should().BeTrue();
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "the server would refuse its next start");
+    }
+
+    [Fact]
     public async Task Restart_WhenAsked_StopsTheServerSoThatSystemdStartsItAgain()
     {
         var restarts = new RecordingRestart();

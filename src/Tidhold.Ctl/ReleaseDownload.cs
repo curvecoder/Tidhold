@@ -1,3 +1,5 @@
+using Tidhold.Ctl.Backups;
+
 namespace Tidhold.Ctl;
 
 /// <summary>
@@ -67,17 +69,14 @@ internal sealed class ReleaseDownload : IDisposable
             return;
         }
 
-        if (file.LinkTarget is not null || (file.Attributes & (FileAttributes.Device | FileAttributes.ReparsePoint)) != default)
-        {
-            throw new InvalidDataException($"{from} is not a regular file: download it again into a folder only root can write.");
-        }
-
-        if (file.Length > maximumSize)
+        if (file.LinkTarget is null && file.Length > maximumSize)
         {
             throw new InvalidDataException($"{from} is larger than {maximumSize} bytes ({ReleasesOptions.SectionName}:MaximumArchiveSize for archives).");
         }
 
-        var reader = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 81920, useAsync: true);
+        // Judged once open, so that nobody can put a link or a pipe there after a check, and without waiting on a pipe.
+        var reader = NoFollowFile.OpenRegular(from, maximumSize)
+            ?? throw new InvalidDataException($"{from} is not a regular file: download it again into a folder only root can write.");
         await using (reader.ConfigureAwait(false))
         {
             var writer = new FileStream(to, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 81920, useAsync: true);

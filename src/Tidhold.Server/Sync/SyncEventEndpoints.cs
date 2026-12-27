@@ -36,7 +36,7 @@ internal static class SyncEventEndpoints
         context.Response.Headers["X-Accel-Buffering"] = "no";
         // The request was signed in with this header, so it has the form the handler reads.
         var authorization = context.Request.Headers.Authorization.ToString();
-        return TypedResults.ServerSentEvents(EventsAsync(subscription, () => IsStillValidAsync(scopes, authorization), options.Value, time, context.RequestAborted));
+        return TypedResults.ServerSentEvents(EventsAsync(subscription, () => IsStillValidAsync(scopes, authorization, root.SpaceFolder), options.Value, time, context.RequestAborted));
     }
 
     private static async IAsyncEnumerable<SseItem<string>> EventsAsync(
@@ -74,7 +74,7 @@ internal static class SyncEventEndpoints
         }
     }
 
-    private static async Task<bool> IsStillValidAsync(IServiceScopeFactory scopes, string authorization)
+    private static async Task<bool> IsStillValidAsync(IServiceScopeFactory scopes, string authorization, string spaceFolder)
     {
         if (AppPasswordAuthenticationHandler.ReadCredentials(authorization[AppPasswordAuthenticationHandler.BasicPrefix.Length..]) is not var (userName, password))
         {
@@ -84,7 +84,10 @@ internal static class SyncEventEndpoints
         var scope = scopes.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
-            return await scope.ServiceProvider.GetRequiredService<AppPasswordStore>().VerifyAsync(userName, password, CancellationToken.None).ConfigureAwait(false) is { FolderDetached: false };
+            var verified = await scope.ServiceProvider.GetRequiredService<AppPasswordStore>().VerifyAsync(userName, password, CancellationToken.None).ConfigureAwait(false);
+
+            // A folder renamed since then is followed by its password, but not by this stream: the client opens another one.
+            return verified is { FolderDetached: false } && string.Equals(verified.Folder ?? string.Empty, spaceFolder, StringComparison.Ordinal);
         }
     }
 }

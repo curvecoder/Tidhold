@@ -6,8 +6,7 @@
   import { decodeText, encodeText, isMarkdown, isStrongTag, type TextFormat } from '../lib/texts'
   import ErrorText from './ErrorText.svelte'
   import MarkdownView from './MarkdownView.svelte'
-  import { PendingQuestion } from '../lib/questions.svelte'
-  import QuestionDialog from './QuestionDialog.svelte'
+  import { unsavedText } from '../lib/unsaved.svelte'
 
   let {
     api,
@@ -59,9 +58,11 @@
     }
 
     const tag = etag
+    // The user may go on typing while the file is sent: only what was sent is saved.
+    const sent = text
     const succeeded = await task.run(async () => {
       try {
-        etag = await api.save(path, new Blob([encodeText(text, format)]), tag, share)
+        etag = await api.save(path, new Blob([encodeText(sent, format)]), tag, share)
         untagged = !isStrongTag(etag)
       } catch (error) {
         // Someone saved the file since it was opened: the user chooses between their text and the newer version.
@@ -73,8 +74,8 @@
         throw error
       }
 
-      original = text
-      saved = true
+      original = sent
+      saved = text === sent
       await onSaved()
     })
     if (!succeeded) {
@@ -97,16 +98,8 @@
     }
   }
 
-  const questions = new PendingQuestion()
-
-  function close() {
-    if (!changed) {
-      onClose()
-      return
-    }
-
-    questions.ask({ title: t('editor.discard-confirm'), message: t('editor.discard-detail'), confirmLabel: t('editor.discard'), danger: true, run: onClose })
-  }
+  // Changing page, or closing the tab, asks before losing the text too.
+  $effect(() => unsavedText.watch(() => changed))
 
   onMount(() => {
     void task.run(load)
@@ -158,11 +151,9 @@
       <button type="button" onclick={save} disabled={task.busy || conflict || untagged || !changed}>{t('editor.save')}</button>
       <span class="muted" role="status">{saved ? t('editor.saved') : changed ? t('editor.unsaved') : ''}</span>
     {/if}
-    <button type="button" class="secondary" onclick={close}>{t('editor.close')}</button>
+    <button type="button" class="secondary" onclick={() => unsavedText.leave(onClose)}>{t('editor.close')}</button>
   </div>
 </section>
-
-<QuestionDialog pending={questions} />
 
 <style>
   .editor textarea {

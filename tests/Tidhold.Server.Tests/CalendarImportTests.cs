@@ -55,6 +55,21 @@ public sealed class CalendarImportTests
     }
 
     [Fact]
+    public async Task Import_WhenAnEventHoldsACharacterXmlCannotCarry_StoresItWithoutThatCharacter()
+    {
+        using var test = await PimTestAccount.StartAsync();
+        var calendar = await OwnedAsync(test.Session, "calendar");
+
+        using var response = await ImportAsync(test.Session, calendar.Id, Encoding.UTF8.GetBytes(Event("bell", extra: "DESCRIPTION:ring\u0007")));
+        var report = await ReportOf(response);
+        using var listing = await test.Client.SendAsync(Propfind(calendar.Href, "1"), Token);
+        var href = Hrefs(await MultistatusAsync(listing))[^1];
+
+        report.GetProperty("imported").GetInt32().Should().Be(1);
+        (await test.Client.GetStringAsync(new Uri(href, UriKind.Relative), Token)).Should().Contain("DESCRIPTION:ring\r\n");
+    }
+
+    [Fact]
     public async Task Import_WhenAUidIsAlreadyInTheCollection_ReplacesTheObjectAndCountsItAsUpdated()
     {
         using var test = await PimTestAccount.StartAsync();
@@ -191,6 +206,20 @@ public sealed class CalendarImportTests
         using var listing = await test.Client.SendAsync(Propfind(book.Href, "1"), Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+        Hrefs(await MultistatusAsync(listing)).Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task Import_WhenTheEventsTakeTooMuchRoomTogether_IsRefusedWith413AndStoresNothing()
+    {
+        using var test = await PimTestAccount.StartAsync(("Tidhold:Calendars:MaximumImportTextBytes", "1024"));
+        var calendar = await OwnedAsync(test.Session, "calendar");
+
+        using var response = await ImportAsync(test.Session, calendar.Id, await File.ReadAllBytesAsync(PimFileSplitterTests.FixturePath("google-calendar.ics"), Token));
+        using var listing = await test.Client.SendAsync(Propfind(calendar.Href, "1"), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+        (await response.Content.ReadAsStringAsync(Token)).Should().Contain("Split it into smaller files");
         Hrefs(await MultistatusAsync(listing)).Should().HaveCount(1);
     }
 

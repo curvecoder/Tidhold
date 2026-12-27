@@ -41,9 +41,16 @@ internal sealed partial class FileVersionStore(
     /// Moves the file the grant points at into a new version, just before it is replaced, and null when versions are switched off
     /// or the version does not fit in the owner's quota, and the file is then replaced without a version.
     /// </summary>
+    /// <param name="grant">The file.</param>
+    /// <param name="homePath">Its path in the home of its owner.</param>
+    /// <param name="replacedBy">Who replaces it.</param>
+    /// <param name="room">What the replace holds of the owner's quota.</param>
+    /// <param name="neededBytes">What it must hold for the version to stay beside the new content.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
     /// <exception cref="IOException">The file could not be moved. It is still in place and no version is recorded.</exception>
-    public Task<FileVersion?> KeepAsync(FileAccessGrant grant, string homePath, string replacedBy, CancellationToken cancellationToken) =>
-        options.Value.Enabled ? KeepAlwaysAsync(grant, homePath, replacedBy, 0, cancellationToken) : Task.FromResult<FileVersion?>(null);
+    public Task<FileVersion?> KeepAsync(
+        FileAccessGrant grant, string homePath, string replacedBy, QuotaReservation room, long neededBytes, CancellationToken cancellationToken) =>
+        options.Value.Enabled ? KeepAlwaysAsync(grant, homePath, replacedBy, room, neededBytes, cancellationToken) : Task.FromResult<FileVersion?>(null);
 
     /// <summary>Holds the file against other replaces until the returned object is disposed. See <see cref="FileReplaceGate"/>.</summary>
     public Task<IDisposable> HoldAsync(Guid ownerId, string homePath, CancellationToken cancellationToken) =>
@@ -162,7 +169,9 @@ internal sealed partial class FileVersionStore(
         if (File.Exists(grant.FullPath))
         {
             // The restored content leaves the versions as the current one joins them: only the difference needs room.
-            current = await KeepAlwaysAsync(grant, homePath, restoredBy, version.Size, cancellationToken).ConfigureAwait(false);
+            using var room = await quotas.ReserveAsync(grant.OwnerId, 0, cancellationToken).ConfigureAwait(false);
+            var difference = new FileInfo(grant.FullPath).Length - version.Size;
+            current = await KeepAlwaysAsync(grant, homePath, restoredBy, room, difference, cancellationToken).ConfigureAwait(false);
             if (current is null)
             {
                 return VersionRestoreFailure.NoRoomForCurrent;
@@ -222,20 +231,18 @@ internal sealed partial class FileVersionStore(
         return true;
     }
 
-    private async Task<FileVersion?> KeepAlwaysAsync(FileAccessGrant grant, string homePath, string replacedBy, long credit, CancellationToken cancellationToken)
+    private async Task<FileVersion?> KeepAlwaysAsync(
+        FileAccessGrant grant, string homePath, string replacedBy, QuotaReservation room, long neededBytes, CancellationToken cancellationToken)
     {
-        var file = new FileInfo(grant.FullPath);
-        var needed = Math.Max(0, file.Length - credit);
-
-        // The version stays in the account's storage: when it does not fit, the file is replaced without one.
-        using (var reservation = await quotas.ReserveAsync(grant.OwnerId, needed, cancellationToken).ConfigureAwait(false))
+        // The version stays in the account's storage: when it does not fit, the file is replaced without one. The room is held
+        // until the caller has counted the new content, so that another upload cannot take it in between.
+        if (!await quotas.TryHoldAsync(grant.OwnerId, room, neededBytes, cancellationToken).ConfigureAwait(false))
         {
-            if (reservation.RemainingBytes < needed)
-            {
-                LogNotKept(grant.OwnerId, homePath);
-                return null;
-            }
+            LogNotKept(grant.OwnerId, homePath);
+            return null;
         }
+
+        var file = new FileInfo(grant.FullPath);
 
         var version = new FileVersion
         {

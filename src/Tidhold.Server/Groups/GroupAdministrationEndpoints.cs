@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
+using Tidhold.Server.Files;
 
 namespace Tidhold.Server.Groups;
 
@@ -90,10 +91,17 @@ internal static class GroupAdministrationEndpoints
         return await TrySaveAsync(database, context.RequestAborted).ConfigureAwait(false) ? TypedResults.NoContent() : NameTaken();
     }
 
-    private static async Task<IResult> DeleteAsync(HttpContext context, Guid id, TidholdDbContext database) =>
-        await database.Groups.Where(group => group.Id == id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false) == 0
-            ? TypedResults.NotFound()
-            : TypedResults.NoContent();
+    private static async Task<IResult> DeleteAsync(HttpContext context, Guid id, TidholdDbContext database, FileLockStore locks)
+    {
+        var members = await database.GroupMembers.Where(member => member.GroupId == id).Select(member => member.UserId).ToListAsync(context.RequestAborted).ConfigureAwait(false);
+        if (await database.Groups.Where(group => group.Id == id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false) == 0)
+        {
+            return TypedResults.NotFound();
+        }
+
+        members.ForEach(locks.ForgetInSharesOfOthers);
+        return TypedResults.NoContent();
+    }
 
     private static async Task<IResult> AddMemberAsync(HttpContext context, Guid id, Guid userId, TidholdDbContext database)
     {
@@ -118,14 +126,21 @@ internal static class GroupAdministrationEndpoints
 
             // A concurrent request that added the same member first leaves the result this one asked for.
             await TrySaveAsync(database, context.RequestAborted).ConfigureAwait(false);
+
+            // The group or the account may have been deleted meanwhile, which refuses the write as well.
+            if (!await database.GroupMembers.AnyAsync(member => member.GroupId == id && member.UserId == userId, context.RequestAborted).ConfigureAwait(false))
+            {
+                return TypedResults.NotFound();
+            }
         }
 
         return TypedResults.NoContent();
     }
 
-    private static async Task<IResult> RemoveMemberAsync(HttpContext context, Guid id, Guid userId, TidholdDbContext database)
+    private static async Task<IResult> RemoveMemberAsync(HttpContext context, Guid id, Guid userId, TidholdDbContext database, FileLockStore locks)
     {
         await database.GroupMembers.Where(member => member.GroupId == id && member.UserId == userId).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
+        locks.ForgetInSharesOfOthers(userId);
         return TypedResults.NoContent();
     }
 

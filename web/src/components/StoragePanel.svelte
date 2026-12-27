@@ -112,7 +112,11 @@
     void acting.run(load)
   })
 
-  onDestroy(() => clearTimeout(refresh))
+  // An answer on its way when the screen closes must not start the refresh again.
+  onDestroy(() => {
+    latestLoad++
+    clearTimeout(refresh)
+  })
 </script>
 
 <section class="card">

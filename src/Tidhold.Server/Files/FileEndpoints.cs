@@ -189,44 +189,42 @@ internal static partial class FileEndpoints
             return refusal;
         }
 
-        var target = new UploadTarget(grant, relative, overwrite == true, versions, preconditions, journal);
-        var (result, kept) = await ReceiveAsync(context, target, files.Value, space, loggers).ConfigureAwait(false);
-        await CompleteAsync(context, target, result, kept, replaced, originalDate, quotas).ConfigureAwait(false);
+        var target = new UploadTarget(grant, relative, overwrite == true, versions, preconditions, journal, reservation);
+        var result = await ReceiveAsync(context, target, files.Value, space, quotas, loggers).ConfigureAwait(false);
+        await CompleteAsync(context, target, result, originalDate).ConfigureAwait(false);
         return result;
     }
 
     /// <summary>Puts a file that already waits whole on the disk of the home at its place, as the end of an upload does.</summary>
     internal static async Task<IResult> PublishAsync(
-        HttpContext context, string staged, UploadTarget target, long replaced, DateTimeOffset? originalDate, StorageQuotaService quotas, ILoggerFactory loggers)
+        HttpContext context, string staged, UploadTarget target, DateTimeOffset? originalDate, StorageQuotaService quotas, ILoggerFactory loggers)
     {
-        var (result, kept) = await PublishVersionedAsync(context, staged, target, loggers.CreateLogger(typeof(FileEndpoints))).ConfigureAwait(false);
-        await CompleteAsync(context, target, result, kept, replaced, originalDate, quotas).ConfigureAwait(false);
+        var result = await PublishVersionedAsync(context, staged, target, quotas, loggers.CreateLogger(typeof(FileEndpoints))).ConfigureAwait(false);
+        await CompleteAsync(context, target, result, originalDate).ConfigureAwait(false);
         return result;
     }
 
-    // What follows a file that took its place: its new tag, the quota of the owner and the journal of changes.
+    // What follows a file that took its place: its new tag and the journal of changes.
     private static async Task CompleteAsync(
-        HttpContext context, UploadTarget target, IResult result, bool kept, long replaced, DateTimeOffset? originalDate, StorageQuotaService quotas)
+        HttpContext context, UploadTarget target, IResult result, DateTimeOffset? originalDate)
     {
         var (grant, relative) = (target.Grant, target.Relative);
-        if (result is Created<FileEntry> { Value: { Size: { } size } entry })
+        if (result is Created<FileEntry> { Value: { } entry })
         {
             // The new tag lets the client save again without reading the file back first.
             context.Response.Headers.ETag = FileEntityTag.TextOf(entry.ModifiedAt, entry.Size);
             context.Response.Headers.CacheControl = "no-store, no-transform";
 
-            // Counted before the reservation ends, so that the bytes are never missing from both. A replaced file kept as a
-            // version still counts, so only an unversioned replace frees its length.
-            quotas.Added(grant.OwnerId, kept ? size : size - replaced);
             await target.Journal.RecordUploadAsync(grant.OwnerId, grant.HomePathOf(relative), FileEntityTag.TextOf(entry.ModifiedAt, entry.Size), originalDate).ConfigureAwait(false);
         }
     }
 
-    private static async Task<(IResult Result, bool Kept)> ReceiveAsync(
+    private static async Task<IResult> ReceiveAsync(
         HttpContext context,
         UploadTarget target,
         FilesOptions files,
         UploadSpace space,
+        StorageQuotaService quotas,
         ILoggerFactory loggers)
     {
         var uploads = Directory.CreateDirectory(Path.Combine(target.Grant.LocationRootPath, UploadsFolder)).FullName;
@@ -235,11 +233,11 @@ internal static partial class FileEndpoints
         {
             return await CopyBodyAsync(context.Request.Body, staged, files, space, context.RequestAborted).ConfigureAwait(false) switch
             {
-                CopyOutcome.TooLarge => (TooLarge(files.MaximumUploadBytes), false),
-                CopyOutcome.DiskFull => (DiskFull(), false),
-                CopyOutcome.QuotaUsedUp => (QuotaUsedUp(), false),
-                CopyOutcome.Interrupted => (Interrupted(), false),
-                _ => await PublishVersionedAsync(context, staged, target, loggers.CreateLogger(typeof(FileEndpoints))).ConfigureAwait(false),
+                CopyOutcome.TooLarge => TooLarge(files.MaximumUploadBytes),
+                CopyOutcome.DiskFull => DiskFull(),
+                CopyOutcome.QuotaUsedUp => QuotaUsedUp(),
+                CopyOutcome.Interrupted => Interrupted(),
+                _ => await PublishVersionedAsync(context, staged, target, quotas, loggers.CreateLogger(typeof(FileEndpoints))).ConfigureAwait(false),
             };
         }
         finally
@@ -400,22 +398,32 @@ internal static partial class FileEndpoints
     private static partial void LogReplaceRefused(ILogger logger, Exception exception, string path);
 
     // The file being replaced becomes a version first. If the new content then cannot take its place, the version goes back.
-    private static async Task<(IResult Result, bool Kept)> PublishVersionedAsync(HttpContext context, string staged, UploadTarget target, ILogger logger)
+    private static async Task<IResult> PublishVersionedAsync(
+        HttpContext context, string staged, UploadTarget target, StorageQuotaService quotas, ILogger logger)
     {
-        var (grant, relative, overwrite, versions, preconditions, journal) = target;
+        var (grant, relative, overwrite, versions, preconditions, _, room) = target;
         var homePath = grant.HomePathOf(relative);
         using var held = overwrite ? await versions.HoldAsync(grant.OwnerId, homePath, context.RequestAborted).ConfigureAwait(false) : null;
 
         // Another save may have replaced the file while this body arrived. Under the hold, no other replace can come in between.
         if (!preconditions.IsEmpty && !preconditions.Allow(grant.FullPath))
         {
-            return (WritePreconditions.Refusal(), false);
+            return WritePreconditions.Refusal();
         }
+
+        // The file it replaces, or the usage, may have changed too. What counts is what this replace frees now.
+        var size = new FileInfo(staged).Length;
+        var replaced = overwrite && new FileInfo(grant.FullPath) is { Exists: true } current ? current.Length : 0;
+        if (!await quotas.TryHoldAsync(grant.OwnerId, room, size - replaced, context.RequestAborted).ConfigureAwait(false))
+        {
+            return QuotaUsedUp();
+        }
+
         FileVersion? kept;
         try
         {
             kept = overwrite && File.Exists(grant.FullPath)
-                ? await versions.KeepAsync(grant, homePath, context.User.Identity?.Name ?? string.Empty, context.RequestAborted).ConfigureAwait(false)
+                ? await versions.KeepAsync(grant, homePath, context.User.Identity?.Name ?? string.Empty, room, size, context.RequestAborted).ConfigureAwait(false)
                 : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -423,33 +431,43 @@ internal static partial class FileEndpoints
             // Windows refuses to move a file another request is reading. A read-only file or a denied permission gives the same
             // error and would repeat: the log tells them apart. The file is still in place.
             LogReplaceRefused(logger, exception, relative.Value);
-            return (Conflict("The file is being read. Try again in a moment."), false);
+            return Conflict("The file is being read. Try again in a moment.");
         }
 
         var result = Publish(staged, grant, relative, overwrite, logger);
+        if (result is Created<FileEntry>)
+        {
+            // Counted at once, in place of what the upload held. A replaced file kept as a version still counts.
+            quotas.Added(grant.OwnerId, room, kept is null ? size - replaced : size);
+        }
+
         if (kept is null)
         {
-            return (result, false);
+            return result;
         }
 
         if (result is not Created<FileEntry>)
         {
-            try
-            {
-                await versions.ReturnAsync(kept, grant).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // Nothing is lost: the previous content stays listed as a version, which the user can restore.
-                LogReturnFailed(logger, exception, relative.Value);
-                await journal.RecordAsync(grant.OwnerId, homePath).ConfigureAwait(false);
-            }
-
-            return (result, false);
+            await PutBackAsync(target, kept, logger).ConfigureAwait(false);
+            return result;
         }
 
         await versions.TrimAsync(grant.OwnerId, homePath, CancellationToken.None).ConfigureAwait(false);
-        return (result, true);
+        return result;
+    }
+
+    private static async Task PutBackAsync(UploadTarget target, FileVersion kept, ILogger logger)
+    {
+        try
+        {
+            await target.Versions.ReturnAsync(kept, target.Grant).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Nothing is lost: the previous content stays listed as a version, which the user can restore.
+            LogReturnFailed(logger, exception, target.Relative.Value);
+            await target.Journal.RecordAsync(target.Grant.OwnerId, target.Grant.HomePathOf(target.Relative)).ConfigureAwait(false);
+        }
     }
 
     private static IResult Publish(string staged, FileAccessGrant grant, RelativePath relative, bool overwrite, ILogger logger)
@@ -529,4 +547,4 @@ internal sealed record UploadSpace(IFreeSpaceReader Reader, string Folder, long 
 }
 
 /// <summary>Where an upload goes, how a file it replaces is kept, and the condition the client set on replacing it.</summary>
-internal sealed record UploadTarget(FileAccessGrant Grant, RelativePath Relative, bool Overwrite, FileVersionStore Versions, WritePreconditions Preconditions, FileChangeJournal Journal);
+internal sealed record UploadTarget(FileAccessGrant Grant, RelativePath Relative, bool Overwrite, FileVersionStore Versions, WritePreconditions Preconditions, FileChangeJournal Journal, QuotaReservation Room);

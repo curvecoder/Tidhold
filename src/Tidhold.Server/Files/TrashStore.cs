@@ -156,8 +156,6 @@ internal sealed partial class TrashStore(
             RemoveStaging(staging);
         }
 
-        // The entry is back: its row goes first, so that a folder the file system keeps cannot be restored a second time.
-        await DropAsync(item.Id, CancellationToken.None).ConfigureAwait(false);
         RemoveItemFolder(folder);
         return restored;
     }
@@ -167,6 +165,12 @@ internal sealed partial class TrashStore(
     private async Task<TrashRestore> PlaceAsync(TrashItem item, string source, FileAccessGrant parent, HomePathFollower follower, CancellationToken cancellationToken)
     {
         using var held = await follower.HoldAsync(parent.OwnerId, cancellationToken).ConfigureAwait(false);
+        if (!await database.TrashItems.AnyAsync(entry => entry.Id == item.Id, cancellationToken).ConfigureAwait(false))
+        {
+            // Another request restored it while this one copied it from its disk: a second copy would be outside the quota.
+            return new TrashRestore(null, TrashRestoreFailure.FilesGone);
+        }
+
         if (!CreateParent(parent.FullPath))
         {
             return new TrashRestore(null, TrashRestoreFailure.ParentIsAFile);
@@ -182,6 +186,9 @@ internal sealed partial class TrashStore(
         // A share or link still naming the free path belongs to an entry that left without being forgotten. The restored entry
         // must not inherit it, and the disk has changed already, so this runs even when the client has left.
         await follower.ForgetAsync(parent.OwnerId, path, CancellationToken.None).ConfigureAwait(false);
+
+        // The entry is back: its row goes while the home is held, so that it cannot be restored a second time.
+        await DropAsync(item.Id, CancellationToken.None).ConfigureAwait(false);
         return new TrashRestore(path, null);
     }
 

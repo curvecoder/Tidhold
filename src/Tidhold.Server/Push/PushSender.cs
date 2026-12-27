@@ -47,7 +47,7 @@ internal sealed partial class PushSender(IHttpClientFactory clients, IOptions<Pu
         timeout.CancelAfter(settings.SendTimeout);
         try
         {
-            using var response = await clients.CreateClient(HttpClientName).SendAsync(request, timeout.Token).ConfigureAwait(false);
+            using var response = await clients.CreateClient(HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (response.IsSuccessStatusCode)
             {
                 return PushOutcome.Delivered;

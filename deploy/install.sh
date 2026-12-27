@@ -44,4 +44,8 @@ systemctl enable tidhold
 
 export Tidhold__Releases__InstallDirectory="$root"
 export TIDHOLDCTL_SETTINGS=/etc/tidhold/tidholdctl.json
-"$release/ctl/tidholdctl" update "$archive"
+# Run from a folder under /opt/tidhold, as an update does: /tmp, where archives are often extracted, may be noexec.
+ctl=$(mktemp -d "$root/.ctl-XXXXXX")
+trap 'rm -rf "$ctl"' EXIT
+cp -a "$release/ctl/." "$ctl/"
+"$ctl/tidholdctl" update "$archive"

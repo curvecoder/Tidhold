@@ -96,11 +96,16 @@ export function safeHref(href: string): string | null {
   const trimmed = href.trim()
 
   // A relative address has no scheme and would open a page of Tidhold itself, which a document has no reason to link.
-  if (!URL.canParse(trimmed)) {
-    return null
-  }
+  // Safari before version 17 has no URL.canParse.
+  try {
+    return safeSchemes.has(new URL(trimmed).protocol) ? trimmed : null
+  } catch (error) {
+    if (error instanceof TypeError) {
+      return null
+    }
 
-  return safeSchemes.has(new URL(trimmed).protocol) ? trimmed : null
+    throw error
+  }
 }
 
 const marks: readonly { mark: string; kind: 'strong' | 'em' | 'code' }[] = [
@@ -143,7 +148,7 @@ function closingMarkOf(scanner: InlineScanner, index: number, mark: string): num
 }
 
 function linkAt(scanner: InlineScanner, index: number): { inline: Inline; end: number } | null {
-  const close = scanner.next('](', index)
+  const close = scanner.closingBracketOf(index)
   const end = close < 0 ? -1 : scanner.closingParenthesisOf(close + 1)
   if (end < 0 || end - close - 2 > maximumLinkLength) {
     return null
@@ -163,6 +168,7 @@ class InlineScanner {
   readonly text: string
   readonly #next = new Map<string, number>()
   #closing: Int32Array | null = null
+  #brackets: Int32Array | null = null
 
   constructor(text: string) {
     this.text = text
@@ -183,23 +189,29 @@ class InlineScanner {
     return found
   }
 
+  /** The bracket that closes the one at the position, or -1: the text of a link ends there, not at a later link of the line. */
+  closingBracketOf(open: number): number {
+    this.#brackets ??= matchPairs(this.text, '[', ']')
+    return this.#brackets[open]
+  }
+
   /**
    * The parenthesis that closes the one at the position, or -1. The address may hold parentheses of its own, as in
    * javascript:alert(1), so the link ends at the one that balances them. All pairs are matched in one pass.
    */
   closingParenthesisOf(open: number): number {
-    this.#closing ??= matchParentheses(this.text)
+    this.#closing ??= matchPairs(this.text, '(', ')')
     return this.text[open] === '(' ? this.#closing[open] : -1
   }
 }
 
-function matchParentheses(text: string): Int32Array {
+function matchPairs(text: string, opening: string, end: string): Int32Array {
   const closing = new Int32Array(text.length).fill(-1)
   const opened: number[] = []
   for (let index = 0; index < text.length; index++) {
-    if (text[index] === '(') {
+    if (text[index] === opening) {
       opened.push(index)
-    } else if (text[index] === ')') {
+    } else if (text[index] === end) {
       const match = opened.pop()
       if (match !== undefined) {
         closing[match] = index

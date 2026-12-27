@@ -36,11 +36,11 @@ internal static class NameClashes
                 return false;
             }
 
-            // The computer holds the name in another case. Agreed on, it is a rename made here, which the plan sends. New, it
-            // is a rename or a second file made elsewhere: it waits until the name is free.
+            // The computer holds the name in another case. Agreed on, it is a rename made here, which the plan sends. New, or
+            // changed on the server since, it is another version this computer has no place for: it waits until the name is free.
             if (onDisk.Contains(path))
             {
-                return !agreed.ContainsKey(path);
+                return !agreed.TryGetValue(path, out var known) || (known.Kind == EntryKind.File && !string.Equals(known.Tag, remote[path].Tag, StringComparison.Ordinal));
             }
 
             return byName.Contains(path) && !first.Contains(path);

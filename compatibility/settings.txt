@@ -66,6 +66,7 @@ Tidhold:Calendars:Enabled
 Tidhold:Calendars:MaximumCollectionsPerAccount
 Tidhold:Calendars:MaximumImportBytes
 Tidhold:Calendars:MaximumImportObjects
+Tidhold:Calendars:MaximumImportTextBytes
 Tidhold:Calendars:MaximumMultigetHrefs
 Tidhold:Calendars:MaximumObjectBytes
 Tidhold:Calendars:MaximumObjectsPerCollection

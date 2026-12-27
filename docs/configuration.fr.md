@@ -609,6 +609,7 @@ Si vous désactivez ce module, ses routes n'existent plus et l'interface masque 
 | `Tidhold:Calendars:NameMaximumLength` | `100` | Longueur maximale du nom d'un agenda ou d'un carnet d'adresses, en caractères. De 1 à 200. |
 | `Tidhold:Calendars:MaximumImportBytes` | `10485760` | Taille maximale, en octets, d'un fichier `.ics` ou `.vcf` importé depuis l'écran **Agendas et contacts**. Le serveur garde le fichier en mémoire pendant qu'il le découpe. Un fichier plus gros est refusé avec 413. Minimum : 1024. Réglage sensible. |
 | `Tidhold:Calendars:MaximumImportObjects` | `10000` | Nombre maximal d'événements, de tâches ou de fiches dans un fichier importé. S'il y en a plus, le fichier est refusé avec 413 et rien n'est enregistré. Minimum : 1. Réglage sensible. |
+| `Tidhold:Calendars:MaximumImportTextBytes` | `33554432` | Place maximale, en octets, que peuvent prendre ensemble les événements d'un fichier importé. Chaque événement est enregistré avec sa propre copie des fuseaux horaires qu'il utilise : les événements occupent donc plus de place que le fichier, et ils restent en mémoire jusqu'à leur enregistrement. Au-delà, le fichier est refusé avec 413 et rien n'est enregistré. Minimum : 1024. Réglage sensible. |
 
 ## Activité
 
@@ -692,7 +693,7 @@ plusieurs. Si vous n'en configurez aucun, les alertes sont seulement inscrites a
 | `Tidhold:Notifications:Ntfy:AccessToken` | vide | Jeton d'accès, si le sujet est protégé. Le diagnostic ne l'affiche jamais. |
 | `Tidhold:Notifications:Email:Host` | vide | Nom du serveur de messagerie. Laissez vide pour ne pas utiliser l'e-mail. |
 | `Tidhold:Notifications:Email:Port` | `587` | Port du serveur de messagerie : 587 pour STARTTLS, 465 pour TLS dès la connexion. |
-| `Tidhold:Notifications:Email:Security` | `StartTls` | Sécurité de la connexion : `StartTls`, `SslOnConnect` ou `None`. `None` est refusé si un mot de passe est renseigné. |
+| `Tidhold:Notifications:Email:Security` | `StartTls` | Sécurité de la connexion : `StartTls`, `SslOnConnect` ou `None`. Avec un mot de passe, seuls les deux premiers sont acceptés. |
 | `Tidhold:Notifications:Email:UserName` | vide | Compte sur le serveur de messagerie. Laissez vide si ce serveur ne demande pas d'authentification. |
 | `Tidhold:Notifications:Email:Password` | vide | Mot de passe de ce compte. Le diagnostic ne l'affiche jamais. |
 | `Tidhold:Notifications:Email:From` | vide | Adresse d'expédition des alertes et des résumés d'activité envoyés aux utilisateurs. Obligatoire si `Host` est renseigné. |

@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Tidhold.Server.Previews;
 
 /// <summary>
@@ -15,11 +17,7 @@ internal static class SandboxOutput
     /// <returns>False, leaving no copy, when the output is missing, is not a regular file, is empty or is over the limit.</returns>
     public static async Task<bool> CopyAsync(string output, string copy, long maximumBytes, CancellationToken cancellationToken)
     {
-        var entry = new FileInfo(output);
-
-        // FileInfo describes the entry itself, not what a link points to. A named pipe reports a length of zero: refusing
-        // empty files keeps the server from opening one, which would block until something writes to it.
-        if (!entry.Exists || entry.LinkTarget is not null || (entry.Attributes & NotARegularFile) != FileAttributes.None || entry.Length == 0 || entry.Length > maximumBytes)
+        if (!IsReadable(output, maximumBytes))
         {
             return false;
         }
@@ -27,7 +25,12 @@ internal static class SandboxOutput
         var copied = false;
         try
         {
-            copied = await CopyWithinLimitAsync(entry.FullName, copy, maximumBytes, cancellationToken).ConfigureAwait(false);
+            var to = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferBytes, useAsync: true);
+            await using (to.ConfigureAwait(false))
+            {
+                copied = await CopyWithinLimitAsync(output, to, maximumBytes, cancellationToken).ConfigureAwait(false);
+            }
+
             return copied;
         }
         finally
@@ -42,47 +45,45 @@ internal static class SandboxOutput
     /// <summary>The text of <paramref name="output"/>, cut to <paramref name="maximumCharacters"/>. Empty when it is not a regular file.</summary>
     public static async Task<string> ReadTextAsync(string output, int maximumCharacters, CancellationToken cancellationToken)
     {
-        var copy = output + "." + Guid.NewGuid().ToString("N") + ".read";
-        if (!await CopyAsync(output, copy, (long)maximumCharacters * 4, cancellationToken).ConfigureAwait(false))
+        var maximumBytes = (long)maximumCharacters * 4;
+        using var kept = new MemoryStream();
+        if (!IsReadable(output, maximumBytes) || !await CopyWithinLimitAsync(output, kept, maximumBytes, cancellationToken).ConfigureAwait(false))
         {
             return string.Empty;
         }
 
-        try
-        {
-            var text = await File.ReadAllTextAsync(copy, cancellationToken).ConfigureAwait(false);
-            return text.Length > maximumCharacters ? text[..maximumCharacters] : text;
-        }
-        finally
-        {
-            File.Delete(copy);
-        }
+        var text = Encoding.UTF8.GetString(kept.ToArray());
+        return text.Length > maximumCharacters ? text[..maximumCharacters] : text;
     }
 
-    private static async Task<bool> CopyWithinLimitAsync(string output, string copy, long maximumBytes, CancellationToken cancellationToken)
+    // FileInfo describes the entry itself, not what a link points to. A named pipe reports a length of zero: refusing empty
+    // files keeps the server from opening one, which would block until something writes to it.
+    private static bool IsReadable(string output, long maximumBytes) =>
+        new FileInfo(output) is { Exists: true, LinkTarget: null } entry
+        && (entry.Attributes & NotARegularFile) == FileAttributes.None
+        && entry.Length > 0
+        && entry.Length <= maximumBytes;
+
+    private static async Task<bool> CopyWithinLimitAsync(string output, Stream to, long maximumBytes, CancellationToken cancellationToken)
     {
         var from = new FileStream(output, FileMode.Open, FileAccess.Read, FileShare.Read, BufferBytes, useAsync: true);
         await using (from.ConfigureAwait(false))
         {
-            var to = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferBytes, useAsync: true);
-            await using (to.ConfigureAwait(false))
+            var buffer = new byte[BufferBytes];
+            long total = 0;
+            int read;
+            while ((read = await from.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
             {
-                var buffer = new byte[BufferBytes];
-                long total = 0;
-                int read;
-                while ((read = await from.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                total += read;
+                if (total > maximumBytes)
                 {
-                    total += read;
-                    if (total > maximumBytes)
-                    {
-                        return false;
-                    }
-
-                    await to.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    return false;
                 }
 
-                return total > 0;
+                await to.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
             }
+
+            return total > 0;
         }
     }
 }

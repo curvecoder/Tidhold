@@ -15,12 +15,25 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
     // The oldest date the disks of both systems can hold.
     private static readonly DateTime FirstDate = new(1980, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-    public Task<bool> RunAsync(SyncOperation operation, CancellationToken cancellationToken)
+    public async Task<bool> RunAsync(SyncOperation operation, CancellationToken cancellationToken)
     {
         // Before each operation: a disk can go away in the middle of a round, and what is written in its empty place would
         // look deleted once it is back.
         CheckFolder();
-        return operation.Action switch
+        try
+        {
+            return await ApplyAsync(operation, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The file is not to blame when its whole folder went away.
+            CheckFolder();
+            throw;
+        }
+    }
+
+    private Task<bool> ApplyAsync(SyncOperation operation, CancellationToken cancellationToken) =>
+        operation.Action switch
         {
             SyncAction.Agree => Task.FromResult(AgreeOnFolder(operation.Path)),
             SyncAction.Forget => Task.FromResult(Forget(operation.Path)),
@@ -34,7 +47,6 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
             SyncAction.DeleteRemote => DeleteRemoteAsync(operation, cancellationToken),
             _ => Task.FromResult(SetLocalAside(operation.Path)),
         };
-    }
 
     /// <summary>Stops the round unless the folder is the one that was synchronised.</summary>
     public void CheckFolder()
@@ -110,7 +122,20 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
         }
         finally
         {
+            Discard(incoming);
+        }
+    }
+
+    private static void Discard(string incoming)
+    {
+        try
+        {
             File.Delete(incoming);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Its disk went away, or another program reads it. The next start cleans this folder, and an exception here would
+            // hide the one that says what really happened.
         }
     }
 
@@ -134,6 +159,12 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
 
             if (await HaveSameContentAsync(path, incoming, cancellationToken).ConfigureAwait(false))
             {
+                if (!SyncFolder.IsUnchanged(path, operation.Stamp))
+                {
+                    // Written during the download or the comparison: what was compared may be neither version.
+                    return false;
+                }
+
                 var hash = await HashOfAsync(incoming, cancellationToken).ConfigureAwait(false);
                 database.Agree(operation.Path, new AgreedEntry(EntryKind.File, operation.Stamp, operation.Tag, hash));
                 return true;
@@ -145,7 +176,7 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
         }
         finally
         {
-            File.Delete(incoming);
+            Discard(incoming);
         }
     }
 
@@ -294,12 +325,14 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
 
     private async Task<bool> HaveSameContentAsync(string left, string right, CancellationToken cancellationToken)
     {
-        if (new FileInfo(left).Length != new FileInfo(right).Length)
+        var length = new FileInfo(left).Length;
+        if (length != new FileInfo(right).Length)
         {
             return false;
         }
 
-        if (new FileInfo(left).Length == 0)
+        // Nothing to read, and a program that keeps its new file open would refuse it.
+        if (length == 0)
         {
             return true;
         }
@@ -312,15 +345,18 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
             {
                 var buffers = (First: new byte[settings.TransferBufferBytes], Second: new byte[settings.TransferBufferBytes]);
                 int read;
-                while ((read = await first.ReadAtLeastAsync(buffers.First, buffers.First.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false)) > 0)
+                do
                 {
+                    read = await first.ReadAtLeastAsync(buffers.First, buffers.First.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
                     var other = await second.ReadAtLeastAsync(buffers.Second, buffers.Second.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
                     if (!buffers.First.AsSpan(0, read).SequenceEqual(buffers.Second.AsSpan(0, other)))
                     {
                         return false;
                     }
                 }
+                while (read == buffers.First.Length);
 
+                // Both ended at the same place: a file cut short meanwhile is not taken for the whole one.
                 return true;
             }
         }

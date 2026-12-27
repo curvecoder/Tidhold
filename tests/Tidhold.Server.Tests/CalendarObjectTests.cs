@@ -93,6 +93,17 @@ public sealed class CalendarObjectTests
     }
 
     [Fact]
+    public async Task Put_WhenTheTextHoldsACharacterXmlCannotCarry_IsRefused()
+    {
+        using var test = await PimTestAccount.StartAsync();
+        var calendar = await FirstCollectionAsync(test.Client, "/dav-calendars/");
+
+        using var response = await test.Client.SendAsync(Put($"{calendar}bell.ics", Event("bell", extra: "DESCRIPTION:ring\u0007"), create: true), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task Put_WhenAnotherObjectHasTheSameUid_IsRefusedWithNoUidConflict()
     {
         using var test = await PimTestAccount.StartAsync();

@@ -157,6 +157,33 @@ public sealed class SecondFactorTests
         secondUse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(";")]
+    public async Task RecoveryCode_WhenBlankOnceAllAreUsed_DoesNotSignIn(string code)
+    {
+        // Identity keeps the codes in one text, which is empty once the last one is used: an empty code would be found in it.
+        using var factory = new TidholdServerFactory(Settings(("Tidhold:Accounts:RecoveryCodeCount", "1")));
+        await factory.CreateUserAsync(UserName);
+        string lastCode;
+        using (var setup = await SignedInSessionAsync(factory))
+        {
+            lastCode = (await setup.EnableAuthenticatorAsync(Token)).RecoveryCodes[0];
+        }
+
+        using var owner = await ApiSession.StartAsync(factory, Token);
+        (await owner.SignInAsync(UserName, AccountSeeder.Password, Token)).Dispose();
+        using var used = await owner.PostAsync("/api/auth/sign-in/recovery-code", new { code = lastCode }, Token);
+        using var intruder = await ApiSession.StartAsync(factory, Token);
+        (await intruder.SignInAsync(UserName, AccountSeeder.Password, Token)).Dispose();
+
+        using var response = await intruder.PostAsync("/api/auth/sign-in/recovery-code", new { code }, Token);
+
+        used.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
     [Fact]
     public async Task Disable_WhenCurrentPasswordIsWrong_Answers400AndKeepsTwoFactorOn()
     {

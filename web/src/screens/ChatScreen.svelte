@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import { conversationName, noticeOf, type Chat } from '../lib/chat.svelte'
   import type { ChatMessage, ChatPerson } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
@@ -19,12 +19,15 @@
   let { chat, conversation, error = '' }: { chat: Chat; conversation?: string; error?: string } = $props()
 
   const task = new Task()
+  const sending = new Task()
   let creating = $state(false)
   let inviting = $state(false)
   let title = $state('')
   let chosenUsers = $state<string[]>([])
   let chosenGroups = $state<string[]>([])
   let draft = $state('')
+  /** The text not sent yet in the conversations that are not on screen. */
+  const drafts = new Map<string, string>()
   let thread = $state<HTMLOListElement | undefined>()
   /** The question asked before leaving or removing someone, or null. */
   let confirming = $state<{ action: 'leave' } | { action: 'remove'; person: ChatPerson } | null>(null)
@@ -39,23 +42,40 @@
     const id = conversation
     inviting = false
     if (id === undefined) {
-      chat.close()
       return
     }
 
-    void task.run(() => chat.open(id))
+    draft = drafts.get(id) ?? ''
+    drafts.delete(id)
+    // Only the address decides what is open: the state the opening reads must not start it again.
+    untrack(() => void task.run(() => chat.open(id)))
+    // Closed when the reader moves on, so that what arrives next counts as unread. The text typed there waits for its return.
+    return () => {
+      drafts.set(id, untrack(() => draft))
+      chat.close()
+    }
   })
 
-  // Keeps the newest message in view when one arrives, unless the reader scrolled up to read older ones.
+  // Keeps the newest message in view when one arrives, unless the reader scrolled up to read older ones. Older messages
+  // put before the others change nothing at the end, so the list stays where it is.
+  let newest: number | undefined
   $effect(() => {
-    const count = chat.messages.length
+    const last = chat.messages.at(-1)
     const list = thread
-    if (count === 0 || list === undefined) {
+    if (last === undefined || list === undefined) {
+      newest = undefined
       return
     }
 
+    if (last.id === newest) {
+      return
+    }
+
+    const opening = newest === undefined
+    newest = last.id
+
     const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 120
-    if (nearBottom || chat.messages[count - 1]?.mine === true) {
+    if (opening || nearBottom || last.mine) {
       void tick().then(() => list.scrollTo({ top: list.scrollHeight }))
     }
   })
@@ -108,12 +128,24 @@
 
   async function send() {
     const text = draft.trim()
-    if (text === '') {
+    // A second Enter before the answer would send the message again.
+    if (text === '' || sending.busy) {
       return
     }
 
-    if (await task.run(() => chat.send(text))) {
-      draft = ''
+    const id = conversation
+    const typed = draft
+    draft = ''
+    if ((await sending.run(() => chat.send(text))) || id === undefined) {
+      return
+    }
+
+    // Not sent: the text goes back before what was typed since, in its own conversation.
+    const giveBack = (since: string) => (since === '' ? typed : `${typed}\n${since}`)
+    if (conversation === id) {
+      draft = giveBack(draft)
+    } else {
+      drafts.set(id, giveBack(drafts.get(id) ?? ''))
     }
   }
 
@@ -245,6 +277,7 @@
 
   <section class="thread" aria-label={current === undefined ? t('chat.title') : currentName}>
     {#if conversation === undefined}
+      <ErrorText message={task.error} />
       <p class="empty muted"><MessageCircle size={18} strokeWidth={1.75} aria-hidden="true" />{t('chat.pick')}</p>
     {:else}
       <div class="toolbar">
@@ -288,9 +321,10 @@
         </form>
       {/if}
       <ErrorText message={task.error} />
+      <ErrorText message={sending.error} />
       <ol bind:this={thread} aria-label={t('chat.messages')}>
         {#if chat.hasMore}
-          <li class="earlier"><button type="button" class="secondary" onclick={() => task.run(() => chat.loadEarlier())}>{t('chat.earlier')}</button></li>
+          <li class="earlier"><button type="button" class="secondary" disabled={task.busy} onclick={() => task.run(() => chat.loadEarlier())}>{t('chat.earlier')}</button></li>
         {/if}
         {#each chat.messages as message (message.id)}
           {#if message.kind === 'text'}
@@ -305,7 +339,7 @@
       </ol>
       <form class="composer" onsubmit={onSubmit(send)}>
         <textarea bind:value={draft} rows="2" aria-label={t('chat.message')} placeholder={t('chat.message-hint')} onkeydown={sendOnEnter}></textarea>
-        <button type="submit" disabled={task.busy || draft.trim() === ''}>{t('chat.send')}</button>
+        <button type="submit" disabled={sending.busy || draft.trim() === ''}>{t('chat.send')}</button>
       </form>
     {/if}
   </section>

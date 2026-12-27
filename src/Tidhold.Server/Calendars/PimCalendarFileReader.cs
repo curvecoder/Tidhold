@@ -11,26 +11,28 @@ namespace Tidhold.Server.Calendars;
 /// </summary>
 internal sealed class PimCalendarFileReader
 {
+    private const string Footer = "END:VCALENDAR" + PimFileSplitter.LineEnd;
+
     private static readonly string[] KeptProperties = ["VERSION", "PRODID", "CALSCALE"];
 
-    private readonly int _maximumObjects;
+    private readonly PimSplitLimits _limits;
     private readonly Dictionary<string, string> _header = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _timeZones = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PimCalendarComponent> _timeZones = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PimCalendarEntry> _byUid = new(StringComparer.Ordinal);
     private readonly List<PimCalendarEntry> _entries = [];
     private PimCalendarComponent? _current;
     private int _depth;
 
-    private PimCalendarFileReader(int maximumObjects) => _maximumObjects = maximumObjects;
+    private PimCalendarFileReader(PimSplitLimits limits) => _limits = limits;
 
-    public static async Task<PimFileSplit> SplitAsync(IAsyncEnumerable<PimFileLine> lines, int maximumObjects)
+    public static async Task<PimFileSplit> SplitAsync(IAsyncEnumerable<PimFileLine> lines, PimSplitLimits limits)
     {
-        var reader = new PimCalendarFileReader(maximumObjects);
+        var reader = new PimCalendarFileReader(limits);
         await foreach (var line in lines.ConfigureAwait(false))
         {
             if (!reader.Accept(line))
             {
-                return new PimFileSplit(reader.Parts(), TooMany: true);
+                return new PimFileSplit([], TooMany: true);
             }
         }
 
@@ -39,7 +41,7 @@ internal sealed class PimCalendarFileReader
             reader._entries.Add(PimCalendarEntry.Refused(unfinished.Label, PimImportReasons.NotValid));
         }
 
-        return new PimFileSplit(reader.Parts(), TooMany: false);
+        return reader.Assemble();
     }
 
     // False once the file holds more objects than the limit: the rest is not read.
@@ -84,7 +86,7 @@ internal sealed class PimCalendarFileReader
         {
             if (component.TimeZoneId is { Length: > 0 } id)
             {
-                _timeZones.TryAdd(id, component.Text);
+                _timeZones.TryAdd(id, component);
             }
 
             return true;
@@ -113,7 +115,7 @@ internal sealed class PimCalendarFileReader
 
     private bool Add(PimCalendarEntry entry)
     {
-        if (_entries.Count == _maximumObjects)
+        if (_entries.Count == _limits.MaximumObjects)
         {
             return false;
         }
@@ -122,15 +124,48 @@ internal sealed class PimCalendarFileReader
         return true;
     }
 
-    private List<PimFilePart> Parts() => [.. _entries.Select((entry, index) => entry.Components.Count == 0
-        ? new PimFilePart(index + 1, entry.Label ?? string.Empty, null, entry.Refusal)
-        : new PimFilePart(index + 1, LabelOf(entry.Components), Assemble(entry.Components), null))];
+    // Each object receives a copy of the time zones it names, so a small file can stand for a very long text: ten thousand
+    // events that share one long time zone. The sizes are added up before any text is built.
+    private PimFileSplit Assemble()
+    {
+        var parts = new List<PimFilePart>(_entries.Count);
+        var header = Header();
+        var headerBytes = Encoding.UTF8.GetByteCount(header) + Encoding.UTF8.GetByteCount(Footer);
+        long total = 0;
+        foreach (var entry in _entries)
+        {
+            var position = parts.Count + 1;
+            if (entry.Components.Count == 0)
+            {
+                parts.Add(new PimFilePart(position, entry.Label ?? string.Empty, null, entry.Refusal));
+                continue;
+            }
+
+            List<PimCalendarComponent> components = [.. TimeZonesOf(entry.Components), .. entry.Components];
+            var bytes = headerBytes + components.Sum(component => component.Bytes);
+            if (bytes > _limits.MaximumObjectBytes)
+            {
+                parts.Add(new PimFilePart(position, LabelOf(entry.Components), null, PimImportReasons.TooLarge));
+                continue;
+            }
+
+            total += bytes;
+            if (total > _limits.MaximumTextBytes)
+            {
+                return new PimFileSplit([], TooMany: false, TooLong: true);
+            }
+
+            parts.Add(new PimFilePart(position, LabelOf(entry.Components), TextOf(header, components), null));
+        }
+
+        return new PimFileSplit(parts, TooMany: false);
+    }
 
     // The summary of the event itself, not of an occurrence it overrides, which some exports write first.
     private static string LabelOf(List<PimCalendarComponent> components) =>
         (components.Find(component => !component.OverridesOccurrence) ?? components[0]).Label;
 
-    private string Assemble(List<PimCalendarComponent> components)
+    private string Header()
     {
         var text = new StringBuilder("BEGIN:VCALENDAR").Append(PimFileSplitter.LineEnd);
         text.Append(_header.GetValueOrDefault("VERSION") ?? "VERSION:2.0").Append(PimFileSplitter.LineEnd);
@@ -140,21 +175,24 @@ internal sealed class PimCalendarFileReader
             text.Append(scale).Append(PimFileSplitter.LineEnd);
         }
 
-        var zones = components.SelectMany(component => component.TimeZonesUsed).Distinct(StringComparer.Ordinal);
-        foreach (var zone in zones)
-        {
-            if (_timeZones.TryGetValue(zone, out var definition))
-            {
-                text.Append(definition);
-            }
-        }
+        return text.ToString();
+    }
 
+    private IEnumerable<PimCalendarComponent> TimeZonesOf(List<PimCalendarComponent> components) =>
+        components.SelectMany(component => component.TimeZonesUsed)
+            .Distinct(StringComparer.Ordinal)
+            .Select(zone => _timeZones.GetValueOrDefault(zone))
+            .OfType<PimCalendarComponent>();
+
+    private static string TextOf(string header, List<PimCalendarComponent> components)
+    {
+        var text = new StringBuilder(header);
         foreach (var component in components)
         {
-            text.Append(component.Text);
+            component.AppendTo(text);
         }
 
-        return text.Append("END:VCALENDAR").Append(PimFileSplitter.LineEnd).ToString();
+        return text.Append(Footer).ToString();
     }
 
     /// <summary>An object of the file: the components of one <c>UID</c>, or a component refused with its reason.</summary>
@@ -167,7 +205,9 @@ internal sealed class PimCalendarFileReader
     private sealed class PimCalendarComponent(string name)
     {
         private readonly StringBuilder _text = new();
-        private readonly HashSet<string> _timeZonesUsed = new(StringComparer.Ordinal);
+
+        // Made only for a component that names a zone: a file of very short components may hold hundreds of thousands of them.
+        private HashSet<string>? _timeZonesUsed;
         private string? _summary;
 
         public string Name { get; } = name;
@@ -178,11 +218,14 @@ internal sealed class PimCalendarFileReader
 
         public bool OverridesOccurrence { get; private set; }
 
-        public IEnumerable<string> TimeZonesUsed => _timeZonesUsed;
+        public IEnumerable<string> TimeZonesUsed => _timeZonesUsed ?? Enumerable.Empty<string>();
 
-        public string Text => _text.ToString();
+        /// <summary>Length of its text once stored, in UTF-8.</summary>
+        public long Bytes { get; private set; }
 
         public string Label => PimFileSplitter.LabelOf(_summary ?? Uid ?? Name);
+
+        public void AppendTo(StringBuilder text) => text.Append(_text);
 
         /// <summary>
         /// Adds a line read at <paramref name="depth"/>: 1 for its <c>BEGIN</c>, 2 for its own properties, more for an alarm's.
@@ -191,6 +234,7 @@ internal sealed class PimCalendarFileReader
         public int Add(PimFileLine line, int depth)
         {
             _text.Append(line.Raw).Append(PimFileSplitter.LineEnd);
+            Bytes += Encoding.UTF8.GetByteCount(line.Raw) + PimFileSplitter.LineEnd.Length;
             if (PimFileSplitter.IsBegin(line))
             {
                 return 1;
@@ -208,7 +252,7 @@ internal sealed class PimCalendarFileReader
 
             if (content.Parameter("TZID") is { Length: > 0 } zone)
             {
-                _timeZonesUsed.Add(zone);
+                (_timeZonesUsed ??= new HashSet<string>(StringComparer.Ordinal)).Add(zone);
             }
 
             if (depth != 2)

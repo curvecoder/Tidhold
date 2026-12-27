@@ -43,7 +43,33 @@ internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsag
         return cache.Reserve(userId, limit - used, neededBytes);
     }
 
-    public void Added(Guid userId, long bytes) => cache.Add(userId, bytes);
+    /// <summary>
+    /// Holds <paramref name="neededBytes"/> with a reservation made earlier, measured against what the account uses now, and
+    /// false when they do not fit. Asked just before a file takes its place: the file it replaces, or the usage, may have
+    /// changed since the upload began.
+    /// </summary>
+    public async Task<bool> TryHoldAsync(Guid userId, QuotaReservation reservation, long neededBytes, CancellationToken cancellationToken)
+    {
+        if (await LimitOfAsync(userId, cancellationToken).ConfigureAwait(false) is not { } limit)
+        {
+            return true;
+        }
+
+        var used = await UsageOfAsync(userId, cancellationToken).ConfigureAwait(false);
+        return reservation.TryHold(limit, used, Math.Max(0, neededBytes));
+    }
+
+    /// <summary>
+    /// Counts <paramref name="bytes"/> added to the storage of the account and ends what <paramref name="reservation"/> held for
+    /// them. Called as soon as the files are in place.
+    /// </summary>
+    public void Added(Guid userId, QuotaReservation reservation, long bytes)
+    {
+        if (!reservation.TrySettle(bytes))
+        {
+            cache.Add(userId, bytes);
+        }
+    }
 
     /// <summary>Drops the cached usage after files left the account for good, so the next check measures it again.</summary>
     public void Forget(Guid userId) => cache.Forget(userId);

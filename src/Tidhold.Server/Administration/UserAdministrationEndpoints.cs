@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Data;
+using Tidhold.Server.Files;
 
 namespace Tidhold.Server.Administration;
 
@@ -21,7 +23,16 @@ internal static class UserAdministrationEndpoints
         users.MapPost("/{id:guid}/second-factors/reset", (HttpContext context, Guid id, UserAccountChanges changes) => changes.ResetSecondFactorsAsync(context, id));
         users.MapPut("/{id:guid}/quota", (HttpContext context, Guid id, QuotaRequest request, UserAccountChanges changes) => changes.SetQuotaAsync(context, id, request));
         users.MapPut("/{id:guid}/request-limit", (HttpContext context, Guid id, RequestLimitRequest request, UserAccountChanges changes) => changes.SetRequestLimitAsync(context, id, request));
-        users.MapDelete("/{id:guid}", (HttpContext context, Guid id, AccountDeletionService deletion) => deletion.DeleteAsync(context, id));
+        users.MapDelete("/{id:guid}", async (HttpContext context, Guid id, AccountDeletionService deletion, FileLockStore locks) =>
+        {
+            var result = await deletion.DeleteAsync(context, id).ConfigureAwait(false);
+            if (result is NoContent)
+            {
+                locks.ForgetInSharesOfOthers(id);
+            }
+
+            return result;
+        });
 
         var deleted = administration.MapGroup("/deleted-accounts");
         deleted.MapGet(string.Empty, (HttpContext context, AccountDeletionService deletion) => deletion.ListAsync(context.RequestAborted));

@@ -7,6 +7,15 @@ function jsonResponse(status: number, body: unknown, contentType = 'application/
 }
 
 describe('ApiClient', () => {
+  it('get_WhenTheSessionHasEnded_TellsTheApplication', async () => {
+    const client = new ApiClient(vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 401 })))
+    client.onSignedOut = vi.fn()
+
+    await expect(client.get('/api/files')).rejects.toMatchObject({ status: 401 })
+
+    expect(client.onSignedOut).toHaveBeenCalledOnce()
+  })
+
   it('state_WhenCalled_KeepsTheAntiforgeryTokenForLaterWrites', async () => {
     const fetcher = vi
       .fn<typeof fetch>()

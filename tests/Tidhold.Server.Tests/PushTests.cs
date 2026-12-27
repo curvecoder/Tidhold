@@ -80,6 +80,23 @@ public sealed class PushTests
     }
 
     [Fact]
+    public async Task AddDevice_TwiceAtOnceFromTheSameBrowser_KeepsItOnceWithoutAnError()
+    {
+        using var factory = PushFactory(new PushRecorder(HttpStatusCode.Created));
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        using var device = new TestDevice(Endpoint);
+
+        var statuses = await Task.WhenAll(Enumerable.Range(0, 6).Select(async _ =>
+        {
+            using var response = await bob.Api.PostAsync("/api/push/devices", device.Request("Phone"), Token);
+            return response.IsSuccessStatusCode;
+        }));
+
+        statuses.Should().AllBeEquivalentTo(true);
+        (await DevicesAsync(factory)).Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task AddDevice_PastTheMostDevicesAllowed_ForgetsTheOldest()
     {
         using var factory = PushFactory(new PushRecorder(HttpStatusCode.Created), ("Tidhold:Push:MaximumDevicesPerUser", "2"));

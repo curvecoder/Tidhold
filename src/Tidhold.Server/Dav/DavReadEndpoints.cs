@@ -24,7 +24,7 @@ internal static class DavReadEndpoints
     }
 
     public static async Task<IResult> PropfindAsync(
-        HttpContext context, string? path, FileRequestResolver resolver, FileNameRules rules, StorageQuotaService quotas, IFreeSpaceReader freeSpace, IOptions<DavOptions> options)
+        HttpContext context, string? path, FileRequestResolver resolver, [AsParameters] PropfindServices services)
     {
         // A whole tree in one answer could hold every file of the account (RFC 4918 9.1).
         if (string.Equals(context.Request.Headers["Depth"].ToString(), InfiniteDepth, StringComparison.OrdinalIgnoreCase))
@@ -38,9 +38,11 @@ internal static class DavReadEndpoints
             return failure ?? TypedResults.NotFound();
         }
 
+        var held = services.Locks.HeldIn(grant.OwnerId);
+        DavResource Locked(DavResource resource, RelativePath entry) => resource with { Locks = LocksOf(context, grant, entry, held, services.Rules) };
         if (File.Exists(grant.FullPath))
         {
-            return DavXml.Properties([ResourceOf(context, relative, FileEntry.Of(new FileInfo(grant.FullPath)))]);
+            return DavXml.Properties([Locked(ResourceOf(context, relative, FileEntry.Of(new FileInfo(grant.FullPath))), relative)]);
         }
 
         var folder = new DirectoryInfo(grant.FullPath);
@@ -49,16 +51,18 @@ internal static class DavReadEndpoints
             return TypedResults.NotFound();
         }
 
-        // The quota is the account's: a password limited to one folder must not learn how much the rest of the home holds (ADR 0044).
-        var quota = DavFolderLimit.FolderOf(context) is null ? await QuotaOfAsync(grant, quotas, freeSpace, context.RequestAborted).ConfigureAwait(false) : null;
-        var self = ResourceOf(context, relative, FileEntry.Of(folder)) with { Quota = quota };
+        // The quota is the owner's: neither a password limited to one folder nor a guest of a share may learn how much the rest
+        // of the home holds (ADR 0044).
+        var wholeHome = DavFolderLimit.FolderOf(context) is null && grant.SpaceFolder.Length == 0;
+        var quota = wholeHome ? await QuotaOfAsync(grant, services.Quotas, services.FreeSpace, context.RequestAborted).ConfigureAwait(false) : null;
+        var self = Locked(ResourceOf(context, relative, FileEntry.Of(folder)) with { Quota = quota }, relative);
         if (string.Equals(context.Request.Headers["Depth"].ToString(), "0", StringComparison.Ordinal))
         {
             return DavXml.Properties([self]);
         }
 
-        var (entries, _) = FolderEntryReader.Read(folder, relative, rules, options.Value.MaximumListingEntries);
-        var children = entries.Select(entry => relative.Append(entry.Name, rules).Path is { } child ? ResourceOf(context, child, entry) : null).OfType<DavResource>();
+        var (entries, _) = FolderEntryReader.Read(folder, relative, services.Rules, services.Options.Value.MaximumListingEntries);
+        var children = entries.Select(entry => relative.Append(entry.Name, services.Rules).Path is { } child ? Locked(ResourceOf(context, child, entry), child) : null).OfType<DavResource>();
         return DavXml.Properties([self, .. children]);
     }
 
@@ -97,10 +101,6 @@ internal static class DavReadEndpoints
     }
 
     /// <summary>
-    /// Hands out a lock token without locking anything: Finder and Office refuse to write to a server without locks, and
-    /// two clients writing one file keep the last write, as in the interface (ADR 0027).
-    /// </summary>
-    /// <summary>
     /// Takes a lock, or renews the one whose token the request sends when it has no body (RFC 4918 9.10.2). The lifetime is
     /// the server's: a client asking for longer renews sooner.
     /// </summary>
@@ -130,7 +130,7 @@ internal static class DavReadEndpoints
                 return TypedResults.StatusCode(StatusCodes.Status412PreconditionFailed);
             }
 
-            return DavXml.Lock(StatusCodes.Status200OK, href, renewed.Token, renewed.Infinite, lifetime);
+            return DavXml.Lock(StatusCodes.Status200OK, new DavLock(renewed.Token, href, renewed.Infinite, lifetime));
         }
 
         // Depth defaults to infinity. On a file it changes nothing (RFC 4918 9.10.3).
@@ -147,7 +147,7 @@ internal static class DavReadEndpoints
         }
 
         context.Response.Headers["Lock-Token"] = $"<{taken.Token}>";
-        return DavXml.Lock(StatusCodes.Status200OK, href, taken.Token, taken.Infinite, lifetime);
+        return DavXml.Lock(StatusCodes.Status200OK, new DavLock(taken.Token, href, taken.Infinite, lifetime));
     }
 
     /// <summary>Releases a lock of the account. Another account's lock stays, even when its token is known.</summary>
@@ -182,6 +182,17 @@ internal static class DavReadEndpoints
     private static DavResource ResourceOf(HttpContext context, RelativePath path, FileEntry entry) =>
         new(DavPaths.Href(context, path, entry.IsFolder), path.IsRoot ? string.Empty : entry.Name, entry.IsFolder, entry.Size, entry.ModifiedAt);
 
+    // A lock taken above a share is shown as taken on the share itself: its guests do not learn the folders around it.
+    private static List<DavLock> LocksOf(HttpContext context, FileAccessGrant grant, RelativePath entry, IReadOnlyList<HeldFileLock> held, FileNameRules rules)
+    {
+        var homePath = grant.HomePathOf(entry);
+        return [.. held.Where(existing => existing.Covers(homePath)).Select(existing =>
+        {
+            var root = RelativePath.Parse(Sync.SyncPaths.BelowSpace(existing.Lock.Path, grant.SpaceFolder), rules).Path ?? RelativePath.Root;
+            return new DavLock(existing.Lock.Token, DavPaths.Href(context, root, existing.Lock.Infinite), existing.Lock.Infinite, existing.Remaining);
+        })];
+    }
+
     private static async Task<DavQuota> QuotaOfAsync(FileAccessGrant grant, StorageQuotaService quotas, IFreeSpaceReader freeSpace, CancellationToken cancellationToken)
     {
         var used = await quotas.UsageOfAsync(grant.OwnerId, cancellationToken).ConfigureAwait(false);
@@ -190,3 +201,11 @@ internal static class DavReadEndpoints
         return new DavQuota(used, left);
     }
 }
+
+/// <summary>What a PROPFIND reads beyond the request, gathered so the handler stays readable.</summary>
+internal sealed record PropfindServices(
+    FileNameRules Rules,
+    StorageQuotaService Quotas,
+    IFreeSpaceReader FreeSpace,
+    FileLockStore Locks,
+    IOptions<DavOptions> Options);

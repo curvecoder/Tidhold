@@ -168,6 +168,9 @@ internal sealed partial class AdministratorRecoveryRequest(
             }
         }
 
+        // The recovery codes belong to the removed authenticator app: one saved by an intruder must not count later.
+        await users.GenerateNewTwoFactorRecoveryCodesAsync(user, number: 0).ConfigureAwait(false);
+
         return null;
     }
 

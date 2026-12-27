@@ -1,6 +1,9 @@
 using System.Net;
 using System.Xml.Linq;
 using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Tidhold.Server.Data;
 using static Tidhold.Server.Tests.PimTestClients;
 
 namespace Tidhold.Server.Tests;
@@ -60,6 +63,50 @@ public sealed class CalendarLimitsTests
     }
 
     [Fact]
+    public async Task SyncCollection_WhenTheCollectionCameBackFromTheTrash_ReachesTheEndOfItsFirstReading()
+    {
+        using var test = await PimTestAccount.StartAsync(("Tidhold:Calendars:MaximumSyncResults", "2"));
+        var client = test.Client;
+        var calendar = await FirstCollectionAsync(client, "/dav-calendars/");
+        for (var index = 0; index < 5; index++)
+        {
+            await PutAsync(client, $"{calendar}{index}.ics", Event($"event-{index}"));
+        }
+
+        // As a restore leaves it: no removal is known before the present revision.
+        using (var scope = test.Factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<TidholdDbContext>().PimCollections
+                .ExecuteUpdateAsync(update => update.SetProperty(collection => collection.PrunedRevision, collection => collection.Revision), Token);
+        }
+
+        var (pages, seen) = await SyncToTheEndAsync(client, calendar, Sync(string.Empty));
+
+        pages.Should().Equal(2, 2, 1);
+        seen.Should().HaveCount(5);
+    }
+
+    [Fact]
+    public async Task SyncCollection_WhenAnObjectSentIsDeletedDuringTheFirstReading_TellsItInTheRest()
+    {
+        using var test = await PimTestAccount.StartAsync(("Tidhold:Calendars:MaximumSyncResults", "2"));
+        var client = test.Client;
+        var calendar = await FirstCollectionAsync(client, "/dav-calendars/");
+        for (var index = 0; index < 3; index++)
+        {
+            await PutAsync(client, $"{calendar}{index}.ics", Event($"event-{index}"));
+        }
+
+        using var first = await client.SendAsync(Report(calendar, Sync(string.Empty), "0"), Token);
+        var token = (await MultistatusAsync(first)).Root?.Element(WebDav + "sync-token")?.Value ?? string.Empty;
+        (await client.DeleteAsync($"{calendar}0.ics", Token)).Dispose();
+
+        var (_, seen) = await SyncToTheEndAsync(client, calendar, Sync(token));
+
+        seen.Should().BeEquivalentTo($"{calendar}2.ics", $"{calendar}0.ics");
+    }
+
+    [Fact]
     public async Task SyncCollection_WhenTheClientGivesALimit_AnswersAtMostThatManyAndATokenToGoOn()
     {
         using var test = await PimTestAccount.StartAsync();
@@ -111,6 +158,32 @@ public sealed class CalendarLimitsTests
 
         response.StatusCode.Should().Be(HttpStatusCode.InsufficientStorage);
         body.Should().Contain("quota-not-exceeded");
+    }
+
+    [Fact]
+    public async Task Put_WhenAnEventIsReplacedAlmostAtTheQuota_CountsOnlyTheDifference()
+    {
+        using var test = await PimTestAccount.StartAsync(("Tidhold:Quotas:DefaultBytes", "600"));
+        var calendar = await FirstCollectionAsync(test.Client, "/dav-calendars/");
+        var text = Event("large", extra: $"DESCRIPTION:{new string('x', 250)}");
+        await PutAsync(test.Client, $"{calendar}large.ics", text);
+
+        using var response = await test.Client.SendAsync(Put($"{calendar}large.ics", text.Replace("SUMMARY:Test", "SUMMARY:Later", StringComparison.Ordinal)), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Put_AfterAnEventWasDeletedAtTheQuota_FindsItsRoomAgain()
+    {
+        using var test = await PimTestAccount.StartAsync(("Tidhold:Quotas:DefaultBytes", "600"));
+        var calendar = await FirstCollectionAsync(test.Client, "/dav-calendars/");
+        await PutAsync(test.Client, $"{calendar}first.ics", Event("first", extra: $"DESCRIPTION:{new string('x', 250)}"));
+        (await test.Client.SendAsync(Delete($"{calendar}first.ics"), Token)).Dispose();
+
+        using var response = await test.Client.SendAsync(Put($"{calendar}second.ics", Event("second", extra: $"DESCRIPTION:{new string('x', 250)}"), create: true), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]

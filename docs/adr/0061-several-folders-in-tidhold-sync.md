@@ -79,3 +79,9 @@ of the user's space in Tidhold, at any depth, such as `D:\Pictures` with `Pictur
 - A linked folder renamed in Tidhold is a new folder for the main link, which downloads it. Nothing is lost, but it takes
   space.
 - An account may keep 20 streams open at once. Beyond that a link still works, at its regular interval.
+
+## Note (T70)
+
+- A comparison agrees on a file only if it did not change while it was read.
+- A rename that only changes the case waits when the server received another version of the file meanwhile. The page to check names it.
+- The copy a conflict makes has a shorter name when the mark would pass the 255 bytes a disk accepts.

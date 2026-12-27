@@ -55,13 +55,10 @@ internal sealed partial class ThumbnailMaker(
             return PreviewResult.Ready(target);
         }
 
-        var result = await MakeAsync(source, target, settings, cancellationToken).ConfigureAwait(false);
-        if (result.Outcome == PreviewOutcome.Unsupported)
-        {
-            RememberFailure(target + FailedSuffix);
-        }
-
-        return result;
+        // Or have found that the image has none.
+        return cache.TryTouch(target + FailedSuffix)
+            ? PreviewResult.Unsupported
+            : await MakeAsync(source, target, settings, cancellationToken).ConfigureAwait(false);
     }
 
     private void RememberFailure(string marker)
@@ -90,12 +87,20 @@ internal sealed partial class ThumbnailMaker(
 
             var request = new ThumbnailRequest(settings.Size, settings.Quality, settings.MaximumPixels, settings.Loaders, settings.LibvipsThreads);
             await File.WriteAllTextAsync(Path.Combine(work.FullName, ThumbnailWorker.RequestName), System.Text.Json.JsonSerializer.Serialize(request), cancellationToken).ConfigureAwait(false);
-            if (!await process.RunAsync(work.FullName, source.FullName, cancellationToken).ConfigureAwait(false))
+            var run = await process.RunAsync(work.FullName, source.FullName, cancellationToken).ConfigureAwait(false);
+            if (run == ThumbnailRun.Made
+                && await KeepAsync(Path.Combine(work.FullName, ThumbnailWorker.OutputName), target, settings, source.FullName, cancellationToken).ConfigureAwait(false))
             {
-                return PreviewResult.Unsupported;
+                return PreviewResult.Ready(target);
             }
 
-            return await KeepAsync(Path.Combine(work.FullName, ThumbnailWorker.OutputName), target, settings, source.FullName, cancellationToken).ConfigureAwait(false);
+            // Only a fault of the image is remembered. A server that could not start the process, or write its cache, tries again.
+            if (run != ThumbnailRun.Unavailable)
+            {
+                RememberFailure(target + FailedSuffix);
+            }
+
+            return PreviewResult.Unsupported;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -112,7 +117,7 @@ internal sealed partial class ThumbnailMaker(
     /// Copies the thumbnail the process left into the cache. The work folder is hostile (ADR 0018): only a regular WebP file
     /// within the limit is kept, copied into a file the server creates, then moved whole so a request never reads half of it.
     /// </summary>
-    private async Task<PreviewResult> KeepAsync(string output, string target, ThumbnailsOptions settings, string source, CancellationToken cancellationToken)
+    private async Task<bool> KeepAsync(string output, string target, ThumbnailsOptions settings, string source, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(target) ?? ".");
         var copy = target + "." + Guid.NewGuid().ToString("N") + ".part";
@@ -122,11 +127,11 @@ internal sealed partial class ThumbnailMaker(
                 || !await WebPSignature.MatchesAsync(copy, cancellationToken).ConfigureAwait(false))
             {
                 LogRefused(logger, source);
-                return PreviewResult.Unsupported;
+                return false;
             }
 
             File.Move(copy, target, overwrite: true);
-            return PreviewResult.Ready(target);
+            return true;
         }
         finally
         {

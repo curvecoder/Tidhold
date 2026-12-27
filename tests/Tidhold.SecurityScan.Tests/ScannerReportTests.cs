@@ -6,7 +6,7 @@ namespace Tidhold.SecurityScan.Tests;
 public sealed class ScannerReportTests
 {
     [Fact]
-    public void ReadZap_WhenAnAlertIsMedium_ReturnsAMediumFindingAtItsFirstAddress()
+    public void ReadZap_WhenAnAlertHasSeveralAddresses_ReturnsAFindingForEachOne()
     {
         const string report = """
             {"site":[{"@name":"https://host.docker.internal:5001","alerts":[
@@ -18,9 +18,25 @@ public sealed class ScannerReportTests
         var findings = ScannerReport.ReadZap(report);
 
         findings.Should().BeEquivalentTo([
-            new Finding("zap", "10038", "Content Security Policy Header Not Set", Risk.Medium, "GET https://host.docker.internal:5001/s/x (2 places)"),
+            new Finding("zap", "10038", "Content Security Policy Header Not Set", Risk.Medium, "GET https://host.docker.internal:5001/s/x"),
+            new Finding("zap", "10038", "Content Security Policy Header Not Set", Risk.Medium, "GET https://host.docker.internal:5001/"),
             new Finding("zap", "10049", "Storable and Cacheable Content", Risk.Info, string.Empty),
         ]);
+    }
+
+    [Fact]
+    public void ReadZap_WhenOneAddressOfAnAlertIsAccepted_StillReportsTheOthers()
+    {
+        const string report = """
+            {"site":[{"alerts":[
+              {"pluginid":"40018","alert":"SQL Injection","riskcode":"3",
+               "instances":[{"uri":"https://host/api/files/content?path=a","method":"GET"},{"uri":"https://host/api/links","method":"POST"}]}]}]}
+            """;
+        var accepted = new AcceptedFinding("zap", "40018", "The path never reaches SQL.", "/api/files/content");
+
+        var left = ScannerReport.ReadZap(report).Where(finding => !accepted.Covers(finding));
+
+        left.Select(finding => finding.Location).Should().Equal("POST https://host/api/links");
     }
 
     [Fact]

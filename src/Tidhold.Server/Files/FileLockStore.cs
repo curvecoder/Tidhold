@@ -9,6 +9,13 @@ namespace Tidhold.Server.Files;
 /// <param name="ExpiresAt">When the lock ends unless the client renews it.</param>
 internal sealed record FileLock(string Token, Guid HolderId, Guid OwnerId, string Path, bool Infinite, DateTimeOffset ExpiresAt);
 
+/// <summary>A lock held now, and how long it still lasts.</summary>
+internal sealed record HeldFileLock(FileLock Lock, TimeSpan Remaining)
+{
+    /// <summary>Whether the lock covers the entry at <paramref name="path"/> of the home.</summary>
+    public bool Covers(string path) => FileLockStore.Covers(Lock, path);
+}
+
 /// <summary>What a change touches, and so which locks forbid it.</summary>
 internal enum FileLockScope
 {
@@ -78,6 +85,17 @@ internal sealed class FileLockStore(TimeProvider clock)
         }
 
         return tokens;
+    }
+
+    /// <summary>The locks held in the home of an account, by anyone.</summary>
+    public IReadOnlyList<HeldFileLock> HeldIn(Guid ownerId)
+    {
+        lock (sync)
+        {
+            DropExpired();
+            var now = clock.GetUtcNow();
+            return [.. locks.Where(existing => existing.OwnerId == ownerId).Select(existing => new HeldFileLock(existing, existing.ExpiresAt - now))];
+        }
     }
 
     /// <summary>Takes a new lock, unless another one covers the entry or the account holds the most it may.</summary>
@@ -172,6 +190,18 @@ internal sealed class FileLockStore(TimeProvider clock)
         }
     }
 
+    /// <summary>
+    /// Drops the locks an account holds in the shares of others, once it left a group, was disabled or was deleted: it may have
+    /// lost the right that took them. One that kept the right takes its lock again before it writes.
+    /// </summary>
+    public void ForgetInSharesOfOthers(Guid holderId)
+    {
+        lock (sync)
+        {
+            locks.RemoveAll(existing => existing.HolderId == holderId && existing.OwnerId != holderId);
+        }
+    }
+
     /// <summary>Drops the locks at or below an entry that was moved or deleted: they named what is no longer there.</summary>
     public void Forget(Guid ownerId, string path)
     {
@@ -181,7 +211,7 @@ internal sealed class FileLockStore(TimeProvider clock)
         }
     }
 
-    private static bool Covers(FileLock existing, string path) => Same(existing.Path, path) || (existing.Infinite && IsBelow(path, existing.Path));
+    internal static bool Covers(FileLock existing, string path) => Same(existing.Path, path) || (existing.Infinite && IsBelow(path, existing.Path));
 
     private static bool Same(string path, string other) => string.Equals(path, other, NameComparison);
 

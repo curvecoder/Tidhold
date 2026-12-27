@@ -49,6 +49,8 @@ public sealed class RelativePathTests
     [InlineData("..\\..\\windows")]
     [InlineData("a\u0000b")]
     [InlineData("a\u001Fb")]
+    [InlineData("a\uFFFFb")]
+    [InlineData("a\uFFFEb")]
     [InlineData("a\u202Egpj.exe")]
     [InlineData("a\u202Ab")]
     [InlineData("a\u2066b")]

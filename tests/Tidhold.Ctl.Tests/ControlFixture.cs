@@ -93,11 +93,14 @@ internal sealed class ControlFixture : IDisposable
         /// <summary>Runs as the service is asked for an action, as a server that is shutting down still can.</summary>
         public Action<ServiceAction>? During { get; set; }
 
+        /// <summary>The action the service manager reports as failed, as when Ctrl+C reached systemctl too.</summary>
+        public ServiceAction? Failing { get; set; }
+
         public Task<string?> RunAsync(ServiceAction action, CancellationToken cancellationToken)
         {
             Actions.Add(action);
             During?.Invoke(action);
-            return Task.FromResult<string?>(null);
+            return Task.FromResult(action == Failing ? "it was interrupted" : null);
         }
     }
 

@@ -28,6 +28,7 @@
   import { fileDeletions } from '../lib/deletions.svelte'
   import { PendingQuestion } from '../lib/questions.svelte'
   import { Task } from '../lib/task.svelte'
+  import { unsavedText } from '../lib/unsaved.svelte'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import LayoutGrid from '@lucide/svelte/icons/layout-grid'
   import List from '@lucide/svelte/icons/list'
@@ -101,9 +102,16 @@
   async function load() {
     const reading = ++readings
     await loading.run(async () => {
-      const read = await api.get<FolderListing>(listUrl(path, share))
-      if (reading === readings) {
-        listing = read
+      try {
+        const read = await api.get<FolderListing>(listUrl(path, share))
+        if (reading === readings) {
+          listing = read
+        }
+      } catch (error) {
+        // The failure of a folder the user has left says nothing about the one on screen.
+        if (reading === readings) {
+          throw error
+        }
       }
     })
   }
@@ -152,6 +160,9 @@
     linking = null
     versioning = null
     editing = null
+    // They name a file of the folder just left: answered here, they would act on the file of the same name.
+    moving = null
+    questions.cancel()
     viewing = null
     reading = null
     void load()
@@ -218,7 +229,14 @@
       fileName = ''
       naming = null
       await load()
-      editing = { path: target, name: chosen.name }
+      edit(target, chosen.name)
+    }
+  }
+
+  // The editor holds one file: opening another one closes the first.
+  function edit(target: string, name: string) {
+    if (editing?.path !== target) {
+      unsavedText.leave(() => (editing = { path: target, name }))
     }
   }
 
@@ -291,9 +309,12 @@
     // The entries must be taken during the event: the browser empties the transfer once the handler returns.
     const entries = [...event.dataTransfer.items].map((item) => item.webkitGetAsEntry()).filter((entry) => entry !== null)
     const files = [...event.dataTransfer.files]
+    // Reading a large folder takes a while. What was dropped here goes here, wherever the user is by then.
+    const target = path
+    const space = share
     await acting.run(async () => {
       const tree = entries.length > 0 ? await treeFromEntries(entries as DroppedEntry[]) : treeFromInput(files)
-      void uploads.add(tree, path, share)
+      void uploads.add(tree, target, space)
     })
   }
 </script>
@@ -474,7 +495,7 @@
             onEnqueue={trackOf(entry) >= 0 ? () => player.enqueue(tracks[trackOf(entry)]) : undefined}
             onShare={listing.access === 'owner' && share === undefined ? () => (sharing = joinPath(path, entry.name)) : undefined}
             onVersions={() => (versioning = { path: joinPath(path, entry.name), name: entry.name })}
-            onEdit={!entry.isFolder && canEditText(entry.name, entry.size, editor) ? () => (editing = { path: joinPath(path, entry.name), name: entry.name }) : undefined}
+            onEdit={!entry.isFolder && canEditText(entry.name, entry.size, editor) ? () => edit(joinPath(path, entry.name), entry.name) : undefined}
             onLink={listing.access === 'owner' && share === undefined
               ? () => (linking = { path: joinPath(path, entry.name), name: entry.name, isFolder: entry.isFolder })
               : undefined}

@@ -23,7 +23,10 @@ internal static class DavTransferEndpoints
 
         // Held over both steps, or another request could take the name once the replaced entry is in the trash.
         using var held = await follower.HoldAsync(plan.Source.OwnerId, plan.Source.HomePathOf(plan.TargetPath), context.RequestAborted).ConfigureAwait(false);
-        refusal = await ClearDestinationAsync(context, plan, resolver, follower, trash, users, loggers).ConfigureAwait(false);
+
+        // Checked before the replaced entry leaves: a move refused for its source must not have trashed the destination.
+        refusal = (plan.Replaces ? await SourceRefusalAsync(context, path, resolver).ConfigureAwait(false) : null)
+            ?? await ClearDestinationAsync(context, plan, resolver, follower, trash, users, loggers).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;
@@ -71,12 +74,12 @@ internal static class DavTransferEndpoints
 
             // Held until the copy is counted in the usage: freed sooner, another copy running at once could take the same room.
             using var held = reservation;
-            if (staged is not null)
+            if (staged is not null || reservation is null)
             {
-                return staged;
+                return staged ?? NotEnoughSpace();
             }
 
-            return await PublishAsync(context, plan, target, staging, size, resolver, services, trash, users, loggers).ConfigureAwait(false);
+            return await PublishAsync(context, plan, target, staging, new StagedCopy(size, reservation), resolver, services, trash, users, loggers).ConfigureAwait(false);
         }
         finally
         {
@@ -89,7 +92,7 @@ internal static class DavTransferEndpoints
         TransferPlan plan,
         FileAccessGrant target,
         CopyStaging staging,
-        long size,
+        StagedCopy copy,
         FileRequestResolver resolver,
         CopyServices services,
         TrashStore trash,
@@ -98,7 +101,8 @@ internal static class DavTransferEndpoints
     {
         // The entry it replaces goes to the trash only once the copy is known to fit, so a refused copy changes nothing.
         using var held = await services.Follower.HoldAsync(target.OwnerId, target.HomePathOf(plan.TargetPath), context.RequestAborted).ConfigureAwait(false);
-        var refusal = await ClearDestinationAsync(context, plan, resolver, services.Follower, trash, users, loggers).ConfigureAwait(false);
+        var refusal = await TargetRefusalAsync(context, plan, target, resolver).ConfigureAwait(false)
+            ?? await ClearDestinationAsync(context, plan, resolver, services.Follower, trash, users, loggers).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;
@@ -116,10 +120,13 @@ internal static class DavTransferEndpoints
             return taken;
         }
 
-        services.Quotas.Added(target.OwnerId, size);
+        services.Quotas.Added(target.OwnerId, copy.Reservation, copy.Size);
         await services.Journal.RecordAsync(target.OwnerId, target.HomePathOf(plan.TargetPath)).ConfigureAwait(false);
         return plan.Replaces ? TypedResults.NoContent() : TypedResults.Created();
     }
+
+    /// <summary>A copy that waits to take its place, and what it holds of the quota.</summary>
+    private sealed record StagedCopy(long Size, QuotaReservation Reservation);
 
     // Copies into the staging folder and measures what was written: a folder can grow while it is copied, and the
     // quota and the disk floor are checked against the copy itself, not against the size measured before.
@@ -140,7 +147,7 @@ internal static class DavTransferEndpoints
 
             await staging.CopyAsync(plan.Source.FullPath, plan.SourceIsFolder, services.Copier, cancellationToken).ConfigureAwait(false);
             var written = plan.SourceIsFolder ? await HomeMoveCopier.MeasureAsync(staging.Path, cancellationToken).ConfigureAwait(false) : new FileInfo(staging.Path).Length;
-            if (written > space.QuotaBytes)
+            if (!space.Allows(0) || !await services.Quotas.TryHoldAsync(target.OwnerId, reservation, written, cancellationToken).ConfigureAwait(false))
             {
                 return Refused(NotEnoughSpace());
             }
@@ -246,6 +253,37 @@ internal static class DavTransferEndpoints
         return WritePreconditions.Of(context.Request).Allow(source.FullPath)
             ? (source, sourcePath, isFolder, null)
             : (null, sourcePath, false, WritePreconditions.Refusal());
+    }
+
+    // Why the source may not leave its place, as the move itself will check once the destination is free.
+    private static async Task<IResult?> SourceRefusalAsync(HttpContext context, string? path, FileRequestResolver resolver)
+    {
+        var (source, _, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);
+        if (source is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        if (!File.Exists(source.FullPath) && !Directory.Exists(source.FullPath))
+        {
+            return TypedResults.NotFound();
+        }
+
+        return WritePreconditions.Of(context.Request).Allow(source.FullPath) ? null : WritePreconditions.Refusal();
+    }
+
+    // A long copy may end after the right to write was taken back, a lock was taken, or the folder it goes to was moved.
+    private static async Task<IResult?> TargetRefusalAsync(HttpContext context, TransferPlan plan, FileAccessGrant staged, FileRequestResolver resolver)
+    {
+        var (target, _, failure) = await resolver.ResolveAsync(context, plan.TargetPath.Value, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);
+        if (target is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        return string.Equals(target.FullPath, staged.FullPath, StringComparison.Ordinal) && Directory.Exists(Path.GetDirectoryName(target.FullPath))
+            ? null
+            : TypedResults.Conflict();
     }
 
     // The replaced entry goes to the trash, like a delete, so an overwrite can be undone.

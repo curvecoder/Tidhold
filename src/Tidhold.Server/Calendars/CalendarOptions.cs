@@ -64,6 +64,14 @@ internal sealed class CalendarOptions
     /// <summary>Most events, tasks or cards one imported file may hold. A file with more is refused before anything is stored.</summary>
     public int MaximumImportObjects { get; init; } = 10000;
 
+    /// <summary>
+    /// Longest text the events of one imported file may take together, in bytes. Each event is stored with its own copy of
+    /// the time zones it names, so the events of a file take more room than the file. They are held in memory until stored.
+    /// </summary>
+    public int MaximumImportTextBytes { get; init; } = 33554432;
+
+    internal PimSplitLimits ImportLimits() => new(MaximumImportObjects, MaximumObjectBytes, MaximumImportTextBytes);
+
     /// <summary>Most characters of the name of a calendar or an address book.</summary>
     public int NameMaximumLength { get; init; } = 100;
 }

@@ -81,6 +81,30 @@ public sealed class ComposedNamesUpgradeTests
         }
     }
 
+    [Fact]
+    public async Task ComposeOnce_WhenADiskIsAway_LeavesItsRowsAndComesBackToIt()
+    {
+        using var factory = new TidholdServerFactory();
+        var (session, userId, home) = await SignedInHomeAsync(factory, "ana");
+        using (session)
+        {
+            await InsertRowsAsync(factory, userId, DecomposedFile);
+            await File.WriteAllTextAsync(Path.Combine(home, DecomposedFile), "cv", Token);
+            ForgetEarlierRun(factory);
+            var root = Path.GetDirectoryName(Path.GetDirectoryName(home)) ?? string.Empty;
+            Directory.Move(root, root + ".away");
+
+            await RunAsync(factory);
+            var whileAway = await StoredPathsAsync(factory);
+            Directory.Move(root + ".away", root);
+            await RunAsync(factory);
+
+            whileAway.Should().AllBe(DecomposedFile, "the files still have these names");
+            Directory.EnumerateFiles(home).Select(Path.GetFileName).Should().Equal(ComposedFile);
+            (await StoredPathsAsync(factory)).Should().AllBe(ComposedFile);
+        }
+    }
+
     // The server composed names at its start, before these files existed: this puts it back as an upgraded server finds it.
     private static void ForgetEarlierRun(TidholdServerFactory factory) =>
         File.Delete(Path.Combine(factory.DataDirectory, ComposedNamesUpgrade.DoneMarker));

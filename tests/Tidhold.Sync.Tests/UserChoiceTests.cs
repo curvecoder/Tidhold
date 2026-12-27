@@ -26,6 +26,51 @@ public sealed class UserChoiceTests
         ConflictName.OriginalOf(ConflictName.Of(path, isFolder, "PC", time, 3)).Should().Be(path);
     }
 
+    [Fact]
+    public async Task EndConflict_WhenTheNameWasShortened_KeepsTheChosenVersionUnderTheFirstName()
+    {
+        using var fixture = new EngineFixture();
+        var name = new string('a', 240) + ".txt";
+        fixture.Write(name, "computer");
+        fixture.Server.Put(name, "server");
+        await fixture.RunAsync();
+        var conflict = (await fixture.RunAsync()).Conflicts.Should().ContainSingle().Subject;
+
+        fixture.Folder.EndConflict(conflict, keepCopy: true).Should().BeTrue();
+
+        fixture.Read().Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>(name, "computer"));
+    }
+
+    [Fact]
+    public async Task EndConflict_WhenTwoLongNamesMayBeTheOriginal_ChangesNothing()
+    {
+        using var fixture = new EngineFixture();
+        var (first, second) = (new string('a', 235) + " 1.txt", new string('a', 235) + " 2.txt");
+        fixture.Write(first, "another file");
+        fixture.Write(second, "computer");
+        fixture.Server.Put(second, "server");
+        await fixture.RunAsync();
+        var conflict = (await fixture.RunAsync()).Conflicts.Should().ContainSingle().Subject;
+
+        fixture.Folder.EndConflict(conflict, keepCopy: true).Should().BeFalse();
+
+        fixture.Read().Should().BeEquivalentTo(new Dictionary<string, string>(StringComparer.Ordinal) { [first] = "another file", [second] = "server", [conflict] = "computer" });
+    }
+
+    [Theory]
+    [InlineData("txt")]
+    [InlineData("a title written after an early point")]
+    public void Of_WhenTheNameIsLong_FitsOnADisk(string end)
+    {
+        var name = "1." + new string('b', 200) + "." + end + new string('c', 60 - end.Length);
+
+        var copy = ConflictName.Of(name, isFolder: false, "PC", new DateTimeOffset(2026, 12, 26, 14, 32, 5, TimeSpan.Zero), 1);
+
+        System.Text.Encoding.UTF8.GetByteCount(copy).Should().BeLessThanOrEqualTo(255);
+        ConflictName.IsCopyOf(copy, name, StringComparer.Ordinal).Should().BeTrue();
+        ConflictName.IsCopyOf(copy, copy, StringComparer.Ordinal).Should().BeFalse();
+    }
+
     [Theory]
     [InlineData(true, "computer", "server")]
     [InlineData(false, "server", "computer")]

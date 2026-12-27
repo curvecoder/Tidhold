@@ -48,3 +48,7 @@ through one call (`LinkPageText.T`) that the architecture test checks.
 ### Risks
 - A drop link is a way for strangers to write to the server: it expires, has an amount, counts against the owner's quota and
   can be revoked at once. Its files land in the owner's folder like any other upload.
+
+## Note (T70)
+
+When a file cannot be placed after others were, the link gets back the room of the files that were not.

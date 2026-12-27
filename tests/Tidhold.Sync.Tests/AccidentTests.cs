@@ -67,6 +67,18 @@ public sealed class AccidentTests
     }
 
     [Fact]
+    public async Task Round_WhenTheFolderIsGoneAfterItsLastDownload_SaysSoRatherThanBlameTheFile()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "a");
+        fixture.Server.Meanwhile = () => Directory.Delete(fixture.Root, recursive: true);
+
+        var round = () => fixture.RunAsync();
+
+        await round.Should().ThrowAsync<FolderUnavailableException>();
+    }
+
+    [Fact]
     public async Task Round_WhenAnotherDiskIsMountedBelow_LeavesItAlone()
     {
         using var fixture = new EngineFixture();

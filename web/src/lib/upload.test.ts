@@ -158,4 +158,12 @@ describe('browserUploader', () => {
     expect(fake.aborted).toBe(true)
     expect(describeError(await upload.catch((error: unknown) => error))).toBe('The upload was cancelled.')
   })
+
+  it('browserUploader_WhenTheSignalIsAlreadyAborted_SendsNothing', async () => {
+    const fake = new FakeRequest()
+    const upload = browserUploader(() => fake as unknown as XMLHttpRequest)({ url: '/u', headers: {}, body: new Blob(['x']), onProgress: () => {}, signal: AbortSignal.abort() })
+
+    await expect(upload).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fake.opened).toBe('')
+  })
 })

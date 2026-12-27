@@ -5,8 +5,15 @@ using Tidhold.Server.Data;
 namespace Tidhold.Server.Accounts;
 
 /// <summary>The progressive lockout of an account (ADR 0006): each new lockout lasts twice as long as the previous one.</summary>
-internal sealed class AccountLockout(UserManager<TidholdUser> users, IOptions<SignInProtectionOptions> protection, TimeProvider timeProvider)
+internal sealed class AccountLockout(UserManager<TidholdUser> users, TidholdDbContext database, IOptions<SignInProtectionOptions> protection, TimeProvider timeProvider)
 {
+    /// <summary>
+    /// Reads the account from the database again. Call it once the account's turn has come: Identity finds the account through
+    /// this request's database context, which still holds the failure count from before the wait, and a stale count lets
+    /// parallel guesses escape the lockout.
+    /// </summary>
+    public Task ReadAgainAsync(TidholdUser user, CancellationToken cancellationToken) => database.Entry(user).ReloadAsync(cancellationToken);
+
     /// <summary>Replaces the fixed lockout Identity has just set by one that doubles each time.</summary>
     public async Task AfterFailureAsync(TidholdUser user, SignInResult result)
     {

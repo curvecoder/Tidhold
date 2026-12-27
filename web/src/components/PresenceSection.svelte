@@ -15,9 +15,12 @@
 
   // Saved as soon as it is ticked, like the language: there is nothing else to fill in.
   async function choose(event: Event) {
-    const wanted = (event.currentTarget as HTMLInputElement).checked
+    const box = event.currentTarget as HTMLInputElement
+    const wanted = box.checked
     if (await saving.run(() => api.put(presencePath, { hidden: wanted }))) {
       hidden = wanted
+    } else {
+      box.checked = !wanted
     }
   }
 

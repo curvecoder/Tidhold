@@ -2,27 +2,31 @@ using Microsoft.Playwright;
 
 namespace Tidhold.Tests.E2E;
 
-/// <summary>Holds the DELETE requests of a page until the test lets them go, as a deletion of thousands of files would last.</summary>
+/// <summary>Holds the requests of one method of a page until the test lets them go, as a slow network or a long deletion would.</summary>
 internal sealed class HeldRequests : IAsyncDisposable
 {
     private readonly IPage _page;
     private readonly string _address;
+    private readonly string _method;
     private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _count;
     private bool _refused;
 
-    private HeldRequests(IPage page, string address)
+    private HeldRequests(IPage page, string address, string method)
     {
         _page = page;
         _address = address;
+        _method = method;
     }
 
     /// <summary>How many requests were sent so far.</summary>
     public int Count => Volatile.Read(ref _count);
 
-    public static async Task<HeldRequests> OfDeletesAsync(IPage page, string address)
+    public static Task<HeldRequests> OfDeletesAsync(IPage page, string address) => OfAsync(page, address, "DELETE");
+
+    public static async Task<HeldRequests> OfAsync(IPage page, string address, string method)
     {
-        var held = new HeldRequests(page, address);
+        var held = new HeldRequests(page, address, method);
         await page.RouteAsync(address, held.HoldAsync);
         return held;
     }
@@ -45,7 +49,7 @@ internal sealed class HeldRequests : IAsyncDisposable
 
     private async Task HoldAsync(IRoute route)
     {
-        if (string.Equals(route.Request.Method, "DELETE", StringComparison.Ordinal))
+        if (string.Equals(route.Request.Method, _method, StringComparison.Ordinal))
         {
             Interlocked.Increment(ref _count);
             await _released.Task;

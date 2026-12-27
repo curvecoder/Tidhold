@@ -91,18 +91,24 @@ internal sealed class ReauthenticationService(
             return Locked(context, retryAfter);
         }
 
+        await lockout.ReadAgainAsync(user, context.RequestAborted).ConfigureAwait(false);
         var compact = code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
-        if (!await users.IsLockedOutAsync(user).ConfigureAwait(false)
+        var locked = await users.IsLockedOutAsync(user).ConfigureAwait(false);
+        if (!locked && !user.IsDisabled && user.TwoFactorEnabled
             && await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, compact).ConfigureAwait(false))
         {
             return null;
         }
 
         // Counted on the account as a wrong code at sign-in is, so the account lockout bounds the guesses of a stolen session.
-        await users.AccessFailedAsync(user).ConfigureAwait(false);
-        if (await users.IsLockedOutAsync(user).ConfigureAwait(false))
+        // Once locked, nothing more is counted: going on would only make the lockout longer.
+        if (!locked)
         {
-            await lockout.AfterFailureAsync(user, SignInResult.LockedOut).ConfigureAwait(false);
+            await users.AccessFailedAsync(user).ConfigureAwait(false);
+            if (await users.IsLockedOutAsync(user).ConfigureAwait(false))
+            {
+                await lockout.AfterFailureAsync(user, SignInResult.LockedOut).ConfigureAwait(false);
+            }
         }
 
         failures.RecordFailure(context, SecurityEventKind.SecondFactorFailed);

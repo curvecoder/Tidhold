@@ -68,6 +68,25 @@ public sealed class DiagnosticsTests : IDisposable
     }
 
     [Fact]
+    public async Task Diagnostics_WhenOnlyTheMountFolderOfADiskIsLeft_ReportsItsCheckAsDegraded()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        (await administrator.PostAsync("/api/admin/storage-locations", new { name = "USB disk", rootPath = _disk.FullName }, Token)).Dispose();
+        foreach (var file in _disk.EnumerateFiles())
+        {
+            file.Delete();
+        }
+
+        using var response = await administrator.Client.GetAsync(new Uri("/api/admin/diagnostics", UriKind.Relative), Token);
+        var check = (await response.ReadJsonAsync(Token)).GetProperty("checks").EnumerateArray()
+            .Single(entry => string.Equals(entry.GetProperty("name").GetString(), "storage-locations", StringComparison.Ordinal));
+
+        check.GetProperty("status").GetString().Should().Be("Degraded");
+        check.GetProperty("description").GetString().Should().Contain("USB disk");
+    }
+
+    [Fact]
     public async Task Diagnostics_WhenTheLastBackupFailed_ShowsItAndDegradesTheBackupCheck()
     {
         using var factory = new TidholdServerFactory();

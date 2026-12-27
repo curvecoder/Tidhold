@@ -150,3 +150,8 @@ read its destination.
   must then exist again.
 - A very large file changed during its copy is copied as it was read. The check skips it, and the next backup copies it
   again.
+
+## Note (T70)
+
+- The copy of the database is written whole beside the one in use, then takes its place. A full disk leaves the previous database.
+- Ctrl+C ends the restore and not the service: the server is started again whatever happened.

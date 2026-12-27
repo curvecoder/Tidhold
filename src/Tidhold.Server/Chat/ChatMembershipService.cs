@@ -72,6 +72,12 @@ internal sealed class ChatMembershipService(
     public Task<IResult> RemoveAsync(Guid caller, Guid conversationId, Guid userId, CancellationToken cancellationToken) =>
         ChangeAsync(conversationId, ConversationMemberState.Active, caller, async conversation =>
         {
+            // Between two people, either one hides the conversation. Removing the other would leave them unable to write back.
+            if (conversation.DirectKey is not null)
+            {
+                return Refused(TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Nobody can be removed from a conversation between two people. Hide it instead."));
+            }
+
             // The right stays with the creator. While the creator is out of the conversation, nobody holds it.
             if (conversation.CreatorId != caller)
             {

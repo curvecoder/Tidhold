@@ -39,12 +39,6 @@ internal static class PublicLinkDrop
             return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.PasswordForm(t, token, t.T("Enter the password first.")));
         }
 
-        var (target, _) = await visit.ResolveAsync(context, link, null).ConfigureAwait(false);
-        if (target is null || !Directory.Exists(target.FullPath))
-        {
-            return visit.NotFound(context);
-        }
-
         // Held like any other write until the response ends, so that a move of the owner's home waits for the files to be
         // placed: placed while the home is copied, they would land in the old folder, which the move then sets aside.
         if (await policy.IsHomeBeingMovedAsync(link.OwnerId, context.RequestAborted).ConfigureAwait(false) || leases.TryEnter(link.OwnerId) is not { } lease)
@@ -53,6 +47,14 @@ internal static class PublicLinkDrop
         }
 
         context.Response.RegisterForDispose(lease);
+
+        // Read once the home can no longer move: read before, it could name the place the home just left.
+        var (target, _) = await visit.ResolveAsync(context, link, null).ConfigureAwait(false);
+        if (target is null || !Directory.Exists(target.FullPath))
+        {
+            return visit.NotFound(context);
+        }
+
         var outcome = await receiver.ReceiveAsync(context, link, target).ConfigureAwait(false);
         if (outcome.Names is { } names)
         {

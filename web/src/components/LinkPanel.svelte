@@ -4,6 +4,7 @@
   import type { LinkCreated, LinkLimits, LinkSummary } from '../lib/contracts'
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { t } from '../lib/i18n.svelte'
+  import CopyButton from './CopyButton.svelte'
   import { expiryAfterDays, linkUseText, publicLinkUrl } from '../lib/links'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
@@ -19,7 +20,6 @@
   let drop = $state(false)
   let dropMegabytes = $state<number | null>(null)
   let created = $state<{ url: string; expiresAt: string } | null>(null)
-  let copied = $state(false)
   let existing = $state<LinkSummary[]>([])
   const task = new Task()
 
@@ -67,13 +67,6 @@
       await loadExisting()
     })
   }
-
-  async function copy() {
-    if (created !== null) {
-      await navigator.clipboard.writeText(created.url)
-      copied = true
-    }
-  }
 </script>
 
 <section class="card" aria-label={t('link-panel.label')}>
@@ -86,7 +79,7 @@
         {t('link-panel.link')}
         <input readonly value={created.url} onfocus={(event) => event.currentTarget.select()} />
       </label>
-      <button type="button" onclick={copy}>{copied ? t('link-panel.copied') : t('link-panel.copy')}</button>
+      <CopyButton text={created.url} label={t('link-panel.copy')} copiedLabel={t('link-panel.copied')} primary />
     </div>
   {:else if limits !== null}
     <p class="muted">

@@ -31,17 +31,33 @@ internal sealed class RestoreCoordinator(
             return await FailAsync($"The copy {name} did not pass its check, or has no manifest. Nothing was changed. Run tidholdctl backup --list to see why, and give --force to restore it anyway.").ConfigureAwait(false);
         }
 
-        if (await service.RunAsync(ServiceAction.Stop, cancellationToken).ConfigureAwait(false) is { } notStopped)
+        // Not interrupted: a stop given up half-way would leave the server down.
+        if (await service.RunAsync(ServiceAction.Stop, CancellationToken.None).ConfigureAwait(false) is { } notStopped)
         {
-            return await FailAsync($"The server could not be stopped ({notStopped}). Nothing was changed.").ConfigureAwait(false);
+            // Ctrl+C also reaches systemctl, while the service manager goes on with the stop: the server is started again.
+            await output.WriteLineAsync($"The server could not be stopped ({notStopped}). Nothing was changed.").ConfigureAwait(false);
+            return await StartAsync(CancellationToken.None).ConfigureAwait(false)
+                ? await FailAsync("The server is running.").ConfigureAwait(false)
+                : await FailAsync("The server does not answer: read its journal (journalctl -u tidhold).").ConfigureAwait(false);
         }
 
         string[] arguments = force ? ["restore-files", name, "--force"] : ["restore-files", name];
-        var restored = await runner.RunAsync(arguments, cancellationToken).ConfigureAwait(false) == 0;
-        var running = await StartAsync(cancellationToken).ConfigureAwait(false);
+        bool restored;
+        bool running;
+        try
+        {
+            restored = await runner.RunAsync(arguments, cancellationToken).ConfigureAwait(false) == 0;
+        }
+        finally
+        {
+            // Ctrl+C ends the restore, not the service: the server starts again whatever happened.
+            running = await StartAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+
         if (!restored)
         {
-            return await FailAsync($"The restore of {name} failed: the lines above say why. The server was started again.").ConfigureAwait(false);
+            var state = running ? "The server was started again." : "The server does not answer: read its journal (journalctl -u tidhold).";
+            return await FailAsync($"The restore of {name} failed: the lines above say why. {state}").ConfigureAwait(false);
         }
 
         if (!running)

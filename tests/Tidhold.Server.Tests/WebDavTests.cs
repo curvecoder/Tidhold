@@ -303,6 +303,36 @@ public sealed class WebDavTests
     }
 
     [Fact]
+    public async Task Move_WhenTheSourceIsLocked_IsRefusedAndKeepsTheDestination()
+    {
+        using var factory = new TidholdServerFactory();
+        using var client = await SignedInDavClientAsync(factory, "ana");
+        (await client.PutAsync(new Uri("/dav/a.txt", UriKind.Relative), new StringContent("a"), Token)).Dispose();
+        (await client.PutAsync(new Uri("/dav/b.txt", UriKind.Relative), new StringContent("b"), Token)).Dispose();
+        using var locked = await client.SendAsync(Lock("/dav/a.txt"), Token);
+
+        using var response = await client.SendAsync(Transfer("MOVE", "/dav/a.txt", "/dav/b.txt", overwrite: true), Token);
+
+        locked.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.Locked);
+        (await client.GetStringAsync(new Uri("/dav/b.txt", UriKind.Relative), Token)).Should().Be("b");
+    }
+
+    [Fact]
+    public async Task Propfind_WhenTheFileIsLocked_NamesTheLockSoThatItCanBeReleased()
+    {
+        using var factory = new TidholdServerFactory();
+        using var client = await SignedInDavClientAsync(factory, "ana");
+        (await client.PutAsync(new Uri("/dav/a.txt", UriKind.Relative), new StringContent("a"), Token)).Dispose();
+        using var locked = await client.SendAsync(Lock("/dav/a.txt"), Token);
+
+        using var response = await client.SendAsync(Propfind("/dav/a.txt", "0"), Token);
+        var body = await response.Content.ReadAsStringAsync(Token);
+
+        body.Should().Contain("activelock").And.Contain(LockTokenOf(locked).Trim('<', '>'));
+    }
+
+    [Fact]
     public async Task Move_WithADestinationOutsideTheDavFolder_IsRefused()
     {
         using var factory = new TidholdServerFactory();

@@ -43,9 +43,12 @@
 
   // An empty choice follows the browser's languages.
   async function chooseLanguage(event: Event) {
-    const language = (event.currentTarget as HTMLSelectElement).value
+    const choice = event.currentTarget as HTMLSelectElement
+    const language = choice.value
     if (await choosing.run(() => api.put('/api/account/language', { language: language === '' ? null : language }))) {
       await onSessionChanged()
+    } else {
+      choice.value = user.language ?? ''
     }
   }
 

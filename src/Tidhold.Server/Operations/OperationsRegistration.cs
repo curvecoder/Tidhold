@@ -1,3 +1,4 @@
+using MailKit.Security;
 using Microsoft.Extensions.Options;
 
 namespace Tidhold.Server.Operations;
@@ -27,8 +28,8 @@ internal static class OperationsRegistration
             .Bind(configuration.GetSection(EmailOptions.SectionName))
             .Validate(IsEmailComplete, $"{EmailOptions.SectionName} needs From and at least one To address when Host is set.")
             .Validate(
-                settings => settings.Security != MailKit.Security.SecureSocketOptions.None || string.IsNullOrEmpty(settings.Password),
-                $"{EmailOptions.SectionName}:Security cannot be None with a password: it would cross the network in clear.")
+                settings => settings.Security is SecureSocketOptions.StartTls or SecureSocketOptions.SslOnConnect || string.IsNullOrEmpty(settings.Password),
+                $"{EmailOptions.SectionName}:Security must be StartTls or SslOnConnect with a password: it could cross the network in clear.")
             .Validate(settings => settings.Port is > 0 and <= 65535, $"{EmailOptions.SectionName}:Port must be between 1 and 65535.")
             .ValidateOnStart();
         services.AddOptions<WebhookOptions>()
@@ -42,10 +43,10 @@ internal static class OperationsRegistration
             .Validate(settings => settings.RetryDelay >= TimeSpan.Zero, $"{WebhookOptions.SectionName}:RetryDelay cannot be negative.")
             .Validate(settings => settings.AttemptTimeout > TimeSpan.Zero, $"{WebhookOptions.SectionName}:AttemptTimeout must be positive.")
             .ValidateOnStart();
-        services.AddHttpClient(NtfyChannel.HttpClientName);
 
-        // A redirect is answered as a failure and never followed: it would hand the alert, and its signature, to an address
-        // the settings file did not name.
+        // A redirect is answered as a failure and never followed: it would hand the alert, and its token or signature, to an
+        // address the settings file did not name.
+        services.AddHttpClient(NtfyChannel.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddHttpClient(WebhookChannel.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddSingleton<INotificationChannel, NtfyChannel>();
         services.AddSingleton<IMailSubmitter, SmtpSubmitter>();

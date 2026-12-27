@@ -158,6 +158,25 @@ public sealed class ThumbnailTests
     }
 
     [Fact]
+    public async Task Thumbnail_WhenTheProcessCouldNotStart_IsTriedAgainOnceItCan()
+    {
+        var tools = Path.Combine(Path.GetTempPath(), "tidhold-sandbox-" + Guid.NewGuid().ToString("N"));
+        var sandbox = FakeSandbox.Create(tools, FakeSandbox.Behaviour.Runs);
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Thumbnails:SandboxCommand"] = sandbox });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("photo.png", Png(60, 30));
+        File.Move(sandbox, sandbox + ".away");
+        using var refused = await ThumbnailAsync(ana, "photo.png");
+        File.Move(sandbox + ".away", sandbox);
+
+        using var response = await ThumbnailAsync(ana, "photo.png");
+
+        refused.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Directory.Delete(tools, recursive: true);
+    }
+
+    [Fact]
     public async Task Thumbnail_WhenTheProcessFailedForTheSameFile_DoesNotRunItAgain()
     {
         var tools = Path.Combine(Path.GetTempPath(), "tidhold-sandbox-" + Guid.NewGuid().ToString("N"));
@@ -174,6 +193,27 @@ public sealed class ThumbnailTests
 
         response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
         File.Exists(Path.Combine(tools, FakeSandbox.CallFile)).Should().BeFalse("a file whose thumbnail failed must not keep the thumbnail process busy");
+        Directory.Delete(tools, recursive: true);
+    }
+
+    [Fact]
+    public async Task Thumbnail_WhenTheSandboxCouldNotStart_IsTriedAgain()
+    {
+        // The wrapper runs, and bubblewrap itself refuses: it exits with 1, whatever the image.
+        var tools = Path.Combine(Path.GetTempPath(), "tidhold-sandbox-" + Guid.NewGuid().ToString("N"));
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Tidhold:Thumbnails:SandboxCommand"] = FakeSandbox.Create(tools, FakeSandbox.Behaviour.CannotStart),
+        });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("photo.png", Png(60, 30));
+        using var refused = await ThumbnailAsync(ana, "photo.png");
+        FakeSandbox.Create(tools, FakeSandbox.Behaviour.Runs);
+
+        using var response = await ThumbnailAsync(ana, "photo.png");
+
+        refused.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
         Directory.Delete(tools, recursive: true);
     }
 

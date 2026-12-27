@@ -71,3 +71,7 @@ administrator rights, where the tests run.
 - `rollback --restore-database` writes, as root, into the data folder that the server's account owns. It refuses any
   link among the paths it touches, after stopping the service so that nothing can plant one in between, and its
   service commands must be given by full path so that the current folder is never searched.
+
+## Note (T69)
+
+A database restore that fails puts the previous database back with its log, and says so. The server never starts on half a database.

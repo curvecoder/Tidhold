@@ -16,9 +16,22 @@ internal static class FolderSize
         {
             // A large home takes a while to walk: a client that left must not keep the disk busy.
             cancellationToken.ThrowIfCancellationRequested();
-            total += file.Length;
+            total += LengthOf(file);
         }
 
         return total;
+    }
+
+    // Linux reads the length only when it is asked for: a file deleted during the walk no longer counts.
+    private static long LengthOf(FileInfo file)
+    {
+        try
+        {
+            return file.Length;
+        }
+        catch (FileNotFoundException)
+        {
+            return 0;
+        }
     }
 }

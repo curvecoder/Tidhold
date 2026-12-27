@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { bytesOfKey, deviceNameOf, pushAvailability, type PushEnvironment } from './push'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describeError, type ApiClient } from './api'
+import { bytesOfKey, currentSubscription, deviceNameOf, forgetThisDevice, pushAvailability, subscribeThisDevice, unsubscribeThisDevice, type PushEnvironment } from './push'
 
 const ready: PushEnvironment = {
   serviceWorker: true,
@@ -46,5 +47,63 @@ describe('deviceNameOf', () => {
 
   it('falls back to a plain name for a browser it does not know', () => {
     expect(deviceNameOf('curl/8.0')).toBe('Browser')
+  })
+})
+
+describe('the subscription of this browser', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  function browserWith(subscription: { endpoint: string; unsubscribe: () => Promise<boolean> } | null, registered = true) {
+    const registration = { pushManager: { getSubscription: () => Promise.resolve(subscription) } }
+    vi.stubGlobal('navigator', {
+      userAgent: 'Firefox/140 Windows',
+      serviceWorker: {
+        // As in a browser: it answers only once a worker is there.
+        ready: registered ? Promise.resolve(registration) : new Promise(() => undefined),
+        getRegistration: () => Promise.resolve(registered ? registration : undefined),
+      },
+    })
+    const matchMedia = () => ({ matches: false })
+    vi.stubGlobal('window', { Notification: {}, PushManager: {}, matchMedia })
+    vi.stubGlobal('Notification', { permission: 'granted' })
+  }
+
+  it('is none, at once, in a browser without a service worker', async () => {
+    browserWith(null, false)
+
+    const answer = await Promise.race([currentSubscription(), new Promise((resolve) => setTimeout(() => resolve('still waiting'), 200))])
+
+    expect(answer).toBeNull()
+  })
+
+  it('explains that the push service of the browser refused, rather than an upload', async () => {
+    vi.stubGlobal('Notification', { requestPermission: () => Promise.resolve('granted') })
+    const subscribe = () => Promise.reject(new DOMException('Registration failed - push service error', 'AbortError'))
+    vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ pushManager: { subscribe } }) }, userAgent: 'Firefox' })
+    const api = { post: vi.fn() } as unknown as ApiClient
+
+    const failure = await subscribeThisDevice(api, 'BA').catch((error: unknown) => describeError(error))
+
+    expect(failure).toContain('notification service')
+  })
+
+  it('ends when signing out even though the server cannot be told', async () => {
+    const unsubscribe = vi.fn(() => Promise.resolve(true))
+    browserWith({ endpoint: 'https://push.example/1', unsubscribe })
+    const api = { get: () => Promise.reject(new Error('unreachable')) } as unknown as ApiClient
+
+    await expect(forgetThisDevice(api)).rejects.toThrow('unreachable')
+
+    expect(unsubscribe).toHaveBeenCalledOnce()
+  })
+
+  it('ends when turned off even though the server refuses', async () => {
+    const unsubscribe = vi.fn(() => Promise.resolve(true))
+    browserWith({ endpoint: 'https://push.example/1', unsubscribe })
+    const api = { delete: () => Promise.reject(new Error('refused')) } as unknown as ApiClient
+
+    await expect(unsubscribeThisDevice(api, { id: 1, name: 'Firefox', createdAt: '', endpoint: 'https://push.example/1' })).rejects.toThrow('refused')
+
+    expect(unsubscribe).toHaveBeenCalledOnce()
   })
 })

@@ -71,6 +71,38 @@ public sealed class RestoreCoordinatorTests
         control.Service.Actions.Should().Equal(ServiceAction.Stop, ServiceAction.Start);
     }
 
+    [Fact]
+    public async Task Restore_WhenTheStopIsReportedAsFailed_StillStartsTheServerAgain()
+    {
+        // systemctl got the Ctrl+C, while the service manager goes on with the stop it was asked for.
+        using var backups = new BackupFixture();
+        using var control = new ControlFixture();
+        control.Service.Failing = ServiceAction.Stop;
+        var copy = await backups.BackUpAsync();
+        var runner = new ScriptedServiceAccount(exitCode: 0);
+
+        var restored = await Coordinator(backups, control, runner).RestoreAsync(copy, force: false, Token);
+
+        restored.Should().BeFalse();
+        runner.Calls.Should().BeEmpty();
+        control.Service.Actions.Should().Equal(ServiceAction.Stop, ServiceAction.Start);
+    }
+
+    [Fact]
+    public async Task Restore_WhenItIsInterrupted_StillStartsTheServerAgain()
+    {
+        using var backups = new BackupFixture();
+        using var control = new ControlFixture();
+        using var interruption = new CancellationTokenSource();
+        var copy = await backups.BackUpAsync();
+        var runner = new ScriptedServiceAccount(exitCode: 0) { Meanwhile = interruption.Cancel };
+
+        var restore = () => Coordinator(backups, control, runner).RestoreAsync(copy, force: false, interruption.Token);
+
+        await restore.Should().ThrowAsync<OperationCanceledException>();
+        control.Service.Actions.Should().Equal(ServiceAction.Stop, ServiceAction.Start);
+    }
+
     private static RestoreCoordinator Coordinator(BackupFixture backups, ControlFixture control, ScriptedServiceAccount runner) =>
         new(control.Layout, backups.Catalog, control.Service, control.Probe, runner, control.Output);
 
@@ -78,9 +110,13 @@ public sealed class RestoreCoordinatorTests
     {
         public List<string[]> Calls { get; } = [];
 
+        public Action? Meanwhile { get; init; }
+
         public Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
         {
             Calls.Add([.. arguments]);
+            Meanwhile?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(exitCode);
         }
     }

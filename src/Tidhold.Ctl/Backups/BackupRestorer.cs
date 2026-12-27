@@ -121,20 +121,66 @@ internal sealed class BackupRestorer(
     {
         var target = releases.Value.DatabaseFile;
         var aside = Path.Combine(Path.GetDirectoryName(target) ?? target, asideName);
-        OwnerOnlyFiles.CreateDirectory(aside);
-        foreach (var file in Companions.Select(companion => target + companion).Prepend(target).Where(File.Exists))
+        // Written whole beside the database first: a full disk or an interruption then leaves the previous one in its place.
+        var restoring = $"{target}.{clock.GetUtcNow():yyyyMMdd-HHmmss}.restoring";
+        RemoveUnfinished(target);
+        try
         {
-            File.Move(file, Path.Combine(aside, Path.GetFileName(file)));
+            await WriteCopyAsync(copied, restoring, cancellationToken).ConfigureAwait(false);
+            OwnerOnlyFiles.CreateDirectory(aside);
+            Exchange(target, restoring, aside);
         }
+        finally
+        {
+            File.Delete(restoring);
+        }
+    }
 
+    // A restore stopped by Ctrl+C is killed, and leaves the copy it was writing. Only one restore runs at a time.
+    private static void RemoveUnfinished(string target)
+    {
+        foreach (var left in Directory.EnumerateFiles(Path.GetDirectoryName(target) ?? ".", Path.GetFileName(target) + ".*.restoring"))
+        {
+            File.Delete(left);
+        }
+    }
+
+    private static async Task WriteCopyAsync(string copied, string to, CancellationToken cancellationToken)
+    {
         var reader = new FileStream(copied, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
         await using (reader.ConfigureAwait(false))
         {
-            var writer = OwnerOnlyFiles.CreateNew(target);
+            var writer = OwnerOnlyFiles.CreateNew(to);
             await using (writer.ConfigureAwait(false))
             {
                 await reader.CopyToAsync(writer, cancellationToken).ConfigureAwait(false);
+                writer.Flush(flushToDisk: true);
             }
+        }
+    }
+
+    // The database and its log go aside together, and come back together when the copy cannot take their place.
+    private static void Exchange(string target, string restoring, string aside)
+    {
+        var moved = new List<string>();
+        try
+        {
+            foreach (var file in Companions.Select(companion => target + companion).Prepend(target).Where(File.Exists))
+            {
+                File.Move(file, Path.Combine(aside, Path.GetFileName(file)));
+                moved.Add(file);
+            }
+
+            File.Move(restoring, target);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            foreach (var file in moved)
+            {
+                File.Move(Path.Combine(aside, Path.GetFileName(file)), file);
+            }
+
+            throw;
         }
     }
 

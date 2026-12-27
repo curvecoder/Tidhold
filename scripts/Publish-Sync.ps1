@@ -56,7 +56,7 @@ else {
 Write-Host "Version $Version"
 
 # A release names no folder of the machine that built it, as in Publish-Server.ps1.
-$traceTerms = @((Split-Path $root), $env:USERPROFILE)
+$traceTerms = @((Split-Path $root), $env:USERPROFILE, $artifactsRoot)
 $privateTerms = Join-Path (Split-Path $SigningKey) "release-private-terms.txt"
 if (Test-Path $privateTerms) {
     $traceTerms += @(Get-Content $privateTerms | ForEach-Object { $_.Trim() } | Where-Object { $_ })

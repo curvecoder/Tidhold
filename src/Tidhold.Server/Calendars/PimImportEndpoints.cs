@@ -34,6 +34,9 @@ internal static class PimImportEndpoints
             PimImportRefusal.TooManyObjects => Problem(
                 StatusCodes.Status413PayloadTooLarge,
                 $"An imported file cannot hold more than {limits.MaximumImportObjects} events, tasks or cards. Split it into smaller files."),
+            PimImportRefusal.TextTooLong => Problem(
+                StatusCodes.Status413PayloadTooLarge,
+                $"Once cut into events, an imported file cannot take more than {limits.MaximumImportTextBytes} bytes. Split it into smaller files."),
             PimImportRefusal.NotUtf8 => Problem(StatusCodes.Status400BadRequest, "The file is not UTF-8 text. Export it again, or save it as UTF-8 in a text editor."),
             PimImportRefusal.Empty when result.Kind == PimKind.Calendar =>
                 Problem(StatusCodes.Status400BadRequest, "The file holds no event or task. Choose a calendar file, whose name ends in .ics."),

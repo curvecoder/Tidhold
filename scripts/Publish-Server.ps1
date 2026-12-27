@@ -50,7 +50,7 @@ Assert-LastExitCode "The interface build failed"
 # A release names no folder of the machine that built it: its parent folders, the user profile and the words of an
 # optional private list (one per line, kept next to the signing key and never in the repository) must not appear in
 # any file of the archive.
-$traceTerms = @((Split-Path $root), $env:USERPROFILE)
+$traceTerms = @((Split-Path $root), $env:USERPROFILE, $artifactsRoot)
 $privateTerms = Join-Path (Split-Path $SigningKey) "release-private-terms.txt"
 if (Test-Path $privateTerms) {
     $traceTerms += @(Get-Content $privateTerms | ForEach-Object { $_.Trim() } | Where-Object { $_ })

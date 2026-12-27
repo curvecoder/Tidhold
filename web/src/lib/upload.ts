@@ -26,6 +26,12 @@ export type Uploader = (request: UploadRequest) => Promise<UploadResponse>
 export function browserUploader(create: () => XMLHttpRequest = () => new XMLHttpRequest()): Uploader {
   return (request) =>
     new Promise<UploadResponse>((resolve, reject) => {
+      // An aborted signal raises no event any more: without this check the file would be sent.
+      if (request.signal?.aborted === true) {
+        reject(new DOMException('The upload was cancelled.', 'AbortError'))
+        return
+      }
+
       const xhr = create()
       xhr.open('PUT', request.url)
       for (const [name, value] of Object.entries(request.headers)) {

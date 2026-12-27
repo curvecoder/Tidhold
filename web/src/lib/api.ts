@@ -36,9 +36,14 @@ export interface UploadOptions {
   share?: string
 }
 
+const unauthorized = 401
+
 /** Calls the Tidhold API with the session cookie and the anti-forgery token. */
 export class ApiClient {
   #antiforgeryToken = ''
+
+  /** Called when the server answers that nobody is signed in any more. */
+  onSignedOut: () => void = () => undefined
 
   constructor(
     private readonly fetcher: typeof fetch = (input, init) => fetch(input, init),
@@ -82,7 +87,7 @@ export class ApiClient {
       cache: 'no-store',
     })
     if (!response.ok) {
-      throw new ApiError(response.status, await readProblem(response), secondsOf(response.headers.get('Retry-After')))
+      throw await this.#refusal(response, response.headers.get('Retry-After'))
     }
 
     return { bytes: await response.arrayBuffer(), etag: response.headers.get('ETag') }
@@ -122,7 +127,7 @@ export class ApiClient {
       cache: 'no-store',
     })
     if (!response.ok) {
-      throw new ApiError(response.status, await readProblem(response), secondsOf(response.headers.get('Retry-After')))
+      throw await this.#refusal(response, response.headers.get('Retry-After'))
     }
 
     return (await response.json()) as T
@@ -139,10 +144,18 @@ export class ApiClient {
     })
     if (response.status < 200 || response.status > 299) {
       const answer = new Response(response.body, { status: response.status, headers: { 'Content-Type': 'application/problem+json' } })
-      throw new ApiError(response.status, await readProblem(answer), secondsOf(response.retryAfter))
+      throw await this.#refusal(answer, response.retryAfter)
     }
 
     return response
+  }
+
+  async #refusal(response: Response, retryAfter: string | null | undefined): Promise<ApiError> {
+    if (response.status === unauthorized) {
+      this.onSignedOut()
+    }
+
+    return new ApiError(response.status, await readProblem(response), secondsOf(retryAfter))
   }
 
   async #send<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -164,7 +177,7 @@ export class ApiClient {
       cache: 'no-store',
     })
     if (!response.ok) {
-      throw new ApiError(response.status, await readProblem(response), secondsOf(response.headers.get('Retry-After')))
+      throw await this.#refusal(response, response.headers.get('Retry-After'))
     }
 
     const text = await response.text()

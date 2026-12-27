@@ -33,11 +33,14 @@ internal sealed partial class ComposedNamesUpgrade(
         var locations = await database.StorageLocations.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
         var homes = await database.UserHomes.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
         var kept = new Dictionary<Guid, List<string>>();
+        var isComplete = true;
         foreach (var home in homes)
         {
             var location = locations.Find(entry => entry.Id == home.LocationId);
             if (location is null || !StorageLocationCatalog.IsAvailable(location))
             {
+                // Its files keep their names until the disk is back, and so do the rows: the next start tries again.
+                isComplete = false;
                 continue;
             }
 
@@ -45,7 +48,11 @@ internal sealed partial class ComposedNamesUpgrade(
         }
 
         await ComposeRowsAsync(kept, cancellationToken).ConfigureAwait(false);
-        await File.WriteAllTextAsync(marker, string.Empty, cancellationToken).ConfigureAwait(false);
+        if (isComplete)
+        {
+            await File.WriteAllTextAsync(marker, string.Empty, cancellationToken).ConfigureAwait(false);
+        }
+
         return true;
     }
 
@@ -77,7 +84,8 @@ internal sealed partial class ComposedNamesUpgrade(
                 path = target;
             }
 
-            if (Directory.Exists(path))
+            // A link would lead out of the home, or back above it without end.
+            if (Directory.Exists(path) && new DirectoryInfo(path).LinkTarget is null)
             {
                 kept.AddRange(ComposeTree(path, Join(relative, composed)));
             }
@@ -112,7 +120,7 @@ internal sealed partial class ComposedNamesUpgrade(
 
         // Trash rows are written once and never changed by the model, so they are updated in place.
         var trash = await database.TrashItems.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var item in trash.Where(item => !IsComposed(item.Path) || !IsComposed(item.Name)))
+        foreach (var item in trash.Where(item => kept.ContainsKey(item.OwnerId) && (!IsComposed(item.Path) || !IsComposed(item.Name))))
         {
             var path = Compose(item.Path, kept, item.OwnerId);
             var name = item.Name.Normalize(NormalizationForm.FormC);
@@ -125,12 +133,11 @@ internal sealed partial class ComposedNamesUpgrade(
     // A row whose file kept its decomposed name, because the composed one was taken, still names that file.
     private static string Compose(string path, Dictionary<Guid, List<string>> kept, Guid ownerId)
     {
-        if (IsComposed(path))
+        if (IsComposed(path) || !kept.TryGetValue(ownerId, out var left))
         {
             return path;
         }
 
-        var left = kept.TryGetValue(ownerId, out var paths) ? paths : [];
         return left.Exists(entry => string.Equals(path, entry, StringComparison.Ordinal) || path.StartsWith(entry + "/", StringComparison.Ordinal))
             ? path
             : path.Normalize(NormalizationForm.FormC);

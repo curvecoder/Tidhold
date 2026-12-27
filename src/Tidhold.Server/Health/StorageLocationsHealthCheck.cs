@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
+using Tidhold.Server.Files;
 using Tidhold.Server.Storage;
 
 namespace Tidhold.Server.Health;
@@ -28,8 +29,8 @@ internal sealed class StorageLocationsHealthCheck(
         {
             try
             {
-                // Directory.Exists and the free space read do not take a token: they run aside and are given up after the timeout.
-                var problem = await Task.Run(() => Probe(location.Name, location.RootPath, minimum), cancellationToken)
+                // The look at the folder and the free space read do not take a token: they run aside and are given up after the timeout.
+                var problem = await Task.Run(() => Probe(location, minimum), cancellationToken)
                     .WaitAsync(health.Value.StorageProbeTimeout, clock, cancellationToken).ConfigureAwait(false);
                 if (problem is not null)
                 {
@@ -47,9 +48,12 @@ internal sealed class StorageLocationsHealthCheck(
             : HealthCheckResult.Degraded(string.Join(". ", problems) + ".");
     }
 
-    private string? Probe(string name, string root, long minimum)
+    private string? Probe(StorageLocation location, long minimum)
     {
-        if (!Directory.Exists(root))
+        var (name, root) = (location.Name, location.RootPath);
+
+        // The empty folder an absent disk is mounted on still exists: the marker tells them apart (ADR 0059).
+        if (!StorageLocationCatalog.IsAvailable(location))
         {
             return $"{name} ({root}) cannot be reached";
         }

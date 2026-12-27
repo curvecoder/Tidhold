@@ -204,6 +204,50 @@ describe('Chat', () => {
     expect(chat.hasMore).toBe(false)
   })
 
+  it('loadEarlier_WhenAskedTwiceAtOnce_ReadsThePageOnce', async () => {
+    const { api } = scriptedApi([summary(ana, 0)], {
+      [`/api/chat/conversations/${ana}/messages?before=5`]: { messages: [message(4, ana, 'older')], hasMore: false },
+      [`/api/chat/conversations/${ana}/messages`]: { messages: [message(5, ana, 'newer')], hasMore: true },
+    })
+    const chat = new Chat(api, () => new FakeStream())
+    await chat.start()
+    await chat.open(ana)
+
+    await Promise.all([chat.loadEarlier(), chat.loadEarlier()])
+
+    expect(chat.messages.map((entry) => entry.id)).toEqual([4, 5])
+  })
+
+  it('open_WhenAnotherConversationWasOpen_ShowsNothingOfItWhileTheNewOneLoads', async () => {
+    const { api } = scriptedApi([summary(ana, 0), summary(team, 0)], {
+      [`/api/chat/conversations/${ana}/messages`]: { messages: [message(5, ana, 'for ana')], hasMore: true },
+    })
+    const chat = new Chat(api, () => new FakeStream())
+    await chat.start()
+    await chat.open(ana)
+
+    const opening = chat.open(team)
+
+    expect(chat.messages).toEqual([])
+    expect(chat.hasMore).toBe(false)
+    await opening
+  })
+
+  it('stream_WhenMarkingAMessageReadFails_ReportsItWithoutAnUnhandledRejection', async () => {
+    const stream = new FakeStream()
+    const { api } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    await chat.open(ana)
+    api.post = vi.fn(() => Promise.reject(new TypeError('down'))) as ChatApi['post']
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    stream.emit('message', JSON.stringify(message(6, ana, 'hello')))
+
+    await vi.waitFor(() => expect(warning).toHaveBeenCalledOnce())
+    warning.mockRestore()
+  })
+
   it('stream_WhenItReconnects_ReloadsTheListToCatchMissedMessages', async () => {
     const stream = new FakeStream()
     const { api } = scriptedApi([summary(ana, 0)])
@@ -290,6 +334,23 @@ describe('conversationName', () => {
 })
 
 describe('Chat in a group conversation', () => {
+  it('stream_WhenItComesBackWithoutAnAnswer_KeepsTheMessagesOnScreen', async () => {
+    const { api } = scriptedApi([summary(ana, 0)], { [`/api/chat/conversations/${ana}`]: { messages: [message(1, ana, 'hello')], hasMore: false } })
+    const stream = new FakeStream()
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    stream.emit('open')
+    await chat.open(ana)
+    vi.mocked(api.get).mockImplementation(((path: string) =>
+      path.endsWith('/conversations') ? Promise.resolve([summary(ana, 0)]) : Promise.reject(new Error('offline'))) as ChatApi['get'])
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    stream.emit('open')
+    await vi.waitFor(() => expect(warned).toHaveBeenCalled())
+
+    expect(chat.messages.map((entry) => entry.text)).toEqual(['hello'])
+  })
+
   it('leave_WhenTheReaderLeaves_TakesTheConversationOffTheListAndReadsTheLeftOnes', async () => {
     const left: LeftConversation = { id: ana, title: 'Trip', members: [], leftAt: '2026-12-21T10:00:00Z' }
     const { api, posted } = scriptedApi([summary(ana, 0), summary(team, 0)], {}, [left])

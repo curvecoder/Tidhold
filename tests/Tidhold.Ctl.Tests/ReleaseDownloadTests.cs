@@ -87,5 +87,26 @@ public sealed class ReleaseDownloadTests : IDisposable
         (await copy.Should().ThrowAsync<InvalidDataException>()).WithMessage("*not a regular file*");
     }
 
+    [Fact]
+    public async Task Copy_WhenTheChecksumsAreANamedPipe_RefusesThemWithoutWaiting()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            // Only Linux runs tidholdctl as root, and only there can another account make a named pipe.
+            return;
+        }
+
+        var archive = fixture.Archive("1.0.0");
+        var sums = Path.Combine(Path.GetDirectoryName(archive) ?? string.Empty, ReleaseChecksum.SumsFile);
+        File.Delete(sums);
+        await NoFollowFileTests.MakePipeAsync(sums);
+
+        var copy = Task.Run(() => ReleaseDownload.CopyAsync(archive, fixture.Layout, maximumArchiveSize: 1 << 30, Token), Token);
+        var finished = await Task.WhenAny(copy, Task.Delay(TimeSpan.FromSeconds(10), Token));
+
+        finished.Should().BeSameAs(copy, "opening a pipe with no writer must not wait");
+        await FluentActions.Awaiting(() => copy).Should().ThrowAsync<InvalidDataException>();
+    }
+
     public void Dispose() => fixture.Dispose();
 }

@@ -66,9 +66,12 @@
       return
     }
 
-    const kinds = { ...push.kinds, [kind]: (event.currentTarget as HTMLInputElement).checked }
+    const box = event.currentTarget as HTMLInputElement
+    const kinds = { ...push.kinds, [kind]: box.checked }
     if (await changing.run(() => api.put(`${pushPath}/kinds`, kinds))) {
       push.kinds = kinds
+    } else {
+      box.checked = !box.checked
     }
   }
 

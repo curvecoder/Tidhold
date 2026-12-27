@@ -107,6 +107,20 @@ public sealed class ChatGroupTests
     }
 
     [Fact]
+    public async Task Remove_InAConversationBetweenTwoPeople_Answers400AndKeepsBoth()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        var conversation = await ana.CreateConversationAsync(users: [bob.UserId]);
+
+        using var removed = await ana.PostToConversationAsync(conversation, $"members/{bob.UserId}/remove");
+
+        removed.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await bob.ConversationsAsync()).Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task Remove_WhenTheCallerDidNotStartTheConversation_Answers403()
     {
         using var factory = new TidholdServerFactory();

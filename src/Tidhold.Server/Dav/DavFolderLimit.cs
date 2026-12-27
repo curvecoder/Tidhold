@@ -28,10 +28,8 @@ internal static class DavFolderLimit
             return ValueTask.FromResult<object?>(TypedResults.NotFound());
         }
 
-        if (FolderOf(invocation.HttpContext) is { } folder)
-        {
-            FileRequestResolver.UseSpace(invocation.HttpContext, FileSpace.HomeFolder(folder));
-        }
+        // Chosen for a whole home too: the shares have their own address, and a query naming one is not followed here.
+        FileRequestResolver.UseSpace(invocation.HttpContext, FolderOf(invocation.HttpContext) is { } folder ? FileSpace.HomeFolder(folder) : FileSpace.Home);
 
         return next(invocation);
     }

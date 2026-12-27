@@ -24,7 +24,8 @@ internal sealed class ApiSession : IDisposable
 
     public static async Task<ApiSession> StartAsync(WebApplicationFactory<Program> factory, CancellationToken cancellationToken, string? clientAddress = null)
     {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        // Following redirects would make the client hold each body in memory before sending it, and no upload could be slow.
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         if (clientAddress is not null)
         {
             client.DefaultRequestHeaders.Add(TestClientAddressFilter.Header, clientAddress);

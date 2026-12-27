@@ -15,7 +15,11 @@ namespace Tidhold.Server.Sync;
 /// </param>
 /// <param name="More">Whether other changes wait for another request.</param>
 /// <param name="Entries">Each path that changed, as it is now. Of a folder, everything below may have changed too.</param>
-internal sealed record SyncChanges(string? Cursor, bool Reset, bool More, IReadOnlyList<SyncEntry> Entries);
+internal sealed record SyncChanges(string? Cursor, bool Reset, bool More, IReadOnlyList<SyncEntry> Entries)
+{
+    /// <summary>The answer to a cursor that is unknown here.</summary>
+    public static readonly SyncChanges StartAgain = new(null, Reset: true, More: false, []);
+}
 
 /// <summary>What an app password opens.</summary>
 /// <param name="Space">The same for each password of the same folder of the same account. It names neither.</param>
@@ -94,19 +98,26 @@ internal static class SyncEndpoints
             return failure ?? TypedResults.NotFound();
         }
 
-        if (SyncCursor.Parse(since) is not { } cursor
-            || !await database.FileChanges.AnyAsync(change => change.OwnerId == root.OwnerId && change.Id == cursor.Id && change.Mark == cursor.Mark, context.RequestAborted).ConfigureAwait(false))
+        if (SyncCursor.Parse(since) is not { } cursor)
         {
-            return TypedResults.Ok(new SyncChanges(null, Reset: true, More: false, []));
+            return TypedResults.Ok(SyncChanges.StartAgain);
         }
 
         var maximum = options.Value.MaximumChangesPerAnswer;
         var lines = await database.FileChanges.AsNoTracking()
-            .Where(change => change.OwnerId == root.OwnerId && change.Id > cursor.Id)
+            .Where(change => change.OwnerId == root.OwnerId && change.Id >= cursor.Id)
             .OrderBy(change => change.Id)
-            .Take(maximum + 1)
+            .Take(maximum + 2)
             .ToListAsync(context.RequestAborted)
             .ConfigureAwait(false);
+
+        // The line the client stands on is read with those that follow it: a purge between two reads would hide the lines it took.
+        if (lines.Count == 0 || lines[0].Id != cursor.Id || lines[0].Mark != cursor.Mark)
+        {
+            return TypedResults.Ok(SyncChanges.StartAgain);
+        }
+
+        lines.RemoveAt(0);
         var more = lines.Count > maximum;
         var read = more ? lines[..maximum] : lines;
         var entries = new List<SyncEntry>();

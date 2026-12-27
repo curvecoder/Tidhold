@@ -303,6 +303,22 @@ public sealed partial class ActivityTests
     }
 
     [Fact]
+    public async Task ConfirmEmail_WhenManyWrongCodesArriveTogether_CountsEachOfThem()
+    {
+        var mail = new RecordingMail();
+        using var factory = DeliveryFactory(new RecordingHandler(HttpStatusCode.OK), mail, ("Tidhold:Activity:EmailConfirmationMaximumAttempts", "5"));
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        (await SetDeliveryAsync(bob, "bob@example.org", ntfyTopic: null)).Dispose();
+        var code = CodeOf(mail.To("bob@example.org")[0]);
+        var wrong = WrongCodeFor(code);
+
+        await Task.WhenAll(Enumerable.Range(0, 12).Select(async _ => (await ConfirmAsync(bob, wrong)).Dispose()));
+        using var response = await ConfirmAsync(bob, code);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task ConfirmEmail_WhenTooManyWrongCodesWereTried_RefusesEvenTheRightOne()
     {
         var mail = new RecordingMail();

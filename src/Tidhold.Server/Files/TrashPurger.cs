@@ -152,7 +152,12 @@ internal sealed partial class TrashPurger(
     {
         try
         {
-            await trash.DeleteForeverAsync(item, cancellationToken).ConfigureAwait(false);
+            // A disk gone in the meantime keeps the entry, and counts it as failed so the next batch moves past it.
+            if (!await trash.DeleteForeverAsync(item, cancellationToken).ConfigureAwait(false))
+            {
+                return false;
+            }
+
             LogExpiredDeleted(item.Id, item.Path);
             return true;
         }

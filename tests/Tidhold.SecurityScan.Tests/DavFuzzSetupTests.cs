@@ -53,9 +53,9 @@ public sealed class DavFuzzSetupTests : IAsyncLifetime
     {
         var preparation = await new DavFuzzSetup(Client).PrepareAsync(await SeedAsync(), Origin, CanaryUri, Token);
         using var raw = new HttpClient(new CanonicalUriHandler(_factory.Server.CreateHandler())) { BaseAddress = new Uri(Origin) };
-        var fuzzer = new DavFuzzer(raw, new DavFuzzSettings { DelayBetweenRequests = TimeSpan.Zero }, TimeProvider.System);
+        var fuzzer = new DavFuzzer(raw, new DavFuzzSettings { DelayBetweenRequests = TimeSpan.Zero }, new CountingClock());
 
-        var run = await fuzzer.RunAsync(preparation, new DavFuzzPlan(Seed: 1, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(30), "canary-token"), Token);
+        var run = await fuzzer.RunAsync(preparation, new DavFuzzPlan(Seed: 1, TimeSpan.FromSeconds(100), TimeSpan.FromSeconds(30), "canary-token"), Token);
 
         run.Requests.Should().BeGreaterThan(20);
         run.Statuses.Keys.Should().Contain(207);
@@ -66,6 +66,16 @@ public sealed class DavFuzzSetupTests : IAsyncLifetime
     {
         _client?.Dispose();
         return _factory.DisposeAsync();
+    }
+
+    /// <summary>One second passes each time it is read: the length of the run is a number of requests, whatever the load of the machine.</summary>
+    private sealed class CountingClock : TimeProvider
+    {
+        private long _seconds;
+
+        public override long TimestampFrequency => 1;
+
+        public override long GetTimestamp() => Interlocked.Increment(ref _seconds);
     }
 
     private async Task<ScanSession> SeedAsync()

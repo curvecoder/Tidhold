@@ -6,6 +6,7 @@
   import { formatDateTime, onSubmit } from '../lib/forms'
   import { joinPath } from '../lib/files'
   import { t } from '../lib/i18n.svelte'
+  import CopyButton from './CopyButton.svelte'
   import { PendingQuestion } from '../lib/questions.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
@@ -25,7 +26,6 @@
   let createdFile = $state<string | null>(null)
   let scope = $state<AppPassword['scope']>('files')
   let created = $state<CreatedAppPassword | null>(null)
-  let copied = $state(false)
   const loading = new Task()
   const creating = new Task()
   const revoking = new Task()
@@ -41,7 +41,6 @@
   async function create() {
     created = null
     createdFile = null
-    copied = false
     let result: CreatedAppPassword | null = null
     const request = async () => {
       const limitedTo = scope === 'files' && folder !== '' ? folder : null
@@ -61,13 +60,6 @@
     folder = chosenFolder
     file = chosenFile
     picking = false
-  }
-
-  async function copy() {
-    if (created) {
-      await navigator.clipboard.writeText(created.password)
-      copied = true
-    }
   }
 
   const questions = new PendingQuestion()
@@ -140,7 +132,7 @@
         <p>{t('app-passwords.file-address', { name: createdFile })} <code>{davFileAddress(window.location.origin, createdFile)}</code></p>
       {/if}
       <div class="actions">
-        <button type="button" class="secondary" onclick={copy}>{copied ? t('link-box.copied') : t('link-box.copy')}</button>
+        <CopyButton text={created.password} />
       </div>
     </div>
   {/if}

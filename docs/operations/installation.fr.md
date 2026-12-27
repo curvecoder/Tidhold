@@ -78,6 +78,7 @@ Vous pouvez changer son comportement avec ces options ou ces variables d'environ
 | | `TIDHOLD_REPOSITORY` | `curvecoder/Tidhold` | Dépôt GitHub des versions. |
 | | `TIDHOLD_RELEASES_URL` | `https://github.com/<dépôt>/releases/download` | Adresse de téléchargement des fichiers de version (`<adresse>/v<version>/<fichier>`). |
 | | `TIDHOLD_API_URL` | `https://api.github.com` | API GitHub interrogée pour connaître la dernière version. |
+| | `TIDHOLD_APT_WAIT` | `300` | Temps d'attente, en secondes, quand un autre programme utilise déjà `apt`, par exemple les mises à jour quotidiennes du système. |
 
 ## Installation manuelle
 

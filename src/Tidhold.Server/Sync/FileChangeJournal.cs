@@ -70,8 +70,13 @@ internal sealed class FileChangeJournal(TidholdDbContext database, SyncSignals s
         foreach (var owner in await database.FileChanges.Select(change => change.OwnerId).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false))
         {
             var lines = database.FileChanges.Where(change => change.OwnerId == owner);
+            if (await lines.MaxAsync(change => (long?)change.Id, cancellationToken).ConfigureAwait(false) is not { } last)
+            {
+                // The account was deleted since the list was read, and its lines with it.
+                continue;
+            }
+
             var firstRecent = await lines.Where(change => change.At >= expiry).MinAsync(change => (long?)change.Id, cancellationToken).ConfigureAwait(false);
-            var last = await lines.MaxAsync(change => change.Id, cancellationToken).ConfigureAwait(false);
             var firstWithinCount = await lines.OrderByDescending(change => change.Id)
                 .Skip(options.Value.MaximumJournalLines - 1)
                 .Select(change => (long?)change.Id)

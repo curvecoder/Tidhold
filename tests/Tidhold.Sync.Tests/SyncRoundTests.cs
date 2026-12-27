@@ -1,3 +1,4 @@
+using System.Text;
 using AwesomeAssertions;
 using Tidhold.Sync.Local;
 using Tidhold.Sync.Remote;
@@ -24,6 +25,38 @@ public sealed class SyncRoundTests
         afterFirst.Should().Be("typed meanwhile", "the file being edited is not replaced");
         fixture.Read().Values.Should().BeEquivalentTo("typed meanwhile", "from the server");
         fixture.Server.Entries.Values.Select(entry => entry.Content).Should().BeEquivalentTo("typed meanwhile", "from the server");
+    }
+
+    [Fact]
+    public async Task Reconcile_WhenTheFileIsWrittenDuringTheComparison_AgreesOnNothingYet()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.txt", "one");
+        fixture.Server.Put("a.txt", "two");
+        fixture.Server.Meanwhile = () => fixture.Write("a.txt", "two");
+
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Read().Should().ContainKey("a.txt").WhoseValue.Should().Be("two");
+        fixture.Server.Journal.Should().BeEmpty("the file has the content of the server, which needs no upload");
+    }
+
+    [Fact]
+    public async Task Reconcile_WhenTheNameLeavesNoRoomForTheMarkOfTheConflict_ShortensItAndKeepsBoth()
+    {
+        using var fixture = new EngineFixture();
+        var name = new string('é', 120) + ".txt";
+        fixture.Write(name, "here");
+        fixture.Server.Put(name, "there");
+
+        await fixture.RunAsync();
+        var conflict = (await fixture.RunAsync()).Conflicts.Should().ContainSingle().Subject;
+
+        fixture.Read().Values.Should().BeEquivalentTo("here", "there");
+        Encoding.UTF8.GetByteCount(conflict).Should().BeLessThanOrEqualTo(255);
+        fixture.Folder.EndConflict(conflict, keepCopy: true).Should().BeTrue();
+        fixture.Read().Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>(name, "here"));
     }
 
     [Fact]

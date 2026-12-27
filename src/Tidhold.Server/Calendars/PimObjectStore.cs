@@ -22,7 +22,7 @@ internal enum PimWriteOutcome
 
 /// <summary>
 /// How a write ended, the entity tag of the object it left, when it left one, and the bytes it added to the collection,
-/// negative when the new text is shorter than the one it replaced.
+/// negative when the new text is shorter than the one it replaced, or when the object was deleted.
 /// </summary>
 internal sealed record PimWriteResult(PimWriteOutcome Outcome, EntityTagHeaderValue? Tag = null, long AddedBytes = 0);
 
@@ -31,9 +31,11 @@ internal sealed record PimChange(string Name, long Revision, bool Removed);
 
 /// <summary>
 /// One page of the changes of a collection, in the order they were made, and the revision the client has once it read
-/// them. <see cref="Truncated"/> tells that more changes follow that revision.
+/// them. <see cref="Truncated"/> tells that more changes follow that revision. <see cref="RemovalsSince"/> is the revision
+/// after which the client still has to learn the removals: ahead of <see cref="Revision"/> during a first reading, whose
+/// first page already left out what was removed before it.
 /// </summary>
-internal sealed record PimChangePage(List<PimChange> Changes, long Revision, bool Truncated);
+internal sealed record PimChangePage(List<PimChange> Changes, long Revision, long RemovalsSince, bool Truncated);
 
 /// <summary>
 /// The events, tasks and cards of the collections (ADR 0045). Each write runs in one transaction that first raises the
@@ -58,11 +60,19 @@ internal sealed class PimObjectStore(TidholdDbContext database, IOptions<Calenda
     public IAsyncEnumerable<PimObject> ListAsync(Guid collectionId) =>
         database.PimObjects.AsNoTracking().Where(item => item.CollectionId == collectionId).OrderBy(item => item.Name).AsAsyncEnumerable();
 
-    /// <summary>The objects of a collection whose component and time bounds may match a calendar query.</summary>
-    public IAsyncEnumerable<PimObject> QueryAsync(Guid collectionId, string? component, long? startTicks, long? endTicks) =>
+    /// <summary>The bytes the object <paramref name="name"/> holds now, and 0 when there is none.</summary>
+    public Task<long> SizeOfAsync(Guid collectionId, string name, CancellationToken cancellationToken) =>
+        database.PimObjects.Where(item => item.CollectionId == collectionId && item.Name == name).SumAsync(item => item.Size, cancellationToken);
+
+    /// <summary>
+    /// The objects of a collection whose component and time bounds may match a calendar query. The ones of the component
+    /// <paramref name="absent"/> are left out.
+    /// </summary>
+    public IAsyncEnumerable<PimObject> QueryAsync(Guid collectionId, string? component, string? absent, long? startTicks, long? endTicks) =>
         database.PimObjects.AsNoTracking()
             .Where(item => item.CollectionId == collectionId)
             .Where(item => component == null || item.Component == component)
+            .Where(item => absent == null || item.Component != absent)
             .Where(item => endTicks == null || item.StartTicks == null || item.StartTicks < endTicks)
             .Where(item => startTicks == null || item.EndTicks == null || item.EndTicks >= startTicks)
             .OrderBy(item => item.Name)
@@ -95,40 +105,47 @@ internal sealed class PimObjectStore(TidholdDbContext database, IOptions<Calenda
     }
 
     /// <summary>
-    /// The objects written, and with <paramref name="withRemovals"/> the names removed, after <paramref name="since"/>, at
-    /// most <paramref name="limit"/> of them. Only names and revisions are read: the caller reads the objects of the page by
-    /// batches.
+    /// The objects written after <paramref name="since"/>, and the names removed after <paramref name="removalsSince"/>, or none
+    /// when it is null, at most <paramref name="limit"/> of them. Only names and revisions are read: the caller reads the objects of the page by
+    /// batches. What a client writes meanwhile is left to the next call, so that no change falls between two pages. Null when the
+    /// removals asked for are no longer all known.
     /// </summary>
-    public async Task<PimChangePage> ChangesAsync(Guid collectionId, long since, bool withRemovals, int limit, CancellationToken cancellationToken)
+    public async Task<PimChangePage?> ChangesAsync(Guid collectionId, long since, long? removalsSince, int limit, CancellationToken cancellationToken)
     {
         var revision = await database.PimCollections.Where(collection => collection.Id == collectionId)
             .Select(collection => collection.Revision)
             .FirstAsync(cancellationToken)
             .ConfigureAwait(false);
         var changed = await database.PimObjects.AsNoTracking()
-            .Where(item => item.CollectionId == collectionId && item.Revision > since)
+            .Where(item => item.CollectionId == collectionId && item.Revision > since && item.Revision <= revision)
             .OrderBy(item => item.Revision)
             .Take(limit + 1)
             .Select(item => new PimChange(item.Name, item.Revision, false))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-        var removed = withRemovals
+        var removed = removalsSince is { } floor
             ? await database.PimRemovals.AsNoTracking()
-                .Where(removal => removal.CollectionId == collectionId && removal.Revision > since)
+                .Where(removal => removal.CollectionId == collectionId && removal.Revision > floor && removal.Revision <= revision)
                 .OrderBy(removal => removal.Revision)
                 .Take(limit + 1)
                 .Select(removal => new PimChange(removal.Name, removal.Revision, true))
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false)
             : [];
+        if (removalsSince is { } known && await PrunedRevisionOfAsync(collectionId, cancellationToken).ConfigureAwait(false) > known)
+        {
+            // Dropped while they were read.
+            return null;
+        }
+
         var all = changed.Concat(removed).OrderBy(change => change.Revision).ToList();
         if (all.Count > limit)
         {
             var page = all.GetRange(0, limit);
-            return new PimChangePage(page, page[^1].Revision, Truncated: true);
+            return new PimChangePage(page, page[^1].Revision, removalsSince ?? revision, Truncated: true);
         }
 
-        return new PimChangePage(all, Math.Max(revision, all.Count == 0 ? 0 : all[^1].Revision), Truncated: false);
+        return new PimChangePage(all, revision, revision, Truncated: false);
     }
 
     /// <summary>Stores an object under <paramref name="name"/>, when the preconditions and the limits let it.</summary>
@@ -192,9 +209,12 @@ internal sealed class PimObjectStore(TidholdDbContext database, IOptions<Calenda
             database.PimRemovals.Add(new PimRemoval { Id = Guid.NewGuid(), CollectionId = collectionId, Name = name, Revision = revision, RemovedAt = now });
             await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return new PimWriteResult(PimWriteOutcome.Deleted);
+            return new PimWriteResult(PimWriteOutcome.Deleted, AddedBytes: -stored.Size);
         }
     }
+
+    private Task<long> PrunedRevisionOfAsync(Guid collectionId, CancellationToken cancellationToken) =>
+        database.PimCollections.Where(collection => collection.Id == collectionId).Select(collection => collection.PrunedRevision).FirstAsync(cancellationToken);
 
     private async Task<long> RaiseRevisionAsync(Guid collectionId, CancellationToken cancellationToken)
     {

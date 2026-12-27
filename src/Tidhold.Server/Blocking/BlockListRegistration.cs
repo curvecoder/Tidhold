@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Tidhold.Server.Settings;
 
 namespace Tidhold.Server.Blocking;
 
@@ -22,10 +23,11 @@ internal static class BlockListRegistration
             .Validate(options => options.Duration > TimeSpan.Zero, $"The setting {autoBan}:Duration must be positive.")
             .Validate(options => options.TrackedAddresses >= 1, $"The setting {autoBan}:TrackedAddresses must be at least 1.")
             .Validate(options => options.QueueCapacity >= 1, $"The setting {autoBan}:QueueCapacity must be at least 1.")
-            .Validate<IOptions<BlockListOptions>>(
-                (options, blockList) => options.MaximumEntries >= 1 && options.MaximumEntries < blockList.Value.MaximumEntries,
+            .Validate<IOptionsMonitor<BlockListOptions>>(
+                (options, blockList) => options.MaximumEntries >= 1 && options.MaximumEntries < blockList.CurrentValue.MaximumEntries,
                 $"The setting {autoBan}:MaximumEntries must be at least 1 and below {section}:MaximumEntries, which keeps room for the administrators.")
             .ValidateOnStart();
+        services.AddSingleton<IDependentSettingsCheck<BlockListOptions>, BlockListRoomCheck>();
         services.AddSingleton<BlockList>();
         services.AddSingleton<ProtectedNetworks>();
         services.AddSingleton<LockoutReports>();

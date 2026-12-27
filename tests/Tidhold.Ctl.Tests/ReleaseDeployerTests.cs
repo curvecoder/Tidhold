@@ -317,6 +317,23 @@ public sealed class ReleaseDeployerTests
     }
 
     [Fact]
+    public async Task Rollback_WithTheDatabaseWhenTheStopIsReportedAsFailed_StartsTheServerAgain()
+    {
+        using var fixture = new ControlFixture();
+        await fixture.InstallAsync("1.0.0", "1.1.0");
+        await File.WriteAllTextAsync(fixture.Options.Value.DatabaseFile, "schema 2", Token);
+        Backup(fixture, "tidhold-20261219-100230-000.db", "schema 1", fixture.Clock.GetUtcNow().AddSeconds(5));
+        fixture.Service.Actions.Clear();
+        fixture.Service.Failing = ServiceAction.Stop;
+
+        var rolledBack = await fixture.Deployer.RollbackAsync(restoreDatabase: true, Token);
+
+        rolledBack.Should().BeFalse();
+        fixture.Service.Actions.Should().Equal(ServiceAction.Stop, ServiceAction.Start);
+        (await File.ReadAllTextAsync(fixture.Options.Value.DatabaseFile, Token)).Should().Be("schema 2");
+    }
+
+    [Fact]
     public async Task Rollback_WithTheDatabase_PutsBackTheBackupWrittenSinceTheSwitchAndSetsTheRestAside()
     {
         using var fixture = new ControlFixture();

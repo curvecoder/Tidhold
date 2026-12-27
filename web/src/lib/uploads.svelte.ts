@@ -12,6 +12,8 @@ export interface UploadApi {
   post(path: string, body?: unknown): Promise<unknown>
 }
 
+const cancelled = () => new DOMException('The uploads were cancelled.', 'AbortError')
+
 /** Waits a number of milliseconds, or rejects as soon as the signal is aborted. */
 export type Wait = (milliseconds: number, signal: AbortSignal) => Promise<void>
 
@@ -22,7 +24,7 @@ export const browserWait: Wait = (milliseconds, signal) =>
       'abort',
       () => {
         clearTimeout(timer)
-        reject(new DOMException('The uploads were cancelled.', 'AbortError'))
+        reject(cancelled())
       },
       { once: true },
     )
@@ -60,6 +62,8 @@ export class Uploads {
 
   #draining: Promise<void> | null = null
   #nextId = 0
+  // Where the queue goes on from: it finds the next file without rescanning the whole list. Back to 0 when the list changes.
+  #cursor = 0
   #folders: Promise<unknown> = Promise.resolve()
   #stop = new AbortController()
 
@@ -128,6 +132,7 @@ export class Uploads {
     }
 
     this.items = this.items.filter((item) => item.state === 'sent')
+    this.#cursor = 0
     this.pausedFor = null
   }
 
@@ -136,17 +141,25 @@ export class Uploads {
       this.#reset(item)
     }
 
+    this.#cursor = 0
     return this.#drain()
   }
 
   async replace(item: UploadItem): Promise<void> {
     this.#reset(item)
-    await this.#send(item, true, this.#stop.signal)
+    // Not left waiting: the queue, if it runs, would send it too.
+    item.state = 'sending'
+    await this.#send(item, true)
     this.finishedBatches++
   }
 
   async replaceAll(): Promise<void> {
+    const { signal } = this.#stop
     for (const item of this.items.filter((entry) => entry.state === 'taken')) {
+      if (signal.aborted) {
+        return
+      }
+
       await this.replace(item)
     }
   }
@@ -155,11 +168,13 @@ export class Uploads {
     item.controller.abort()
     if (item.state === 'waiting') {
       this.items = this.items.filter((entry) => entry !== item)
+      this.#cursor = 0
     }
   }
 
   clearFinished() {
     this.items = this.items.filter((item) => item.state === 'waiting' || item.state === 'sending')
+    this.#cursor = 0
   }
 
   #reset(item: UploadItem) {
@@ -183,26 +198,26 @@ export class Uploads {
   }
 
   async #run() {
-    const signal = this.#stop.signal
     let sentAny = false
-    // Items are only appended while the queue runs, so a cursor finds the next one without rescanning the whole list.
-    let index = 0
-    while (!signal.aborted) {
-      index = this.items.findIndex((item, position) => position >= index && item.state === 'waiting')
+    // Cancelled files have left the list, so the queue only ever finds files the user still wants, added since or not.
+    for (;;) {
+      const index = this.items.findIndex((item, position) => position >= this.#cursor && item.state === 'waiting')
       if (index < 0) {
         break
       }
 
-      await this.#send(this.items[index], false, signal)
+      this.#cursor = index
+      await this.#send(this.items[index], false)
       sentAny = true
     }
 
-    if (sentAny && !signal.aborted) {
+    if (sentAny) {
       this.finishedBatches++
     }
   }
 
-  async #send(item: UploadItem, overwrite: boolean, signal: AbortSignal) {
+  async #send(item: UploadItem, overwrite: boolean) {
+    const { signal } = item.controller
     const failure = await item.ready
     if (failure !== null) {
       item.state = 'failed'
@@ -210,14 +225,14 @@ export class Uploads {
       return
     }
 
-    item.state = 'sending'
     while (!signal.aborted) {
+      item.state = 'sending'
       item.loaded = 0
       try {
         await this.api.upload(item.path, item.file, {
           overwrite,
           share: item.share,
-          signal: item.controller.signal,
+          signal,
           onProgress: (loaded) => (item.loaded = loaded),
         })
         item.state = 'sent'
@@ -227,18 +242,30 @@ export class Uploads {
           continue
         }
 
+        if (signal.aborted) {
+          break
+        }
+
         item.state = error instanceof ApiError && error.status === 409 ? 'taken' : 'failed'
         item.message = describeError(error)
         return
       }
     }
+
+    item.state = 'failed'
+    item.message = describeError(cancelled())
   }
 
   async #createFolders(base: string, share: string | undefined, paths: string[]): Promise<string | null> {
+    // Read before the wait: folders queued before a cancellation belong to what it cancels.
+    const { signal } = this.#stop
     await this.#folders
-    const signal = this.#stop.signal
     for (const path of paths) {
       for (;;) {
+        if (signal.aborted) {
+          return describeError(cancelled())
+        }
+
         try {
           await this.api.post(`/api/files/folders${spaceQuery(share, '?')}`, { path: joinPath(base, path), keepExisting: true })
           break
@@ -264,12 +291,12 @@ export class Uploads {
     try {
       await this.wait(error.retryAfter * millisecondsPerSecond, signal)
       return !signal.aborted
-    } catch (cancelled) {
-      if (cancelled instanceof DOMException && cancelled.name === 'AbortError') {
+    } catch (failure) {
+      if (failure instanceof DOMException && failure.name === 'AbortError') {
         return false
       }
 
-      throw cancelled
+      throw failure
     } finally {
       this.pausedFor = null
     }

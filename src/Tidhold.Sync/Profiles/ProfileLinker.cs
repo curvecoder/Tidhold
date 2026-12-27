@@ -637,7 +637,7 @@ internal sealed partial class ProfileLinker(
     private async Task<bool> KeepPasswordAsync(string name, string password, CancellationToken cancellationToken)
     {
         var (store, isProtected) = await PasswordStore.OpenAsync(places.StateFolder(name), name, cancellationToken).ConfigureAwait(false);
-        await store.WriteSecretAsync(password, cancellationToken).ConfigureAwait(false);
+        await PasswordStore.KeepAsync(store, places.StateFolder(name), password, cancellationToken).ConfigureAwait(false);
         return isProtected;
     }
 }

@@ -51,10 +51,13 @@ internal sealed partial class AccountDeletionService(
         await leases.BlockAsync(id, cancellationToken).ConfigureAwait(false);
         try
         {
-            // Checked again under the block: a move queued meanwhile would copy a home that is being set aside.
-            if (await HasActiveMoveAsync(id, cancellationToken).ConfigureAwait(false))
+            // Read and checked again under the block: a move that ran meanwhile put the home in another location, and one queued
+            // meanwhile would copy a home that is being set aside.
+            locations = await database.StorageLocations.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+            home = await database.UserHomes.AsNoTracking().FirstOrDefaultAsync(entry => entry.UserId == id, cancellationToken).ConfigureAwait(false);
+            if (await WhyNotDeletableAsync(id, home, locations, cancellationToken).ConfigureAwait(false) is { } change)
             {
-                return Conflict("A move of this account's home is under way: wait for its end or cancel it.");
+                return Conflict(change);
             }
 
             var account = new DeletedAccount

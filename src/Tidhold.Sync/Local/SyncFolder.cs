@@ -31,9 +31,8 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     /// <summary>Whether a path is one of those left out, below one of them, or the copy a conflict made of one.</summary>
     public static bool IsLeftOut(IReadOnlyList<string> leftOut, string path)
     {
-        var original = ConflictName.OriginalOf(path);
         return leftOut.Any(folder => string.Equals(path, folder, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(original, folder, StringComparison.OrdinalIgnoreCase)
+            || ConflictName.IsCopyOf(path, folder, StringComparer.OrdinalIgnoreCase)
             || path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -60,7 +59,7 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     public bool IsFollowed(string path)
     {
         var first = path.Split('/')[0];
-        return Files.Count == 0 || IsNamed(first) || (ConflictName.OriginalOf(first) is { } original && IsNamed(original));
+        return Files.Count == 0 || IsNamed(first) || Files.Any(file => ConflictName.IsCopyOf(first, file, names.Comparer));
     }
 
     /// <summary>Whether a path is a file the user chose by its name.</summary>
@@ -350,11 +349,11 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
 
     /// <summary>
     /// Ends a conflict: the copy set aside takes back its first name, or goes to the trash. What is replaced goes to the
-    /// trash too. False when a file changed meanwhile, or when the copy is the last version left.
+    /// trash too. False when a file changed meanwhile, when the copy is the last version left, or when its original is unknown.
     /// </summary>
     public bool EndConflict(string path, bool keepCopy)
     {
-        if (ConflictName.OriginalOf(path) is not { } original || CurrentStamp(path) is not { Length: > 0 } stamp)
+        if (FindOriginal(path) is not { } original || CurrentStamp(path) is not { Length: > 0 } stamp)
         {
             return false;
         }
@@ -365,6 +364,29 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
         }
 
         return Path.Exists(FullPathOf(original)) && MoveToTrash(path, stamp);
+    }
+
+    // The name before the conflict, found beside the copy when it had to be shortened. Null when several files may be the
+    // original: replacing the wrong one would lose it.
+    private string? FindOriginal(string path)
+    {
+        if (ConflictName.OriginalOf(path) is not { } original || Path.Exists(FullPathOf(original)))
+        {
+            return ConflictName.OriginalOf(path);
+        }
+
+        var parent = path[..(path.LastIndexOf('/') + 1)];
+        var candidates = Directory.EnumerateFiles(Path.GetDirectoryName(FullPathOf(path)) ?? Root)
+            .Select(file => parent + Path.GetFileName(file))
+            .Where(candidate => ConflictName.IsCopyOf(path, candidate, StringComparer.Ordinal))
+            .Take(2)
+            .ToList();
+        return candidates.Count switch
+        {
+            0 => original,
+            1 => candidates[0],
+            _ => null,
+        };
     }
 
     public void CreateFolder(string path)

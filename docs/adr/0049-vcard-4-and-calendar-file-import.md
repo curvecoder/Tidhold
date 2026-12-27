@@ -42,7 +42,10 @@ calendar object per `UID`: a repeating event and the occurrences it overrides st
 file, and each object receives a copy of the `VTIMEZONE` components its times name. Of the calendar's own properties,
 only `VERSION`, `PRODID` and `CALSCALE` are kept: `METHOD` must not be stored (RFC 4791 4.1), and `X-WR-CALNAME` names
 the exported calendar, not an event. Reading stops as soon as the file holds more objects than the limit, and nothing is
-stored. The objects are held in memory until they are written, which the file limit bounds. Grouping by `UID` needs
+stored. The objects are held in memory until they are written. The file limit alone does not bound them: ten thousand
+events that name one long time zone each receive a copy of it. Their sizes are added up before any text is built. An
+object over `MaximumObjectBytes` is refused as `too-large`, and a file whose objects would take more than
+`MaximumImportTextBytes` (32 MiB) together is refused whole with `413`. Grouping by `UID` needs
 the whole file in any case, since an override may come after other events.
 
 **The same checks as a device.** Each object goes through the parser of a `PUT`, with `MaximumObjectBytes` on its size.

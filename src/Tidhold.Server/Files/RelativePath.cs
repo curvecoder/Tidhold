@@ -144,6 +144,9 @@ internal sealed class RelativePath : IEquatable<RelativePath>
             : (name, null);
     }
 
+    // The last two values of each plane are never text: XML answers cannot carry them, and normalizing one fails.
+    private static bool IsNonCharacter(int value) => (value & 0xFFFE) == 0xFFFE;
+
     private static bool HasOnlyPrintableText(string text)
     {
         var remaining = text.AsSpan();
@@ -151,6 +154,7 @@ internal sealed class RelativePath : IEquatable<RelativePath>
         {
             if (Rune.DecodeFromUtf16(remaining, out var rune, out var consumed) != System.Buffers.OperationStatus.Done
                 || Rune.IsControl(rune)
+                || IsNonCharacter(rune.Value)
                 || IsDirectionOverride(rune.Value))
             {
                 return false;

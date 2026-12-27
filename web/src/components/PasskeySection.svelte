@@ -6,8 +6,6 @@
   import { createPasskeyCredential, passkeysSupported } from '../lib/passkeys'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
-  import { PendingQuestion } from '../lib/questions.svelte'
-  import QuestionDialog from './QuestionDialog.svelte'
 
   let { api, security, onChanged }: { api: ApiClient; security: AccountSecurity; onChanged: () => Promise<void> } = $props()
 
@@ -27,20 +25,23 @@
     }
   }
 
-  const questions = new PendingQuestion()
+  // The passkey being removed, once the user asked for it: like every change of a second factor, it takes the password.
+  let removed: { id: string; name: string } | null = $state(null)
+  let removalPassword = $state('')
+  const removal = new Task()
 
-  function remove(id: string, label: string) {
-    questions.ask({
-      title: t('passkeys.remove-confirm', { name: label }),
-      message: t('passkeys.remove-detail'),
-      confirmLabel: t('passkeys.remove'),
-      danger: true,
-      run: async () => {
-        if (await task.run(() => api.delete(apiPath('account', 'passkeys', id)))) {
-          await onChanged()
-        }
-      },
-    })
+  function askRemoval(id: string, label: string) {
+    removed = { id, name: label }
+    removalPassword = removal.error = ''
+  }
+
+  async function remove() {
+    const id = removed?.id
+    if (id !== undefined && (await removal.run(() => api.post(`${apiPath('account', 'passkeys', id)}/remove`, { currentPassword: removalPassword })))) {
+      removed = null
+      removalPassword = ''
+      await onChanged()
+    }
   }
 </script>
 
@@ -56,12 +57,23 @@
             <td>{passkey.name ?? t('passkeys.unnamed')}</td>
             <td>{formatDateTime(passkey.createdAt)}</td>
             <td>
-              <button type="button" class="danger" disabled={task.busy} onclick={() => remove(passkey.id, passkey.name ?? t('passkeys.unnamed'))}>{t('passkeys.remove')}</button>
+              <button type="button" class="danger" disabled={removal.busy} onclick={() => askRemoval(passkey.id, passkey.name ?? t('passkeys.unnamed'))}>{t('passkeys.remove')}</button>
             </td>
           </tr>
         {/each}
       </tbody>
     </table>
+  {/if}
+  {#if removed !== null}
+    <form onsubmit={onSubmit(remove)}>
+      <p><strong>{t('passkeys.remove-confirm', { name: removed.name })}</strong> {t('passkeys.remove-detail')}</p>
+      <label>{t('passkeys.remove-password')} <input type="password" bind:value={removalPassword} required autocomplete="current-password" /></label>
+      <ErrorText message={removal.error} />
+      <div class="actions">
+        <button class="danger" disabled={removal.busy}>{t('passkeys.remove-submit')}</button>
+        <button type="button" class="secondary" disabled={removal.busy} onclick={() => (removed = null)}>{t('passkeys.remove-cancel')}</button>
+      </div>
+    </form>
   {/if}
   {#if passkeysSupported()}
     <form onsubmit={onSubmit(add)}>
@@ -74,5 +86,3 @@
     <p>{t('passkeys.unsupported')}</p>
   {/if}
 </section>
-
-<QuestionDialog pending={questions} />

@@ -1,4 +1,6 @@
 import type { ApiClient } from './api'
+import { isAppleMobile } from './install.svelte'
+import { t } from './i18n.svelte'
 
 /**
  * Notifications on this device by Web Push (ADR 0055): what the browser can do, and the subscription the server keeps for
@@ -63,7 +65,7 @@ export function currentEnvironment(): PushEnvironment {
     notifications,
     permission: notifications ? Notification.permission : 'denied',
     standalone: window.matchMedia('(display-mode: standalone)').matches,
-    appleMobile: /iPhone|iPad|iPod/.test(navigator.userAgent),
+    appleMobile: isAppleMobile(navigator.userAgent, navigator.maxTouchPoints),
   }
 }
 
@@ -106,8 +108,9 @@ export function deviceNameOf(userAgent: string): string {
 
 /** The subscription of this browser, or null when it has none. */
 export async function currentSubscription(): Promise<PushSubscription | null> {
-  const registration = await navigator.serviceWorker.ready
-  return registration.pushManager.getSubscription()
+  // Not `ready`, which waits for a worker and never answers in a browser that has none, such as a private window.
+  const registration = await navigator.serviceWorker.getRegistration()
+  return (await registration?.pushManager.getSubscription()) ?? null
 }
 
 /**
@@ -120,7 +123,12 @@ export async function subscribeThisDevice(api: ApiClient, publicKey: string): Pr
   }
 
   const registration = await navigator.serviceWorker.ready
-  const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesOfKey(publicKey) })
+  const subscription = await registration.pushManager
+    .subscribe({ userVisibleOnly: true, applicationServerKey: bytesOfKey(publicKey) })
+    .catch((error: unknown) => {
+      // The browser's own push service refused or cannot be reached. Its AbortError would read as a cancelled upload.
+      throw error instanceof DOMException && error.name === 'AbortError' ? new Error(t('push.service-failed')) : error
+    })
   const json = subscription.toJSON()
   await api.post(`${pushPath}/devices`, {
     endpoint: subscription.endpoint,
@@ -145,19 +153,30 @@ export async function forgetThisDevice(api: ApiClient): Promise<void> {
     return
   }
 
-  const state = await api.get<PushState>(pushPath)
-  await unsubscribeThisDevice(
-    api,
-    state.devices.find((device) => device.endpoint === subscription.endpoint),
-  )
+  // The browser forgets the account even when the server cannot be told: it is the browser that would show the messages.
+  try {
+    const { devices } = await api.get<PushState>(pushPath)
+    await forgetOnServer(
+      api,
+      devices.find((device) => device.endpoint === subscription.endpoint),
+    )
+  } finally {
+    await subscription.unsubscribe()
+  }
 }
 
 /** Stops notifications on this browser, at the push service and on the server. */
 export async function unsubscribeThisDevice(api: ApiClient, device: PushDevice | undefined): Promise<void> {
   const subscription = await currentSubscription()
+  try {
+    await forgetOnServer(api, device)
+  } finally {
+    await subscription?.unsubscribe()
+  }
+}
+
+async function forgetOnServer(api: ApiClient, device: PushDevice | undefined): Promise<void> {
   if (device !== undefined) {
     await api.delete(`${pushPath}/devices/${device.id}`)
   }
-
-  await subscription?.unsubscribe()
 }

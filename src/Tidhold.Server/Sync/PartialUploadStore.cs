@@ -67,6 +67,13 @@ internal sealed partial class PartialUploadStore(
         DeleteFile(upload.FileIn(locationRoot));
     }
 
+    /// <summary>Forgets an upload whose file is out of reach. The next pass deletes that file, which has no row any more.</summary>
+    public Task ForgetAsync(PartialUpload upload)
+    {
+        database.Entry(upload).State = EntityState.Detached;
+        return database.PartialUploads.Where(entry => entry.Id == upload.Id).ExecuteDeleteAsync(CancellationToken.None);
+    }
+
     /// <summary>Deletes the uploads left alone for longer than their lifetime, and the files whose row is gone.</summary>
     public async Task PurgeExpiredAsync(CancellationToken cancellationToken)
     {

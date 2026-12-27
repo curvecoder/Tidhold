@@ -478,6 +478,7 @@ module maps no route and the interface hides calendars and contacts.
 | `Tidhold:Calendars:NameMaximumLength` | `100` | Most characters of the name of a calendar or an address book. Between 1 and 200. |
 | `Tidhold:Calendars:MaximumImportBytes` | `10485760` | Largest `.ics` or `.vcf` file a user may import from the **Calendars and contacts** screen, in bytes. The file is held in memory while it is split. A larger one is refused with 413. At least 1024. Sensitive. |
 | `Tidhold:Calendars:MaximumImportObjects` | `10000` | Most events, tasks or cards one imported file may hold. A file with more is refused with 413 before anything is stored. At least 1. Sensitive. |
+| `Tidhold:Calendars:MaximumImportTextBytes` | `33554432` | Longest text the events of one imported file may take together, in bytes. Each event is stored with its own copy of the time zones it names, so the events take more room than the file, and they stay in memory until stored. A file that goes past it is refused with 413 before anything is stored. At least 1024. Sensitive. |
 
 ## Activity
 
@@ -550,7 +551,7 @@ Alerts reach the administrator by ntfy, by e-mail, by a webhook, or by several o
 | `Tidhold:Notifications:Ntfy:AccessToken` | empty | Access token of a protected topic. Never shown in the diagnostics. |
 | `Tidhold:Notifications:Email:Host` | empty | Name of the mail server. Empty turns e-mail off. |
 | `Tidhold:Notifications:Email:Port` | `587` | Port of the mail server: 587 for STARTTLS, 465 for TLS from the start. |
-| `Tidhold:Notifications:Email:Security` | `StartTls` | `StartTls`, `SslOnConnect`, or `None`. `None` is refused when a password is set. |
+| `Tidhold:Notifications:Email:Security` | `StartTls` | `StartTls`, `SslOnConnect`, or `None`. With a password, only the first two are accepted. |
 | `Tidhold:Notifications:Email:UserName` | empty | Account on the mail server. Empty sends without signing in. |
 | `Tidhold:Notifications:Email:Password` | empty | Password of that account. Never shown in the diagnostics. |
 | `Tidhold:Notifications:Email:From` | empty | Sender address of the alerts and of the users' activity digests. Required when `Host` is set. |

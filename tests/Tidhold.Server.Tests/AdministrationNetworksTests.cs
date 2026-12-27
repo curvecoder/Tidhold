@@ -22,6 +22,15 @@ public sealed class AdministrationNetworksTests
     }
 
     [Fact]
+    public void Allows_WhenTheNetworkIsWrittenInItsMappedForm_AcceptsItsIPv4Addresses()
+    {
+        var networks = new AdministrationNetworks(["::ffff:192.168.1.0/120"]);
+
+        networks.Allows(IPAddress.Parse("192.168.1.5")).Should().BeTrue();
+        networks.Allows(IPAddress.Parse("192.168.2.5")).Should().BeFalse();
+    }
+
+    [Fact]
     public void Allows_WhenNoNetworkIsSet_AcceptsEveryAddress()
     {
         var networks = new AdministrationNetworks([]);

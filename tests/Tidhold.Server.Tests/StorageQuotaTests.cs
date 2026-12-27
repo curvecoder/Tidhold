@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
+using Tidhold.Server.Files;
 
 namespace Tidhold.Server.Tests;
 
@@ -96,6 +97,79 @@ public sealed class StorageQuotaTests
         using var response = await ana.Api.SendContentAsync(HttpMethod.Put, "/api/files/content?path=notes.txt&overwrite=true", new ByteArrayContent([4, 5, 6]), Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task Upload_WhenTheVersionOfTheReplacedFileDoesNotFitBesideIt_KeepsNoVersionAndStaysUnderTheLimit()
+    {
+        using var factory = new TidholdServerFactory(DefaultQuota(10));
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        (await PutAsync(ana, "notes.txt", new ByteArrayContent(new byte[4]))).Dispose();
+
+        // A body without a length holds nothing of the quota when it starts.
+        using var body = new HeldContent(9);
+        body.Release();
+        using var response = await PutAsync(ana, "notes.txt", body);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await ana.GetJsonAsync("/api/account/storage")).GetProperty("usedBytes").GetInt64().Should().Be(9);
+    }
+
+    [Fact]
+    public async Task Upload_WhenTheFileItReplacesShrankMeanwhile_CountsWhatItFreesNow()
+    {
+        var settings = DefaultQuota(6);
+        settings["Tidhold:Versions:Enabled"] = "false";
+        using var factory = new TidholdServerFactory(settings);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        (await PutAsync(ana, "notes.txt", new ByteArrayContent(new byte[6]))).Dispose();
+        using var body = new HeldContent(6);
+        var slow = PutAsync(ana, "notes.txt", body);
+        await WaitForPartialFileAsync(factory);
+
+        (await PutAsync(ana, "notes.txt", new ByteArrayContent(new byte[1]))).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await PutAsync(ana, "other.txt", new ByteArrayContent(new byte[5]))).StatusCode.Should().Be(HttpStatusCode.Created);
+        body.Release();
+        using var response = await slow;
+
+        response.StatusCode.Should().Be(HttpStatusCode.InsufficientStorage);
+        (await ana.GetJsonAsync("/api/account/storage")).GetProperty("usedBytes").GetInt64().Should().Be(6);
+    }
+
+    private static Task<HttpResponseMessage> PutAsync(ShareTestSession session, string path, HttpContent content) =>
+        session.Api.SendContentAsync(HttpMethod.Put, $"/api/files/content?path={path}&overwrite=true", content, Token);
+
+    // The partial file shows that the server took the request, and so that it measured the file to replace.
+    private static async Task WaitForPartialFileAsync(TidholdServerFactory factory)
+    {
+        var uploads = Path.Combine(factory.DataDirectory, "files", FileEndpoints.UploadsFolder);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        while (!Directory.Exists(uploads) || !Directory.EnumerateFiles(uploads).Any())
+        {
+            await Task.Delay(20, limit.Token);
+        }
+    }
+
+    /// <summary>A body of zeros sent without its length, whose bytes wait for <see cref="Release"/>.</summary>
+    private sealed class HeldContent(int length) : HttpContent
+    {
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Release() => _released.TrySetResult();
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            await stream.FlushAsync(Token);
+            await _released.Task;
+            await stream.WriteAsync(new byte[length], Token);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
     }
 
     [Fact]

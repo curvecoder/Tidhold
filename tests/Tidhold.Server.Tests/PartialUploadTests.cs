@@ -202,6 +202,29 @@ public sealed class PartialUploadTests
     }
 
     [Fact]
+    public async Task State_WhenTheHomeIsOnAnotherDiskNow_FreesThePlaceOfTheUpload()
+    {
+        using var factory = new TidholdServerFactory(settings: new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Sync:MaximumPendingUploads"] = "1" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var id = await BeginAsync(client, "a", 5);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<TidholdDbContext>();
+            var other = new StorageLocation { Id = Guid.NewGuid(), Name = "Old disk", RootPath = Path.Combine(factory.DataDirectory, "old-disk"), CreatedAt = DateTimeOffset.UtcNow };
+            database.StorageLocations.Add(other);
+            await database.SaveChangesAsync(Token);
+            await database.PartialUploads.Where(upload => upload.Id == id).ExecuteUpdateAsync(setters => setters.SetProperty(upload => upload.LocationId, other.Id), Token);
+        }
+
+        using var gone = await client.GetAsync($"/dav-sync/uploads/{id}", Token);
+        using var next = await client.PostAsync("/dav-sync/uploads?path=b&size=5", content: null, Token);
+
+        gone.StatusCode.Should().Be(HttpStatusCode.Gone);
+        next.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
     public async Task EveryRoute_WithThePasswordOfSomeoneElseOrOfAnotherFolder_Answers404()
     {
         using var factory = new TidholdServerFactory();

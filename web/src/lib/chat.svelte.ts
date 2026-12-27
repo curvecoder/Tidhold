@@ -90,6 +90,8 @@ export class Chat {
   #stream: EventStream | undefined
   #connected = false
   #refusals = 0
+  /** The oldest message the page being read comes before, so that a second click reads nothing twice. */
+  #earlierThan: number | undefined
 
   constructor(
     private readonly api: ChatApi,
@@ -124,7 +126,7 @@ export class Chat {
     stream.addEventListener('open', () => {
       this.#refusals = 0
       this.streamError = false
-      void this.#reconnected()
+      this.#inBackground(this.#reconnected())
     })
     stream.addEventListener('error', () => void this.#refused(stream))
   }
@@ -150,7 +152,13 @@ export class Chat {
   }
 
   async open(id: string): Promise<void> {
-    this.openId = id
+    // The stream coming back reads the open conversation again: what is on screen stays there until the answer.
+    if (this.openId !== id) {
+      this.openId = id
+      this.messages = []
+      this.hasMore = false
+    }
+
     const page = await this.api.get<MessagePage>(messagesPath(id))
     if (this.openId !== id) {
       return
@@ -170,14 +178,19 @@ export class Chat {
   async loadEarlier(): Promise<void> {
     const id = this.openId
     const oldest = this.messages[0]
-    if (id === undefined || oldest === undefined) {
+    if (id === undefined || oldest === undefined || this.#earlierThan === oldest.id) {
       return
     }
 
-    const page = await this.api.get<MessagePage>(`${messagesPath(id)}?before=${oldest.id}`)
-    if (this.openId === id) {
-      this.messages = [...page.messages, ...this.messages]
-      this.hasMore = page.hasMore
+    this.#earlierThan = oldest.id
+    try {
+      const page = await this.api.get<MessagePage>(`${messagesPath(id)}?before=${oldest.id}`)
+      if (this.openId === id && this.messages[0]?.id === oldest.id) {
+        this.messages = [...page.messages, ...this.messages]
+        this.hasMore = page.hasMore
+      }
+    } finally {
+      this.#earlierThan = undefined
     }
   }
 
@@ -257,12 +270,18 @@ export class Chat {
     await this.reload()
   }
 
+  // Work a message or a reconnection starts by itself: no screen waits for it, and the next message or reconnection does it
+  // again. A failure is only reported to the console.
+  #inBackground(work: Promise<unknown>) {
+    work.catch((error: unknown) => console.warn('The chat could not be refreshed.', error))
+  }
+
   #receive(message: ChatMessage) {
     // The account left from another page, or the creator removed it: the conversation is no longer its own.
     if ((message.kind === 'left' && message.mine) || (message.kind === 'removed' && message.aboutMe)) {
       this.#drop(message.conversationId)
       if (message.mine) {
-        void this.loadLeft()
+        this.#inBackground(this.loadLeft())
       }
 
       return
@@ -273,7 +292,7 @@ export class Chat {
       // A conversation someone else just started, or one this account hid: the list does not have it. A new message shows a
       // hidden conversation again (ADR 0036), so it leaves the hidden ones.
       this.hidden = this.hidden.filter((conversation) => conversation.id !== message.conversationId)
-      void this.reload()
+      this.#inBackground(this.reload())
       return
     }
 
@@ -286,12 +305,12 @@ export class Chat {
     const updated = { ...known, lastMessage: message, unread: known.unread + raise }
     this.conversations = [updated, ...this.conversations.filter((conversation) => conversation.id !== known.id)]
     if (isOpen && !message.mine) {
-      void this.api.post(`${conversationsPath}/${message.conversationId}/read`)
+      this.#inBackground(this.api.post(`${conversationsPath}/${message.conversationId}/read`))
     }
 
     // Someone came or went: the members shown come from the server.
     if (message.kind !== 'text') {
-      void this.reload()
+      this.#inBackground(this.reload())
     }
   }
 

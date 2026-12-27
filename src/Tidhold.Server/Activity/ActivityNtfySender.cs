@@ -33,7 +33,7 @@ internal sealed class ActivityNtfySender(IHttpClientFactory clients, IOptions<Ac
         request.Headers.TryAddWithoutValidation("Title", NtfyChannel.HeaderText(digest.Title));
         try
         {
-            using var response = await clients.CreateClient(HttpClientName).SendAsync(request, cancellationToken).ConfigureAwait(false);
+            using var response = await clients.CreateClient(HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 throw new NotificationException($"ntfy answered {(int)response.StatusCode} {response.ReasonPhrase}.");

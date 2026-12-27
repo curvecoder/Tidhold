@@ -73,3 +73,7 @@ endpoint policies and never disposes it, and the timer of that limiter kept ever
 suite, which starts one server per test class, grew past 40 GB. Tidhold uses no endpoint policies, so
 `RequestLimitMiddleware` applies the same partitioned limiter, owned and disposed by the container, with the same 429
 answer, `Retry-After` header and security event.
+
+## Note (T69)
+
+Returning a setting to its default is checked like a new value, together with the settings that depend on it. An invalid result is refused, where it used to stop the server at its next start.

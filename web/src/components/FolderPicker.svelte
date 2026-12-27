@@ -50,8 +50,16 @@
   // Outside a move, the top of the space is not a choice: it is what choosing nothing means.
   const allowed = $derived(item ? canMoveInto(current, item) : current !== '')
 
+  // Two folders clicked quickly: only the last one opens, whichever answer comes first.
+  let readings = 0
+
   async function open(folder: string) {
+    const reading = ++readings
     const listing = await api.get<FolderListing>(listUrl(folder, share))
+    if (reading !== readings) {
+      return
+    }
+
     opened = folder
     entries = listing.entries.filter((entry: FileEntry) => entry.isFolder || onPickFile !== undefined)
   }

@@ -60,3 +60,11 @@ to reading, or when the folder stops being shared. An account holds at most `Tid
 - A lock of depth 0 on a folder does not stop another client from adding or removing entries in it, which RFC 4918
   would. Windows and macOS lock files, not folders, so this is left as it is.
 - Unbounded locks could fill memory: each account is capped, and expired locks are dropped at every use of the store.
+
+## Note (T70)
+
+- A move or a copy is checked in full before the destination it replaces goes to the trash.
+- The locks an entry has are listed by `PROPFIND`, for the clients that look before they write.
+- The free space of an account is not told in the folders it shares.
+- An `If` header that only names expired locks still writes, where the standard answers 412. Locks are kept in memory, so a restart of the server would otherwise keep an open Office document from being saved. The version it replaces is kept.
+- `Not`, tagged lists and entity tags of `If` are not read.

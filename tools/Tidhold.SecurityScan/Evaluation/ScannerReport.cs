@@ -20,12 +20,12 @@ internal static partial class ScannerReport
         using var document = JsonDocument.Parse(json);
         return document.RootElement.GetProperty("site").EnumerateArray()
             .SelectMany(site => site.GetProperty("alerts").EnumerateArray())
-            .Select(alert => new Finding(
-                "zap",
-                Text(alert, "pluginid"),
-                Text(alert, "alert"),
-                IsServerError(alert) ? Risk.High : ZapRisk(Text(alert, "riskcode")),
-                ZapLocation(alert.GetProperty("instances"))))
+            .SelectMany(alert =>
+            {
+                var risk = IsServerError(alert) ? Risk.High : ZapRisk(Text(alert, "riskcode"));
+                return ZapLocations(alert.GetProperty("instances"), risk)
+                    .Select(location => new Finding("zap", Text(alert, "pluginid"), Text(alert, "alert"), risk, location));
+            })
             .ToList();
     }
 
@@ -127,17 +127,17 @@ internal static partial class ScannerReport
     private static Risk ZapRisk(string code) =>
         int.TryParse(code, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value is >= 0 and <= 3 ? (Risk)value : Risk.Info;
 
-    private static string ZapLocation(JsonElement instances)
+    // ZAP files every address of a rule under one alert. Each one is judged apart: accepting the rule at one address must not
+    // hide it at another. A piece of information is judged nowhere, so it stays one line.
+    private static IReadOnlyList<string> ZapLocations(JsonElement instances, Risk risk)
     {
-        var count = instances.GetArrayLength();
-        if (count == 0)
+        var places = instances.EnumerateArray().Select(instance => $"{Text(instance, "method")} {Text(instance, "uri")}").Distinct(StringComparer.Ordinal).ToList();
+        return places switch
         {
-            return string.Empty;
-        }
-
-        var first = instances[0];
-        var place = $"{Text(first, "method")} {Text(first, "uri")}";
-        return count == 1 ? place : $"{place} ({count.ToString(CultureInfo.InvariantCulture)} places)";
+            [] => [string.Empty],
+            [var first, _, ..] when risk == Risk.Info => [$"{first} ({places.Count.ToString(CultureInfo.InvariantCulture)} places)"],
+            _ => places,
+        };
     }
 
     // Nuclei and testssl.sh name their severities. testssl.sh WARN means a check could not run, which is reported, not judged.

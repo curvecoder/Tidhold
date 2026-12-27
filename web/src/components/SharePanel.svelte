@@ -59,13 +59,19 @@
     }
   }
 
-  async function change(grant: GrantSummary, newRight: GrantSummary['right']) {
+  async function change(grant: GrantSummary, choice: HTMLSelectElement) {
+    const newRight = choice.value as GrantSummary['right']
     const current = share
     if (current !== null) {
-      await task.run(async () => {
+      const changed = await task.run(async () => {
         await api.put(apiPath('shares', current.id, 'grants'), { kind: grant.kind, id: grant.id, right: newRight })
-        await load(current.id)
       })
+      if (changed) {
+        await task.run(() => load(current.id))
+      } else {
+        // The right in force, not the one refused.
+        choice.value = grant.right
+      }
     }
   }
 
@@ -114,7 +120,7 @@
             <tr>
               <td>{grant.kind === 'group' ? t('share-panel.group-name', { name: grant.name }) : grant.name}</td>
               <td>
-                <select aria-label={t('share-panel.right-of', { name: grant.name })} value={grant.right} onchange={(event) => change(grant, event.currentTarget.value as GrantSummary['right'])}>
+                <select aria-label={t('share-panel.right-of', { name: grant.name })} value={grant.right} onchange={(event) => change(grant, event.currentTarget)}>
                   {#each rights as option (option.value)}
                     <option value={option.value}>{t(option.label)}</option>
                   {/each}

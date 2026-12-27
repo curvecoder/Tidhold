@@ -24,6 +24,9 @@ internal sealed partial class SettingsEditor(
     private static readonly MethodInfo ValidateMethod = typeof(SettingsEditor).GetMethod(nameof(Validate), BindingFlags.Public | BindingFlags.Instance)
         ?? throw new InvalidOperationException($"{nameof(SettingsEditor)}.{nameof(Validate)} is missing.");
 
+    private static readonly MethodInfo ConfiguredOfMethod = typeof(SettingsEditor).GetMethod(nameof(ConfiguredOf), BindingFlags.Public | BindingFlags.Instance)
+        ?? throw new InvalidOperationException($"{nameof(SettingsEditor)}.{nameof(ConfiguredOf)} is missing.");
+
     public IReadOnlyList<SettingView> List()
     {
         var current = new Dictionary<Type, object>();
@@ -58,10 +61,22 @@ internal sealed partial class SettingsEditor(
         return [];
     }
 
-    public async Task ResetAsync(TidholdDbContext database, SettingDescriptor setting, string by, CancellationToken cancellationToken)
+    /// <summary>
+    /// Gives a setting back to the settings file or to its default. Returns the reasons it was refused, empty when done: the
+    /// value of the file may not go with another value changed in the administration, and the server would not start again.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ResetAsync(TidholdDbContext database, SettingDescriptor setting, string by, CancellationToken cancellationToken)
     {
+        var configured = ConfiguredOfMethod.MakeGenericMethod(setting.OptionsType).Invoke(this, [setting]);
+        var failures = (IReadOnlyList<string>)(ValidateMethod.MakeGenericMethod(setting.OptionsType).Invoke(this, [setting, configured]) ?? Array.Empty<string>());
+        if (failures.Count > 0)
+        {
+            return failures;
+        }
+
         await stored.RemoveAsync(database, setting.Key, cancellationToken).ConfigureAwait(false);
         LogReset(setting.Key, by);
+        return [];
     }
 
     private static string KindOf(Type type) => type switch
@@ -129,6 +144,14 @@ internal sealed partial class SettingsEditor(
     public TOptions CurrentOf<TOptions>()
         where TOptions : class => services.GetRequiredService<IOptionsMonitor<TOptions>>().CurrentValue;
 
+    /// <summary>The value the setting has without the administration: the one of the settings file, or its default.</summary>
+    public object? ConfiguredOf<TOptions>(SettingDescriptor setting)
+        where TOptions : class, new()
+    {
+        var section = setting.Key[..setting.Key.LastIndexOf(':')];
+        return setting.Property.GetValue(configuration.GetSection(section).Get<TOptions>() ?? new TOptions());
+    }
+
     /// <summary>Runs the start checks of the settings class on a copy that holds the new value.</summary>
     public List<string> Validate<TOptions>(SettingDescriptor setting, object? value)
         where TOptions : class
@@ -138,7 +161,8 @@ internal sealed partial class SettingsEditor(
         return [.. services.GetServices<IValidateOptions<TOptions>>()
             .Select(validator => validator.Validate(Options.DefaultName, candidate))
             .Where(result => result.Failed)
-            .SelectMany(result => result.Failures ?? [])];
+            .SelectMany(result => result.Failures ?? [])
+            .Concat(services.GetServices<IDependentSettingsCheck<TOptions>>().Select(check => check.FailureOf(candidate)).OfType<string>())];
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Setting {Key} changed in the administration by {By}")]

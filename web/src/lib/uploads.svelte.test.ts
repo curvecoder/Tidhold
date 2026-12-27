@@ -22,6 +22,17 @@ function scriptedApi(answers: Record<string, (() => Promise<unknown>)[]> = {}) {
 
 const noWait = () => Promise.resolve()
 
+/** A promise the test settles when it wants. */
+function held() {
+  let resolve: (value: unknown) => void = () => undefined
+  let reject: (reason: Error) => void = () => undefined
+  const promise = new Promise<unknown>((onResolve, onReject) => {
+    resolve = onResolve
+    reject = onReject
+  })
+  return { promise, resolve, reject }
+}
+
 describe('Uploads', () => {
   it('add_WhenFilesAreAdded_SendsThemInOrderAndCountsThem', async () => {
     const { api, sent } = scriptedApi()
@@ -138,5 +149,82 @@ describe('Uploads', () => {
 
     expect(api.post).toHaveBeenCalledTimes(2)
     expect(uploads.summary).toMatchObject({ sent: 1, failed: 0 })
+  })
+
+  it('replaceAll_WhenCancelledDuringTheFirstFile_ReplacesNoOther', async () => {
+    const taken = () => Promise.reject(new ApiError(409, { detail: 'taken' }))
+    const first = held()
+    const { api, sent } = scriptedApi({ 'a.txt': [taken, () => first.promise], 'b.txt': [taken] })
+    const uploads = new Uploads(api, noWait)
+    await uploads.add(tree('a.txt', 'b.txt'), '')
+
+    const replacing = uploads.replaceAll()
+    await vi.waitFor(() => expect(sent).toHaveLength(3))
+    uploads.cancelAll()
+    first.reject(new DOMException('cancelled', 'AbortError'))
+    await replacing
+
+    expect(sent).toEqual(['a.txt', 'b.txt', 'a.txt'])
+  })
+
+  it('retryFailed_WhileAnotherFileIsSent_SendsTheFailedOneToo', async () => {
+    const second = held()
+    const { api, sent } = scriptedApi({ 'a.txt': [() => Promise.reject(new TypeError('down'))], 'b.txt': [() => second.promise] })
+    const uploads = new Uploads(api, noWait)
+    const adding = uploads.add(tree('a.txt', 'b.txt'), '')
+    await vi.waitFor(() => expect(sent).toEqual(['a.txt', 'b.txt']))
+
+    const retrying = uploads.retryFailed()
+    second.resolve({})
+    await Promise.all([adding, retrying])
+
+    expect(sent).toEqual(['a.txt', 'b.txt', 'a.txt'])
+    expect(uploads.summary).toMatchObject({ sent: 2, waiting: 0 })
+  })
+
+  it('add_RightAfterCancelAll_SendsTheNewFiles', async () => {
+    const folder = held()
+    const { api, sent } = scriptedApi()
+    api.post = vi.fn(() => folder.promise)
+    const uploads = new Uploads(api, noWait)
+    const cancelled = uploads.add({ files: [{ file: new File(['x'], 'a.txt'), path: 'sub/a.txt' }], folders: ['sub'] }, '')
+
+    uploads.cancelAll()
+    const adding = uploads.add(tree('b.txt'), '')
+    folder.resolve(undefined)
+    await Promise.all([cancelled, adding])
+
+    expect(sent).toEqual(['b.txt'])
+    expect(uploads.summary).toMatchObject({ total: 1, sent: 1, waiting: 0 })
+  })
+
+  it('cancelAll_WhileFoldersAreCreated_CreatesNoOther', async () => {
+    const folder = held()
+    const { api } = scriptedApi()
+    api.post = vi.fn(() => folder.promise)
+    const uploads = new Uploads(api, noWait)
+    const adding = uploads.add({ files: [], folders: ['one', 'two'] }, '')
+    await vi.waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+
+    uploads.cancelAll()
+    folder.resolve(undefined)
+    await adding
+
+    expect(api.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancel_WhileTheFileWaitsForTheRequestLimit_DoesNotSendItAgain', async () => {
+    const { api, sent } = scriptedApi({ 'a.txt': [() => Promise.reject(new ApiError(429, {}, 1))] })
+    const pause = held()
+    const uploads = new Uploads(api, () => pause.promise.then(() => undefined))
+    const adding = uploads.add(tree('a.txt'), '')
+    await vi.waitFor(() => expect(uploads.pausedFor).toBe(1))
+
+    uploads.cancel(uploads.items[0])
+    pause.resolve(undefined)
+    await adding
+
+    expect(sent).toEqual(['a.txt'])
+    expect(uploads.summary.waiting).toBe(0)
   })
 })

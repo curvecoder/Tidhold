@@ -49,8 +49,9 @@ internal static class PimWriteEndpoints
 
         // Events and cards count in the storage of the collection's owner, whoever writes them, as files of a share do.
         var owner = opened.Collection.OwnerId;
-        using var reservation = await quotas.ReserveAsync(owner, bytes.Length, cancellationToken).ConfigureAwait(false);
-        if (reservation.RemainingBytes < bytes.Length)
+        var added = Math.Max(0, bytes.Length - await objects.SizeOfAsync(opened.Collection.Id, name, cancellationToken).ConfigureAwait(false));
+        using var reservation = await quotas.ReserveAsync(owner, added, cancellationToken).ConfigureAwait(false);
+        if (reservation.RemainingBytes < added)
         {
             return Error(StatusCodes.Status507InsufficientStorage, WebDav + "quota-not-exceeded");
         }
@@ -60,7 +61,7 @@ internal static class PimWriteEndpoints
         if (written.Tag is { } tag)
         {
             context.Response.Headers.ETag = tag.ToString();
-            quotas.Added(owner, Math.Max(0, written.AddedBytes));
+            quotas.Added(owner, reservation, Math.Max(0, written.AddedBytes));
         }
 
         return AnswerOf(context, written.Outcome, opened.Collection, name);
@@ -76,7 +77,7 @@ internal static class PimWriteEndpoints
         _ => TypedResults.StatusCode(StatusCodes.Status412PreconditionFailed),
     };
 
-    public static async Task<IResult> DeleteAsync(HttpContext context, PimTargetResolver resolver, PimObjectStore objects)
+    public static async Task<IResult> DeleteAsync(HttpContext context, PimTargetResolver resolver, PimObjectStore objects, StorageQuotaService quotas)
     {
         var cancellationToken = context.RequestAborted;
         if (await resolver.ResolveAsync(context, cancellationToken).ConfigureAwait(false) is not { } resolved)
@@ -95,6 +96,12 @@ internal static class PimWriteEndpoints
         }
 
         var deleted = await objects.DeleteAsync(opened.Collection.Id, name, WritePreconditions.Of(context.Request), cancellationToken).ConfigureAwait(false);
+        if (deleted.Outcome == PimWriteOutcome.Deleted)
+        {
+            // Counted down rather than measured again: a client that deletes many events would have the whole home read each time.
+            quotas.Added(opened.Collection.OwnerId, QuotaReservation.Unlimited, deleted.AddedBytes);
+        }
+
         return deleted.Outcome switch
         {
             PimWriteOutcome.Deleted => TypedResults.NoContent(),
@@ -140,7 +147,11 @@ internal static class PimWriteEndpoints
         {
             var failed = names.Except(change.Refused).ToList();
             var response = Answer(href, change.Refused, StatusCodes.Status403Forbidden);
-            response.Add(Propstat(failed.Select(name => new XElement(name)), StatusCodes.Status424FailedDependency));
+            if (failed.Count > 0)
+            {
+                response.Add(Propstat(failed.Select(name => new XElement(name)), StatusCodes.Status424FailedDependency));
+            }
+
             return Multistatus([response]);
         }
 
@@ -157,7 +168,7 @@ internal static class PimWriteEndpoints
     /// </summary>
     public static PimParseResult Parse(PimKind kind, string? text, string name)
     {
-        if (text is null)
+        if (text is null || !XmlCharacters.AreAllAllowed(text))
         {
             return PimParseResult.Refused(NotValidOf(kind));
         }

@@ -52,3 +52,9 @@ The account page and the administration show the usage.
 - Several bodies without length sent at once can each fill what was left, so an account can go over its limit by that
   much. The interface always sends the length.
 - The administration list measures every account whose cached usage expired, one after the other, while it answers.
+
+## Note (T69 and T70)
+
+- What a replaced file frees is counted once the file is really replaced, and not when it is kept as a version.
+- An upload in several parts counts when it ends, and the parts on the disk do not. They are bounded by the uploads one account may leave open.
+- Copies made through WebDAV are checked again once their size is known.

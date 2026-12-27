@@ -160,6 +160,11 @@ passwords count against the address, as for WebDAV.
   sends them by e-mail itself, as Thunderbird does.
 - Calendar data counts in the storage quota, so a full quota stops the sync of new events as well as uploads.
 
+### Notes of 2026-12-27
+
+- The first reading of a long collection is cut into pages. Its token carries the revision that reading began at
+  (`<revision>-<start>`), so that the rest can be read after removals were forgotten or the collection was restored.
+
 ### Risks
 
 - The subset was checked against the requests these clients are known to send, replayed in integration tests. No real

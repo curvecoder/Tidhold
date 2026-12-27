@@ -29,6 +29,19 @@ internal static class PasswordStore
     }
 
     /// <summary>
+    /// Keeps the password. Once a keyring has it, the file of a time without keyring goes: it would stay readable, and an old
+    /// password with it.
+    /// </summary>
+    public static async Task KeepAsync(ISecretStore store, string stateFolder, string password, CancellationToken cancellationToken)
+    {
+        await store.WriteSecretAsync(password, cancellationToken).ConfigureAwait(false);
+        if (store is not ProtectedFileStore)
+        {
+            File.Delete(FileOf(stateFolder));
+        }
+    }
+
+    /// <summary>
     /// Clears the password. False when it was kept in a keyring that does not answer now, and is thus still there.
     /// </summary>
     public static async Task<bool> ClearAsync(string stateFolder, string profile, CancellationToken cancellationToken)

@@ -63,6 +63,12 @@ if (command.Verb is ControlVerb.Backup or ControlVerb.RestoreFiles)
     TerminalSession.Leave();
 }
 
+if (command.Verb == ControlVerb.ImportNextcloudFiles)
+{
+    // Its files go into a folder every account of the machine could otherwise read until they are sent.
+    OwnerOnlyFiles.RestrictToOwner();
+}
+
 if (command.Verb == ControlVerb.RestoreFiles && asRoot)
 {
     await Console.Error.WriteLineAsync("restore-files runs as the service account. Run tidholdctl restore <copy> instead.").ConfigureAwait(false);

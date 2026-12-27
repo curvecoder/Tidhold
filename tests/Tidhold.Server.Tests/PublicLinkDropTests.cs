@@ -287,6 +287,24 @@ public sealed class PublicLinkDropTests
         (await ana.NamesAsync("Party")).Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task Drop_WhenANameMakesThePathTooLong_RefusesItAndCountsOnlyWhatWasPlaced()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Files:MaximumPathLength"] = "20" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Party");
+        var token = await DropLinkAsync(ana, "Party");
+        using var visitor = PublicLinkTestClient.Visitor(factory);
+
+        using var response = await SendAsync(visitor, token, ("a.jpg", [1, 2]), ("0123456789abcd.jpg", [3, 4, 5]));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ana.NamesAsync("Party")).Should().Equal("a.jpg");
+        using var scope = factory.Services.CreateScope();
+        var link = scope.ServiceProvider.GetRequiredService<TidholdDbContext>().PublicLinks.Single();
+        (link.DroppedBytes, link.DroppedFiles).Should().Be((2, 1));
+    }
+
     private static async Task<string> DropLinkAsync(ShareTestSession owner, string path, int? limitMegabytes = null, string? password = null)
     {
         using var response = await owner.CreateLinkAsync(new { path, password, expiresAt = DateTimeOffset.UtcNow.AddDays(1), drop = true, dropLimitMegabytes = limitMegabytes });

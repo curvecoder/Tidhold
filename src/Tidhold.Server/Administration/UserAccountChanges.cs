@@ -20,7 +20,8 @@ internal sealed class UserAccountChanges(
     UserRequestLimits requestLimits,
     LastAdministratorCheck lastAdministrator,
     ApiTokenStore apiTokens,
-    AppPasswordStore appPasswords)
+    AppPasswordStore appPasswords,
+    FileLockStore locks)
 {
     public Task<IResult> DisableAsync(HttpContext context, Guid id) =>
         ApplyKeepingAnAdministratorAsync(context, id, async user =>
@@ -35,6 +36,7 @@ internal sealed class UserAccountChanges(
             // (ADR 0027, ADR 0041).
             await apiTokens.RevokeAllAsync(user.Id, context.RequestAborted).ConfigureAwait(false);
             await appPasswords.RevokeAllAsync(user.Id, context.RequestAborted).ConfigureAwait(false);
+            locks.ForgetInSharesOfOthers(user.Id);
 
             // A new security stamp ends the account's sessions at their next check.
             return await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
@@ -73,6 +75,7 @@ internal sealed class UserAccountChanges(
         {
             await users.SetTwoFactorEnabledAsync(user, enabled: false).ConfigureAwait(false);
             await users.ResetAuthenticatorKeyAsync(user).ConfigureAwait(false);
+            await users.GenerateNewTwoFactorRecoveryCodesAsync(user, number: 0).ConfigureAwait(false);
             foreach (var passkey in await users.GetPasskeysAsync(user).ConfigureAwait(false))
             {
                 await users.RemovePasskeyAsync(user, passkey.CredentialId).ConfigureAwait(false);

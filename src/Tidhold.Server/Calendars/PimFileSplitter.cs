@@ -29,8 +29,17 @@ internal static class PimImportReasons
 /// <param name="Label">The name of the card or the summary of the event, empty when it has none.</param>
 internal sealed record PimFilePart(int Position, string Label, string? Text, string? Refusal);
 
-/// <summary>The objects of an imported file, or as many as the limit, with <see cref="TooMany"/> when it holds more.</summary>
-internal sealed record PimFileSplit(IReadOnlyList<PimFilePart> Parts, bool TooMany);
+/// <summary>
+/// The objects of an imported file. <see cref="TooMany"/> says that it holds more than the limit, and <see cref="TooLong"/>
+/// that their text would take more than the limit once cut apart.
+/// </summary>
+internal sealed record PimFileSplit(IReadOnlyList<PimFilePart> Parts, bool TooMany, bool TooLong = false);
+
+/// <summary>What bounds the work and the memory of cutting one file.</summary>
+/// <param name="MaximumObjects">Most objects the file may hold.</param>
+/// <param name="MaximumObjectBytes">Longest object kept. A longer one is refused before its text is built.</param>
+/// <param name="MaximumTextBytes">Longest text all the objects may take together, with the time zones copied into each.</param>
+internal sealed record PimSplitLimits(int MaximumObjects, int MaximumObjectBytes, int MaximumTextBytes);
 
 /// <summary>One line of a file once unfolded, with the physical lines it was written on, which are stored as they were.</summary>
 internal readonly record struct PimFileLine(ContentLine? Content, string Raw);
@@ -47,11 +56,11 @@ internal static class PimFileSplitter
     private const string Begin = "BEGIN";
     private const string End = "END";
 
-    /// <summary>The objects of the file read by <paramref name="reader"/>, stopping as soon as it holds more than <paramref name="maximumObjects"/>.</summary>
-    public static Task<PimFileSplit> SplitAsync(TextReader reader, PimKind kind, int maximumObjects, CancellationToken cancellationToken) =>
+    /// <summary>The objects of the file read by <paramref name="reader"/>, stopping as soon as it holds more than the limit.</summary>
+    public static Task<PimFileSplit> SplitAsync(TextReader reader, PimKind kind, PimSplitLimits limits, CancellationToken cancellationToken) =>
         kind == PimKind.AddressBook
-            ? SplitCardsAsync(reader, maximumObjects, cancellationToken)
-            : PimCalendarFileReader.SplitAsync(LinesAsync(reader, cancellationToken), maximumObjects);
+            ? SplitCardsAsync(reader, limits.MaximumObjects, cancellationToken)
+            : PimCalendarFileReader.SplitAsync(LinesAsync(reader, cancellationToken), limits);
 
     /// <summary>
     /// The unfolded lines of the file. A line that starts with a space or a tab continues the one before it (RFC 5545 3.1,

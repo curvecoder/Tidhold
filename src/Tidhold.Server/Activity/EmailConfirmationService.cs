@@ -91,21 +91,25 @@ internal sealed partial class EmailConfirmationService(
             return ConfirmationOutcome.NothingPending;
         }
 
-        if (pending.ExpiresAt <= clock.GetUtcNow() || pending.Attempts >= options.Value.EmailConfirmationMaximumAttempts)
+        // Counted by the database before the code is compared: guesses sent together would otherwise all read the same count.
+        var maximum = options.Value.EmailConfirmationMaximumAttempts;
+        var counted = await database.EmailConfirmations
+            .Where(confirmation => confirmation.UserId == user.Id && confirmation.Attempts < maximum)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(confirmation => confirmation.Attempts, confirmation => confirmation.Attempts + 1), cancellationToken)
+            .ConfigureAwait(false);
+        if (counted == 0 || pending.ExpiresAt <= clock.GetUtcNow())
         {
             return ConfirmationOutcome.Unusable;
         }
 
         if (!Matches(pending.CodeHash, user.Id, code))
         {
-            pending.Attempts++;
-            await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return ConfirmationOutcome.Wrong;
         }
 
         user.NotificationEmail = pending.Address;
-        database.EmailConfirmations.Remove(pending);
         await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await CancelAsync(user.Id, cancellationToken).ConfigureAwait(false);
         return ConfirmationOutcome.Confirmed;
     }
 

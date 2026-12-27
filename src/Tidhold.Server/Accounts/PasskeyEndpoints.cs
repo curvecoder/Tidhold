@@ -13,7 +13,7 @@ internal static class PasskeyEndpoints
         var passkeys = api.MapGroup("/account/passkeys").RequireAuthorization();
         passkeys.MapPost("/options", CreationOptionsAsync);
         passkeys.MapPost(string.Empty, RegisterAsync);
-        passkeys.MapDelete("/{id}", RemoveAsync);
+        passkeys.MapPost("/{id}/remove", RemoveAsync);
 
         return api;
     }
@@ -92,9 +92,22 @@ internal static class PasskeyEndpoints
         return TypedResults.Created($"/api/account/passkeys/{PasskeyIds.Format(attestation.Passkey.CredentialId)}");
     }
 
-    private static async Task<IResult> RemoveAsync(HttpContext context, string id, UserManager<TidholdUser> users, SecondFactorChangeGuard guard)
+    // Asks for the password like every other change of a second factor: a session left open must not remove the owner's passkeys.
+    private static async Task<IResult> RemoveAsync(
+        HttpContext context,
+        string id,
+        CurrentPasswordRequest request,
+        AccountInputLimits limits,
+        UserManager<TidholdUser> users,
+        SignInManager<TidholdUser> signIn,
+        SecondFactorChangeGuard guard)
     {
-        var (user, refusal) = await guard.AuthorizeAsync(context, currentPassword: null).ConfigureAwait(false);
+        if (limits.Check(request) is { } tooLong)
+        {
+            return TypedResults.ValidationProblem(tooLong);
+        }
+
+        var (user, refusal) = await guard.AuthorizeAsync(context, request.CurrentPassword).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;
@@ -107,6 +120,17 @@ internal static class PasskeyEndpoints
         }
 
         var removed = await users.RemovePasskeyAsync(user, credentialId).ConfigureAwait(false);
-        return removed.Succeeded ? TypedResults.NoContent() : TypedResults.ValidationProblem(IdentityErrors.ToDictionary(removed));
+        if (!removed.Succeeded)
+        {
+            return TypedResults.ValidationProblem(IdentityErrors.ToDictionary(removed));
+        }
+
+        // Without any factor left, the session no longer counts as two factors, as after turning the authenticator app off.
+        if (!user.TwoFactorEnabled && (await users.GetPasskeysAsync(user).ConfigureAwait(false)).Count == 0)
+        {
+            await SessionRenewal.SignInAgainAsync(context, signIn, user, secondFactorUsed: false).ConfigureAwait(false);
+        }
+
+        return TypedResults.NoContent();
     }
 }

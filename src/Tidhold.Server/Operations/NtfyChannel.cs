@@ -32,7 +32,7 @@ internal sealed class NtfyChannel(IHttpClientFactory clients, IOptions<NtfyOptio
 
         try
         {
-            using var response = await clients.CreateClient(HttpClientName).SendAsync(request, cancellationToken).ConfigureAwait(false);
+            using var response = await clients.CreateClient(HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 throw new NotificationException($"ntfy answered {(int)response.StatusCode} {response.ReasonPhrase}.");

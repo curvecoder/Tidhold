@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Data;
@@ -61,7 +62,7 @@ internal static class SettingsEndpoints
         var failures = await editor.SetAsync(database, setting, change.Value ?? string.Empty, AuthorOf(context), context.RequestAborted).ConfigureAwait(false);
         if (failures.Count > 0)
         {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["value"] = [.. failures] });
+            return Invalid(failures);
         }
 
         await reporter.ReportAsync(context, setting, before, editor.ValueOf(setting)).ConfigureAwait(false);
@@ -83,10 +84,18 @@ internal static class SettingsEndpoints
         }
 
         var before = editor.ValueOf(setting);
-        await editor.ResetAsync(database, setting, AuthorOf(context), context.RequestAborted).ConfigureAwait(false);
+        var failures = await editor.ResetAsync(database, setting, AuthorOf(context), context.RequestAborted).ConfigureAwait(false);
+        if (failures.Count > 0)
+        {
+            return Invalid(failures);
+        }
+
         await reporter.ReportAsync(context, setting, before, editor.ValueOf(setting)).ConfigureAwait(false);
         return TypedResults.NoContent();
     }
+
+    private static ValidationProblem Invalid(IReadOnlyList<string> failures) =>
+        TypedResults.ValidationProblem(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["value"] = [.. failures] });
 
     /// <summary>A sensitive setting changes only within the lifetime of a re-authentication made in this very session.</summary>
     private static bool IsAllowedNow(HttpContext context, SettingDescriptor setting, SensitiveChangeCheck sensitive, [NotNullWhen(false)] out IResult? refusal)

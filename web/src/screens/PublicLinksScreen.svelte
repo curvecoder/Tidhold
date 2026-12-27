@@ -32,6 +32,8 @@
   let extendingId = $state<string | null>(null)
   let extendDate = $state('')
   const loading = new Task()
+  // Apart from the reading: the list is read again after an action, which must not clear why the action was refused.
+  const acting = new Task()
   const questions = new PendingQuestion()
 
   const shown = $derived(overview === null ? [] : filterLinks(sortLinks(overview.links), filter))
@@ -58,12 +60,12 @@
 
     const expiresAt = expiryOnDate(extendDate, new Date(), limits.maximumDays)
     if (expiresAt === null) {
-      loading.error = t('public-links.extend-out-of-range', { days: limits.maximumDays })
+      acting.error = t('public-links.extend-out-of-range', { days: limits.maximumDays })
       return
     }
 
     const id = extendingId
-    await loading.run(async () => {
+    await acting.run(async () => {
       await api.put(`${apiPath('links', id)}/expiry`, { expiresAt })
       extendingId = null
     })
@@ -77,7 +79,7 @@
       confirmLabel: t('public-links.delete'),
       danger: true,
       run: async () => {
-        await loading.run(() => api.delete(apiPath('links', link.id)))
+        await acting.run(() => api.delete(apiPath('links', link.id)))
         await load()
       },
     })
@@ -101,6 +103,7 @@
     </label>
   {/if}
 </div>
+<ErrorText message={acting.error} />
 <ErrorText message={loading.error} />
 
 {#if overview !== null}

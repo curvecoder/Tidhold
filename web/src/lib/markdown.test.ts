@@ -80,6 +80,24 @@ describe('parseInline', () => {
     ])
   })
 
+  it('parseInline_WhenABracketComesBeforeALink_KeepsItOutOfTheLink', () => {
+    expect(parseInline('[ ] task [doc](https://example.org)')).toEqual([
+      { kind: 'text', text: '[ ] task ' },
+      { kind: 'link', text: 'doc', href: 'https://example.org' },
+    ])
+  })
+
+  it('safeHref_WhenTheBrowserHasNoCanParse_StillReadsTheAddress', () => {
+    const canParse = URL.canParse
+    Reflect.deleteProperty(URL, 'canParse')
+    try {
+      expect(safeHref('https://example.org')).toBe('https://example.org')
+      expect(safeHref('not an address')).toBeNull()
+    } finally {
+      URL.canParse = canParse
+    }
+  })
+
   it('parseInline_WhenALinkRunsScript_KeepsOnlyItsText', () => {
     expect(parseInline('[click](javascript:alert(1))')).toEqual([{ kind: 'text', text: 'click' }])
   })

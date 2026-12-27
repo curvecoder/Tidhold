@@ -185,7 +185,7 @@ public static class FuzzTargets
             await new ReleaseExtractor(layout).ExtractAsync(archive, allowDowngrade: true, CancellationToken.None).ConfigureAwait(false);
 
             var outside = sandbox.EnumerateFileSystemInfos("*", SearchOption.AllDirectories)
-                .FirstOrDefault(entry => !string.Equals(entry.FullName, archive, StringComparison.Ordinal) && !entry.FullName.StartsWith(root.FullName, StringComparison.Ordinal));
+                .FirstOrDefault(entry => !string.Equals(entry.FullName, archive, StringComparison.Ordinal) && !(entry.FullName + Path.DirectorySeparatorChar).StartsWith(root.FullName + Path.DirectorySeparatorChar, StringComparison.Ordinal));
             if (outside is not null)
             {
                 throw new InvalidOperationException($"The release archive wrote {outside.FullName} outside the installation folder.");
@@ -220,7 +220,7 @@ public static class FuzzTargets
         using var reader = new StreamReader(new MemoryStream(input, writable: false), new UTF8Encoding(false, throwOnInvalidBytes: true), detectEncodingFromByteOrderMarks: false);
         try
         {
-            await PimFileSplitter.SplitAsync(reader, kind, MaximumObjects, CancellationToken.None).ConfigureAwait(false);
+            await PimFileSplitter.SplitAsync(reader, kind, new PimSplitLimits(MaximumObjects, 262144, 33554432), CancellationToken.None).ConfigureAwait(false);
         }
         catch (DecoderFallbackException)
         {

@@ -93,8 +93,8 @@ internal sealed class PimCollectionStore(TidholdDbContext database, ServerTexts 
             .ConfigureAwait(false) > 0;
     }
 
-    /// <summary>Whether a name fits: not blank, and no longer than the setting allows.</summary>
-    public bool IsValidName(string name) => name.Length > 0 && name.Length <= options.Value.NameMaximumLength && !name.Any(char.IsControl);
+    /// <summary>Whether a name fits: not blank, no longer than the setting allows, and made of characters every client can read.</summary>
+    public bool IsValidName(string name) => name.Length > 0 && name.Length <= options.Value.NameMaximumLength && !name.Any(char.IsControl) && XmlCharacters.AreAllAllowed(name);
 
     private async Task AddDefaultAsync(Guid userId, PimKind kind, string language, CancellationToken cancellationToken)
     {

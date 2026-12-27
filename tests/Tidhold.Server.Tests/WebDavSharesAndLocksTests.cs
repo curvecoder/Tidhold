@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
+using Tidhold.Server.Data;
 using static Tidhold.Server.Tests.DavTestClients;
 
 namespace Tidhold.Server.Tests;
@@ -35,6 +36,21 @@ public sealed class WebDavSharesAndLocksTests
     }
 
     [Fact]
+    public async Task Propfind_OfAShare_DoesNotTellTheStorageOfItsOwner()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        await ShareWithAsync(ana, bob, "read");
+        using var client = await DeviceAsync(factory, bob, "bob", "Laptop");
+
+        using var response = await client.SendAsync(Propfind(SharedFolder + "/", "0"), Token);
+
+        response.StatusCode.Should().Be((HttpStatusCode)207);
+        (await response.Content.ReadAsStringAsync(Token)).Should().NotContain("quota-");
+    }
+
+    [Fact]
     public async Task Get_OfAFileInAShare_ReturnsItsContent()
     {
         using var factory = new TidholdServerFactory();
@@ -50,6 +66,22 @@ public sealed class WebDavSharesAndLocksTests
         (await MultistatusAsync(listing)).Select(entry => entry.Href).Should().Equal(SharedHref + "/", SharedHref + "/a.txt");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadAsByteArrayAsync(Token)).Should().Equal(1, 2, 3);
+    }
+
+    [Fact]
+    public async Task Get_WhenAShareIsNamedInTheQuery_StaysInTheHome()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        await ShareWithAsync(ana, bob, "read");
+        using var client = await DeviceAsync(factory, bob, "bob", "Laptop");
+        using var scope = factory.Services.CreateScope();
+        var share = scope.ServiceProvider.GetRequiredService<TidholdDbContext>().Shares.Single().Id;
+
+        using var response = await client.GetAsync($"/dav/a.txt?share={share}", Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound, "the shares are under their own address");
     }
 
     [Fact]
@@ -367,6 +399,30 @@ public sealed class WebDavSharesAndLocksTests
 
         locked.StatusCode.Should().Be(HttpStatusCode.OK);
         revoked.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        put.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task PutByTheOwner_AfterTheHolderLeftTheGroup_Succeeds()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        var group = await factory.CreateGroupAsync("Readers", ana.UserId, bob.UserId);
+        await ana.CreateFolderAsync("Photos");
+        var share = await ana.ShareAsync("Photos");
+        (await ana.GrantAsync(share, "group", group, "write")).Dispose();
+        (await ana.UploadAsync("Photos/a.txt")).Dispose();
+        using var bobClient = await DeviceAsync(factory, bob, "bob", "Laptop");
+        using var locked = await bobClient.SendAsync(Lock(SharedFolder + "/a.txt"), Token);
+        using var removed = await administrator.DeleteAsync($"/api/admin/groups/{group}/members/{bob.UserId}", Token);
+        using var anaClient = await DeviceAsync(factory, ana, "ana", "Laptop");
+
+        using var put = await anaClient.SendAsync(Put("/dav/Photos/a.txt", [9]), Token);
+
+        locked.StatusCode.Should().Be(HttpStatusCode.OK);
+        removed.StatusCode.Should().Be(HttpStatusCode.NoContent);
         put.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 

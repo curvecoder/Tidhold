@@ -27,6 +27,7 @@ internal sealed class PushDeviceRegistry(TidholdDbContext database, IOptions<Pus
         }
 
         var stamp = await database.Users.Where(account => account.Id == userId).Select(account => account.SecurityStamp).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false) ?? string.Empty;
+        var saved = known is not null;
         if (known is null)
         {
             known = new PushSubscription
@@ -51,7 +52,16 @@ internal sealed class PushDeviceRegistry(TidholdDbContext database, IOptions<Pus
             known.Failures = 0;
         }
 
-        await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException exception) when (!saved && ConstraintViolation.IsUniqueViolation(exception))
+        {
+            // Two pages of the same browser subscribed at once and the other one was first: its row is the one to update.
+            database.Entry(known).State = EntityState.Detached;
+            return await SaveAsync(userId, request, cancellationToken).ConfigureAwait(false);
+        }
 
         // Past the most devices allowed, the oldest are forgotten: a person who changes phones does not have to clean up. The
         // device just turned on always stays, even one moved from another account that keeps its older number.

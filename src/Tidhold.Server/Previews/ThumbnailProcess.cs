@@ -4,6 +4,19 @@ using Microsoft.Extensions.Options;
 
 namespace Tidhold.Server.Previews;
 
+/// <summary>How a run of the thumbnail process ended.</summary>
+internal enum ThumbnailRun
+{
+    /// <summary>The process says it wrote a thumbnail.</summary>
+    Made,
+
+    /// <summary>The process ran and made none of this image.</summary>
+    Refused,
+
+    /// <summary>The process, or its sandbox, could not work, whatever the image.</summary>
+    Unavailable,
+}
+
 /// <summary>
 /// Starts the thumbnail process (ADR 0018): the server's own program in thumbnail mode, through the sandbox wrapper set in
 /// <c>Tidhold:Thumbnails:SandboxCommand</c> when there is one, with none of the server's environment.
@@ -18,8 +31,8 @@ internal sealed partial class ThumbnailProcess(IOptions<ThumbnailsOptions> optio
     private static readonly string ServerProgram =
         Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Tidhold.Server.exe" : "Tidhold.Server");
 
-    /// <summary>Makes the thumbnail of the image copied into <paramref name="work"/>, and true when the process says it wrote one.</summary>
-    public async Task<bool> RunAsync(string work, string source, CancellationToken cancellationToken)
+    /// <summary>Makes the thumbnail of the image copied into <paramref name="work"/>.</summary>
+    public async Task<ThumbnailRun> RunAsync(string work, string source, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         var start = StartInformation(settings.SandboxCommand, work);
@@ -30,20 +43,24 @@ internal sealed partial class ThumbnailProcess(IOptions<ThumbnailsOptions> optio
             case TimedProcessState.NotStarted:
                 LogCannotStart(logger, start.FileName, outcome.Error);
                 failures.Record(PreviewFailureRecord.Thumbnail, $"The thumbnail process could not be started with {start.FileName}: {outcome.Error}");
-                return false;
+                return ThumbnailRun.Unavailable;
             case TimedProcessState.TimedOut:
                 LogTimedOut(logger, source, settings.Timeout);
                 failures.Record(PreviewFailureRecord.Thumbnail, string.Create(CultureInfo.InvariantCulture, $"The thumbnail process took longer than {settings.Timeout}, set in Tidhold:Thumbnails:Timeout."));
-                return false;
+                return ThumbnailRun.Refused;
             case TimedProcessState.Exited when outcome.ExitCode == ThumbnailWorker.Made:
-                return true;
+                return ThumbnailRun.Made;
             case TimedProcessState.Exited when outcome.ExitCode == ThumbnailWorker.Unsupported:
                 LogUnreadable(logger, source, reason);
-                return false;
+                return ThumbnailRun.Refused;
             default:
                 LogFailed(logger, source, outcome.ExitCode, reason);
                 failures.Record(PreviewFailureRecord.Thumbnail, string.Create(CultureInfo.InvariantCulture, $"The thumbnail process failed with exit code {outcome.ExitCode}: {reason}"));
-                return false;
+
+                // A process that ran and then crashed was brought down by the image, and would be again.
+                return outcome.ExitCode != ThumbnailWorker.Failed && File.Exists(Path.Combine(work, ThumbnailWorker.StartedName))
+                    ? ThumbnailRun.Refused
+                    : ThumbnailRun.Unavailable;
         }
     }
 

@@ -4,8 +4,8 @@ using Microsoft.Extensions.Options;
 namespace Tidhold.Server.Files;
 
 /// <summary>
-/// Measured usage of each account, raised by the uploads it accepts and never lowered by deletes, so that a cached value is
-/// never below the real one, and the bytes that running uploads hold against the quota (ADR 0021).
+/// Measured usage of each account, raised by the uploads it accepts and lowered only by a deletion that knows its
+/// exact size, so that a cached value is not below the real one, and the bytes that running uploads hold against the quota (ADR 0021).
 /// </summary>
 internal sealed class StorageUsageCache(TimeProvider timeProvider, IOptions<QuotaOptions> options)
 {
@@ -59,11 +59,45 @@ internal sealed class StorageUsageCache(TimeProvider timeProvider, IOptions<Quot
             var remaining = Math.Max(0, availableBytes - _reserved.GetValueOrDefault(userId));
             var held = Math.Clamp(bytes, 0, remaining);
             _reserved[userId] = _reserved.GetValueOrDefault(userId) + held;
-            return new QuotaReservation(remaining, () => Release(userId, held));
+            return new QuotaReservation(this, userId, remaining, held);
         }
     }
 
-    private void Release(Guid userId, long bytes)
+    /// <summary>
+    /// Holds <paramref name="bytes"/> in place of the <paramref name="held"/> bytes of one reservation, and false when they do
+    /// not fit under <paramref name="limit"/> beside the other running uploads. The reservation is then as it was.
+    /// <paramref name="usedBytes"/> serves only when no usage is cached any more: another upload may just have raised it.
+    /// </summary>
+    internal bool TryResize(Guid userId, long limit, long usedBytes, long held, long bytes)
+    {
+        lock (_reservationGate)
+        {
+            // Nothing more is asked for: an account already over its limit may still replace a file by a smaller one.
+            var others = _reserved.GetValueOrDefault(userId) - held;
+            if (bytes > 0 && bytes > limit - (TryGet(userId) ?? usedBytes) - others)
+            {
+                return false;
+            }
+
+            _reserved[userId] = others + bytes;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Counts <paramref name="added"/> bytes in the usage in place of the <paramref name="held"/> bytes that waited for them, in
+    /// one step: another upload never sees them in both, nor in neither.
+    /// </summary>
+    internal void Settle(Guid userId, long held, long added)
+    {
+        lock (_reservationGate)
+        {
+            Add(userId, added);
+            Release(userId, held);
+        }
+    }
+
+    internal void Release(Guid userId, long bytes)
     {
         lock (_reservationGate)
         {
@@ -83,21 +117,55 @@ internal sealed class StorageUsageCache(TimeProvider timeProvider, IOptions<Quot
 }
 
 /// <summary>Bytes an upload holds against its owner's quota until it ends.</summary>
-internal sealed class QuotaReservation(long remainingBytes, Action release) : IDisposable
+internal sealed class QuotaReservation(StorageUsageCache? cache, Guid userId, long remainingBytes, long heldBytes) : IDisposable
 {
+    private long _held = heldBytes;
     private int _released;
 
     /// <summary>A reservation for an account without limit.</summary>
-    public static QuotaReservation Unlimited { get; } = new(long.MaxValue, () => { });
+    public static QuotaReservation Unlimited { get; } = new(null, Guid.Empty, long.MaxValue, 0);
 
     /// <summary>Bytes the upload may write.</summary>
     public long RemainingBytes { get; } = remainingBytes;
+
+    /// <summary>
+    /// Holds <paramref name="bytes"/> from now on, when they fit under <paramref name="limit"/>, or leaves the reservation as it
+    /// is and returns false. Called by the one request that owns the reservation.
+    /// </summary>
+    public bool TryHold(long limit, long usedBytes, long bytes)
+    {
+        if (cache is null)
+        {
+            return true;
+        }
+
+        if (!cache.TryResize(userId, limit, usedBytes, _held, bytes))
+        {
+            return false;
+        }
+
+        _held = bytes;
+        return true;
+    }
+
+    /// <summary>Counts what the upload added to the storage, and holds nothing any more. False for an account that had no limit.</summary>
+    public bool TrySettle(long addedBytes)
+    {
+        if (cache is null)
+        {
+            return false;
+        }
+
+        cache.Settle(userId, _held, addedBytes);
+        _held = 0;
+        return true;
+    }
 
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _released, 1) == 0)
         {
-            release();
+            cache?.Release(userId, _held);
         }
     }
 }
