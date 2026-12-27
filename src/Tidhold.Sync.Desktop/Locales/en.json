@@ -14,6 +14,8 @@
     "pause": "Pause",
     "resume": "Resume",
     "recent": "Recent changes",
+    "showRecent": "Show",
+    "hideRecent": "Hide",
     "name": "Name",
     "change": "Change",
     "time": "Time",

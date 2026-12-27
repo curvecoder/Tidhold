@@ -164,14 +164,23 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         using var transaction = _connection.BeginTransaction();
         NoteWritten(from, wroteRemote: true);
         NoteWritten(to, wroteRemote: true);
-        Execute("UPDATE OR REPLACE Agreed SET Path = $to || substr(Path, length($from) + 1) WHERE Path = $from OR substr(Path, 1, length($from) + 1) = $from || '/'", ("$from", from), ("$to", to));
-        Execute("UPDATE OR REPLACE Remote SET Path = $to || substr(Path, length($from) + 1) WHERE Path = $from OR substr(Path, 1, length($from) + 1) = $from || '/'", ("$from", from), ("$to", to));
+
+        // What it holds first: moved below itself, the entry would otherwise be taken for a part of it and moved twice.
+        var (first, end) = Below(from);
+        Execute("UPDATE OR REPLACE Agreed SET Path = $to || substr(Path, length($from) + 1) WHERE Path > $first AND Path < $end", ("$from", from), ("$to", to), ("$first", first), ("$end", end));
+        Execute("UPDATE OR REPLACE Remote SET Path = $to || substr(Path, length($from) + 1) WHERE Path > $first AND Path < $end", ("$from", from), ("$to", to), ("$first", first), ("$end", end));
+        Execute("UPDATE OR REPLACE Agreed SET Path = $to WHERE Path = $from", ("$from", from), ("$to", to));
+        Execute("UPDATE OR REPLACE Remote SET Path = $to WHERE Path = $from", ("$from", from), ("$to", to));
         transaction.Commit();
     }
 
     /// <summary>Forgets what was agreed at and below a path, whose name is taken by something else now.</summary>
-    public void ForgetAgreedBelow(string path) =>
-        Execute("DELETE FROM Agreed WHERE Path = $path OR substr(Path, 1, length($path) + 1) = $path || '/'", ("$path", path));
+    public void ForgetAgreedBelow(string path)
+    {
+        var (first, end) = Below(path);
+        Execute("DELETE FROM Agreed WHERE Path = $path", ("$path", path));
+        Execute("DELETE FROM Agreed WHERE Path > $first AND Path < $end", ("$first", first), ("$end", end));
+    }
 
     /// <summary>Forgets what was agreed on for some paths: both sides are compared there as for a new folder.</summary>
     public void ForgetAgreed(Func<string, bool> isConcerned)
@@ -219,7 +228,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         using var transaction = _connection.BeginTransaction();
         foreach (var path in replaced)
         {
-            Execute("DELETE FROM Remote WHERE $path = '' OR Path = $path OR substr(Path, 1, length($path) + 1) = $path || '/'", ("$path", path));
+            ForgetRemoteBelow(path);
             Execute("DELETE FROM Written WHERE Path = $path", ("$path", path));
         }
 
@@ -278,6 +287,23 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         }
 
         _connection.Dispose();
+    }
+
+    // Between which paths everything below one sorts: "0" is the character after "/". Asked this way, the database goes
+    // straight to them. Compared by their beginning, all the paths would be read for each file of a round.
+    private static (string First, string End) Below(string path) => (path + "/", path + "0");
+
+    private void ForgetRemoteBelow(string path)
+    {
+        if (path.Length == 0)
+        {
+            Execute("DELETE FROM Remote");
+            return;
+        }
+
+        var (first, end) = Below(path);
+        Execute("DELETE FROM Remote WHERE Path = $path", ("$path", path));
+        Execute("DELETE FROM Remote WHERE Path > $first AND Path < $end", ("$first", first), ("$end", end));
     }
 
     private void NoteWritten(string path, bool wroteRemote)

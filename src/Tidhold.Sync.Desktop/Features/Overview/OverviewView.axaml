@@ -90,7 +90,11 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock Classes="heading" IsVisible="{Binding HasChanges}" Text="{DynamicResource overview.recent}" Margin="0,8,0,-4" />
+            <Grid IsVisible="{Binding HasRecent}" ColumnDefinitions="*,Auto" Margin="0,8,0,-4">
+                <TextBlock Classes="heading" Text="{DynamicResource overview.recent}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="secondary" Command="{Binding ToggleRecentCommand}" Content="{Binding RecentAction}"
+                        AutomationProperties.Name="{Binding RecentAction}" AutomationProperties.HelpText="{DynamicResource overview.recent}" />
+            </Grid>
 
             <Border Classes="card" IsVisible="{Binding HasChanges}">
                 <StackPanel>

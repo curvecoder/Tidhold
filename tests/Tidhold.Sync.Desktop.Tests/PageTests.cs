@@ -64,6 +64,28 @@ public sealed class PageTests
     });
 
     [Fact]
+    public Task Overview_WhenTheRecentChangesAreHidden_ReadsThemNoMoreAndRemembersIt() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost();
+        var overview = OverviewOf(host);
+        overview.RecentAction.Should().Be("Hide");
+
+        overview.ToggleRecentCommand.Execute(null);
+        host.Changes = [new SyncChange(SyncAction.Upload, "New.txt", string.Empty, SampleHost.Now)];
+        overview.ShowProgress();
+
+        overview.Changes.Should().BeEmpty();
+        overview.HasRecent.Should().BeTrue("the button that brings the list back stays");
+        overview.RecentAction.Should().Be("Show");
+        host.Settings.ShowRecentChanges.Should().BeFalse();
+        OverviewOf(host).Changes.Should().BeEmpty("the choice is kept for the next start");
+
+        overview.ToggleRecentCommand.Execute(null);
+
+        overview.Changes.Should().ContainSingle().Which.Name.Should().Be("New.txt");
+    });
+
+    [Fact]
     public Task Overview_WhenTheServerAsksToWait_SaysSoUntilItGoesOn() => InEnglishAsync(() =>
     {
         var host = new SampleHost { Status = new SyncStatus(SyncState.Working, []), WaitsUntil = SampleHost.Now.AddMinutes(1) };

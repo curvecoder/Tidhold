@@ -61,7 +61,7 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public IReadOnlyList<ISyncLink> Links => ReadLinks();
 
-    public SyncSettings Settings { get; } = new();
+    public SyncSettings Settings { get; set; } = new();
 
     public string StateFolder => Home("AppData", "Local", "tidhold-sync");
 
@@ -118,6 +118,12 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     public Task<LinkProblem?> MoveStateAsync(string folder, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);
 
     public Task ChooseLanguageAsync(string language) => Task.CompletedTask;
+
+    public Task ShowRecentChangesAsync(bool isShown)
+    {
+        Settings = new SyncSettings { ShowRecentChanges = isShown };
+        return Task.CompletedTask;
+    }
 
     public Task<LinkProblem?> DisconnectAsync() => Task.FromResult<LinkProblem?>(null);
 

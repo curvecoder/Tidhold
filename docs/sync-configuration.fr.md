@@ -52,6 +52,7 @@ cause.
 | `UpdateAddress` | `https://github.com/curvecoder/Tidhold/releases/latest/download/` | Adresse du dossier où se trouvent les fichiers de la dernière version. Elle doit commencer par `https://`. Même si vous la changez, Tidhold Sync refuse un fichier que la clé de publication de Tidhold n'a pas signé. |
 | `UpdateInterval` | `1.00:00:00` | Temps entre deux recherches de mise à jour. D'une heure à 24 jours. |
 | `RecentChanges` | `50` | Nombre de changements récents affichés sur la première page de l'application. Minimum : 1. |
+| `ShowRecentChanges` | `true` | Affiche les changements récents sur la première page de l'application. Le bouton de cette page change ce réglage. |
 | `TrashDays` | `30` | Nombre de jours pendant lesquels un fichier remplacé ou supprimé reste dans la corbeille du dossier synchronisé. Minimum : 1. |
 
 Si Tidhold Sync fonctionne comme un service, son utilisateur n'a peut-être pas de dossier personnel. Dans ce cas,

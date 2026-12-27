@@ -59,5 +59,8 @@ internal interface ISyncHost
 
     Task ChooseLanguageAsync(string language);
 
+    /// <summary>Keeps whether the first page shows the recent changes.</summary>
+    Task ShowRecentChangesAsync(bool isShown);
+
     Task<LinkProblem?> DisconnectAsync();
 }

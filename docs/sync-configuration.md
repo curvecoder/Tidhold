@@ -45,6 +45,7 @@ A wrong value stops the program at its start with a message that names the setti
 | `UpdateAddress` | `https://github.com/curvecoder/Tidhold/releases/latest/download/` | Address of the folder that holds the files of the last version. It must start with `https://`. A file that the Tidhold release key did not sign is refused, whatever the address. |
 | `UpdateInterval` | `1.00:00:00` | Time between two searches for an update. Between one hour and 24 days. |
 | `RecentChanges` | `50` | Number of recent changes kept for the first page of the application. At least 1. |
+| `ShowRecentChanges` | `true` | Whether the first page of the application shows the recent changes. The button on that page changes it. |
 | `TrashDays` | `30` | Days a replaced or deleted file stays in the trash of the synchronised folder. At least 1. |
 
 `TIDHOLD_SYNC_HOME` is an environment variable of its own. It gathers the settings, the profiles and the state in one folder, for a service whose user has no home folder.

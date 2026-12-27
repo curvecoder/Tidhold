@@ -6,6 +6,7 @@ using Tidhold.Sync.Desktop.Icons;
 using Tidhold.Sync.Desktop.Link;
 using Tidhold.Sync.Desktop.Texts;
 using Tidhold.Sync.Planning;
+using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
 
 namespace Tidhold.Sync.Desktop.Features.Overview;
@@ -45,6 +46,7 @@ public sealed partial class OverviewViewModel : ObservableObject
     internal OverviewViewModel(ISyncHost host, IDesk desk, TimeProvider clock, Action review)
     {
         (_host, _desk, _clock, _review) = (host, desk, clock, review);
+        IsRecentShown = host.Settings.ShowRecentChanges;
         Show(waiting: 0);
     }
 
@@ -94,6 +96,16 @@ public sealed partial class OverviewViewModel : ObservableObject
     public ObservableCollection<ChangeRow> Changes { get; } = [];
 
     public bool HasChanges => Changes.Count > 0;
+
+    /// <summary>Whether the user wants to see the list of the recent changes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RecentAction), nameof(HasRecent))]
+    public partial bool IsRecentShown { get; private set; }
+
+    public string RecentAction => UserText.Of(IsRecentShown ? "overview.hideRecent" : "overview.showRecent");
+
+    /// <summary>Whether there is a list to show or to bring back.</summary>
+    public bool HasRecent => HasChanges || !IsRecentShown;
 
     private bool CanSynchronise => !IsWorking && !IsPaused;
 
@@ -148,7 +160,8 @@ public sealed partial class OverviewViewModel : ObservableObject
     // Only the new rows are made: making all of them for each small file froze the window.
     private void ShowChanges()
     {
-        var changes = AllLinks.ReadChanges(_host.Links, _host.Settings.RecentChanges);
+        // Hidden, the list costs nothing at all.
+        var changes = IsRecentShown ? AllLinks.ReadChanges(_host.Links, _host.Settings.RecentChanges) : [];
         var today = DateOnly.FromDateTime(_clock.GetLocalNow().Date);
         if (today != _shownOn)
         {
@@ -180,6 +193,22 @@ public sealed partial class OverviewViewModel : ObservableObject
 
         _shown = changes;
         OnPropertyChanged(nameof(HasChanges));
+        OnPropertyChanged(nameof(HasRecent));
+    }
+
+    [RelayCommand]
+    private async Task ToggleRecentAsync()
+    {
+        IsRecentShown = !IsRecentShown;
+        ShowChanges();
+        try
+        {
+            await _host.ShowRecentChangesAsync(IsRecentShown).ConfigureAwait(true);
+        }
+        catch (Exception exception) when (ExpectedFailure.Is(exception))
+        {
+            // The page already shows what was asked. The choice is only forgotten at the next start, which is no trouble to tell.
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanSynchronise))]

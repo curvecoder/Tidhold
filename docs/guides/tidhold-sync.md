@@ -107,6 +107,9 @@ it again.
 The main screen shows how many files and how much data have moved, the current file, the speed and the time left. At first
 it says **Comparing files…** without a percentage: the total is known only once both sides are compared.
 
+Below, **Recent changes** lists the last files sent, received or deleted. **Hide** removes the list and stops updating it,
+which keeps the page short during a large synchronisation. **Show** brings it back up to date.
+
 Closing the window stops nothing. Tidhold Sync goes on behind its icon near the clock. To stop it for good, choose
 **Quit** in the menu of that icon or in the settings.
 

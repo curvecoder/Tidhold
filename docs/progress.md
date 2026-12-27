@@ -397,4 +397,8 @@
 - Server: `Tidhold:RateLimiting:SyncPermitLimit` (3000), counted per account apart from the browser. A page explains a 429 to a browser.
 - Client: `HttpSyncServer.SendAsync` waits for `Retry-After` and makes the same request again. `SyncMeter.WaitsUntil` tells the window and the command line.
 - Window: a change is no longer posted to it one by one. It reads the last changes with its timer (`RefreshInterval`) and adds only the new rows.
+- A trial with 40 000 files in a container showed three silent minutes after a round: each line of the journal read the whole state of the client. The paths below a folder are now asked by range (`SyncDatabase.Below`).
+- Trials before 0.13.0, server and client in one container: 12 000 files at the shipped limit, 40 000 files while a program kept changing them, 120 000 files at rest (44 minutes for the first round, 3 seconds for the next ones). Both sides were the same at the end, and a browser session was never refused.
+- The real window, asked ten times a second whether it answers while thousands of files go: 50 ms at worst, against 42 seconds out of 45 without an answer for 0.12.0.
+- The list of recent changes can be hidden (`ShowRecentChanges`). Hidden, it is not read at all.
 - Files are sent with `FileShare.ReadWrite`, after a check that no program has them open to write.

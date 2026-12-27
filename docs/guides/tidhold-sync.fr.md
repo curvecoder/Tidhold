@@ -113,6 +113,10 @@ L'écran principal montre le nombre de fichiers et le volume déjà transférés
 restant. Au début, il affiche **Comparaison des fichiers…** sans pourcentage : le total n'est connu qu'une fois les deux
 côtés comparés.
 
+En dessous, **Changements récents** liste les derniers fichiers envoyés, reçus ou supprimés. Pendant une grosse
+synchronisation, vous pouvez cliquer sur **Masquer** : la liste disparaît et n'est plus mise à jour. **Afficher** la fait
+revenir avec les derniers changements.
+
 Fermer la fenêtre n'arrête rien. Tidhold Sync continue derrière son icône, près de l'horloge. Pour l'arrêter vraiment,
 choisissez **Quitter** dans le menu de cette icône ou dans les réglages.
 

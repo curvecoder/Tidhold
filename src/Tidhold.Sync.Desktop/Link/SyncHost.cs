@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.State;
@@ -139,17 +140,21 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
     }, cancellationToken);
 
-    public Task ChooseLanguageAsync(string language) => AloneAsync(async token =>
-    {
-        await UserSettings.SetAsync(usual.SettingsFile, nameof(SyncSettings.Language), language, token).ConfigureAwait(true);
-        Settings = SettingsLoader.Load(usual);
-        return true;
-    }, CancellationToken.None);
+    public Task ChooseLanguageAsync(string language) => KeepAsync(nameof(SyncSettings.Language), language);
+
+    public Task ShowRecentChangesAsync(bool isShown) => KeepAsync(nameof(SyncSettings.ShowRecentChanges), isShown);
 
     public Task<LinkProblem?> DisconnectAsync() => WhileClosedAsync(null, async token =>
     {
         var (isCleared, problem) = await Linker.DisconnectAsync(MainLink, token).ConfigureAwait(true);
         return Tell(isCleared, problem);
+    }, CancellationToken.None);
+
+    private Task KeepAsync(string name, JsonNode value) => AloneAsync(async token =>
+    {
+        await UserSettings.SetAsync(usual.SettingsFile, name, value, token).ConfigureAwait(true);
+        Settings = SettingsLoader.Load(usual);
+        return true;
     }, CancellationToken.None);
 
     /// <summary>

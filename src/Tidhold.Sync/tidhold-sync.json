@@ -23,6 +23,7 @@
     "UpdateAddress": "https://github.com/curvecoder/Tidhold/releases/latest/download/",
     "UpdateInterval": "1.00:00:00",
     "RecentChanges": 50,
+    "ShowRecentChanges": true,
     "TrashDays": 30
   }
 }

@@ -80,6 +80,9 @@ internal sealed record SyncSettings
     /// <summary>Last changes kept to be shown.</summary>
     public int RecentChanges { get; init; } = 50;
 
+    /// <summary>Whether the first page of the application shows them.</summary>
+    public bool ShowRecentChanges { get; init; } = true;
+
     /// <summary>Days the files replaced or deleted by the synchronisation stay in the trash of the folder.</summary>
     public int TrashDays { get; init; } = 30;
 

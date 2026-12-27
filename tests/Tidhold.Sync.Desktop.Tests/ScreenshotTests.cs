@@ -15,6 +15,7 @@ public sealed class ScreenshotTests
     {
         ["main"] = () => SampleData.Shell,
         ["moving"] = () => SampleData.MovingShell,
+        ["short"] = () => SampleData.ShortShell,
         ["comparing"] = () => SampleData.ComparingShell,
         ["limited"] = () => SampleData.LimitedShell,
         ["offline"] = () => SampleData.OfflineShell,
@@ -39,6 +40,8 @@ public sealed class ScreenshotTests
     [InlineData("moving", "fr", false)]
     [InlineData("moving", "fr", true)]
     [InlineData("moving", "en", false)]
+    [InlineData("short", "fr", false)]
+    [InlineData("short", "fr", true)]
     [InlineData("comparing", "fr", false)]
     [InlineData("comparing", "fr", true)]
     [InlineData("comparing", "en", false)]
