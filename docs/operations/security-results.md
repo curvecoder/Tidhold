@@ -5,19 +5,19 @@
 This page shows what the security tests of Tidhold found, and what they cannot tell. To run them yourself, see
 [Run the security tests](security-tests.md).
 
-**Last version tested: 0.13.0, on 27 December 2026.** No known flaw of medium severity or above is left open.
+**Last version tested: 0.14.0, on 27 December 2026.** No known flaw of medium severity or above is left open.
 
 ## The server attacked from outside
 
 These tools attack a throwaway copy of Tidhold, with the rights of a signed-in administrator. All of them ran on version
-0.13.0.
+0.14.0.
 
 | Tool | What it does | Result |
 |---|---|---|
 | OWASP ZAP | Attacks the API routes, the interface and the page of a public link | Nothing medium or above |
 | Nuclei | Looks for known flaws and configuration mistakes | Nothing medium or above |
 | Schemathesis | Sends unexpected requests, valid or not, to each API route | Nothing medium or above |
-| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 36,509 requests, no defect |
+| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 36,909 requests, no defect |
 
 Before 0.13.0, the scan of Nuclei could stop halfway without saying so, and its results were then incomplete. It now goes
 to the end, and an empty report makes the test fail.
