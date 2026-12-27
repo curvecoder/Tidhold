@@ -63,8 +63,17 @@ internal static class PushPayloadEncryptor
         var padded = new byte[plaintext.Length + 1];
         plaintext.CopyTo(padded);
         padded[^1] = LastRecordDelimiter;
-        using var gcm = new AesGcm(contentKey, TagLength);
-        gcm.Encrypt(nonce, padded, body.AsSpan(headerLength, padded.Length), body.AsSpan(headerLength + padded.Length, TagLength));
+        using (var gcm = new AesGcm(contentKey, TagLength))
+        {
+            gcm.Encrypt(nonce, padded, body.AsSpan(headerLength, padded.Length), body.AsSpan(headerLength + padded.Length, TagLength));
+        }
+
+        // Only the encrypted body leaves. What could read it does not wait in memory for the garbage collector.
+        foreach (var sensitive in new[] { secret, inputKey, contentKey, nonce, padded })
+        {
+            CryptographicOperations.ZeroMemory(sensitive);
+        }
+
         return body;
     }
 }

@@ -69,7 +69,7 @@ public static class FakeOffice
         var action = behaviour switch
         {
             Behaviour.Converts => """printf '%%PDF-1.4 converted\n' > "$outdir/$name.pdf" """,
-            Behaviour.WritesNothing => $"echo '{Complaint}' >&2\nexit 1",
+            Behaviour.WritesNothing => $"echo \"{Complaint}\" >&2\nexit 1",
             Behaviour.Reports => $$"""printf '%%PDF-1.4 source=%s marker=%s\n' "$source" "${{{Marker}}}" > "$outdir/$name.pdf" """,
             _ => "sleep 60",
         };
@@ -80,7 +80,7 @@ public static class FakeOffice
             name=$(basename "$source"); name="${name%.*}"
             {{action}}
 
-            """);
+            """.ReplaceLineEndings("\n"));
         return path;
     }
 }

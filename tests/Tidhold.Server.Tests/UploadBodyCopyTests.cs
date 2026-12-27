@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
 using Tidhold.Server.Files;
 using Tidhold.Server.Storage;
 
@@ -29,6 +30,20 @@ public sealed class UploadBodyCopyTests
         {
             File.Delete(staged);
         }
+    }
+
+    [Fact]
+    public void DeleteStaged_WhenTheFileIsHeldOpen_DoesNotHideTheAnswerOfTheUpload()
+    {
+        var staged = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.part");
+        using (new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            var delete = () => FileEndpoints.DeleteStaged(staged, NullLogger.Instance);
+
+            delete.Should().NotThrow();
+        }
+
+        File.Delete(staged);
     }
 
     private sealed class UnknownFreeSpaceReader : IFreeSpaceReader

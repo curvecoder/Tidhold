@@ -309,7 +309,7 @@ public sealed class PageTests
     public Task FolderEditor_WhenNoFolderFollowsEverything_MayDoSo() => InEnglishAsync(() =>
     {
         var host = new SampleHost { HasMainFolder = false, Added = SampleHost.SeveralFolders };
-        var editor = new FolderEditorViewModel(host, host, link: null, "D:/Home", [], () => { });
+        var editor = new FolderEditorViewModel(host, host, link: null, SampleHost.OtherDisk("Home"), [], () => { });
         _ = editor.ReadAsync();
 
         editor.RemoteFolder = string.Empty;
@@ -329,7 +329,7 @@ public sealed class PageTests
         var editor = new FolderEditorViewModel(host, host, link: null, home, [], () => { });
         _ = editor.ReadAsync();
 
-        editor.Content.Select(node => (node.Name, node.CanChoose, node.IsSynchronised)).Should().Equal(("Keys", !OperatingSystem.IsWindows(), !OperatingSystem.IsWindows()), ("a.txt", true, true));
+        editor.Content.Select(node => (node.Name, node.CanChoose, node.IsSynchronised)).Should().Equal(("Keys", false, false), ("a.txt", true, true));
 
         static SyncProfile ProfileOf(string folder) => new(new Uri("https://cloud.example.org/"), "camille", folder, "PC") { Main = SyncProfile.DefaultName };
     });

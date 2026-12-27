@@ -9,7 +9,7 @@ using Tidhold.Sync.Rounds;
 namespace Tidhold.Sync.Cli;
 
 /// <summary>Runs the commands. It writes to the given output, so that the tests read what the user would.</summary>
-internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Func<Uri, HttpMessageHandler> createHandler, Func<string> askPassword, TextWriter console, ILoggerFactory loggers)
+internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Func<Uri, HttpMessageHandler> createHandler, Func<string> askPassword, TextWriter console, TimeProvider clock, ILoggerFactory loggers)
 {
     private readonly ProfileLinker _linker = new(places, settings, createHandler, loggers);
 
@@ -178,7 +178,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
                 {
                     await _output.WriteLineAsync(string.Create(
                         CultureInfo.InvariantCulture,
-                        $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} The server limits the requests. The synchronisation goes on by itself at {until.ToLocalTime():HH:mm:ss}.")).ConfigureAwait(false);
+                        $"{clock.GetLocalNow():yyyy-MM-dd HH:mm:ss} The server limits the requests. The synchronisation goes on by itself at {until.ToLocalTime():HH:mm:ss}.")).ConfigureAwait(false);
                 }
                 else if (meter.Read() is { } progress)
                 {
@@ -221,18 +221,18 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
         return 0;
     }
 
-    private static string Describe(SyncProgress progress)
+    private string Describe(SyncProgress progress)
     {
         const double Megabyte = 1024 * 1024;
         var left = progress.Remaining is { } remaining ? string.Create(CultureInfo.InvariantCulture, $", {Math.Ceiling(remaining.TotalMinutes)} min left") : string.Empty;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} {progress.FilesDone} of {progress.FilesTotal} files, {progress.BytesDone / Megabyte:F1} of {progress.BytesTotal / Megabyte:F1} MB{left}. {PlainText.Of(progress.Path)}");
+            $"{clock.GetLocalNow():yyyy-MM-dd HH:mm:ss} {progress.FilesDone} of {progress.FilesTotal} files, {progress.BytesDone / Megabyte:F1} of {progress.BytesTotal / Megabyte:F1} MB{left}. {PlainText.Of(progress.Path)}");
     }
 
-    private static string Describe(SyncStatus status, FollowedLink link)
+    private string Describe(SyncStatus status, FollowedLink link)
     {
-        var time = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        var time = clock.GetLocalNow().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         string[] lines = status.State switch
         {
             SyncState.UpToDate => ["Up to date."],

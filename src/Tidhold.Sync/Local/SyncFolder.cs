@@ -404,15 +404,16 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
         ];
     }
 
-    private static bool Delete(DirectoryInfo folder, DateOnly day)
+    private bool Delete(DirectoryInfo folder, DateOnly day)
     {
         try
         {
             // Links are not entered, and deleting one leaves alone what it leads to.
             var all = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false };
             var files = folder.EnumerateFiles("*", all).ToList();
+            var now = clock.GetUtcNow().UtcDateTime;
             var end = day.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-            if (files.Exists(file => file.LastWriteTimeUtc >= end && file.LastWriteTimeUtc <= DateTime.UtcNow))
+            if (files.Exists(file => file.LastWriteTimeUtc >= end && file.LastWriteTimeUtc <= now))
             {
                 return false;
             }

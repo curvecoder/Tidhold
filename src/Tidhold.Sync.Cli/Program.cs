@@ -39,7 +39,7 @@ Console.CancelKeyPress += (_, cancel) =>
 using var terminated = PosixSignalRegistration.Create(PosixSignal.SIGTERM, StopCleanly);
 using var closed = PosixSignalRegistration.Create(PosixSignal.SIGHUP, StopCleanly);
 using var loggers = LoggerFactory.Create(logging => logging.AddSimpleConsole(options => options.SingleLine = true).SetMinimumLevel(LogLevel.Warning));
-var commands = new SyncCommands(places, settings, server => HttpSyncServer.CreateHandler(settings, server), AskPassword, Console.Out, loggers);
+var commands = new SyncCommands(places, settings, server => HttpSyncServer.CreateHandler(settings, server), AskPassword, Console.Out, TimeProvider.System, loggers);
 return await commands.RunAsync(command, stop.Token).ConfigureAwait(false);
 
 void StopCleanly(PosixSignalContext signal)

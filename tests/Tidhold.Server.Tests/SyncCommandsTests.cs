@@ -162,7 +162,7 @@ public sealed class SyncCommandsTests : IDisposable
         var output = new StringWriter();
         await using (output)
         {
-            var commands = new SyncCommands(Places, new SyncSettings { SettleTime = TimeSpan.Zero }, _ => factory.Server.CreateHandler(), () => password, output, NullLoggerFactory.Instance);
+            var commands = new SyncCommands(Places, new SyncSettings { SettleTime = TimeSpan.Zero }, _ => factory.Server.CreateHandler(), () => password, output, TimeProvider.System, NullLoggerFactory.Instance);
             var command = SyncCommandLine.Parse(arguments);
             command.Should().NotBeNull();
             return (await commands.RunAsync(command ?? throw new InvalidOperationException("Checked above."), Token), output.ToString());

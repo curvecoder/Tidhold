@@ -57,18 +57,18 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     /// <summary>A folder and a file with places of their own.</summary>
     public static IReadOnlyList<ISyncLink> SeveralFolders =>
     [
-        new SampleLink("photos", ProfileOf("D:\\Photos") with { RemoteFolder = "Photos", ExcludedFolders = ["Brouillons"] }, new SyncStatus(SyncState.UpToDate, [], LastSuccess: At(14, 31))),
+        new SampleLink("photos", ProfileOf(OtherDisk("Photos")) with { RemoteFolder = "Photos", ExcludedFolders = ["Brouillons"] }, new SyncStatus(SyncState.UpToDate, [], LastSuccess: At(14, 31))),
         new SampleLink("keys", ProfileOf(Home("Documents")) with { Files = ["Mots de passe.kdbx"] }, new SyncStatus(SyncState.UpToDate, [], LastSuccess: At(14, 30))),
     ];
 
     /// <summary>Two folders that send at the same time, a large file and many small ones, and one that is compared.</summary>
     public static IReadOnlyList<SampleLink> SeveralMoving =>
     [
-        new("videos", ProfileOf("D:\\Vidéos") with { RemoteFolder = "Vidéos" }, new SyncStatus(SyncState.Working, [], LastSuccess: Now))
+        new("videos", ProfileOf(OtherDisk("Vidéos")) with { RemoteFolder = "Vidéos" }, new SyncStatus(SyncState.Working, [], LastSuccess: Now))
         {
             Progress = new SyncProgress(2, 9, 2048 * Megabyte, 9216 * Megabyte, "Vacances/Film de la plage.mp4", IsUpload: true, 310 * Megabyte, 742 * Megabyte, 18 * Megabyte, new TimeSpan(0, 7, 0)),
         },
-        new("photos", ProfileOf("D:\\Photos") with { RemoteFolder = "Photos" }, new SyncStatus(SyncState.Working, [], LastSuccess: Now))
+        new("photos", ProfileOf(OtherDisk("Photos")) with { RemoteFolder = "Photos" }, new SyncStatus(SyncState.Working, [], LastSuccess: Now))
         {
             Progress = new SyncProgress(1310, 4200, 640 * Megabyte, 2150 * Megabyte, "2026/Anniversaire.jpg", IsUpload: true, Megabyte, 3 * Megabyte, 6 * Megabyte, new TimeSpan(0, 5, 0)),
         },
@@ -193,7 +193,11 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
         return Task.FromResult(false);
     }
 
-    public static string Home(params string[] names) => string.Join('\\', ["C:", "Users", "Camille", .. names]);
+    /// <summary>A folder outside the home, written as this system writes it: the names of the rows are read from the path.</summary>
+    public static string OtherDisk(string name) => OperatingSystem.IsWindows() ? "D:\\" + name : "/mnt/disk/" + name;
+
+    public static string Home(params string[] names) =>
+        OperatingSystem.IsWindows() ? string.Join('\\', ["C:", "Users", "Camille", .. names]) : string.Join('/', ["/home/camille", .. names]);
 
     private Task<LinkProblem?> LinkAsync(FolderPair pair)
     {

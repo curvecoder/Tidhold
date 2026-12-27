@@ -245,7 +245,20 @@ internal static partial class FileEndpoints
         finally
         {
             // Gone already once published. Otherwise the partial file of a refused, failed or aborted upload goes now.
+            DeleteStaged(staged, loggers.CreateLogger(typeof(FileEndpoints)));
+        }
+    }
+
+    /// <summary>Deletes the partial file of an upload. A file held open is left, or its error would hide the answer of the upload.</summary>
+    internal static void DeleteStaged(string staged, ILogger logger)
+    {
+        try
+        {
             File.Delete(staged);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogStagedLeft(logger, exception, staged);
         }
     }
 
@@ -379,6 +392,9 @@ internal static partial class FileEndpoints
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The replace of {Path} failed and its previous content could not be put back. It stays as a version.")]
     private static partial void LogReturnFailed(ILogger logger, Exception exception, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The partial file of an upload could not be deleted: {Path}. The next start removes it.")]
+    private static partial void LogStagedLeft(ILogger logger, Exception exception, string path);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "An upload could not replace {Path}: the file is in use or the server may not write it.")]
     private static partial void LogReplaceRefused(ILogger logger, Exception exception, string path);

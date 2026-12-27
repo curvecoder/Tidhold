@@ -579,7 +579,8 @@ public sealed class SyncFolderLinksTests : IDisposable
         await AddAsync(linker, "notes", "Notes");
         (await linker.DisconnectAsync("main", Token)).Problem.Should().BeNull();
 
-        Directory.EnumerateFiles(Places.Profiles).Should().BeEmpty();
+        // On Linux the empty lock file of a profile stays beside it.
+        Directory.EnumerateFiles(Places.Profiles, "*.json").Should().BeEmpty();
     }
 
     [Fact]

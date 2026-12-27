@@ -10,11 +10,19 @@ public sealed partial class ArchitectureRulesTests
     private const string ServerName = "Tidhold.Server";
 
     // Folder under src/ and assembly name of each production project. The release tool is named for the command line.
-    private static readonly (string Folder, string Assembly)[] ProductionProjects = [(ServerName, ServerName), ("Tidhold.Ctl", "tidholdctl")];
+    private static readonly (string Folder, string Assembly)[] ProductionProjects =
+    [
+        (ServerName, ServerName),
+        ("Tidhold.Ctl", "tidholdctl"),
+        ("Tidhold.Sync", "Tidhold.Sync"),
+        ("Tidhold.Sync.Cli", "tidhold-sync"),
+        ("Tidhold.Sync.Desktop", "Tidhold.Sync.Desktop"),
+    ];
 
-    // The composition root of the console tool hands Console.Out to the rest: the presentation layer of a command line
+    // The composition root of a console tool hands Console.Out to the rest: the presentation layer of a command line
     // tool (charter Rule 9).
-    private static readonly string ConsoleEntryPoint = Path.Combine("src", "Tidhold.Ctl", "Program.cs");
+    private static readonly string[] ConsoleEntryPoints =
+        [Path.Combine("src", "Tidhold.Ctl", "Program.cs"), Path.Combine("src", "Tidhold.Sync.Cli", "Program.cs")];
 
     public static TheoryData<string> ProductionAssemblyNames => new(ProductionProjects.Select(project => project.Assembly));
 
@@ -22,7 +30,7 @@ public sealed partial class ArchitectureRulesTests
     [MemberData(nameof(ProductionAssemblyNames))]
     public void Types_WhenAssemblyIsInspected_DoNotUseCatchAllNames(string assemblyName)
     {
-        var result = Types.InAssembly(Assembly.Load(assemblyName))
+        var result = WrittenTypesOf(assemblyName)
             .ShouldNot()
             .HaveNameMatching(".*(Helper|Utils|Manager|Common).*")
             .GetResult();
@@ -34,7 +42,7 @@ public sealed partial class ArchitectureRulesTests
     [MemberData(nameof(ProductionAssemblyNames))]
     public void Types_WhenAssemblyIsInspected_DoNotResideInCatchAllNamespaces(string assemblyName)
     {
-        var result = Types.InAssembly(Assembly.Load(assemblyName))
+        var result = WrittenTypesOf(assemblyName)
             .ShouldNot()
             .ResideInNamespaceMatching(@".*\.(Helper|Helpers|Utils|Manager|Managers|Common)(\..*)?$")
             .GetResult();
@@ -46,7 +54,7 @@ public sealed partial class ArchitectureRulesTests
     [MemberData(nameof(ProductionAssemblyNames))]
     public void Types_WhenAssemblyIsInspected_DoNotUseSelfPraisingQualifiers(string assemblyName)
     {
-        var result = Types.InAssembly(Assembly.Load(assemblyName))
+        var result = WrittenTypesOf(assemblyName)
             .ShouldNot()
             .HaveNameMatching(".*(Robust|Resilient|Resiliency|Seamless|Smart|Advanced|Comprehensive|Ultimate).*")
             .GetResult();
@@ -90,7 +98,7 @@ public sealed partial class ArchitectureRulesTests
     public void ProductionSources_WhenScanned_DoNotUseConsoleOrAmbientClock()
     {
         var violations = FindProductionLines(InfrastructureCallRegex(), "*.cs")
-            .Where(violation => !violation.StartsWith(ConsoleEntryPoint + ":", StringComparison.Ordinal) || violation.Contains("DateTime", StringComparison.Ordinal));
+            .Where(violation => !Array.Exists(ConsoleEntryPoints, entry => violation.StartsWith(entry + ":", StringComparison.Ordinal)) || violation.Contains("DateTime", StringComparison.Ordinal));
 
         violations.Should().BeEmpty("Console and DateTime.Now must be injected (ILogger, TimeProvider)");
     }
@@ -156,9 +164,14 @@ public sealed partial class ArchitectureRulesTests
         violations.Should().BeEmpty("tests are named MethodUnderTest_Condition_ExpectedResult");
     }
 
+    // The compiler of the views of Avalonia adds types of its own to the assembly.
+    private static PredicateList WrittenTypesOf(string assemblyName) =>
+        Types.InAssembly(Assembly.Load(assemblyName)).That().DoNotResideInNamespace("CompiledAvaloniaXaml");
+
     private static bool IsTestAttributeLine(string line) =>
         line.StartsWith("[Fact", StringComparison.Ordinal)
-        || line.StartsWith("[Theory", StringComparison.Ordinal);
+        || line.StartsWith("[Theory", StringComparison.Ordinal)
+        || line.StartsWith("[Avalonia", StringComparison.Ordinal);
 
     private static bool IsThreePartName(string name)
     {
