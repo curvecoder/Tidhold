@@ -1,0 +1,75 @@
+# The checks of verify.ps1 on a machine that is not the maintainer's (ADR 0065). SonarQube runs on the maintainer's network,
+# so its quality gate stays a local step before each release.
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Enough to read the code and the packages of the shared frameworks, and nothing to write.
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - name: Keep the build outputs outside the repository
+        run: echo "ARTIFACTS_ROOT=$RUNNER_TEMP/artifacts" >> "$GITHUB_ENV"
+
+      # Actions are pinned by commit: a tag can be moved to other code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # MinVer reads the version from the tags.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.x
+          package-manager-cache: false
+
+      - name: Trust the development certificate, for the browser tests in HTTPS
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libnss3-tools
+          # Chromium reads this store, which the certificate joins only when it exists.
+          if [ ! -f "$HOME/.pki/nssdb/cert9.db" ]; then
+            mkdir -p "$HOME/.pki/nssdb"
+            certutil -d "sql:$HOME/.pki/nssdb" -N --empty-password
+          fi
+          dotnet dev-certs https --trust || echo "A store refused the certificate. The browser tests tell whether it matters."
+          certutil -d "sql:$HOME/.pki/nssdb" -L
+          echo "SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs" >> "$GITHUB_ENV"
+
+      # In PowerShell for the name of the variable too: a dash is not allowed in the variables of bash.
+      - name: Run verify.ps1 without SonarQube
+        shell: pwsh
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [Environment]::SetEnvironmentVariable('NuGetPackageSourceCredentials_github-curvecoder', "Username=github-actions;Password=$env:GITHUB_PACKAGES_TOKEN")
+          ./verify.ps1 -SkipSonar
+
+      - name: Keep the test reports of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: ${{ runner.temp }}/artifacts/Tidhold/TestResults/*.trx
+          retention-days: 7

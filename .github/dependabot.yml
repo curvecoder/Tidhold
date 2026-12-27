@@ -10,7 +10,7 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
     ignore:
-      # Shared frameworks come from a private feed that Dependabot cannot read. They are updated by hand.
+      # Shared frameworks come from GitHub Packages, which asks for a token that Dependabot does not have. They are updated by hand.
       - dependency-name: "FileForge.*"
       - dependency-name: "LocaleForge*"
       - dependency-name: "SqliteForge*"
@@ -19,6 +19,14 @@ updates:
     schedule:
       interval: weekly
     # A version published by someone who took over a package is usually withdrawn within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+  # The actions of the workflow are pinned by commit. Dependabot proposes the next one with its version beside it.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
