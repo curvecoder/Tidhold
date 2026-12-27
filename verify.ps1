@@ -7,6 +7,9 @@ param (
 )
 
 $ErrorActionPreference = 'Stop'
+
+# npm announces its new versions on the error stream, which stops this script when its output is redirected.
+$env:NPM_CONFIG_UPDATE_NOTIFIER = 'false'
 Set-Location $PSScriptRoot
 
 if (-not $SonarToken -and (Test-Path "$PSScriptRoot/.sonar-token")) {
