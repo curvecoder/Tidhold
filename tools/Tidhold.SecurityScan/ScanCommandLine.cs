@@ -118,7 +118,7 @@ internal static class ScanCommandLine
         var summary = ScanSummary.Format(result, read, missing, failOn, absent);
         await File.WriteAllTextAsync(Path.Combine(folder, "summary.md"), summary, cancellationToken).ConfigureAwait(false);
         await output.WriteAsync(summary).ConfigureAwait(false);
-        if (read.Count == 0)
+        if (read.Count == 0 && absent.Count == 0)
         {
             return NothingScanned;
         }

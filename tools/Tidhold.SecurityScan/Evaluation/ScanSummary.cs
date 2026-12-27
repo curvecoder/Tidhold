@@ -45,7 +45,7 @@ internal static class ScanSummary
 
     private static string Verdict(EvaluationResult result, int reportsRead, Risk failOn, IReadOnlyList<string> expectedAbsent)
     {
-        if (reportsRead == 0)
+        if (reportsRead == 0 && expectedAbsent.Count == 0)
         {
             return "Result: NOT RUN. No scanner report was found: nothing was scanned.";
         }

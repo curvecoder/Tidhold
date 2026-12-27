@@ -119,8 +119,8 @@ par l'un de ces mots :
 
 - **PASSED** (code de sortie 0) : rien à faire. Les constats qui atteignent le niveau `-FailOn` ont tous été acceptés.
 - **FAILED** (code de sortie 1) : corrigez ou acceptez les constats du tableau **Blocking**.
-- **INCOMPLETE** (code de sortie 1) : un scanner s'est exécuté sans écrire de rapport. Ce qu'il couvre n'a donc pas été
-  testé.
+- **INCOMPLETE** (code de sortie 1) : un scanner s'est exécuté sans écrire de rapport, ou Nuclei a laissé le sien vide. Ce
+  qu'il couvre n'a donc pas été testé.
 - **NOT RUN** (code de sortie 3) : il n'y a aucun rapport, donc rien n'a été analysé. C'est le cas si vous passez à la
   fois `-SkipZap`, `-SkipNuclei`, `-SkipSchemathesis` et `-SkipDavFuzz`.
 

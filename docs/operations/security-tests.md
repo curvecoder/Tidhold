@@ -96,7 +96,8 @@ The script ends with a summary, also written to `summary.md` in the report folde
 
 - **PASSED** (exit code 0): no finding at or above `-FailOn` is left unaccepted.
 - **FAILED** (exit code 1): the **Blocking** table lists the findings to fix or to accept.
-- **INCOMPLETE** (exit code 1): a scanner ran but wrote no report, so what it covers was not tested.
+- **INCOMPLETE** (exit code 1): a scanner ran but wrote no report, or Nuclei an empty one, so what it covers was not
+  tested.
 - **NOT RUN** (exit code 3): no report was found, for example with `-SkipZap`, `-SkipNuclei`, `-SkipSchemathesis` and
   `-SkipDavFuzz`.
   Nothing was scanned.

@@ -26,13 +26,17 @@ internal static class ReportFolder
         foreach (var (file, parse) in Reports)
         {
             var path = Path.Combine(folder, file);
-            if (!File.Exists(path))
+            var text = File.Exists(path) ? await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false) : string.Empty;
+
+            // Nuclei ends without an error when it could not reach the instance, and leaves an empty report. The others are
+            // never empty: they write their format even when they found nothing.
+            if (string.IsNullOrWhiteSpace(text))
             {
                 missing.Add(file);
                 continue;
             }
 
-            findings.AddRange(parse(await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)));
+            findings.AddRange(parse(text));
             read.Add(file);
         }
 

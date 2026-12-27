@@ -389,7 +389,7 @@
 - An independent review found six serious defects before the commit. Ten cases were reproduced by a failing test first. The agreement on a left-out path is now forgotten when the choice is saved, which 0.12.0 does only at the next round.
 - `FolderPair.Excluded` is null to keep the choices of the link, and a list to replace them.
 - Known limit: a linked folder renamed in Tidhold is downloaded by the main link under its new name.
-- Next version: the scan must fail on an empty Nuclei report. The install script fix `9cbff30` ships with it.
+- The scan now fails on an empty Nuclei report. The install script fix `9cbff30` ships with it.
 
 ## 2026-12-27: lot T60, Tidhold Sync under load (ADR 0062)
 
