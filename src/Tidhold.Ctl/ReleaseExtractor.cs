@@ -31,20 +31,9 @@ internal sealed class ReleaseExtractor(ReleaseLayout layout)
                 return ExtractedRelease.Failed($"The archive has no {ReleaseLayout.ManifestFile} with a valid version.");
             }
 
-            if (version == layout.Current)
+            if (layout.FindRefusal(version, allowDowngrade) is { } refusal)
             {
-                return ExtractedRelease.Failed($"Release {version} is already running.");
-            }
-
-            if (version == layout.Previous)
-            {
-                return ExtractedRelease.Failed($"Release {version} is already installed: use rollback to return to it.");
-            }
-
-            // A pruned release would otherwise install again with the flaws its successors fixed (ADR 0017).
-            if (!allowDowngrade && layout.Current is { } running && version.IsOlderThan(running))
-            {
-                return ExtractedRelease.Failed($"Release {version} is older than the running release {running}: use rollback, or update with --allow-downgrade.");
+                return ExtractedRelease.Failed(refusal);
             }
 
             // Left by an update whose checks failed, or kept by prune: neither runs, and the archive was just checked

@@ -19,6 +19,7 @@ internal enum ControlVerb
     RestoreFiles,
     ImportNextcloud,
     ImportNextcloudFiles,
+    CanUpdateTo,
 }
 
 /// <summary>The allowed networks lists that allowed-networks clear empties (ADR 0039).</summary>
@@ -44,7 +45,8 @@ internal sealed record ControlCommand(
     bool Force = false,
     string? Address = null,
     string? Into = null,
-    bool AllowHttp = false);
+    bool AllowHttp = false,
+    string? Version = null);
 
 /// <summary>Reads the command line of tidholdctl.</summary>
 internal static class ControlCommandLine
@@ -52,6 +54,8 @@ internal static class ControlCommandLine
     public const string Usage = """
         Usage: tidholdctl <command>
 
+          update                         Find the latest release, download it, check its signature and install it.
+                                         When it already runs, check its sandbox and its Office previews.
           update <archive> [--allow-downgrade]
                                          Install the release archive, switch to it and check it. Return to the
                                          previous release if a check fails. SHA256SUMS.txt and SHA256SUMS.txt.sig
@@ -89,8 +93,12 @@ internal static class ControlCommandLine
 
     public static ControlCommand? Parse(IReadOnlyList<string> arguments) => arguments switch
     {
+        ["update"] => Plain(ControlVerb.Update),
         ["update", var archive] when !archive.StartsWith('-') => new ControlCommand(ControlVerb.Update, archive, RestoreDatabase: false),
         ["update", var archive, "--allow-downgrade"] when !archive.StartsWith('-') => new ControlCommand(ControlVerb.Update, archive, RestoreDatabase: false, AllowDowngrade: true),
+
+        // Asked by get-tidhold.sh before it downloads or changes anything (ADR 0064). Left out of the usage on purpose.
+        ["can-update-to", var version] => new ControlCommand(ControlVerb.CanUpdateTo, null, RestoreDatabase: false, Version: version),
         ["rollback"] => new ControlCommand(ControlVerb.Rollback, null, RestoreDatabase: false),
         ["rollback", "--restore-database"] => new ControlCommand(ControlVerb.Rollback, null, RestoreDatabase: true),
         ["status"] => new ControlCommand(ControlVerb.Status, null, RestoreDatabase: false),

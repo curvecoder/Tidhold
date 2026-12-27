@@ -4,7 +4,7 @@
 
 ## Supported versions
 
-Only the latest release receives security fixes. Update with `sh get-tidhold.sh`, which checks the release signature first.
+Only the latest release receives security fixes. Update with `tidholdctl update`, which checks the release signature first.
 
 ## Report a vulnerability
 

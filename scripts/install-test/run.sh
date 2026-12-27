@@ -45,7 +45,51 @@ grep -q "setup code" /tmp/install.log
 stat -c '%a %U' /var/lib/tidhold/keys
 
 echo "== running it again downloads nothing and checks the sandbox again"
-sh /test/get-tidhold.sh --version "$version" | grep -q "already installed"
+sh /test/get-tidhold.sh --version "$version" >/tmp/again.log 2>&1
+grep -q "already installed" /tmp/again.log
+
+echo "== tidholdctl update alone finds the release and checks the sandbox again"
+rm /usr/local/bin/tidhold-thumbnail
+tidholdctl update >/tmp/again.log 2>&1
+grep -q "already installed" /tmp/again.log
+grep -q "is running on" /tmp/again.log
+[ -x /usr/local/bin/tidhold-thumbnail ]
+
+echo "== a latest release older than the running one changes nothing"
+mv /opt/tidhold/releases/"$version" /opt/tidhold/releases/99.0.0
+echo 99.0.0 >/opt/tidhold/current-release
+echo '# kept' >>/etc/systemd/system/tidhold.service
+if tidholdctl update >/tmp/older.log 2>&1; then echo "FAIL: an older release was accepted"; exit 1; fi
+grep -q "older than the running release 99.0.0" /tmp/older.log
+grep -q '^# kept$' /etc/systemd/system/tidhold.service
+if grep -q "Downloading" /tmp/older.log; then echo "FAIL: it was downloaded"; exit 1; fi
+mv /opt/tidhold/releases/99.0.0 /opt/tidhold/releases/"$version"
+echo "$version" >/opt/tidhold/current-release
+
+echo "== tidholdctl update moves to the latest release, with the script of that release"
+# The installed release is made to look older, and its script different from the one of the latest release.
+mv /opt/tidhold/releases/"$version" /opt/tidhold/releases/0.0.1
+echo 0.0.1 >/opt/tidhold/current-release
+echo '# older' >>/opt/tidhold/releases/0.0.1/deploy/get-tidhold.sh
+if ! tidholdctl update >/tmp/update.log 2>&1; then cat /tmp/update.log; echo "FAIL: update"; exit 1; fi
+cat /tmp/update.log
+[ "$(cat /opt/tidhold/current-release)" = "$version" ]
+[ "$(cat /opt/tidhold/previous-release)" = 0.0.1 ]
+grep -q "Going on with the script of Tidhold $version" /tmp/update.log
+if grep -q "Next: point" /tmp/update.log; then echo "FAIL: an update repeats the steps of a first installation"; exit 1; fi
+
+echo "== tidholdctl update refuses a forged latest release, whatever its script says"
+echo 0.0.1 >/opt/tidhold/current-release
+rm /opt/tidhold/previous-release
+# Its script would leave a mark if it ran.
+mkdir /tmp/forged && tar -xzf /releases/v"$version"/tidhold-"$version"-linux-x64.tar.gz -C /tmp/forged
+printf '#!/bin/sh\ntouch /tmp/forged-script-ran\n' >/tmp/forged/deploy/get-tidhold.sh
+tar -czf /tampered/v"$version"/tidhold-"$version"-linux-x64.tar.gz -C /tmp/forged . && rm -r /tmp/forged
+if TIDHOLD_RELEASES_URL=file:///tampered tidholdctl update >/tmp/forged-update.log 2>&1; then echo "FAIL: a forged release was installed"; exit 1; fi
+grep -q "is not signed by the Tidhold release key" /tmp/forged-update.log
+[ ! -e /tmp/forged-script-ran ] || { echo "FAIL: the script of a forged release ran as root"; exit 1; }
+[ "$(cat /opt/tidhold/current-release)" = 0.0.1 ]
+echo "$version" >/opt/tidhold/current-release
 
 echo "== tidholdctl status, by its bare name as the guides write it"
 tidholdctl status

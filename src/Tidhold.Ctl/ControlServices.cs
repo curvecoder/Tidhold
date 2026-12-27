@@ -47,6 +47,7 @@ internal static class ControlServices
         services.AddSingleton<IServiceControl, CommandServiceControl>();
         services.AddSingleton<IServerProbe, HttpServerProbe>();
         services.AddSingleton<UpdateFailureRecorder>();
+        services.AddSingleton<ReleaseScriptRunner>();
         services.AddSingleton<ReleaseDeployer>();
         services.AddSingleton<AllowedNetworksClearer>();
         services.AddSingleton<LockdownRequester>();

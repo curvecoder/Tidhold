@@ -485,7 +485,9 @@ a sa propre base et ses propres tours de synchronisation ([ADR 0061](adr/0061-se
 
 Deux scripts servent à l'installation. `deploy/install.sh` crée le compte `tidhold` et les dossiers, met en place le
 service et la clé des versions, puis laisse `tidholdctl` installer la première version. `deploy/get-tidhold.sh` fait
-tout en une commande : il télécharge Tidhold, le vérifie, puis l'installe ou le met à jour. Voir
+tout en une commande : il télécharge Tidhold, le vérifie, puis l'installe ou le met à jour. `tidholdctl update`, sans
+fichier, lance le script fourni avec la version en place. Une fois la nouvelle version vérifiée, celui-ci passe la main au
+sien ([ADR 0064](adr/0064-update-command-with-the-script-of-the-release.md)). Voir
 [Installer, mettre à jour et revenir en arrière](operations/installation.fr.md).
 
 À partir de la version 1.0, quatre choses resteront compatibles pendant toute la durée de la version 1

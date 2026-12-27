@@ -48,7 +48,7 @@ The script:
 6. asks whether to preview Office documents and, if so, installs LibreOffice (about 400 MB) and sets `Tidhold:Previews:LibreOfficePath` to the sandboxed wrapper ([previews](previews.md));
 7. prints the address of the server and, on a first installation, the setup code of the first administrator.
 
-Run it again to update. When the release is already installed and running, it is not downloaded again. The script
+Later updates need `tidholdctl update` only ([Update](#update)). When the release is already installed and running, it is not downloaded again. The script
 checks the sandbox and the Office previews and repairs them, for example after nesting was turned on in the container.
 Options and settings:
 
@@ -97,7 +97,17 @@ The administrator's settings in `/etc/tidhold` are never touched by an update.
 
 ## Update
 
-`sh get-tidhold.sh` updates to the latest release. By hand, with the archive and the two files beside it:
+As root:
+
+```sh
+tidholdctl update
+```
+
+The command downloads the latest release, checks its signature and installs it. The script that came with the installed release does the work, then goes on with the one of the new release once it is checked. When the latest release runs already, it checks the sandbox and the Office previews again. The environment variables of the table above apply.
+
+On a version before 0.15.0, which does not know the command alone, download `get-tidhold.sh` again and run it, as for the installation.
+
+Without access to GitHub, put the archive and the two files beside it in one folder, then run:
 
 ```sh
 /opt/tidhold/bin/tidholdctl update /path/to/tidhold-<version>-linux-x64.tar.gz

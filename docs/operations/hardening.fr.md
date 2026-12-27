@@ -65,7 +65,7 @@ du conteneur, qui fonctionne dans tous les cas. Dans l'interface web de Proxmox,
 Désactivez la règle des miroirs et testez depuis le conteneur : `curl -m 5 https://deb.debian.org` doit échouer, et
 `curl http://127.0.0.1:5000/health/ready` doit répondre.
 
-Pour lancer `get-tidhold.sh`, qui télécharge les versions depuis GitHub, activez le temps nécessaire une règle `tcp` sur
+Pour lancer `tidholdctl update` ou `get-tidhold.sh`, qui téléchargent les versions depuis GitHub, activez le temps nécessaire une règle `tcp` sur
 le port `443` vers n'importe quelle adresse.
 
 ## 3. Réglages du proxy
@@ -115,7 +115,7 @@ bwrap --ro-bind / / --unshare-all true && echo "bac à sable disponible"
 ```
 
 Dans un conteneur Proxmox non privilégié, activez d'abord l'option **Options > Features > nesting**. Redémarrez ensuite
-le conteneur et relancez `get-tidhold.sh`, qui met en place le bac à sable. Voir [previews.fr.md](previews.fr.md).
+le conteneur et lancez `tidholdctl update`, qui met en place le bac à sable. Voir [previews.fr.md](previews.fr.md).
 
 Un bac à sable peut démarrer dans un shell et échouer dans le service, qui a moins de droits. `get-tidhold.sh` le teste
 donc avec les restrictions de `tidhold.service`. Dans certains conteneurs non privilégiés, bubblewrap a besoin qu'on en
@@ -172,7 +172,7 @@ contre le vol de la machine entière.
 
 ## 8. Mises à jour et alertes
 
-- Mettez Tidhold à jour dès qu'une version corrige un problème de sécurité : relancez `get-tidhold.sh`. Si la nouvelle
+- Mettez Tidhold à jour dès qu'une version corrige un problème de sécurité : lancez `tidholdctl update`. Si la nouvelle
   version échoue à ses contrôles, la précédente est remise en place automatiquement.
 - Mettez à jour le système du conteneur avec `apt update && apt full-upgrade`, puis redémarrez le conteneur.
 - Pour être averti des nouvelles versions, suivez le dépôt sur GitHub (**Watch > Custom > Releases**).

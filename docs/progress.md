@@ -420,3 +420,9 @@
 - Before 0.14.0, the real window was used with clicks against a local server: 700 files deleted in Tidhold were put back, the first folder was removed while the other one went on, and a folder was added with a subfolder left out, which was never sent.
 - Tag `v0.14.0` is local. Archives tested: fresh install, update from 0.13.0 under systemd, `--put-back` of 700 files and removal of the first folder through a proxy, rollback. Scans, CodeQL and Semgrep: nothing new. Not run: the Windows installer. The server differs from 0.13.0 by its logo only.
 - `v0.14.0` published on 2026-12-27. The twelve files were downloaded without signing in: checksums and signature are good.
+
+## After 0.14.0 (2026-12-27)
+
+- T62: `tidholdctl update` alone runs the `get-tidhold.sh` of the installed release, which hands over to the one of the new release once it is checked (ADR 0064). An older "latest" is refused before any change (`can-update-to`, asked by the script). Tested in a container by `scripts/Test-Install.ps1`.
+- T63: in Tidhold Sync, a change of a folder closes only the links whose left-out paths change. `ProfileLinker` asks for it through its `release` callback. Profiles are read and written one at a time. A main folder that follows everything always restarts when a folder is added.
+- T63: the first page has a line for each folder that moves files, and the Folders page shows the state and the progress of each one (`FolderActivity`).

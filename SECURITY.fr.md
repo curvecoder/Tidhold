@@ -5,7 +5,7 @@
 ## Versions prises en charge
 
 Les correctifs de sécurité ne sont publiés que pour la dernière version. Mettez donc votre serveur à jour avec
-`sh get-tidhold.sh`, qui vérifie la signature de la version avant de l'installer.
+`tidholdctl update`, qui vérifie la signature de la version avant de l'installer.
 
 ## Signaler une vulnérabilité
 

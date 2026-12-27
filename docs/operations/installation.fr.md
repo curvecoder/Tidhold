@@ -65,8 +65,8 @@ Le script s'occupe de tout :
    400 Mo) et règle `Tidhold:Previews:LibreOfficePath` sur l'enveloppe isolée (voir [Aperçus](previews.fr.md)).
 7. Il affiche l'adresse du serveur et, la première fois, le code qui sert à créer le premier administrateur.
 
-Pour mettre à jour, relancez le script. Si vous avez déjà la dernière version, il ne la télécharge pas de nouveau. Il
-contrôle seulement le bac à sable et les aperçus Office, et les répare si besoin. C'est utile, par exemple, quand vous
+Pour les mises à jour suivantes, `tidholdctl update` suffit (voir [Mettre à jour](#mettre-à-jour)). Si vous avez déjà la
+dernière version, le script ne la télécharge pas de nouveau. Il contrôle seulement le bac à sable et les aperçus Office, et les répare si besoin. C'est utile, par exemple, quand vous
 venez d'activer `nesting` dans le conteneur.
 
 Vous pouvez changer son comportement avec ces options ou ces variables d'environnement :
@@ -128,8 +128,21 @@ Les mises à jour ne touchent jamais aux réglages que vous avez faits dans `/et
 
 ## Mettre à jour
 
-Lancez `sh get-tidhold.sh`, qui installe la dernière version. Si vous préférez le faire à la main, placez l'archive et
-les deux fichiers d'empreintes dans le même dossier, puis lancez :
+En root :
+
+```sh
+tidholdctl update
+```
+
+La commande télécharge la dernière version, vérifie sa signature et l'installe. Elle utilise pour cela le script fourni avec
+la version en place, qui passe la main à celui de la nouvelle version après l'avoir vérifiée. Si vous avez déjà la dernière
+version, elle contrôle le bac à sable et les aperçus Office. Les variables d'environnement du tableau plus haut
+fonctionnent aussi ici.
+
+Avant la version 0.15.0, la commande seule n'existait pas. Téléchargez alors de nouveau `get-tidhold.sh` et lancez-le, comme
+pour l'installation.
+
+Sans accès à GitHub, placez l'archive et les deux fichiers d'empreintes dans le même dossier, puis lancez :
 
 ```sh
 /opt/tidhold/bin/tidholdctl update /chemin/vers/tidhold-<version>-linux-x64.tar.gz

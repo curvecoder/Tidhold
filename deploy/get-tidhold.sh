@@ -5,7 +5,8 @@
 #
 # It downloads the release for this machine, checks its signature with the release key written below BEFORE running
 # anything from it, installs the packages Tidhold needs, then runs the archive's install.sh (first installation) or
-# tidholdctl update (later ones). Settings, as environment variables:
+# tidholdctl update <archive> (later ones). Once Tidhold is installed, "tidholdctl update" runs the copy of this script
+# that came with the installed release. Settings, as environment variables:
 #   TIDHOLD_VERSION        release to install, "latest" by default
 #   TIDHOLD_OFFICE         ask | yes | no: install LibreOffice and bubblewrap for Office previews, "ask" by default
 #   TIDHOLD_REPOSITORY     GitHub repository of the releases, curvecoder/Tidhold by default
@@ -16,6 +17,7 @@ set -eu
 repository=${TIDHOLD_REPOSITORY:-curvecoder/Tidhold}
 version=${TIDHOLD_VERSION:-latest}
 office=${TIDHOLD_OFFICE:-ask}
+use_release_script=no
 releases_url=${TIDHOLD_RELEASES_URL:-https://github.com/$repository/releases/download}
 api_url=${TIDHOLD_API_URL:-https://api.github.com}
 
@@ -44,12 +46,20 @@ while [ $# -gt 0 ]; do
     --version) [ $# -ge 2 ] || fail "--version needs a version number."; version=$2; shift 2 ;;
     --with-office) office=yes; shift ;;
     --without-office) office=no; shift ;;
+    # Given by tidholdctl update: go on with the script of the downloaded release, once it is checked (ADR 0064).
+    --use-release-script) use_release_script=yes; shift ;;
     *) fail "unknown option $1. Usage: sh get-tidhold.sh [--version <x.y.z>] [--with-office | --without-office]" ;;
   esac
 done
 
 [ "$(id -u)" -eq 0 ] || fail "run this script as root."
 command -v apt-get >/dev/null 2>&1 || fail "this script needs Debian or Ubuntu (apt-get was not found)."
+# The paths below are those of /opt/tidhold: a script run for another installation would change the wrong one.
+if [ "$use_release_script" = yes ]; then
+  installed=$(cat /opt/tidhold/current-release 2>/dev/null || true)
+  [ "$(readlink -f -- "$0")" = "$(readlink -f -- "/opt/tidhold/releases/$installed/deploy/get-tidhold.sh")" ] \
+    || fail "this script does not belong to the release that runs in /opt/tidhold."
+fi
 case $office in ask | yes | no) ;; *) fail "TIDHOLD_OFFICE must be ask, yes or no, not '$office'." ;; esac
 
 case $(uname -m) in
@@ -57,6 +67,9 @@ case $(uname -m) in
   aarch64 | arm64) runtime=linux-arm64 ;;
   *) fail "no release is built for the processor $(uname -m)." ;;
 esac
+
+first_installation=yes
+[ ! -f /opt/tidhold/current-release ] || first_installation=no
 
 echo "Installing the packages Tidhold needs..."
 export DEBIAN_FRONTEND=noninteractive
@@ -81,9 +94,18 @@ work=$(mktemp -d)
 ctl=
 trap 'rm -rf -- "$work" ${ctl:+"$ctl"}' EXIT
 trap 'exit 130' INT TERM
+# A lost SSH session too must leave no download behind.
+trap 'exit 129' HUP
 
 # Downloads the release, checks it and installs it. The deploy files used after it come from the checked archive.
 install_release() {
+# Asked before anything is downloaded or changed: an older "latest" would put its own service files in place before its
+# tidholdctl refused it. A tidholdctl older than this question answers 2, and refuses the archive itself.
+if [ -x /opt/tidhold/bin/tidholdctl ] && [ -f /opt/tidhold/current-release ]; then
+  answer=0
+  refusal=$(/opt/tidhold/bin/tidholdctl can-update-to "$version" 2>&1) || answer=$?
+  [ "$answer" -ne 1 ] || fail "$refusal"
+fi
 archive=tidhold-$version-$runtime.tar.gz
 echo "Downloading Tidhold $version for $runtime..."
 for file in "$archive" SHA256SUMS.txt SHA256SUMS.txt.sig; do
@@ -104,6 +126,22 @@ mkdir "$work/release"
 tar -xzf "$work/$archive" -C "$work/release" --no-same-owner
 cmp -s "$work/release-signing.pub" "$work/release/deploy/release-signing.pub" \
   || fail "the archive ships another release key than this script. Nothing was installed."
+
+# The script of the new release knows what that release needs, and a fix to it helps the very update that brings it. It
+# comes from the checked archive, and reads the files already downloaded. It is not given the option, so it goes on itself.
+script=$work/release/deploy/get-tidhold.sh
+if [ "$use_release_script" = yes ] && [ -f "$script" ] && ! cmp -s "$0" "$script"; then
+  # It extracts the archive itself: two extractions at once would fill a small /tmp, often kept in memory.
+  mv "$script" "$work/get-tidhold.sh"
+  script=$work/get-tidhold.sh
+  rm -rf "$work/release"
+  echo "Going on with the script of Tidhold $version."
+  mkdir -p "$work/download/v$version"
+  mv "$work/$archive" "$work/SHA256SUMS.txt" "$work/SHA256SUMS.txt.sig" "$work/download/v$version/"
+  status=0
+  TIDHOLD_VERSION=$version TIDHOLD_OFFICE=$office TIDHOLD_RELEASES_URL="file://$work/download" sh "$script" || status=$?
+  exit "$status"
+fi
 
 if [ -x /opt/tidhold/bin/tidholdctl ] && [ -f /opt/tidhold/current-release ]; then
   echo "Tidhold $(cat /opt/tidhold/current-release) is installed: updating it."
@@ -138,11 +176,11 @@ fi
 deploy=$work/release/deploy
 }
 
-# A release that runs already is not downloaded again. The steps after the installation still run, from the files of
-# the installed release: running the script again repairs the sandbox and the Office previews, for example after
+# The release in place is not downloaded again, even when the server is stopped: the steps after the installation still
+# run, from its files, and start the server again: running the script again repairs the sandbox and the Office previews, for example after
 # nesting was turned on in the container.
 if [ -f /opt/tidhold/current-release ] && [ "$(cat /opt/tidhold/current-release)" = "$version" ] \
-  && [ -d "/opt/tidhold/releases/$version/deploy" ] && systemctl is-active --quiet tidhold 2>/dev/null; then
+  && [ -d "/opt/tidhold/releases/$version/deploy" ]; then
   echo "Tidhold $version is already installed: checking its sandbox and its Office previews."
   deploy=/opt/tidhold/releases/$version/deploy
 else
@@ -282,7 +320,11 @@ fi
 address=$(sed -n 's/^ *"Urls": *"\([^"]*\)".*/\1/p' /etc/tidhold/tidhold.json | head -n 1)
 echo
 echo "Tidhold $version is running on ${address:-the address set by Urls in /etc/tidhold/tidhold.json}."
-echo "Next: point Nginx Proxy Manager to that address (docs/operations/nginx-proxy-manager.md in the repository)."
+if [ "$first_installation" = yes ]; then
+  echo "Next: point Nginx Proxy Manager to that address (docs/operations/nginx-proxy-manager.md in the repository)."
+else
+  echo "Later updates: tidholdctl update."
+fi
 # The code exists only until the first administrator is created, and only root and the service account can read it.
 # It is read as the service account, which owns the folder: read as root, a link put in its place would print a file only
 # root may read. Only the letters, digits and dashes of a code are kept, so that the file cannot send terminal controls.

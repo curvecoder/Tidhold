@@ -83,9 +83,15 @@ if (command.Verb is ControlVerb.ImportNextcloud or ControlVerb.ImportNextcloudFi
 var deployer = services.GetRequiredService<ReleaseDeployer>();
 try
 {
+    if (command is { Verb: ControlVerb.Update, Archive: null })
+    {
+        return await UpdateToLatestAsync(services, asRoot, stop.Token).ConfigureAwait(false);
+    }
+
     var succeeded = command.Verb switch
     {
-        ControlVerb.Update => await deployer.UpdateAsync(command.Archive ?? string.Empty, stop.Token, command.AllowDowngrade).ConfigureAwait(false),
+        ControlVerb.CanUpdateTo => await AllowsUpdateAsync(services.GetRequiredService<ReleaseLayout>(), command.Version ?? string.Empty).ConfigureAwait(false),
+        ControlVerb.Update when command.Archive is { } archive => await deployer.UpdateAsync(archive, stop.Token, command.AllowDowngrade).ConfigureAwait(false),
         ControlVerb.Rollback => await deployer.RollbackAsync(command.RestoreDatabase, stop.Token).ConfigureAwait(false),
         ControlVerb.Prune => await deployer.PruneAsync(stop.Token).ConfigureAwait(false),
         ControlVerb.ClearAllowedNetworks => await services.GetRequiredService<AllowedNetworksClearer>().ClearAsync(command.NetworkLists, stop.Token).ConfigureAwait(false),
@@ -110,6 +116,28 @@ catch (Exception exception) when (exception is IOException or UnauthorizedAccess
     // A file of the installation could not be read or written: say which, and let the administrator run status.
     await Console.Error.WriteLineAsync($"The operation stopped: {exception.Message} Run tidholdctl status to see where it stands.").ConfigureAwait(false);
     return 1;
+}
+
+static async Task<int> UpdateToLatestAsync(ServiceProvider services, bool asRoot, CancellationToken cancellationToken)
+{
+    if (!asRoot)
+    {
+        await Console.Error.WriteLineAsync("This command installs a release and must run as root on Linux, with sudo.").ConfigureAwait(false);
+        return 2;
+    }
+
+    return await services.GetRequiredService<ReleaseScriptRunner>().RunAsync(cancellationToken).ConfigureAwait(false);
+}
+
+static async Task<bool> AllowsUpdateAsync(ReleaseLayout layout, string version)
+{
+    if (layout.FindRefusal(version) is not { } refusal)
+    {
+        return true;
+    }
+
+    await Console.Error.WriteLineAsync($"{refusal} Nothing was changed.").ConfigureAwait(false);
+    return false;
 }
 
 static async Task<bool> ShowStatusAsync(ReleaseDeployer deployer, CancellationToken cancellationToken)

@@ -53,7 +53,7 @@ every case. In the Proxmox web interface, on the Tidhold container:
 Check from inside the container: `curl -m 5 https://deb.debian.org` must fail when the mirror rule is off, and
 `curl http://127.0.0.1:5000/health/ready` must still answer.
 
-`get-tidhold.sh` downloads releases from GitHub: turn on a rule for `tcp` port `443` to any address while you run it.
+`tidholdctl update` downloads releases from GitHub, as `get-tidhold.sh` does: turn on a rule for `tcp` port `443` to any address while you run it.
 
 ## 3. Proxy settings
 
@@ -90,7 +90,7 @@ bwrap --ro-bind / / --unshare-all true && echo "sandbox available"
 ```
 
 In an unprivileged Proxmox container, it needs the container option **Options > Features > nesting**. After turning it
-on, restart the container and run `get-tidhold.sh` again so it sets the sandbox up. See
+on, restart the container and run `tidholdctl update` so it sets the sandbox up. See
 [previews.md](previews.md).
 
 A sandbox that starts in a shell may still fail inside the service, whose restrictions are tighter. `get-tidhold.sh`
@@ -139,7 +139,7 @@ machine taken whole.
 
 ## 8. Updates and alerts
 
-- Update Tidhold when a release fixes a security problem: run `get-tidhold.sh` again. A release that fails its checks
+- Update Tidhold when a release fixes a security problem: run `tidholdctl update`. A release that fails its checks
   after the switch is replaced by the previous one on its own.
 - Update the container system: `apt update && apt full-upgrade`, then restart the container.
 - Watch the repository's releases on GitHub (**Watch > Custom > Releases**) to hear about them.

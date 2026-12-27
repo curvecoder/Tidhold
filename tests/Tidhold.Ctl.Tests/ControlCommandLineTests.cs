@@ -6,6 +6,7 @@ public sealed class ControlCommandLineTests
 {
     [Theory]
     [InlineData("update /tmp/tidhold-1.0.0.tar.gz", "Update", "/tmp/tidhold-1.0.0.tar.gz", false)]
+    [InlineData("update", "Update", null, false)]
     [InlineData("rollback", "Rollback", null, false)]
     [InlineData("rollback --restore-database", "Rollback", null, true)]
     [InlineData("status", "Status", null, false)]
@@ -37,6 +38,10 @@ public sealed class ControlCommandLineTests
         command.Should().Be(new ControlCommand(ControlVerb.ClearAllowedNetworks, null, RestoreDatabase: false, NetworkLists: Enum.Parse<NetworkLists>(lists)));
     }
 
+    [Fact]
+    public void Parse_WhenTheScriptAsksAboutAVersion_ReturnsTheCommand() =>
+        ControlCommandLine.Parse(["can-update-to", "1.2.0"]).Should().Be(new ControlCommand(ControlVerb.CanUpdateTo, null, RestoreDatabase: false, Version: "1.2.0"));
+
     [Theory]
     [InlineData("lockdown", "Lockdown")]
     [InlineData("lockdown --lift", "LiftLockdown")]
@@ -66,7 +71,9 @@ public sealed class ControlCommandLineTests
     [InlineData("recover-admin ana bob")]
     [InlineData("allowed-networks")]
     [InlineData("allowed-networks clear --everything")]
-    [InlineData("update")]
+    [InlineData("update --allow-downgrade")]
+    [InlineData("can-update-to")]
+    [InlineData("can-update-to 1.0.0 2.0.0")]
     [InlineData("update a.tar.gz b.tar.gz")]
     [InlineData("rollback --force")]
     [InlineData("install a.tar.gz")]

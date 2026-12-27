@@ -420,7 +420,8 @@ the folder the password opens. Its rules are in [ADR 0059](adr/0059-tidhold-sync
 
 `deploy/install.sh` creates the `tidhold` account and the folders, installs the service and the release key, then lets
 `tidholdctl` install the first release. `deploy/get-tidhold.sh` downloads, checks and installs or updates in one
-command. Both are described in [Install, update and roll back](operations/installation.md).
+command. `tidholdctl update` alone runs the copy that came with the installed release, which goes on with the one of the new
+release once it is checked ([ADR 0064](adr/0064-update-command-with-the-script-of-the-release.md)). Both are described in [Install, update and roll back](operations/installation.md).
 
 From version 1.0, an update keeps four things compatible within version 1 ([ADR 0054](adr/0054-what-1-0-keeps-compatible.md)),
 each held by a test that fails the build:

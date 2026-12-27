@@ -30,6 +30,29 @@ internal sealed class ReleaseLayout(IOptions<ReleasesOptions> options, TimeProvi
 
     public bool IsInstalled(ReleaseVersion version) => File.Exists(Path.Combine(FolderOf(version), ManifestFile));
 
+    /// <summary>Why an update to the version named <paramref name="text"/> would be refused, or null when it may be installed.</summary>
+    public string? FindRefusal(string text) =>
+        ReleaseVersion.TryParse(text) is { } version ? FindRefusal(version, allowDowngrade: false) : $"{text} is not a release version.";
+
+    /// <summary>Why an update to <paramref name="version"/> is refused, or null when it may be installed.</summary>
+    public string? FindRefusal(ReleaseVersion version, bool allowDowngrade)
+    {
+        if (version == Current)
+        {
+            return $"Release {version} is already running.";
+        }
+
+        if (version == Previous)
+        {
+            return $"Release {version} is already installed: use rollback to return to it.";
+        }
+
+        // A pruned release would otherwise install again with the flaws its successors fixed (ADR 0017).
+        return !allowDowngrade && Current is { } running && version.IsOlderThan(running)
+            ? $"Release {version} is older than the running release {running}: use rollback, or update with --allow-downgrade."
+            : null;
+    }
+
     /// <summary>Names the active and the previous release.</summary>
     public void Point(ReleaseVersion active, ReleaseVersion? before)
     {

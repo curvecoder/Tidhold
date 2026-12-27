@@ -49,8 +49,8 @@ curl -fsSLO https://raw.githubusercontent.com/curvecoder/Tidhold/main/deploy/get
 sh get-tidhold.sh
 ```
 
-Le script vérifie la signature de la version avant d'installer quoi que ce soit. Si vous le relancez plus tard, il met
-Tidhold à jour.
+Le script vérifie la signature de la version avant d'installer quoi que ce soit. Pour les mises à jour suivantes,
+`tidholdctl update` suffit.
 
 Pour aller plus loin :
 

@@ -65,3 +65,4 @@
 | [0061](0061-several-folders-in-tidhold-sync.md) | Several folders of the computer in Tidhold Sync | accepted | 2026-12-27 |
 | [0062](0062-request-limit-of-the-synchronisation.md) | A request limit apart for the synchronisation | accepted | 2026-12-27 |
 | [0063](0063-choices-for-pending-deletions-and-a-narrower-main-folder.md) | Choices for pending deletions, and a main folder that goes with one folder | accepted | 2026-12-27 |
+| [0064](0064-update-command-with-the-script-of-the-release.md) | Updating with `tidholdctl update` alone | accepted | 2026-12-27 |
