@@ -1,5 +1,7 @@
 # Performance and hardware sizing
 
+[Documentation](../README.md) · [Version française](capacity.fr.md)
+
 This page tells what a Tidhold server can carry on a given machine, and which part of the machine runs out first. The
 figures come from load tests run on Tidhold 0.7.1-alpha.0.13 (commit c104263, with the fixes described at the end) on
 22 December 2026. They are measured, not estimated. The way they were measured, and what they leave out, is described

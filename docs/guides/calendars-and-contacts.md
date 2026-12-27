@@ -1,5 +1,7 @@
 # Sync calendars and contacts with Tidhold
 
+[Documentation](../README.md) · [Version française](calendars-and-contacts.fr.md)
+
 Tidhold keeps your calendars, with their events and tasks, and your address books. Phones, tablets and computers sync
 them over CalDAV (calendars) and CardDAV (contacts), the two standards most calendar and contact apps speak. Each
 device signs in with its own app password, made for calendars and contacts, which opens none of your files.

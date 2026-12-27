@@ -1,5 +1,7 @@
 # Tidhold
 
+[English version](README.md)
+
 Avec Tidhold, vos fichiers restent chez vous, et vous y accédez de partout. Installez-le sur votre propre serveur :
 chaque utilisateur y dispose de son espace, accessible depuis un navigateur, un téléphone ou un ordinateur.
 

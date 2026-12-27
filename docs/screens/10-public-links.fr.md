@@ -1,6 +1,6 @@
 # Liens publics
 
-[← Partagés](09-shared.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Liens de dépôt →](11-drop-links.fr.md)
+[← Partagés](09-shared.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Liens de dépôt →](11-drop-links.fr.md) · [English version](10-public-links.md)
 
 Avec un lien public, une personne sans compte peut télécharger un fichier ou un dossier. Pour en créer un, cliquez sur
 **Lien public** à côté du fichier ou du dossier. Ce panneau s'ouvre.

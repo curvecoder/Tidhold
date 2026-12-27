@@ -1,5 +1,7 @@
 # Sauvegarder les photos d'un téléphone dans Tidhold
 
+[Documentation](../README.fr.md) · [English version](photo-backup.md)
+
 Une application installée sur votre téléphone peut envoyer vos nouvelles photos et vidéos dans Tidhold, sans que vous
 ayez à y penser. Tidhold n'a pas sa propre application pour cela : vous en choisissez une qui sait utiliser WebDAV.
 

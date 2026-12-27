@@ -1,6 +1,6 @@
 # Administration : détails d'un utilisateur
 
-[← Administration : utilisateurs](16-admin-users.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : groupes →](18-groups.fr.md)
+[← Administration : utilisateurs](16-admin-users.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : groupes →](18-groups.fr.md) · [English version](17-user-details.md)
 
 ![Le panneau de détails d'un utilisateur avec ses repères numérotés](../images/screens/user-details-annotated.fr.png)
 

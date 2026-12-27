@@ -1,5 +1,7 @@
 # Réglages de Tidhold Sync
 
+[Documentation](README.fr.md) · [English version](sync-configuration.md)
+
 Tidhold Sync fonctionne sans rien régler. Si vous voulez quand même changer un réglage, écrivez-le dans votre propre
 fichier. Tidhold Sync lit ses réglages dans l'ordre suivant, et la dernière valeur trouvée l'emporte :
 

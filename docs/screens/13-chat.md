@@ -1,6 +1,6 @@
 # Chat
 
-[← Activity](12-activity.md) · [User guide](../user-guide.md) · [Your account →](14-account.md)
+[← Activity](12-activity.md) · [User guide](../user-guide.md) · [Your account →](14-account.md) · [Version française](13-chat.fr.md)
 
 ![The chat screen with numbered markers](../images/screens/chat-annotated.en.png)
 

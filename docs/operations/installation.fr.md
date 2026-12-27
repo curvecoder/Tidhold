@@ -1,5 +1,7 @@
 # Installer, mettre à jour et revenir en arrière
 
+[Documentation](../README.fr.md) · [English version](installation.md)
+
 Suivez ce guide pour installer Tidhold sur un serveur Debian ou Ubuntu, par exemple dans un conteneur LXC Proxmox, pour
 le mettre à jour ou pour revenir à la version précédente. Les ADR 0004 et 0012 expliquent les choix de conception.
 

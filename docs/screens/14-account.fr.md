@@ -1,6 +1,6 @@
 # Votre compte
 
-[← Discussion](13-chat.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Téléphone et application installable →](15-phone-app.fr.md)
+[← Discussion](13-chat.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Téléphone et application installable →](15-phone-app.fr.md) · [English version](14-account.md)
 
 ![La page du compte avec ses repères numérotés](../images/screens/account-annotated.fr.png)
 

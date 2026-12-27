@@ -1,5 +1,7 @@
 # Synchroniser agendas et contacts avec Tidhold
 
+[Documentation](../README.fr.md) · [English version](calendars-and-contacts.md)
+
 Tidhold garde vos agendas, avec leurs événements et leurs tâches, et vos carnets d'adresses. Vous les retrouvez dans les
 applications habituelles de votre téléphone, de votre tablette et de votre ordinateur. La plupart comprennent en effet
 les deux normes que Tidhold utilise : CalDAV pour les agendas et CardDAV pour les contacts.

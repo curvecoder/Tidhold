@@ -1,5 +1,7 @@
 # Ouvrir et enregistrer des documents Office depuis un ordinateur
 
+[Documentation](../README.fr.md) · [English version](office-documents.md)
+
 Tidhold peut apparaître sur votre ordinateur comme un lecteur réseau, grâce à WebDAV. Vous ouvrez alors vos documents,
 vos classeurs et vos présentations directement dans Microsoft Office ou LibreOffice. Quand vous enregistrez, le fichier
 est à jour dans Tidhold : vous n'avez rien à télécharger ni à renvoyer.

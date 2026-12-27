@@ -1,5 +1,7 @@
 # Tidhold Sync settings
 
+[Documentation](README.md) · [Version française](sync-configuration.fr.md)
+
 Tidhold Sync works without any change to its settings. They are read in this order, and the last value found wins:
 
 1. `tidhold-sync.json`, shipped with the program. It lists every setting with its default. An update replaces it, so do not change it.

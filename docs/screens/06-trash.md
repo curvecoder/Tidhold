@@ -1,6 +1,6 @@
 # Trash
 
-[← Versions](05-versions.md) · [User guide](../user-guide.md) · [Search →](07-search.md)
+[← Versions](05-versions.md) · [User guide](../user-guide.md) · [Search →](07-search.md) · [Version française](06-trash.fr.md)
 
 ![The trash with numbered markers](../images/screens/trash-annotated.en.png)
 

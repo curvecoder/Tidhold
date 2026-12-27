@@ -1,6 +1,6 @@
 # Envois
 
-[← Galerie et visionneuse](03-gallery-and-viewer.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Versions →](05-versions.fr.md)
+[← Galerie et visionneuse](03-gallery-and-viewer.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Versions →](05-versions.fr.md) · [English version](04-uploads.md)
 
 ![Le panneau des envois avec ses repères numérotés](../images/screens/uploads-annotated.fr.png)
 

@@ -1,5 +1,7 @@
 # Harden a Tidhold server
 
+[Documentation](../README.md) · [Version française](hardening.fr.md)
+
 Tidhold already refuses what it does not expect, and the release limits what the service may do. This guide covers what
 only the administrator can set around it: the container, the proxy, the network and the backups. Each section is
 independent. The first three take a few minutes and close most of the surface.

@@ -1,6 +1,6 @@
 # Sign in
 
-[User guide](../user-guide.md) · [Files →](02-files.md)
+[User guide](../user-guide.md) · [Files →](02-files.md) · [Version française](01-sign-in.fr.md)
 
 ![The sign-in screen with numbered markers](../images/screens/sign-in-annotated.en.png)
 

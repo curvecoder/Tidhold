@@ -1,6 +1,6 @@
 # Files
 
-[← Sign in](01-sign-in.md) · [User guide](../user-guide.md) · [Gallery and viewer →](03-gallery-and-viewer.md)
+[← Sign in](01-sign-in.md) · [User guide](../user-guide.md) · [Gallery and viewer →](03-gallery-and-viewer.md) · [Version française](02-files.fr.md)
 
 ![The files screen with numbered markers](../images/screens/files-annotated.en.png)
 

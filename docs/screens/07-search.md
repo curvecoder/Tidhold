@@ -1,6 +1,6 @@
 # Search
 
-[← Trash](06-trash.md) · [User guide](../user-guide.md) · [Share a folder →](08-share-panel.md)
+[← Trash](06-trash.md) · [User guide](../user-guide.md) · [Share a folder →](08-share-panel.md) · [Version française](07-search.fr.md)
 
 ![The search results with numbered markers](../images/screens/search-annotated.en.png)
 

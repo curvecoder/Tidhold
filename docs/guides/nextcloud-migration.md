@@ -1,5 +1,7 @@
 # Move from Nextcloud
 
+[Documentation](../README.md) · [Version française](nextcloud-migration.fr.md)
+
 `tidholdctl import-nextcloud` moves one Nextcloud account to Tidhold: its files with their dates, its calendars and
 address books, its display name and its e-mail address. It creates the Tidhold account when it does not exist and prints a
 link for its owner to choose a password. Move the accounts one at a time. Nextcloud is only read and stays as it was.

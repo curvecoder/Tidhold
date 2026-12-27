@@ -1,5 +1,7 @@
 # Thumbnails and document previews
 
+[Documentation](../README.md) · [Version française](previews.fr.md)
+
 Tidhold shows thumbnails of images and PDF previews of documents (ADR 0011). Thumbnails and PDF files work without any
 setup. Office documents (Word, Excel, PowerPoint, OpenDocument) need LibreOffice on the server.
 

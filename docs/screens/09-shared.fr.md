@@ -1,6 +1,6 @@
 # Partagés
 
-[← Partager un dossier](08-share-panel.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Liens publics →](10-public-links.fr.md)
+[← Partager un dossier](08-share-panel.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Liens publics →](10-public-links.fr.md) · [English version](09-shared.md)
 
 ![L'écran des partages avec ses repères numérotés](../images/screens/shared-annotated.fr.png)
 

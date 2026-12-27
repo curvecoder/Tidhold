@@ -1,5 +1,7 @@
 # Running Tidhold behind Nginx Proxy Manager
 
+[Documentation](../README.md) · [Version française](nginx-proxy-manager.fr.md)
+
 Nginx Proxy Manager (NPM) receives the HTTPS requests and passes them to Tidhold. Its defaults suit web pages, not file
 transfers: it refuses bodies over 1 MB and copies each upload to its own disk before passing it on. This guide sets it up for
 Tidhold.

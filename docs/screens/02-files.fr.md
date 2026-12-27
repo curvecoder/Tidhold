@@ -1,6 +1,6 @@
 # Fichiers
 
-[← Connexion](01-sign-in.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Galerie et visionneuse →](03-gallery-and-viewer.fr.md)
+[← Connexion](01-sign-in.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Galerie et visionneuse →](03-gallery-and-viewer.fr.md) · [English version](02-files.md)
 
 ![L'écran des fichiers avec ses repères numérotés](../images/screens/files-annotated.fr.png)
 

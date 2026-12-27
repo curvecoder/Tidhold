@@ -1,6 +1,6 @@
 # Administration: blocked networks
 
-[← Administration: storage](19-storage.md) · [User guide](../user-guide.md) · [Administration: allowed networks →](21-allowed-networks.md)
+[← Administration: storage](19-storage.md) · [User guide](../user-guide.md) · [Administration: allowed networks →](21-allowed-networks.md) · [Version française](20-blocked-networks.fr.md)
 
 ![The blocked networks tab with numbered markers](../images/screens/blocked-networks-annotated.en.png)
 

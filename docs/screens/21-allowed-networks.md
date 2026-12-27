@@ -1,6 +1,6 @@
 # Administration: allowed networks
 
-[← Administration: blocked networks](20-blocked-networks.md) · [User guide](../user-guide.md) · [Administration: settings →](22-settings.md)
+[← Administration: blocked networks](20-blocked-networks.md) · [User guide](../user-guide.md) · [Administration: settings →](22-settings.md) · [Version française](21-allowed-networks.fr.md)
 
 ![The allowed networks tab with numbered markers](../images/screens/allowed-networks-annotated.en.png)
 

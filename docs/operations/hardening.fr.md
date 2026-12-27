@@ -1,5 +1,7 @@
 # Durcir un serveur Tidhold
 
+[Documentation](../README.fr.md) · [English version](hardening.md)
+
 Tidhold se protège déjà lui-même, et le service n'a que les droits dont il a besoin. Reste ce que vous seul pouvez
 régler autour de lui : le conteneur, le proxy, le réseau et les sauvegardes.
 

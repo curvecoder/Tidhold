@@ -1,6 +1,6 @@
 # Connexion
 
-[Guide utilisateur](../user-guide.fr.md) · [Fichiers →](02-files.fr.md)
+[Guide utilisateur](../user-guide.fr.md) · [Fichiers →](02-files.fr.md) · [English version](01-sign-in.md)
 
 ![L'écran de connexion avec ses repères numérotés](../images/screens/sign-in-annotated.fr.png)
 

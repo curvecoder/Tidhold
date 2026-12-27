@@ -1,5 +1,7 @@
 # Diagnostics and notifications
 
+[Documentation](../README.md) · [Version française](notifications.fr.md)
+
 ## Diagnostics
 
 **Administration > Diagnostics** shows what the server sees:

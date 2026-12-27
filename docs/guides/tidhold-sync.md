@@ -1,5 +1,7 @@
 # Synchronise a folder with Tidhold Sync
 
+[Documentation](../README.md) · [Version française](tidhold-sync.fr.md)
+
 Tidhold Sync keeps a folder of your computer the same as your Tidhold files. You work in that folder as in any other,
 even without a connection. Your changes are sent by themselves, and those of your other devices arrive the same way. The
 application runs on Windows and on Linux.

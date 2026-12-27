@@ -1,5 +1,7 @@
 # Sauvegardes
 
+[Documentation](../README.fr.md) · [English version](backups.md)
+
 `tidholdctl backup` copie tout ce qui est propre à votre serveur Tidhold : la base de données, les fichiers de chaque
 emplacement de stockage, les clés de session et les réglages. Choisissez où ranger les copies, de préférence sur un
 autre disque. La sauvegarde se fait ensuite toute seule, chaque nuit.

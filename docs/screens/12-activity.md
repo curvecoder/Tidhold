@@ -1,6 +1,6 @@
 # Activity
 
-[← Public links page](24-public-links-page.md) · [User guide](../user-guide.md) · [Chat →](13-chat.md)
+[← Public links page](24-public-links-page.md) · [User guide](../user-guide.md) · [Chat →](13-chat.md) · [Version française](12-activity.fr.md)
 
 ![The activity screen with numbered markers](../images/screens/activity-annotated.en.png)
 

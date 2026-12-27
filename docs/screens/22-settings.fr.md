@@ -1,6 +1,6 @@
 # Administration : réglages
 
-[← Administration : réseaux autorisés](21-allowed-networks.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : diagnostic →](23-diagnostics.fr.md)
+[← Administration : réseaux autorisés](21-allowed-networks.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : diagnostic →](23-diagnostics.fr.md) · [English version](22-settings.md)
 
 ![L'onglet des réglages avec ses repères numérotés](../images/screens/settings-annotated.fr.png)
 

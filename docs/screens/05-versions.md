@@ -1,6 +1,6 @@
 # Versions
 
-[← Uploads](04-uploads.md) · [User guide](../user-guide.md) · [Trash →](06-trash.md)
+[← Uploads](04-uploads.md) · [User guide](../user-guide.md) · [Trash →](06-trash.md) · [Version française](05-versions.fr.md)
 
 ![The versions panel with numbered markers](../images/screens/versions-annotated.en.png)
 

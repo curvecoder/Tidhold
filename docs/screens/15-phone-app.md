@@ -1,6 +1,6 @@
 # Phone and installable app
 
-[← Your account](14-account.md) · [User guide](../user-guide.md) · [Administration: users →](16-admin-users.md)
+[← Your account](14-account.md) · [User guide](../user-guide.md) · [Administration: users →](16-admin-users.md) · [Version française](15-phone-app.fr.md)
 
 Tidhold adapts to a phone screen. It can also be installed on the home screen and open in its own window, like an app.
 

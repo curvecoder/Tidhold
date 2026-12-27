@@ -1,6 +1,6 @@
 # Administration: user details
 
-[← Administration: users](16-admin-users.md) · [User guide](../user-guide.md) · [Administration: groups →](18-groups.md)
+[← Administration: users](16-admin-users.md) · [User guide](../user-guide.md) · [Administration: groups →](18-groups.md) · [Version française](17-user-details.fr.md)
 
 ![The user details panel with numbered markers](../images/screens/user-details-annotated.en.png)
 

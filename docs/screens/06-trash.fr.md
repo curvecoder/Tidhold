@@ -1,6 +1,6 @@
 # Corbeille
 
-[← Versions](05-versions.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Recherche →](07-search.fr.md)
+[← Versions](05-versions.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Recherche →](07-search.fr.md) · [English version](06-trash.md)
 
 ![La corbeille avec ses repères numérotés](../images/screens/trash-annotated.fr.png)
 

@@ -1,6 +1,6 @@
 # Administration : réseaux bloqués
 
-[← Administration : stockage](19-storage.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : réseaux autorisés →](21-allowed-networks.fr.md)
+[← Administration : stockage](19-storage.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : réseaux autorisés →](21-allowed-networks.fr.md) · [English version](20-blocked-networks.md)
 
 ![L'onglet des réseaux bloqués avec ses repères numérotés](../images/screens/blocked-networks-annotated.fr.png)
 

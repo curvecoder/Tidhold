@@ -1,6 +1,6 @@
 # Public links page
 
-[← Drop links](11-drop-links.md) · [User guide](../user-guide.md) · [Activity →](12-activity.md)
+[← Drop links](11-drop-links.md) · [User guide](../user-guide.md) · [Activity →](12-activity.md) · [Version française](24-public-links-page.fr.md)
 
 The **Public links** page lists every link you made, share links and drop links, in one place. Open it with
 **Public links** in the side bar.

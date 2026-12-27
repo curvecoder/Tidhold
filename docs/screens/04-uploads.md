@@ -1,6 +1,6 @@
 # Uploads
 
-[← Gallery and viewer](03-gallery-and-viewer.md) · [User guide](../user-guide.md) · [Versions →](05-versions.md)
+[← Gallery and viewer](03-gallery-and-viewer.md) · [User guide](../user-guide.md) · [Versions →](05-versions.md) · [Version française](04-uploads.fr.md)
 
 ![The uploads panel with numbered markers](../images/screens/uploads-annotated.en.png)
 

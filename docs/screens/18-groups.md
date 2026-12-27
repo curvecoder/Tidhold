@@ -1,6 +1,6 @@
 # Administration: groups
 
-[← Administration: user details](17-user-details.md) · [User guide](../user-guide.md) · [Administration: storage →](19-storage.md)
+[← Administration: user details](17-user-details.md) · [User guide](../user-guide.md) · [Administration: storage →](19-storage.md) · [Version française](18-groups.fr.md)
 
 ![The groups tab with numbered markers](../images/screens/groups-annotated.en.png)
 

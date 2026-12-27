@@ -1,5 +1,7 @@
 # Ajouter ou corriger une langue
 
+[Documentation](README.fr.md) · [English version](translating.md)
+
 Chaque langue de l'interface tient dans un fichier de `web/src/locales/`. L'anglais (`en.json`) sert de référence : les
 autres fichiers contiennent les mêmes clés.
 

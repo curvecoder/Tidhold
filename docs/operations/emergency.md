@@ -1,5 +1,7 @@
 # If the server was compromised
 
+[Documentation](../README.md) · [Version française](emergency.fr.md)
+
 This guide is for the moment you think someone got into your Tidhold server: a sign-in you do not recognise in the
 security log, a setting changed that nobody touched, a file shared that nobody shared, an administrator who can no
 longer sign in. It needs a shell on the server, as root, and takes a few minutes.

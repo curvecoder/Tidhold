@@ -1,6 +1,6 @@
 # Your account
 
-[← Chat](13-chat.md) · [User guide](../user-guide.md) · [Phone and installable app →](15-phone-app.md)
+[← Chat](13-chat.md) · [User guide](../user-guide.md) · [Phone and installable app →](15-phone-app.md) · [Version française](14-account.fr.md)
 
 ![The account page with numbered markers](../images/screens/account-annotated.en.png)
 

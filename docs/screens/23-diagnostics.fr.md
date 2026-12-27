@@ -1,6 +1,6 @@
 # Administration : diagnostic
 
-[← Administration : réglages](22-settings.fr.md) · [Guide utilisateur](../user-guide.fr.md)
+[← Administration : réglages](22-settings.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [English version](23-diagnostics.md)
 
 ![L'onglet du diagnostic avec ses repères numérotés](../images/screens/diagnostics-annotated.fr.png)
 

@@ -1,6 +1,6 @@
 # Téléphone et application installable
 
-[← Votre compte](14-account.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : utilisateurs →](16-admin-users.fr.md)
+[← Votre compte](14-account.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : utilisateurs →](16-admin-users.fr.md) · [English version](15-phone-app.md)
 
 Tidhold s'adapte à l'écran d'un téléphone. Vous pouvez aussi l'ajouter à l'écran d'accueil. Il s'ouvre alors dans sa
 propre fenêtre, comme une application.

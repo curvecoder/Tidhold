@@ -1,6 +1,6 @@
 # Administration : stockage
 
-[← Administration : groupes](18-groups.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : réseaux bloqués →](20-blocked-networks.fr.md)
+[← Administration : groupes](18-groups.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : réseaux bloqués →](20-blocked-networks.fr.md) · [English version](19-storage.md)
 
 ![L'onglet du stockage avec ses repères numérotés](../images/screens/storage-annotated.fr.png)
 

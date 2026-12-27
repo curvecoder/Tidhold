@@ -1,6 +1,6 @@
 # Partager un dossier
 
-[← Recherche](07-search.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Partagés →](09-shared.fr.md)
+[← Recherche](07-search.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Partagés →](09-shared.fr.md) · [English version](08-share-panel.md)
 
 ![Le panneau de partage avec ses repères numérotés](../images/screens/share-panel-annotated.fr.png)
 

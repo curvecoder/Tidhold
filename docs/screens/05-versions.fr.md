@@ -1,6 +1,6 @@
 # Versions
 
-[← Envois](04-uploads.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Corbeille →](06-trash.fr.md)
+[← Envois](04-uploads.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Corbeille →](06-trash.fr.md) · [English version](05-versions.md)
 
 ![Le panneau des versions avec ses repères numérotés](../images/screens/versions-annotated.fr.png)
 

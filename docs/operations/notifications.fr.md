@@ -1,5 +1,7 @@
 # Diagnostic et notifications
 
+[Documentation](../README.fr.md) · [English version](notifications.md)
+
 ## Diagnostic
 
 Quand quelque chose ne va pas, ouvrez d'abord **Administration > Diagnostic**. Vous y trouvez :

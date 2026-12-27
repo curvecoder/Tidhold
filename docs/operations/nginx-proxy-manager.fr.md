@@ -1,5 +1,7 @@
 # Placer Tidhold derrière Nginx Proxy Manager
 
+[Documentation](../README.fr.md) · [English version](nginx-proxy-manager.md)
+
 Nginx Proxy Manager (NPM) reçoit les requêtes HTTPS et les transmet à Tidhold. Il est réglé au départ pour des pages
 web, pas pour des transferts de fichiers :
 

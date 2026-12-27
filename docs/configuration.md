@@ -1,5 +1,7 @@
 # Configuration reference
 
+[Documentation](README.md) · [Version française](configuration.fr.md)
+
 Every value an administrator may need to change is a setting. Tidhold reads them, in increasing priority, from:
 
 1. `appsettings.json` next to the executable, which lists every setting with its default value;

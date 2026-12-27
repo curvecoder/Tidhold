@@ -1,6 +1,6 @@
 # Public links
 
-[← Shared](09-shared.md) · [User guide](../user-guide.md) · [Drop links →](11-drop-links.md)
+[← Shared](09-shared.md) · [User guide](../user-guide.md) · [Drop links →](11-drop-links.md) · [Version française](10-public-links.fr.md)
 
 A public link lets someone without an account download a file or a folder. Open the panel with the **Public link**
 button of a file or a folder.

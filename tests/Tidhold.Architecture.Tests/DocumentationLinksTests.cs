@@ -25,6 +25,25 @@ public sealed partial class DocumentationLinksTests
         broken.Count.Should().Be(0, "every relative link names a file of the repository. Broken ({0}):{1}{2}", broken.Count, Environment.NewLine, string.Join(Environment.NewLine, broken));
     }
 
+    [Fact]
+    public void MarkdownFiles_WhenAPageExistsInBothLanguages_LinkToTheOtherOneUnderTheTitle()
+    {
+        // GitHub opens the English page first: a French reader must find the other one at once, and the reverse.
+        var english = Directory.EnumerateFiles(Path.Combine(Root, "docs"), "*.md", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(Root, "*.md", SearchOption.TopDirectoryOnly))
+            .Where(file => !file.EndsWith(".fr.md", StringComparison.Ordinal) && File.Exists(Path.ChangeExtension(file, ".fr.md")))
+            .ToList();
+
+        var missing = english
+            .SelectMany(file => new[] { (Page: file, Label: "Version française", Other: Path.ChangeExtension(file, ".fr.md")), (Page: Path.ChangeExtension(file, ".fr.md"), Label: "English version", Other: file) })
+            .Where(pair => !File.ReadLines(pair.Page).Skip(1).Take(2).Any(line => line.Contains($"[{pair.Label}]({Path.GetFileName(pair.Other)})", StringComparison.Ordinal)))
+            .Select(pair => Path.GetRelativePath(Root, pair.Page))
+            .ToList();
+
+        english.Should().NotBeEmpty();
+        missing.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData("See [the guide](user-guide.md).", "user-guide.md")]
     [InlineData("![Files](images/screens/files.en.png)", "images/screens/files.en.png")]

@@ -1,5 +1,7 @@
 # Architecture
 
+[Documentation](README.fr.md) · [English version](architecture.md)
+
 Cette page explique comment Tidhold est construit : ses composants, le trajet d'une requête, la place et la protection
 des données, les tâches d'arrière-plan, l'installation des versions et les tests. Pour savoir pourquoi un choix a été
 fait, consultez les [décisions d'architecture](adr/README.md) (en anglais). La

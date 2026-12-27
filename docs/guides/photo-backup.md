@@ -1,5 +1,7 @@
 # Back up a phone's photos to Tidhold
 
+[Documentation](../README.md) · [Version française](photo-backup.fr.md)
+
 Tidhold has no phone app of its own. A WebDAV app on the phone sends new photos and videos to a folder of your home,
 on its own, in the background. The Tidhold web app, which can be installed on the phone's home screen, is for browsing
 and for sending photos by hand.

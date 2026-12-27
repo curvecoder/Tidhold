@@ -1,5 +1,7 @@
 # Miniatures et aperçus des documents
 
+[Documentation](../README.fr.md) · [English version](previews.md)
+
 Dans un dossier, Tidhold montre les images en miniature et ouvre les documents sans les télécharger, sous forme
 d'aperçus PDF (ADR 0011). Les miniatures et les fichiers PDF fonctionnent sans rien régler. Pour les documents
 bureautiques (Word, Excel, PowerPoint, OpenDocument), il faut installer LibreOffice sur le serveur.

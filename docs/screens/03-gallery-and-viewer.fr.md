@@ -1,6 +1,6 @@
 # Galerie et visionneuse
 
-[← Fichiers](02-files.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Envois →](04-uploads.fr.md)
+[← Fichiers](02-files.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Envois →](04-uploads.fr.md) · [English version](03-gallery-and-viewer.md)
 
 ## Galerie
 

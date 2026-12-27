@@ -1,5 +1,7 @@
 # Backups
 
+[Documentation](../README.md) · [Version française](backups.fr.md)
+
 `tidholdctl backup` copies a Tidhold server to another folder, preferably on another disk: the database, the files of
 every storage location, the session keys and the settings. A timer runs it every night once a destination is set. Each
 copy is checked, a set number is kept, and a failure reaches you through the alerts you already receive. The choices

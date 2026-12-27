@@ -1,5 +1,7 @@
 # Install, update and roll back
 
+[Documentation](../README.md) · [Version française](installation.fr.md)
+
 This guide installs Tidhold on a Debian or Ubuntu server, for example a Proxmox LXC container, then shows how to update it and return to the previous release. The design is described in ADR 0004 and ADR 0012.
 
 ## What a release archive holds

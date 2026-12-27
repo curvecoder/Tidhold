@@ -1,6 +1,6 @@
 # Discussion
 
-[← Activité](12-activity.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Votre compte →](14-account.fr.md)
+[← Activité](12-activity.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Votre compte →](14-account.fr.md) · [English version](13-chat.md)
 
 ![L'écran de discussion avec ses repères numérotés](../images/screens/chat-annotated.fr.png)
 

@@ -1,6 +1,6 @@
 # Page des liens publics
 
-[← Liens de dépôt](11-drop-links.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Activité →](12-activity.fr.md)
+[← Liens de dépôt](11-drop-links.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Activité →](12-activity.fr.md) · [English version](24-public-links-page.md)
 
 Cette page montre tous les liens que vous avez créés, pour partager comme pour recevoir des fichiers. Pour l'ouvrir,
 cliquez sur **Liens publics** dans la barre latérale.

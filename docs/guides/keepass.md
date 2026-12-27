@@ -1,5 +1,7 @@
 # Sync a KeePass database with Tidhold
 
+[Documentation](../README.md) · [Version française](keepass.fr.md)
+
 A KeePass database is one encrypted `.kdbx` file. Kept in Tidhold, it is the same file on your computer and your phones,
 and Tidhold never sees the passwords inside: it stores the file as it receives it. Each device opens it over WebDAV with
 its own app password, limited to the folder of the database.

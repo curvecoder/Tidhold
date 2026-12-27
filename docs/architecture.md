@@ -1,5 +1,7 @@
 # Architecture
 
+[Documentation](README.md) · [Version française](architecture.fr.md)
+
 This document explains how Tidhold is built: its parts, the path of a request, where data lives, how it is protected,
 what runs in the background, how releases are installed and how the code is tested. The reasons behind each choice are in
 the [architecture decision records](adr/README.md). Settings are listed in the [configuration reference](configuration.md).

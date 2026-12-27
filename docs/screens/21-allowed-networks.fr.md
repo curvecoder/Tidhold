@@ -1,6 +1,6 @@
 # Administration : réseaux autorisés
 
-[← Administration : réseaux bloqués](20-blocked-networks.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : réglages →](22-settings.fr.md)
+[← Administration : réseaux bloqués](20-blocked-networks.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : réglages →](22-settings.fr.md) · [English version](21-allowed-networks.md)
 
 ![L'onglet des réseaux autorisés avec ses repères numérotés](../images/screens/allowed-networks-annotated.fr.png)
 

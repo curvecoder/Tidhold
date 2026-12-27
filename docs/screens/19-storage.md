@@ -1,6 +1,6 @@
 # Administration: storage
 
-[← Administration: groups](18-groups.md) · [User guide](../user-guide.md) · [Administration: blocked networks →](20-blocked-networks.md)
+[← Administration: groups](18-groups.md) · [User guide](../user-guide.md) · [Administration: blocked networks →](20-blocked-networks.md) · [Version française](19-storage.fr.md)
 
 ![The storage tab with numbered markers](../images/screens/storage-annotated.en.png)
 

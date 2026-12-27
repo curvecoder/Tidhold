@@ -1,5 +1,7 @@
 # Running the security test suite
 
+[Documentation](../README.md) · [Version française](security-tests.fr.md)
+
 `scripts/Test-Security.ps1` attacks a throwaway copy of Tidhold with OWASP ZAP, Nuclei, Schemathesis and a WebDAV,
 CalDAV and CardDAV fuzzer, and, when asked, checks the TLS set-up of your deployed front with testssl.sh. Run it before each release and after changes to sign-in,
 headers or public pages. The decisions are recorded in ADR 0014 and ADR 0053. `scripts/Test-Fuzz.ps1` fuzzes the parsers

@@ -1,6 +1,6 @@
 # Administration: settings
 
-[← Administration: allowed networks](21-allowed-networks.md) · [User guide](../user-guide.md) · [Administration: diagnostics →](23-diagnostics.md)
+[← Administration: allowed networks](21-allowed-networks.md) · [User guide](../user-guide.md) · [Administration: diagnostics →](23-diagnostics.md) · [Version française](22-settings.fr.md)
 
 ![The settings tab with numbered markers](../images/screens/settings-annotated.en.png)
 

@@ -1,6 +1,6 @@
 # Shared
 
-[← Share a folder](08-share-panel.md) · [User guide](../user-guide.md) · [Public links →](10-public-links.md)
+[← Share a folder](08-share-panel.md) · [User guide](../user-guide.md) · [Public links →](10-public-links.md) · [Version française](09-shared.fr.md)
 
 ![The shared screen with numbered markers](../images/screens/shared-annotated.en.png)
 

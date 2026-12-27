@@ -1,5 +1,7 @@
 # Si le serveur a été compromis
 
+[Documentation](../README.fr.md) · [English version](emergency.md)
+
 Quelqu'un s'est peut-être introduit sur votre serveur Tidhold. Vous avez remarqué, par exemple :
 
 - une connexion que vous ne reconnaissez pas dans le journal de sécurité ;

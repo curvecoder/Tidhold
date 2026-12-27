@@ -1,5 +1,7 @@
 # Add or correct a language
 
+[Documentation](README.md) · [Version française](translating.fr.md)
+
 The interface of Tidhold is translated with one file per language in `web/src/locales/`. English (`en.json`) is the
 reference: every other file has the same keys.
 

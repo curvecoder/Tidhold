@@ -1,5 +1,7 @@
 # Tidhold
 
+[Version française](README.fr.md)
+
 With Tidhold, your files stay at home and you can reach them from anywhere. Install it on your own server: each user gets
 a space there, open from a browser, a phone or a computer.
 

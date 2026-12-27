@@ -1,6 +1,6 @@
 # Administration : groupes
 
-[← Administration : détails d'un utilisateur](17-user-details.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : stockage →](19-storage.fr.md)
+[← Administration : détails d'un utilisateur](17-user-details.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : stockage →](19-storage.fr.md) · [English version](18-groups.md)
 
 ![L'onglet des groupes avec ses repères numérotés](../images/screens/groups-annotated.fr.png)
 

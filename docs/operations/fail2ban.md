@@ -1,5 +1,7 @@
 # Banning abusive clients with fail2ban
 
+[Documentation](../README.md) · [Version française](fail2ban.fr.md)
+
 Tidhold writes a security log with one line per suspicious event. fail2ban reads it and bans the addresses that repeat them.
 
 ## The security log

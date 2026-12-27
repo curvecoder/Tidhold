@@ -1,5 +1,7 @@
 # Lancer les tests de sécurité
 
+[Documentation](../README.fr.md) · [English version](security-tests.md)
+
 Ces tests attaquent Tidhold pour trouver ses failles avant quelqu'un d'autre. Ils se lancent sur votre machine, contre
 une copie jetable du serveur, sans toucher à vos données.
 

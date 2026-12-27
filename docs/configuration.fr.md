@@ -1,5 +1,7 @@
 # Référence de la configuration
 
+[Documentation](README.fr.md) · [English version](configuration.md)
+
 Tout ce qu'un administrateur peut vouloir changer dans Tidhold est un réglage. Vous pouvez le fixer à plusieurs
 endroits. Tidhold les lit dans l'ordre suivant, et la dernière valeur trouvée l'emporte :
 

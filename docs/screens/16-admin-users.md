@@ -1,6 +1,6 @@
 # Administration: users
 
-[← Phone and installable app](15-phone-app.md) · [User guide](../user-guide.md) · [Administration: user details →](17-user-details.md)
+[← Phone and installable app](15-phone-app.md) · [User guide](../user-guide.md) · [Administration: user details →](17-user-details.md) · [Version française](16-admin-users.fr.md)
 
 ![The users tab with numbered markers](../images/screens/admin-users-annotated.en.png)
 

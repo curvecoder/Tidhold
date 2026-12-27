@@ -1,6 +1,6 @@
 # Liens de dépôt
 
-[← Liens publics](10-public-links.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Page des liens publics →](24-public-links-page.fr.md)
+[← Liens publics](10-public-links.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Page des liens publics →](24-public-links-page.fr.md) · [English version](11-drop-links.md)
 
 Avec un lien de dépôt, une personne sans compte peut vous envoyer des fichiers. Ils arrivent dans le dossier que vous
 avez choisi, dont elle ne voit pas le contenu. C'est pratique, par exemple, pour réunir les photos que vos invités ont

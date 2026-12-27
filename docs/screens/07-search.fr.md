@@ -1,6 +1,6 @@
 # Recherche
 
-[← Corbeille](06-trash.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Partager un dossier →](08-share-panel.fr.md)
+[← Corbeille](06-trash.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Partager un dossier →](08-share-panel.fr.md) · [English version](07-search.md)
 
 ![Les résultats de recherche avec leurs repères numérotés](../images/screens/search-annotated.fr.png)
 

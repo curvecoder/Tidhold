@@ -1,5 +1,7 @@
 # Passer de Nextcloud à Tidhold
 
+[Documentation](../README.fr.md) · [English version](nextcloud-migration.md)
+
 La commande `tidholdctl import-nextcloud` copie un compte Nextcloud dans Tidhold : ses fichiers avec leurs dates, ses
 agendas, ses carnets d'adresses, son nom affiché et son adresse e-mail. Elle crée le compte Tidhold s'il n'existe pas
 encore, et affiche un lien pour que la personne choisisse son mot de passe.

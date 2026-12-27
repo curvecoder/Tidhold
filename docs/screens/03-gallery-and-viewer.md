@@ -1,6 +1,6 @@
 # Gallery and viewer
 
-[← Files](02-files.md) · [User guide](../user-guide.md) · [Uploads →](04-uploads.md)
+[← Files](02-files.md) · [User guide](../user-guide.md) · [Uploads →](04-uploads.md) · [Version française](03-gallery-and-viewer.fr.md)
 
 ## Gallery
 

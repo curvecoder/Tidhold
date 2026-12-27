@@ -1,5 +1,7 @@
 # Bannir les clients abusifs avec fail2ban
 
+[Documentation](../README.fr.md) · [English version](fail2ban.md)
+
 Tidhold note chaque événement suspect dans un journal de sécurité. fail2ban lit ce journal et bannit les adresses qui y
 reviennent trop souvent.
 

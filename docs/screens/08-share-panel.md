@@ -1,6 +1,6 @@
 # Share a folder
 
-[← Search](07-search.md) · [User guide](../user-guide.md) · [Shared →](09-shared.md)
+[← Search](07-search.md) · [User guide](../user-guide.md) · [Shared →](09-shared.md) · [Version française](08-share-panel.fr.md)
 
 ![The share panel with numbered markers](../images/screens/share-panel-annotated.en.png)
 

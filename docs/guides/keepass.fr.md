@@ -1,5 +1,7 @@
 # Synchroniser une base KeePass avec Tidhold
 
+[Documentation](../README.fr.md) · [English version](keepass.md)
+
 KeePass range vos mots de passe dans un seul fichier chiffré, au format `.kdbx`. Mettez ce fichier dans Tidhold, et
 votre ordinateur et vos téléphones utilisent tous la même base. Tidhold ne peut pas lire les mots de passe qu'elle
 contient : il garde le fichier tel qu'il le reçoit.

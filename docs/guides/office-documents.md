@@ -1,5 +1,7 @@
 # Open and save Office documents from a computer
 
+[Documentation](../README.md) · [Version française](office-documents.fr.md)
+
 A computer can connect to Tidhold over WebDAV as a network drive. Documents, spreadsheets and presentations then open
 from that drive in Microsoft Office or LibreOffice, and saving writes them back to Tidhold, with no download and no
 upload by hand.

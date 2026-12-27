@@ -1,6 +1,6 @@
 # Administration : utilisateurs
 
-[← Téléphone et application installable](15-phone-app.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : détails d'un utilisateur →](17-user-details.fr.md)
+[← Téléphone et application installable](15-phone-app.fr.md) · [Guide utilisateur](../user-guide.fr.md) · [Administration : détails d'un utilisateur →](17-user-details.fr.md) · [English version](16-admin-users.md)
 
 ![L'onglet des utilisateurs avec ses repères numérotés](../images/screens/admin-users-annotated.fr.png)
 

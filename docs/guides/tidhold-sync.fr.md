@@ -1,5 +1,7 @@
 # Synchroniser un dossier avec Tidhold Sync
 
+[Documentation](../README.fr.md) · [English version](tidhold-sync.md)
+
 Tidhold Sync garde un dossier de votre ordinateur identique à vos fichiers Tidhold. Vous travaillez dans ce dossier
 comme dans n'importe quel autre, même sans connexion. Les changements partent tout seuls, et ceux de vos autres
 appareils arrivent de la même façon. L'application existe pour Windows et pour Linux.

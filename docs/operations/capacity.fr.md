@@ -1,5 +1,7 @@
 # Performances et dimensionnement
 
+[Documentation](../README.fr.md) · [English version](capacity.md)
+
 Cette page vous aide à choisir une machine pour Tidhold. Elle dit combien de personnes un serveur peut servir, et ce qui
 le ralentira en premier. Ce sont des mesures, pas des estimations. Elles viennent de tests de charge faits le
 22 décembre 2026 sur Tidhold 0.7.1-alpha.0.13 (commit c104263, avec les corrections décrites en fin de page).
