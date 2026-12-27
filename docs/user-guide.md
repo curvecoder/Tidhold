@@ -69,8 +69,8 @@ This short walk-through takes about ten minutes. You need the invitation link an
 To open your data outside the browser, make an **app password** in **My account**. It takes the place of your usual
 password in the application, and you can delete it at any time.
 
-- **Keep a folder of your computer the same as your files:** install Tidhold Sync, on Windows or Linux. See
-  [Synchronise a folder with Tidhold Sync](guides/tidhold-sync.md).
+- **Keep folders of your computer the same as your files:** install Tidhold Sync, on Windows or Linux. See
+  [Synchronise your folders with Tidhold Sync](guides/tidhold-sync.md).
 - **Keep a KeePass database on all your devices:** make one app password per device, limited to the database's folder.
   See [Sync a KeePass database](guides/keepass.md).
 - **Sync your calendars and contacts with a phone or a computer:** make an app password for calendars and contacts, and

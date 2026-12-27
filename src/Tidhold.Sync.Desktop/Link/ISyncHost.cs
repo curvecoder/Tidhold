@@ -1,5 +1,5 @@
 using Tidhold.Sync.Profiles;
-using Tidhold.Sync.Rounds;
+using Tidhold.Sync.State;
 
 namespace Tidhold.Sync.Desktop.Link;
 
@@ -9,49 +9,49 @@ internal interface ISyncHost
     /// <summary>Raised when anything below changed.</summary>
     event EventHandler? Updated;
 
-    /// <summary>The link, or null before the user signs in.</summary>
+    /// <summary>The main link, or null before the user signs in.</summary>
     SyncProfile? Profile { get; }
 
-    /// <summary>What the last round told. Null while paused, or when the link could not be opened.</summary>
-    SyncStatus? Status { get; }
+    /// <summary>Every linked folder, the main one first.</summary>
+    IReadOnlyList<ISyncLink> Links { get; }
 
-    /// <summary>Why the link could not be opened, or null.</summary>
-    LinkProblem? Problem { get; }
-
-    /// <summary>An unexpected end of the synchronisation, or null.</summary>
+    /// <summary>Why the links could not be read, or null.</summary>
     string? Failure { get; }
-
-    bool IsPaused { get; }
-
-    /// <summary>The last changes, the newest first.</summary>
-    IReadOnlyList<SyncChange> Changes { get; }
-
-    /// <summary>The highest folders of the server.</summary>
-    IReadOnlyList<string> TopFolders { get; }
 
     SyncSettings Settings { get; }
 
     /// <summary>Folder of the state of the links.</summary>
     string StateFolder { get; }
 
-    /// <summary>How far the round is, or null when no file moves.</summary>
-    SyncProgress? ReadProgress();
-
     Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken);
 
-    Task PauseAsync();
+    /// <summary>Pauses a link, or all of them when it is null.</summary>
+    Task PauseAsync(string? link = null);
 
-    Task ResumeAsync();
+    Task ResumeAsync(string? link = null);
 
-    /// <summary>Starts a round soon.</summary>
+    /// <summary>Starts a round of every link soon.</summary>
     void Synchronise();
 
-    void AgreeToDeletions(int count);
+    void AgreeToDeletions(string link, int count);
 
     /// <summary>Ends a conflict. False when a file changed meanwhile.</summary>
-    Task<bool> EndConflictAsync(string path, bool keepCopy);
+    Task<bool> EndConflictAsync(string link, string path, bool keepCopy);
 
-    Task ExcludeAsync(IReadOnlyList<string> folders);
+    /// <summary>What a folder of Tidhold holds, as a link knows it.</summary>
+    Task<IReadOnlyList<KnownEntry>> ListAsync(string link, string folder);
+
+    /// <summary>Links another folder, or some files of it, to a folder of Tidhold.</summary>
+    Task<LinkProblem?> AddAsync(FolderPair pair, CancellationToken cancellationToken);
+
+    /// <summary>Gives a link other folders.</summary>
+    Task<LinkProblem?> ChangeAsync(string link, FolderPair pair, CancellationToken cancellationToken);
+
+    /// <summary>Forgets an added link. The files stay on both sides.</summary>
+    Task<LinkProblem?> RemoveAsync(string link);
+
+    /// <summary>Leaves out files and folders of a link.</summary>
+    Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> paths);
 
     Task<LinkProblem?> ChangePasswordAsync(string password, CancellationToken cancellationToken);
 

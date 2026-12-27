@@ -52,6 +52,54 @@ public sealed class SyncCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task Commands_WhenAFolderIsAdded_SynchroniseBothAndLeaveOutWhatIsAsked()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var pictures = Path.Combine(_place.FullName, "pictures");
+        Directory.CreateDirectory(Path.Combine(pictures, "raw"));
+        await File.WriteAllTextAsync(Path.Combine(pictures, "a.jpg"), "one", Token);
+        await File.WriteAllTextAsync(Path.Combine(pictures, "raw", "b.jpg"), "two", Token);
+        await RunAsync(factory, password, "connect", "https://localhost", "ana", Folder);
+
+        var added = await RunAsync(factory, password, "add", pictures, "Pictures");
+        var left = await RunAsync(factory, password, "leave-out", pictures, "raw");
+        var listed = await RunAsync(factory, password, "list");
+        var refused = await RunAsync(factory, password, "run", "--once", "--agree-to-deletions", "5");
+        var ran = await RunAsync(factory, password, "run", "--once");
+        var removed = await RunAsync(factory, password, "remove", pictures);
+        var unknown = await RunAsync(factory, password, "remove", pictures);
+
+        added.Code.Should().Be(0, added.Output);
+        left.Code.Should().Be(0, left.Output);
+        listed.Output.Should().Contain($"{pictures} = Pictures").And.Contain("without raw").And.Contain("= all the files");
+        refused.Should().Be((1, refused.Output), "the number was announced for one folder only");
+        ran.Code.Should().Be(0, ran.Output);
+        ran.Output.Should().Contain($"{pictures}: Up to date.");
+        (await ana.NamesAsync("Pictures")).Should().Equal("a.jpg");
+        removed.Code.Should().Be(0, removed.Output);
+        unknown.Code.Should().Be(1);
+        File.Exists(Path.Combine(pictures, "a.jpg")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Run_WhenOneFolderCannotOpen_EndsInsteadOfHidingIt()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        await RunAsync(factory, password, "connect", "https://localhost", "ana", Folder);
+        await RunAsync(factory, password, "add", Path.Combine(_place.FullName, "pictures"), "Pictures");
+        var added = (await SyncProfile.LoadAllAsync(Places, Token)).Single(link => link.Profile.Main.Length > 0).Name;
+        await File.WriteAllTextAsync(Path.Combine(Places.StateFolder(added), "sync.db"), new string('x', 8192), Token);
+
+        var ran = await RunAsync(factory, password, "run").WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        ran.Code.Should().Be(1, "the system starts the program again only when it ends");
+    }
+
+    [Fact]
     public async Task Connect_WhenThePasswordIsWrong_LinksNothing()
     {
         using var factory = new TidholdServerFactory();

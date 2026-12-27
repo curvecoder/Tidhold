@@ -2,6 +2,7 @@
   "nav": {
     "label": "Main navigation",
     "sync": "Synchronisation",
+    "folders": "Folders",
     "review": "To check",
     "settings": "Settings",
     "update": "Install version {0}"
@@ -15,7 +16,8 @@
     "recent": "Recent changes",
     "name": "Name",
     "change": "Change",
-    "time": "Time"
+    "time": "Time",
+    "folders": "{0} synchronised folders"
   },
   "state": {
     "upToDate": "Everything is up to date",
@@ -32,7 +34,9 @@
     "signInRefused": "App password refused",
     "signInRefusedDetail": "Create another one in Tidhold, then give it in the settings.",
     "folderUnavailable": "Folder not found",
-    "folderUnavailableDetail": "Nothing will be deleted. Plug the disk back in, or put the folder back."
+    "folderUnavailableDetail": "Nothing will be deleted. Plug the disk back in, or put the folder back.",
+    "folderGone": "Folder missing from Tidhold",
+    "folderGoneDetail": "It was renamed or deleted there. Nothing is deleted here. Put it back, or choose another one under Folders."
   },
   "change": {
     "sent": "Sent",
@@ -107,12 +111,8 @@
     "link": "Linked account",
     "server": "Server",
     "account": "Account",
-    "folder": "Folder",
     "password": "New app password",
     "change": "Change",
-    "folders": "Synchronised folders",
-    "foldersDetail": "A folder you clear stays as it is on both sides, and is no longer updated.",
-    "save": "Save",
     "startWithSession": "Start Tidhold Sync when you sign in to this computer",
     "language": "Language",
     "systemLanguage": "Language of the system",
@@ -161,7 +161,12 @@
     "serverUnreachable": "The server does not answer. Check the address and your connection.",
     "serverSignInRefused": "The user name or the app password is refused.",
     "serverNotSupported": "This address answers, but not as a Tidhold server that can synchronise. It may need an update.",
-    "serverFilesUnavailable": "The disk of the files is not available on the server. Try again later."
+    "serverFilesUnavailable": "The disk of the files is not available on the server. Try again later.",
+    "remoteFolderNotValid": "“{0}” cannot be the name of a folder in Tidhold.",
+    "remoteFolderShared": "{0} is already synchronised with {1}.",
+    "remoteFolderIsFile": "{0} is a file in Tidhold. Choose a folder.",
+    "fileNotValid": "{0} cannot be synchronised alone.",
+    "serverFolderGone": "This folder is no longer in Tidhold."
   },
   "tray": {
     "open": "Open Tidhold Sync",
@@ -169,5 +174,33 @@
     "pause": "Pause",
     "resume": "Resume",
     "quit": "Quit"
+  },
+  "folders": {
+    "title": "Folders",
+    "intro": "Each folder stays where it is on the computer and follows a folder of Tidhold.",
+    "addFolder": "Add a folder",
+    "addFile": "Add a file",
+    "chooseFile": "Choose the file to synchronise",
+    "withAll": "With all your Tidhold files",
+    "withTop": "At the top of Tidhold",
+    "with": "With {0} in Tidhold",
+    "change": "Change",
+    "pause": "Pause",
+    "resume": "Resume",
+    "open": "Open",
+    "actions": "Actions for {0}",
+    "remove": "Remove",
+    "confirm": "Stop synchronising {0}?",
+    "confirmDetail": "The files stay on this computer and in Tidhold.",
+    "removed": "{0} is no longer synchronised. The files stay where they are.",
+    "file": "File",
+    "moveFirst": "To change its place, move the files first, then give the new folder.",
+    "remote": "Folder in Tidhold",
+    "remoteDetail": "Choose one, or type a new name: the folder will be created.",
+    "remoteOrFile": "Choose a folder, or a single file. You can also type a new name: the folder will be created.",
+    "content": "What is synchronised",
+    "contentDetail": "What you clear stays as it is on both sides, and is no longer updated.",
+    "save": "Save",
+    "cancel": "Cancel"
   }
 }

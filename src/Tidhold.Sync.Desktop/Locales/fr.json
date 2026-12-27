@@ -2,6 +2,7 @@
   "nav": {
     "label": "Navigation principale",
     "sync": "Synchronisation",
+    "folders": "Dossiers",
     "review": "À vérifier",
     "settings": "Réglages",
     "update": "Installer la version {0}"
@@ -15,7 +16,8 @@
     "recent": "Changements récents",
     "name": "Nom",
     "change": "Changement",
-    "time": "Heure"
+    "time": "Heure",
+    "folders": "{0} dossiers synchronisés"
   },
   "state": {
     "upToDate": "Tout est à jour",
@@ -32,7 +34,9 @@
     "signInRefused": "Mot de passe d'application refusé",
     "signInRefusedDetail": "Créez-en un nouveau dans Tidhold, puis donnez-le dans les réglages.",
     "folderUnavailable": "Dossier introuvable",
-    "folderUnavailableDetail": "Rien ne sera supprimé. Rebranchez le disque ou remettez le dossier en place."
+    "folderUnavailableDetail": "Rien ne sera supprimé. Rebranchez le disque ou remettez le dossier en place.",
+    "folderGone": "Dossier absent de Tidhold",
+    "folderGoneDetail": "Il y a été renommé ou supprimé. Rien n'est supprimé ici. Remettez-le en place, ou choisissez-en un autre dans Dossiers."
   },
   "change": {
     "sent": "Envoyé",
@@ -107,12 +111,8 @@
     "link": "Compte relié",
     "server": "Serveur",
     "account": "Compte",
-    "folder": "Dossier",
     "password": "Nouveau mot de passe d'application",
     "change": "Changer",
-    "folders": "Dossiers synchronisés",
-    "foldersDetail": "Un dossier décoché reste tel quel des deux côtés, sans être mis à jour.",
-    "save": "Enregistrer",
     "startWithSession": "Démarrer Tidhold Sync à l'ouverture de la session",
     "language": "Langue",
     "systemLanguage": "Langue du système",
@@ -161,7 +161,12 @@
     "serverUnreachable": "Le serveur ne répond pas. Vérifiez l'adresse et votre connexion.",
     "serverSignInRefused": "Le nom d'utilisateur ou le mot de passe d'application est refusé.",
     "serverNotSupported": "Cette adresse répond, mais ce n'est pas un serveur Tidhold capable de synchroniser. Il faut peut-être le mettre à jour.",
-    "serverFilesUnavailable": "Le disque des fichiers est indisponible sur le serveur. Réessayez plus tard."
+    "serverFilesUnavailable": "Le disque des fichiers est indisponible sur le serveur. Réessayez plus tard.",
+    "remoteFolderNotValid": "« {0} » n'est pas un nom de dossier possible dans Tidhold.",
+    "remoteFolderShared": "{0} est déjà synchronisé avec {1}.",
+    "remoteFolderIsFile": "{0} est un fichier dans Tidhold. Choisissez un dossier.",
+    "fileNotValid": "{0} ne peut pas être synchronisé seul.",
+    "serverFolderGone": "Ce dossier n'existe plus dans Tidhold."
   },
   "tray": {
     "open": "Ouvrir Tidhold Sync",
@@ -169,5 +174,33 @@
     "pause": "Mettre en pause",
     "resume": "Reprendre",
     "quit": "Quitter"
+  },
+  "folders": {
+    "title": "Dossiers",
+    "intro": "Chaque dossier garde sa place sur l'ordinateur et suit un dossier de Tidhold.",
+    "addFolder": "Ajouter un dossier",
+    "addFile": "Ajouter un fichier",
+    "chooseFile": "Choisir le fichier à synchroniser",
+    "withAll": "Avec tous vos fichiers Tidhold",
+    "withTop": "À la racine de Tidhold",
+    "with": "Avec {0} dans Tidhold",
+    "change": "Modifier",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "open": "Ouvrir",
+    "actions": "Actions pour {0}",
+    "remove": "Retirer",
+    "confirm": "Ne plus synchroniser {0} ?",
+    "confirmDetail": "Les fichiers restent sur cet ordinateur et dans Tidhold.",
+    "removed": "{0} n'est plus synchronisé. Les fichiers restent en place.",
+    "file": "Fichier",
+    "moveFirst": "Pour changer d'emplacement, déplacez d'abord les fichiers, puis indiquez le nouveau dossier.",
+    "remote": "Dossier dans Tidhold",
+    "remoteDetail": "Choisissez-en un, ou écrivez un nouveau nom : le dossier sera créé.",
+    "remoteOrFile": "Choisissez un dossier, ou un seul fichier. Vous pouvez aussi écrire un nouveau nom : le dossier sera créé.",
+    "content": "Contenu synchronisé",
+    "contentDetail": "Ce que vous décochez reste tel quel des deux côtés, sans être mis à jour.",
+    "save": "Enregistrer",
+    "cancel": "Annuler"
   }
 }

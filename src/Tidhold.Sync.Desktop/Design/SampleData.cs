@@ -1,3 +1,4 @@
+using Tidhold.Sync.Desktop.Features.Folders;
 using Tidhold.Sync.Desktop.Features.Overview;
 using Tidhold.Sync.Desktop.Features.Review;
 using Tidhold.Sync.Desktop.Features.Settings;
@@ -13,11 +14,26 @@ public static class SampleData
     private const long Megabyte = 1024 * 1024;
 
     private static readonly SampleHost Usual = new();
+    private static readonly SampleHost Several = new() { Added = SampleHost.SeveralFolders };
     private static readonly SampleClock Clock = new();
 
     public static OverviewViewModel Overview => new(Usual, Usual, Clock, () => { });
 
     public static ReviewViewModel Review => new(Usual, Usual);
+
+    public static FoldersViewModel Folders => new(Several, Several);
+
+    /// <summary>A linked folder being changed, with a part of it left out.</summary>
+    public static FolderEditorViewModel FolderEditor
+    {
+        get
+        {
+            var link = Several.Links[1];
+            var editor = new FolderEditorViewModel(Several, Several, link, link.Profile.Folder, [], () => { });
+            _ = editor.ReadAsync();
+            return editor;
+        }
+    }
 
     public static SettingsViewModel Settings => new(Usual, Usual, Usual);
 
@@ -41,6 +57,9 @@ public static class SampleData
 
     /// <summary>When a new version waits.</summary>
     public static ShellViewModel UpdateShell => ShellOf(new SampleHost { ReadyVersion = "1.1.0" });
+
+    /// <summary>With several linked folders.</summary>
+    public static ShellViewModel SeveralShell => ShellOf(Several);
 
     /// <summary>Before there is a link.</summary>
     public static ShellViewModel UnlinkedShell => ShellOf(new SampleHost { Profile = null });

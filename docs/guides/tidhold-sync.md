@@ -1,9 +1,9 @@
-# Synchronise a folder with Tidhold Sync
+# Synchronise your folders with Tidhold Sync
 
 [Documentation](../README.md) · [Version française](tidhold-sync.fr.md)
 
-Tidhold Sync keeps a folder of your computer the same as your Tidhold files. You work in that folder as in any other,
-even without a connection. Your changes are sent by themselves, and those of your other devices arrive the same way. The
+Tidhold Sync keeps folders of your computer the same as your Tidhold files. You work in them as in any others, even
+without a connection. Your changes are sent by themselves, and those of your other devices arrive the same way. The
 application runs on Windows and on Linux.
 
 > Tidhold Sync is still on trial. Start with a folder of copies, not with the only copy of your files. Synchronising does
@@ -61,6 +61,45 @@ receives what the computer lacks. A file that differs between the two sides is k
 
 The first version synchronises your own files. Folders that others share with you are not part of it.
 
+## Synchronise other folders
+
+![The synchronised folders](../images/sync/folders.en.png)
+
+The folder chosen at the start is the main one: it follows all your Tidhold files. You can add others, which stay where
+they are on the computer. For instance, `D:\Photos` can follow the `Photos` folder of Tidhold.
+
+1. Open **Folders**, select **Add a folder** and choose a folder of the computer.
+2. Choose the folder of Tidhold that goes with it, or type a new name to create one.
+3. Clear what you do not want to synchronise, then select **Save**.
+
+![The choice of the folders and of what they hold](../images/sync/folder.en.png)
+
+The files may exist on one side only. To bring a folder that is only in Tidhold to the computer, choose an empty folder in
+the first step.
+
+An added folder is no longer updated in the main one, so that you do not hold the same files twice. The copy that was
+already there stays: you can delete it, and nothing changes in Tidhold.
+
+**For a single file**, such as a password database, select **Add a file**. When it is only in Tidhold, go through **Add a
+folder** and select the file in the list. The rest of its folder is neither read nor sent.
+
+The menu of each line changes a link at any time:
+
+- **Change:** another place, another folder of Tidhold, or other files left out. To change the place, move the files
+  first, then give the new folder: nothing is sent or downloaded again.
+- **Pause:** the other folders go on. The pause ends the next time the application starts.
+- **Remove:** the folder is no longer synchronised, and its files stay on both sides. The main folder goes on leaving it
+  out. To have it there again, change the main folder and select it.
+
+## Free space on the computer
+
+Tidhold Sync keeps the real files, whole and usable without a connection. A synchronised folder therefore takes the same
+space as in Tidhold. To keep files in Tidhold without having them on the computer, clear them first, then delete them from
+the computer. Deleted without being cleared, they would be deleted in Tidhold too.
+
+The choice is kept when you rename a folder above. If you rename the cleared entry itself, it is taken for a new one: clear
+it again.
+
 ## Follow the synchronisation
 
 ![A synchronisation under way](../images/sync/moving.en.png)
@@ -80,7 +119,7 @@ The **To check** screen gathers three situations:
 - **Changed on both sides.** The same file changed on two devices before they synchronised. Both versions are there, and
   the name of the second one holds `conflict`, the computer and the date. Open them, then choose the one to keep. The
   other goes to the trash.
-- **Deletions that wait.** Many files went away at once. Tidhold Sync stops and asks for your agreement, because this is
+- **Deletions that wait.** Many files went away at once, or a file you synchronise alone. Tidhold Sync stops and asks for your agreement, because this is
   sometimes a mistake or an unplugged disk.
 - **Not synchronised.** The file is open in another program, the disk is full, or one of the two systems does not allow
   its name. The reason is under its name.
@@ -88,7 +127,7 @@ The **To check** screen gathers three situations:
 ## Get a deleted or replaced file back
 
 - **Deleted or replaced on this computer by the synchronisation:** it stays 30 days in `.tidhold-sync/trash`, a hidden
-  folder inside the synchronised one.
+  folder inside each synchronised one.
 - **Deleted on the server:** open the **Trash** of Tidhold and select **Restore**.
 - **Replaced on the server:** open the **Versions** of the file in Tidhold.
 
@@ -96,7 +135,6 @@ The **To check** screen gathers three situations:
 
 ![The settings](../images/sync/settings.en.png)
 
-- **Synchronised folders:** clear a folder to stop updating it. It stays as it is on both sides.
 - **Start Tidhold Sync when you sign in to this computer:** the application then starts without showing its window.
 - **Working folder:** Tidhold Sync notes the files it knows there. **Move** puts it on another disk.
 - **Version:** the application looks for an update once a day. When there is one, the **Install version** button appears in
@@ -120,6 +158,19 @@ tar -xzf tidhold-sync-<version>-linux-x64.tar.gz -C ~/.local/lib/tidhold-sync
 ```
 
 The app password is asked for next, and is not shown.
+
+To synchronise other folders, a single file, or to leave something out:
+
+```sh
+tidhold-sync add ~/Photos Photos
+tidhold-sync add ~/Documents Papers --file "Passwords.kdbx"
+tidhold-sync leave-out ~/Photos Drafts/2025
+tidhold-sync change ~/Photos /mnt/disk/Photos
+tidhold-sync remove ~/Photos
+tidhold-sync list
+```
+
+Stop the synchronisation before these commands, then start it again.
 
 To keep the synchronisation running, create `~/.config/systemd/user/tidhold-sync.service`:
 
@@ -167,6 +218,7 @@ The synchronised folder stays in place, with all its files. You can delete what 
 | **The server does not answer** | Nothing if the cut is short: Tidhold Sync tries again by itself. Otherwise, check that Tidhold opens in the browser. |
 | **App password refused** | Make a new one in Tidhold, for the same folder, and give it in the settings. |
 | **Folder not found** | Plug the disk back in, or put the folder back in its place. Nothing is deleted meanwhile. |
+| **Folder missing from Tidhold** | It was renamed or deleted there. Put it back, or choose another one with **Folders > Change**. Your files stay on the computer. If it was renamed, the main folder downloads it too, under its new name. |
 | A file deleted directly on the disk of the server comes back | This is intended: Tidhold Sync takes it for a lost file. Delete it in Tidhold. |
 
 The application writes its errors to `journal.log`, in `%LOCALAPPDATA%\tidhold-sync` on Windows and in

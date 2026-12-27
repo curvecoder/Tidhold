@@ -81,8 +81,8 @@ Il vous faut le lien d'invitation envoyé par votre administrateur, et une dizai
 Pour ouvrir vos données ailleurs que dans le navigateur, créez un **mot de passe d'application** dans **Mon compte**. Il
 remplace votre mot de passe habituel dans l'application, et vous pouvez le supprimer à tout moment.
 
-- **Garder un dossier de l'ordinateur identique à vos fichiers.** Installez Tidhold Sync, sous Windows ou Linux. Voir
-  [Synchroniser un dossier avec Tidhold Sync](guides/tidhold-sync.fr.md).
+- **Garder des dossiers de l'ordinateur identiques à vos fichiers.** Installez Tidhold Sync, sous Windows ou Linux. Voir
+  [Synchroniser vos dossiers avec Tidhold Sync](guides/tidhold-sync.fr.md).
 - **Ouvrir vos fichiers comme un lecteur réseau.** Donnez à l'ordinateur l'adresse WebDAV affichée dans **Mon compte**.
   Voir [Ouvrir et enregistrer des documents Office](guides/office-documents.fr.md).
 - **Utiliser la même base KeePass partout.** Prévoyez un mot de passe d'application par appareil. Voir

@@ -12,7 +12,16 @@ namespace Tidhold.Sync.Profiles;
 /// <param name="Computer">Name of the computer in the names of conflicts.</param>
 internal sealed record SyncProfile(Uri Server, string UserName, string Folder, string Computer)
 {
-    /// <summary>Folders of the server the user leaves out, by their path.</summary>
+    /// <summary>Main link this one was added to, or empty when it is a main link itself (ADR 0061).</summary>
+    public string Main { get; init; } = string.Empty;
+
+    /// <summary>Folder of Tidhold that goes with this one, or empty for all the files the password opens.</summary>
+    public string RemoteFolder { get; init; } = string.Empty;
+
+    /// <summary>The only files of the folder that are synchronised, or none when all are.</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
+
+    /// <summary>Files and folders of the server the user leaves out, by their path from <see cref="RemoteFolder"/>.</summary>
     public IReadOnlyList<string> ExcludedFolders { get; init; } = [];
 
     /// <summary>Name of the profile when none is given.</summary>
@@ -43,7 +52,10 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
     /// Reads the folder to synchronise. A whole disk, the user's home and the client's own folders are refused: they hold
     /// files that programs change all the time, or that must not leave the computer.
     /// </summary>
-    public static (string? Folder, LinkProblem? Problem) ReadFolder(string text, SyncPlaces places)
+    /// <param name="text">What the user gave.</param>
+    /// <param name="places">Folders of the client.</param>
+    /// <param name="isForFiles">Whether only some files of it are synchronised. The rest is then never read.</param>
+    public static (string? Folder, LinkProblem? Problem) ReadFolder(string text, SyncPlaces places, bool isForFiles = false)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -59,21 +71,52 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
         // Kept without any link on the way: a disk mounted inside is recognised by its real path.
         var folder = LinkResolver.Resolve(given);
         string[] refused = [Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), places.Configuration, places.Data];
+        if (isForFiles)
+        {
+            return (folder, null);
+        }
+
         if (string.Equals(Path.GetPathRoot(folder), folder, StringComparison.OrdinalIgnoreCase) || refused.Where(place => place.Length > 0).Any(place => Holds(folder, LinkResolver.Resolve(place))))
         {
             return (null, new LinkProblem(LinkProblemKind.FolderTooWide, folder));
         }
 
-        // Two links that share files would each take the work of the other for the user's.
+        return (folder, null);
+    }
+
+    /// <summary>
+    /// The folder above this one that is already synchronised, by this user or by another program, or null. Two links that
+    /// share files would each take the work of the other for the user's.
+    /// </summary>
+    public static async Task<string?> FindAboveAsync(string folder, SyncPlaces places, CancellationToken cancellationToken)
+    {
+        // A folder of which only some files are followed does not hold what is below it.
+        var ofFiles = (await LoadAllAsync(places, cancellationToken).ConfigureAwait(false)).Where(link => link.Profile.Files.Count > 0).Select(link => link.Profile.Folder).ToList();
         for (var above = Path.GetDirectoryName(folder); above is not null; above = Path.GetDirectoryName(above))
         {
-            if (Directory.Exists(Path.Combine(above, SyncFolder.OwnFolderName)))
+            if (SyncFolder.IsLinked(above) && !ofFiles.Contains(above, StringComparer.OrdinalIgnoreCase))
             {
-                return (null, new LinkProblem(LinkProblemKind.FolderInsideAnother, folder, above));
+                return above;
             }
         }
 
-        return (folder, null);
+        return null;
+    }
+
+    /// <summary>Every link of this user, with its name.</summary>
+    public static async Task<IReadOnlyList<(string Name, SyncProfile Profile)>> LoadAllAsync(SyncPlaces places, CancellationToken cancellationToken)
+    {
+        var links = new List<(string, SyncProfile)>();
+        var files = Directory.Exists(places.Profiles) ? Directory.GetFiles(places.Profiles, "*.json") : [];
+        foreach (var file in files.Order(StringComparer.Ordinal))
+        {
+            if (await LoadAsync(file, cancellationToken).ConfigureAwait(false) is { } profile)
+            {
+                links.Add((Path.GetFileNameWithoutExtension(file), profile));
+            }
+        }
+
+        return links;
     }
 
     public static async Task<SyncProfile?> LoadAsync(string file, CancellationToken cancellationToken)
@@ -90,17 +133,20 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
         }
     }
 
-    /// <summary>The folder of another profile that holds this one or is inside it, or null.</summary>
-    public static async Task<string?> FindOverlapAsync(string folder, SyncPlaces places, CancellationToken cancellationToken)
+    /// <summary>The folder of another link that shares files with this one, or null.</summary>
+    /// <param name="folder">Folder to look at.</param>
+    /// <param name="isForFiles">Whether only some files of it are synchronised.</param>
+    /// <param name="places">Folders of the client.</param>
+    /// <param name="except">Name of the link that changes, or empty.</param>
+    /// <param name="cancellationToken">Gives up the search.</param>
+    public static async Task<string?> FindOverlapAsync(string folder, bool isForFiles, SyncPlaces places, string except, CancellationToken cancellationToken)
     {
-        if (!Directory.Exists(places.Profiles))
+        foreach (var (name, other) in await LoadAllAsync(places, cancellationToken).ConfigureAwait(false))
         {
-            return null;
-        }
-
-        foreach (var file in Directory.EnumerateFiles(places.Profiles, "*.json"))
-        {
-            if (await LoadAsync(file, cancellationToken).ConfigureAwait(false) is { } other && (Holds(folder, other.Folder) || Holds(other.Folder, folder)))
+            // Followed files are at the top of their folder: another link may lie below, but not in the same place.
+            var isInside = Holds(other.Folder, folder) && (other.Files.Count == 0 || Holds(folder, other.Folder));
+            var isAbove = Holds(folder, other.Folder) && (!isForFiles || Holds(other.Folder, folder));
+            if (!string.Equals(name, except, StringComparison.Ordinal) && (isInside || isAbove))
             {
                 return other.Folder;
             }

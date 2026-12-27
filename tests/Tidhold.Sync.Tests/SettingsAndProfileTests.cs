@@ -98,6 +98,18 @@ public sealed class SettingsAndProfileTests
     [InlineData("run --name ../x", false)]
     [InlineData("run --unknown", false)]
     [InlineData("disconnect", true)]
+    [InlineData("disconnect --once", false)]
+    [InlineData("run --folder D:/Pictures --agree-to-deletions 600", true)]
+    [InlineData("add D:/Pictures Pictures", true)]
+    [InlineData("add D:/Keys Keys --file base.kdbx --file other.kdbx", true)]
+    [InlineData("add D:/Pictures", false)]
+    [InlineData("list", true)]
+    [InlineData("list --file x", false)]
+    [InlineData("change D:/Pictures E:/Pictures", true)]
+    [InlineData("change D:/Pictures E:/Pictures Album", true)]
+    [InlineData("remove D:/Pictures", true)]
+    [InlineData("leave-out D:/Pictures raw/2025", true)]
+    [InlineData("take-back D:/Pictures raw/2025", true)]
     [InlineData("", false)]
     public void Parse_WhenGivenArguments_AcceptsOnlyTheCommands(string line, bool expected) =>
         (SyncCommandLine.Parse(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)) is not null).Should().Be(expected);

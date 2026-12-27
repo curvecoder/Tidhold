@@ -15,12 +15,12 @@ internal sealed class EngineFixture : IDisposable
     private readonly bool _isCopy;
     private readonly string _database;
 
-    public EngineFixture(LocalNames? names = null, SyncSettings? settings = null, MemoryServer? server = null, Func<IEnumerable<string>>? mounts = null)
-        : this(Directory.CreateTempSubdirectory("tidhold-sync-tests-"), names, settings, server ?? new MemoryServer(), database: null, mounts)
+    public EngineFixture(LocalNames? names = null, SyncSettings? settings = null, MemoryServer? server = null, Func<IEnumerable<string>>? mounts = null, string remoteFolder = "", IReadOnlyList<string>? files = null)
+        : this(Directory.CreateTempSubdirectory("tidhold-sync-tests-"), names, settings, server ?? new MemoryServer(), database: null, mounts, remoteFolder: remoteFolder, files: files)
     {
     }
 
-    private EngineFixture(DirectoryInfo place, LocalNames? names, SyncSettings? settings, MemoryServer server, string? database, Func<IEnumerable<string>>? mounts = null, IReadOnlyList<string>? excluded = null)
+    private EngineFixture(DirectoryInfo place, LocalNames? names, SyncSettings? settings, MemoryServer server, string? database, Func<IEnumerable<string>>? mounts = null, IReadOnlyList<string>? excluded = null, string remoteFolder = "", IReadOnlyList<string>? files = null)
     {
         _place = place;
         _isCopy = database is not null;
@@ -29,7 +29,7 @@ internal sealed class EngineFixture : IDisposable
         Directory.CreateDirectory(Root);
         Settings = settings ?? new SyncSettings { SettleTime = TimeSpan.Zero };
         Names = names ?? LocalNames.Of(Settings);
-        Folder = new SyncFolder(Root, Names, TimeProvider.System, mounts ?? (() => Mounts)) { Excluded = excluded ?? [] };
+        Folder = new SyncFolder(Root, Names, TimeProvider.System, mounts ?? (() => Mounts)) { Excluded = excluded ?? [], Files = files ?? [] };
         _database = database ?? Path.Combine(_place.FullName, "state", "sync.db");
         Database = new SyncDatabase(_database);
         if (database is null)
@@ -38,8 +38,9 @@ internal sealed class EngineFixture : IDisposable
         }
 
         Meter = new SyncMeter(Settings, TimeProvider.System);
-        var executor = new SyncExecutor(Folder, Server, Database, Settings, "PC", TimeProvider.System);
-        Round = new SyncRound(Folder, Names, Server, Database, executor, Meter, Settings, TimeProvider.System, NullLogger<SyncRound>.Instance);
+        ISyncServer seen = remoteFolder.Length > 0 ? new FolderServer(Server, remoteFolder) : Server;
+        var executor = new SyncExecutor(Folder, seen, Database, Settings, "PC", TimeProvider.System);
+        Round = new SyncRound(Folder, Names, seen, Database, executor, Meter, Settings, TimeProvider.System, NullLogger<SyncRound>.Instance);
     }
 
     public string Root { get; }
@@ -214,6 +215,11 @@ internal sealed class MemoryServer : ISyncServer
         }
 
         Count();
+        if (path.Length > 0 && !(Entries.TryGetValue(path, out var top) && top.Content is null))
+        {
+            return Task.FromResult(new ServerTree(string.Empty, [], IsComplete: false));
+        }
+
         return Task.FromResult(new ServerTree(Cursor, [.. Entries.Keys.Where(key => !Unlisted.Contains(key)).Where(key => path.Length == 0 || key.StartsWith(path + "/", StringComparison.Ordinal)).Select(Describe)], !IsListingCut));
     }
 

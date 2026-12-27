@@ -14,6 +14,9 @@ public enum ServerProblem
 
     /// <summary>The disk that holds the files is not there.</summary>
     FilesUnavailable,
+
+    /// <summary>The folder of Tidhold that goes with this one was renamed or deleted there.</summary>
+    FolderGone,
 }
 
 /// <summary>The round stops here, and another one is tried later.</summary>

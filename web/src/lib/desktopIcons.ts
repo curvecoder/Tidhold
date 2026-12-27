@@ -11,6 +11,7 @@ const actions: Record<string, string> = {
   'arrow-up': 'M5 12l7-7 7 7M12 19V5',
   'arrow-down': 'M12 5v14M19 12l-7 7-7-7',
   check: 'M20 6 9 17l-5-5',
+  ellipsis: circlePath(12, 12, 1) + circlePath(19, 12, 1) + circlePath(5, 12, 1),
 }
 
 /** Icons of the desktop application alone, drawn like the others. */

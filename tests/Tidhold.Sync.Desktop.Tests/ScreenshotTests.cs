@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Styling;
 using AwesomeAssertions;
 using Tidhold.Sync.Desktop.Design;
+using Tidhold.Sync.Desktop.Features.Folders;
 using Tidhold.Sync.Desktop.Shell;
 
 namespace Tidhold.Sync.Desktop.Tests;
@@ -17,8 +18,16 @@ public sealed class ScreenshotTests
         ["comparing"] = () => SampleData.ComparingShell,
         ["offline"] = () => SampleData.OfflineShell,
         ["sign-in"] = () => SampleData.UnlinkedShell,
-        ["review"] = () => PageOf(1),
-        ["settings"] = () => PageOf(2),
+        ["folders"] = () => PageOf(1),
+        ["folder"] = () =>
+        {
+            var shell = PageOf(1);
+            var folders = (FoldersViewModel)shell.Pages[1].Page;
+            folders.ChangeCommand.Execute(folders.Rows[1]);
+            return shell;
+        },
+        ["review"] = () => PageOf(2),
+        ["settings"] = () => PageOf(3),
         ["update"] = () => SampleData.UpdateShell,
     };
 
@@ -38,6 +47,12 @@ public sealed class ScreenshotTests
     [InlineData("sign-in", "fr", false)]
     [InlineData("sign-in", "fr", true)]
     [InlineData("sign-in", "en", false)]
+    [InlineData("folders", "fr", false)]
+    [InlineData("folders", "fr", true)]
+    [InlineData("folders", "en", false)]
+    [InlineData("folder", "fr", false)]
+    [InlineData("folder", "fr", true)]
+    [InlineData("folder", "en", false)]
     [InlineData("review", "fr", false)]
     [InlineData("review", "fr", true)]
     [InlineData("review", "en", false)]
@@ -52,7 +67,7 @@ public sealed class ScreenshotTests
         application.RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
         var window = new MainWindow { DataContext = Screens[screen]() };
         window.Show();
-        if (string.Equals(screen, "settings", StringComparison.Ordinal))
+        if (screen is "settings" or "folder")
         {
             // Tall enough to show the whole page.
             window.Height = 1080;
@@ -71,7 +86,7 @@ public sealed class ScreenshotTests
 
     private static ShellViewModel PageOf(int index)
     {
-        var shell = SampleData.Shell;
+        var shell = SampleData.SeveralShell;
         shell.Select(index);
         return shell;
     }

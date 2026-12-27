@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:folders="using:Tidhold.Sync.Desktop.Features.Folders"
+             xmlns:icons="using:Tidhold.Sync.Desktop.Icons"
+             xmlns:design="using:Tidhold.Sync.Desktop.Design"
+             mc:Ignorable="d" d:DesignWidth="792" d:DesignHeight="680"
+             x:Class="Tidhold.Sync.Desktop.Features.Folders.FoldersView"
+             x:DataType="folders:FoldersViewModel">
+
+    <Design.DataContext><x:Static Member="design:SampleData.Folders" /></Design.DataContext>
+
+    <ScrollViewer>
+        <Panel>
+            <StackPanel IsVisible="{Binding IsList}" Margin="24,32,24,24" Spacing="16">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" Margin="0,0,0,4">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="title" Text="{DynamicResource folders.title}" />
+                        <TextBlock Classes="secondary" Text="{DynamicResource folders.intro}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                        <Button Classes="primary" Command="{Binding AddFolderCommand}" AutomationProperties.Name="{DynamicResource folders.addFolder}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <icons:SiteIcon Kind="Plus" Width="16" Height="16" />
+                                <TextBlock Text="{DynamicResource folders.addFolder}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="secondary" Command="{Binding AddFileCommand}" Content="{DynamicResource folders.addFile}" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Classes="strong" IsVisible="{Binding HasNotice}" Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
+                <Border Classes="card" IsVisible="{Binding IsConfirming}" Padding="16,12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Classes="strong" Text="{Binding Question}" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted small" Text="{DynamicResource folders.confirmDetail}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Classes="secondary" Command="{Binding KeepCommand}" Content="{DynamicResource folders.cancel}" />
+                            <Button Classes="danger" Command="{Binding RemoveCommand}" Content="{DynamicResource folders.remove}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Classes="card">
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="folders:FolderRow">
+                                <Border Classes="row">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="16">
+                                        <icons:SiteIcon Kind="{Binding Icon}" Width="24" Height="24" />
+                                        <StackPanel Grid.Column="1" Spacing="2">
+                                            <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="secondary small" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="muted small" Text="{Binding Remote}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Classes="secondary small" Classes.error="{Binding IsTrouble}" Text="{Binding State}" VerticalAlignment="Center" />
+                                        <Button Grid.Column="3" Classes="secondary" Padding="8,6" VerticalAlignment="Center" AutomationProperties.Name="{Binding Actions}">
+                                            <icons:SiteIcon Kind="Ellipsis" Width="16" Height="16" />
+                                            <Button.Flyout>
+                                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                    <MenuItem Header="{DynamicResource folders.change}" Command="{Binding Page.ChangeCommand}" CommandParameter="{Binding}" />
+                                                    <MenuItem Header="{DynamicResource folders.open}" Command="{Binding Page.OpenCommand}" CommandParameter="{Binding}" />
+                                                    <MenuItem Header="{DynamicResource folders.pause}" IsVisible="{Binding !IsPaused}" Command="{Binding Page.PauseOrResumeCommand}" CommandParameter="{Binding}" />
+                                                    <MenuItem Header="{DynamicResource folders.resume}" IsVisible="{Binding IsPaused}" Command="{Binding Page.PauseOrResumeCommand}" CommandParameter="{Binding}" />
+                                                    <MenuItem Header="{DynamicResource folders.remove}" IsVisible="{Binding IsAdded}" Command="{Binding Page.AskToRemoveCommand}" CommandParameter="{Binding}" />
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+
+            <ContentControl IsVisible="{Binding !IsList}" Content="{Binding Editor}">
+                <ContentControl.ContentTemplate>
+                    <DataTemplate DataType="folders:FolderEditorViewModel"><folders:FolderEditorView /></DataTemplate>
+                </ContentControl.ContentTemplate>
+            </ContentControl>
+        </Panel>
+    </ScrollViewer>
+</UserControl>

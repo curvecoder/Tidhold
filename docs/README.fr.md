@@ -12,8 +12,8 @@ Toutes les pages existent en français (`page.fr.md`) et en anglais (`page.md`),
   pour les prolonger ou les supprimer.
 - [Sauvegarder les photos d'un téléphone](guides/photo-backup.fr.md) : installer Tidhold sur un téléphone, puis laisser
   une application envoyer les photos par WebDAV.
-- [Synchroniser un dossier avec Tidhold Sync](guides/tidhold-sync.fr.md) : installer l'application sous Windows ou
-  Linux, relier un dossier, et savoir quoi faire quand un fichier a changé des deux côtés.
+- [Synchroniser vos dossiers avec Tidhold Sync](guides/tidhold-sync.fr.md) : installer l'application sous Windows ou
+  Linux, choisir les dossiers et les fichiers à synchroniser, et savoir quoi faire quand un fichier a changé des deux côtés.
 - [Synchroniser une base KeePass](guides/keepass.fr.md) : utiliser la même base sur un ordinateur et des téléphones,
   avec un mot de passe d'application limité à son dossier, et régler les conflits.
 - [Synchroniser agendas et contacts](guides/calendars-and-contacts.fr.md) : retrouver ses agendas et ses contacts sur

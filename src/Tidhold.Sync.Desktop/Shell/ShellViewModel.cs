@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Tidhold.Sync.Desktop.Features.Folders;
 using Tidhold.Sync.Desktop.Features.Overview;
 using Tidhold.Sync.Desktop.Features.Review;
 using Tidhold.Sync.Desktop.Features.Settings;
@@ -32,6 +33,7 @@ public sealed partial class ShellViewModel : ObservableObject
 {
     private readonly ISyncHost _host;
     private readonly OverviewViewModel _overview;
+    private readonly FoldersViewModel _folders;
     private readonly ReviewViewModel _review;
     private readonly SettingsViewModel _settings;
     private readonly SignInViewModel _signIn;
@@ -45,11 +47,13 @@ public sealed partial class ShellViewModel : ObservableObject
         _review = new ReviewViewModel(host, desk);
         _reviewLink = new PageLink(IconKind.Activity, UserText.Of("nav.review"), _review);
         _overview = new OverviewViewModel(host, desk, clock, () => Selected = _reviewLink);
+        _folders = new FoldersViewModel(host, desk);
         _settings = new SettingsViewModel(host, desk, updates);
         _signIn = new SignInViewModel(host, desk);
         Pages =
         [
             new PageLink(IconKind.Upload, UserText.Of("nav.sync"), _overview),
+            new PageLink(IconKind.Folder, UserText.Of("nav.folders"), _folders),
             _reviewLink,
             new PageLink(IconKind.Settings, UserText.Of("nav.settings"), _settings),
         ];
@@ -64,7 +68,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public string ServerName => _host.Profile?.Server.Host ?? string.Empty;
 
     /// <summary>Whether the server answered the last time.</summary>
-    public bool IsConnected => !_overview.IsTrouble && !_host.IsPaused;
+    public bool IsConnected => !_overview.IsTrouble && !IsPaused;
 
     /// <summary>The page shown. A list box may clear it for a moment.</summary>
     [ObservableProperty]
@@ -85,13 +89,14 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public string UpdateLabel => UserText.Of("nav.update", _updates.ReadyVersion ?? string.Empty);
 
-    public bool IsPaused => _host.IsPaused;
+    public bool IsPaused => _overview.IsPaused;
 
     internal void Show()
     {
         _review.Show();
         _reviewLink.Count = _review.Count;
         _overview.Show(_review.Count);
+        _folders.Show();
         _settings.Show();
         _settings.ShowUpdate();
         if (!IsLinked)
@@ -129,5 +134,5 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task PauseOrResumeAsync() => _host.IsPaused ? _host.ResumeAsync() : _host.PauseAsync();
+    private Task PauseOrResumeAsync() => IsPaused ? _host.ResumeAsync() : _host.PauseAsync();
 }

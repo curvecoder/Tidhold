@@ -173,6 +173,18 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     public void ForgetAgreedBelow(string path) =>
         Execute("DELETE FROM Agreed WHERE Path = $path OR substr(Path, 1, length($path) + 1) = $path || '/'", ("$path", path));
 
+    /// <summary>Forgets what was agreed on for some paths: both sides are compared there as for a new folder.</summary>
+    public void ForgetAgreed(Func<string, bool> isConcerned)
+    {
+        using var transaction = _connection.BeginTransaction();
+        foreach (var path in ReadAgreed().Keys.Where(isConcerned))
+        {
+            Execute("DELETE FROM Agreed WHERE Path = $path", ("$path", path));
+        }
+
+        transaction.Commit();
+    }
+
     /// <summary>Replaces all that is known of the server by a full listing.</summary>
     /// <param name="entries">Everything the server holds.</param>
     /// <param name="cursor">Place in the journal the listing stands for.</param>
@@ -252,10 +264,6 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
 
         return changes;
     }
-
-    /// <summary>The highest folders of the server, as it was last read.</summary>
-    public IReadOnlyList<string> ReadTopFolders() =>
-        [.. ReadRemote().Where(entry => entry.Value.Kind == EntryKind.Folder && !entry.Key.Contains('/', StringComparison.Ordinal)).Select(entry => entry.Key).Order(StringComparer.CurrentCultureIgnoreCase)];
 
     public void Dispose()
     {

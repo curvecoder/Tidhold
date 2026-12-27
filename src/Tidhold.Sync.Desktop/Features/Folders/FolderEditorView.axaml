@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:folders="using:Tidhold.Sync.Desktop.Features.Folders"
+             xmlns:icons="using:Tidhold.Sync.Desktop.Icons"
+             xmlns:design="using:Tidhold.Sync.Desktop.Design"
+             mc:Ignorable="d" d:DesignWidth="792" d:DesignHeight="680"
+             x:Class="Tidhold.Sync.Desktop.Features.Folders.FolderEditorView"
+             x:DataType="folders:FolderEditorViewModel">
+
+    <Design.DataContext><x:Static Member="design:SampleData.FolderEditor" /></Design.DataContext>
+
+    <UserControl.Styles>
+        <Style Selector="TreeViewItem" x:DataType="folders:RemoteNode">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            <Setter Property="MinHeight" Value="32" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Margin="24,32,24,24" Spacing="16">
+        <TextBlock Classes="title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+
+        <TextBlock Classes="error" IsVisible="{Binding HasNotice}" Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
+        <Border Classes="card" Padding="24,20">
+            <StackPanel Spacing="16">
+                <StackPanel Classes="field" IsVisible="{Binding IsOfFiles}">
+                    <TextBlock Classes="strong" Text="{DynamicResource folders.file}" />
+                    <TextBlock Text="{Binding Files}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Classes="field">
+                    <Label Target="LocalFolder" Content="{DynamicResource signIn.folder}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Name="LocalFolder" Text="{Binding Folder}" />
+                        <Button Grid.Column="1" Classes="secondary" Command="{Binding BrowseCommand}" Content="{DynamicResource signIn.browse}" />
+                    </Grid>
+                    <TextBlock Classes="muted small" IsVisible="{Binding !IsNew}" Text="{DynamicResource folders.moveFirst}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Classes="field" IsVisible="{Binding CanChooseRemote}">
+                    <Label Target="RemoteFolder" Content="{DynamicResource folders.remote}" />
+                    <TextBox Name="RemoteFolder" Text="{Binding RemoteFolder}" />
+                    <TextBlock Classes="muted small" Text="{Binding RemoteDetail}" TextWrapping="Wrap" />
+                    <TreeView IsVisible="{Binding HasRemoteFolders}" MaxHeight="240" Margin="0,4,0,0" ItemsSource="{Binding RemoteFolders}" SelectedItem="{Binding ChosenRemote}"
+                              AutomationProperties.Name="{DynamicResource folders.remote}">
+                        <TreeView.ItemTemplate>
+                            <TreeDataTemplate DataType="folders:RemoteNode" ItemsSource="{Binding Children}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <icons:SiteIcon Kind="{Binding Icon}" Width="20" Height="20" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </TreeDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <StackPanel IsVisible="{Binding HasContent}" Spacing="12">
+            <StackPanel Margin="0,8,0,0">
+                <TextBlock Classes="heading" Text="{DynamicResource folders.content}" />
+                <TextBlock Classes="muted small" Text="{DynamicResource folders.contentDetail}" TextWrapping="Wrap" />
+            </StackPanel>
+            <Border Classes="card" Padding="8">
+                <TreeView MaxHeight="320" ItemsSource="{Binding Content}" AutomationProperties.Name="{DynamicResource folders.content}">
+                    <TreeView.ItemTemplate>
+                        <TreeDataTemplate DataType="folders:RemoteNode" ItemsSource="{Binding Children}">
+                            <CheckBox IsChecked="{Binding IsSynchronised}" IsEnabled="{Binding CanChoose}" AutomationProperties.Name="{Binding Name}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <icons:SiteIcon Kind="{Binding Icon}" Width="20" Height="20" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </CheckBox>
+                        </TreeDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+            </Border>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="primary" Command="{Binding SaveCommand}" Content="{DynamicResource folders.save}" />
+            <Button Classes="secondary" Command="{Binding CancelCommand}" Content="{DynamicResource folders.cancel}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -32,12 +32,12 @@ public sealed class SyncHostTests : IDisposable
         await using (var host = Host(factory))
         {
             (await host.ConnectAsync("https://localhost", "ana", Folder, password, Token)).Should().BeNull();
-            await UntilAsync(() => File.Exists(FileOf("first.txt")) && host.Status?.State == SyncState.UpToDate);
-            host.Changes.Should().ContainSingle(change => change.Path.Equals("first.txt", StringComparison.Ordinal));
+            await UntilAsync(() => File.Exists(FileOf("first.txt")) && MainOf(host)?.Status?.State == SyncState.UpToDate);
+            ChangesOf(host).Should().ContainSingle(change => change.Path.Equals("first.txt", StringComparison.Ordinal));
 
             await host.PauseAsync();
             (await ana.UploadAsync("second.txt")).Dispose();
-            host.Status.Should().BeNull();
+            (MainOf(host)?.Status).Should().BeNull();
             File.Exists(FileOf("second.txt")).Should().BeFalse();
 
             await host.ResumeAsync();
@@ -46,9 +46,9 @@ public sealed class SyncHostTests : IDisposable
 
         await using var next = Host(factory);
         await next.StartAsync(Token);
-        await UntilAsync(() => next.Status?.State == SyncState.UpToDate);
+        await UntilAsync(() => MainOf(next)?.Status?.State == SyncState.UpToDate);
         next.Profile.Should().NotBeNull();
-        next.Changes.Should().HaveCount(2, "the last changes are remembered");
+        ChangesOf(next).Should().HaveCount(2, "the last changes are remembered");
     }
 
     [Fact]
@@ -61,19 +61,50 @@ public sealed class SyncHostTests : IDisposable
         await File.WriteAllTextAsync(FileOf("photos/a.txt"), "one", Token);
         await using var host = Host(factory);
         await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
-        await UntilAsync(() => host.Changes.Any(change => string.Equals(change.Path, "photos/a.txt", StringComparison.Ordinal)) && host.TopFolders.Contains("photos", StringComparer.Ordinal));
+        await UntilAsync(() => ChangesOf(host).Any(change => string.Equals(change.Path, "photos/a.txt", StringComparison.Ordinal)));
 
         var elsewhere = Path.Combine(_place.FullName, "elsewhere");
         (await host.MoveStateAsync(elsewhere, Token)).Should().BeNull();
-        await host.ExcludeAsync(["photos"]);
+        await host.ExcludeAsync(SyncProfile.DefaultName, ["photos"]);
         File.Delete(FileOf("photos/a.txt"));
         await File.WriteAllTextAsync(FileOf("b.txt"), "two", Token);
-        await UntilAsync(() => host.Changes.Any(change => string.Equals(change.Path, "b.txt", StringComparison.Ordinal)));
+        await UntilAsync(() => ChangesOf(host).Any(change => string.Equals(change.Path, "b.txt", StringComparison.Ordinal)));
 
         host.StateFolder.Should().Be(elsewhere);
         Directory.Exists(Path.Combine(elsewhere, SyncProfile.DefaultName)).Should().BeTrue();
         (await ana.NamesAsync("photos")).Should().Equal("a.txt");
         (host.Profile?.ExcludedFolders ?? []).Should().Equal("photos");
+    }
+
+    [Fact]
+    public async Task Host_WhenLinksChangeWhileOthersRun_FollowsThem()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var pictures = Path.Combine(_place.FullName, "pictures");
+        Directory.CreateDirectory(Path.Combine(pictures, "raw"));
+        await File.WriteAllTextAsync(Path.Combine(pictures, "raw", "a.jpg"), "one", Token);
+        await using var host = Host(factory);
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+
+        (await host.AddAsync(new FolderPair(pictures, "Pictures", []), Token)).Should().BeNull();
+        await UntilAsync(() => host.Links.Count == 2 && host.Links.All(link => link.Status?.State == SyncState.UpToDate));
+        var added = host.Links[1].Name;
+        await UntilAsync(async () => (await host.ListAsync(added, "raw")).Any(entry => string.Equals(entry.Path, "raw/a.jpg", StringComparison.Ordinal)));
+        await host.PauseAsync(added);
+        host.Links.Select(link => link.IsPaused).Should().Equal(false, true);
+        await host.ResumeAsync(added);
+        await host.ExcludeAsync(added, ["raw/a.jpg"]);
+        File.Delete(Path.Combine(pictures, "raw", "a.jpg"));
+        await File.WriteAllTextAsync(Path.Combine(pictures, "b.jpg"), "two", Token);
+        await UntilAsync(() => host.Links[1].Changes.Any(change => string.Equals(change.Path, "b.jpg", StringComparison.Ordinal)));
+        (await ana.NamesAsync("Pictures/raw")).Should().Equal(["a.jpg"], "a file left out is not deleted");
+
+        (await host.RemoveAsync(added)).Should().BeNull();
+
+        host.Links.Should().ContainSingle();
+        File.Exists(Path.Combine(pictures, "b.jpg")).Should().BeTrue();
     }
 
     [Fact]
@@ -85,7 +116,7 @@ public sealed class SyncHostTests : IDisposable
         var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
         await using var host = Host(factory);
         await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
-        await UntilAsync(() => host.Status?.State == SyncState.UpToDate);
+        await UntilAsync(() => MainOf(host)?.Status?.State == SyncState.UpToDate);
 
         (await host.DisconnectAsync()).Should().BeNull();
 
@@ -104,7 +135,7 @@ public sealed class SyncHostTests : IDisposable
         await using (var host = new SyncHost(Places, (_, _) => mute, action => action(), NullLoggerFactory.Instance))
         {
             await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
-            await UntilAsync(() => host.Status?.State == SyncState.UpToDate);
+            await UntilAsync(() => MainOf(host)?.Status?.State == SyncState.UpToDate);
             mute.IsMute = true;
             var change = host.ChangePasswordAsync("another", CancellationToken.None);
 
@@ -148,15 +179,21 @@ public sealed class SyncHostTests : IDisposable
         }
     }
 
+    private static ISyncLink? MainOf(SyncHost host) => host.Links.Count > 0 ? host.Links[0] : null;
+
+    private static IReadOnlyList<SyncChange> ChangesOf(SyncHost host) => MainOf(host)?.Changes ?? [];
+
     private SyncHost Host(TidholdServerFactory factory) => new(Places, (_, _) => factory.Server.CreateHandler(), action => action(), NullLoggerFactory.Instance);
 
     private string FileOf(string path) => Path.Combine([Folder, .. path.Split('/')]);
 
-    private static async Task UntilAsync(Func<bool> condition)
+    private static Task UntilAsync(Func<bool> condition) => UntilAsync(() => Task.FromResult(condition()));
+
+    private static async Task UntilAsync(Func<Task<bool>> condition)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
-        while (!condition())
+        while (!await condition())
         {
             await Task.Delay(50, limit.Token);
         }

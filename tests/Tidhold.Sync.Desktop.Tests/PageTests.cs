@@ -22,7 +22,7 @@ public sealed class PageTests
         var shell = SampleData.Shell;
 
         SampleData.Overview.Attention.Should().BeEmpty("the shell gives the number");
-        shell.Pages[1].Count.Should().Be(2);
+        shell.Pages[2].Count.Should().Be(2);
         shell.Select(0);
         var overview = shell.Page.Should().BeOfType<Features.Overview.OverviewViewModel>().Subject;
         overview.State.Should().Be("The rest is up to date");
@@ -37,6 +37,7 @@ public sealed class PageTests
     [InlineData(nameof(SyncState.UpToDate), false, "Everything is up to date", nameof(IconKind.Check))]
     [InlineData(nameof(SyncState.Offline), true, "The server does not answer", nameof(IconKind.RefreshCw))]
     [InlineData(nameof(SyncState.SignInRefused), true, "App password refused", nameof(IconKind.Close))]
+    [InlineData(nameof(SyncState.FolderGone), true, "Folder missing from Tidhold", nameof(IconKind.Close))]
     [InlineData(nameof(SyncState.FolderUnavailable), true, "Folder not found", nameof(IconKind.Close))]
     public Task Overview_WhenTheRoundEnds_SaysHow(string state, bool isTrouble, string text, string icon) => InEnglishAsync(() =>
     {
@@ -61,19 +62,93 @@ public sealed class PageTests
         var host = new SampleHost { Status = new SyncStatus(SyncState.NeedsAgreement, [], 612) };
         var review = new ReviewViewModel(host, host);
 
-        review.DeletionsText.Should().Be("612 deletions wait for your agreement");
+        review.Deletions.Should().ContainSingle().Which.Text.Should().Be("612 deletions wait for your agreement");
         review.Count.Should().Be(1);
-        review.AgreeToDeletionsCommand.Execute(null);
+        review.AgreeToDeletionsCommand.Execute(review.Deletions[0]);
         review.IsEmpty.Should().BeTrue();
     });
 
     [Fact]
-    public Task Settings_WhenOpened_ShowTheFoldersLeftOut() => InEnglishAsync(() =>
-    {
-        var settings = new SettingsViewModel(new SampleHost(), new SampleHost(), new SampleHost());
+    public Task Settings_WhenNoPasswordWasTyped_ChangeNothing() => InEnglishAsync(() =>
+        new SettingsViewModel(new SampleHost(), new SampleHost(), new SampleHost()).ChangePasswordCommand.CanExecute(null).Should().BeFalse());
 
-        settings.Folders.Select(folder => (folder.Name, folder.IsSynchronised)).Should().Equal(("Archives", false), ("Papiers", true), ("Vacances", true));
-        settings.ChangePasswordCommand.CanExecute(null).Should().BeFalse("no password was typed");
+    [Fact]
+    public Task Folders_WhenSeveralAreLinked_TellWhatEachGoesWith() => InEnglishAsync(() =>
+    {
+        var folders = SampleData.Folders;
+
+        folders.Rows.Select(row => (row.Name, row.Remote, row.IsAdded)).Should().Equal(
+            ("Tidhold", "With all your Tidhold files", false), ("Photos", "With Photos in Tidhold", true), ("Mots de passe.kdbx", "At the top of Tidhold", true));
+        folders.AskToRemoveCommand.Execute(folders.Rows[1]);
+        folders.Question.Should().Be("Stop synchronising Photos?");
+        folders.RemoveCommand.Execute(null);
+        folders.Should().BeEquivalentTo(new { IsConfirming = false, Notice = "Photos is no longer synchronised. The files stay where they are." });
+    });
+
+    [Fact]
+    public Task Folders_WhenTheMenuOfARowIsUsed_ActsOnThatRow() => InEnglishAsync(() =>
+    {
+        var shell = SampleData.SeveralShell;
+        shell.Select(1);
+        var window = new MainWindow { DataContext = shell };
+        window.Show();
+        var menu = window.GetVisualDescendants().OfType<Button>().Where(button => button.Flyout is not null).ElementAt(1);
+
+        menu.Flyout?.ShowAt(menu);
+        var remove = ((MenuFlyout?)menu.Flyout)?.Items.OfType<MenuItem>().Single(item => string.Equals(item.Header as string, "Remove", StringComparison.Ordinal));
+        remove?.Command?.Execute(remove.CommandParameter);
+
+        (((Features.Folders.FoldersViewModel)shell.Pages[1].Page).Removing?.Name).Should().Be("Photos");
+        ((Features.Folders.FoldersViewModel)shell.Pages[1].Page).IsConfirming.Should().BeTrue();
+        window.Close();
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenAFolderIsLeftOut_KeepsWhatIsBelowOutToo() => InEnglishAsync(() =>
+    {
+        var editor = SampleData.FolderEditor;
+        editor.HasContent.Should().BeTrue();
+        editor.Content.Select(node => (node.Name, node.IsSynchronised)).Should().Equal(("2025", true), ("2026", true), ("Brouillons", false), ("Couverture.jpg", true));
+        var year = editor.Content[1];
+        year.IsExpanded = true;
+        year.Children.Select(node => node.Name).Should().Equal("Vacances", "Anniversaire.jpg");
+
+        year.Children[1].IsSynchronised = false;
+        year.Children[1].IsSynchronised.Should().BeFalse();
+        year.Children[0].IsSynchronised.Should().BeTrue();
+        year.IsSynchronised = false;
+
+        year.Children.Should().OnlyContain(node => !node.CanChoose && !node.IsSynchronised);
+        year.IsSynchronised = true;
+        year.Children.Should().OnlyContain(node => node.IsSynchronised, "the choice made above replaced those below");
+        editor.RemoteFolder = "Album";
+        editor.Content.Select(node => (node.Name, node.IsSynchronised)).Should().Equal([("Brouillons", false)], "what is left out stays so, whatever the folder goes with");
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenSomethingIsOnlyInTidhold_OffersItsContentOrTakesTheFileAlone() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost();
+        var editor = new Features.Folders.FolderEditorViewModel(host, host, link: null, "D:/Empty", [], () => { });
+        _ = editor.ReadAsync();
+        editor.RemoteFolders.Select(node => node.Name).Should().Contain("Budget familial.ods");
+
+        editor.ChosenRemote = editor.RemoteFolders[2];
+        editor.Should().BeEquivalentTo(new { RemoteFolder = "Photos", IsOfFiles = false, HasContent = true });
+        editor.ChosenRemote = editor.RemoteFolders[3];
+
+        editor.Should().BeEquivalentTo(new { RemoteFolder = string.Empty, Files = "Budget familial.ods", IsOfFiles = true, HasContent = false });
+        editor.SaveCommand.CanExecute(null).Should().BeTrue();
+    });
+
+    [Fact]
+    public Task Overview_WhenOneOfSeveralFoldersIsInTrouble_NamesIt() => InEnglishAsync(() =>
+    {
+        var gone = (SampleLink)SampleHost.SeveralFolders[0] with { Status = new SyncStatus(SyncState.FolderGone, []) };
+        var overview = OverviewOf(new SampleHost { Added = [gone] });
+
+        overview.Should().BeEquivalentTo(new { State = "Folder missing from Tidhold", IsTrouble = true, Folder = "2 synchronised folders" });
+        overview.Detail.Should().StartWith(gone.Profile.Folder);
     });
 
     [Theory]
@@ -100,7 +175,7 @@ public sealed class PageTests
         shell.InstallUpdateCommand.Execute(null);
         shell.Page.Should().BeOfType<SettingsViewModel>().Which.UpdateState.Should().StartWith("The installation failed", "the sample refuses it");
         shell.Show();
-        ((SettingsViewModel)shell.Pages[2].Page).UpdateState.Should().StartWith("The installation failed", "a round that ends does not erase it");
+        ((SettingsViewModel)shell.Pages[3].Page).UpdateState.Should().StartWith("The installation failed", "a round that ends does not erase it");
         var host = new SampleHost { Profile = null, ReadyVersion = "1.1.0" };
         new ShellViewModel(host, host, host, TimeProvider.System).HasUpdateBeforeLink.Should().BeTrue("the sign-in has no side bar");
     });
@@ -122,9 +197,9 @@ public sealed class PageTests
     [Fact]
     public Task Buttons_WhenReadAloud_SayWhatTheyDo() => InEnglishAsync(() =>
     {
-        foreach (var page in new[] { 0, 1, 2 })
+        foreach (var page in new[] { 0, 1, 2, 3 })
         {
-            var shell = SampleData.Shell;
+            var shell = SampleData.SeveralShell;
             shell.Select(page);
             var window = new MainWindow { DataContext = shell };
             window.Show();

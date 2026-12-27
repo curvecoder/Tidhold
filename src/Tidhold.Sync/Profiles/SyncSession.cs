@@ -14,13 +14,17 @@ internal sealed class SyncSession : IDisposable
     private readonly HttpMessageHandler _handler;
     private readonly HttpSyncServer _server;
     private readonly SyncFolder _folder;
+    private readonly string _remoteFolder;
+    private readonly LocalNames _names;
+    private readonly SyncRound _round;
 
     private SyncSession(FileStream alone, SyncProfile profile, string password, string stateFolder, SyncSettings settings, HttpMessageHandler handler, Action<SyncStatus> onStatus, ILoggerFactory loggers)
     {
         _alone = alone;
         _handler = handler;
-        var names = LocalNames.Of(settings);
-        _folder = new SyncFolder(profile.Folder, names, TimeProvider.System) { Excluded = profile.ExcludedFolders };
+        var names = _names = LocalNames.Of(settings);
+        _folder = new SyncFolder(profile.Folder, names, TimeProvider.System) { Excluded = profile.ExcludedFolders, Files = profile.Files };
+        _remoteFolder = profile.RemoteFolder;
         _database = new SyncDatabase(Path.Combine(stateFolder, StateFiles.Database));
         RecentChanges = _database.ReadChanges();
         Meter = new SyncMeter(settings, TimeProvider.System, change =>
@@ -29,9 +33,10 @@ internal sealed class SyncSession : IDisposable
             OnChange?.Invoke(change);
         });
         _server = new HttpSyncServer(handler, profile.Server, profile.UserName, password, settings, _database, Meter);
-        var executor = new SyncExecutor(_folder, _server, _database, settings, profile.Computer, TimeProvider.System);
-        var round = new SyncRound(_folder, names, _server, _database, executor, Meter, settings, TimeProvider.System, loggers.CreateLogger<SyncRound>());
-        Runner = new SyncRunner(round, _server, _folder, settings, TimeProvider.System, onStatus, loggers.CreateLogger<SyncRunner>());
+        ISyncServer seen = _remoteFolder.Length > 0 ? new FolderServer(_server, _remoteFolder) : _server;
+        var executor = new SyncExecutor(_folder, seen, _database, settings, profile.Computer, TimeProvider.System);
+        _round = new SyncRound(_folder, names, seen, _database, executor, Meter, settings, TimeProvider.System, loggers.CreateLogger<SyncRound>());
+        Runner = new SyncRunner(_round, seen, _folder, settings, TimeProvider.System, onStatus, loggers.CreateLogger<SyncRunner>());
     }
 
     public SyncRunner Runner { get; }
@@ -39,14 +44,18 @@ internal sealed class SyncSession : IDisposable
     /// <summary>Told each change as it is made, on the thread of the round.</summary>
     public Action<SyncChange>? OnChange { get; set; }
 
+    /// <summary>Told the paths left out from now on, because a folder above one that was has a new name.</summary>
+    public Func<IReadOnlyList<string>, CancellationToken, Task>? OnLeftOut
+    {
+        get => _round.OnLeftOut;
+        set => _round.OnLeftOut = value;
+    }
+
     /// <summary>How far the round under way is.</summary>
     public SyncMeter Meter { get; }
 
     /// <summary>The changes made before this start, the newest first.</summary>
     public IReadOnlyList<SyncChange> RecentChanges { get; }
-
-    /// <summary>The highest folders of the server, as last read. Called between rounds, on their thread.</summary>
-    public IReadOnlyList<string> ReadTopFolders() => _database.ReadTopFolders();
 
     /// <summary>Opens a profile, or returns null when another program already synchronises it.</summary>
     public static SyncSession? Open(
@@ -91,20 +100,53 @@ internal sealed class SyncSession : IDisposable
 
     /// <summary>
     /// Tries the address and the password, then names the folder. Called once, when the user makes the profile: later, a
-    /// folder without its name is another one, and nothing is done.
+    /// folder without its name is another one, and nothing is done. False when a file has the name of the folder in Tidhold.
     /// </summary>
-    public async Task ConnectAsync(CancellationToken cancellationToken)
+    public async Task<bool> ConnectAsync(CancellationToken cancellationToken)
     {
-        var space = await _server.ReadSpaceAsync(cancellationToken).ConfigureAwait(false);
+        var space = await ReadSpaceAsync(cancellationToken).ConfigureAwait(false);
+        for (var end = 0; end < _remoteFolder.Length;)
+        {
+            end = _remoteFolder.IndexOf('/', end + 1) is > 0 and var next ? next : _remoteFolder.Length;
+            if (!await _server.CreateFolderAsync(_remoteFolder[..end], cancellationToken).ConfigureAwait(false))
+            {
+                return false;
+            }
+        }
+
         Directory.CreateDirectory(_folder.Root);
 
         // Whatever an earlier link left in the state is forgotten: agreed on with another folder, it would look deleted here.
         _database.StartOver(_folder.ReadIdentity() ?? _folder.CreateIdentity(), space);
+        return true;
     }
 
     /// <summary>Whether the address and the password are right, and open the files the state is about.</summary>
     public async Task<bool> OpensSameSpaceAsync(CancellationToken cancellationToken) =>
-        string.Equals(await _server.ReadSpaceAsync(cancellationToken).ConfigureAwait(false), _database.Space, StringComparison.Ordinal);
+        string.Equals(await ReadSpaceAsync(cancellationToken).ConfigureAwait(false), _database.Space, StringComparison.Ordinal);
+
+    /// <summary>Whether the folder is the one the state is about, moved to another place.</summary>
+    public bool IsSameFolder() => _database.FolderIdentity is { } identity && string.Equals(_folder.ReadIdentity(), identity, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Takes the folder as it is in its new place. What a move left behind is not deleted by the user: it comes back from the
+    /// server. What is deleted from now on is.
+    /// </summary>
+    public async Task SettleAsync(CancellationToken cancellationToken)
+    {
+        var local = await Task.Run(() => LocalScanner.Scan(_folder, _names, _folder.ReadOtherDisks(), cancellationToken), cancellationToken).ConfigureAwait(false);
+        _database.KeepAgreedOnlyWhereHeld(local);
+    }
+
+    /// <summary>Forgets what was agreed on for paths that are left out.</summary>
+    public void ForgetLeftOut(IReadOnlyList<string> leftOut) => _database.ForgetAgreed(path => SyncFolder.IsLeftOut(leftOut, path));
+
+    // The folder of Tidhold counts too: the same files seen from another one have other paths.
+    private async Task<string> ReadSpaceAsync(CancellationToken cancellationToken)
+    {
+        var space = await _server.ReadSpaceAsync(cancellationToken).ConfigureAwait(false);
+        return _remoteFolder.Length > 0 ? $"{space}/{_remoteFolder}" : space;
+    }
 
     /// <summary>Ends a conflict as the user chose. False when a file changed meanwhile.</summary>
     public bool EndConflict(string path, bool keepCopy) => _folder.EndConflict(path, keepCopy);

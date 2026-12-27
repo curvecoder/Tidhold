@@ -62,3 +62,4 @@
 | [0058](0058-documents-shown-inside-tidhold-on-phones.md) | Documents shown inside Tidhold on phones, with PDF.js | accepted | 2026-12-26 |
 | [0059](0059-tidhold-sync-client.md) | Tidhold Sync, a folder synchronisation client for Windows and Linux | accepted | 2026-12-26 |
 | [0060](0060-packages-and-updates-of-tidhold-sync.md) | Packages and updates of Tidhold Sync, with Velopack and our own signature | accepted | 2026-12-26 |
+| [0061](0061-several-folders-in-tidhold-sync.md) | Several folders of the computer in Tidhold Sync | accepted | 2026-12-27 |

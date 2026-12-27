@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:folders="using:Tidhold.Sync.Desktop.Features.Folders"
              xmlns:overview="using:Tidhold.Sync.Desktop.Features.Overview"
              xmlns:review="using:Tidhold.Sync.Desktop.Features.Review"
              xmlns:settings="using:Tidhold.Sync.Desktop.Features.Settings"
@@ -24,6 +25,7 @@
 
     <Application.DataTemplates>
         <DataTemplate DataType="overview:OverviewViewModel"><overview:OverviewView /></DataTemplate>
+        <DataTemplate DataType="folders:FoldersViewModel"><folders:FoldersView /></DataTemplate>
         <DataTemplate DataType="review:ReviewViewModel"><review:ReviewView /></DataTemplate>
         <DataTemplate DataType="settings:SettingsViewModel"><settings:SettingsView /></DataTemplate>
         <DataTemplate DataType="signIn:SignInViewModel"><signIn:SignInView /></DataTemplate>

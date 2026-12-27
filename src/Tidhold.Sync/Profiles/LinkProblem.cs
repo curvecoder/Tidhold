@@ -19,6 +19,10 @@ internal enum LinkProblemKind
     StateFolderSynchronised,
     StateFolderFixed,
     OtherSpace,
+    RemoteFolderNotValid,
+    RemoteFolderShared,
+    RemoteFolderIsFile,
+    FileNotValid,
 }
 
 /// <summary>A problem the window tells in the language of the user, and the command in English.</summary>
@@ -43,6 +47,10 @@ internal sealed record LinkProblem(LinkProblemKind Kind, string Subject = "", st
         LinkProblemKind.StateFolderSynchronised => $"{Subject} is in {Other}, which is synchronised. Choose a folder outside it.",
         LinkProblemKind.StateFolderFixed => "An environment variable sets the working folder. Change it there.",
         LinkProblemKind.OtherSpace => "This app password does not open the same files as before. Create one for the same folder of Tidhold, or disconnect and connect again.",
+        LinkProblemKind.RemoteFolderNotValid => $"{Subject} is not the name of a folder of Tidhold.",
+        LinkProblemKind.RemoteFolderShared => $"{Subject} is already synchronised with {Other}.",
+        LinkProblemKind.RemoteFolderIsFile => $"{Subject} is a file in Tidhold, not a folder.",
+        LinkProblemKind.FileNotValid => $"{Subject} cannot be synchronised alone.",
         LinkProblemKind.InUse => "This folder is already synchronised by another program. Stop it first.",
         _ => "The app password cannot be read. Run tidhold-sync disconnect, then connect again.",
     };

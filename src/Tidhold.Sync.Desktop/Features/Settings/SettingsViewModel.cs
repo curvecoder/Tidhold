@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tidhold.Sync.Desktop.Link;
@@ -7,21 +6,12 @@ using Tidhold.Sync.Profiles;
 
 namespace Tidhold.Sync.Desktop.Features.Settings;
 
-/// <summary>A folder of the server, synchronised or left out.</summary>
-public sealed partial class FolderChoice(string name, bool isSynchronised) : ObservableObject
-{
-    public string Name { get; } = name;
-
-    [ObservableProperty]
-    public partial bool IsSynchronised { get; set; } = isSynchronised;
-}
-
 /// <summary>A language of the interface.</summary>
 /// <param name="Code">Code of the language, or empty for the one of the system.</param>
 /// <param name="Name">Its name in that language.</param>
 public sealed record LanguageChoice(string Code, string Name);
 
-/// <summary>The link, the folders, and how the application behaves on this computer.</summary>
+/// <summary>The account, and how the application behaves on this computer.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly ISyncHost _host;
@@ -49,9 +39,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Account { get; private set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string Folder { get; private set; } = string.Empty;
 
     [ObservableProperty]
     public partial string StateFolder { get; private set; } = string.Empty;
@@ -86,10 +73,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<LanguageChoice> Languages { get; }
 
-    public ObservableCollection<FolderChoice> Folders { get; } = [];
-
-    public bool HasFolders => Folders.Count > 0;
-
     public bool StartsWithSession
     {
         get => _desk.StartsWithSession;
@@ -117,22 +100,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     internal void Show()
     {
         StateFolder = _host.StateFolder;
-        if (_host.Profile is not { } profile)
+        if (_host.Profile is { } profile)
         {
-            Folders.Clear();
-            return;
-        }
-
-        (Server, Account, Folder) = (profile.Server.Host, profile.UserName, profile.Folder);
-
-        // Choices the user is making are not taken away by a round that ends.
-        var names = _host.TopFolders.Union(profile.ExcludedFolders, StringComparer.Ordinal).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
-        if (!names.SequenceEqual(Folders.Select(folder => folder.Name), StringComparer.Ordinal))
-        {
-            var chosen = Folders.ToDictionary(folder => folder.Name, folder => folder.IsSynchronised, StringComparer.Ordinal);
-            Folders.Clear();
-            names.ForEach(name => Folders.Add(new FolderChoice(name, chosen.TryGetValue(name, out var isKept) ? isKept : !profile.ExcludedFolders.Contains(name, StringComparer.Ordinal))));
-            OnPropertyChanged(nameof(HasFolders));
+            (Server, Account) = (profile.Server.Host, profile.UserName);
         }
     }
 
@@ -149,13 +119,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         await _host.ChooseLanguageAsync(code).ConfigureAwait(true);
         _desk.ShowIn(code);
-        return null;
-    }, "settings.saved");
-
-    [RelayCommand]
-    private Task SaveFoldersAsync() => TryAsync(async () =>
-    {
-        await _host.ExcludeAsync([.. Folders.Where(folder => !folder.IsSynchronised).Select(folder => folder.Name)]).ConfigureAwait(true);
         return null;
     }, "settings.saved");
 

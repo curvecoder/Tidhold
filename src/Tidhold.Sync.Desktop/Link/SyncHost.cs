@@ -1,42 +1,32 @@
 using Microsoft.Extensions.Logging;
 using Tidhold.Sync.Profiles;
-using Tidhold.Sync.Rounds;
+using Tidhold.Sync.State;
 
 namespace Tidhold.Sync.Desktop.Link;
 
-/// <summary>Runs the synchronisation behind the window, and stops it for what cannot be changed while it runs.</summary>
+/// <summary>Runs the linked folders behind the window, and stops them for what cannot be changed while they run.</summary>
 /// <param name="usual">Folders of the user, before the settings move the state.</param>
 /// <param name="createHandler">Makes the connection to a server.</param>
 /// <param name="toWindow">Runs an action on the thread of the window.</param>
 /// <param name="loggers">Journal of the application.</param>
 internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri, HttpMessageHandler> createHandler, Action<Action> toWindow, ILoggerFactory loggers) : ISyncHost, IAsyncDisposable
 {
-    private const string ProfileName = SyncProfile.DefaultName;
+    private const string MainLink = SyncProfile.DefaultName;
 
     private readonly ILogger<SyncHost> _logger = loggers.CreateLogger<SyncHost>();
 
-    // One start, stop or change at a time: two quick clicks must not open the link twice.
+    // One start, stop or change at a time: two quick clicks must not open a link twice.
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _life = new();
-    private SyncSession? _session;
-    private CancellationTokenSource? _stop;
-    private Task _rounds = Task.CompletedTask;
+    private IReadOnlyList<SyncLink> _links = [];
 
     public event EventHandler? Updated;
 
-    public SyncProfile? Profile { get; private set; }
+    public SyncProfile? Profile => Find(MainLink)?.Profile;
 
-    public SyncStatus? Status { get; private set; }
-
-    public LinkProblem? Problem { get; private set; }
+    public IReadOnlyList<ISyncLink> Links => _links;
 
     public string? Failure { get; private set; }
-
-    public bool IsPaused { get; private set; }
-
-    public IReadOnlyList<SyncChange> Changes { get; private set; } = [];
-
-    public IReadOnlyList<string> TopFolders { get; private set; } = [];
 
     public SyncSettings Settings { get; private set; } = SettingsLoader.Load(usual);
 
@@ -46,18 +36,17 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
 
     private ProfileLinker Linker => new(Places, Settings, server => createHandler(Settings, server), loggers);
 
-    public SyncProgress? ReadProgress() => _session?.Meter.Read();
-
-    /// <summary>Starts the link the user already made, if there is one.</summary>
+    /// <summary>Starts the links the user already made.</summary>
     public Task StartAsync(CancellationToken cancellationToken) => AloneAsync(async token =>
     {
         try
         {
-            Profile = await Linker.LoadAsync(ProfileName, token).ConfigureAwait(true);
+            await LoadAsync(token).ConfigureAwait(true);
         }
         catch (Exception exception) when (ExpectedFailure.Is(exception))
         {
-            Fail(exception);
+            LogUnreadable(exception);
+            Failure = exception.Message;
         }
 
         await OpenAsync().ConfigureAwait(true);
@@ -66,59 +55,78 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
 
     public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken) => AloneAsync(async token =>
     {
-        var (link, problem) = await Linker.ConnectAsync(ProfileName, server, userName, folder, () => password, token).ConfigureAwait(true);
+        var (link, problem) = await Linker.ConnectAsync(MainLink, server, userName, folder, () => password, token).ConfigureAwait(true);
         if (link is not null)
         {
-            Profile = link.Profile;
-            IsPaused = false;
+            Failure = null;
+            await LoadAsync(token).ConfigureAwait(true);
             await OpenAsync().ConfigureAwait(true);
         }
 
         return problem;
     }, cancellationToken);
 
-    public Task PauseAsync() => AloneAsync(async _ =>
+    public Task PauseAsync(string? link = null) => AloneAsync(async _ =>
     {
-        IsPaused = true;
-        await CloseAsync().ConfigureAwait(true);
+        foreach (var chosen in Chosen(link))
+        {
+            chosen.IsPaused = true;
+            await chosen.CloseAsync().ConfigureAwait(true);
+        }
+
         return true;
     }, CancellationToken.None);
 
-    public Task ResumeAsync() => AloneAsync(async _ =>
+    public Task ResumeAsync(string? link = null) => AloneAsync(async _ =>
     {
-        IsPaused = false;
+        foreach (var chosen in Chosen(link))
+        {
+            chosen.IsPaused = false;
+        }
+
         await OpenAsync().ConfigureAwait(true);
         return true;
     }, CancellationToken.None);
 
-    public void Synchronise() => _session?.Runner.Signal();
-
-    public void AgreeToDeletions(int count) => _session?.Runner.AgreeToDeletions(count);
-
-    public Task<bool> EndConflictAsync(string path, bool keepCopy) => AloneAsync(async _ =>
+    public void Synchronise()
     {
-        if (_session is not { } session)
+        foreach (var link in _links)
         {
-            return false;
+            link.Signal();
         }
+    }
 
-        // The round checks the stamp of a file before it touches it: what is done here meanwhile is seen as the user's.
-        var isEnded = await Task.Run(() => session.EndConflict(path, keepCopy), CancellationToken.None).ConfigureAwait(true);
-        session.Runner.Signal();
-        return isEnded;
-    }, CancellationToken.None);
+    public void AgreeToDeletions(string link, int count) => Find(link)?.AgreeToDeletions(count);
 
-    public Task ExcludeAsync(IReadOnlyList<string> folders) => WhileClosedAsync(async token =>
+    public Task<bool> EndConflictAsync(string link, string path, bool keepCopy) =>
+        AloneAsync(_ => Find(link)?.EndConflictAsync(path, keepCopy) ?? Task.FromResult(false), CancellationToken.None);
+
+    public Task<IReadOnlyList<KnownEntry>> ListAsync(string link, string folder)
     {
-        await Linker.ExcludeAsync(ProfileName, folders, token).ConfigureAwait(true);
-        Profile = await Linker.LoadAsync(ProfileName, token).ConfigureAwait(true);
-        return true;
+        var file = Path.Combine(Places.StateFolder(link), StateFiles.Database);
+        return Task.Run(() => KnownEntries.Read(file, folder), CancellationToken.None);
+    }
+
+    // The main link leaves out what the others take, which it reads when it opens.
+    public Task<LinkProblem?> AddAsync(FolderPair pair, CancellationToken cancellationToken) =>
+        WhileClosedAsync([MainLink], async token => (await Linker.AddAsync(MainLink, pair, token).ConfigureAwait(true)).Problem, cancellationToken);
+
+    public Task<LinkProblem?> ChangeAsync(string link, FolderPair pair, CancellationToken cancellationToken) =>
+        WhileClosedAsync([MainLink, link], token => Linker.ChangeAsync(link, pair, token), cancellationToken);
+
+    public Task<LinkProblem?> RemoveAsync(string link) => WhileClosedAsync([MainLink, link], async token =>
+    {
+        var (isCleared, problem) = await Linker.RemoveAsync(link, token).ConfigureAwait(true);
+        return Tell(isCleared, problem);
     }, CancellationToken.None);
+
+    public Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> paths) =>
+        WhileClosedAsync([link], token => Linker.ExcludeAsync(link, paths, token), CancellationToken.None);
 
     public Task<LinkProblem?> ChangePasswordAsync(string password, CancellationToken cancellationToken) =>
-        WhileClosedAsync(token => Linker.ChangePasswordAsync(ProfileName, password, token), cancellationToken);
+        WhileClosedAsync(null, token => Linker.ChangePasswordAsync(MainLink, password, token), cancellationToken);
 
-    public Task<LinkProblem?> MoveStateAsync(string folder, CancellationToken cancellationToken) => WhileClosedAsync(async token =>
+    public Task<LinkProblem?> MoveStateAsync(string folder, CancellationToken cancellationToken) => WhileClosedAsync(null, async token =>
     {
         try
         {
@@ -126,7 +134,7 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
         finally
         {
-            // Whatever happened, the link must open again where the settings now say.
+            // Whatever happened, the links must open again where the settings now say.
             Settings = SettingsLoader.Load(usual);
         }
     }, cancellationToken);
@@ -138,25 +146,14 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         return true;
     }, CancellationToken.None);
 
-    public Task<LinkProblem?> DisconnectAsync() => WhileClosedAsync(async token =>
+    public Task<LinkProblem?> DisconnectAsync() => WhileClosedAsync(null, async token =>
     {
-        var (isCleared, problem) = await Linker.DisconnectAsync(ProfileName, token).ConfigureAwait(true);
-        if (problem is not null)
-        {
-            return problem;
-        }
-
-        if (!isCleared)
-        {
-            LogPasswordLeft();
-        }
-
-        (Profile, Problem, Failure, Changes, TopFolders, IsPaused) = (null, null, null, [], [], false);
-        return null;
+        var (isCleared, problem) = await Linker.DisconnectAsync(MainLink, token).ConfigureAwait(true);
+        return Tell(isCleared, problem);
     }, CancellationToken.None);
 
     /// <summary>
-    /// Gives up the change under way, then closes the state. Left open, it would look like a power cut at the next start,
+    /// Gives up the change under way, then closes the states. Left open, they would look like a power cut at the next start,
     /// and the files deleted since would come back. Awaited before the thread of the window ends, since a change goes on there.
     /// </summary>
     public async ValueTask DisposeAsync()
@@ -168,9 +165,23 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
 
         await _life.CancelAsync().ConfigureAwait(false);
         await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
-        await CloseAsync().ConfigureAwait(false);
+        await Task.WhenAll(_links.Select(link => link.CloseAsync())).ConfigureAwait(false);
         _gate.Dispose();
         _life.Dispose();
+    }
+
+    private SyncLink? Find(string name) => _links.FirstOrDefault(link => string.Equals(link.Name, name, StringComparison.Ordinal));
+
+    private IEnumerable<SyncLink> Chosen(string? name) => name is null ? _links : _links.Where(link => string.Equals(link.Name, name, StringComparison.Ordinal));
+
+    private LinkProblem? Tell(bool isCleared, LinkProblem? problem)
+    {
+        if (problem is null && !isCleared)
+        {
+            LogPasswordLeft();
+        }
+
+        return problem;
     }
 
     private async Task<T> AloneAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken)
@@ -193,116 +204,57 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
     }
 
-    private Task<T> WhileClosedAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken) => AloneAsync(async token =>
+    // Closes the named links, or all of them when there is no name, for the time of a change.
+    private Task<T> WhileClosedAsync<T>(string[]? names, Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken) => AloneAsync(async token =>
     {
-        await CloseAsync().ConfigureAwait(true);
+        foreach (var link in _links.Where(link => names is null || names.Contains(link.Name, StringComparer.Ordinal)))
+        {
+            await link.CloseAsync().ConfigureAwait(true);
+        }
+
         try
         {
             return await action(token).ConfigureAwait(true);
         }
         finally
         {
+            // Not given up with the change: what is on the disk now is what must run.
+            await LoadAsync(CancellationToken.None).ConfigureAwait(true);
             await OpenAsync().ConfigureAwait(true);
         }
     }, cancellationToken);
 
-    private void Fail(Exception exception)
+    // Follows the links that are on the disk. Those already there keep their state.
+    private async Task LoadAsync(CancellationToken cancellationToken)
     {
-        LogStopped(exception);
-        Failure = exception.Message;
+        if (await Linker.LoadAsync(MainLink, cancellationToken).ConfigureAwait(true) is not { } main)
+        {
+            _links = [];
+            return;
+        }
+
+        var added = await Linker.LoadAddedAsync(MainLink, cancellationToken).ConfigureAwait(true);
+        var links = new List<SyncLink>();
+        foreach (var (name, profile) in added.OrderBy(link => link.Profile.Folder, StringComparer.CurrentCultureIgnoreCase).Prepend((MainLink, main)))
+        {
+            var link = Find(name) ?? new SyncLink(name, profile, toWindow, () => Updated?.Invoke(this, EventArgs.Empty), _logger);
+            link.Profile = profile;
+            links.Add(link);
+        }
+
+        _links = links;
     }
 
-    // Opens the link. What prevents it is shown by the first page, whatever the user was doing.
     private async Task OpenAsync()
     {
-        if (Profile is null || IsPaused || _session is not null || _life.IsCancellationRequested)
+        foreach (var link in _links)
         {
-            return;
-        }
-
-        SyncSession? session = null;
-        try
-        {
-            (session, Problem) = await Linker.OpenAsync(ProfileName, OnStatus, _life.Token).ConfigureAwait(true);
-        }
-        catch (Exception exception) when (ExpectedFailure.Is(exception))
-        {
-            Fail(exception);
-        }
-        catch (OperationCanceledException) when (_life.IsCancellationRequested)
-        {
-            // The application ends before the keyring answered, and nothing was opened.
-            return;
-        }
-
-        if (session is null)
-        {
-            return;
-        }
-
-        (_session, Failure, Changes) = (session, null, session.RecentChanges);
-        session.OnChange = change => Tell(session, () => Changes = [change, .. Changes.Take(Settings.RecentChanges - 1)]);
-        _stop = new CancellationTokenSource();
-        _rounds = RunAsync(session, _stop.Token);
-
-        void OnStatus(SyncStatus status)
-        {
-            // On the thread of the round, the only one that may read the state. Not after a failure, which may be that of the state.
-            var folders = status.State is SyncState.UpToDate or SyncState.HasProblems ? session?.ReadTopFolders() : null;
-            Tell(session, () =>
-            {
-                Status = status;
-                TopFolders = folders ?? TopFolders;
-            });
+            await link.OpenAsync(Linker, Settings, _life.Token).ConfigureAwait(true);
         }
     }
 
-    // What a closed session still had to say is too late.
-    private void Tell(SyncSession? session, Action change) => toWindow(() =>
-    {
-        if (session is null || !ReferenceEquals(session, _session))
-        {
-            return;
-        }
-
-        change();
-        Updated?.Invoke(this, EventArgs.Empty);
-    });
-
-    private async Task CloseAsync()
-    {
-        if (_session is not { } session || _stop is not { } stop)
-        {
-            return;
-        }
-
-        (_session, _stop, Status) = (null, null, null);
-        await stop.CancelAsync().ConfigureAwait(true);
-        await _rounds.ConfigureAwait(true);
-        stop.Dispose();
-        session.Dispose();
-    }
-
-    private async Task RunAsync(SyncSession session, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Task.Run(() => session.Runner.RunAsync(cancellationToken), CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // The user paused or left. The files under way are taken up at the next start.
-        }
-        catch (Exception exception)
-        {
-            // Nobody waits for this task: without this, the window would go on saying that all is well.
-            LogStopped(exception);
-            Tell(session, () => Failure = exception.Message);
-        }
-    }
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "The synchronisation stopped.")]
-    private partial void LogStopped(Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "The links cannot be read.")]
+    private partial void LogUnreadable(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The keyring does not answer: the entry named Tidhold Sync may still be in it.")]
     private partial void LogPasswordLeft();

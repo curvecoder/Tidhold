@@ -1,0 +1,387 @@
+using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Tidhold.Sync;
+using Tidhold.Sync.Profiles;
+using Tidhold.Sync.Rounds;
+using static Tidhold.Server.Tests.DavTestClients;
+
+namespace Tidhold.Server.Tests;
+
+/// <summary>Several folders of one computer, against the real server (ADR 0061).</summary>
+public sealed class SyncFolderLinksTests : IDisposable
+{
+    private readonly DirectoryInfo _place = Directory.CreateTempSubdirectory("tidhold-sync-folders-");
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private SyncPlaces Places => new(PathOf("config"), PathOf("data"));
+
+    public void Dispose() => _place.Delete(recursive: true);
+
+    [Fact]
+    public async Task Add_WhenAFolderIsAdded_SynchronisesItApartFromTheMainOne()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("main/a.txt", "one");
+        Write("pictures/b.txt", "two");
+
+        var added = await AddAsync(linker, "pictures", "Family/Pictures");
+        await RunAsync(linker, "main");
+        await RunAsync(linker, added);
+        await RunAsync(linker, "main");
+
+        (await ana.NamesAsync(string.Empty)).Should().BeEquivalentTo("a.txt", "Family");
+        (await ana.NamesAsync("Family/Pictures")).Should().Equal("b.txt");
+        File.Exists(PathOf("main/Family/Pictures/b.txt")).Should().BeFalse("it has a place of its own");
+    }
+
+    [Fact]
+    public async Task Add_WhenTheFoldersMeetAnotherLink_RefusesThem()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        await AddAsync(linker, "pictures", "Pictures");
+
+        (await ProblemAsync(linker, "other", "pictures")).Should().Be(LinkProblemKind.RemoteFolderShared);
+        (await ProblemAsync(linker, "other", "Pictures/2026")).Should().Be(LinkProblemKind.RemoteFolderShared);
+        (await ProblemAsync(linker, "pictures/2026", "Other")).Should().Be(LinkProblemKind.FolderShared);
+        (await ProblemAsync(linker, "main/sub", "Other")).Should().Be(LinkProblemKind.FolderShared);
+        (await ProblemAsync(linker, "other", string.Empty)).Should().Be(LinkProblemKind.RemoteFolderNotValid);
+        (await ProblemAsync(linker, "other", "../x")).Should().Be(LinkProblemKind.RemoteFolderNotValid);
+        (await linker.LoadAddedAsync("main", Token)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Add_WhenAFileHasTheNameOfTheFolder_LinksNothing()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        (await ana.UploadAsync("Pictures")).Dispose();
+        var linker = await ConnectAsync(factory, ana);
+
+        (await ProblemAsync(linker, "pictures", "Pictures")).Should().Be(LinkProblemKind.RemoteFolderIsFile);
+
+        (await linker.LoadAddedAsync("main", Token)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Add_WhenOnlyOneFileIsAsked_LeavesTheRestOfItsFolder()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("keys/base.kdbx", "secrets");
+        Write("keys/private.txt", "stays here");
+
+        var added = await AddAsync(linker, "keys", "Keys", "base.kdbx");
+        await RunAsync(linker, added);
+        await RunAsync(linker, "main");
+
+        (await ana.NamesAsync("Keys")).Should().Equal("base.kdbx");
+        File.Exists(PathOf("main/Keys/base.kdbx")).Should().BeFalse();
+        (await ProblemAsync(linker, "keys/below", "Below")).Should().BeNull("the link of a file does not hold what is below its folder");
+    }
+
+    [Fact]
+    public async Task Add_WhenTheFilesAreOnlyInTidhold_BringsWhatIsAsked()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Album");
+        await ana.CreateFolderAsync("Album/raw");
+        foreach (var path in new[] { "Album/a.jpg", "Album/raw/b.jpg", "base.kdbx", "other.txt" })
+        {
+            (await ana.UploadAsync(path)).Dispose();
+        }
+
+        var linker = await ConnectAsync(factory, ana);
+        var pair = new FolderPair(PathOf("album"), "Album", []) { Excluded = ["raw"] };
+        var (album, problem) = await linker.AddAsync("main", pair, Token);
+        var keys = await AddAsync(linker, "keys", string.Empty, "base.kdbx");
+        await RunAsync(linker, album ?? string.Empty);
+        await RunAsync(linker, keys);
+        await RunAsync(linker, "main");
+
+        problem.Should().BeNull();
+        File.Exists(PathOf("album/a.jpg")).Should().BeTrue();
+        Directory.Exists(PathOf("album/raw")).Should().BeFalse("it was left out from the start");
+        Directory.GetFiles(PathOf("keys")).Select(Path.GetFileName).Should().Equal("base.kdbx");
+        Directory.GetFiles(PathOf("main")).Select(Path.GetFileName).Should().Equal("other.txt");
+    }
+
+    [Fact]
+    public async Task Remove_WhenALinkIsForgotten_KeepsTheFilesAndDownloadsNothing()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("pictures/b.txt", "two");
+        var added = await AddAsync(linker, "pictures", "Pictures");
+        await RunAsync(linker, added);
+
+        (await linker.RemoveAsync(added, Token)).Problem.Should().BeNull();
+        await RunAsync(linker, "main");
+
+        File.Exists(PathOf("pictures/b.txt")).Should().BeTrue();
+        (await ana.NamesAsync("Pictures")).Should().Equal("b.txt");
+        Directory.Exists(PathOf("main/Pictures")).Should().BeFalse();
+        (await linker.LoadAddedAsync("main", Token)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Change_WhenTheFolderWasMoved_GoesOnWithoutSendingAnythingAgain()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("main/a.txt", "one");
+        await RunAsync(linker, "main");
+        Directory.Move(PathOf("main"), PathOf("elsewhere"));
+
+        (await linker.ChangeAsync("main", new FolderPair(PathOf("elsewhere"), string.Empty, []), Token)).Should().BeNull();
+        File.Delete(PathOf("elsewhere/a.txt"));
+        Write("elsewhere/c.txt", "three");
+        await RunAsync(linker, "main");
+
+        (await ana.NamesAsync(string.Empty)).Should().Equal(["c.txt"], "the deletion is still understood after the move");
+    }
+
+    [Fact]
+    public async Task Change_WhenTheLinkGoesToAnotherFolder_DeletesNothing()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("pictures/b.txt", "two");
+        var added = await AddAsync(linker, "pictures", "Pictures");
+        await RunAsync(linker, added);
+        await ana.CreateFolderAsync("Album");
+
+        (await linker.ChangeAsync(added, new FolderPair(PathOf("pictures"), "Album", []), Token)).Should().BeNull();
+        await RunAsync(linker, added);
+
+        File.Exists(PathOf("pictures/b.txt")).Should().BeTrue();
+        (await ana.NamesAsync("Pictures")).Should().Equal("b.txt");
+        (await ana.NamesAsync("Album")).Should().Equal("b.txt");
+    }
+
+    [Fact]
+    public async Task Change_WhenTheLinkGoesToAnotherFolder_StillLeavesOutWhatWas()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("pictures/b.txt", "two");
+        Write("pictures/private/c.txt", "stays here");
+        var (added, _) = await linker.AddAsync("main", new FolderPair(PathOf("pictures"), "Pictures", []) { Excluded = ["private"] }, Token);
+
+        (await linker.ChangeAsync(added ?? string.Empty, new FolderPair(PathOf("pictures"), "Album", []), Token)).Should().BeNull();
+        await RunAsync(linker, added ?? string.Empty);
+
+        (await ana.NamesAsync("Album")).Should().Equal("b.txt");
+    }
+
+    [Fact]
+    public async Task Change_WhenTheMoveLeftAFileBehind_BringsItBackRatherThanDelete()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("main/a.txt", "one");
+        Write("main/b.txt", "two");
+        await RunAsync(linker, "main");
+        Directory.Move(PathOf("main"), PathOf("elsewhere"));
+        File.Delete(PathOf("elsewhere/b.txt"));
+
+        (await linker.ChangeAsync("main", new FolderPair(PathOf("elsewhere"), string.Empty, []), Token)).Should().BeNull();
+        await RunAsync(linker, "main");
+
+        (await ana.NamesAsync(string.Empty)).Should().BeEquivalentTo("a.txt", "b.txt");
+        File.Exists(PathOf("elsewhere/b.txt")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Exclude_WhenItIsTakenBackBeforeARound_DeletesNothingInTidhold()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("main/a.txt", "one");
+        Write("main/Photos/b.txt", "two");
+        await RunAsync(linker, "main");
+
+        await linker.ExcludeAsync("main", ["Photos"], Token);
+        Directory.Delete(PathOf("main/Photos"), recursive: true);
+        await linker.ExcludeAsync("main", [], Token);
+        await RunAsync(linker, "main");
+
+        (await ana.NamesAsync("Photos")).Should().Equal("b.txt");
+        File.Exists(PathOf("main/Photos/b.txt")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Change_WhenTheMainCopyWasDeletedBeforeItsRound_DeletesNothingInTidhold()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("main/a.txt", "one");
+        Write("main/Photos/b.txt", "two");
+        await RunAsync(linker, "main");
+
+        var added = await AddAsync(linker, "pictures", "Photos");
+        Directory.Delete(PathOf("main/Photos"), recursive: true);
+        (await linker.ChangeAsync(added, new FolderPair(PathOf("pictures"), "Album", []), Token)).Should().BeNull();
+        await RunAsync(linker, "main");
+
+        (await ana.NamesAsync("Photos")).Should().Equal("b.txt");
+        Directory.Exists(PathOf("main/Photos")).Should().BeFalse("the main link goes on leaving it out, as after a removal");
+    }
+
+    [Fact]
+    public async Task Add_WhenTheFolderIsWrittenInAnotherCase_TakesTheOneThatExists()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Pictures");
+        var linker = await ConnectAsync(factory, ana);
+        await RunAsync(linker, "main");
+
+        var added = await AddAsync(linker, "pictures", "pictures/2026");
+
+        ((await linker.LoadAsync(added, Token))?.RemoteFolder).Should().Be("Pictures/2026");
+        (await ana.NamesAsync(string.Empty)).Should().Equal("Pictures");
+    }
+
+    [Fact]
+    public async Task Remove_WhenTheFolderHeldOneFollowedFile_AllowsAFolderBelowIt()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        var added = await AddAsync(linker, "keys", "Keys", "base.kdbx");
+
+        (await linker.RemoveAsync(added, Token)).Problem.Should().BeNull();
+
+        (await ProblemAsync(linker, "keys/below", "Below")).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Run_WhenAFolderAboveALeftOutOneIsRenamed_KeepsTheChoiceForTheNextStart()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("main/Docs/a.txt", "one");
+        Write("main/Docs/Private/b.txt", "stays here");
+        await linker.ExcludeAsync("main", ["Docs/Private"], Token);
+        await RunAsync(linker, "main");
+        Directory.Move(PathOf("main/Docs"), PathOf("main/Papers"));
+
+        await RunAsync(linker, "main");
+        await RunAsync(linker, "main");
+
+        ((await linker.LoadAsync("main", Token))?.ExcludedFolders).Should().BeEquivalentTo("Docs/Private", "Papers/Private");
+        (await ana.NamesAsync("Papers")).Should().Equal("a.txt");
+    }
+
+    [Fact]
+    public async Task Add_WhenTheNameOfTheFileIsAFolder_RefusesIt()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Directory.CreateDirectory(PathOf("keys/sub"));
+
+        var (_, problem) = await linker.AddAsync("main", new FolderPair(PathOf("keys"), "Keys", ["sub"]), Token);
+
+        (problem?.Kind).Should().Be(LinkProblemKind.FileNotValid);
+    }
+
+    [Fact]
+    public async Task Exclude_WhenTheLinkIsOpen_ChangesNothing()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        var (session, _) = await linker.OpenAsync("main", _ => { }, Token);
+        using var open = session;
+
+        ((await linker.ExcludeAsync("main", ["Photos"], Token))?.Kind).Should().Be(LinkProblemKind.InUse);
+
+        ((await linker.LoadAsync("main", Token))?.ExcludedFolders).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Run_WhenTheFolderIsDeletedOnTheServer_StopsAndKeepsTheFiles()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("pictures/b.txt", "two");
+        var added = await AddAsync(linker, "pictures", "Pictures");
+        await RunAsync(linker, added);
+        using (var deleted = await ana.DeleteAsync("Pictures"))
+        {
+            deleted.EnsureSuccessStatusCode();
+        }
+
+        var status = await RunAsync(linker, added);
+
+        status.State.Should().Be(SyncState.FolderGone);
+        File.Exists(PathOf("pictures/b.txt")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Disconnect_WhenFoldersWereAdded_ForgetsThemToo()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        await AddAsync(linker, "pictures", "Pictures");
+
+        (await linker.DisconnectAsync("main", Token)).Problem.Should().BeNull();
+
+        (await SyncProfile.LoadAllAsync(Places, Token)).Should().BeEmpty();
+        Directory.Exists(PathOf("pictures")).Should().BeTrue();
+    }
+
+    private string PathOf(string path) => Path.Combine([_place.FullName, .. path.Split('/')]);
+
+    private void Write(string path, string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(PathOf(path)) ?? _place.FullName);
+        File.WriteAllText(PathOf(path), content);
+    }
+
+    private async Task<ProfileLinker> ConnectAsync(TidholdServerFactory factory, ShareTestSession ana)
+    {
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var linker = new ProfileLinker(Places, new SyncSettings { SettleTime = TimeSpan.Zero }, _ => factory.Server.CreateHandler(), NullLoggerFactory.Instance);
+        (await linker.ConnectAsync("main", "https://localhost", "ana", PathOf("main"), () => password, Token)).Problem.Should().BeNull();
+        return linker;
+    }
+
+    private async Task<string> AddAsync(ProfileLinker linker, string folder, string remote, params string[] files)
+    {
+        var (name, problem) = await linker.AddAsync("main", new FolderPair(PathOf(folder), remote, files), Token);
+        problem.Should().BeNull();
+        return name ?? throw new InvalidOperationException("The folder was not added.");
+    }
+
+    private async Task<LinkProblemKind?> ProblemAsync(ProfileLinker linker, string folder, string remote) =>
+        (await linker.AddAsync("main", new FolderPair(PathOf(folder), remote, []), Token)).Problem?.Kind;
+
+    private static async Task<SyncStatus> RunAsync(ProfileLinker linker, string name)
+    {
+        SyncStatus? last = null;
+        var (session, problem) = await linker.OpenAsync(name, status => last = status, Token);
+        problem.Should().BeNull();
+        using var open = session ?? throw new InvalidOperationException("The link did not open.");
+        await open.Runner.RunOnceAsync(Token);
+        return last ?? throw new InvalidOperationException("The round told nothing.");
+    }
+}

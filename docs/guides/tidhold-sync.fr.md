@@ -1,9 +1,9 @@
-# Synchroniser un dossier avec Tidhold Sync
+# Synchroniser vos dossiers avec Tidhold Sync
 
 [Documentation](../README.fr.md) · [English version](tidhold-sync.md)
 
-Tidhold Sync garde un dossier de votre ordinateur identique à vos fichiers Tidhold. Vous travaillez dans ce dossier
-comme dans n'importe quel autre, même sans connexion. Les changements partent tout seuls, et ceux de vos autres
+Tidhold Sync garde des dossiers de votre ordinateur identiques à vos fichiers Tidhold. Vous y travaillez comme dans
+n'importe quels autres, même sans connexion. Les changements partent tout seuls, et ceux de vos autres
 appareils arrivent de la même façon. L'application existe pour Windows et pour Linux.
 
 > Tidhold Sync est encore à l'essai. Commencez avec un dossier de copies, pas avec le seul exemplaire de vos fichiers.
@@ -65,6 +65,46 @@ au serveur et reçoit ce qui manque à l'ordinateur. Un fichier différent des d
 La première version synchronise vos propres fichiers. Les dossiers que d'autres partagent avec vous n'en font pas
 partie.
 
+## Synchroniser d'autres dossiers
+
+![Les dossiers synchronisés](../images/sync/folders.fr.png)
+
+Le dossier choisi au départ est le dossier principal : il suit tous vos fichiers Tidhold. Vous pouvez en ajouter
+d'autres, qui restent à leur place sur l'ordinateur. Par exemple, `D:\Photos` peut suivre le dossier `Photos` de Tidhold.
+
+1. Ouvrez **Dossiers**, cliquez sur **Ajouter un dossier** et choisissez un dossier de l'ordinateur.
+2. Choisissez le dossier de Tidhold qui va avec, ou écrivez un nouveau nom pour le créer.
+3. Décochez ce que vous ne voulez pas synchroniser, puis cliquez sur **Enregistrer**.
+
+![Le choix des dossiers et de leur contenu](../images/sync/folder.fr.png)
+
+Les fichiers peuvent exister d'un seul côté. Pour amener sur l'ordinateur un dossier présent seulement dans Tidhold,
+choisissez un dossier vide à la première étape.
+
+Un dossier ajouté n'est plus mis à jour dans le dossier principal, pour ne pas avoir deux fois les mêmes fichiers. La
+copie qui s'y trouvait déjà reste en place : vous pouvez la supprimer, cela ne change rien dans Tidhold.
+
+**Pour un seul fichier**, comme une base de mots de passe, cliquez sur **Ajouter un fichier**. S'il n'existe que dans
+Tidhold, passez par **Ajouter un dossier** et cliquez sur le fichier dans la liste. Le reste de son dossier n'est ni lu
+ni envoyé.
+
+Le menu de chaque ligne permet de faire évoluer une liaison à tout moment :
+
+- **Modifier :** changez l'emplacement, le dossier de Tidhold ou ce qui est laissé de côté. Pour changer d'emplacement,
+  déplacez d'abord les fichiers, puis indiquez le nouveau dossier : rien n'est envoyé ni téléchargé de nouveau.
+- **Mettre en pause :** les autres dossiers continuent. La pause prend fin au prochain démarrage de l'application.
+- **Retirer :** le dossier n'est plus synchronisé, et ses fichiers restent des deux côtés. Le dossier principal continue
+  de le laisser de côté. Pour l'y retrouver, cochez-le de nouveau en modifiant le dossier principal.
+
+## Libérer de la place sur l'ordinateur
+
+Tidhold Sync garde les vrais fichiers, entiers et utilisables sans connexion. Un dossier synchronisé prend donc la même
+place que dans Tidhold. Pour garder des fichiers dans Tidhold sans les avoir sur l'ordinateur, décochez-les d'abord, puis
+supprimez-les de l'ordinateur. Supprimés sans avoir été décochés, ils le seraient aussi dans Tidhold.
+
+Ce choix est gardé quand vous renommez un dossier situé au-dessus. En revanche, si vous renommez l'élément décoché
+lui-même, il est pris pour un nouveau : décochez-le de nouveau.
+
 ## Suivre la synchronisation
 
 ![Une synchronisation en cours](../images/sync/moving.fr.png)
@@ -85,15 +125,15 @@ L'écran **À vérifier** réunit trois situations :
 - **Modifiés des deux côtés.** Le même fichier a changé sur deux appareils avant qu'ils ne se synchronisent. Les deux
   versions sont là, et le nom de la seconde contient `conflict`, l'ordinateur et la date. Ouvrez-les, puis choisissez
   celle à garder. L'autre va dans la corbeille.
-- **Suppressions en attente.** Beaucoup de fichiers ont disparu d'un coup. Tidhold Sync s'arrête et vous demande votre
-  accord, car il s'agit parfois d'une erreur ou d'un disque débranché.
+- **Suppressions en attente.** Beaucoup de fichiers ont disparu d'un coup, ou un fichier que vous synchronisez seul.
+  Tidhold Sync s'arrête et vous demande votre accord, car il s'agit parfois d'une erreur ou d'un disque débranché.
 - **Non synchronisés.** Le fichier est ouvert dans un autre programme, le disque est plein, ou son nom n'est pas permis
   par l'un des deux systèmes. La raison est indiquée sous son nom.
 
 ## Retrouver un fichier supprimé ou remplacé
 
 - **Supprimé ou remplacé par la synchronisation sur cet ordinateur :** il reste 30 jours dans `.tidhold-sync/trash`, un
-  dossier caché à l'intérieur du dossier synchronisé.
+  dossier caché à l'intérieur de chaque dossier synchronisé.
 - **Supprimé sur le serveur :** ouvrez la **Corbeille** de Tidhold et cliquez sur **Restaurer**.
 - **Remplacé sur le serveur :** ouvrez les **Versions** du fichier dans Tidhold.
 
@@ -101,7 +141,6 @@ L'écran **À vérifier** réunit trois situations :
 
 ![Les réglages](../images/sync/settings.fr.png)
 
-- **Dossiers synchronisés :** décochez un dossier pour ne plus le mettre à jour. Il reste tel quel des deux côtés.
 - **Démarrer Tidhold Sync à l'ouverture de la session :** l'application démarre alors sans montrer sa fenêtre.
 - **Dossier de travail :** Tidhold Sync y note les fichiers qu'il connaît. **Déplacer** permet de le mettre sur un autre
   disque.
@@ -126,6 +165,19 @@ tar -xzf tidhold-sync-<version>-linux-x64.tar.gz -C ~/.local/lib/tidhold-sync
 ```
 
 Le mot de passe d'application est demandé ensuite, et ne s'affiche pas.
+
+Pour synchroniser d'autres dossiers, un seul fichier, ou laisser quelque chose de côté :
+
+```sh
+tidhold-sync add ~/Photos Photos
+tidhold-sync add ~/Documents Papiers --file "Mots de passe.kdbx"
+tidhold-sync leave-out ~/Photos Brouillons/2025
+tidhold-sync change ~/Photos /mnt/disque/Photos
+tidhold-sync remove ~/Photos
+tidhold-sync list
+```
+
+Arrêtez la synchronisation avant ces commandes, puis relancez-la.
 
 Pour que la synchronisation tourne en permanence, créez `~/.config/systemd/user/tidhold-sync.service` :
 
@@ -173,6 +225,7 @@ lui : `%LOCALAPPDATA%\tidhold-sync` et `%APPDATA%\tidhold-sync` sous Windows, `~
 | **Le serveur ne répond pas** | Rien à faire si la coupure est passagère : Tidhold Sync réessaie tout seul. Sinon, vérifiez que Tidhold s'ouvre dans le navigateur. |
 | **Mot de passe d'application refusé** | Créez-en un nouveau dans Tidhold, pour le même dossier, et donnez-le dans les réglages. |
 | **Dossier introuvable** | Rebranchez le disque, ou remettez le dossier à sa place. Rien n'est supprimé en attendant. |
+| **Dossier absent de Tidhold** | Il y a été renommé ou supprimé. Remettez-le en place, ou choisissez-en un autre avec **Dossiers > Modifier**. Vos fichiers restent sur l'ordinateur. S'il a été renommé, le dossier principal le télécharge aussi, sous son nouveau nom. |
 | Un fichier supprimé directement sur le disque du serveur revient | C'est voulu : Tidhold Sync le prend pour un fichier perdu. Supprimez-le dans Tidhold. |
 
 L'application note ses erreurs dans `journal.log`, dans `%LOCALAPPDATA%\tidhold-sync` sous Windows et dans

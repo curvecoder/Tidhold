@@ -29,6 +29,12 @@ internal sealed class UserDesk(TopLevel window, SessionStart session, Action<Cul
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 
+    public async Task<string?> PickFileAsync(string title)
+    {
+        var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, AllowMultiple = false }).ConfigureAwait(true);
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
     public async Task OpenFolderAsync(string folder)
     {
         if (Directory.Exists(folder))

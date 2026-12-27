@@ -27,6 +27,9 @@ internal enum SyncState
 
     /// <summary>Many deletions wait for the user's agreement.</summary>
     NeedsAgreement,
+
+    /// <summary>The folder of Tidhold that goes with this one is gone. Nothing is done until it is back or the link changes.</summary>
+    FolderGone,
 }
 
 /// <summary>What the user is shown.</summary>
@@ -118,7 +121,12 @@ internal sealed partial class SyncRunner(
         catch (ServerUnavailableException exception)
         {
             LogServerUnavailable(exception, exception.Problem);
-            var state = exception.Problem == ServerProblem.SignInRefused ? SyncState.SignInRefused : SyncState.Offline;
+            var state = exception.Problem switch
+            {
+                ServerProblem.SignInRefused => SyncState.SignInRefused,
+                ServerProblem.FolderGone => SyncState.FolderGone,
+                _ => SyncState.Offline,
+            };
             onStatus(new SyncStatus(state, [], LastSuccess: _lastSuccess, Reason: exception.Message));
 
             // A refused password is not tried every few seconds: the server would take it for an attack and block the address.
@@ -222,7 +230,7 @@ internal sealed partial class SyncRunner(
         {
             var watcher = new FileSystemWatcher(folder.Root)
             {
-                IncludeSubdirectories = true,
+                IncludeSubdirectories = folder.Files.Count == 0,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
             };
             watcher.Changed += (_, change) => SignalUnlessOwn(change);
@@ -245,7 +253,8 @@ internal sealed partial class SyncRunner(
 
     private void SignalUnlessOwn(FileSystemEventArgs change)
     {
-        if (!(change.Name ?? string.Empty).StartsWith(SyncFolder.OwnFolderName, StringComparison.Ordinal))
+        var name = change.Name ?? string.Empty;
+        if (!name.StartsWith(SyncFolder.OwnFolderName, StringComparison.Ordinal) && folder.IsFollowed(name.Replace(Path.DirectorySeparatorChar, '/')))
         {
             Signal();
         }

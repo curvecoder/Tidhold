@@ -24,9 +24,61 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     public string Root { get; } = Path.GetFullPath(root);
 
     /// <summary>Folders the user keeps out of the synchronisation. They stay as they are on both sides.</summary>
-    public IReadOnlyList<string> Excluded { get; init; } = [];
+    public IReadOnlyList<string> Excluded { get; set; } = [];
 
-    public bool IsExcluded(string path) => Excluded.Any(folder => string.Equals(path, folder, StringComparison.OrdinalIgnoreCase) || path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase));
+    public bool IsExcluded(string path) => IsLeftOut(Excluded, path);
+
+    /// <summary>Whether a path is one of those left out, below one of them, or the copy a conflict made of one.</summary>
+    public static bool IsLeftOut(IReadOnlyList<string> leftOut, string path)
+    {
+        var original = ConflictName.OriginalOf(path);
+        return leftOut.Any(folder => string.Equals(path, folder, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(original, folder, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Whether a link has the folder, of this user or of another program.</summary>
+    public static bool IsLinked(string folder) => File.Exists(Path.Combine(folder, OwnFolderName, IdentityFile));
+
+    /// <summary>Takes back the name a forgotten link gave to its folder. What its trash holds stays.</summary>
+    public static void Release(string folder)
+    {
+        var own = Path.Combine(folder, OwnFolderName);
+        if (Directory.Exists(own) && !IsLink(own))
+        {
+            File.Delete(Path.Combine(own, IdentityFile));
+        }
+    }
+
+    /// <summary>
+    /// The files at the top of the folder that are synchronised alone, or none when the whole folder is (ADR 0061). Nothing
+    /// else is read or changed there.
+    /// </summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
+
+    /// <summary>Whether a path is one the link is about. The copy a conflict made of a followed file is: it may be the last version.</summary>
+    public bool IsFollowed(string path)
+    {
+        var first = path.Split('/')[0];
+        return Files.Count == 0 || IsNamed(first) || (ConflictName.OriginalOf(first) is { } original && IsNamed(original));
+    }
+
+    /// <summary>Whether a path is a file the user chose by its name.</summary>
+    public bool IsNamed(string path) => Files.Contains(path, names.Comparer);
+
+    /// <summary>Whether a path is one of the hidden links Windows puts in the folders of a user, such as "My Music" in Documents.</summary>
+    public bool IsSystemLink(string path)
+    {
+        // A name of the server that this computer cannot hold may lead out of the folder.
+        if (!names.CanHold(path))
+        {
+            return false;
+        }
+
+        const FileAttributes OfSystem = FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System;
+        var entry = new DirectoryInfo(Path.Combine(Root, path));
+        return OperatingSystem.IsWindows() && entry.Exists && entry.Attributes.HasFlag(OfSystem);
+    }
 
     /// <summary>
     /// The day written on what goes to the trash: the later one of the computer and of the server. A clock that is years

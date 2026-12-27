@@ -100,28 +100,29 @@ public sealed partial class OverviewViewModel : ObservableObject
     /// <param name="waiting">Number of things that wait for the user.</param>
     internal void Show(int waiting)
     {
-        var status = _host.Status;
-        Folder = _host.Profile?.Folder ?? string.Empty;
-        IsPaused = _host.IsPaused;
-        IsWorking = status?.State == SyncState.Working;
+        var links = _host.Links;
+        Folder = links.Count > 1 ? UserText.Of("overview.folders", links.Count) : _host.Profile?.Folder ?? string.Empty;
+        IsPaused = links.Count > 0 && links.All(link => link.IsPaused);
+        IsWorking = links.Any(link => link.Status?.State == SyncState.Working);
         Attention = waiting switch
         {
             0 => string.Empty,
             1 => UserText.Of("attention.one"),
             _ => UserText.Of("attention.many", waiting),
         };
-        (State, Detail, StateIcon, IsTrouble) = Describe(status, waiting);
+        (State, Detail, StateIcon, IsTrouble) = Describe(AllLinks.Leading(links), waiting);
         ShowProgress();
-        if (!ReferenceEquals(_shown, _host.Changes))
+        var changes = AllLinks.ReadChanges(links, _host.Settings.RecentChanges);
+        if (!changes.SequenceEqual(_shown))
         {
-            _shown = _host.Changes;
+            _shown = changes;
             Changes = [.. _shown.Select(RowOf)];
         }
     }
 
     internal void ShowProgress()
     {
-        if (!IsWorking || _host.ReadProgress() is not { } progress)
+        if (!IsWorking || AllLinks.ReadProgress(_host.Links) is not { } progress)
         {
             Progress = null;
             return;
@@ -129,7 +130,7 @@ public sealed partial class OverviewViewModel : ObservableObject
 
         Progress ??= new ProgressViewModel();
         Progress.Show(progress);
-        State = UserText.Of("state.working");
+        State = IsTrouble ? State : UserText.Of("state.working");
     }
 
     [RelayCommand(CanExecute = nameof(CanSynchronise))]
@@ -142,38 +143,26 @@ public sealed partial class OverviewViewModel : ObservableObject
     private Task ResumeAsync() => _host.ResumeAsync();
 
     [RelayCommand]
-    private Task OpenFolderAsync() => _desk.OpenFolderAsync(Folder);
+    private Task OpenFolderAsync() => _desk.OpenFolderAsync(_host.Profile?.Folder ?? string.Empty);
 
     [RelayCommand]
     private void Review() => _review();
 
-    private (string State, string Detail, IconKind Icon, bool IsTrouble) Describe(SyncStatus? status, int waiting)
+    // Of several folders, the one that needs the user the most is told, by its name.
+    private (string State, string Detail, IconKind Icon, bool IsTrouble) Describe(ISyncLink? link, int waiting)
     {
-        if (_host.Problem is { } problem)
+        if (link is null)
         {
-            return (UserText.Of("state.stopped"), ProblemText.Of(problem), IconKind.Close, true);
+            return (UserText.Of("state.comparing"), string.Empty, IconKind.RefreshCw, false);
         }
 
-        if (_host.Failure is { } failure)
-        {
-            return (UserText.Of("state.stopped"), failure, IconKind.Close, true);
-        }
-
-        if (_host.IsPaused)
-        {
-            return (UserText.Of("state.paused"), UserText.Of("state.pausedDetail"), IconKind.Pause, false);
-        }
-
-        var seen = status?.LastSuccess is { } last ? UserText.Of("state.checked", Moment(last)) : string.Empty;
-        return status?.State switch
-        {
-            SyncState.UpToDate or SyncState.HasProblems => (UserText.Of(waiting > 0 ? "state.restUpToDate" : "state.upToDate"), seen, IconKind.Check, false),
-            SyncState.NeedsAgreement => (UserText.Of("state.needsAgreement"), seen, IconKind.Pause, false),
-            SyncState.Offline => (UserText.Of("state.offline"), UserText.Of("state.offlineDetail"), IconKind.RefreshCw, true),
-            SyncState.SignInRefused => (UserText.Of("state.signInRefused"), UserText.Of("state.signInRefusedDetail"), IconKind.Close, true),
-            SyncState.FolderUnavailable => (UserText.Of("state.folderUnavailable"), UserText.Of("state.folderUnavailableDetail"), IconKind.Close, true),
-            _ => (UserText.Of("state.comparing"), seen, IconKind.RefreshCw, false),
-        };
+        var state = LinkState.Of(link);
+        var isDone = link.Status?.State is SyncState.UpToDate or SyncState.HasProblems;
+        var done = UserText.Of(waiting > 0 ? "state.restUpToDate" : "state.upToDate");
+        var seen = link.Status?.LastSuccess is { } last ? UserText.Of("state.checked", Moment(last)) : string.Empty;
+        var detail = state.Detail.Length > 0 ? state.Detail : seen;
+        var isNamed = _host.Links.Count > 1 && (state.IsTrouble || link.Status?.State == SyncState.NeedsAgreement);
+        return (isDone ? done : state.Text, isNamed ? $"{link.Profile.Folder}\n{detail}" : detail, state.Icon, state.IsTrouble);
     }
 
     private ChangeRow RowOf(SyncChange change)

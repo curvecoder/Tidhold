@@ -116,6 +116,72 @@ public sealed class UserChoiceTests
         third.Server.Entries.Keys.Should().Contain("photos/a.txt");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Round_WhenAFolderAboveALeftOutOneIsRenamed_StillLeavesItOut(bool isOnTheComputer)
+    {
+        using var first = new EngineFixture();
+        first.Server.Put("docs/a.txt", "one");
+        await first.RunAsync();
+        using var second = first.Reopen(isCut: false, "docs/private");
+        if (isOnTheComputer)
+        {
+            second.Write("docs/private/secret.txt", "stays here");
+            await second.RunAsync();
+            Directory.Move(second.PathOf("docs"), second.PathOf("papers"));
+        }
+        else
+        {
+            second.Server.Put("docs/private/secret.txt", "stays there");
+            await second.RunAsync();
+            second.Server.Entries.Clear();
+            second.Server.Put("papers/a.txt", "one");
+            second.Server.Put("papers/private/secret.txt", "stays there");
+        }
+
+        var kept = new List<string>();
+        second.Round.OnLeftOut = (paths, _) =>
+        {
+            kept.AddRange(paths);
+            return Task.CompletedTask;
+        };
+        await second.RunAsync();
+        await second.RunAsync();
+
+        kept.Should().Equal("papers/private");
+        second.Read().ContainsKey("papers/private/secret.txt").Should().Be(isOnTheComputer);
+        second.Server.Entries.ContainsKey("papers/private/secret.txt").Should().Be(!isOnTheComputer);
+    }
+
+    [Fact]
+    public async Task Round_WhenAFileFollowedAloneHasAConflict_SendsAndTellsBothVersions()
+    {
+        using var engine = new EngineFixture(files: ["base.kdbx"]);
+        engine.Server.Put("base.kdbx", "from the phone");
+        engine.Write("base.kdbx", "from the computer");
+
+        await engine.RunAsync();
+        var last = await engine.RunAsync();
+
+        last.Conflicts.Should().ContainSingle();
+        engine.Server.Entries.Values.Select(entry => entry.Content).Should().BeEquivalentTo("from the phone", "from the computer");
+    }
+
+    [Fact]
+    public async Task Round_WhenTheOnlyFollowedFileIsGoneFromTheServer_AsksFirst()
+    {
+        using var engine = new EngineFixture(files: ["base.kdbx"]);
+        engine.Server.Put("base.kdbx", "secrets");
+        await engine.RunAsync();
+        engine.Server.Entries.Clear();
+
+        var result = await engine.RunAsync();
+
+        result.NeedsAgreement.Should().Be(1);
+        engine.Read().Should().ContainKey("base.kdbx");
+    }
+
     [Fact]
     public void NoteChange_WhenThereAreTooMany_KeepsTheLastOnes()
     {

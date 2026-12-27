@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using Tidhold.Sync.Local;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Remote;
 using Tidhold.Sync.Rounds;
@@ -7,9 +8,14 @@ using Tidhold.Sync.Rounds;
 namespace Tidhold.Sync.Cli;
 
 /// <summary>Runs the commands. It writes to the given output, so that the tests read what the user would.</summary>
-internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Func<Uri, HttpMessageHandler> createHandler, Func<string> askPassword, TextWriter output, ILoggerFactory loggers)
+internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Func<Uri, HttpMessageHandler> createHandler, Func<string> askPassword, TextWriter console, ILoggerFactory loggers)
 {
     private readonly ProfileLinker _linker = new(places, settings, createHandler, loggers);
+
+    // The rounds of several folders tell what they do at the same time.
+    private readonly TextWriter _output = TextWriter.Synchronized(console);
+
+    private FolderCommands Folders => new(_linker, LocalNames.Of(settings), _output);
 
     public async Task<int> RunAsync(SyncCommandLine command, CancellationToken cancellationToken)
     {
@@ -19,12 +25,13 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
             {
                 SyncVerb.Connect => await ConnectAsync(command, cancellationToken).ConfigureAwait(false),
                 SyncVerb.Disconnect => await DisconnectAsync(command, cancellationToken).ConfigureAwait(false),
-                _ => await SynchroniseAsync(command, cancellationToken).ConfigureAwait(false),
+                SyncVerb.Run => await SynchroniseAsync(command, cancellationToken).ConfigureAwait(false),
+                _ => await Folders.RunAsync(command, cancellationToken).ConfigureAwait(false) is { } problem ? await FailAsync(problem).ConfigureAwait(false) : 0,
             };
         }
         catch (Exception exception) when (ExpectedFailure.Is(exception))
         {
-            await output.WriteLineAsync(PlainText.Of(exception.Message)).ConfigureAwait(false);
+            await _output.WriteLineAsync(PlainText.Of(exception.Message)).ConfigureAwait(false);
             return 1;
         }
     }
@@ -37,10 +44,10 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
             return await FailAsync(problem).ConfigureAwait(false);
         }
 
-        await output.WriteLineAsync($"{link.Profile.Folder} is linked to {link.Profile.UserName} on {link.Profile.Server}. Start it with: tidhold-sync run").ConfigureAwait(false);
+        await _output.WriteLineAsync($"{link.Profile.Folder} is linked to {link.Profile.UserName} on {link.Profile.Server}. Start it with: tidhold-sync run").ConfigureAwait(false);
         if (!link.IsPasswordProtected)
         {
-            await output.WriteLineAsync($"No keyring answers on this computer: the app password is in {places.StateFolder(command.Profile)}, which only your user can open.").ConfigureAwait(false);
+            await _output.WriteLineAsync($"No keyring answers on this computer: the app password is in {places.StateFolder(command.Profile)}, which only your user can open.").ConfigureAwait(false);
         }
 
         return 0;
@@ -48,8 +55,56 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
 
     private async Task<int> SynchroniseAsync(SyncCommandLine command, CancellationToken cancellationToken)
     {
+        var links = await Folders.FindAsync(command.Profile, command.Folder, cancellationToken).ConfigureAwait(false);
+        if (links.Count == 0)
+        {
+            return await FailAsync(new LinkProblem(LinkProblemKind.NotLinked, command.Folder.Length > 0 ? command.Folder : command.Profile)).ConfigureAwait(false);
+        }
+
+        // The number was announced for one folder. It must not agree to the deletions of another.
+        if (command.AgreedDeletions > 0 && links.Count > 1)
+        {
+            await _output.WriteLineAsync("Several folders are linked: say which one with --folder.").ConfigureAwait(false);
+            return 1;
+        }
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var results = await Task.WhenAll(links.Select(link => SynchroniseOrStopAsync(link.Name, links.Count > 1 ? link.Profile.Folder : string.Empty, command, stop))).ConfigureAwait(false);
+        if (!command.Once && cancellationToken.IsCancellationRequested)
+        {
+            await _output.WriteLineAsync("Stopped.").ConfigureAwait(false);
+        }
+
+        return results.Max();
+    }
+
+    // One folder that ends, or that does not even open, ends the program, which the system then starts again. Left alone among
+    // the others, nobody would see that it does not work.
+    private async Task<int> SynchroniseOrStopAsync(string name, string folder, SyncCommandLine command, CancellationTokenSource stop)
+    {
+        try
+        {
+            return await FollowAsync(name, folder, command, stop).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested && !command.Once)
+        {
+            // Another folder failed while this one was opening, and it tells why.
+            return 0;
+        }
+        finally
+        {
+            if (!command.Once)
+            {
+                await stop.CancelAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    // One folder. Its name is told with each line when there are several.
+    private async Task<int> FollowAsync(string name, string folder, SyncCommandLine command, CancellationTokenSource stop)
+    {
         var last = SyncState.Starting;
-        var (opened, problem) = await _linker.OpenAsync(command.Profile, Report, cancellationToken).ConfigureAwait(false);
+        var (opened, problem) = await _linker.OpenAsync(name, Report, stop.Token).ConfigureAwait(false);
         using var session = opened;
         if (session is null)
         {
@@ -57,21 +112,22 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
         }
 
         session.Runner.AgreeToDeletions(command.AgreedDeletions);
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var telling = TellProgressAsync(session.Meter, stop.Token);
+        using var rounds = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+        var telling = TellProgressAsync(session.Meter, rounds.Token);
         try
         {
-            if (!command.Once)
+            if (command.Once)
             {
-                return await RunUntilStoppedAsync(session.Runner, cancellationToken).ConfigureAwait(false);
+                await RunOnceAsync(session.Runner, stop.Token).ConfigureAwait(false);
+                return last == SyncState.UpToDate ? 0 : 1;
             }
 
-            await RunOnceAsync(session.Runner, cancellationToken).ConfigureAwait(false);
-            return last == SyncState.UpToDate ? 0 : 1;
+            await RunUntilStoppedAsync(session.Runner, stop).ConfigureAwait(false);
+            return 0;
         }
         finally
         {
-            await stop.CancelAsync().ConfigureAwait(false);
+            await rounds.CancelAsync().ConfigureAwait(false);
             await telling.ConfigureAwait(false);
         }
 
@@ -84,7 +140,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
 
             if (status.State != last || status.Problems.Count > 0)
             {
-                output.WriteLine(Describe(status));
+                _output.WriteLine(Describe(status, folder));
             }
 
             last = status.State;
@@ -111,7 +167,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
             {
                 if (meter.Read() is { } progress)
                 {
-                    await output.WriteLineAsync(Describe(progress)).ConfigureAwait(false);
+                    await _output.WriteLineAsync(Describe(progress)).ConfigureAwait(false);
                 }
             }
         }
@@ -121,19 +177,16 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
         }
     }
 
-    private async Task<int> RunUntilStoppedAsync(SyncRunner runner, CancellationToken cancellationToken)
+    private static async Task RunUntilStoppedAsync(SyncRunner runner, CancellationTokenSource stop)
     {
         try
         {
-            await runner.RunAsync(cancellationToken).ConfigureAwait(false);
+            await runner.RunAsync(stop.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
-            // The user or the system stops the program. Nothing else ends it without a word.
-            await output.WriteLineAsync("Stopped.").ConfigureAwait(false);
+            // The user or the system stops the program, or another folder failed. Nothing else ends it without a word.
         }
-
-        return 0;
     }
 
     private async Task<int> DisconnectAsync(SyncCommandLine command, CancellationToken cancellationToken)
@@ -146,10 +199,10 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
 
         if (!isCleared)
         {
-            await output.WriteLineAsync("The keyring does not answer: the entry named Tidhold Sync may still be in it. Remove it there.").ConfigureAwait(false);
+            await _output.WriteLineAsync("The keyring does not answer: the entry named Tidhold Sync may still be in it. Remove it there.").ConfigureAwait(false);
         }
 
-        await output.WriteLineAsync("The link is forgotten. The files stay where they are. Revoke the app password in Tidhold, under My account.").ConfigureAwait(false);
+        await _output.WriteLineAsync("The link is forgotten. The files stay where they are. Revoke the app password in Tidhold, under My account.").ConfigureAwait(false);
         return 0;
     }
 
@@ -162,25 +215,26 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
             $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} {progress.FilesDone} of {progress.FilesTotal} files, {progress.BytesDone / Megabyte:F1} of {progress.BytesTotal / Megabyte:F1} MB{left}. {PlainText.Of(progress.Path)}");
     }
 
-    private static string Describe(SyncStatus status)
+    private static string Describe(SyncStatus status, string folder)
     {
+        var only = folder.Length > 0 ? $" --folder \"{folder}\"" : string.Empty;
         var time = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         var text = status.State switch
         {
             SyncState.UpToDate => "Up to date.",
             SyncState.HasProblems => "Up to date, except for: " + string.Join(" ", status.Problems.Select(problem => $"{problem.Path} ({problem.Reason})")),
             SyncState.SignInRefused => "The app password is refused. Create another one in Tidhold, then disconnect and connect again.",
-            SyncState.NeedsAgreement => string.Create(CultureInfo.InvariantCulture, $"{status.Deletions} files would be deleted. Nothing was changed. If this is right, run tidhold-sync run --once --agree-to-deletions {status.Deletions}."),
+            SyncState.NeedsAgreement => string.Create(CultureInfo.InvariantCulture, $"{status.Deletions} files would be deleted. Nothing was changed. If this is right, run tidhold-sync run --once{only} --agree-to-deletions {status.Deletions}."),
             _ => status.Reason ?? "The server does not answer.",
         };
 
         // File names and the words of a server go to a terminal, which obeys some characters.
-        return $"{time} {PlainText.Of(text)}";
+        return $"{time} {PlainText.Of(folder.Length > 0 ? $"{folder}: {text}" : text)}";
     }
 
     private async Task<int> FailAsync(LinkProblem? problem)
     {
-        await output.WriteLineAsync(problem?.Message ?? string.Empty).ConfigureAwait(false);
+        await _output.WriteLineAsync(problem?.Message ?? string.Empty).ConfigureAwait(false);
         return 1;
     }
 }

@@ -9,6 +9,9 @@ internal interface IDesk
     /// <summary>Asks for a folder, or returns null when the user gives up.</summary>
     Task<string?> PickFolderAsync(string title);
 
+    /// <summary>Asks for a file, or returns null when the user gives up.</summary>
+    Task<string?> PickFileAsync(string title);
+
     /// <summary>Opens a folder in the file manager.</summary>
     Task OpenFolderAsync(string folder);
 

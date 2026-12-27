@@ -479,7 +479,8 @@ Tidhold Sync, le client de synchronisation, a son moteur dans `src/Tidhold.Sync`
 le client n'a que WebDAV et les routes `/dav-sync/`. Ces routes donnent le contenu d'un dossier, le journal des
 changements, le signal d'un changement et l'identité du dossier qu'ouvre le mot de passe. Elles reçoivent aussi les
 envois en plusieurs parties. L'[ADR 0059](adr/0059-tidhold-sync-client.md) fixe les règles du client, et
-l'[ADR 0060](adr/0060-packages-and-updates-of-tidhold-sync.md) décrit ses paquets et ses mises à jour.
+l'[ADR 0060](adr/0060-packages-and-updates-of-tidhold-sync.md) décrit ses paquets et ses mises à jour. Chaque dossier relié
+a sa propre base et ses propres tours de synchronisation ([ADR 0061](adr/0061-several-folders-in-tidhold-sync.md)).
 
 Deux scripts servent à l'installation. `deploy/install.sh` crée le compte `tidhold` et les dossiers, met en place le
 service et la clé des versions, puis laisse `tidholdctl` installer la première version. `deploy/get-tidhold.sh` fait

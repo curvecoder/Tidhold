@@ -28,15 +28,24 @@
                 </StackPanel>
             </Border>
 
-            <Border Classes="card" IsVisible="{Binding HasDeletions}" Padding="24,16">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-                    <icons:SiteIcon Kind="Trash" Width="24" Height="24" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Classes="strong" Text="{Binding DeletionsText}" />
-                        <TextBlock Classes="muted small" Text="{DynamicResource review.deletionsDetail}" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <Button Grid.Column="2" Classes="danger" VerticalAlignment="Center" Command="{Binding AgreeToDeletionsCommand}" Content="{DynamicResource review.agree}" />
-                </Grid>
+            <Border Classes="card" IsVisible="{Binding HasDeletions}">
+                <ItemsControl ItemsSource="{Binding Deletions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="review:DeletionRow">
+                            <Border Classes="row">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                                    <icons:SiteIcon Kind="Trash" Width="24" Height="24" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Classes="strong" Text="{Binding Text}" />
+                                        <TextBlock Classes="secondary small" IsVisible="{Binding HasFolder}" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="muted small" Text="{DynamicResource review.deletionsDetail}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Classes="danger" VerticalAlignment="Center" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).AgreeToDeletionsCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.agree}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Border>
 
             <StackPanel IsVisible="{Binding HasConflicts}" Spacing="12">

@@ -24,6 +24,9 @@ internal sealed record SyncResult(int Done, IReadOnlyList<SyncProblem> Problems,
 internal sealed partial class SyncRound(
     SyncFolder folder, LocalNames names, ISyncServer server, SyncDatabase database, SyncExecutor executor, SyncMeter meter, SyncSettings settings, TimeProvider clock, ILogger<SyncRound> logger)
 {
+    /// <summary>Told the paths that are left out from now on, because a folder above one that was has a new name.</summary>
+    public Func<IReadOnlyList<string>, CancellationToken, Task>? OnLeftOut { get; set; }
+
     /// <summary>Runs one round.</summary>
     /// <param name="agreedDeletions">Number of deletions the user agreed to, or 0. More than that asks again.</param>
     /// <param name="cancellationToken">Stops between two operations, or in the middle of a transfer.</param>
@@ -40,13 +43,17 @@ internal sealed partial class SyncRound(
         executor.CheckFolder();
         var agreed = ReadAgreed(local, otherDisks);
         await server.GiveUpUploadsAsync(path => !local.ContainsKey(path), cancellationToken).ConfigureAwait(false);
-        var remote = NameClashes.Mark(local, database.ReadRemote(), agreed, names);
+        var remote = NameClashes.Mark(local, database.ReadRemote().Where(entry => folder.IsFollowed(entry.Key)).ToDictionary(StringComparer.Ordinal), agreed, names);
+        await FollowRenamesAsync(local, remote, agreed, cancellationToken).ConfigureAwait(false);
         LeaveExcluded(local, remote);
         var conflicts = local.Where(entry => entry.Value.Kind == EntryKind.File && ConflictName.OriginalOf(entry.Key) is not null).Select(entry => entry.Key).Order(StringComparer.Ordinal).ToList();
         var plan = SyncPlanner.Plan(new SyncSnapshot(local, remote, agreed));
         var guard = new DeletionGuard(settings.MaximumDeletions, settings.MaximumDeletedPercent, settings.MinimumDeletionsForPercent);
         var deletions = plan.Count(SyncPlanner.IsDeletion);
-        if (deletions > agreedDeletions && guard.Stops(plan, agreed.Count, agreed.Values.Count(entry => entry.Kind == EntryKind.File)))
+
+        // A file followed by its name is all its link is about: losing it is never usual.
+        var losesNamed = plan.Any(operation => SyncPlanner.IsDeletion(operation) && folder.IsNamed(operation.Path));
+        if (deletions > agreedDeletions && (losesNamed || guard.Stops(plan, agreed.Count, agreed.Values.Count(entry => entry.Kind == EntryKind.File))))
         {
             LogTooManyDeletions(deletions);
             return new SyncResult(0, [], deletions, RunAgain: false) { Conflicts = conflicts };
@@ -55,7 +62,7 @@ internal sealed partial class SyncRound(
         var problems = local.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key)
             .Concat(remote.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key))
             .Distinct(StringComparer.Ordinal)
-            .Where(path => !folder.IsExcluded(path))
+            .Where(path => !folder.IsExcluded(path) && !folder.IsSystemLink(path))
             .Select(path => new SyncProblem(path, "This entry is a link, cannot be read, or has a name one of the two sides cannot hold.", SyncProblemKind.CannotBeHeld))
             .ToList();
         if (plan.Count == 0)
@@ -83,14 +90,58 @@ internal sealed partial class SyncRound(
     // The same as what cannot be read: nothing is done at or below it, and the folders above it stay.
     private void LeaveExcluded(Dictionary<string, LocalEntry> local, Dictionary<string, RemoteEntry> remote)
     {
-        var held = folder.Excluded.Where(path => local.ContainsKey(path) || remote.ContainsKey(path)).ToList();
-        foreach (var path in local.Keys.Concat(remote.Keys).Where(folder.IsExcluded).ToList())
+        var leftOut = local.Keys.Concat(remote.Keys).Where(folder.IsExcluded).ToHashSet(StringComparer.Ordinal);
+        foreach (var path in leftOut)
         {
             local.Remove(path);
             remote.Remove(path);
         }
 
-        held.ForEach(path => local[path] = new LocalEntry(EntryKind.Unavailable));
+        // By the name each side gives them, which may differ from the user's choice by its case.
+        foreach (var path in leftOut.Where(path => !folder.IsExcluded(ParentOf(path))))
+        {
+            local[path] = new LocalEntry(EntryKind.Unavailable);
+        }
+    }
+
+    // A choice is a path. Once a folder above it has another name, what it leaves out would be sent or downloaded as new.
+    private async Task FollowRenamesAsync(Dictionary<string, LocalEntry> local, Dictionary<string, RemoteEntry> remote, Dictionary<string, AgreedEntry> agreed, CancellationToken cancellationToken)
+    {
+        var renamed = folder.Excluded
+            .SelectMany(path => FindRenamed(path, local.Keys, agreed).Concat(FindRenamed(path, remote.Keys, agreed)))
+            .Where(path => !folder.IsExcluded(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (renamed.Count == 0)
+        {
+            return;
+        }
+
+        // Kept before anything is done: a stop in the middle must not forget it.
+        if (OnLeftOut is { } keep)
+        {
+            await keep(renamed, cancellationToken).ConfigureAwait(false);
+        }
+
+        folder.Excluded = [.. folder.Excluded, .. renamed];
+    }
+
+    private static IEnumerable<string> FindRenamed(string leftOut, IReadOnlyCollection<string> side, Dictionary<string, AgreedEntry> agreed)
+    {
+        // The highest folder above it that both sides had, and that this one no longer has.
+        var gone = string.Empty;
+        for (var above = ParentOf(leftOut); above.Length > 0; above = ParentOf(above))
+        {
+            gone = side.Contains(above, StringComparer.OrdinalIgnoreCase) ? gone : above;
+        }
+
+        if (gone.Length == 0 || !agreed.Keys.Contains(gone, StringComparer.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
+        var below = leftOut[gone.Length..];
+        return side.Where(path => path.Length > below.Length && path.EndsWith(below, StringComparison.OrdinalIgnoreCase) && !agreed.ContainsKey(path[..^below.Length]));
     }
 
     // What both sides agreed on, without what an accident on this computer makes doubtful.
@@ -103,10 +154,8 @@ internal sealed partial class SyncRound(
         }
 
         // Taken back later, an excluded folder is compared as a new one.
-        foreach (var path in folder.Excluded)
-        {
-            database.ForgetAgreedBelow(path);
-        }
+        // So is a file followed again after it was not.
+        database.ForgetAgreed(path => folder.IsExcluded(path) || !folder.IsFollowed(path));
 
         // Once its disk goes away, the place it is mounted on is an empty folder: its files must not look deleted.
         foreach (var disk in otherDisks)

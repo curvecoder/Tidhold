@@ -11,11 +11,12 @@ using Tidhold.Sync.Rounds;
 namespace Tidhold.Sync.Desktop.Features.Review;
 
 /// <summary>A file kept twice, because both sides changed it.</summary>
+/// <param name="Link">Link of the folder that holds it.</param>
 /// <param name="Path">Path of the version set aside.</param>
 /// <param name="Name">Name of the file.</param>
 /// <param name="Copy">Name of the version set aside.</param>
 /// <param name="Icon">Icon of its kind.</param>
-public sealed record ConflictRow(string Path, string Name, string Copy, IconKind Icon);
+public sealed record ConflictRow(string Link, string Path, string Name, string Copy, IconKind Icon);
 
 /// <summary>A file left alone.</summary>
 /// <param name="Name">Name of the file.</param>
@@ -28,11 +29,24 @@ public sealed record ProblemRow(string Name, string Folder, IconKind Icon, strin
     public bool HasFolder => Folder.Length > 0;
 }
 
+/// <summary>Deletions that wait for an agreement.</summary>
+/// <param name="Link">Link of the folder.</param>
+/// <param name="Count">How many.</param>
+/// <param name="Text">The number, in the language of the interface.</param>
+/// <param name="Folder">The folder when there are several, or empty.</param>
+public sealed record DeletionRow(string Link, int Count, string Text, string Folder)
+{
+    public bool HasFolder => Folder.Length > 0;
+}
+
 /// <summary>What waits for the user: deletions to agree to, conflicts, and files left alone.</summary>
 public sealed partial class ReviewViewModel : ObservableObject
 {
     private readonly ISyncHost _host;
     private readonly IDesk _desk;
+
+    // What the user decided since the last round of a link. The next one tells what is left.
+    private readonly Dictionary<string, (SyncStatus Status, HashSet<string> Paths)> _decided = new(StringComparer.Ordinal);
 
     internal ReviewViewModel(ISyncHost host, IDesk desk)
     {
@@ -45,10 +59,7 @@ public sealed partial class ReviewViewModel : ObservableObject
 
     public ObservableCollection<ProblemRow> Problems { get; } = [];
 
-    /// <summary>Deletions that wait for an agreement, or 0.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDeletions), nameof(DeletionsText), nameof(IsEmpty))]
-    public partial int Deletions { get; private set; }
+    public ObservableCollection<DeletionRow> Deletions { get; } = [];
 
     /// <summary>Told when a conflict could not be ended.</summary>
     [ObservableProperty]
@@ -57,9 +68,7 @@ public sealed partial class ReviewViewModel : ObservableObject
 
     public bool HasNotice => Notice.Length > 0;
 
-    public bool HasDeletions => Deletions > 0;
-
-    public string DeletionsText => UserText.Of("review.deletions", Deletions);
+    public bool HasDeletions => Deletions.Count > 0;
 
     public bool HasConflicts => Conflicts.Count > 0;
 
@@ -68,34 +77,16 @@ public sealed partial class ReviewViewModel : ObservableObject
     public bool IsEmpty => !HasDeletions && !HasConflicts && !HasProblems;
 
     /// <summary>Number of things to look at, for the side bar.</summary>
-    public int Count => Conflicts.Count + Problems.Count + (HasDeletions ? 1 : 0);
+    public int Count => Conflicts.Count + Problems.Count + Deletions.Count;
 
     internal void Show()
     {
-        // Nothing can be decided while no round runs, and what waited may be about another link.
-        if (_host.IsPaused || _host.Profile is null)
-        {
-            Clear();
-            return;
-        }
-
-        // A round that begins does not know yet what is left: the list of the last one stays.
-        if (_host.Status is not { State: not SyncState.Working } status)
-        {
-            return;
-        }
-
-        Deletions = status.Deletions;
-        Replace(Conflicts, status.Conflicts.Select(RowOf));
-        Replace(Problems, status.Problems.Select(RowOf));
-        OnPropertyChanged(string.Empty);
-    }
-
-    private void Clear()
-    {
-        (Deletions, Notice) = (0, string.Empty);
-        Conflicts.Clear();
-        Problems.Clear();
+        // Nothing waits for a link that is paused. While a round runs, the list of the last one stays.
+        var waiting = _host.Links.Where(link => link.Settled is not null).Select(link => (Link: link, Status: link.Settled ?? throw new InvalidOperationException("Only settled links are kept."))).ToList();
+        Replace(Deletions, waiting.Where(each => each.Status.Deletions > 0 && !IsDecided(each.Link, each.Status, string.Empty)).Select(each => RowOf(each.Link, each.Status.Deletions)));
+        Replace(Conflicts, waiting.SelectMany(each => each.Status.Conflicts.Where(path => !IsDecided(each.Link, each.Status, path)).Select(path => RowOf(each.Link, path))));
+        Replace(Problems, waiting.SelectMany(each => each.Status.Problems.Select(problem => RowOf(each.Link, problem))));
+        Notice = waiting.Count > 0 ? Notice : string.Empty;
         OnPropertyChanged(string.Empty);
     }
 
@@ -106,27 +97,43 @@ public sealed partial class ReviewViewModel : ObservableObject
     private Task KeepOriginalAsync(ConflictRow row) => EndAsync(row, keepCopy: false);
 
     [RelayCommand]
-    private Task ShowInFolderAsync(ConflictRow row) => _host.Profile is { } profile
+    private Task ShowInFolderAsync(ConflictRow row) => Find(row.Link) is { Profile: var profile }
         ? _desk.OpenFolderAsync(Path.GetDirectoryName(Path.Combine(profile.Folder, row.Path.Replace('/', Path.DirectorySeparatorChar))) ?? profile.Folder)
         : Task.CompletedTask;
 
     [RelayCommand]
-    private void AgreeToDeletions()
+    private void AgreeToDeletions(DeletionRow row)
     {
-        _host.AgreeToDeletions(Deletions);
-        Deletions = 0;
+        _host.AgreeToDeletions(row.Link, row.Count);
+        Decide(row.Link, string.Empty);
+    }
+
+    private ISyncLink? Find(string name) => _host.Links.FirstOrDefault(link => string.Equals(link.Name, name, StringComparison.Ordinal));
+
+    private bool IsDecided(ISyncLink link, SyncStatus status, string path) =>
+        _decided.TryGetValue(link.Name, out var decided) && ReferenceEquals(decided.Status, status) && decided.Paths.Contains(path);
+
+    private void Decide(string name, string path)
+    {
+        if (Find(name)?.Settled is { } status)
+        {
+            var paths = _decided.TryGetValue(name, out var decided) && ReferenceEquals(decided.Status, status) ? decided.Paths : new HashSet<string>(StringComparer.Ordinal);
+            paths.Add(path);
+            _decided[name] = (status, paths);
+        }
+
+        Show();
     }
 
     private async Task EndAsync(ConflictRow row, bool keepCopy)
     {
         try
         {
-            var isEnded = await _host.EndConflictAsync(row.Path, keepCopy).ConfigureAwait(true);
+            var isEnded = await _host.EndConflictAsync(row.Link, row.Path, keepCopy).ConfigureAwait(true);
             Notice = isEnded ? string.Empty : UserText.Of("review.changedMeanwhile", row.Name);
             if (isEnded)
             {
-                Conflicts.Remove(row);
-                OnPropertyChanged(string.Empty);
+                Decide(row.Link, row.Path);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -140,16 +147,20 @@ public sealed partial class ReviewViewModel : ObservableObject
         }
     }
 
-    private static ConflictRow RowOf(string path)
+    private DeletionRow RowOf(ISyncLink link, int count) =>
+        new(link.Name, count, UserText.Of("review.deletions", count), _host.Links.Count > 1 ? link.Profile.Folder : string.Empty);
+
+    private static ConflictRow RowOf(ISyncLink link, string path)
     {
         var name = NameOf(ConflictName.OriginalOf(path) ?? path);
-        return new ConflictRow(path, name, NameOf(path), IconCatalog.OfFile(name));
+        return new ConflictRow(link.Name, path, name, NameOf(path), IconCatalog.OfFile(name));
     }
 
-    private static ProblemRow RowOf(SyncProblem problem)
+    private static ProblemRow RowOf(ISyncLink link, SyncProblem problem)
     {
-        var name = NameOf(problem.Path);
-        var folder = problem.Path.Length > name.Length ? problem.Path[..^(name.Length + 1)] : string.Empty;
+        var path = AllLinks.PathIn(link.Profile, problem.Path);
+        var name = NameOf(path);
+        var folder = path.Length > name.Length ? path[..^(name.Length + 1)] : string.Empty;
         var kind = problem.Kind.ToString();
         var detail = problem.Kind == SyncProblemKind.CannotBeHeld ? string.Empty : problem.Reason;
         return new ProblemRow(name, folder, IconCatalog.OfFile(name), UserText.Of("reason." + char.ToLowerInvariant(kind[0]) + kind[1..]), detail);

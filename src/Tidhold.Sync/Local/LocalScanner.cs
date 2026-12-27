@@ -14,7 +14,7 @@ internal static class LocalScanner
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                foreach (var info in next.Folder.EnumerateFileSystemInfos().Where(info => !names.IsIgnored(info.Name)))
+                foreach (var info in next.Folder.EnumerateFileSystemInfos().Where(info => !names.IsIgnored(info.Name) && (next.Path.Length > 0 || folder.IsFollowed(info.Name))))
                 {
                     var path = next.Path.Length == 0 ? info.Name : $"{next.Path}/{info.Name}";
                     var entry = otherDisks.Contains(info.FullName) ? new LocalEntry(EntryKind.Unavailable) : Describe(info, path, names);

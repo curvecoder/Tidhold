@@ -42,4 +42,5 @@ public enum IconKind
     ArrowUp,
     ArrowDown,
     Check,
+    Ellipsis,
 }

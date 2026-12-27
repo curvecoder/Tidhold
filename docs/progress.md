@@ -382,3 +382,11 @@
 - The WebDAV fuzzer now covers the routes of `/dav-sync`, except the event stream. An internal error reported by ZAP counts as high, no longer low.
 - Dependabot waits seven days before it offers a new version. Security updates do not wait.
 - Final scans of the corrected code: nothing at medium or above left open. Nuclei once ended without testing anything and still counted as run: an empty `nuclei.jsonl` must fail the scan (to do).
+
+## 2026-12-27: several folders in Tidhold Sync (T59)
+
+- One independent link per folder (ADR 0061). `FolderServer` shows the engine one folder of Tidhold as the top. Page **Folders** in the application, commands `add`, `list`, `change`, `remove`, `leave-out` and `take-back`.
+- An independent review found six serious defects before the commit. Ten cases were reproduced by a failing test first. The agreement on a left-out path is now forgotten when the choice is saved, which 0.12.0 does only at the next round.
+- `FolderPair.Excluded` is null to keep the choices of the link, and a list to replace them.
+- Known limit: a linked folder renamed in Tidhold is downloaded by the main link under its new name.
+- Next version: the scan must fail on an empty Nuclei report. The install script fix `9cbff30` ships with it.

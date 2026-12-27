@@ -1,0 +1,95 @@
+using Tidhold.Sync.Local;
+using Tidhold.Sync.Profiles;
+using Tidhold.Sync.Remote;
+
+namespace Tidhold.Sync.Cli;
+
+/// <summary>The commands that add, show, change and remove linked folders (ADR 0061).</summary>
+internal sealed class FolderCommands(ProfileLinker linker, LocalNames names, TextWriter output)
+{
+    /// <summary>The main link and those added to it, or only the one of a folder when it is given.</summary>
+    public async Task<IReadOnlyList<(string Name, SyncProfile Profile)>> FindAsync(string main, string folder, CancellationToken cancellationToken)
+    {
+        if (await linker.LoadAsync(main, cancellationToken).ConfigureAwait(false) is not { } profile)
+        {
+            return [];
+        }
+
+        var all = (await linker.LoadAddedAsync(main, cancellationToken).ConfigureAwait(false)).Prepend((main, profile));
+        if (folder.Length == 0)
+        {
+            return [.. all];
+        }
+
+        var wanted = Path.TrimEndingDirectorySeparator(LinkResolver.Resolve(Path.GetFullPath(folder)));
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return [.. all.Where(link => string.Equals(link.Item2.Folder, wanted, comparison))];
+    }
+
+    public async Task<LinkProblem?> RunAsync(SyncCommandLine command, CancellationToken cancellationToken)
+    {
+        if (command.Verb == SyncVerb.Add)
+        {
+            var (_, refused) = await linker.AddAsync(command.Profile, new FolderPair(command.Folder, command.RemoteFolder ?? string.Empty, command.Files), cancellationToken).ConfigureAwait(false);
+            return await TellAsync(refused, $"{command.Folder} is now synchronised with {command.RemoteFolder} in Tidhold.").ConfigureAwait(false);
+        }
+
+        var links = await FindAsync(command.Profile, command.Folder, cancellationToken).ConfigureAwait(false);
+        if (links.Count == 0)
+        {
+            return new LinkProblem(LinkProblemKind.NotLinked, command.Folder.Length > 0 ? command.Folder : command.Profile);
+        }
+
+        var (name, profile) = links[0];
+        switch (command.Verb)
+        {
+            case SyncVerb.List:
+                await ListAsync(links).ConfigureAwait(false);
+                return null;
+            case SyncVerb.Change:
+                var pair = new FolderPair(command.NewFolder, command.RemoteFolder ?? profile.RemoteFolder, profile.Files);
+                return await TellAsync(await linker.ChangeAsync(name, pair, cancellationToken).ConfigureAwait(false), $"The link now goes with {command.NewFolder}.").ConfigureAwait(false);
+            case SyncVerb.Remove:
+                var (_, problem) = await linker.RemoveAsync(name, cancellationToken).ConfigureAwait(false);
+                return await TellAsync(problem, $"{profile.Folder} is no longer synchronised. The files stay where they are.").ConfigureAwait(false);
+            default:
+                return await LeaveOutAsync(name, profile, command, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<LinkProblem?> LeaveOutAsync(string name, SyncProfile profile, SyncCommandLine command, CancellationToken cancellationToken)
+    {
+        if (RemotePaths.Read(command.Path, names) is not { Length: > 0 } path)
+        {
+            return new LinkProblem(LinkProblemKind.RemoteFolderNotValid, command.Path);
+        }
+
+        var others = profile.ExcludedFolders.Where(excluded => !string.Equals(excluded, path, StringComparison.OrdinalIgnoreCase));
+        var isLeftOut = command.Verb == SyncVerb.LeaveOut;
+        var problem = await linker.ExcludeAsync(name, [.. isLeftOut ? others.Append(path) : others], cancellationToken).ConfigureAwait(false);
+        return await TellAsync(problem, isLeftOut ? $"{path} is left out, from the next start." : $"{path} is synchronised again, from the next start.").ConfigureAwait(false);
+    }
+
+    private async Task ListAsync(IEnumerable<(string Name, SyncProfile Profile)> links)
+    {
+        foreach (var (_, profile) in links)
+        {
+            var remote = profile.RemoteFolder.Length > 0 ? profile.RemoteFolder : "all the files";
+            await output.WriteLineAsync(PlainText.Of($"{profile.Folder} = {remote}")).ConfigureAwait(false);
+            foreach (var line in profile.Files.Select(file => $"  only {file}").Concat(profile.ExcludedFolders.Select(path => $"  without {path}")))
+            {
+                await output.WriteLineAsync(PlainText.Of(line)).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task<LinkProblem?> TellAsync(LinkProblem? problem, string done)
+    {
+        if (problem is null)
+        {
+            await output.WriteLineAsync(PlainText.Of(done)).ConfigureAwait(false);
+        }
+
+        return problem;
+    }
+}

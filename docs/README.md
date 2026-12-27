@@ -12,8 +12,8 @@ Each page exists in English (`page.md`) and in French (`page.fr.md`), with the s
   deleted from one place.
 - [Back up a phone's photos](guides/photo-backup.md): installing Tidhold on a phone and backing up its photos over
   WebDAV.
-- [Synchronise a folder with Tidhold Sync](guides/tidhold-sync.md): install the application on Windows or Linux, link a
-  folder, and what happens when a file changes on both sides.
+- [Synchronise your folders with Tidhold Sync](guides/tidhold-sync.md): install the application on Windows or Linux, choose the
+  folders and files to synchronise, and what happens when a file changes on both sides.
 - [Sync a KeePass database](guides/keepass.md): one database on a computer and phones, with an app password limited to
   its folder, and what happens on a conflict.
 - [Sync calendars and contacts](guides/calendars-and-contacts.md): CalDAV and CardDAV with DAVx5 on Android, iPhone,

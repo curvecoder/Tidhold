@@ -2,6 +2,7 @@ using Tidhold.Sync.Desktop.Link;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
+using Tidhold.Sync.State;
 
 namespace Tidhold.Sync.Desktop.Design;
 
@@ -31,8 +32,6 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
         Conflicts = ["Budget familial (conflict PC 2026-12-26 11-05-12).ods"],
     };
 
-    public LinkProblem? Problem { get; init; }
-
     public string? Failure => null;
 
     public bool IsPaused { get; init; }
@@ -48,7 +47,17 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
         new(SyncAction.DeleteLocal, "Notes.txt", string.Empty, At(9, 12)),
     ];
 
-    public IReadOnlyList<string> TopFolders { get; } = ["Archives", "Papiers", "Vacances"];
+    /// <summary>Folders added to the main one.</summary>
+    public IReadOnlyList<ISyncLink> Added { get; init; } = [];
+
+    /// <summary>A folder and a file with places of their own.</summary>
+    public static IReadOnlyList<ISyncLink> SeveralFolders =>
+    [
+        new SampleLink("photos", ProfileOf("D:\\Photos") with { RemoteFolder = "Photos", ExcludedFolders = ["Brouillons"] }, new SyncStatus(SyncState.UpToDate, [], LastSuccess: At(14, 31))),
+        new SampleLink("keys", ProfileOf(Home("Documents")) with { Files = ["Mots de passe.kdbx"] }, new SyncStatus(SyncState.UpToDate, [], LastSuccess: At(14, 30))),
+    ];
+
+    public IReadOnlyList<ISyncLink> Links => ReadLinks();
 
     public SyncSettings Settings { get; } = new();
 
@@ -66,27 +75,41 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public bool IsReachable { get; init; } = true;
 
-    public SyncProgress? ReadProgress() => Progress;
-
     public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);
 
-    public Task PauseAsync() => Task.CompletedTask;
+    public Task PauseAsync(string? link = null) => Task.CompletedTask;
 
-    public Task ResumeAsync() => Task.CompletedTask;
+    public Task ResumeAsync(string? link = null) => Task.CompletedTask;
 
     public void Synchronise()
     {
         // A sample has nothing to synchronise.
     }
 
-    public void AgreeToDeletions(int count)
+    public void AgreeToDeletions(string link, int count)
     {
         // A sample has nothing to delete.
     }
 
-    public Task<bool> EndConflictAsync(string path, bool keepCopy) => Task.FromResult(true);
+    public Task<bool> EndConflictAsync(string link, string path, bool keepCopy) => Task.FromResult(true);
 
-    public Task ExcludeAsync(IReadOnlyList<string> folders) => Task.CompletedTask;
+    public Task<IReadOnlyList<KnownEntry>> ListAsync(string link, string folder) => Task.FromResult<IReadOnlyList<KnownEntry>>(folder switch
+    {
+        "" when string.Equals(link, "photos", StringComparison.Ordinal) =>
+            [new KnownEntry("2025", IsFolder: true), new KnownEntry("2026", IsFolder: true), new KnownEntry("Brouillons", IsFolder: true), new KnownEntry("Couverture.jpg", IsFolder: false)],
+        "" => [new KnownEntry("Archives", IsFolder: true), new KnownEntry("Papiers", IsFolder: true), new KnownEntry("Photos", IsFolder: true), new KnownEntry("Budget familial.ods", IsFolder: false)],
+        "Photos" => [new KnownEntry("Photos/2025", IsFolder: true), new KnownEntry("Photos/2026", IsFolder: true)],
+        "2026" => [new KnownEntry("2026/Vacances", IsFolder: true), new KnownEntry("2026/Anniversaire.jpg", IsFolder: false)],
+        _ => [],
+    });
+
+    public Task<LinkProblem?> AddAsync(FolderPair pair, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);
+
+    public Task<LinkProblem?> ChangeAsync(string link, FolderPair pair, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);
+
+    public Task<LinkProblem?> RemoveAsync(string link) => Task.FromResult<LinkProblem?>(null);
+
+    public Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> paths) => Task.FromResult<LinkProblem?>(null);
 
     public Task<LinkProblem?> ChangePasswordAsync(string password, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);
 
@@ -97,6 +120,8 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     public Task<LinkProblem?> DisconnectAsync() => Task.FromResult<LinkProblem?>(null);
 
     public Task<string?> PickFolderAsync(string title) => Task.FromResult<string?>(null);
+
+    public Task<string?> PickFileAsync(string title) => Task.FromResult<string?>(null);
 
     public Task OpenFolderAsync(string folder) => Task.CompletedTask;
 
@@ -121,6 +146,12 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     }
 
     public static string Home(params string[] names) => string.Join('\\', ["C:", "Users", "Camille", .. names]);
+
+    private IReadOnlyList<ISyncLink> ReadLinks() => Profile is null
+        ? []
+        : [new SampleLink(SyncProfile.DefaultName, Profile, Status) { IsPaused = IsPaused, Changes = Changes, Progress = Progress }, .. Added];
+
+    private static SyncProfile ProfileOf(string folder) => new(new UriBuilder(Uri.UriSchemeHttps, "cloud.example.org").Uri, "camille", folder, "PC") { Main = SyncProfile.DefaultName };
 
     private static DateTimeOffset At(int hour, int minute) => new(2026, 12, 26, hour, minute, 0, TimeSpan.Zero);
 }
