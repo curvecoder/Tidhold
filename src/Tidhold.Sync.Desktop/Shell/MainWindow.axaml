@@ -17,7 +17,7 @@
         <Border IsVisible="{Binding IsLinked}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,1,0" Padding="12,16" Width="248">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="8,4,8,16">
-                    <icons:SiteIcon Classes="accent" Kind="Folder" Width="24" Height="24" />
+                    <icons:SiteIcon Classes="accent" Kind="Logo" Width="24" Height="24" />
                     <TextBlock Text="Tidhold Sync" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
 

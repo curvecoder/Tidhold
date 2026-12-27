@@ -12,7 +12,7 @@ internal static class AppIcon
 
     public static WindowIcon Create(IBrush hue)
     {
-        var icon = new SiteIcon { Kind = IconKind.Folder, Foreground = hue, Detail = Brushes.White, Width = Size, Height = Size };
+        var icon = new SiteIcon { Kind = IconKind.Logo, Foreground = hue, Detail = Brushes.White, Width = Size, Height = Size };
         icon.Measure(new Size(Size, Size));
         icon.Arrange(new Rect(0, 0, Size, Size));
         using var bitmap = new RenderTargetBitmap(new PixelSize(Size, Size));

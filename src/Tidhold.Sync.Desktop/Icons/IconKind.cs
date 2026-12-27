@@ -3,6 +3,7 @@ namespace Tidhold.Sync.Desktop.Icons;
 /// <summary>The drawings of icons.json, by the name the site gives them.</summary>
 public enum IconKind
 {
+    Logo,
     Folder,
     File,
     Document,

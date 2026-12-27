@@ -59,6 +59,8 @@ const folder: IconShape[] = [
 ]
 
 export const iconShapes = {
+  // The mark of Tidhold: its folder with the initial. The favicon and the icons of the applications are drawn from it.
+  logo: [folder[0], { part: 'detail', d: 'M7.8 10h8.4v2.1h-3.1v5.1h-2.2v-5.1H7.8z' }],
   folder,
   file: page,
   document: [...page, { part: 'detail-line', d: 'M8 13h8M8 16h6' }],
@@ -150,6 +152,7 @@ export type IconName = keyof typeof iconShapes
 
 /** The hue each icon takes unless a screen gives another: one per file kind and one per section of the side bar. */
 export const defaultTones: Record<IconName, Tone> = {
+  logo: 'accent',
   folder: 'yellow',
   file: 'neutral',
   document: 'blue',

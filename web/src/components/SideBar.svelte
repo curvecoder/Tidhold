@@ -73,7 +73,7 @@
 {/snippet}
 
 <h1 class="brand">
-  <a href="#/"><Icon name="folder" tone="accent" size={24} />Tidhold</a>
+  <a href="#/"><Icon name="logo" size={24} />Tidhold</a>
 </h1>
 <nav aria-label={t('app.nav.label')}>
   <ul>
