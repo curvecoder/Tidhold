@@ -1,5 +1,6 @@
 extern alias desktop;
 
+using System.Collections.Concurrent;
 using AwesomeAssertions;
 using desktop::Tidhold.Sync.Desktop.Link;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -154,6 +155,90 @@ public sealed class SyncHostTests : IDisposable
     }
 
     [Fact]
+    public async Task Host_WhenAFolderHasNothingToDoWithTheOthers_DoesNotStopThem()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await using var host = await HostWithTwoFoldersAsync(factory, ana, "Documents");
+        var stopped = StoppedLinksOf(host);
+        var other = Directory.CreateDirectory(Path.Combine(_place.FullName, "music", "live")).Parent?.FullName ?? string.Empty;
+
+        (await host.AddAsync(new FolderPair(other, "Music", []), Token)).Should().BeNull();
+        var added = host.Links.Single(link => string.Equals(link.Profile.Folder, other, StringComparison.Ordinal)).Name;
+        (await host.ChangeAsync(added, new FolderPair(other, "Songs", []) { Excluded = ["live"] }, Token)).Should().BeNull();
+        (await host.RemoveAsync(added)).Should().BeNull();
+
+        stopped.Should().NotContain(name => !string.Equals(name, added, StringComparison.Ordinal), "their comparison would start again from the beginning");
+    }
+
+    [Fact]
+    public async Task Host_WhenAFolderIsRefused_StopsNoOther()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await using var host = await HostWithTwoFoldersAsync(factory, ana, string.Empty);
+        var stopped = StoppedLinksOf(host);
+
+        ((await host.AddAsync(new FolderPair(Path.Combine(_place.FullName, "music"), "Pictures", []), Token))?.Kind).Should().Be(LinkProblemKind.RemoteFolderShared);
+
+        stopped.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Host_WhenAChangeFailsAfterItStoppedAnother_StartsThatOneAgain()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        (await ana.UploadAsync("Music")).Dispose();
+        await using var host = await HostWithTwoFoldersAsync(factory, ana, string.Empty);
+        var stopped = StoppedLinksOf(host);
+        var music = Directory.CreateDirectory(Path.Combine(_place.FullName, "music")).FullName;
+
+        ((await host.AddAsync(new FolderPair(music, "Music", []), Token))?.Kind).Should().Be(LinkProblemKind.RemoteFolderIsFile);
+
+        stopped.Should().Equal(SyncProfile.DefaultName);
+        await UntilAsync(() => host.Links.Count == 2 && host.Links.All(link => link.Settled is not null));
+    }
+
+    [Fact]
+    public async Task Host_WhenTheWindowHasItsOwnThread_StopsTheOtherFolderThere()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var pictures = Directory.CreateDirectory(Path.Combine(_place.FullName, "pictures")).FullName;
+        using var window = new WindowThread();
+
+        await window.RunAsync(async () =>
+        {
+            await using var host = new SyncHost(Places, (_, _) => factory.Server.CreateHandler(), window.Post, NullLoggerFactory.Instance);
+            (await host.ConnectAsync("https://localhost", "ana", Folder, password, Token)).Should().BeNull();
+            (await host.AddAsync(new FolderPair(pictures, "Pictures", []), Token)).Should().BeNull();
+            (await host.RemoveAsync(host.Links[1].Name)).Should().BeNull();
+            host.Links.Should().ContainSingle();
+        }).WaitAsync(TimeSpan.FromSeconds(30), Token);
+    }
+
+    [Fact]
+    public async Task Host_WhenTheFolderIsTakenFromTheMainOne_StopsOnlyThatOne()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await using var host = await HostWithTwoFoldersAsync(factory, ana, string.Empty);
+        Directory.CreateDirectory(FileOf("music"));
+        await File.WriteAllTextAsync(FileOf("music/a.mp3"), "one", Token);
+        await UntilAsync(() => ChangesOf(host).Any(change => string.Equals(change.Path, "music/a.mp3", StringComparison.Ordinal)));
+        var stopped = StoppedLinksOf(host);
+
+        (await host.AddAsync(new FolderPair(FileOf("music"), "Songs", []), Token)).Should().BeNull();
+
+        stopped.Should().Equal(SyncProfile.DefaultName);
+        await UntilAsync(async () => (await ana.NamesAsync("Songs")).Contains("a.mp3", StringComparer.Ordinal));
+        await UntilAsync(() => host.Links.All(link => link.Status?.State == SyncState.UpToDate));
+        (await ana.NamesAsync("music")).Should().Equal(["a.mp3"], "what the main folder no longer follows is not deleted");
+    }
+
+    [Fact]
     public async Task Host_WhenDisconnected_ForgetsTheLinkAndKeepsTheFiles()
     {
         using var factory = new TidholdServerFactory();
@@ -242,6 +327,66 @@ public sealed class SyncHostTests : IDisposable
             }
 
             return await _inner.SendAsync(request, cancellationToken);
+        }
+    }
+
+    private async Task<SyncHost> HostWithTwoFoldersAsync(TidholdServerFactory factory, ShareTestSession ana, string mainFolder)
+    {
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var pictures = Directory.CreateDirectory(Path.Combine(_place.FullName, "pictures")).FullName;
+        var host = Host(factory);
+        (await host.ConnectAsync("https://localhost", "ana", Folder, password, Token, mainFolder)).Should().BeNull();
+        (await host.AddAsync(new FolderPair(pictures, "Pictures", []), Token)).Should().BeNull();
+        await UntilAsync(() => host.Links.All(link => link.Settled is not null));
+        return host;
+    }
+
+    // What a link knew is forgotten when it stops, and told again only at the end of its next round.
+    private static HashSet<string> StoppedLinksOf(SyncHost host)
+    {
+        var stopped = new HashSet<string>(StringComparer.Ordinal);
+        var known = host.Links.Select(link => link.Name).ToHashSet(StringComparer.Ordinal);
+        host.Updated += (_, _) => stopped.UnionWith(host.Links.Where(link => known.Contains(link.Name) && link.Settled is null).Select(link => link.Name));
+        return stopped;
+    }
+
+    /// <summary>A thread that runs what is posted to it one by one, as the one of a window does.</summary>
+    private sealed class WindowThread : SynchronizationContext, IDisposable
+    {
+        private readonly BlockingCollection<Action> _posted = [];
+        private readonly Thread _thread;
+
+        public WindowThread()
+        {
+            _thread = new Thread(Run) { IsBackground = true };
+            _thread.Start();
+        }
+
+        public void Post(Action action) => _posted.Add(action);
+
+        public override void Post(SendOrPostCallback d, object? state) => _posted.Add(() => d(state));
+
+        public Task RunAsync(Func<Task> action)
+        {
+            var started = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Post(() => started.SetResult(action()));
+            return started.Task.Unwrap();
+        }
+
+        public void Dispose()
+        {
+            _posted.CompleteAdding();
+            _thread.Join();
+            _posted.Dispose();
+        }
+
+        private void Run()
+        {
+            SetSynchronizationContext(this);
+            foreach (var action in _posted.GetConsumingEnumerable())
+            {
+                action();
+            }
         }
     }
 

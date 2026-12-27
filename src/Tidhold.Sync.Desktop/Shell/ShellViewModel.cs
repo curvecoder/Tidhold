@@ -111,6 +111,7 @@ public sealed partial class ShellViewModel : ObservableObject
     internal void ShowProgress()
     {
         _overview.ShowProgress();
+        _folders.ShowProgress();
         OnPropertyChanged(nameof(Summary));
     }
 

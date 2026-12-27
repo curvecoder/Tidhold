@@ -115,6 +115,16 @@ it again.
 The main screen shows how many files and how much data have moved, the current file, the speed and the time left. At first
 it says **Comparing files…** without a percentage: the total is known only once both sides are compared.
 
+Several folders are synchronised at the same time, each one file after the other. The numbers at the top count them all.
+Below, each folder that sends or receives files has its own line, with its current file. The **Folders** page also shows
+what each folder is doing.
+
+![Two folders that send files at the same time](../images/sync/moving-folders.en.png)
+
+Adding, changing or removing a folder does not stop those it has nothing in common with. If it takes files from another
+folder or gives some back, that other folder stops for a moment, then compares its files again. Files already sent are not
+sent again. This is always the case for a main folder that follows all your files.
+
 Below, **Recent changes** lists the last files sent, received or deleted. **Hide** removes the list and stops updating it,
 which keeps the page short during a large synchronisation. **Show** brings it back up to date.
 

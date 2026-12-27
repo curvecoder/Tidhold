@@ -9,6 +9,8 @@ namespace Tidhold.Sync.Desktop.Design;
 /// <summary>A synchronisation that never runs, with the family of the user guide. The pages show it as they would a real one.</summary>
 internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 {
+    private const long Megabyte = 1024 * 1024;
+
     public static readonly DateTimeOffset Now = new(2026, 12, 26, 14, 33, 0, TimeSpan.Zero);
 
     public event EventHandler? Updated
@@ -57,6 +59,20 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     [
         new SampleLink("photos", ProfileOf("D:\\Photos") with { RemoteFolder = "Photos", ExcludedFolders = ["Brouillons"] }, new SyncStatus(SyncState.UpToDate, [], LastSuccess: At(14, 31))),
         new SampleLink("keys", ProfileOf(Home("Documents")) with { Files = ["Mots de passe.kdbx"] }, new SyncStatus(SyncState.UpToDate, [], LastSuccess: At(14, 30))),
+    ];
+
+    /// <summary>Two folders that send at the same time, a large file and many small ones, and one that is compared.</summary>
+    public static IReadOnlyList<SampleLink> SeveralMoving =>
+    [
+        new("videos", ProfileOf("D:\\Vidéos") with { RemoteFolder = "Vidéos" }, new SyncStatus(SyncState.Working, [], LastSuccess: Now))
+        {
+            Progress = new SyncProgress(2, 9, 2048 * Megabyte, 9216 * Megabyte, "Vacances/Film de la plage.mp4", IsUpload: true, 310 * Megabyte, 742 * Megabyte, 18 * Megabyte, new TimeSpan(0, 7, 0)),
+        },
+        new("photos", ProfileOf("D:\\Photos") with { RemoteFolder = "Photos" }, new SyncStatus(SyncState.Working, [], LastSuccess: Now))
+        {
+            Progress = new SyncProgress(1310, 4200, 640 * Megabyte, 2150 * Megabyte, "2026/Anniversaire.jpg", IsUpload: true, Megabyte, 3 * Megabyte, 6 * Megabyte, new TimeSpan(0, 5, 0)),
+        },
+        new("papers", ProfileOf(Home("Documents")) with { RemoteFolder = "Papiers" }, new SyncStatus(SyncState.Working, [], LastSuccess: Now)),
     ];
 
     public IReadOnlyList<ISyncLink> Links => ReadLinks();

@@ -68,13 +68,28 @@
                             <TextBlock Grid.Column="1" Classes="secondary small" Text="{Binding Volume}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="2" Classes="secondary small" Text="{Binding Pace}" />
                         </Grid>
-                        <Grid IsVisible="{Binding HasFile}" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,8,0,0">
-                            <icons:SiteIcon Kind="{Binding FileIcon}" Width="20" Height="20" />
-                            <TextBlock Grid.Column="1" Text="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <icons:SiteIcon Grid.Column="2" Kind="{Binding DirectionIcon}" Width="16" Height="16" />
-                            <TextBlock Grid.Column="3" Classes="secondary small" Text="{Binding Direction}" VerticalAlignment="Center" />
-                        </Grid>
-                        <ProgressBar Classes="thin" IsVisible="{Binding IsLargeFile}" Value="{Binding FilePercent}" AutomationProperties.Name="{Binding FileName}" />
+                        <ItemsControl ItemsSource="{Binding Lines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="overview:ProgressLine">
+                                    <StackPanel Margin="0,8,0,0" Spacing="8">
+                                        <Grid IsVisible="{Binding HasFolder}" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,8,0,0">
+                                            <TextBlock Classes="strong small" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1" Classes="secondary small" Text="{Binding Files}" />
+                                        </Grid>
+                                        <Grid IsVisible="{Binding HasFile}" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                                            <icons:SiteIcon Kind="{Binding FileIcon}" Width="20" Height="20" />
+                                            <TextBlock Grid.Column="1" Text="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <icons:SiteIcon Grid.Column="2" Kind="{Binding DirectionIcon}" Width="16" Height="16" />
+                                            <TextBlock Grid.Column="3" Classes="secondary small" Text="{Binding Direction}" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <!-- The place of the bar is kept for the small files, or the page below would move at each large one. -->
+                                        <Panel IsVisible="{Binding HasFile}" Height="4">
+                                            <ProgressBar Classes="thin" IsVisible="{Binding IsLargeFile}" Value="{Binding FilePercent}" AutomationProperties.Name="{Binding FileName}" />
+                                        </Panel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                     </Panel>
                     <Border IsVisible="{Binding NeedsAttention}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="24,12">

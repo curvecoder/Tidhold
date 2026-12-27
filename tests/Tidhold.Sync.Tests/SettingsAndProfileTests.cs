@@ -24,6 +24,39 @@ public sealed class SettingsAndProfileTests
     }
 
     [Fact]
+    public async Task LoadAll_WhenARoundSavesItsLinkMeanwhile_NeverMissesIt()
+    {
+        var folder = Directory.CreateTempSubdirectory("tidhold-profiles-");
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            var places = new SyncPlaces(Path.Combine(folder.FullName, "config"), Path.Combine(folder.FullName, "data"));
+            var profile = new SyncProfile(new Uri("https://localhost/"), "ana", folder.FullName, "PC");
+            await profile.SaveAsync(places.ProfileFile("main"), token);
+
+            var saves = Task.Run(async () =>
+            {
+                for (var save = 0; save < 300; save++)
+                {
+                    await profile.SaveAsync(places.ProfileFile("main"), token);
+                }
+            }, token);
+            var counts = new HashSet<int>();
+            while (!saves.IsCompleted)
+            {
+                counts.Add((await SyncProfile.LoadAllAsync(places, token)).Count);
+            }
+
+            await saves;
+            counts.Should().BeSubsetOf([1]);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void Load_WhenOnlyTheShippedFileIsThere_GivesTheDefaultsOfTheClass() => SettingsLoader.Load(Places).Should().Be(new SyncSettings());
 
     [Fact]

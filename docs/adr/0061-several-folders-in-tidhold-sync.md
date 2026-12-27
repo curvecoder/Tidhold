@@ -34,7 +34,9 @@ of the user's space in Tidhold, at any depth, such as `D:\Pictures` with `Pictur
 - **Removing deletes nothing.** The files stay on both sides, and the main folder goes on leaving that folder out, or it
   would download it at once. The user takes it back in the settings.
 - **Links change at any time.** Each one is added, changed, paused or removed alone, while the others go on. Pointing a link
-  to another folder of Tidhold compares both sides again as a new link does, so it deletes nothing either.
+  to another folder of Tidhold compares both sides again as a new link does, so it deletes nothing either. A change closes
+  only the links it takes something from or gives something back to: the round of a large folder would otherwise start again
+  from the comparison. A main link that follows everything always gives up the folder that is added.
 - **Changing the place** of a folder means moving its files first, then telling Tidhold Sync the new place. The identity kept
   in the folder proves that it is the same one.
 - **What is left out is forgotten at once.** The agreement on a path ends when the choice is saved, not at the next round.

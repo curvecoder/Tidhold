@@ -12,13 +12,12 @@ namespace Tidhold.Sync.Desktop.Features.Folders;
 /// <param name="Name">Name of the folder, or of the files followed alone.</param>
 /// <param name="Folder">Where it is on the computer.</param>
 /// <param name="Remote">What it goes with in Tidhold.</param>
-/// <param name="State">Its state, in the language of the interface.</param>
+/// <param name="Activity">What it does now.</param>
 /// <param name="Icon">Icon of its kind.</param>
-/// <param name="IsTrouble">Whether it does not work.</param>
 /// <param name="IsPaused">Whether the user paused it.</param>
 /// <param name="CanRemove">Whether it may be removed. The last one goes with the account, in the settings.</param>
 /// <param name="Page">The page, whose commands the menu of the row runs.</param>
-public sealed record FolderRow(string Link, string Name, string Folder, string Remote, string State, IconKind Icon, bool IsTrouble, bool IsPaused, bool CanRemove, FoldersViewModel Page)
+public sealed record FolderRow(string Link, string Name, string Folder, string Remote, FolderActivity Activity, IconKind Icon, bool IsPaused, bool CanRemove, FoldersViewModel Page)
 {
     /// <summary>Name of the menu for a screen reader.</summary>
     public string Actions => UserText.Of("folders.actions", Name);
@@ -29,6 +28,7 @@ public sealed partial class FoldersViewModel : ObservableObject
 {
     private readonly ISyncHost _host;
     private readonly IDesk _desk;
+    private readonly Dictionary<string, FolderActivity> _activities = new(StringComparer.Ordinal);
 
     internal FoldersViewModel(ISyncHost host, IDesk desk)
     {
@@ -74,6 +74,26 @@ public sealed partial class FoldersViewModel : ObservableObject
         {
             Rows = rows;
         }
+
+        ShowProgress();
+    }
+
+    internal void ShowProgress()
+    {
+        foreach (var link in _host.Links)
+        {
+            ActivityOf(link).Show(link);
+        }
+    }
+
+    private FolderActivity ActivityOf(ISyncLink link)
+    {
+        if (!_activities.TryGetValue(link.Name, out var activity))
+        {
+            _activities[link.Name] = activity = new FolderActivity();
+        }
+
+        return activity;
     }
 
     [RelayCommand]
@@ -140,16 +160,14 @@ public sealed partial class FoldersViewModel : ObservableObject
     private FolderRow RowOf(ISyncLink link)
     {
         var profile = link.Profile;
-        var state = LinkState.Of(link);
         var isFile = profile.Files.Count > 0;
         return new FolderRow(
             link.Name,
             isFile ? string.Join(", ", profile.Files) : AllLinks.LabelOf(profile),
             profile.Folder,
             RemoteOf(profile),
-            state.Text,
+            ActivityOf(link),
             isFile ? IconCatalog.OfFile(profile.Files[0]) : IconKind.Folder,
-            state.IsTrouble,
             link.IsPaused,
             _host.Links.Count > 1,
             this);

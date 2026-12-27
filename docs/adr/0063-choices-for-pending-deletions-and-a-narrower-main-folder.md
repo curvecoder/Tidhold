@@ -86,7 +86,7 @@ held, so a private folder could not be left out before it was sent.
 
 ### Negative
 - Choosing a folder of Tidhold needs the server to answer.
-- Adding or changing a folder pauses all the others for a moment, since each may have to leave something out.
+- Adding or changing a folder pauses those that have to leave something else out for a moment (ADR 0061).
 
 ### Risks
 - A folder kept without being synchronised has no copy in Tidhold any more. The guide says so.

@@ -133,10 +133,10 @@ public sealed partial class OverviewViewModel : ObservableObject
     internal void ShowProgress()
     {
         ShowChanges();
-        if (IsWorking && AllLinks.ReadProgress(_host.Links) is { } progress)
+        if (IsWorking && AllLinks.ReadMoving(_host.Links) is { Count: > 0 } moving)
         {
             Progress ??= new ProgressViewModel();
-            Progress.Show(progress);
+            Progress.Show(moving, isNamed: _host.Links.Count > 1);
         }
         else
         {

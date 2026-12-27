@@ -22,6 +22,8 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
 
     public SyncProfile Profile { get; set; } = profile;
 
+    public bool IsOpen => _session is not null;
+
     public SyncStatus? Status { get; private set; }
 
     public SyncStatus? Settled { get; private set; }
@@ -96,7 +98,7 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
             session.OnLeftOut = async (paths, token) =>
             {
                 await keep(paths, token).ConfigureAwait(false);
-                Tell(session, () => Profile = Profile with { ExcludedFolders = [.. Profile.ExcludedFolders, .. paths] });
+                Tell(session, () => Profile = Profile with { ExcludedFolders = [.. Profile.ExcludedFolders.Union(paths, StringComparer.OrdinalIgnoreCase)] });
             };
         }
 

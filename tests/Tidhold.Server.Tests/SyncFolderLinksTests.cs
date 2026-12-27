@@ -616,6 +616,25 @@ public sealed class SyncFolderLinksTests : IDisposable
     }
 
     [Fact]
+    public async Task Remove_WhenTheLastRoundOfTheMainOneLeftOutMore_KeepsThatChoice()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var added = await AddAsync(await ConnectAsync(factory, ana), "pictures", "Pictures");
+        var linker = LinkerOf(factory, LeaveOutMoreAsync);
+
+        (await linker.RemoveAsync(added, Token)).Problem.Should().BeNull();
+
+        ((await linker.LoadAsync("main", Token))?.ExcludedFolders).Should().BeEquivalentTo("Pictures", "late");
+
+        async Task LeaveOutMoreAsync(string name)
+        {
+            var profile = await SyncProfile.LoadAsync(Places.ProfileFile(name), Token) ?? throw new InvalidOperationException("The link is there.");
+            await (profile with { ExcludedFolders = ["late"] }).SaveAsync(Places.ProfileFile(name), Token);
+        }
+    }
+
+    [Fact]
     public async Task Connect_WhenADisconnectWasCutShort_StartsAgain()
     {
         using var factory = new TidholdServerFactory();
@@ -651,10 +670,13 @@ public sealed class SyncFolderLinksTests : IDisposable
     private async Task<ProfileLinker> ConnectAsync(TidholdServerFactory factory, ShareTestSession ana, string remoteFolder = "")
     {
         var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
-        var linker = new ProfileLinker(Places, new SyncSettings { SettleTime = TimeSpan.Zero }, _ => factory.Server.CreateHandler(), NullLoggerFactory.Instance);
+        var linker = LinkerOf(factory);
         (await linker.ConnectAsync("main", "https://localhost", "ana", PathOf("main"), () => password, Token, remoteFolder)).Problem.Should().BeNull();
         return linker;
     }
+
+    private ProfileLinker LinkerOf(TidholdServerFactory factory, Func<string, Task>? release = null) =>
+        new(Places, new SyncSettings { SettleTime = TimeSpan.Zero }, _ => factory.Server.CreateHandler(), NullLoggerFactory.Instance, release);
 
     private async Task<string> AddAsync(ProfileLinker linker, string folder, string remote, params string[] files)
     {

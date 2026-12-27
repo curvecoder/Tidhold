@@ -39,7 +39,7 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
 
     private SyncPlaces Places => usual.With(Settings);
 
-    private ProfileLinker Linker => new(Places, Settings, server => createHandler(Settings, server), loggers);
+    private ProfileLinker Linker => new(Places, Settings, server => createHandler(Settings, server), loggers, ReleaseAsync);
 
     /// <summary>Starts the links the user already made.</summary>
     public Task StartAsync(CancellationToken cancellationToken) => AloneAsync(async token =>
@@ -114,14 +114,14 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
 
     public Task<IReadOnlyList<KnownEntry>> BrowseAsync(string folder, CancellationToken cancellationToken) => Linker.BrowseAsync(MainLink, folder, cancellationToken);
 
-    // Each link leaves out what the others take, which it reads when it opens.
+    // Each link leaves out what the others take, which it reads when it opens. The linker closes those that must read it again.
     public Task<LinkProblem?> AddAsync(FolderPair pair, CancellationToken cancellationToken) =>
-        WhileClosedAsync(null, async token => (await Linker.AddAsync(MainLink, pair, token).ConfigureAwait(true)).Problem, cancellationToken);
+        WhileClosedAsync([], async token => (await Linker.AddAsync(MainLink, pair, token).ConfigureAwait(true)).Problem, cancellationToken);
 
     public Task<LinkProblem?> ChangeAsync(string link, FolderPair pair, CancellationToken cancellationToken) =>
-        WhileClosedAsync(null, token => Linker.ChangeAsync(link, pair, token), cancellationToken);
+        WhileClosedAsync([link], token => Linker.ChangeAsync(link, pair, token), cancellationToken);
 
-    public Task<LinkProblem?> RemoveAsync(string link) => WhileClosedAsync(null, async token =>
+    public Task<LinkProblem?> RemoveAsync(string link) => WhileClosedAsync([link], async token =>
     {
         var (isCleared, problem) = await Linker.RemoveAsync(link, token).ConfigureAwait(true);
         return Tell(isCleared, problem);
@@ -195,6 +195,14 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         return problem;
     }
 
+    // Called during a change, from any thread, while the links belong to the one of the window.
+    private async Task ReleaseAsync(string name)
+    {
+        var closing = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        toWindow(() => closing.SetResult(Find(name)?.CloseAsync() ?? Task.CompletedTask));
+        await (await closing.Task.ConfigureAwait(false)).ConfigureAwait(false);
+    }
+
     private async Task<T> AloneAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken)
     {
         if (_life.IsCancellationRequested)
@@ -215,7 +223,7 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
     }
 
-    // Closes the named links, or all of them when there is no name, for the time of a change.
+    // Closes the named links, or all of them when names is null, for the time of a change. Those closed meanwhile open again too.
     private Task<T> WhileClosedAsync<T>(string[]? names, Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken) => AloneAsync(async token =>
     {
         foreach (var link in _links.Where(link => names is null || names.Contains(link.Name, StringComparer.Ordinal)))
@@ -230,10 +238,23 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         finally
         {
             // Not given up with the change: what is on the disk now is what must run.
-            await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+            await ReloadAsync().ConfigureAwait(true);
             await OpenAsync().ConfigureAwait(true);
         }
     }, cancellationToken);
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception exception) when (ExpectedFailure.Is(exception))
+        {
+            // The links known before still open, and what the change answered is still told.
+            LogUnreadable(exception);
+        }
+    }
 
     // Follows the links that are on the disk. Those already there keep their state.
     private async Task LoadAsync(CancellationToken cancellationToken)
@@ -249,7 +270,12 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         foreach (var (name, profile) in main.HasFolder ? added.Prepend((MainLink, main)) : added)
         {
             var link = Find(name) ?? new SyncLink(name, profile, toWindow, () => Updated?.Invoke(this, EventArgs.Empty), _logger);
-            link.Profile = profile;
+            if (!link.IsOpen)
+            {
+                // The round of an open link tells its own changes, which may be newer than what was read.
+                link.Profile = profile;
+            }
+
             links.Add(link);
         }
 

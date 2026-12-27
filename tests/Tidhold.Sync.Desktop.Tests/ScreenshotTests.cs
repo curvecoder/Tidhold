@@ -15,6 +15,13 @@ public sealed class ScreenshotTests
     {
         ["main"] = () => SampleData.Shell,
         ["moving"] = () => SampleData.MovingShell,
+        ["moving-folders"] = () => SampleData.SeveralMovingShell,
+        ["folders-moving"] = () =>
+        {
+            var shell = SampleData.SeveralMovingShell;
+            shell.Select(1);
+            return shell;
+        },
         ["short"] = () => SampleData.ShortShell,
         ["comparing"] = () => SampleData.ComparingShell,
         ["limited"] = () => SampleData.LimitedShell,
@@ -54,6 +61,12 @@ public sealed class ScreenshotTests
     [InlineData("moving", "fr", false)]
     [InlineData("moving", "fr", true)]
     [InlineData("moving", "en", false)]
+    [InlineData("moving-folders", "fr", false)]
+    [InlineData("moving-folders", "fr", true)]
+    [InlineData("moving-folders", "en", false)]
+    [InlineData("folders-moving", "fr", false)]
+    [InlineData("folders-moving", "fr", true)]
+    [InlineData("folders-moving", "en", false)]
     [InlineData("short", "fr", false)]
     [InlineData("short", "fr", true)]
     [InlineData("comparing", "fr", false)]

@@ -122,6 +122,16 @@ L'écran principal montre le nombre de fichiers et le volume déjà transférés
 restant. Au début, il affiche **Comparaison des fichiers…** sans pourcentage : le total n'est connu qu'une fois les deux
 côtés comparés.
 
+Quand vous synchronisez plusieurs dossiers, ils avancent en même temps, chacun un fichier à la fois. Les chiffres du haut
+les additionnent. En dessous, chaque dossier qui envoie ou reçoit des fichiers a sa propre ligne, avec son fichier en cours.
+La page **Dossiers** montre aussi où en est chacun.
+
+![Deux dossiers qui envoient des fichiers en même temps](../images/sync/moving-folders.fr.png)
+
+Ajouter, modifier ou retirer un dossier n'arrête pas ceux qui n'ont rien en commun avec lui. S'il prend des fichiers à un
+autre dossier ou lui en rend, cet autre dossier s'arrête un instant, puis compare de nouveau ses fichiers. Ceux qui sont
+déjà envoyés ne repartent pas. C'est toujours le cas d'un dossier principal qui suit tous vos fichiers.
+
 En dessous, **Changements récents** liste les derniers fichiers envoyés, reçus ou supprimés. Pendant une grosse
 synchronisation, vous pouvez cliquer sur **Masquer** : la liste disparaît et n'est plus mise à jour. **Afficher** la fait
 revenir avec les derniers changements.

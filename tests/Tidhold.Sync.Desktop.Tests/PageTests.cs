@@ -89,6 +89,82 @@ public sealed class PageTests
     });
 
     [Fact]
+    public Task Overview_WhenSeveralFoldersMove_ShowsTheFileOfEachBelowTheTotal() => InEnglishAsync(() =>
+    {
+        var links = SampleHost.SeveralMoving;
+        var overview = OverviewOf(new SampleHost { HasMainFolder = false, Added = links });
+
+        (overview.Progress?.Files).Should().Be("1,312 of 4,209 files", "the total counts them all");
+        var lines = overview.Progress?.Lines ?? [];
+        lines.Select(line => (line.Folder, line.Files, line.FileName, line.IsLargeFile)).Should().Equal(
+            ("Vidéos", "2 of 9 files", "Film de la plage.mp4", true), ("Photos", "1,310 of 4,200 files", "Anniversaire.jpg", false));
+
+        links[1].Progress = links[1].Progress is { } last ? last with { FilesDone = 1311, Path = "2026/Gâteau.jpg" } : null;
+        overview.ShowProgress();
+
+        (overview.Progress?.Lines).Should().Equal(lines, "a line made again at each file would blink");
+        lines[1].FileName.Should().Be("Gâteau.jpg");
+
+        links[0].Progress = null;
+        overview.ShowProgress();
+
+        (overview.Progress?.Lines.Select(line => line.Folder)).Should().Equal("Photos");
+    });
+
+    [Fact]
+    public Task Overview_WhenARoundGoesFromFileToFile_KeepsItsHeight() => InEnglishAsync(() =>
+    {
+        var link = SampleHost.SeveralMoving[0];
+        var shell = new Shell.ShellViewModel(new SampleHost { HasMainFolder = false, Added = [link] }, new SampleHost(), new SampleHost(), TimeProvider.System);
+        var window = new MainWindow { DataContext = shell };
+        window.Show();
+        var large = link.Progress ?? throw new InvalidOperationException("The sample moves files.");
+
+        var heights = new List<double>();
+        foreach (var progress in new[] { large, large with { Path = string.Empty, FileDone = 0, FileSize = 0 }, large with { Path = "Note.txt", FileDone = 0, FileSize = 12 } })
+        {
+            link.Progress = progress;
+            shell.ShowProgress();
+            window.UpdateLayout();
+            heights.Add(window.GetVisualDescendants().OfType<Border>().First(border => border.Classes.Contains("card")).Bounds.Height);
+        }
+
+        heights.Distinct().Should().ContainSingle("the list below would go up and down at each file");
+        heights[0].Should().BePositive();
+        window.Close();
+    });
+
+    [Fact]
+    public Task Overview_WhenOnlyOneFolderIsLinked_DoesNotRepeatItsName() => InEnglishAsync(() =>
+    {
+        var progress = SampleHost.SeveralMoving[0].Progress;
+        var overview = OverviewOf(new SampleHost { Status = new SyncStatus(SyncState.Working, []), Progress = progress });
+
+        (overview.Progress?.Lines).Should().ContainSingle().Which.HasFolder.Should().BeFalse();
+    });
+
+    [Fact]
+    public Task Folders_WhenAFolderMovesFiles_SaysHowFarItIsWithoutMakingTheRowsAgain() => InEnglishAsync(() =>
+    {
+        var links = SampleHost.SeveralMoving;
+        var folders = new Features.Folders.FoldersViewModel(new SampleHost { HasMainFolder = false, Added = links }, new SampleHost());
+        var rows = folders.Rows;
+
+        rows.Select(row => (row.Activity.State, row.Activity.Detail)).Should().Equal(
+            ("Synchronising", "2 of 9 files"), ("Synchronising", "1,310 of 4,200 files"), ("Comparing files…", string.Empty));
+
+        links[0].Progress = links[0].Progress is { } last ? last with { FilesDone = 3 } : null;
+        folders.ShowProgress();
+        links[1].Progress = null;
+        links[1].Status = new SyncStatus(SyncState.UpToDate, []);
+        folders.Show();
+
+        folders.Rows.Should().BeSameAs(rows, "a menu would close under the pointer");
+        rows[0].Activity.Detail.Should().Be("3 of 9 files");
+        (rows[1].Activity.State, rows[1].Activity.IsMoving).Should().Be(("Everything is up to date", false));
+    });
+
+    [Fact]
     public Task Overview_WhenTheServerAsksToWait_SaysSoUntilItGoesOn() => InEnglishAsync(() =>
     {
         var host = new SampleHost { Status = new SyncStatus(SyncState.Working, []), WaitsUntil = SampleHost.Now.AddMinutes(1) };

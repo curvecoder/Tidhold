@@ -51,6 +51,9 @@ public static class SampleData
             128, 2340, 1229 * Megabyte, 8704 * Megabyte, "Vacances/Film de la plage.mp4", IsUpload: true, 310 * Megabyte, 742 * Megabyte, 24 * Megabyte, new TimeSpan(0, 6, 0)),
     });
 
+    /// <summary>Several folders synchronised at the same time.</summary>
+    public static ShellViewModel SeveralMovingShell => ShellOf(new SampleHost { HasMainFolder = false, Added = SampleHost.SeveralMoving });
+
     /// <summary>The first page without its list of recent changes.</summary>
     public static ShellViewModel ShortShell => ShellOf(new SampleHost { Settings = new SyncSettings { ShowRecentChanges = false } });
 

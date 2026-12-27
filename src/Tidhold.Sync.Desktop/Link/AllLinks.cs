@@ -9,27 +9,19 @@ internal static class AllLinks
     /// <summary>The link whose state matters most to the user: one in trouble, then one that waits or works.</summary>
     public static ISyncLink? Leading(IReadOnlyList<ISyncLink> links) => links.OrderBy(Rank).ThenBy(link => link.Status?.LastSuccess).FirstOrDefault();
 
-    /// <summary>Files of every link that moves, or null when none does.</summary>
-    public static SyncProgress? ReadProgress(IEnumerable<ISyncLink> links)
-    {
-        var moving = links.Select(link => link.ReadProgress()).OfType<SyncProgress>().ToList();
-        if (moving.Count < 2)
-        {
-            return moving.FirstOrDefault();
-        }
+    /// <summary>The links that move files, each with how far it is. They work at the same time, each on one file.</summary>
+    public static IReadOnlyList<(ISyncLink Link, SyncProgress Progress)> ReadMoving(IEnumerable<ISyncLink> links) =>
+        [.. links.Select(link => (Link: link, Progress: link.ReadProgress())).SelectMany(pair => pair.Progress is { } progress ? new[] { (pair.Link, progress) } : [])];
 
+    /// <summary>Files of several links counted together. It is about no file in particular.</summary>
+    public static SyncProgress Total(IReadOnlyList<SyncProgress> moving)
+    {
         var speed = moving.Sum(progress => progress.BytesPerSecond);
         var (done, total) = (moving.Sum(progress => progress.BytesDone), moving.Sum(progress => progress.BytesTotal));
-        var isKnown = speed > 0 && moving.TrueForAll(progress => progress.Remaining is not null);
-        return moving[0] with
-        {
-            FilesDone = moving.Sum(progress => progress.FilesDone),
-            FilesTotal = moving.Sum(progress => progress.FilesTotal),
-            BytesDone = done,
-            BytesTotal = total,
-            BytesPerSecond = speed,
-            Remaining = isKnown ? new TimeSpan((long)((double)(total - done) / speed * TimeSpan.TicksPerSecond)) : null,
-        };
+        var isKnown = speed > 0 && moving.All(progress => progress.Remaining is not null);
+        TimeSpan? remaining = isKnown ? new TimeSpan((long)((double)(total - done) / speed * TimeSpan.TicksPerSecond)) : null;
+        return new SyncProgress(
+            moving.Sum(progress => progress.FilesDone), moving.Sum(progress => progress.FilesTotal), done, total, string.Empty, IsUpload: false, 0, 0, speed, remaining);
     }
 
     /// <summary>The last changes of every link, the newest first. Those of an added folder begin with its name.</summary>

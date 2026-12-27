@@ -1,16 +1,13 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using Tidhold.Sync.Desktop.Icons;
+using Tidhold.Sync.Desktop.Link;
 using Tidhold.Sync.Desktop.Texts;
 using Tidhold.Sync.Rounds;
 
 namespace Tidhold.Sync.Desktop.Features.Overview;
 
-/// <summary>How far the synchronisation is, in the words of the page.</summary>
+/// <summary>How far the synchronisation is, in the words of the page: all the folders together, then each one.</summary>
 public sealed partial class ProgressViewModel : ObservableObject
 {
-    // Below it, a file is over before its own bar could be read.
-    private const long LargeFileBytes = 16L * 1024 * 1024;
-
     /// <summary>Share done, from 0 to 100.</summary>
     [ObservableProperty]
     public partial double Percent { get; private set; }
@@ -25,43 +22,40 @@ public sealed partial class ProgressViewModel : ObservableObject
     [ObservableProperty]
     public partial string Pace { get; private set; } = string.Empty;
 
+    /// <summary>A line for each folder that moves files.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasFile))]
-    public partial string FileName { get; private set; } = string.Empty;
+    public partial IReadOnlyList<ProgressLine> Lines { get; private set; } = [];
 
-    [ObservableProperty]
-    public partial IconKind FileIcon { get; private set; }
-
-    [ObservableProperty]
-    public partial IconKind DirectionIcon { get; private set; }
-
-    [ObservableProperty]
-    public partial string Direction { get; private set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial bool IsLargeFile { get; private set; }
-
-    [ObservableProperty]
-    public partial double FilePercent { get; private set; }
-
-    public bool HasFile => FileName.Length > 0;
-
-    internal void Show(SyncProgress progress)
+    /// <summary>Shows how far the links that move files are.</summary>
+    /// <param name="moving">These links.</param>
+    /// <param name="isNamed">Whether there are several folders to tell apart.</param>
+    internal void Show(IReadOnlyList<(ISyncLink Link, SyncProgress Progress)> moving, bool isNamed)
     {
-        // Many small files weigh little: with the bytes alone, the bar would stand still while they go.
-        Percent = progress.BytesTotal > 0 ? Share(progress.BytesDone, progress.BytesTotal) : Share(progress.FilesDone, progress.FilesTotal);
-        Files = UserText.Of("progress.files", progress.FilesDone, progress.FilesTotal);
-        Volume = UserText.Of("progress.volume", UserText.OfSize(progress.BytesDone), UserText.OfSize(progress.BytesTotal));
-        var speed = progress.BytesPerSecond > 0 ? UserText.Of("progress.speed", UserText.OfSize(progress.BytesPerSecond)) : string.Empty;
-        Pace = progress.Remaining is { } remaining ? $"{speed}, {UserText.OfRemaining(remaining)}" : speed;
+        var total = AllLinks.Total([.. moving.Select(pair => pair.Progress)]);
+        Percent = PercentOf(total);
+        Files = FilesOf(total);
+        Volume = UserText.Of("progress.volume", UserText.OfSize(total.BytesDone), UserText.OfSize(total.BytesTotal));
+        var speed = total.BytesPerSecond > 0 ? UserText.Of("progress.speed", UserText.OfSize(total.BytesPerSecond)) : string.Empty;
+        Pace = total.Remaining is { } remaining ? $"{speed}, {UserText.OfRemaining(remaining)}" : speed;
 
-        FileName = progress.Path[(progress.Path.LastIndexOf('/') + 1)..];
-        FileIcon = IconCatalog.OfFile(FileName);
-        DirectionIcon = progress.IsUpload ? IconKind.ArrowUp : IconKind.ArrowDown;
-        Direction = UserText.Of(progress.IsUpload ? "progress.sending" : "progress.receiving");
-        IsLargeFile = progress.FileSize >= LargeFileBytes;
-        FilePercent = Share(progress.FileDone, progress.FileSize);
+        // A line keeps its place while its folder moves files: made again at each look, it would blink.
+        var lines = moving.Select(pair => Lines.FirstOrDefault(line => string.Equals(line.Link, pair.Link.Name, StringComparison.Ordinal)) ?? new ProgressLine(pair.Link.Name)).ToList();
+        foreach (var (line, (link, progress)) in lines.Zip(moving))
+        {
+            line.Show(progress, isNamed ? AllLinks.LabelOf(link.Profile) : string.Empty);
+        }
+
+        if (!lines.SequenceEqual(Lines))
+        {
+            Lines = lines;
+        }
     }
 
-    private static double Share(long done, long total) => total > 0 ? 100.0 * done / total : 0;
+    // Many small files weigh little: with the bytes alone, the bar would stand still while they go.
+    internal static double PercentOf(SyncProgress progress) =>
+        progress.BytesTotal > 0 ? Share(progress.BytesDone, progress.BytesTotal) : Share(progress.FilesDone, progress.FilesTotal);
+
+    internal static string FilesOf(SyncProgress progress) => UserText.Of("progress.files", progress.FilesDone, progress.FilesTotal);
+
+    internal static double Share(long done, long total) => total > 0 ? 100.0 * done / total : 0;
 }
