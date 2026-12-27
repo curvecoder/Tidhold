@@ -23,7 +23,8 @@ Four layers are added.
   methods to the files, shares, calendars and address books of another account. A new route is covered without editing
   the tests.
 - **Static analysis** (`scripts/Test-StaticAnalysis.ps1`), run before each release: Semgrep CE in Docker and CodeQL with
-  its security-extended queries, both on the C# and the TypeScript. A result is fixed or listed with its reason in
+  its security-extended queries, both on the C# and the TypeScript. CodeQL follows a real build of the C# projects: without
+  one it recognised 63% of the calls (changed on 2026-12-27). A result is fixed or listed with its reason in
   `security/accepted-sast.json`.
 - **Mutation testing** of the files that decide access (`stryker-config.json`), run before each release: Stryker.NET
   changes the code of path checks, share and link access and token rights, and the tests must fail on each change.

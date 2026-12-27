@@ -57,7 +57,9 @@ Each faulty input is kept and replayed at each check of the code.
 
 ## Reading the code
 
-- **CodeQL** reports nothing, in the server or in the interface.
+- **CodeQL** reports no flaw, in the server, in Tidhold Sync or in the interface. Its one remark recommends comparing the
+  XML of a WebDAV request with a schema, which the protocol does not allow. Up to 0.12.0 it recognised only two thirds of
+  the C# code. It now follows a real build.
 - **Semgrep** reports seven points. They are false alerts, explained in
   [`security/accepted-sast.json`](../../security/accepted-sast.json).
 - **Dependencies** are compared with published flaws at each check of the code.

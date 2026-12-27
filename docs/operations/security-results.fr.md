@@ -59,7 +59,9 @@ Chaque entrée fautive est conservée et rejouée à chaque vérification du cod
 
 ## La lecture du code
 
-- **CodeQL** ne signale rien, ni dans le serveur ni dans l'interface.
+- **CodeQL** ne signale aucune faille, ni dans le serveur, ni dans Tidhold Sync, ni dans l'interface. Sa seule remarque
+  recommande de comparer le XML d'une requête WebDAV à un schéma, ce que le protocole ne permet pas. Jusqu'à la 0.12.0, il
+  ne reconnaissait que les deux tiers du code C#. Il suit maintenant une vraie compilation.
 - **Semgrep** signale sept points. Ce sont de fausses alertes, expliquées dans
   [`security/accepted-sast.json`](../../security/accepted-sast.json).
 - **Les dépendances** sont comparées aux failles publiées à chaque vérification du code.

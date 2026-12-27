@@ -3,9 +3,10 @@
 Runs the static security analysis of Tidhold's sources with Semgrep CE and CodeQL (ADR 0057).
 
 .DESCRIPTION
-Semgrep CE runs in its Docker image on the whole repository. CodeQL builds a database of the C# sources without
-compiling them and one of the interface's TypeScript, then runs its security-extended queries on both. Every result whose
-rule and file are not listed in security/accepted-sast.json is printed, and the script exits with 1 when there is one.
+Semgrep CE runs in its Docker image on the whole repository. CodeQL follows a real build of the projects under src,
+kept in the output folder, and reads the interface's TypeScript, then runs its security-extended queries on both. Every
+result whose rule and file are not listed in security/accepted-sast.json is printed, and the script exits with 1 when
+there is one.
 Both tools are free. CodeQL is not installed by the script: download the bundle from github.com/github/codeql-action
 releases, check its checksum, and pass the path of codeql.exe (or codeql) with -CodeQL. Outside verify.ps1.
 See docs/operations/security-tests.md.
@@ -51,7 +52,7 @@ if (-not $SkipSemgrep) {
     $configs = $SemgrepConfig | ForEach-Object { "--config"; $_ }
     # Read-only mount: the image only reads the sources. Metrics stay off so that nothing about the code leaves the machine.
     docker run --rm -v "${root}:/src:ro" -v "${OutputDirectory}:/out" -w /src $SemgrepImage `
-        semgrep scan @configs --metrics=off --json --output /out/semgrep.json --exclude "**/Migrations/**" | Out-Null
+        semgrep scan @configs --metrics=off --quiet --json --output /out/semgrep.json --exclude "**/Migrations/**" | Out-Null
     if ($LASTEXITCODE -gt 1) { throw "Semgrep stopped with exit code $LASTEXITCODE." }
     $semgrep = Get-Content (Join-Path $OutputDirectory "semgrep.json") -Raw | ConvertFrom-Json
     foreach ($result in $semgrep.results) {
@@ -63,15 +64,35 @@ if (-not $SkipSemgrep) {
 }
 
 if (-not $SkipCodeQL) {
+    # Without a build, CodeQL recognised only 63% of the calls of the C# code and missed results. One project file builds
+    # every project under src, away from the usual build output. The compiler server is off: CodeQL follows only the
+    # processes the build starts itself.
+    $projects = @(Get-ChildItem (Join-Path $root "src") -Filter "*.csproj" -Recurse | ForEach-Object { $_.FullName }) -join ";"
+    $buildProject = Join-Path $OutputDirectory "codeql-build.proj"
+    Set-Content -Path $buildProject -Encoding UTF8 -Value @"
+<Project DefaultTargets="Build">
+  <ItemGroup><Source Include="$projects" /></ItemGroup>
+  <Target Name="Build">
+    <MSBuild Projects="@(Source)" Targets="Restore" Properties="Configuration=Release;ForCodeQL=restore" />
+    <MSBuild Projects="@(Source)" Targets="Rebuild" Properties="Configuration=Release;UseSharedCompilation=false" />
+  </Target>
+</Project>
+"@
+    $buildCommand = "dotnet msbuild `"$buildProject`" -nologo -v:q"
     $analyses = @(
-        @{ Language = "csharp"; Source = "src"; Suite = "codeql/csharp-queries:codeql-suites/csharp-security-extended.qls"; Mode = @("--build-mode=none") },
+        @{ Language = "csharp"; Source = "src"; Suite = "codeql/csharp-queries:codeql-suites/csharp-security-extended.qls"; Mode = @("--command=$buildCommand") },
         @{ Language = "javascript-typescript"; Source = "web/src"; Suite = "codeql/javascript-queries:codeql-suites/javascript-security-extended.qls"; Mode = @() }
     )
     foreach ($analysis in $analyses) {
         Write-Step "CodeQL $($analysis.Language)"
         $database = Join-Path $OutputDirectory "db-$($analysis.Language)"
         $sarif = Join-Path $OutputDirectory "$($analysis.Language).sarif"
-        & $CodeQL database create $database "--language=$($analysis.Language)" @($analysis.Mode) "--source-root=$($analysis.Source)" --overwrite --threads=0 --quiet
+        $savedArtifactsRoot = $env:ARTIFACTS_ROOT
+        try {
+            $env:ARTIFACTS_ROOT = Join-Path $OutputDirectory "build"
+            & $CodeQL database create $database "--language=$($analysis.Language)" @($analysis.Mode) "--source-root=$($analysis.Source)" --overwrite --threads=0 --quiet
+        }
+        finally { $env:ARTIFACTS_ROOT = $savedArtifactsRoot }
         if ($LASTEXITCODE -ne 0) { throw "CodeQL could not build the $($analysis.Language) database." }
         & $CodeQL database analyze $database $analysis.Suite --format=sarif-latest "--output=$sarif" --threads=0 --quiet
         if ($LASTEXITCODE -ne 0) { throw "CodeQL could not analyse the $($analysis.Language) database." }

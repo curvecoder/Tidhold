@@ -34,5 +34,11 @@
     "rule": "csharp.lang.security.filesystem.unsafe-path-combine.unsafe-path-combine",
     "path": "tools/Tidhold.SecurityScan/Seeding/ScanSession.cs",
     "reason": "Test tool. Combines its own output folder with constant file names."
+  },
+  {
+    "tool": "codeql",
+    "rule": "cs/xml/missing-validation",
+    "path": "src/Tidhold.Server/Dav/DavRequestBody.cs",
+    "reason": "Recommends a schema. WebDAV lets clients send any property, so none can describe the body. Document types are refused, no entity is resolved, and only the names of the properties are read."
   }
 ]
