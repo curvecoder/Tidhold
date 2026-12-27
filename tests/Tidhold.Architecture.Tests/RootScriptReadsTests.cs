@@ -19,6 +19,17 @@ public sealed partial class RootScriptReadsTests
         RootReadRegex().Matches(text).Select(match => match.Value).Should().BeEmpty();
     }
 
+    [Fact]
+    public void SandboxCheck_WhenTheScriptRunsInATerminal_DoesNotHandTheTerminalToTheService()
+    {
+        // Some terminals, such as the console of a Proxmox container, cannot be opened by the service account. systemd then
+        // answers 208 before bubblewrap starts, and the script would take the sandbox for unavailable.
+        var text = File.ReadAllText(Path.Combine(SolutionDirectory.Path, "deploy", "get-tidhold.sh")).ReplaceLineEndings("\n");
+        var call = text[text.IndexOf("systemd-run --quiet", StringComparison.Ordinal)..];
+
+        call[..call.IndexOf("\n}", StringComparison.Ordinal)].Should().Contain("</dev/null");
+    }
+
     // A read command whose path is in the data folder, unless runuser hands it to the service account on the same line.
     [GeneratedRegex(@"^(?!.*runuser -u tidhold --).*\b(cat|head|tail|sed|grep|awk)\b[^\n]*/var/lib/tidhold\b.*$", RegexOptions.Multiline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex RootReadRegex();

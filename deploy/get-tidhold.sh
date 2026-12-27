@@ -191,10 +191,11 @@ sandbox_works_in_service() {
   done <<RESTRICTIONS
 $restrictions
 RESTRICTIONS
-  systemd-run --quiet --wait --pipe --collect "$@" -- \
+  # Without the terminal: systemd fails before bubblewrap starts when the service account cannot open it.
+  sandbox_error=$(systemd-run --quiet --wait --pipe --collect "$@" -- \
     /usr/bin/bwrap --unshare-all --die-with-parent --new-session --ro-bind /usr /usr \
     --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --proc /proc --dev /dev --tmpfs /tmp \
-    /usr/bin/true >/dev/null 2>&1
+    /usr/bin/true </dev/null 2>&1) || { sandbox_error="code $? $sandbox_error"; return 1; }
 }
 
 # Writes sandbox.conf with the fewest relaxed restrictions that let the sandbox start inside the service, and removes it
@@ -231,6 +232,7 @@ RestrictSUIDSGID=false"; do
   rm -f "$dropins/sandbox.conf"
   echo "Note: bubblewrap starts in a shell but not inside the service, even with PrivateDevices and RestrictSUIDSGID" >&2
   echo "relaxed. Thumbnails are made without a sandbox and Office previews fail. Read docs/operations/hardening.md." >&2
+  echo "The last try answered: $sandbox_error" >&2
   return 1
 }
 
