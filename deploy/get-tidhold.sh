@@ -12,6 +12,7 @@
 #   TIDHOLD_REPOSITORY     GitHub repository of the releases, curvecoder/Tidhold by default
 #   TIDHOLD_RELEASES_URL   where release files are downloaded from, the repository's GitHub releases by default
 #   TIDHOLD_API_URL        GitHub API used to find the latest release, https://api.github.com by default
+#   TIDHOLD_APT_WAIT       seconds to wait while another program uses apt, 300 by default
 set -eu
 
 repository=${TIDHOLD_REPOSITORY:-curvecoder/Tidhold}
@@ -20,6 +21,7 @@ office=${TIDHOLD_OFFICE:-ask}
 use_release_script=no
 releases_url=${TIDHOLD_RELEASES_URL:-https://github.com/$repository/releases/download}
 api_url=${TIDHOLD_API_URL:-https://api.github.com}
+apt_wait=${TIDHOLD_APT_WAIT:-300}
 
 # Downloads go over HTTPS only, redirects included. file:// is accepted only when a setting names it, for tests.
 fetch() {
@@ -62,6 +64,8 @@ if [ "$use_release_script" = yes ]; then
 fi
 case $office in ask | yes | no) ;; *) fail "TIDHOLD_OFFICE must be ask, yes or no, not '$office'." ;; esac
 
+case $apt_wait in '' | *[!0-9]*) fail "TIDHOLD_APT_WAIT must be a number of seconds, not '$apt_wait'." ;; esac
+
 case $(uname -m) in
   x86_64 | amd64) runtime=linux-x64 ;;
   aarch64 | arm64) runtime=linux-arm64 ;;
@@ -71,11 +75,29 @@ esac
 first_installation=yes
 [ ! -f /opt/tidhold/current-release ] || first_installation=no
 
+# Another apt may be at work, such as the daily updates of the system. apt can wait for the lock of an installation, but not
+# for the one of the package lists, so that wait is made here.
+update_package_lists() {
+  waited=0
+  until problem=$(LC_ALL=C apt-get update -qq 2>&1); do
+    case $problem in *"Could not get lock"*) ;; *) fail "the package lists could not be updated: $problem" ;; esac
+    [ "$waited" -lt "$apt_wait" ] || fail "another program has used apt for $apt_wait seconds. Run this script again once it is done."
+    [ "$waited" -gt 0 ] || echo "Another program uses apt. Waiting for it..."
+    sleep 2
+    waited=$((waited + 2))
+  done
+  [ -z "$problem" ] || echo "$problem" >&2
+}
+
+install_packages() {
+  apt-get install -y -qq -o DPkg::Lock::Timeout="$apt_wait" --no-install-recommends "$@" >/dev/null
+}
+
 echo "Installing the packages Tidhold needs..."
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
+update_package_lists
 # .NET reads TLS certificates and calls OpenSSL. openssl also checks the release signature below.
-apt-get install -y -qq --no-install-recommends ca-certificates curl openssl tar coreutils >/dev/null
+install_packages ca-certificates curl openssl tar coreutils
 
 if [ "$version" = latest ]; then
   version=$(fetch "$api_url/repos/$repository/releases/latest" | sed -n 's/^ *"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n 1)
@@ -205,7 +227,7 @@ restart_and_wait() {
 # Servers installed before 0.8.0 lack this link, which the guides rely on.
 ln -sf /opt/tidhold/bin/tidholdctl /usr/local/bin/tidholdctl
 
-apt-get install -y -qq --no-install-recommends bubblewrap >/dev/null
+install_packages bubblewrap
 install -m 755 "$deploy/thumbnails/tidhold-thumbnail" /usr/local/bin/tidhold-thumbnail
 dropins=/etc/systemd/system/tidhold.service.d
 install -d -m 755 "$dropins"
@@ -262,7 +284,7 @@ RestrictSUIDSGID=false"; do
         echo "[Service]"
         printf '%s\n' "$relaxed"
       } >"$dropins/sandbox.conf"
-      echo "Note: the sandbox starts here only with $(printf '%s' "$relaxed" | tr '\n' ' ')set. This is written in $dropins/sandbox.conf." >&2
+      echo "Note: the sandbox starts here only with $(printf '%s' "$relaxed" | tr '\n' ' ') set. This is written in $dropins/sandbox.conf." >&2
       return 0
     fi
   done
@@ -301,7 +323,7 @@ fi
 
 if [ "$office" = yes ]; then
   echo "Installing LibreOffice..."
-  apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress >/dev/null
+  install_packages libreoffice-writer libreoffice-calc libreoffice-impress
   install -m 755 "$deploy/libreoffice/tidhold-soffice" /usr/local/bin/tidhold-soffice
   # Tidhold refuses to start when this path names no file. The drop-in survives the updates of the service file.
   printf '[Service]\nEnvironment=Tidhold__Previews__LibreOfficePath=/usr/local/bin/tidhold-soffice\n' \
