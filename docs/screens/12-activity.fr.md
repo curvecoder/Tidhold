@@ -12,8 +12,8 @@
 
 ## Ce que vous y trouvez
 
-- Quelqu'un partage un dossier avec vous.
-- Quelqu'un ajoute des fichiers dans un dossier que vous partagez.
+- Quelqu'un partage un fichier ou un dossier avec vous.
+- Quelqu'un ajoute des fichiers dans un dossier que vous partagez, ou modifie un fichier que vous partagez.
 - L'un de vos liens de dépôt reçoit des fichiers.
 - Un de vos liens expire dans moins d'un jour.
 

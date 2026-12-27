@@ -3,7 +3,7 @@
 [Documentation](README.fr.md) · [English version](user-guide.md)
 
 Bienvenue dans Tidhold. Vous y disposez d'un espace pour vos fichiers, que vous retrouvez sur tous vos appareils. Vous
-pouvez partager un dossier avec d'autres utilisateurs, envoyer un lien à quelqu'un qui n'a pas de compte, ou discuter.
+pouvez partager des fichiers avec d'autres utilisateurs, envoyer un lien à quelqu'un qui n'a pas de compte, ou discuter.
 
 Si c'est votre première visite, suivez [Pour commencer](#pour-commencer). Sinon, cherchez ce que vous voulez faire dans
 [Comment faire](#comment-faire). L'installation du serveur a sa propre page :
@@ -49,7 +49,7 @@ Il vous faut le lien d'invitation envoyé par votre administrateur, et une dizai
 6. **Partagez le dossier.** Cliquez sur **Accueil**, au-dessus de la liste, pour remonter d'un niveau. Sur la ligne de
    `Photos 2026`, cliquez sur **Partager avec des personnes**. Saisissez un prénom, cliquez sur **Rechercher** et
    choisissez la personne. Gardez **Peut consulter** pour qu'elle voie les photos sans pouvoir les modifier, puis cliquez
-   sur **Donner accès**. Voir [Partager un dossier](screens/08-share-panel.fr.md).
+   sur **Donner accès**. Voir [Partager un fichier ou un dossier](screens/08-share-panel.fr.md).
 7. **Installez l'application sur votre téléphone.** Connectez-vous à Tidhold depuis le navigateur du téléphone, ouvrez
    **Mon compte** et suivez les indications de la partie **Application sur cet appareil**. Voir
    [Téléphone et application installable](screens/15-phone-app.fr.md).
@@ -98,7 +98,7 @@ remplace votre mot de passe habituel dans l'application, et vous pouvez le suppr
 
 - **Partager un dossier avec plusieurs personnes.** Partagez-le avec un groupe, par exemple `Famille Martin`. Toute
   personne qui rejoint le groupe plus tard y aura accès aussi. Voir
-  [Partager un dossier](screens/08-share-panel.fr.md).
+  [Partager un fichier ou un dossier](screens/08-share-panel.fr.md).
 - **Envoyer des fichiers à quelqu'un qui n'a pas de compte.** Créez un
   [lien public](screens/10-public-links.fr.md). Vous choisissez sa date d'expiration et, si vous le souhaitez, un mot de
   passe.
@@ -175,7 +175,7 @@ d'authentification pour y accéder.
 | [Versions](screens/05-versions.fr.md) | Les contenus antérieurs d'un fichier. |
 | [Corbeille](screens/06-trash.fr.md) | Restaurer ou supprimer définitivement. |
 | [Recherche](screens/07-search.fr.md) | Trouver des fichiers et des dossiers par leur nom. |
-| [Partager un dossier](screens/08-share-panel.fr.md) | Donner à d'autres comptes l'accès à un dossier. |
+| [Partager un fichier ou un dossier](screens/08-share-panel.fr.md) | Donner à d'autres comptes l'accès à un fichier ou à un dossier. |
 | [Partagés](screens/09-shared.fr.md) | Ce que vous partagez et ce qui est partagé avec vous. |
 | [Liens publics](screens/10-public-links.fr.md) | Des liens pour les personnes sans compte. |
 | [Liens de dépôt](screens/11-drop-links.fr.md) | Recevoir des fichiers de personnes sans compte. |

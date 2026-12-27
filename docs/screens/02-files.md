@@ -41,7 +41,7 @@ through the menu and <kbd>Esc</kbd> closes it.
 | **Preview** | Office documents, when the server makes previews | Opens a PDF view of the document in a new tab. On a phone, or in the installed app, it opens [inside Tidhold](15-phone-app.md#read-a-document-on-a-phone). |
 | **Versions** | Files | Lists the earlier contents of the file. See [Versions](05-versions.md). |
 | **Edit** | Text files | Opens the file in the text editor, with a preview for Markdown. See [Edit a text file](#edit-a-text-file). |
-| **Share with people** | Folders | Gives other accounts access to the folder. See [Share a folder](08-share-panel.md). |
+| **Share with people** | Files and folders | Gives other accounts access to the file or folder. See [Share a file or a folder](08-share-panel.md). |
 | **Public link** | Files and folders | Makes a link for people without an account. See [Public links](10-public-links.md). |
 | **Rename** | Files and folders | Changes the name. |
 | **Move** | Files and folders | Opens a window to choose the folder. See [Move an entry](#move-an-entry). |

@@ -146,12 +146,11 @@ internal sealed partial class FileVersionStore(
 
     /// <summary>
     /// Puts the version back as the content of the file the grant points at. The current content becomes a version itself,
-    /// so a restore never loses anything.
+    /// so a restore never loses anything. The caller holds the file and the home (<see cref="HomePathFollower"/>).
     /// </summary>
     /// <exception cref="IOException">The file system refused the restore. The file and the versions are as they were.</exception>
     public async Task<VersionRestoreFailure?> RestoreAsync(FileVersion version, FileAccessGrant grant, string homePath, string restoredBy, CancellationToken cancellationToken)
     {
-        using var held = await HoldAsync(grant.OwnerId, homePath, cancellationToken).ConfigureAwait(false);
         if (await LocationRootOfAsync(version, cancellationToken).ConfigureAwait(false) is not { } root)
         {
             return VersionRestoreFailure.LocationUnavailable;

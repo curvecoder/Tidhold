@@ -166,9 +166,9 @@ public sealed class ShareManagementTests
     [Theory]
     [InlineData("", HttpStatusCode.Conflict)]
     [InlineData("Missing", HttpStatusCode.NotFound)]
-    [InlineData("a.txt", HttpStatusCode.Conflict)]
+    [InlineData("missing.txt", HttpStatusCode.NotFound)]
     [InlineData("../x", HttpStatusCode.BadRequest)]
-    public async Task CreateShare_WhenThePathIsNotAFolderOfTheHome_RefusesIt(string path, HttpStatusCode expected)
+    public async Task CreateShare_WhenThePathNamesNothingBelowTheHome_RefusesIt(string path, HttpStatusCode expected)
     {
         using var factory = new TidholdServerFactory();
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");

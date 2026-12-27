@@ -27,6 +27,7 @@ internal sealed partial class DropReceiver(
     StorageQuotaService quotas,
     FileNameRules rules,
     FileChangeJournal journal,
+    HomePathFollower follower,
     IOptions<FilesOptions> files,
     IOptions<StorageOptions> storage,
     IOptions<PublicLinksOptions> links,
@@ -202,7 +203,7 @@ internal sealed partial class DropReceiver(
             foreach (var file in staged)
             {
                 var length = new FileInfo(file.StagedPath).Length;
-                if (Place(file, folder) is not { } name)
+                if (await PlaceAsync(file, folder, link.OwnerId).ConfigureAwait(false) is not { } name)
                 {
                     return DropOutcome.Refused(StatusCodes.Status409Conflict, "This folder has too many files with one of these names.") with { CountedBytes = placed };
                 }
@@ -232,7 +233,7 @@ internal sealed partial class DropReceiver(
     }
 
     // A taken name is never replaced: the visitor does not see the folder and must not overwrite what is in it.
-    private RelativePath? Place(StagedFile file, FileAccessGrant folder)
+    private async Task<RelativePath?> PlaceAsync(StagedFile file, FileAccessGrant folder, Guid ownerId)
     {
         for (var number = 1; number <= MaximumNameNumber; number++)
         {
@@ -249,6 +250,7 @@ internal sealed partial class DropReceiver(
                 continue;
             }
 
+            await follower.ForgetFileShareAsync(ownerId, folder.HomePathOf(placed), CancellationToken.None).ConfigureAwait(false);
             try
             {
                 File.Move(file.StagedPath, target, overwrite: false);

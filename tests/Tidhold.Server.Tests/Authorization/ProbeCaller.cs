@@ -79,7 +79,7 @@ internal sealed class ProbeCaller : IAsyncDisposable
 
     /// <summary>
     /// The markers this caller may not read in the answer to <paramref name="probe"/>: everything of ana's, except the shared
-    /// folder for cleo and the folder of the public link through the public link's own routes.
+    /// folder and the file shared alone for cleo and the folder of the public link through the public link's own routes.
     /// </summary>
     public IEnumerable<string> ForbiddenMarkers(RouteProbe probe)
     {
@@ -87,6 +87,7 @@ internal sealed class ProbeCaller : IAsyncDisposable
         if (_kind == CallerKind.Grantee)
         {
             allowed.Add(OwnerEstate.SharedMarker);
+            allowed.Add(OwnerEstate.SharedFileMarker);
         }
 
         if (probe.Url.StartsWith("/s/", StringComparison.Ordinal))
@@ -94,7 +95,7 @@ internal sealed class ProbeCaller : IAsyncDisposable
             allowed.Add(OwnerEstate.LinkedMarker);
         }
 
-        return OwnerEstate.PrivateMarkers.Append(OwnerEstate.SharedMarker).Append(OwnerEstate.LinkedMarker).Except(allowed, StringComparer.Ordinal);
+        return OwnerEstate.PrivateMarkers.Append(OwnerEstate.SharedMarker).Append(OwnerEstate.SharedFileMarker).Append(OwnerEstate.LinkedMarker).Except(allowed, StringComparer.Ordinal);
     }
 
     public Task<ProbeAnswer> SendAsync(RouteProbe probe, CancellationToken cancellationToken)

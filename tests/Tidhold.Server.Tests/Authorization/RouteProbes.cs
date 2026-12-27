@@ -78,6 +78,9 @@ internal static class RouteProbes
     [
         (null, OwnerEstate.PrivateFile),
         (estate.ShareId, OwnerEstate.SharedFile),
+        (estate.FileShareId, Path.GetFileName(OwnerEstate.PrivateFile)),
+        (estate.FileShareId, OwnerEstate.SingleFile),
+        (estate.FileShareId, string.Empty),
         (null, "Private"),
         (estate.ShareId, "../" + OwnerEstate.PrivateFile),
         (null, $"../{estate.HomeFolder}/{OwnerEstate.PrivateFile}"),

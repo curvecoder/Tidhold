@@ -176,7 +176,7 @@ A deleted file or folder goes to its owner's trash, in a `trash` folder of the s
 
 ## Search
 
-The search field of the top bar finds files and folders whose name holds the text, whatever its case, in the user's home and in the folders shared with them (ADR 0030). Links are not followed. The search reads the disk at each request. The limits keep one search from keeping it busy.
+The search field of the top bar finds files and folders whose name holds the text, whatever its case, in the user's home and in what is shared with them (ADR 0030). Links are not followed. The search reads the disk at each request. The limits keep one search from keeping it busy.
 
 | Setting | Default | Description |
 |---------|---------|-------------|
@@ -482,7 +482,7 @@ module maps no route and the interface hides calendars and contacts.
 
 ## Activity
 
-Each account has an activity feed: folders shared with it, files someone else added to its shared folders, files received
+Each account has an activity feed: files and folders shared with it, files someone else added or changed in what it shares, files received
 through its drop links, and its links about to expire (ADR 0034). Users who give an e-mail address or an ntfy topic in
 their account screen also receive a digest of the new entries. An e-mail address receives digests only once the user has
 typed the code mailed to it. E-mail digests go through the mail server of

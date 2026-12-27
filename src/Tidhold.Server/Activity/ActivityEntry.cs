@@ -56,6 +56,12 @@ internal sealed class ActivityEntry
     /// <summary>Folder or link the entry is about, named as the recipient knows it.</summary>
     public string Target { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Whether <see cref="Target"/> is a file shared on its own: a <see cref="ActivityKind.FilesAdded"/> entry then says that it was
+    /// changed (ADR 0066). Not a kind of its own: after a rollback, the previous release would not know it and could not show the feed.
+    /// </summary>
+    public bool TargetIsFile { get; set; }
+
     /// <summary>Files the entry stands for. Repeated additions within the grouping window raise it instead of adding rows.</summary>
     public int Count { get; set; }
 
@@ -70,7 +76,9 @@ internal sealed class ActivityEntry
 /// <summary>Names of the kinds in the API, which the interface turns into sentences.</summary>
 internal static class ActivityKindName
 {
-    public static string Of(ActivityKind kind) => kind switch
+    public static string Of(ActivityEntry entry) => entry is { Kind: ActivityKind.FilesAdded, TargetIsFile: true } ? "file-changed" : Of(entry.Kind);
+
+    private static string Of(ActivityKind kind) => kind switch
     {
         ActivityKind.Shared => "shared",
         ActivityKind.FilesAdded => "files-added",

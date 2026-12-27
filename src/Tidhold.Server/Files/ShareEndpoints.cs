@@ -7,12 +7,12 @@ namespace Tidhold.Server.Files;
 /// <summary>Creating and removing shares, and the lists of shares (ADR 0009).</summary>
 internal static class ShareEndpoints
 {
-    public static async Task<IResult> CreateAsync(HttpContext context, ShareRequest request, FileRequestResolver resolver, HomePathFollower follower, TidholdDbContext database, TimeProvider clock)
+    public static async Task<IResult> CreateAsync(HttpContext context, ShareRequest request, FileRequestResolver resolver, HomePathFollower follower, TidholdDbContext database, FileLockStore locks, TimeProvider clock)
     {
-        // The folder must be one of the caller's home: the share query parameter is not honoured here.
+        // What is shared must be in the caller's home: the share query parameter is not honoured here.
         if (context.Request.Query.ContainsKey("share"))
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Only a folder of your home can be shared.");
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Only a file or folder of your home can be shared.");
         }
 
         var (grant, relative, failure) = await resolver.ResolveAsync(context, request.Path, SpaceAccess.Owner).ConfigureAwait(false);
@@ -22,25 +22,33 @@ internal static class ShareEndpoints
         }
 
         using var held = await follower.HoldAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
-        if (relative.IsRoot || File.Exists(grant.FullPath))
+        if (relative.IsRoot)
         {
-            return TypedResults.Problem("Share a folder of your home. A single file goes through a public link.", statusCode: StatusCodes.Status409Conflict, title: "This cannot be shared.");
+            return TypedResults.Problem("Share a file or a folder of your home, not the whole home.", statusCode: StatusCodes.Status409Conflict, title: "This cannot be shared.");
         }
 
-        if (!Directory.Exists(grant.FullPath))
+        var isFile = File.Exists(grant.FullPath);
+        if (!isFile && !Directory.Exists(grant.FullPath))
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This folder does not exist.");
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This file or folder does not exist.");
         }
 
         var existing = await database.Shares.AsNoTracking()
             .FirstOrDefaultAsync(share => share.OwnerId == grant.OwnerId && share.Path == relative.Value, context.RequestAborted)
             .ConfigureAwait(false);
-        if (existing is not null)
+        if (existing is not null && existing.IsFile == isFile)
         {
             return TypedResults.Ok(new ShareCreated(existing.Id));
         }
 
-        var created = new Share { Id = Guid.NewGuid(), OwnerId = grant.OwnerId, Path = relative.Value, CreatedAt = clock.GetUtcNow() };
+        if (existing is not null)
+        {
+            // It named a folder where a file now is, or the reverse: that entry is gone, and its grants go with it.
+            await database.Shares.Where(share => share.Id == existing.Id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
+            locks.ForgetOthers(grant.OwnerId, relative.Value);
+        }
+
+        var created = new Share { Id = Guid.NewGuid(), OwnerId = grant.OwnerId, Path = relative.Value, IsFile = isFile, CreatedAt = clock.GetUtcNow() };
         database.Shares.Add(created);
         try
         {
@@ -48,7 +56,7 @@ internal static class ShareEndpoints
         }
         catch (DbUpdateException exception) when (ConstraintViolation.IsUniqueViolation(exception))
         {
-            // Two requests shared the same folder at once. The other one's share is the share.
+            // Two requests shared the same entry at once. The other one's share is the share.
             var winner = await database.Shares.AsNoTracking().FirstAsync(share => share.OwnerId == grant.OwnerId && share.Path == relative.Value, context.RequestAborted).ConfigureAwait(false);
             return TypedResults.Ok(new ShareCreated(winner.Id));
         }
@@ -74,7 +82,7 @@ internal static class ShareEndpoints
             return refusal ?? TypedResults.NotFound();
         }
 
-        // Where the folder sits in the owner's home is the owner's business. Managers see its name only.
+        // Where the folder or file sits in the owner's home is the owner's business. Managers see its name only.
         var summary = await catalog.DescribeAsync(id, context.RequestAborted).ConfigureAwait(false);
         if (summary is null)
         {

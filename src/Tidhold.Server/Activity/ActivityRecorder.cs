@@ -40,7 +40,7 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
         var actor = await DisplayNameAsync(actorId, cancellationToken).ConfigureAwait(false);
         var now = clock.GetUtcNow();
 
-        // Named as the grantees see the share: its folder's name, never where it sits in the owner's home.
+        // Named as the grantees see the share: its folder's or file's name, never where it sits in the owner's home.
         var name = share.Path[(share.Path.LastIndexOf('/') + 1)..];
 
         // A folder shared, taken back and shared again within the grouping window is still the one piece of news.
@@ -62,7 +62,7 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
         }));
     }
 
-    /// <summary>Tells the owner of a share that someone else added a file to it. The owner's own files are not news to them.</summary>
+    /// <summary>Tells the owner of a share that someone else added a file to it, or saved the file it shares. The owner's own files are not news to them.</summary>
     /// <param name="cancellationToken">The <see cref="Deadline"/> of the entry.</param>
     public async Task RecordShareUploadAsync(Guid shareId, Guid uploaderId, CancellationToken cancellationToken)
     {
@@ -70,7 +70,7 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
         {
             var share = await database.Shares.AsNoTracking()
                 .Where(entry => entry.Id == shareId)
-                .Select(entry => new { entry.OwnerId, entry.Path })
+                .Select(entry => new { entry.OwnerId, entry.Path, entry.IsFile })
                 .FirstOrDefaultAsync(cancellationToken)
                 .ConfigureAwait(false);
             if (share is null || share.OwnerId == uploaderId)
@@ -79,7 +79,7 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
             }
 
             var actor = await DisplayNameAsync(uploaderId, cancellationToken).ConfigureAwait(false);
-            await RecordGroupedAsync(new ActivityEntry { RecipientId = share.OwnerId, Kind = ActivityKind.FilesAdded, Actor = actor, Target = share.Path, Count = 1 }, cancellationToken).ConfigureAwait(false);
+            await RecordGroupedAsync(new ActivityEntry { RecipientId = share.OwnerId, Kind = ActivityKind.FilesAdded, Actor = actor, Target = share.Path, TargetIsFile = share.IsFile, Count = 1 }, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is DbException or DbUpdateException
             || (exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
@@ -193,7 +193,7 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
         var now = clock.GetUtcNow();
         var since = now - options.Value.GroupingWindow;
         var open = database.ActivityEntries.Where(existing => existing.RecipientId == entry.RecipientId && existing.Kind == entry.Kind
-            && existing.Actor == entry.Actor && existing.Target == entry.Target && existing.ReadAt == null && existing.DeliveredAt == null);
+            && existing.Actor == entry.Actor && existing.Target == entry.Target && existing.TargetIsFile == entry.TargetIsFile && existing.ReadAt == null && existing.DeliveredAt == null);
         var latest = await open.Where(existing => existing.CreatedAt >= since)
             .OrderByDescending(existing => existing.Id)
             .Select(existing => (long?)existing.Id)

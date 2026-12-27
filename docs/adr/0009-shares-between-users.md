@@ -17,6 +17,7 @@ owner renames them, and a member with write access may move a folder that holds 
   grants. A grant names exactly one user or one group, enforced by a check constraint, and one right: read (list and
   download), write (also upload, create, rename, move, delete inside), manage (also change the grants, up to manage).
   Only the owner deletes a share. Folders are shared, not single files: a single file goes through a public link (T6).
+  [ADR 0066](0066-shares-of-a-single-file.md) has since added shares of a single file.
 - Every file route takes an optional `share` id. `FileAccessPolicy` resolves it: the owner, or the highest right among
   the user's own grant and the grants of their groups. The share's folder, inside the owner's home, becomes the root of
   the space, so `RelativePath` and the link checks of ADR 0008 apply unchanged. Access is decided by ids in the database,

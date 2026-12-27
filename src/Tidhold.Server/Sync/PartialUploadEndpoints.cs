@@ -16,6 +16,7 @@ internal sealed record PartialUploadState(Guid Id, long Received, long Size, lon
 /// <summary>What the routes of uploads in parts need.</summary>
 internal sealed record PartialUploadServices(
     FileRequestResolver Resolver,
+    HomePathFollower Follower,
     PartialUploadStore Store,
     PartialUploadGate Gate,
     UploadSlots Slots,
@@ -175,7 +176,7 @@ internal static class PartialUploadEndpoints
 
         // Holds nothing yet: the publish checks the room the file needs, since other files may have used it meanwhile.
         using var reservation = await services.Quotas.ReserveAsync(grant.OwnerId, 0, context.RequestAborted).ConfigureAwait(false);
-        var target = new UploadTarget(grant, relative, Overwrite: true, services.Versions, preconditions, services.Journal, reservation);
+        var target = new UploadTarget(grant, relative, Overwrite: true, services.Versions, preconditions, new UploadFollowers(services.Follower, services.Journal, services.Resolver), reservation);
         var result = await FileEndpoints.PublishAsync(context, staged, target, originalDate, services.Quotas, services.Loggers).ConfigureAwait(false);
         if (result is not Created<FileEntry>)
         {

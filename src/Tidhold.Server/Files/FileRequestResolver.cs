@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Tidhold.Server.Data;
 
@@ -23,6 +24,13 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
     }
 
     /// <summary>
+    /// Resolves a folder to list. The top of a share of one file resolves too: the caller must then show
+    /// <see cref="FileAccessGrant.OnlyEntry"/> alone (ADR 0066).
+    /// </summary>
+    public Task<(FileAccessGrant? Grant, RelativePath Path, IResult? Failure)> ResolveListedAsync(HttpContext context, string? path) =>
+        ResolveAsync(context, path, SpaceAccess.Read, FileLockScope.Entry, SpaceRoot.SingleEntry);
+
+    /// <summary>
     /// Resolves <paramref name="path"/> in the space the request names (its <c>share</c> query parameter, or the user's home)
     /// for a request that needs <paramref name="required"/>.
     /// </summary>
@@ -34,7 +42,11 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
     /// writes (<see cref="SpaceAccess.Write"/>) is refused with 423 while a WebDAV lock of the <paramref name="scope"/> forbids it.
     /// Sharing or linking needs a higher right but writes nothing, so locks do not forbid it.
     /// </summary>
-    public async Task<(FileAccessGrant? Grant, RelativePath Path, IResult? Failure)> ResolveAsync(HttpContext context, string? path, SpaceAccess required, FileLockScope scope)
+    public Task<(FileAccessGrant? Grant, RelativePath Path, IResult? Failure)> ResolveAsync(HttpContext context, string? path, SpaceAccess required, FileLockScope scope) =>
+        ResolveAsync(context, path, required, scope, SpaceRoot.WholeFolder);
+
+    private async Task<(FileAccessGrant? Grant, RelativePath Path, IResult? Failure)> ResolveAsync(
+        HttpContext context, string? path, SpaceAccess required, FileLockScope scope, SpaceRoot root)
     {
         var shareText = context.Request.Query["share"].ToString();
         var space = context.Items[SpaceItem] is FileSpace chosen ? chosen : FileSpace.Home;
@@ -59,7 +71,7 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
             return (null, relative, TypedResults.Unauthorized());
         }
 
-        var decision = await policy.AuthorizeAsync(userId, space, relative, required, context.RequestAborted).ConfigureAwait(false);
+        var decision = await policy.AuthorizeAsync(userId, space, relative, required, root, context.RequestAborted).ConfigureAwait(false);
         if (decision.Grant is { } granted && required == SpaceAccess.Write
             && locks.Blocking(userId, granted.OwnerId, granted.HomePathOf(relative), FileLockStore.SubmittedTokens(context.Request), scope) is not null)
         {
@@ -69,31 +81,62 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
                 title: "This file is locked."));
         }
 
-        return HoldWriteLease(context, decision, required) switch
-        {
-            { Grant: { } grant } => (grant, relative, null),
-            { Refusal: FileAccessRefusal.SpaceNotFound } => (null, relative, TypedResults.Problem(
-                "The share does not exist, is no longer shared with you, or its folder was removed.",
-                statusCode: StatusCodes.Status404NotFound,
-                title: "This share cannot be opened.")),
-            { Refusal: FileAccessRefusal.AccessTooLow } => (null, relative, TypedResults.Problem(
-                "Your right on this share does not allow this change.",
-                statusCode: StatusCodes.Status403Forbidden,
-                title: "This change is not allowed.")),
-            { Refusal: FileAccessRefusal.HomeBeingMoved } => (null, relative, TypedResults.Problem(
-                "The administrator is moving these files to another disk: they can be opened, but not changed until the move ends.",
-                statusCode: StatusCodes.Status423Locked,
-                title: "These files are read-only for now.")),
-            { Refusal: FileAccessRefusal.LinkInPath } => (null, relative, TypedResults.Problem(
-                "A folder of this path is a link created outside Tidhold. Ask the administrator to remove it.",
-                statusCode: StatusCodes.Status403Forbidden,
-                title: "This path cannot be used.")),
-            _ => (null, relative, TypedResults.Problem(
-                "The disk that holds your files cannot be reached. The administrator has been told by the health checks.",
-                statusCode: StatusCodes.Status503ServiceUnavailable,
-                title: "Your files are unavailable.")),
-        };
+        var held = HoldWriteLease(context, decision, required);
+        return held.Grant is { } grant ? (grant, relative, null) : (null, relative, AnswerTo(held.Refusal));
     }
+
+    /// <summary>
+    /// Whether what a share gave when a request began still holds, for a long upload or a wait: the answer that refuses it when
+    /// the right was taken back, or when the share now leads to another path. None for the user's own home.
+    /// </summary>
+    public async Task<IResult?> RefuseIfTakenBackAsync(HttpContext context, FileAccessGrant grant, RelativePath path)
+    {
+        if (ShareIdOf(context) is not { } shareId)
+        {
+            return null;
+        }
+
+        // Asked as a read: the request holds its lease already, and a move of the home that starts meanwhile waits for it.
+        var decision = await policy.AuthorizeAsync(grant.UserId, FileSpace.Share(shareId), path, SpaceAccess.Read, context.RequestAborted).ConfigureAwait(false);
+        if (decision.Grant is not { } now)
+        {
+            return AnswerTo(decision.Refusal);
+        }
+
+        if (now.Access < SpaceAccess.Write)
+        {
+            return AnswerTo(FileAccessRefusal.AccessTooLow);
+        }
+
+        return string.Equals(now.FullPath, grant.FullPath, StringComparison.Ordinal) ? null : AnswerTo(FileAccessRefusal.SpaceNotFound);
+    }
+
+    private static ProblemHttpResult AnswerTo(FileAccessRefusal? refusal) => refusal switch
+    {
+        FileAccessRefusal.SpaceNotFound => TypedResults.Problem(
+            "The share does not exist, is no longer shared with you, or what it shared was removed.",
+            statusCode: StatusCodes.Status404NotFound,
+            title: "This share cannot be opened."),
+        FileAccessRefusal.EntryNotFound => TypedResults.Problem(
+            statusCode: StatusCodes.Status404NotFound,
+            title: "This file or folder does not exist."),
+        FileAccessRefusal.AccessTooLow => TypedResults.Problem(
+            "Your right on this share does not allow this change.",
+            statusCode: StatusCodes.Status403Forbidden,
+            title: "This change is not allowed."),
+        FileAccessRefusal.HomeBeingMoved => TypedResults.Problem(
+            "The administrator is moving these files to another disk: they can be opened, but not changed until the move ends.",
+            statusCode: StatusCodes.Status423Locked,
+            title: "These files are read-only for now."),
+        FileAccessRefusal.LinkInPath => TypedResults.Problem(
+            "A folder of this path is a link created outside Tidhold. Ask the administrator to remove it.",
+            statusCode: StatusCodes.Status403Forbidden,
+            title: "This path cannot be used."),
+        _ => TypedResults.Problem(
+            "The disk that holds your files cannot be reached. The administrator has been told by the health checks.",
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Your files are unavailable."),
+    };
 
     // A write holds a lease until the response ends, so that a move of the home waits for it to finish (ADR 0013).
     private FileAccessDecision HoldWriteLease(HttpContext context, FileAccessDecision decision, SpaceAccess required)

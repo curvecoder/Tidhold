@@ -17,20 +17,19 @@ internal static partial class FileEndpoints
 
     public static async Task<IResult> ListAsync(HttpContext context, string? path, FileRequestResolver resolver, FileNameRules rules, IOptions<FilesOptions> files)
     {
-        var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
+        var (grant, relative, failure) = await resolver.ResolveListedAsync(context, path).ConfigureAwait(false);
         if (grant is null)
         {
             return failure ?? TypedResults.NotFound();
         }
 
-        var folder = new DirectoryInfo(grant.FullPath);
-        if (!folder.Exists)
+        if (!Directory.Exists(grant.FullPath))
         {
             return FolderNotFound();
         }
 
-        var (entries, truncated) = FolderEntryReader.Read(folder, relative, rules, files.Value.MaximumListingEntries);
-        return TypedResults.Ok(new FolderListing(relative.Value, entries, truncated, ShareRightText.Of(grant.Access)));
+        var (entries, truncated) = FolderEntryReader.Read(grant, relative, rules, files.Value.MaximumListingEntries);
+        return TypedResults.Ok(new FolderListing(relative.Value, entries, truncated, ShareRightText.Of(grant.Access), grant.OnlyEntry is not null));
     }
 
     public static async Task<IResult> CreateFolderAsync(HttpContext context, FolderRequest request, FileRequestResolver resolver, HomePathFollower follower, FileChangeJournal journal)
@@ -143,6 +142,7 @@ internal static partial class FileEndpoints
         IOptions<StorageOptions> storage,
         StorageQuotaService quotas,
         FileVersionStore versions,
+        HomePathFollower follower,
         FileChangeJournal journal,
         ILoggerFactory loggers)
     {
@@ -189,7 +189,7 @@ internal static partial class FileEndpoints
             return refusal;
         }
 
-        var target = new UploadTarget(grant, relative, overwrite == true, versions, preconditions, journal, reservation);
+        var target = new UploadTarget(grant, relative, overwrite == true, versions, preconditions, new UploadFollowers(follower, journal, resolver), reservation);
         var result = await ReceiveAsync(context, target, files.Value, space, quotas, loggers).ConfigureAwait(false);
         await CompleteAsync(context, target, result, originalDate).ConfigureAwait(false);
         return result;
@@ -215,7 +215,7 @@ internal static partial class FileEndpoints
             context.Response.Headers.ETag = FileEntityTag.TextOf(entry.ModifiedAt, entry.Size);
             context.Response.Headers.CacheControl = "no-store, no-transform";
 
-            await target.Journal.RecordUploadAsync(grant.OwnerId, grant.HomePathOf(relative), FileEntityTag.TextOf(entry.ModifiedAt, entry.Size), originalDate).ConfigureAwait(false);
+            await target.Followers.Journal.RecordUploadAsync(grant.OwnerId, grant.HomePathOf(relative), FileEntityTag.TextOf(entry.ModifiedAt, entry.Size), originalDate).ConfigureAwait(false);
         }
     }
 
@@ -401,7 +401,7 @@ internal static partial class FileEndpoints
     private static async Task<IResult> PublishVersionedAsync(
         HttpContext context, string staged, UploadTarget target, StorageQuotaService quotas, ILogger logger)
     {
-        var (grant, relative, overwrite, versions, preconditions, _, room) = target;
+        var (grant, relative, overwrite, versions, preconditions, followers, room) = target;
         var homePath = grant.HomePathOf(relative);
         using var held = overwrite ? await versions.HoldAsync(grant.OwnerId, homePath, context.RequestAborted).ConfigureAwait(false) : null;
 
@@ -409,6 +409,12 @@ internal static partial class FileEndpoints
         if (!preconditions.IsEmpty && !preconditions.Allow(grant.FullPath))
         {
             return WritePreconditions.Refusal();
+        }
+
+        using var home = grant.OnlyEntry is null ? null : await followers.Paths.HoldAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
+        if (await RefuseNowAsync(context, target, homePath).ConfigureAwait(false) is { } refusal)
+        {
+            return refusal;
         }
 
         // The file it replaces, or the usage, may have changed too. What counts is what this replace frees now.
@@ -456,6 +462,23 @@ internal static partial class FileEndpoints
         return result;
     }
 
+    // The body may have taken long: a share is asked again, or what it no longer gives could still be written. A new file does not
+    // inherit the share of the one its path had before.
+    private static async Task<IResult?> RefuseNowAsync(HttpContext context, UploadTarget target, string homePath)
+    {
+        if (await target.Followers.Resolver.RefuseIfTakenBackAsync(context, target.Grant, target.Relative).ConfigureAwait(false) is { } refusal)
+        {
+            return refusal;
+        }
+
+        if (!File.Exists(target.Grant.FullPath))
+        {
+            await target.Followers.Paths.ForgetFileShareAsync(target.Grant.OwnerId, homePath, context.RequestAborted).ConfigureAwait(false);
+        }
+
+        return null;
+    }
+
     private static async Task PutBackAsync(UploadTarget target, FileVersion kept, ILogger logger)
     {
         try
@@ -466,7 +489,7 @@ internal static partial class FileEndpoints
         {
             // Nothing is lost: the previous content stays listed as a version, which the user can restore.
             LogReturnFailed(logger, exception, target.Relative.Value);
-            await target.Journal.RecordAsync(target.Grant.OwnerId, target.Grant.HomePathOf(target.Relative)).ConfigureAwait(false);
+            await target.Followers.Journal.RecordAsync(target.Grant.OwnerId, target.Grant.HomePathOf(target.Relative)).ConfigureAwait(false);
         }
     }
 
@@ -547,4 +570,7 @@ internal sealed record UploadSpace(IFreeSpaceReader Reader, string Folder, long 
 }
 
 /// <summary>Where an upload goes, how a file it replaces is kept, and the condition the client set on replacing it.</summary>
-internal sealed record UploadTarget(FileAccessGrant Grant, RelativePath Relative, bool Overwrite, FileVersionStore Versions, WritePreconditions Preconditions, FileChangeJournal Journal, QuotaReservation Room);
+internal sealed record UploadTarget(FileAccessGrant Grant, RelativePath Relative, bool Overwrite, FileVersionStore Versions, WritePreconditions Preconditions, UploadFollowers Followers, QuotaReservation Room);
+
+/// <summary>What must learn of a file that took its place, the shares of its path and the journal of changes, and what still allows it.</summary>
+internal sealed record UploadFollowers(HomePathFollower Paths, FileChangeJournal Journal, FileRequestResolver Resolver);

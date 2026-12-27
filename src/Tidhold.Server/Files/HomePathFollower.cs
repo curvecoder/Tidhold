@@ -99,6 +99,40 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
         await journal.RecordRemovalAsync(ownerId, removed).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Removes the share of a single file left on a path where a new file is about to come: the file it named was removed outside
+    /// Tidhold, and the new one was never shared (ADR 0066). One indexed read, cheap enough for every new file. The home is held
+    /// only when there is such a share, so the caller must not hold it.
+    /// </summary>
+    public async Task ForgetFileShareAsync(Guid ownerId, string path, CancellationToken cancellationToken)
+    {
+        if ((await FileSharesAtAsync(ownerId, path, cancellationToken).ConfigureAwait(false)).Count == 0)
+        {
+            return;
+        }
+
+        // A move in progress may have taken the file away already and be about to rewrite the path of its share.
+        using var held = await HoldAsync(ownerId, cancellationToken).ConfigureAwait(false);
+        var gone = await FileSharesAtAsync(ownerId, path, cancellationToken).ConfigureAwait(false);
+        if (gone.Count > 0)
+        {
+            locks.ForgetOthers(ownerId, path);
+            await database.Shares.Where(share => gone.Contains(share.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<List<Guid>> FileSharesAtAsync(Guid ownerId, string path, CancellationToken cancellationToken)
+    {
+        var shares = database.Shares.AsNoTracking().Where(share => share.OwnerId == ownerId && share.IsFile);
+        if (NameComparison == StringComparison.Ordinal)
+        {
+            shares = shares.Where(share => share.Path == path);
+        }
+
+        var found = await shares.Select(share => new { share.Id, share.Path }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. found.Where(share => string.Equals(share.Path, path, NameComparison)).Select(share => share.Id)];
+    }
+
     // An account may hold many versions: on Linux, whose names compare exactly, the database picks them. Windows compares in memory.
     private async Task<List<FileVersion>> VersionsAtOrBelowAsync(Guid ownerId, string path, CancellationToken cancellationToken)
     {

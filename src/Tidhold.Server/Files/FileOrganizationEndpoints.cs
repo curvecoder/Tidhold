@@ -40,6 +40,11 @@ internal static class FileOrganizationEndpoints
             return targetFailure ?? TypedResults.NotFound();
         }
 
+        if (source.OnlyEntry is not null)
+        {
+            return SharedAlone();
+        }
+
         if (sourcePath.IsRoot || targetPath.IsRoot)
         {
             return Conflict("The top folder of this space cannot be moved or replaced.");
@@ -98,6 +103,11 @@ internal static class FileOrganizationEndpoints
         if (grant is null)
         {
             return failure ?? TypedResults.NotFound();
+        }
+
+        if (grant.OnlyEntry is not null)
+        {
+            return SharedAlone();
         }
 
         if (relative.IsRoot)
@@ -179,6 +189,12 @@ internal static class FileOrganizationEndpoints
         OperatingSystem.IsWindows() && string.Equals(source, target, StringComparison.OrdinalIgnoreCase);
 
     private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
+
+    // The file is all there is to a share of one file, as the top folder is to the share of a folder (ADR 0066).
+    private static IResult SharedAlone() => TypedResults.Problem(
+        "This file was shared on its own. Only its owner can rename, move or delete it.",
+        statusCode: StatusCodes.Status403Forbidden,
+        title: "This change is not allowed.");
 
     private static IResult NotFound(string title) => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: title);
 

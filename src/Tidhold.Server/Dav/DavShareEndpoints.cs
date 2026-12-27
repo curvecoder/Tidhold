@@ -5,12 +5,13 @@ using Tidhold.Server.Files;
 
 namespace Tidhold.Server.Dav;
 
-/// <summary>A folder shared with the user, under the name WebDAV shows it.</summary>
+/// <summary>A folder or a file shared with the user, under the name WebDAV shows it.</summary>
 internal sealed record DavShareName(Guid ShareId, string Name);
 
 /// <summary>
-/// The folders shared with the user under <c>/dav-shares/</c>: the root lists them, and each one is served by the same
-/// handlers as the home, in the share's space and with its rights (ADR 0029).
+/// What is shared with the user under <c>/dav-shares/</c>: the root lists it, and each share is served by the same
+/// handlers as the home, in its own space and with its rights (ADR 0029). A file shared on its own shows as a folder that
+/// holds it, since a drive cannot be mapped to a file (ADR 0066).
 /// </summary>
 internal static class DavShareEndpoints
 {
@@ -64,7 +65,7 @@ internal static class DavShareEndpoints
 
     /// <summary>PROPFIND of <c>/dav-shares/</c>: the root, and with depth 1 the folders shared with the user that can be opened.</summary>
     public static async Task<IResult> ListAsync(
-        HttpContext context, UserManager<TidholdUser> users, ShareCatalog catalog, FileAccessPolicy policy, TimeProvider clock)
+        HttpContext context, UserManager<TidholdUser> users, ShareCatalog catalog, FileAccessPolicy policy, FileNameRules rules, TimeProvider clock)
     {
         var depth = context.Request.Headers["Depth"].ToString();
         if (string.Equals(depth, InfiniteDepth, StringComparison.OrdinalIgnoreCase))
@@ -87,14 +88,23 @@ internal static class DavShareEndpoints
         foreach (var share in await NamesForAsync(userId, users, catalog, context.RequestAborted).ConfigureAwait(false))
         {
             // A share whose folder or disk is gone is left out rather than listed as a folder that cannot be opened.
-            var decision = await policy.AuthorizeAsync(userId, FileSpace.Share(share.ShareId), RelativePath.Root, SpaceAccess.Read, context.RequestAborted).ConfigureAwait(false);
-            if (decision.Grant is { } grant && new DirectoryInfo(grant.FullPath) is { Exists: true } folder)
+            var decision = await policy.AuthorizeAsync(userId, FileSpace.Share(share.ShareId), RelativePath.Root, SpaceAccess.Read, SpaceRoot.SingleEntry, context.RequestAborted).ConfigureAwait(false);
+            if (decision.Grant is { } grant && ShownAs(grant, rules) is { } entry)
             {
-                var entry = FileEntry.Of(folder);
                 resources.Add(new DavResource(DavPaths.ShareHref(context, share.Name), share.Name, IsCollection: true, Length: null, entry.ModifiedAt));
             }
         }
 
         return DavXml.Properties(resources);
+    }
+
+    private static FileEntry? ShownAs(FileAccessGrant grant, FileNameRules rules)
+    {
+        if (grant.OnlyEntry is not null)
+        {
+            return FolderEntryReader.Read(grant, RelativePath.Root, rules, maximum: 1).Entries.FirstOrDefault();
+        }
+
+        return new DirectoryInfo(grant.FullPath) is { Exists: true } folder ? FileEntry.Of(folder) : null;
     }
 }

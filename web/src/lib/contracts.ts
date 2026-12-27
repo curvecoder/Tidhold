@@ -187,6 +187,8 @@ export interface FolderListing {
   entries: FileEntry[]
   truncated: boolean
   access: Access
+  /** Whether this is a share of one file: nothing can be added, renamed, moved or deleted here. */
+  singleFile: boolean
 }
 
 /** A right given on a share, with the name of whom it was given to. */
@@ -202,6 +204,7 @@ export interface ShareSummary {
   id: string
   path: string
   name: string
+  isFile: boolean
   grants: GrantSummary[]
 }
 
@@ -209,6 +212,7 @@ export interface ShareSummary {
 export interface IncomingShare {
   id: string
   name: string
+  isFile: boolean
   ownerName: string
   right: 'read' | 'write' | 'manage'
 }

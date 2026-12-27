@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Version française](user-guide.fr.md)
 
-Welcome to Tidhold. You have a space for your files here, and you find it on all your devices. You can share a folder with
+Welcome to Tidhold. You have a space for your files here, and you find it on all your devices. You can share files with
 other users, send a link to someone without an account, or chat.
 
 On your first visit, follow [Getting started](#getting-started). Otherwise, look for what you want to do in
@@ -42,7 +42,7 @@ This short walk-through takes about ten minutes. You need the invitation link an
    [uploads panel](screens/04-uploads.md) shows the progress. Select **Gallery** to see them as thumbnails.
 6. **Share the folder.** Go back to **Home** in the folder path. On the row of `Photos 2026`, select the
    **Share with people** button. Type the first name of a family member, select **Search**, choose them, keep
-   **Can view** and select **Give access**. See [Share a folder](screens/08-share-panel.md).
+   **Can view** and select **Give access**. See [Share a file or a folder](screens/08-share-panel.md).
 7. **Install the app on your phone.** Open Tidhold in the phone's browser, sign in, open your account page and follow
    **App on this device**. See [Phone and installable app](screens/15-phone-app.md).
 
@@ -85,7 +85,7 @@ password in the application, and you can delete it at any time.
 ### Sharing
 
 - **Share a folder with the family:** share it with a group, such as `Famille Martin`, so that new members get it too.
-  See [Share a folder](screens/08-share-panel.md).
+  See [Share a file or a folder](screens/08-share-panel.md).
 - **Send files to someone without an account:** make a [public link](screens/10-public-links.md), with an expiry and,
   if you wish, a password.
 - **Collect files from guests:** make a [drop link](screens/11-drop-links.md) on a folder. Guests send files without
@@ -152,7 +152,7 @@ These tasks are for administrators. The administration needs a session opened wi
 | [Versions](screens/05-versions.md) | Earlier contents of a file. |
 | [Trash](screens/06-trash.md) | Restoring or deleting for good. |
 | [Search](screens/07-search.md) | Finding files and folders by name. |
-| [Share a folder](screens/08-share-panel.md) | Giving other accounts access to a folder. |
+| [Share a file or a folder](screens/08-share-panel.md) | Giving other accounts access to a file or a folder. |
 | [Shared](screens/09-shared.md) | What you share and what is shared with you. |
 | [Public links](screens/10-public-links.md) | Links for people without an account. |
 | [Drop links](screens/11-drop-links.md) | Receiving files from people without an account. |

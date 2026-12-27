@@ -56,6 +56,9 @@
   let moving = $state<FileEntry | null>(null)
   let editor = $state<TextEditorCapabilities>({ extensions: [], maximumBytes: 0 })
   const writable = $derived(listing !== null && canWrite(listing.access))
+  const singleFile = $derived(listing?.singleFile === true)
+  // The one file of such a share can be replaced, and nothing can come beside it.
+  const extensible = $derived(writable && !singleFile)
   let capabilities = $state<PreviewCapabilities>({ thumbnailExtensions: [], previewExtensions: [], mediaTypes: {} })
   let view = $state<FilesView>(readView(localStorage.getItem(viewStorageKey)))
   let viewing = $state<number | null>(null)
@@ -170,6 +173,7 @@
 
   // The pickers of the New menu, and its form for a folder's name.
   let filesPicker = $state<HTMLInputElement>()
+  let replacementPicker = $state<HTMLInputElement | null>(null)
   let photosPicker = $state<HTMLInputElement>()
   let folderPicker = $state<HTMLInputElement>()
   let folderField = $state<HTMLInputElement>()
@@ -288,10 +292,22 @@
     input.value = ''
   }
 
+  // Sent under the name of the shared file, whatever the chosen one is called: the queue then asks before it replaces.
+  function chooseReplacement(event: Event) {
+    const input = event.currentTarget as HTMLInputElement
+    const file = input.files?.item(0)
+    const name = listing?.entries[0]?.name
+    if (file != null && name !== undefined) {
+      void uploads.add({ files: [{ file, path: name }], folders: [] }, path, share)
+    }
+
+    input.value = ''
+  }
+
   let dropping = $state(false)
 
   function dragOver(event: DragEvent) {
-    if (!writable || !(event.dataTransfer?.types.includes('Files') ?? false)) {
+    if (!extensible || !(event.dataTransfer?.types.includes('Files') ?? false)) {
       return
     }
 
@@ -301,7 +317,7 @@
 
   async function drop(event: DragEvent) {
     dropping = false
-    if (!writable || event.dataTransfer === null) {
+    if (!extensible || event.dataTransfer === null) {
       return
     }
 
@@ -323,7 +339,7 @@
 <div class="drop-area" role="region" aria-label={t('files.drop-label')} data-dropping={dropping} ondragover={dragOver} ondragleave={() => (dropping = false)} ondrop={drop}>
 <div class="heading">
   <div>
-    <h2>{share === undefined ? t('files.title') : t('files.shared-title')}</h2>
+    <h2>{share === undefined ? t('files.title') : singleFile ? t('files.shared-file-title') : t('files.shared-title')}</h2>
     <nav aria-label={t('files.path')} class="crumbs">
       {#if share !== undefined}
         <a href={hrefOf({ name: 'shared' })}>{t('files.shared')}</a>
@@ -338,7 +354,11 @@
   </div>
 
   <div class="toolbar">
-    {#if writable}
+    {#if writable && singleFile}
+      <button type="button" class="secondary" onclick={() => replacementPicker?.click()}><Icon name="upload" size={16} />{t('files.replace-file')}</button>
+      <input bind:this={replacementPicker} class="visually-hidden" type="file" tabindex="-1" aria-label={t('files.replacement')} onchange={chooseReplacement} />
+    {/if}
+    {#if extensible}
       <PopupMenu buttonClass="new">
         {#snippet trigger()}
           <Icon name="plus" size={16} />{t('files.new')}<Icon name="chevron-down" size={14} />
@@ -364,7 +384,7 @@
         <input bind:this={folderPicker} class="visually-hidden" type="file" webkitdirectory tabindex="-1" aria-label={t('files.upload-folder')} onchange={chooseFiles} />
       </span>
     {/if}
-    {#if listing !== null}
+    {#if listing !== null && !singleFile}
       <a class="button secondary" href={archiveUrl(path, share)} download>
         <FolderDown size={16} strokeWidth={1.75} aria-hidden="true" />{t('files.download-folder')}
       </a>
@@ -372,7 +392,7 @@
   </div>
 </div>
 
-{#if writable && naming === 'folder'}
+{#if extensible && naming === 'folder'}
   <form class="inline new-folder" onsubmit={onSubmit(createFolder)}>
     <label>
       <span class="visually-hidden">{t('files.folder-name')}</span>
@@ -381,7 +401,7 @@
     <button type="submit" disabled={acting.busy}><Icon name="folder-plus" size={16} tone="inherit" />{t('files.create-folder')}</button>
     <button type="button" class="secondary" onclick={() => (naming = null)}>{t('entry.cancel')}</button>
   </form>
-{:else if writable && naming === 'text'}
+{:else if extensible && naming === 'text'}
   <form class="inline new-folder" onsubmit={onSubmit(createTextFile)}>
     <label>
       <span class="visually-hidden">{t('files.text-file-name')}</span>
@@ -394,7 +414,7 @@
 {/if}
 
 {#if listing !== null && !writable}
-  <p class="muted">{t('files.read-only')}</p>
+  <p class="muted">{singleFile ? t('files.read-only-file') : t('files.read-only')}</p>
 {/if}
 
 {#if sharing !== null}
@@ -482,7 +502,7 @@
             folder={path}
             {entry}
             {share}
-            canWrite={writable}
+            canWrite={extensible}
             deleting={fileDeletions.has(deletionKey(entry))}
             onChange={change(entry)}
             onMove={() => (moving = entry)}

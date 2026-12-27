@@ -32,7 +32,7 @@ internal static class DavReadEndpoints
             return DavXml.Refused("propfind-finite-depth");
         }
 
-        var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
+        var (grant, relative, failure) = await resolver.ResolveListedAsync(context, path).ConfigureAwait(false);
         if (grant is null)
         {
             return failure ?? TypedResults.NotFound();
@@ -53,15 +53,23 @@ internal static class DavReadEndpoints
 
         // The quota is the owner's: neither a password limited to one folder nor a guest of a share may learn how much the rest
         // of the home holds (ADR 0044).
-        var wholeHome = DavFolderLimit.FolderOf(context) is null && grant.SpaceFolder.Length == 0;
+        var wholeHome = DavFolderLimit.FolderOf(context) is null && grant.SpaceFolder.Length == 0 && grant.OnlyEntry is null;
         var quota = wholeHome ? await QuotaOfAsync(grant, services.Quotas, services.FreeSpace, context.RequestAborted).ConfigureAwait(false) : null;
-        var self = Locked(ResourceOf(context, relative, FileEntry.Of(folder)) with { Quota = quota }, relative);
+        var (entries, _) = FolderEntryReader.Read(grant, relative, services.Rules, services.Options.Value.MaximumListingEntries);
+
+        // The folder around a file shared on its own does not even tell when it changed.
+        if (grant.OnlyEntry is not null && entries.Count == 0)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var shown = grant.OnlyEntry is null ? FileEntry.Of(folder) : FileEntry.Of(folder) with { ModifiedAt = entries[0].ModifiedAt };
+        var self = Locked(ResourceOf(context, relative, shown) with { Quota = quota }, relative);
         if (string.Equals(context.Request.Headers["Depth"].ToString(), "0", StringComparison.Ordinal))
         {
             return DavXml.Properties([self]);
         }
 
-        var (entries, _) = FolderEntryReader.Read(folder, relative, services.Rules, services.Options.Value.MaximumListingEntries);
         var children = entries.Select(entry => relative.Append(entry.Name, services.Rules).Path is { } child ? Locked(ResourceOf(context, child, entry), child) : null).OfType<DavResource>();
         return DavXml.Properties([self, .. children]);
     }
@@ -185,6 +193,12 @@ internal static class DavReadEndpoints
     // A lock taken above a share is shown as taken on the share itself: its guests do not learn the folders around it.
     private static List<DavLock> LocksOf(HttpContext context, FileAccessGrant grant, RelativePath entry, IReadOnlyList<HeldFileLock> held, FileNameRules rules)
     {
+        if (grant.OnlyEntry is not null && entry.IsRoot)
+        {
+            // The top of a share of one file is the folder around it, whose locks are not the guest's business (ADR 0066).
+            return [];
+        }
+
         var homePath = grant.HomePathOf(entry);
         return [.. held.Where(existing => existing.Covers(homePath)).Select(existing =>
         {

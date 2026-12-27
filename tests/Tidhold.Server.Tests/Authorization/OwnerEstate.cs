@@ -20,6 +20,7 @@ internal sealed class OwnerEstate : IDisposable
     public const string PrivateMarker = "MXPRIVATE7Q";
     public const string VersionMarker = "MXVERSION7Q";
     public const string SharedMarker = "MXSHARED7Q";
+    public const string SharedFileMarker = "MXONEFILE7Q";
     public const string LinkedMarker = "MXLINKED7Q";
     public const string TrashMarker = "MXTRASH7Q";
     public const string EventMarker = "MXEVENT7Q";
@@ -33,6 +34,9 @@ internal sealed class OwnerEstate : IDisposable
 
     public const string SharedFolder = "Shared";
     public const string SharedFile = "plan.txt";
+
+    /// <summary>A file shared on its own, in the same folder as <see cref="PrivateFile"/>.</summary>
+    public const string SingleFile = "memo.txt";
 
     private OwnerEstate(TidholdServerFactory factory, ShareTestSession owner, ShareTestSession grantee)
     {
@@ -48,6 +52,8 @@ internal sealed class OwnerEstate : IDisposable
     public ShareTestSession Grantee { get; }
 
     public Guid ShareId { get; private set; }
+
+    public Guid FileShareId { get; private set; }
 
     public Guid LinkId { get; private set; }
 
@@ -84,7 +90,7 @@ internal sealed class OwnerEstate : IDisposable
 
     /// <summary>Every identifier of something ana owns, to put in the place of any identifier a route takes.</summary>
     public IReadOnlyList<Guid> ResourceIds =>
-        [ShareId, LinkId, DropId, TrashId, VersionId, CalendarId, AddressBookId, ConversationId, TokenId, AppPasswordId, GroupId, LocationId, Owner.UserId, Grantee.UserId];
+        [ShareId, FileShareId, LinkId, DropId, TrashId, VersionId, CalendarId, AddressBookId, ConversationId, TokenId, AppPasswordId, GroupId, LocationId, Owner.UserId, Grantee.UserId];
 
     /// <summary>Markers nobody but ana may read, whatever route they call.</summary>
     public static IReadOnlyList<string> PrivateMarkers => [PrivateMarker, VersionMarker, TrashMarker, EventMarker, ContactMarker, ChatMarker];
@@ -110,6 +116,7 @@ internal sealed class OwnerEstate : IDisposable
             await TextAsync("/api/account/app-passwords", cancellationToken),
             await TextAsync("/api/shares", cancellationToken),
             await TextAsync($"/api/shares/{ShareId}", cancellationToken),
+            await TextAsync($"/api/shares/{FileShareId}", cancellationToken),
             await TextAsync("/api/links/overview", cancellationToken),
             await TextAsync("/api/trash", cancellationToken),
             await TextAsync($"/api/files/versions?path={Uri.EscapeDataString(PrivateFile)}", cancellationToken),
@@ -135,12 +142,15 @@ internal sealed class OwnerEstate : IDisposable
         await UploadAsync(PrivateFile, VersionMarker, cancellationToken);
         await UploadAsync(PrivateFile, PrivateMarker, cancellationToken);
         await UploadAsync($"{SharedFolder}/{SharedFile}", SharedMarker, cancellationToken);
+        await UploadAsync($"Private/{SingleFile}", SharedFileMarker, cancellationToken);
         await UploadAsync("Linked/photo.txt", LinkedMarker, cancellationToken);
         await UploadAsync("old.txt", TrashMarker, cancellationToken);
         (await Owner.DeleteAsync("old.txt")).Dispose();
 
         ShareId = await Owner.ShareAsync(SharedFolder);
         (await Owner.GrantAsync(ShareId, "user", Grantee.UserId, "read")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        FileShareId = await Owner.ShareAsync($"Private/{SingleFile}");
+        (await Owner.GrantAsync(FileShareId, "user", Grantee.UserId, "read")).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (LinkId, LinkToken) = await CreateLinkAsync("Linked", drop: false, cancellationToken);
         (DropId, DropToken) = await CreateLinkAsync("Drop", drop: true, cancellationToken);
         TrashId = (await Owner.GetJsonAsync("/api/trash")).GetProperty("items")[0].GetProperty("id").GetGuid();

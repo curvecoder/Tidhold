@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace Tidhold.Tests.E2E.Pages;
 
-/// <summary>The lists of folders shared with the user and by the user.</summary>
+/// <summary>The lists of files and folders shared with the user and by the user.</summary>
 public sealed class SharedPage(IPage page) : BasePage(page)
 {
     public ILocator Incoming => Page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = "Shared with you" });
@@ -14,10 +14,15 @@ public sealed class SharedPage(IPage page) : BasePage(page)
         return new SharedPage(page);
     }
 
-    public async Task<FilesPage> OpenIncomingAsync(string name)
+    public Task<FilesPage> OpenIncomingAsync(string name) => OpenIncomingAsync(name, "Shared folder");
+
+    /// <summary>Opens a share of one file, which shows that file alone.</summary>
+    public Task<FilesPage> OpenIncomingFileAsync(string name) => OpenIncomingAsync(name, "Shared file");
+
+    private async Task<FilesPage> OpenIncomingAsync(string name, string heading)
     {
         await Incoming.GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = name, Exact = true }).ClickAsync();
-        await Assertions.Expect(Page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Shared folder" })).ToBeVisibleAsync();
+        await Assertions.Expect(Page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = heading })).ToBeVisibleAsync();
         return new FilesPage(Page);
     }
 }

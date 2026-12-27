@@ -217,8 +217,8 @@ account, so a lost phone stops showing its messages.
 
 Each user has an **Activity** screen that lists:
 
-- the folders shared with them;
-- the files someone else added to their shared folders;
+- the files and folders shared with them;
+- the files someone else added or changed in what they share;
 - the files received through their drop links;
 - their links about to expire.
 

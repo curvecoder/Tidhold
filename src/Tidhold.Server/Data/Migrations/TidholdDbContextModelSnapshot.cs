@@ -196,6 +196,9 @@ namespace Tidhold.Server.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("TargetIsFile")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt");
@@ -877,6 +880,9 @@ namespace Tidhold.Server.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsFile")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid>("OwnerId")

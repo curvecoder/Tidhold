@@ -16,7 +16,8 @@ internal sealed record FileEntry(string Name, bool IsFolder, long? Size, DateTim
 /// <param name="Entries">Its files and folders.</param>
 /// <param name="Truncated">Whether the folder holds more entries than a listing returns.</param>
 /// <param name="Access">What the user may do here: owner, manage, write or read.</param>
-internal sealed record FolderListing(string Path, IReadOnlyList<FileEntry> Entries, bool Truncated, string Access);
+/// <param name="SingleFile">Whether this is a share of one file: nothing can be added, renamed, moved or deleted here.</param>
+internal sealed record FolderListing(string Path, IReadOnlyList<FileEntry> Entries, bool Truncated, string Access, bool SingleFile);
 
 /// <summary>A file or folder to move or rename.</summary>
 /// <param name="From">Current path.</param>

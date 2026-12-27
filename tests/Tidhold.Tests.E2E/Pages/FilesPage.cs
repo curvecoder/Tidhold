@@ -166,7 +166,7 @@ public sealed class FilesPage(IPage page) : BasePage(page)
 
     public ILocator UploadControl => Page.GetByLabel("Upload files");
 
-    /// <summary>Shares a folder of the list with an account found by its user name, with the right whose label is given.</summary>
+    /// <summary>Shares a folder or a file of the list with an account found by its user name, with the right whose label is given.</summary>
     public async Task ShareAsync(string folder, string userName, string rightLabel)
     {
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Share {folder}", Exact = true }).ClickAsync();

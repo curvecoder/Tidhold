@@ -210,7 +210,7 @@ ne quittent pas la base de données, où ils sont seulement marqués comme suppr
 ## Recherche
 
 Le champ de recherche trouve les fichiers et les dossiers dont le nom contient le texte saisi, en majuscules ou en
-minuscules. Il cherche dans l'espace de l'utilisateur et dans les dossiers partagés avec lui (ADR 0030), sans suivre les
+minuscules. Il cherche dans l'espace de l'utilisateur et dans ce que l'on partage avec lui (ADR 0030), sans suivre les
 liens symboliques.
 
 Chaque recherche parcourt le disque. Les limites ci-dessous évitent qu'une seule d'entre elles l'occupe trop longtemps.
@@ -615,8 +615,8 @@ Si vous désactivez ce module, ses routes n'existent plus et l'interface masque 
 
 Chaque compte dispose d'un fil d'activité (ADR 0034). Il signale :
 
-- les dossiers partagés avec le compte ;
-- les fichiers ajoutés par quelqu'un d'autre dans ses dossiers partagés ;
+- les fichiers et les dossiers partagés avec le compte ;
+- les fichiers ajoutés ou modifiés par quelqu'un d'autre dans ce qu'il partage ;
 - les fichiers reçus par ses liens de dépôt ;
 - ses liens sur le point d'expirer.
 

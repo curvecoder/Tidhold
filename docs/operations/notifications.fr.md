@@ -240,8 +240,8 @@ est coupé à `Push:MessagePreviewLength` caractères. Avec `0`, la notification
 
 Chaque utilisateur a un écran **Activité**, où il voit :
 
-- les dossiers partagés avec lui ;
-- les fichiers que d'autres personnes ont ajoutés dans ses dossiers partagés ;
+- les fichiers et les dossiers partagés avec lui ;
+- les fichiers que d'autres personnes ont ajoutés ou modifiés dans ce qu'il partage ;
 - les fichiers reçus par ses liens de dépôt ;
 - ses liens sur le point d'expirer.
 

@@ -68,7 +68,7 @@ internal static class FileSearchEndpoints
         // answer the other requests of a small server would be kept busy.
         var search = new Search(text, limits, context.RequestAborted);
         await Task.Factory.StartNew(
-            () => places.ForEach(place => search.Walk(place.Root, place.PlaceOf)),
+            () => places.ForEach(place => search.Walk(place.Root, place.OnlyEntry, place.PlaceOf)),
             context.RequestAborted,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default).ConfigureAwait(false);
@@ -76,22 +76,22 @@ internal static class FileSearchEndpoints
     }
 
     // The home, then each folder shared with the user, through the same policy as every file request.
-    private static async Task<List<(string Root, Func<string, SearchPlace> PlaceOf)>> PlacesAsync(
+    private static async Task<List<(string Root, string? OnlyEntry, Func<string, SearchPlace> PlaceOf)>> PlacesAsync(
         Guid userId, FileAccessPolicy policy, ShareCatalog catalog, CancellationToken cancellationToken)
     {
-        var places = new List<(string Root, Func<string, SearchPlace> PlaceOf)>();
+        var places = new List<(string Root, string? OnlyEntry, Func<string, SearchPlace> PlaceOf)>();
         var home = await policy.AuthorizeAsync(userId, FileSpace.Home, RelativePath.Root, SpaceAccess.Read, cancellationToken).ConfigureAwait(false);
         if (home.Grant is { } homeGrant)
         {
-            places.Add((homeGrant.FullPath, path => new SearchPlace(null, null, null, path)));
+            places.Add((homeGrant.FullPath, null, path => new SearchPlace(null, null, null, path)));
         }
 
         foreach (var share in await catalog.IncomingAsync(userId, cancellationToken).ConfigureAwait(false))
         {
-            var decision = await policy.AuthorizeAsync(userId, FileSpace.Share(share.Id), RelativePath.Root, SpaceAccess.Read, cancellationToken).ConfigureAwait(false);
+            var decision = await policy.AuthorizeAsync(userId, FileSpace.Share(share.Id), RelativePath.Root, SpaceAccess.Read, SpaceRoot.SingleEntry, cancellationToken).ConfigureAwait(false);
             if (decision.Grant is { } grant)
             {
-                places.Add((grant.FullPath, path => new SearchPlace(share.Id, share.Name, share.OwnerName, path)));
+                places.Add((grant.FullPath, grant.OnlyEntry, path => new SearchPlace(share.Id, share.Name, share.OwnerName, path)));
             }
         }
 
@@ -116,14 +116,18 @@ internal static class FileSearchEndpoints
             name.Contains(text, StringComparison.OrdinalIgnoreCase)
             || (!(_isPlainText && Ascii.IsValid(name)) && Names.IndexOf(name, text, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
 
-        public void Walk(string root, Func<string, SearchPlace> placeOf)
+        /// <summary>Looks through <paramref name="root"/>, or at its <paramref name="onlyEntry"/> alone for a share of one file.</summary>
+        public void Walk(string root, string? onlyEntry, Func<string, SearchPlace> placeOf)
         {
             if (Truncated || !Directory.Exists(root))
             {
                 return;
             }
 
-            foreach (var entry in new DirectoryInfo(root).EnumerateFileSystemInfos("*", WalkOptions))
+            var entries = onlyEntry is null
+                ? new DirectoryInfo(root).EnumerateFileSystemInfos("*", WalkOptions)
+                : [new FileInfo(Path.Combine(root, onlyEntry))];
+            foreach (var entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (++scanned > limits.MaximumScannedEntries)

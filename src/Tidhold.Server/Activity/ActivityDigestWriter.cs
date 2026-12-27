@@ -29,6 +29,7 @@ internal sealed class ActivityDigestWriter(ServerTexts texts)
     public static string SentenceOf(ActivityEntry entry) => entry.Kind switch
     {
         ActivityKind.Shared => $"{entry.Actor} shared {entry.Target} with you.",
+        ActivityKind.FilesAdded when entry.TargetIsFile => $"{entry.Actor} changed {entry.Target}.",
         ActivityKind.FilesAdded when entry.Count == 1 => $"{entry.Actor} added a file to {entry.Target}.",
         ActivityKind.FilesAdded => string.Create(CultureInfo.InvariantCulture, $"{entry.Actor} added {entry.Count} files to {entry.Target}."),
         ActivityKind.DropReceived when entry.Count == 1 => $"A file was received through the link to {entry.Target}.",

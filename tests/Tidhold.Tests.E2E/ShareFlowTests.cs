@@ -1,10 +1,11 @@
+using AwesomeAssertions;
 using Microsoft.Playwright;
 using Tidhold.Tests.E2E.Pages;
 using static Microsoft.Playwright.Assertions;
 
 namespace Tidhold.Tests.E2E;
 
-/// <summary>Sharing a folder from the explorer and opening it as the other account.</summary>
+/// <summary>Sharing a folder or a file from the explorer and opening it as the other account.</summary>
 public sealed class ShareFlowTests(TidholdE2EFixture fixture) : IClassFixture<TidholdE2EFixture>
 {
     [Fact]
@@ -38,6 +39,48 @@ public sealed class ShareFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
 
         await Expect(page.GetByText("You can view and download in this folder")).ToBeVisibleAsync();
         await Expect(shared.UploadControl).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task ShareOfAFile_WhenGivenEditRight_ShowsItAloneAndLetsTheOtherAccountReplaceIt()
+    {
+        var userName = $"lou{Guid.NewGuid():N}"[..12];
+        var (context, page) = await fixture.SignInNewUserAsync(userName);
+        await using var _ = context;
+        var (folder, owner) = await CreateOwnFolderAsync();
+        await owner.OpenFolderAsync(folder);
+        await owner.UploadAsync("plan.pdf", [1, 1]);
+        await owner.UploadAsync("private.pdf", [2, 2]);
+        await owner.ShareAsync("plan.pdf", userName, "Can edit");
+
+        var shared = await (await SharedPage.OpenAsync(page, fixture.BaseAddress)).OpenIncomingFileAsync("plan.pdf");
+        await Expect(shared.FileLink("plan.pdf")).ToBeVisibleAsync();
+        await Expect(page.GetByText("private.pdf")).ToHaveCountAsync(0);
+        await Expect(shared.NewButton).ToHaveCountAsync(0);
+        await Expect(shared.Row("plan.pdf").GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete plan.pdf" })).ToHaveCountAsync(0);
+
+        await page.GetByLabel("File that replaces the shared one").SetInputFilesAsync(new FilePayload { Name = "plan v2.pdf", MimeType = "application/pdf", Buffer = [9, 9, 9] });
+        await shared.Uploads.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Replace" }).First.ClickAsync();
+        await Expect(shared.Row("plan.pdf")).ToContainTextAsync("3 B");
+
+        (await owner.DownloadAsync("plan.pdf")).Should().Equal(9, 9, 9);
+    }
+
+    [Fact]
+    public async Task ShareOfAFile_WhenGivenViewRight_OffersNoChange()
+    {
+        var userName = $"max{Guid.NewGuid():N}"[..12];
+        var (context, page) = await fixture.SignInNewUserAsync(userName);
+        await using var _ = context;
+        var (folder, owner) = await CreateOwnFolderAsync();
+        await owner.OpenFolderAsync(folder);
+        await owner.UploadAsync("plan.pdf", [1, 1]);
+        await owner.ShareAsync("plan.pdf", userName, "Can view");
+
+        await (await SharedPage.OpenAsync(page, fixture.BaseAddress)).OpenIncomingFileAsync("plan.pdf");
+
+        await Expect(page.GetByText("You can view and download this file")).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Replace the file" })).ToHaveCountAsync(0);
     }
 
     private async Task<(string Folder, FilesPage Owner)> CreateOwnFolderAsync()

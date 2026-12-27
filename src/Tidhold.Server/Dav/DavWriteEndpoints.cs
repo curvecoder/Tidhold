@@ -24,6 +24,7 @@ internal static class DavWriteEndpoints
         IOptions<StorageOptions> storage,
         StorageQuotaService quotas,
         FileVersionStore versions,
+        HomePathFollower follower,
         FileChangeJournal journal,
         ILoggerFactory loggers)
     {
@@ -34,7 +35,7 @@ internal static class DavWriteEndpoints
         }
 
         var existed = File.Exists(grant.FullPath);
-        var result = await FileEndpoints.UploadAsync(context, path, overwrite: true, resolver, slots, freeSpace, files, storage, quotas, versions, journal, loggers).ConfigureAwait(false);
+        var result = await FileEndpoints.UploadAsync(context, path, overwrite: true, resolver, slots, freeSpace, files, storage, quotas, versions, follower, journal, loggers).ConfigureAwait(false);
         return result switch
         {
             Created<FileEntry> when existed => TypedResults.NoContent(),

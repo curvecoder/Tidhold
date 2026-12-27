@@ -13,7 +13,7 @@ public sealed class DavShareNamesTests
     [Fact]
     public void NamesOf_WhenTheOwnerNameIsUnique_ReturnsTheFolderAndTheOwner()
     {
-        var names = DavShareEndpoints.NamesOf([new IncomingShare(First, "Photos", "Papa", "read")], new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        var names = DavShareEndpoints.NamesOf([new IncomingShare(First, "Photos", false, "Papa", "read")], new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         names.Select(name => name.Name).Should().Equal("Photos (Papa)");
     }
@@ -21,7 +21,7 @@ public sealed class DavShareNamesTests
     [Fact]
     public void NamesOf_WhenAnotherAccountHasTheSameDisplayName_AddsTheIdEvenWithoutACollision()
     {
-        var names = DavShareEndpoints.NamesOf([new IncomingShare(First, "Docs", "Papa", "read")], new HashSet<string>(["Papa"], StringComparer.OrdinalIgnoreCase));
+        var names = DavShareEndpoints.NamesOf([new IncomingShare(First, "Docs", false, "Papa", "read")], new HashSet<string>(["Papa"], StringComparer.OrdinalIgnoreCase));
 
         names.Select(name => name.Name).Should().Equal("Docs (Papa) [11111111]");
     }
@@ -29,7 +29,7 @@ public sealed class DavShareNamesTests
     [Fact]
     public void NamesOf_WhenTheOwnerNameHoldsSlashes_ReplacesThem()
     {
-        var names = DavShareEndpoints.NamesOf([new IncomingShare(Second, "Docs", "Ana/Bob\\C", "read")], new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        var names = DavShareEndpoints.NamesOf([new IncomingShare(Second, "Docs", false, "Ana/Bob\\C", "read")], new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         names.Select(name => name.Name).Should().Equal("Docs (Ana-Bob-C)");
     }

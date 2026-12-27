@@ -45,6 +45,7 @@
     folder: string
     entry: FileEntry
     share?: string
+    /** Whether the entry can be renamed, moved, deleted and shared. */
     canWrite: boolean
     /** Whether the entry is on its way to the trash: its actions make room for a word about it. */
     deleting?: boolean
@@ -174,7 +175,7 @@
           <button type="button" class="icon" onclick={onVersions} aria-label={t('entry.versions-label', { name: entry.name })} title={t('entry.versions')}><History {...glyph} /></button>
         {/if}
         {#if canWrite}
-          {#if onShare !== undefined && entry.isFolder}
+          {#if onShare !== undefined}
             <button type="button" class="icon" onclick={onShare} aria-label={t('entry.share-label', { name: entry.name })} title={t('entry.share')}><Users {...glyph} /></button>
           {/if}
           {#if onLink !== undefined}

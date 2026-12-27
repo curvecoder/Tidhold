@@ -21,6 +21,8 @@ export function activitySentence(entry: ActivityEntry, t: Translate, tn: Transla
       return t('activity.shared', values)
     case 'files-added':
       return tn('activity.files-added', entry.count, values)
+    case 'file-changed':
+      return t('activity.file-changed', values)
     case 'drop-received':
       return tn('activity.drop-received', entry.count, values)
     case 'link-expiring':

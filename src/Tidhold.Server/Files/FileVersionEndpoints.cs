@@ -99,10 +99,19 @@ internal static partial class FileVersionEndpoints
         string? path,
         FileRequestResolver resolver,
         FileVersionStore store,
+        HomePathFollower follower,
         UserManager<TidholdUser> users,
         FileChangeJournal journal,
         ILoggerFactory loggers)
     {
+        var (asked, askedRelative, failed) = await resolver.ResolveAsync(context, path, SpaceAccess.Write).ConfigureAwait(false);
+        if (asked is null)
+        {
+            return failed ?? TypedResults.NotFound();
+        }
+
+        // Found again under the hold: while this waited, the file may have been moved or deleted, and restoring would create one.
+        using var held = await follower.HoldAsync(asked.OwnerId, asked.HomePathOf(askedRelative), context.RequestAborted).ConfigureAwait(false);
         var (version, grant, relative, refusal) = await FindAsync(context, id, path, SpaceAccess.Write, resolver, store).ConfigureAwait(false);
         if (version is null || grant is null)
         {

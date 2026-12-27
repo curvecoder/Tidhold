@@ -5,6 +5,7 @@ import type { ActivityEntry } from './contracts'
 const texts: Record<string, string> = {
   'activity.someone': 'Someone',
   'activity.shared': '{actor} shared {target} with you.',
+  'activity.file-changed': '{actor} changed {target}.',
   'activity.files-added.one': '{actor} added a file to {target}.',
   'activity.files-added.other': '{actor} added {count} files to {target}.',
   'activity.drop-received.one': 'A file was received through the link to {target}.',
@@ -34,6 +35,7 @@ describe('activitySentence', () => {
   it.each([
     [entry('shared'), 'ana shared Holidays with you.'],
     [entry('files-added'), 'ana added a file to Holidays.'],
+    [entry('file-changed', 3), 'ana changed Holidays.'],
     [entry('files-added', 3), 'ana added 3 files to Holidays.'],
     [entry('drop-received', 1, null), 'A file was received through the link to Holidays.'],
     [entry('drop-received', 2, null), '2 files were received through the link to Holidays.'],

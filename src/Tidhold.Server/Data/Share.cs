@@ -1,14 +1,17 @@
 namespace Tidhold.Server.Data;
 
-/// <summary>A folder of its owner's home that other accounts and groups may open (ADR 0009).</summary>
+/// <summary>A folder, or a single file, of its owner's home that other accounts and groups may open (ADRs 0009 and 0066).</summary>
 internal sealed class Share
 {
     public Guid Id { get; init; }
 
     public Guid OwnerId { get; init; }
 
-    /// <summary>Folder relative to the owner's home, names separated by "/", in composed form. Rewritten when the folder moves.</summary>
+    /// <summary>What is shared, relative to the owner's home, names separated by "/", in composed form. Rewritten when it moves.</summary>
     public required string Path { get; set; }
+
+    /// <summary>Whether a single file was shared. A folder that comes to its path later is not what was shared, and the reverse.</summary>
+    public bool IsFile { get; init; }
 
     public DateTimeOffset CreatedAt { get; init; }
 

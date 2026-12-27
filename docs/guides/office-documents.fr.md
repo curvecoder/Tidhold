@@ -22,7 +22,7 @@ est à jour dans Tidhold : vous n'avez rien à télécharger ni à renvoyer.
 | Mot de passe | Le mot de passe d'application de cet ordinateur |
 
 Les dossiers que l'on partage avec vous ont une autre adresse : `https://<votre domaine>/dav-shares/`. Connectez-la
-comme un second lecteur. Il faut pour cela un mot de passe d'application qui n'est pas limité à un dossier.
+comme un second lecteur. Si l'on partage avec vous un seul fichier, il s'y trouve dans un dossier qui porte son nom. Il faut pour cela un mot de passe d'application qui n'est pas limité à un dossier.
 
 ## Connecter l'ordinateur
 

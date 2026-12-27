@@ -27,8 +27,8 @@ internal sealed class ShareCatalog(TidholdDbContext database, ShareAccessReader 
     public async Task<IReadOnlyList<IncomingShare>> IncomingAsync(Guid userId, CancellationToken cancellationToken)
     {
         var grants = await access.GrantsOf(userId)
-            .Join(database.Shares, grant => grant.ShareId, share => share.Id, (grant, share) => new { share.Id, share.Path, share.OwnerId, grant.Right })
-            .Join(database.Users.Where(user => !user.IsDisabled), entry => entry.OwnerId, user => user.Id, (entry, user) => new { entry.Id, entry.Path, entry.OwnerId, entry.Right, user.DisplayName })
+            .Join(database.Shares, grant => grant.ShareId, share => share.Id, (grant, share) => new { share.Id, share.Path, share.IsFile, share.OwnerId, grant.Right })
+            .Join(database.Users.Where(user => !user.IsDisabled), entry => entry.OwnerId, user => user.Id, (entry, user) => new { entry.Id, entry.Path, entry.IsFile, entry.OwnerId, entry.Right, user.DisplayName })
             .Where(entry => entry.OwnerId != userId)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -36,7 +36,7 @@ internal sealed class ShareCatalog(TidholdDbContext database, ShareAccessReader 
         [
             .. grants.GroupBy(entry => entry.Id)
                 .Select(byShare => byShare.MaxBy(entry => entry.Right) ?? byShare.First())
-                .Select(entry => new IncomingShare(entry.Id, NameOf(entry.Path), entry.DisplayName, ShareRightText.Of(entry.Right)))
+                .Select(entry => new IncomingShare(entry.Id, NameOf(entry.Path), entry.IsFile, entry.DisplayName, ShareRightText.Of(entry.Right)))
                 .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase),
         ];
     }
@@ -54,7 +54,7 @@ internal sealed class ShareCatalog(TidholdDbContext database, ShareAccessReader 
             ? new GrantSummary("user", user, userNames.GetValueOrDefault(user, string.Empty), ShareRightText.Of(grant.Right))
             : new GrantSummary("group", grant.GroupId ?? Guid.Empty, groupNames.GetValueOrDefault(grant.GroupId ?? Guid.Empty, string.Empty), ShareRightText.Of(grant.Right));
 
-        return [.. shares.Select(share => new ShareSummary(share.Id, share.Path, NameOf(share.Path), [.. share.Grants.Select(Describe).OrderBy(grant => grant.Name, StringComparer.OrdinalIgnoreCase)]))];
+        return [.. shares.Select(share => new ShareSummary(share.Id, share.Path, NameOf(share.Path), share.IsFile, [.. share.Grants.Select(Describe).OrderBy(grant => grant.Name, StringComparer.OrdinalIgnoreCase)]))];
     }
 
     private static string NameOf(string path) => path[(path.LastIndexOf('/') + 1)..];

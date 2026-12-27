@@ -29,6 +29,16 @@ internal enum SpaceAccess
     Owner = 4,
 }
 
+/// <summary>What a caller does with the top of a space.</summary>
+internal enum SpaceRoot
+{
+    /// <summary>It works on a folder and all that is in it. The top of a share of one file is refused.</summary>
+    WholeFolder,
+
+    /// <summary>It reads the one entry <see cref="FileAccessGrant.OnlyEntry"/> names, when there is one, and never the folder around it.</summary>
+    SingleEntry,
+}
+
 /// <summary>Why a path was not resolved.</summary>
 internal enum FileAccessRefusal
 {
@@ -38,8 +48,11 @@ internal enum FileAccessRefusal
     /// <summary>A folder of the path is a link, which could lead outside the space.</summary>
     LinkInPath,
 
-    /// <summary>The share does not exist, is not given to the user, its owner is disabled or its folder is gone.</summary>
+    /// <summary>The share does not exist, is not given to the user, its owner is disabled or what it shared is gone.</summary>
     SpaceNotFound,
+
+    /// <summary>The path is not part of a share of one file. The answer is the same whether something is there or not.</summary>
+    EntryNotFound,
 
     /// <summary>The user may open the space but not do what the request asks.</summary>
     AccessTooLow,
@@ -51,11 +64,12 @@ internal enum FileAccessRefusal
 /// <summary>A path the user may use, resolved on the server's disk.</summary>
 /// <param name="UserId">User the grant was given to.</param>
 /// <param name="OwnerId">Owner of the home that holds the space: the user for a home, the share's owner for a share.</param>
-/// <param name="SpaceFolder">Folder of the space relative to the owner's home: empty for a home, the share's path otherwise.</param>
+/// <param name="SpaceFolder">Folder of the space relative to the owner's home: empty for a home, the share's path otherwise, or the folder that holds the file for a share of one file.</param>
 /// <param name="Access">What the user may do in the space.</param>
 /// <param name="LocationRootPath">Folder of the storage location that holds the space. Uploads are staged there.</param>
 /// <param name="RootPath">Full path of the space's folder.</param>
 /// <param name="FullPath">Full path of the requested entry, inside <paramref name="RootPath"/>. It may not exist yet.</param>
+/// <param name="OnlyEntry">Name of the one file of the space that may be shown and opened, for a share of one file (ADR 0066). None otherwise.</param>
 internal sealed record FileAccessGrant(
     Guid UserId,
     Guid OwnerId,
@@ -64,7 +78,8 @@ internal sealed record FileAccessGrant(
     Guid LocationId,
     string LocationRootPath,
     string RootPath,
-    string FullPath)
+    string FullPath,
+    string? OnlyEntry = null)
 {
     /// <summary>Path of the requested entry relative to the owner's home, as shares store it.</summary>
     public string HomePathOf(RelativePath path)
@@ -97,10 +112,19 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
     /// Resolves <paramref name="path"/> in a space <paramref name="userId"/> may open with at least <paramref name="required"/>,
     /// creating the user's home on first use.
     /// </summary>
-    public async Task<FileAccessDecision> AuthorizeAsync(Guid userId, FileSpace space, RelativePath path, SpaceAccess required, CancellationToken cancellationToken)
+    public Task<FileAccessDecision> AuthorizeAsync(Guid userId, FileSpace space, RelativePath path, SpaceAccess required, CancellationToken cancellationToken) =>
+        AuthorizeAsync(userId, space, path, required, SpaceRoot.WholeFolder, cancellationToken);
+
+    /// <summary>
+    /// The same, for a caller that says what it does with the top of the space. Only one that shows
+    /// <see cref="FileAccessGrant.OnlyEntry"/> alone may ask for <see cref="SpaceRoot.SingleEntry"/> (ADR 0066).
+    /// </summary>
+    public async Task<FileAccessDecision> AuthorizeAsync(
+        Guid userId, FileSpace space, RelativePath path, SpaceAccess required, SpaceRoot root, CancellationToken cancellationToken)
     {
         // A folder of the home is checked below like a share's folder: inside the home, without a link, and existing.
         var (ownerId, spaceFolder, access) = (userId, space.Folder ?? string.Empty, SpaceAccess.Owner);
+        string? onlyEntry = null;
         if (space.ShareId is { } shareId)
         {
             if (await shares.FindAsync(userId, shareId, cancellationToken).ConfigureAwait(false) is not { } opened)
@@ -109,11 +133,22 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
             }
 
             (ownerId, spaceFolder, access) = (opened.Share.OwnerId, opened.Share.Path, opened.Access);
+            if (opened.Share.IsFile)
+            {
+                (spaceFolder, onlyEntry) = SplitFile(opened.Share.Path);
+            }
         }
 
         if (access < required)
         {
             return FileAccessDecision.Refuse(FileAccessRefusal.AccessTooLow);
+        }
+
+        // Refused by its name alone, before the disk is read: the names around a shared file cannot be guessed.
+        var isSharedFile = string.Equals(path.Value, onlyEntry, StringComparison.Ordinal);
+        if (onlyEntry is not null && !isSharedFile && !(path.IsRoot && root == SpaceRoot.SingleEntry))
+        {
+            return FileAccessDecision.Refuse(FileAccessRefusal.EntryNotFound);
         }
 
         // Reads go on during a move. A write could land in the old folder after it was copied and be lost (ADR 0013).
@@ -122,7 +157,7 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
             return FileAccessDecision.Refuse(FileAccessRefusal.HomeBeingMoved);
         }
 
-        return await ResolveInHomeAsync(userId, ownerId, spaceFolder, access, path, cancellationToken).ConfigureAwait(false);
+        return await ResolveInHomeAsync(userId, ownerId, (spaceFolder, onlyEntry), access, path, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Whether a move of the home of <paramref name="ownerId"/> has started and not ended (ADR 0013).</summary>
@@ -134,11 +169,12 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
     /// link and its owner. The same rules as for users apply below it.
     /// </summary>
     public Task<FileAccessDecision> ResolveForLinkAsync(Guid ownerId, string linkFolder, RelativePath path, CancellationToken cancellationToken) =>
-        ResolveInHomeAsync(ownerId, ownerId, linkFolder, SpaceAccess.Read, path, cancellationToken);
+        ResolveInHomeAsync(ownerId, ownerId, (linkFolder, null), SpaceAccess.Read, path, cancellationToken);
 
     private async Task<FileAccessDecision> ResolveInHomeAsync(
-        Guid userId, Guid ownerId, string spaceFolder, SpaceAccess access, RelativePath path, CancellationToken cancellationToken)
+        Guid userId, Guid ownerId, (string Folder, string? OnlyEntry) space, SpaceAccess access, RelativePath path, CancellationToken cancellationToken)
     {
+        var (spaceFolder, onlyEntry) = space;
         var home = await FindOrCreateHomeAsync(ownerId, cancellationToken).ConfigureAwait(false);
         var location = await database.StorageLocations.AsNoTracking()
             .FirstAsync(entry => entry.Id == home.LocationId, cancellationToken)
@@ -163,7 +199,8 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
             return FileAccessDecision.Refuse(FileAccessRefusal.LinkInPath);
         }
 
-        if (!Directory.Exists(root))
+        // A folder that took the place of a shared file is not what was shared, and a file that is gone is not created again.
+        if (!Directory.Exists(root) || (onlyEntry is not null && !File.Exists(Path.Combine(root, onlyEntry))))
         {
             return FileAccessDecision.Refuse(FileAccessRefusal.SpaceNotFound);
         }
@@ -174,9 +211,18 @@ internal sealed class FileAccessPolicy(TidholdDbContext database, StorageLocatio
             throw new InvalidOperationException($"The path {path} resolved outside its space. RelativePath must have refused it.");
         }
 
-        return HasLinkBelow(location.RootPath, fullPath)
+        // At the top of a share of one file, the file is what the caller goes on to read.
+        var opened = onlyEntry is null ? fullPath : Path.Combine(root, onlyEntry);
+        return HasLinkBelow(location.RootPath, opened)
             ? FileAccessDecision.Refuse(FileAccessRefusal.LinkInPath)
-            : new FileAccessDecision(new FileAccessGrant(userId, ownerId, spaceFolder, access, location.Id, location.RootPath, root, fullPath), null);
+            : new FileAccessDecision(new FileAccessGrant(userId, ownerId, spaceFolder, access, location.Id, location.RootPath, root, fullPath, onlyEntry), null);
+    }
+
+    // The folder that holds a shared file, and its name.
+    private static (string Folder, string Name) SplitFile(string path)
+    {
+        var name = path.LastIndexOf('/') + 1;
+        return (path[..Math.Max(name - 1, 0)], path[name..]);
     }
 
     private static bool IsInside(string root, string fullPath)

@@ -12,8 +12,8 @@
 
 ## What appears here
 
-- A folder shared with you.
-- Files someone else added to a folder you share.
+- A file or a folder shared with you.
+- Files someone else added to a folder you share, and changes someone else made to a file you share.
 - Files received through one of your drop links.
 - A link that expires within a day.
 

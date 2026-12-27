@@ -21,7 +21,8 @@ upload by hand.
 | User name | Your Tidhold user name, as shown in the **App passwords** section |
 | Password | The app password of this computer |
 
-The folders shared with you are at `https://<your domain>/dav-shares/`, as a second drive. A folder-limited app password
+The folders shared with you are at `https://<your domain>/dav-shares/`, as a second drive. A file shared on its own
+appears there as a folder that holds it. A folder-limited app password
 does not open them.
 
 ## Connect the computer

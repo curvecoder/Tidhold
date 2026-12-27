@@ -10,7 +10,7 @@ internal sealed record ActivityFeed(IReadOnlyList<ActivityItem> Entries, int Unr
 internal sealed record ActivityItem(long Id, string Kind, string? Actor, string Target, int Count, DateTimeOffset CreatedAt, bool Read)
 {
     public static ActivityItem Of(ActivityEntry entry) =>
-        new(entry.Id, ActivityKindName.Of(entry.Kind), entry.Actor, entry.Target, entry.Count, entry.CreatedAt, entry.ReadAt is not null);
+        new(entry.Id, ActivityKindName.Of(entry), entry.Actor, entry.Target, entry.Count, entry.CreatedAt, entry.ReadAt is not null);
 }
 
 /// <summary>Where the caller's digests go, and which channels the server can use.</summary>
