@@ -10,6 +10,7 @@ using Tidhold.Sync.Desktop.Features.Settings;
 using Tidhold.Sync.Desktop.Icons;
 using Tidhold.Sync.Desktop.Shell;
 using Tidhold.Sync.Desktop.Texts;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Rounds;
 
 namespace Tidhold.Sync.Desktop.Tests;
@@ -45,6 +46,38 @@ public sealed class PageTests
 
         overview.Should().BeEquivalentTo(new { State = text, IsTrouble = isTrouble, StateIcon = Enum.Parse<IconKind>(icon) });
         overview.SynchroniseCommand.CanExecute(null).Should().BeTrue();
+    });
+
+    [Fact]
+    public Task Overview_WhenAFileGoes_AddsItsRowWithoutMakingTheOthersAgain() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Status = new SyncStatus(SyncState.Working, []) };
+        var overview = OverviewOf(host);
+        var before = overview.Changes.ToList();
+
+        host.Changes = [new SyncChange(SyncAction.Upload, "New.txt", string.Empty, SampleHost.Now), .. host.Changes.SkipLast(1)];
+        overview.ShowProgress();
+
+        overview.Changes.Should().HaveCount(before.Count);
+        overview.Changes[0].Name.Should().Be("New.txt");
+        overview.Changes.Skip(1).Zip(before).Should().OnlyContain(pair => ReferenceEquals(pair.First, pair.Second), "each row made again costs the window its time");
+    });
+
+    [Fact]
+    public Task Overview_WhenTheServerAsksToWait_SaysSoUntilItGoesOn() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Status = new SyncStatus(SyncState.Working, []), WaitsUntil = SampleHost.Now.AddMinutes(1) };
+        var overview = OverviewOf(host);
+
+        overview.State.Should().Be("The server limits the requests");
+        overview.Detail.Should().StartWith("The synchronisation goes on by itself around ");
+        overview.IsTrouble.Should().BeFalse("it goes on without the user");
+
+        host.WaitsUntil = null;
+        overview.ShowProgress();
+
+        overview.State.Should().Be("Comparing files…");
+        overview.Detail.Should().BeEmpty();
     });
 
     [Fact]

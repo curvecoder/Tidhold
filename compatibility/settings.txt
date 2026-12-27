@@ -221,6 +221,7 @@ Tidhold:Quotas:UsageCacheDuration
 Tidhold:RateLimiting:ExemptPaths
 Tidhold:RateLimiting:Ipv6PrefixLength
 Tidhold:RateLimiting:PermitLimit
+Tidhold:RateLimiting:SyncPermitLimit
 Tidhold:RateLimiting:Window
 Tidhold:Releases:AdministratorRecoveryRequestFile
 Tidhold:Releases:AllowedNetworksClearFile

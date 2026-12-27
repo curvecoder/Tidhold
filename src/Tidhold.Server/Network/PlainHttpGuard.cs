@@ -1,5 +1,4 @@
 using System.Text;
-using Microsoft.Net.Http.Headers;
 using Tidhold.Server.Api;
 using Tidhold.Server.Links;
 using Tidhold.Server.Localization;
@@ -26,8 +25,6 @@ internal sealed class AntiforgeryTokenRoute
 /// </summary>
 internal static class PlainHttpGuard
 {
-    private const string HtmlMediaType = "text/html";
-
     public static IApplicationBuilder UseTidholdPlainHttpGuard(this IApplicationBuilder app) =>
         app.Use(async (context, next) =>
         {
@@ -55,13 +52,13 @@ internal static class PlainHttpGuard
                 && (!IsSafe(request.Method) || context.GetEndpoint()?.Metadata.GetMetadata<AntiforgeryTokenRoute>() is not null);
         }
 
-        return (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)) && AcceptsHtml(request);
+        return (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)) && BrowserPage.IsWanted(request);
     }
 
     private static Task AnswerAsync(HttpContext context)
     {
         context.Response.Headers.CacheControl = "no-store";
-        if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) || !AcceptsHtml(context.Request))
+        if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) || !BrowserPage.IsWanted(context.Request))
         {
             return TypedResults.Problem(
                     detail: "This address reaches the server directly, in plain HTTP. Tidhold signs people in through HTTPS only, behind its reverse proxy. Open its HTTPS address instead, the one that starts with https://. If this request comes from the reverse proxy itself, declare the address of the proxy in the setting Tidhold:ReverseProxy:KnownProxies and make the proxy send the header X-Forwarded-Proto.",
@@ -79,9 +76,6 @@ internal static class PlainHttpGuard
             t.T("If this request comes from the reverse proxy itself, declare the address of the proxy in the setting Tidhold:ReverseProxy:KnownProxies and make the proxy send the header X-Forwarded-Proto."));
         return Results.Content(html, "text/html; charset=utf-8", Encoding.UTF8, StatusCodes.Status400BadRequest).ExecuteAsync(context);
     }
-
-    private static bool AcceptsHtml(HttpRequest request) =>
-        request.GetTypedHeaders().Accept.Any(media => media.MediaType.Equals(HtmlMediaType, StringComparison.OrdinalIgnoreCase) && media.Quality is not 0);
 
     private static bool IsSafe(string method) => HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
 }

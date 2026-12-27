@@ -15,6 +15,7 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
     private SyncSession? _session;
     private CancellationTokenSource? _stop;
     private Task _rounds = Task.CompletedTask;
+    private IReadOnlyList<SyncChange> _changes = [];
 
     public string Name => name;
 
@@ -30,7 +31,11 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
 
     public bool IsPaused { get; set; }
 
-    public IReadOnlyList<SyncChange> Changes { get; private set; } = [];
+    // Written by the round and read by the window, which looks at its own pace: called for each of thousands of small files,
+    // it would have no time left to answer the user.
+    public IReadOnlyList<SyncChange> Changes => Volatile.Read(ref _changes);
+
+    public DateTimeOffset? WaitsUntil => _session?.Meter.WaitsUntil;
 
     public SyncProgress? ReadProgress() => _session?.Meter.Read();
 
@@ -81,8 +86,9 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
             return;
         }
 
-        (_session, Failure, Changes) = (session, null, session.RecentChanges);
-        session.OnChange = change => Tell(session, () => Changes = [change, .. Changes.Take(settings.RecentChanges - 1)]);
+        (_session, Failure) = (session, null);
+        Volatile.Write(ref _changes, session.RecentChanges);
+        session.OnChange = change => Volatile.Write(ref _changes, [change, .. Changes.Take(settings.RecentChanges - 1)]);
         if (session.OnLeftOut is { } keep)
         {
             // The choices shown to the user follow, or saving them would undo it.

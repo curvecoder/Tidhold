@@ -165,7 +165,13 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
-                if (meter.Read() is { } progress)
+                if (meter.WaitsUntil is { } until)
+                {
+                    await _output.WriteLineAsync(string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} The server limits the requests. The synchronisation goes on by itself at {until.ToLocalTime():HH:mm:ss}.")).ConfigureAwait(false);
+                }
+                else if (meter.Read() is { } progress)
                 {
                     await _output.WriteLineAsync(Describe(progress)).ConfigureAwait(false);
                 }

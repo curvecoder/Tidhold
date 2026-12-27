@@ -17,6 +17,8 @@ internal sealed record SampleLink(string Name, SyncProfile Profile, SyncStatus? 
 
     public IReadOnlyList<SyncChange> Changes { get; init; } = [];
 
+    public DateTimeOffset? WaitsUntil { get; init; }
+
     public SyncProgress? Progress { get; init; }
 
     public SyncProgress? ReadProgress() => Progress;

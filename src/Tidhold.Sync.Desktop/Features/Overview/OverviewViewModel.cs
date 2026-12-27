@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -33,6 +34,8 @@ public sealed partial class OverviewViewModel : ObservableObject
     private readonly TimeProvider _clock;
     private readonly Action _review;
     private IReadOnlyList<SyncChange> _shown = [];
+    private DateOnly _shownOn;
+    private (string State, string Detail) _told = (string.Empty, string.Empty);
 
     /// <summary>Shows the synchronisation as it is.</summary>
     /// <param name="host">The synchronisation.</param>
@@ -88,9 +91,7 @@ public sealed partial class OverviewViewModel : ObservableObject
     [ObservableProperty]
     public partial string Folder { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasChanges))]
-    public partial IReadOnlyList<ChangeRow> Changes { get; private set; } = [];
+    public ObservableCollection<ChangeRow> Changes { get; } = [];
 
     public bool HasChanges => Changes.Count > 0;
 
@@ -111,26 +112,74 @@ public sealed partial class OverviewViewModel : ObservableObject
             _ => UserText.Of("attention.many", waiting),
         };
         (State, Detail, StateIcon, IsTrouble) = Describe(AllLinks.Leading(links), waiting);
+        _told = (State, Detail);
         ShowProgress();
-        var changes = AllLinks.ReadChanges(links, _host.Settings.RecentChanges);
-        if (!changes.SequenceEqual(_shown))
-        {
-            _shown = changes;
-            Changes = [.. _shown.Select(RowOf)];
-        }
     }
 
     internal void ShowProgress()
     {
-        if (!IsWorking || AllLinks.ReadProgress(_host.Links) is not { } progress)
+        ShowChanges();
+        if (IsWorking && AllLinks.ReadProgress(_host.Links) is { } progress)
+        {
+            Progress ??= new ProgressViewModel();
+            Progress.Show(progress);
+        }
+        else
         {
             Progress = null;
+        }
+
+        if (IsWorking && !IsTrouble)
+        {
+            (State, Detail) = DescribeWork();
+        }
+    }
+
+    private (string State, string Detail) DescribeWork()
+    {
+        if (_host.Links.Max(link => link.WaitsUntil) is { } until)
+        {
+            return (UserText.Of("state.limited"), UserText.Of("state.limitedDetail", Moment(until)));
+        }
+
+        return (Progress is null ? _told.State : UserText.Of("state.working"), _told.Detail);
+    }
+
+    // Only the new rows are made: making all of them for each small file froze the window.
+    private void ShowChanges()
+    {
+        var changes = AllLinks.ReadChanges(_host.Links, _host.Settings.RecentChanges);
+        var today = DateOnly.FromDateTime(_clock.GetLocalNow().Date);
+        if (today != _shownOn)
+        {
+            // The changes of yesterday tell their day, no longer their time.
+            Changes.Clear();
+            (_shown, _shownOn) = ([], today);
+        }
+
+        if (changes.SequenceEqual(_shown))
+        {
             return;
         }
 
-        Progress ??= new ProgressViewModel();
-        Progress.Show(progress);
-        State = IsTrouble ? State : UserText.Of("state.working");
+        var added = 0;
+        while (added < changes.Count && !changes.Skip(added).SequenceEqual(_shown.Take(changes.Count - added)))
+        {
+            added++;
+        }
+
+        while (Changes.Count > changes.Count - added)
+        {
+            Changes.RemoveAt(Changes.Count - 1);
+        }
+
+        for (var index = 0; index < added; index++)
+        {
+            Changes.Insert(index, RowOf(changes[index]));
+        }
+
+        _shown = changes;
+        OnPropertyChanged(nameof(HasChanges));
     }
 
     [RelayCommand(CanExecute = nameof(CanSynchronise))]

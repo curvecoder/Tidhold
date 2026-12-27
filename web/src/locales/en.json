@@ -486,6 +486,7 @@
   "settings.description.Tidhold:RateLimiting:ExemptPaths": "Path prefixes never limited.",
   "settings.description.Tidhold:RateLimiting:Ipv6PrefixLength": "IPv6 clients are counted per network of this prefix length.",
   "settings.description.Tidhold:RateLimiting:PermitLimit": "Requests allowed per window, per account or per address.",
+  "settings.description.Tidhold:RateLimiting:SyncPermitLimit": "Requests allowed per window for the synchronisation of an account, counted apart from its browser.",
   "settings.description.Tidhold:RateLimiting:Window": "Length of the period over which requests are counted.",
   "settings.description.Tidhold:ReverseProxy:ForwardLimit": "Number of proxies in front of Tidhold.",
   "settings.description.Tidhold:ReverseProxy:KnownNetworks": "Networks of the proxies allowed to send the client address.",
@@ -1558,5 +1559,8 @@
   "server.sign-in-to-do-this": "Sign in to do this.",
   "server.you-may-not-do-this": "You may not do this.",
   "server.this-item-does-not-exist-or-hidden": "This item does not exist, or you cannot see it.",
-  "server.the-request-was-refused": "The server refused the request."
+  "server.the-request-was-refused": "The server refused the request.",
+  "server.too-many-requests": "Too many requests",
+  "server.tidhold-received-many-requests": "Tidhold received many requests in a short time from your account or your network, and makes them wait. Reload this page in {seconds} seconds.",
+  "server.nothing-is-lost-request-limit": "Nothing is lost. If this happens often, an administrator can raise the request limit."
 }

@@ -390,3 +390,11 @@
 - `FolderPair.Excluded` is null to keep the choices of the link, and a list to replace them.
 - Known limit: a linked folder renamed in Tidhold is downloaded by the main link under its new name.
 - Next version: the scan must fail on an empty Nuclei report. The install script fix `9cbff30` ships with it.
+
+## 2026-12-27: lot T60, Tidhold Sync under load (ADR 0062)
+
+- Found by the maintainer's trial of 0.12.0 on 180 000 build files: 429 on every kind of request of the account, a window that did not answer any more, files locked while they were sent.
+- Server: `Tidhold:RateLimiting:SyncPermitLimit` (3000), counted per account apart from the browser. A page explains a 429 to a browser.
+- Client: `HttpSyncServer.SendAsync` waits for `Retry-After` and makes the same request again. `SyncMeter.WaitsUntil` tells the window and the command line.
+- Window: a change is no longer posted to it one by one. It reads the last changes with its timer (`RefreshInterval`) and adds only the new rows.
+- Files are sent with `FileShare.ReadWrite`, after a check that no program has them open to write.

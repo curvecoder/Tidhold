@@ -146,5 +146,7 @@ public sealed class SyncLinkTests : IDisposable
         public void Add(long bytes) => Moved += bytes;
 
         public void Skip(long bytes) => Moved += bytes;
+
+        public Task WaitAsync(TimeSpan time, CancellationToken cancellationToken) => Task.Delay(time, cancellationToken);
     }
 }

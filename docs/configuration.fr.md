@@ -408,6 +408,7 @@ et nomme cette adresse.
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:RateLimiting:PermitLimit` | `300` | Nombre de requêtes acceptées par période. Tidhold compte par compte pour un utilisateur connecté, et par adresse pour les autres. Vous pouvez donner à un compte sa propre limite (**Administration > Utilisateurs > Limite de requêtes**). Une modification faite dans l'administration s'applique tout de suite. |
+| `Tidhold:RateLimiting:SyncPermitLimit` | `3000` | Nombre de requêtes acceptées par période pour Tidhold Sync et WebDAV, par compte. Ce compte est tenu à part : une grosse synchronisation ne bloque donc pas le navigateur de la même personne. La limite propre à un compte s'applique aussi ici si elle est inférieure à `PermitLimit`, ou supérieure à cette valeur. Une modification faite dans l'administration s'applique tout de suite. |
 | `Tidhold:RateLimiting:Window` | `00:01:00` | Durée de la période. Un client qui dépasse la limite reçoit `429`, avec un `Retry-After` égal à cette durée en secondes. |
 | `Tidhold:RateLimiting:ExemptPaths` | vide | Débuts de chemins que Tidhold ne limite jamais. Chacun commence par `/`. Les contrôles de santé n'en font pas partie par défaut, car le proxy les rend accessibles depuis Internet. Une entrée vide ou `/` seul empêche le démarrage. |
 | `Tidhold:RateLimiting:Ipv6PrefixLength` | `64` | Taille des réseaux par lesquels Tidhold compte les clients IPv6. Une connexion domestique reçoit en effet tout un /64, et peut y changer d'adresse à volonté. |

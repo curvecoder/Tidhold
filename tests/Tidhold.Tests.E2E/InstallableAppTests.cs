@@ -56,6 +56,21 @@ public sealed class InstallableAppTests(TidholdE2EFixture fixture) : IClassFixtu
     }
 
     [Fact]
+    public async Task ServiceWorker_WhenTheRequestLimitIsReached_ShowsThePageThatExplainsIt()
+    {
+        var (context, page) = await fixture.SignInNewUserAsync("limited");
+        await using var _ = context;
+        await page.EvaluateAsync("navigator.serviceWorker.ready");
+        await page.ReloadAsync();
+        await fixture.LimitRequestsAsync("limited", 1);
+
+        await page.ReloadAsync();
+        await page.ReloadAsync();
+
+        await Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Too many requests", Exact = true })).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task ServiceWorker_WhenTheServerIsOutOfReach_OpensAScreenFetchedOnDemand()
     {
         var (context, page) = await fixture.SignInNewUserAsync("shelloffline");

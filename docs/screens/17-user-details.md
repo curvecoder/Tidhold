@@ -12,7 +12,7 @@ account asks for a confirmation first.
 | <kbd>1</kbd> | **Make administrator** | Gives the administrator role. On an administrator, **Remove the administrator role** takes it back. The account and its files are kept. |
 | <kbd>2</kbd> | **Create a reset link** | Creates a link that lets the person choose a new password. It works once and stays valid one day. |
 | <kbd>3</kbd> | **Storage limit** | The space this account may use, trash included, with its unit. Empty follows the default limit, 0 removes the limit. |
-| <kbd>4</kbd> | **Request limit** | Requests this account may make per window. Empty follows the global limit. |
+| <kbd>4</kbd> | **Request limit** | Requests this account may make per window. Empty follows the general limit. A value below the general limit also slows down the synchronisation of the account. |
 | <kbd>5</kbd> | **Save the limits** | Saves both limits. |
 | <kbd>6</kbd> | **Security** | The second factors of the account. **Reset second factors** removes its authenticator app and passkeys, for a person who lost their phone. |
 | <kbd>7</kbd> | **API tokens** | How many API tokens the account holds. **Revoke all tokens** stops every program that uses one, for example after a lost laptop. |

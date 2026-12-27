@@ -52,6 +52,14 @@ public static class SampleData
     /// <summary>The first page while both sides are compared.</summary>
     public static ShellViewModel ComparingShell => ShellOf(new SampleHost { Status = new SyncStatus(SyncState.Working, [], LastSuccess: SampleHost.Now) });
 
+    /// <summary>The first page while the server asks to wait, in the middle of many small files.</summary>
+    public static ShellViewModel LimitedShell => ShellOf(new SampleHost
+    {
+        Status = new SyncStatus(SyncState.Working, [], LastSuccess: SampleHost.Now),
+        WaitsUntil = SampleHost.Now.AddMinutes(1),
+        Progress = new SyncProgress(3120, 11757, 96 * Megabyte, 640 * Megabyte, string.Empty, IsUpload: true, 0, 0, 0, Remaining: null),
+    });
+
     /// <summary>The first page when the server does not answer.</summary>
     public static ShellViewModel OfflineShell => ShellOf(new SampleHost { Status = new SyncStatus(SyncState.Offline, []) });
 

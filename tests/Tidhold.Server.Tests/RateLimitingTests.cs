@@ -56,6 +56,50 @@ public sealed class RateLimitingTests
         lines.Should().ContainSingle().Which.Should().Contain("event=rate-limit-exceeded client=203.0.113.7 path=\"/files\"");
     }
 
+    [Theory]
+    [InlineData("en", "Too many requests")]
+    [InlineData("fr", "Trop de requêtes")]
+    public async Task RateLimiter_WhenABrowserIsRejected_ExplainsTheWaitInItsLanguage(string language, string title)
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,*/*;q=0.8");
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        for (var request = 0; request < 2; request++)
+        {
+            (await client.GetAsync(new Uri("/", UriKind.Relative), cancellationToken)).Dispose();
+        }
+
+        using var rejected = await client.GetAsync(new Uri("/", UriKind.Relative), cancellationToken);
+        var body = await rejected.Content.ReadAsStringAsync(cancellationToken);
+
+        rejected.StatusCode.Should().Be(System.Net.HttpStatusCode.TooManyRequests);
+        (rejected.Content.Headers.ContentType?.MediaType).Should().Be("text/html");
+        (rejected.Headers.CacheControl?.NoStore).Should().BeTrue();
+        System.Net.WebUtility.HtmlDecode(body).Should().Contain(title);
+    }
+
+    [Theory]
+    [InlineData("/api/account/me")]
+    [InlineData("/dav/")]
+    public async Task RateLimiter_WhenAProgramIsRejected_SendsNoPage(string path)
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/html");
+        var cancellationToken = TestContext.Current.CancellationToken;
+        for (var request = 0; request < 2; request++)
+        {
+            (await client.GetAsync(new Uri(path, UriKind.Relative), cancellationToken)).Dispose();
+        }
+
+        using var rejected = await client.GetAsync(new Uri(path, UriKind.Relative), cancellationToken);
+
+        rejected.StatusCode.Should().Be(System.Net.HttpStatusCode.TooManyRequests);
+        (rejected.Content.Headers.ContentType?.MediaType).Should().NotBe("text/html");
+    }
+
     [Fact]
     public async Task RateLimiter_WhenWindowIsConfigured_SendsItAsRetryAfter()
     {

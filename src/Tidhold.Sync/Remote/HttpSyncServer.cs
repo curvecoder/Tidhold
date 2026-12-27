@@ -48,7 +48,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     public async Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, "dav-sync/tree?path=" + Uri.EscapeDataString(path)), limit).ConfigureAwait(false);
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, "dav-sync/tree?path=" + Uri.EscapeDataString(path)), limit).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound && path.Length > 0)
         {
             // Deleted or renamed since it was named. The journal tells what became of it.
@@ -98,15 +98,16 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
     /// <summary>
     /// What the password opens, as a text without meaning that is the same for each password of the same folder. Asked once,
-    /// it also tells whether the address and the password are right.
+    /// it also tells whether the address and the password are right. Someone waits for this answer in front of a window, so a
+    /// server that limits the requests is told at once.
     /// </summary>
     public Task<string> ReadSpaceAsync(CancellationToken cancellationToken) =>
-        ReadJsonAsync("dav-sync/space", answer => answer.GetProperty("space").GetString() ?? string.Empty, cancellationToken);
+        ReadJsonAsync("dav-sync/space", answer => answer.GetProperty("space").GetString() ?? string.Empty, cancellationToken, mayWait: false);
 
     public async Task<bool> CreateFolderAsync(string path, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        using var response = await SendAsync(new HttpRequestMessage(new HttpMethod("MKCOL"), DavAddressOf(path)), limit).ConfigureAwait(false);
+        using var response = await SendAsync(() => new HttpRequestMessage(new HttpMethod("MKCOL"), DavAddressOf(path)), limit).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.MethodNotAllowed)
         {
             // Something already has this name: the folder, made meanwhile, or a file.
@@ -130,9 +131,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     public async Task<ServerEntry?> DownloadAsync(string path, string tag, string target, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        var request = new HttpRequestMessage(HttpMethod.Get, DavAddressOf(path));
-        AddCondition(request, tag);
-        using var response = await SendAsync(request, limit).ConfigureAwait(false);
+        using var response = await SendAsync(() => AddCondition(new HttpRequestMessage(HttpMethod.Get, DavAddressOf(path)), tag), limit).ConfigureAwait(false);
         if (response.StatusCode is HttpStatusCode.PreconditionFailed or HttpStatusCode.NotFound)
         {
             return null;
@@ -159,13 +158,16 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     public async Task<bool> DeleteAsync(string path, string tag, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        var request = new HttpRequestMessage(HttpMethod.Delete, DavAddressOf(path));
-        if (tag.Length > 0)
+
+        // A folder has no tag: only the caller's look a moment ago says that it is empty. After a wait, that has to be seen again.
+        var isFolder = tag.Length == 0;
+        using var response = await SendAsync(MakeRequest, limit, mayWait: !isFolder).ConfigureAwait(false);
+        if (isFolder && WaitOf(response) is { } wait)
         {
-            AddCondition(request, tag);
+            await limit.PauseAsync(token => _meter.WaitAsync(wait, token)).ConfigureAwait(false);
+            return false;
         }
 
-        using var response = await SendAsync(request, limit).ConfigureAwait(false);
         switch (response.StatusCode)
         {
             case HttpStatusCode.NotFound:
@@ -176,20 +178,18 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
                 await RefuseAsync(response, limit, HttpStatusCode.NoContent).ConfigureAwait(false);
                 return true;
         }
+
+        HttpRequestMessage MakeRequest()
+        {
+            var request = new HttpRequestMessage(HttpMethod.Delete, DavAddressOf(path));
+            return tag.Length > 0 ? AddCondition(request, tag) : request;
+        }
     }
 
     public async Task<bool> MoveAsync(string from, string to, string tag, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        var request = new HttpRequestMessage(new HttpMethod("MOVE"), DavAddressOf(from));
-        request.Headers.Add("Destination", new Uri(_server, DavAddressOf(to)).AbsoluteUri);
-        request.Headers.Add("Overwrite", "F");
-        if (tag.Length > 0)
-        {
-            AddCondition(request, tag);
-        }
-
-        using var response = await SendAsync(request, limit).ConfigureAwait(false);
+        using var response = await SendAsync(MakeRequest, limit).ConfigureAwait(false);
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict or HttpStatusCode.PreconditionFailed)
         {
             return false;
@@ -197,12 +197,22 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
         await RefuseAsync(response, limit, HttpStatusCode.Created).ConfigureAwait(false);
         return true;
+
+        HttpRequestMessage MakeRequest()
+        {
+            var request = new HttpRequestMessage(new HttpMethod("MOVE"), DavAddressOf(from));
+            request.Headers.Add("Destination", new Uri(_server, DavAddressOf(to)).AbsoluteUri);
+            request.Headers.Add("Overwrite", "F");
+            return tag.Length > 0 ? AddCondition(request, tag) : request;
+        }
     }
 
     public async Task ListenAsync(Action onSignal, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, "dav-sync/events"), limit).ConfigureAwait(false);
+
+        // The caller listens again later. Told as a wait, it would look as if no file went.
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, "dav-sync/events"), limit, mayWait: false).ConfigureAwait(false);
         await RefuseAsync(response, limit).ConfigureAwait(false);
         await limit.RunAsync(async token =>
         {
@@ -228,16 +238,9 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     private async Task<string?> UploadWholeAsync(string path, FileInfo file, string tag, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        var source = Open(file);
-        await using (source.ConfigureAwait(false))
-        {
-            var request = new HttpRequestMessage(HttpMethod.Put, DavAddressOf(path)) { Content = new StreamContent(new WatchedStream(source, limit, _meter), _settings.TransferBufferBytes) };
-            request.Content.Headers.ContentLength = file.Length;
-            AddCondition(request, tag);
-            AddDate(request, file);
-            using var response = await SendAsync(request, limit).ConfigureAwait(false);
-            return await ReadNewTagAsync(response, limit).ConfigureAwait(false);
-        }
+        var stamp = SyncFolder.StampOf(file);
+        using var response = await SendAsync(() => AddDate(AddCondition(MakeUpload(DavAddressOf(path), file, stamp, 0, file.Length, limit), tag), file), limit).ConfigureAwait(false);
+        return await ReadNewTagAsync(response, limit).ConfigureAwait(false);
     }
 
     private async Task<string?> UploadInPartsAsync(string path, FileInfo file, string tag, CancellationToken cancellationToken)
@@ -246,10 +249,9 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         var state = await ResumeAsync(path, stamp, cancellationToken).ConfigureAwait(false);
         if (state is null)
         {
-            var begin = new HttpRequestMessage(HttpMethod.Post, string.Create(CultureInfo.InvariantCulture, $"dav-sync/uploads?path={Uri.EscapeDataString(path)}&size={file.Length}"));
-            AddCondition(begin, tag);
+            var address = string.Create(CultureInfo.InvariantCulture, $"dav-sync/uploads?path={Uri.EscapeDataString(path)}&size={file.Length}");
             using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-            using var response = await SendAsync(begin, limit).ConfigureAwait(false);
+            using var response = await SendAsync(() => AddCondition(new HttpRequestMessage(HttpMethod.Post, address), tag), limit).ConfigureAwait(false);
             if (response.StatusCode is HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict)
             {
                 return null;
@@ -267,17 +269,13 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         }
 
         _meter.Skip(state.Received);
-        var source = Open(file);
-        await using (source.ConfigureAwait(false))
+        while (state.Received < state.Size)
         {
-            while (state.Received < state.Size)
-            {
-                state = await SendPartAsync(path, source, state, cancellationToken).ConfigureAwait(false);
-            }
+            state = await SendPartAsync(file, stamp, state, cancellationToken).ConfigureAwait(false);
         }
 
         // Parts of two versions of the file must not make one. A file that changed is sent again from the start.
-        if (!Same(SyncFolder.StampOf(new FileInfo(file.FullName)), stamp))
+        if (!SyncFolder.IsUnchanged(file.FullName, stamp))
         {
             await GiveUpAsync(path, state.Id, cancellationToken).ConfigureAwait(false);
             throw new SyncException($"{path} changed while it was sent.");
@@ -300,7 +298,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         }
 
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, $"dav-sync/uploads/{pending.Id}"), limit).ConfigureAwait(false);
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, $"dav-sync/uploads/{pending.Id}"), limit).ConfigureAwait(false);
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
         {
             _uploads.Forget(path);
@@ -311,34 +309,14 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         return await limit.RunAsync(token => response.Content.ReadFromJsonAsync<PartState>(token)).ConfigureAwait(false);
     }
 
-    private async Task<PartState> SendPartAsync(string path, Stream source, PartState state, CancellationToken cancellationToken)
+    private async Task<PartState> SendPartAsync(FileInfo file, string stamp, PartState state, CancellationToken cancellationToken)
     {
         // Parts no larger than what one hash and one try are worth, whatever the server allows.
         var length = Math.Min(Math.Min(state.MaximumPartBytes, _settings.PartsFromBytes), state.Size - state.Received);
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        source.Position = state.Received;
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var buffer = new byte[_settings.TransferBufferBytes];
-        for (var left = length; left > 0;)
-        {
-            var read = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(left, buffer.Length)), cancellationToken).ConfigureAwait(false);
-            if (read == 0)
-            {
-                throw new SyncException($"{path} became shorter while it was sent.");
-            }
-
-            hash.AppendData(buffer, 0, read);
-            left -= read;
-        }
-
-        source.Position = state.Received;
-        var request = new HttpRequestMessage(HttpMethod.Put, string.Create(CultureInfo.InvariantCulture, $"dav-sync/uploads/{state.Id}?offset={state.Received}"))
-        {
-            Content = new StreamContent(new WatchedStream(source, limit, _meter, length), _settings.TransferBufferBytes),
-        };
-        request.Content.Headers.ContentLength = length;
-        request.Headers.Add(DigestHeader, Convert.ToBase64String(hash.GetHashAndReset()));
-        using var response = await SendAsync(request, limit).ConfigureAwait(false);
+        var address = string.Create(CultureInfo.InvariantCulture, $"dav-sync/uploads/{state.Id}?offset={state.Received}");
+        var digest = await DigestOfAsync(file, stamp, state.Received, length, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync(MakeRequest, limit).ConfigureAwait(false);
 
         // 409 says where the server stands, when the answer to an earlier part was lost.
         if (response.StatusCode != HttpStatusCode.Conflict)
@@ -348,15 +326,57 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
         var next = await limit.RunAsync(token => response.Content.ReadFromJsonAsync<PartState>(token)).ConfigureAwait(false);
         return next is not null && next.Received != state.Received ? next : throw new SyncException("The server does not go on with the upload.");
+
+        HttpRequestMessage MakeRequest()
+        {
+            var request = MakeUpload(address, file, stamp, state.Received, length, limit);
+            request.Headers.Add(DigestHeader, digest);
+            return request;
+        }
+    }
+
+    private async Task<string> DigestOfAsync(FileInfo file, string stamp, long offset, long length, CancellationToken cancellationToken)
+    {
+        var source = Open(file, stamp);
+        await using (source.ConfigureAwait(false))
+        {
+            source.Position = offset;
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buffer = new byte[_settings.TransferBufferBytes];
+            for (var left = length; left > 0;)
+            {
+                var read = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(left, buffer.Length)), cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    throw new SyncException($"{file.Name} became shorter while it was sent.");
+                }
+
+                hash.AppendData(buffer, 0, read);
+                left -= read;
+            }
+
+            return Convert.ToBase64String(hash.GetHashAndReset());
+        }
+    }
+
+    // Opens the file for this request only, and it is closed with it: a program must not find it held during a wait.
+    private HttpRequestMessage MakeUpload(string address, FileInfo file, string stamp, long offset, long length, IdleLimit limit)
+    {
+        var source = Open(file, stamp);
+        source.Position = offset;
+        var body = new StreamContent(new WatchedStream(source, limit, _meter, length), _settings.TransferBufferBytes);
+        body.Headers.ContentLength = length;
+        var request = new HttpRequestMessage(HttpMethod.Put, address) { Content = body };
+
+        // The server says no before a long body is sent, not after.
+        request.Headers.ExpectContinue = length > _settings.TransferBufferBytes ? true : null;
+        return request;
     }
 
     private async Task<string?> PublishAsync(string path, FileInfo file, string tag, Guid id, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        var request = new HttpRequestMessage(HttpMethod.Post, $"dav-sync/uploads/{id}/publish");
-        AddCondition(request, tag);
-        AddDate(request, file);
-        using var response = await SendAsync(request, limit).ConfigureAwait(false);
+        using var response = await SendAsync(() => AddDate(AddCondition(new HttpRequestMessage(HttpMethod.Post, $"dav-sync/uploads/{id}/publish"), tag), file), limit).ConfigureAwait(false);
         var published = await ReadNewTagAsync(response, limit).ConfigureAwait(false);
         if (published is null)
         {
@@ -383,7 +403,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
 
         // Whatever the answer: the server deletes an upload nobody goes on with after a few days.
-        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Delete, $"dav-sync/uploads/{id}"), limit).ConfigureAwait(false);
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Delete, $"dav-sync/uploads/{id}"), limit).ConfigureAwait(false);
         _uploads.Forget(path);
     }
 
@@ -400,24 +420,47 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     }
 
     // Read within the limit, which also turns an answer that makes no sense into an unavailable server.
-    private async Task<T> ReadJsonAsync<T>(string address, Func<JsonElement, T> read, CancellationToken cancellationToken)
+    private async Task<T> ReadJsonAsync<T>(string address, Func<JsonElement, T> read, CancellationToken cancellationToken, bool mayWait = true)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        using var response = await SendAsync(new HttpRequestMessage(HttpMethod.Get, address), limit).ConfigureAwait(false);
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, address), limit, mayWait).ConfigureAwait(false);
         await RefuseAsync(response, limit).ConfigureAwait(false);
         return await limit.RunAsync(async token => read(await response.Content.ReadFromJsonAsync<JsonElement>(token).ConfigureAwait(false))).ConfigureAwait(false);
     }
 
-    private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, IdleLimit limit) =>
-        limit.RunAsync(async token =>
+    // When the server limits the requests, the same one is made again after the time it asks for. Giving the round up would
+    // read the whole folder again each time, and with thousands of files the end would never come.
+    private async Task<HttpResponseMessage> SendAsync(Func<HttpRequestMessage> makeRequest, IdleLimit limit, bool mayWait = true)
+    {
+        while (true)
         {
-            using (request)
+            var response = await limit.RunAsync(async token =>
             {
-                var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
-                Date = response.Headers.Date ?? Date;
+                using var request = makeRequest();
+                return await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            }).ConfigureAwait(false);
+            Date = response.Headers.Date ?? Date;
+            if (!mayWait || WaitOf(response) is not { } wait)
+            {
                 return response;
             }
-        });
+
+            response.Dispose();
+            await limit.PauseAsync(token => _meter.WaitAsync(wait, token)).ConfigureAwait(false);
+        }
+    }
+
+    // How long the server asks to wait before the next request, or null. Up to an interval: a wrong value must not stop the
+    // synchronisation for days.
+    private TimeSpan? WaitOf(HttpResponseMessage response)
+    {
+        if (response.StatusCode != HttpStatusCode.TooManyRequests || response.Headers.RetryAfter?.Delta is not { } asked || asked <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        return asked < _settings.RoundInterval ? asked : _settings.RoundInterval;
+    }
 
     // Turns a refusal into what it stops: one entry, or the whole round.
     private static async Task RefuseAsync(HttpResponseMessage response, IdleLimit limit, HttpStatusCode? expected = null)
@@ -481,10 +524,30 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         }
     }
 
-    // Programs that write must wait on Windows. Elsewhere the stamp is compared again once the file is sent.
     // An empty file is not opened: on Linux, a pipe or a device has no length either, and would be waited for.
-    private Stream Open(FileInfo file) => file.Length == 0 ? new MemoryStream() : new FileStream(
-        file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, _settings.TransferBufferBytes, FileOptions.Asynchronous | FileOptions.SequentialScan);
+    private Stream Open(FileInfo file, string stamp)
+    {
+        if (file.Length == 0)
+        {
+            return new MemoryStream();
+        }
+
+        // On Windows this fails while a program has the file open to write in it: it would be sent half written.
+        using (Open(file, FileShare.Read | FileShare.Delete))
+        {
+            if (!Same(SyncFolder.StampOf(new FileInfo(file.FullName)), stamp))
+            {
+                throw new SyncException($"{file.Name} changed while it was sent.");
+            }
+
+            // From here on the programs may write. Kept out until the end of a long upload, a build or a save would fail.
+            // The file is looked at again once it is sent, and one that changed is sent again.
+            return Open(file, FileShare.ReadWrite | FileShare.Delete);
+        }
+    }
+
+    private FileStream Open(FileInfo file, FileShare share) =>
+        new(file.FullName, FileMode.Open, FileAccess.Read, share, _settings.TransferBufferBytes, FileOptions.Asynchronous | FileOptions.SequentialScan);
 
     private static ServerEntry ReadEntry(JsonElement json) => new(
         json.GetProperty("path").GetString() ?? string.Empty,
@@ -501,11 +564,17 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
     private static string DavAddressOf(string path) => "dav/" + string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
 
-    private static void AddCondition(HttpRequestMessage request, string tag) =>
+    private static HttpRequestMessage AddCondition(HttpRequestMessage request, string tag)
+    {
         request.Headers.TryAddWithoutValidation(tag.Length == 0 ? "If-None-Match" : "If-Match", tag.Length == 0 ? AnyTag : tag);
+        return request;
+    }
 
-    private static void AddDate(HttpRequestMessage request, FileInfo file) =>
+    private static HttpRequestMessage AddDate(HttpRequestMessage request, FileInfo file)
+    {
         request.Headers.TryAddWithoutValidation(DateHeader, new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero).ToString("O", CultureInfo.InvariantCulture));
+        return request;
+    }
 
     private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
 

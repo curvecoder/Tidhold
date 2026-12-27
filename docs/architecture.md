@@ -243,7 +243,8 @@ factors.
 - When the account does not exist or is locked, the server still spends the time of a password check, so the response
   time does not tell which user names exist.
 - The rate limiter allows `Tidhold:RateLimiting:PermitLimit` requests per window: per account once signed in, otherwise
-  per address. IPv6 clients are counted per `/64` network by default. A rejected request gets 429 with `Retry-After`.
+  per address. Synchronisation with an app password has a count of its own, `Tidhold:RateLimiting:SyncPermitLimit`
+  ([ADR 0062](adr/0062-request-limit-of-the-synchronisation.md)). IPv6 clients are counted per `/64` network by default. A rejected request gets 429 with `Retry-After`.
 - The block list refuses whole networks before any other work. An address locked out again and again is added to it for a while ([ADR 0039](adr/0039-allowed-networks-and-automatic-bans.md)).
 - When the signed-in area list is not empty, every request from outside it gets 403, except the link pages and the health checks.
 

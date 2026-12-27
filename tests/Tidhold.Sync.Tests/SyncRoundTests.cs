@@ -69,6 +69,24 @@ public sealed class SyncRoundTests
     }
 
     [Fact]
+    public async Task Upload_WhenAnEditDuringItIsUndoneWithItsDate_SendsTheFileAgain()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.txt", "one");
+        var date = File.GetLastWriteTimeUtc(fixture.PathOf("a.txt"));
+        fixture.Server.Meanwhile = () => fixture.Write("a.txt", "two");
+        await fixture.RunAsync();
+        fixture.Server.Meanwhile = null;
+
+        await File.WriteAllTextAsync(fixture.PathOf("a.txt"), "one", TestContext.Current.CancellationToken);
+        File.SetLastWriteTimeUtc(fixture.PathOf("a.txt"), date);
+        await fixture.RunAsync();
+
+        fixture.Server.Journal.Count(path => path.Equals("a.txt", StringComparison.Ordinal))
+            .Should().Be(2, "nobody knows what the server read during the edit, and the file looks the same as before it");
+    }
+
+    [Fact]
     public async Task DeleteLocal_WhenTheServerStillHasTheFile_DoesNothing()
     {
         using var fixture = await AgreedAsync("a.txt", "one");

@@ -88,8 +88,10 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
             return false;
         }
 
-        // With the stamp from before the upload: a file written meanwhile differs from it, and is sent again.
-        database.Agree(operation.Path, new AgreedEntry(EntryKind.File, operation.Stamp, tag, hash), wroteRemote: true);
+        // A file written meanwhile may have gone half changed. Without a stamp it differs from any file, even from itself put
+        // back as it was, and is sent again.
+        var agreed = SyncFolder.IsUnchanged(file.FullName, operation.Stamp) ? new AgreedEntry(EntryKind.File, operation.Stamp, tag, hash) : new AgreedEntry(EntryKind.File, string.Empty, tag, string.Empty);
+        database.Agree(operation.Path, agreed, wroteRemote: true);
         return true;
     }
 

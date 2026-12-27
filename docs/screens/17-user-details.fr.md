@@ -12,7 +12,7 @@ avant de changer son rôle, ses seconds facteurs ou l'état de son compte.
 | <kbd>1</kbd> | **Nommer administrateur** | Donne le rôle d'administrateur. Si la personne l'a déjà, le bouton devient **Retirer le rôle d'administrateur**. Dans les deux cas, elle garde son compte et ses fichiers. |
 | <kbd>2</kbd> | **Créer un lien de réinitialisation** | Crée un lien à envoyer à la personne, pour qu'elle choisisse un nouveau mot de passe. Il ne sert qu'une fois et reste valable un jour. |
 | <kbd>3</kbd> | **Limite de stockage** | La place que ce compte peut occuper, corbeille comprise. Choisissez aussi l'unité. Laissez le champ vide pour appliquer la limite par défaut, ou saisissez 0 pour n'en mettre aucune. |
-| <kbd>4</kbd> | **Limite de requêtes** | Le nombre de requêtes que ce compte peut envoyer par période. Laissez le champ vide pour appliquer la limite générale. |
+| <kbd>4</kbd> | **Limite de requêtes** | Le nombre de requêtes que ce compte peut envoyer par période. Laissez le champ vide pour appliquer la limite générale. Une valeur plus basse que la limite générale ralentit aussi la synchronisation du compte. |
 | <kbd>5</kbd> | **Enregistrer les limites** | Enregistre les deux limites. |
 | <kbd>6</kbd> | **Sécurité** | Les seconds facteurs du compte. Si la personne a perdu son téléphone, cliquez sur **Réinitialiser les seconds facteurs** : son application d'authentification et ses clés d'accès sont supprimées. |
 | <kbd>7</kbd> | **Jetons d'API** | Combien de jetons d'API possède le compte. Si la personne a perdu un ordinateur portable, par exemple, cliquez sur **Révoquer tous les jetons** . Les programmes qui les utilisent perdent leur accès. |

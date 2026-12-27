@@ -153,6 +153,31 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     /// <summary>What a file is, by its length and the date of its last write.</summary>
     public static string StampOf(FileInfo file) => string.Create(CultureInfo.InvariantCulture, $"{file.Length}-{file.LastWriteTimeUtc.Ticks}");
 
+    /// <summary>
+    /// Whether a file is still the one a stamp tells, and no program has it open to write in it. Windows may give a file its new
+    /// date only once the program closes it, so the stamp alone proves nothing until then.
+    /// </summary>
+    public static bool IsUnchanged(string file, string stamp)
+    {
+        if (!string.Equals(StampOf(file), stamp, StringComparison.Ordinal) || LengthOf(stamp) == 0)
+        {
+            return string.Equals(StampOf(file), stamp, StringComparison.Ordinal);
+        }
+
+        try
+        {
+            using var held = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            return string.Equals(StampOf(file), stamp, StringComparison.Ordinal);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Open to write, or gone: whatever it is, the file has to be looked at again.
+            return false;
+        }
+
+        static string StampOf(string path) => new FileInfo(path) is { Exists: true } found ? SyncFolder.StampOf(found) : string.Empty;
+    }
+
     /// <summary>The length a stamp tells, or 0 when it is empty.</summary>
     public static long LengthOf(string stamp) => long.TryParse(stamp.Split('-')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var length) ? length : 0;
 

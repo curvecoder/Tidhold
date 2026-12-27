@@ -100,7 +100,7 @@ internal sealed class SettingsCatalog
         "Tidhold:PublicLinks:PasswordMinimumLength", "Tidhold:PublicLinks:PasswordMaximumLength", "Tidhold:PublicLinks:UnlockMaxFailures",
         "Tidhold:PublicLinks:UnlockLockoutDuration", "Tidhold:PublicLinks:UnlockLifetime", "Tidhold:PublicLinks:TrackedLinks",
         "Tidhold:PublicLinks:UnlockFormMaximumBytes", "Tidhold:PublicLinks:MaximumLifetime", "Tidhold:PublicLinks:ExpiredLinkRetention",
-        "Tidhold:RateLimiting:PermitLimit", "Tidhold:RateLimiting:Window",
+        "Tidhold:RateLimiting:PermitLimit", "Tidhold:RateLimiting:SyncPermitLimit", "Tidhold:RateLimiting:Window",
         "Tidhold:Security:EventInterval", "Tidhold:Security:MaximumPathLength", "Tidhold:Security:QueueCapacity", "Tidhold:Security:TrackedClients",
         "Tidhold:Shares:DirectoryQueryMinimumLength", "Tidhold:Shares:DirectorySearchLimit", "Tidhold:Shares:DirectorySearchWindow", "Tidhold:Shares:DirectoryMaximumResults",
         "Tidhold:SignInProtection:AccountMaxFailures", "Tidhold:SignInProtection:AccountLockoutDuration", "Tidhold:SignInProtection:AddressMaxFailures",

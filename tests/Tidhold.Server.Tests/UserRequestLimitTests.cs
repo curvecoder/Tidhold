@@ -1,6 +1,9 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Tidhold.Server.Network;
 
 namespace Tidhold.Server.Tests;
 
@@ -49,6 +52,70 @@ public sealed class UserRequestLimitTests
     }
 
     [Fact]
+    public async Task Synchronisation_WhenItGoesPastItsLimit_LeavesTheBrowserOfTheAccountItsOwn()
+    {
+        using var factory = CreateSyncFactory(browser: 300, sync: 5);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var computer = await DavTestClients.DeviceAsync(factory, ana, "ana", "PC");
+
+        var refused = await SynchroniseAsync(computer, 8);
+        using var page = await ana.Api.Client.GetAsync(new Uri("/api/account/storage", UriKind.Relative), Token);
+
+        refused.Should().Contain(HttpStatusCode.TooManyRequests);
+        page.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Synchronisation_WhenPastTheLimitOfABrowser_GoesOn()
+    {
+        using var factory = CreateSyncFactory(browser: 10, sync: 100);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var computer = await DavTestClients.DeviceAsync(factory, ana, "ana", "PC");
+
+        var statuses = await SynchroniseAsync(computer, 25);
+
+        statuses.Should().AllSatisfy(status => status.Should().Be(HttpStatusCode.OK));
+    }
+
+    [Fact]
+    public async Task Synchronisation_WhenTheAppPasswordIsWrong_StaysAtTheLimitOfTheAddress()
+    {
+        using var factory = CreateSyncFactory(browser: 5, sync: 100);
+        using var stranger = DavTestClients.Client(factory, "ana", "not-the-password");
+
+        var statuses = await SynchroniseAsync(stranger, 8);
+
+        statuses.Should().Contain(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
+    public async Task Synchronisation_WhenABrowserSessionAsksForItsRoutes_KeepsTheLimitOfTheBrowser()
+    {
+        // With WebDAV off, nothing takes the session away from the request.
+        using var factory = CreateSyncFactory(browser: 10, sync: 100, isDavOn: false);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+
+        var statuses = await SynchroniseAsync(ana.Api.Client, 25);
+
+        statuses.Should().Contain(HttpStatusCode.TooManyRequests);
+    }
+
+    [Theory]
+    [InlineData(4, true)]
+    [InlineData(50, false)]
+    public async Task Synchronisation_WhenTheAccountHasItsOwnLimit_IsOnlyHeldBackByALowerOne(int own, bool isHeldBack)
+    {
+        using var factory = CreateSyncFactory(browser: 20, sync: 100);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var computer = await DavTestClients.DeviceAsync(factory, ana, "ana", "PC");
+        factory.Services.GetRequiredService<UserRequestLimits>().Set(ana.UserId, own);
+
+        var statuses = await SynchroniseAsync(computer, 60);
+
+        statuses.Contains(HttpStatusCode.TooManyRequests).Should().Be(isHeldBack);
+    }
+
+    [Fact]
     public async Task SetRequestLimit_WhenNotPositive_Answers400()
     {
         using var factory = new TidholdServerFactory();
@@ -73,6 +140,25 @@ public sealed class UserRequestLimitTests
 
         var bob = body.EnumerateArray().Single(user => string.Equals(user.GetProperty("userName").GetString(), "bob", StringComparison.Ordinal));
         bob.GetProperty("requestLimit").GetInt32().Should().Be(1000);
+    }
+
+    private static TidholdServerFactory CreateSyncFactory(int browser, int sync, bool isDavOn = true) => new(new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["Tidhold:RateLimiting:PermitLimit"] = browser.ToString(CultureInfo.InvariantCulture),
+        ["Tidhold:RateLimiting:SyncPermitLimit"] = sync.ToString(CultureInfo.InvariantCulture),
+        ["Tidhold:Dav:Enabled"] = isDavOn ? "true" : "false",
+    });
+
+    private static async Task<List<HttpStatusCode>> SynchroniseAsync(HttpClient computer, int count)
+    {
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < count; i++)
+        {
+            using var response = await computer.GetAsync(new Uri("/dav-sync/space", UriKind.Relative), Token);
+            statuses.Add(response.StatusCode);
+        }
+
+        return statuses;
     }
 
     private static async Task<ApiSession> SignInAsync(TidholdServerFactory factory, string userName)

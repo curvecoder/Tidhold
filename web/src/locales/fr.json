@@ -486,6 +486,7 @@
   "settings.description.Tidhold:RateLimiting:ExemptPaths": "Préfixes de chemins jamais soumis à la limitation de débit.",
   "settings.description.Tidhold:RateLimiting:Ipv6PrefixLength": "Les clients IPv6 sont comptés par réseau de cette longueur de préfixe.",
   "settings.description.Tidhold:RateLimiting:PermitLimit": "Nombre de requêtes admises par période, par compte ou par adresse.",
+  "settings.description.Tidhold:RateLimiting:SyncPermitLimit": "Nombre de requêtes admises par période pour la synchronisation d'un compte, compté à part de son navigateur.",
   "settings.description.Tidhold:RateLimiting:Window": "Durée de la période sur laquelle les requêtes sont comptées.",
   "settings.description.Tidhold:ReverseProxy:ForwardLimit": "Nombre de proxys placés devant Tidhold.",
   "settings.description.Tidhold:ReverseProxy:KnownNetworks": "Réseaux des proxys autorisés à transmettre l'adresse du client.",
@@ -1558,5 +1559,8 @@
   "server.sign-in-to-do-this": "Connectez-vous pour faire cela.",
   "server.you-may-not-do-this": "Vous n'avez pas le droit de faire cela.",
   "server.this-item-does-not-exist-or-hidden": "Cet élément n'existe pas, ou vous n'y avez pas accès.",
-  "server.the-request-was-refused": "Le serveur a refusé la requête."
+  "server.the-request-was-refused": "Le serveur a refusé la requête.",
+  "server.too-many-requests": "Trop de requêtes",
+  "server.tidhold-received-many-requests": "Tidhold a reçu beaucoup de requêtes en peu de temps depuis votre compte ou votre réseau, et les fait patienter. Rechargez cette page dans {seconds} secondes.",
+  "server.nothing-is-lost-request-limit": "Rien n'est perdu. Si cela arrive souvent, un administrateur peut relever la limite de requêtes."
 }

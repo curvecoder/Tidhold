@@ -52,6 +52,31 @@ public sealed class SyncHostTests : IDisposable
     }
 
     [Fact]
+    public async Task Host_WhenManyFilesGo_DoesNotCallTheWindowForEachOfThem()
+    {
+        const int files = 60;
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        Directory.CreateDirectory(Folder);
+        for (var file = 0; file < files; file++)
+        {
+            await File.WriteAllTextAsync(FileOf($"{file}.txt"), "content", Token);
+            File.SetLastWriteTimeUtc(FileOf($"{file}.txt"), DateTime.UtcNow.AddMinutes(-1));
+        }
+
+        var calls = 0;
+        await using var host = Host(factory);
+        host.Updated += (_, _) => Interlocked.Increment(ref calls);
+
+        (await host.ConnectAsync("https://localhost", "ana", Folder, password, Token)).Should().BeNull();
+        await UntilAsync(() => MainOf(host)?.Status?.State == SyncState.UpToDate);
+
+        ChangesOf(host).Should().HaveCount(host.Settings.RecentChanges);
+        calls.Should().BeLessThan(files / 2, "thousands of small files would leave the window no time to answer");
+    }
+
+    [Fact]
     public async Task Host_WhenTheStateMovesAndAFolderIsLeftOut_GoesOnWithoutLosingAnything()
     {
         using var factory = new TidholdServerFactory();

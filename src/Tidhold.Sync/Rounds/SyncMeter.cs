@@ -23,6 +23,30 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
     private (int Files, long Bytes) _done;
     private (string Path, bool IsUpload, long Done, long Size) _current = (string.Empty, false, 0, 0);
     private long _moved;
+    private DateTimeOffset _waitsUntil;
+
+    /// <summary>When the synchronisation goes on, if the server asked it to wait. Null otherwise.</summary>
+    public DateTimeOffset? WaitsUntil
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _waitsUntil > clock.GetUtcNow() ? _waitsUntil : null;
+            }
+        }
+    }
+
+    public Task WaitAsync(TimeSpan time, CancellationToken cancellationToken)
+    {
+        var end = clock.GetUtcNow() + time;
+        lock (_lock)
+        {
+            _waitsUntil = end > _waitsUntil ? end : _waitsUntil;
+        }
+
+        return Task.Delay(time, clock, cancellationToken);
+    }
 
     public void Begin(IReadOnlyCollection<SyncOperation> plan)
     {

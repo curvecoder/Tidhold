@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -65,6 +67,205 @@ public sealed class HttpSyncServerTests
 
         // A SyncException is reported for the entry, and the round goes on with the next one.
         await upload.Should().ThrowAsync<SyncException>();
+    }
+
+    [Theory]
+    [InlineData(1024)]
+    [InlineData(1)]
+    public async Task Upload_WhenTheServerLimitsRequests_WaitsAsAskedAndSendsTheWholeFile(int partsFrom)
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, PartsFromBytes = partsFrom });
+        fixture.Write("a.txt", "one");
+        var (sent, lastRefusal, id) = (new List<string>(), string.Empty, Guid.NewGuid());
+        using var handler = new AnsweringHandler(request =>
+        {
+            // Each request is refused once, after its body was read.
+            var name = $"{request.Method} {request.RequestUri?.PathAndQuery}";
+            var body = request.Content is { } content ? new StreamReader(content.ReadAsStream(Token)).ReadToEnd() : string.Empty;
+            if (!string.Equals(lastRefusal, name, StringComparison.Ordinal))
+            {
+                lastRefusal = name;
+                return Refusal(TimeSpan.FromSeconds(1));
+            }
+
+            sent.Add(body);
+            var isPart = name.Contains("offset", StringComparison.Ordinal);
+            var isWhole = name.StartsWith("PUT /dav/", StringComparison.Ordinal);
+            var received = isPart ? 3 : 0;
+            var answer = Answer(HttpStatusCode.OK, "application/json", $$"""{"id":"{{id}}","received":{{received}},"size":3,"maximumPartBytes":100}""");
+            if (isWhole || name.EndsWith("publish", StringComparison.Ordinal))
+            {
+                answer.Headers.ETag = new EntityTagHeaderValue("\"3-a\"");
+            }
+
+            return answer;
+        });
+        var meter = new ActingMeter();
+        using var server = Server(handler, fixture, meter);
+
+        // One byte at a time would need three parts: the server says it has the whole file after the first.
+        var tag = await server.UploadAsync("a.txt", new FileInfo(fixture.PathOf("a.txt")), string.Empty, Token);
+
+        tag.Should().Be("\"3-a\"");
+        sent.Should().Contain(partsFrom == 1 ? "o" : "one");
+        meter.Waits.Should().NotBeEmpty().And.AllBeEquivalentTo(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task Upload_WhileItWaitsForTheServer_LeavesTheFileToItsProgram()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.txt", "one");
+        var requests = 0;
+        using var handler = new AnsweringHandler(_ =>
+        {
+            requests++;
+            return requests == 1 ? Refusal(TimeSpan.FromSeconds(1)) : Answer(HttpStatusCode.PreconditionFailed, "text/plain", string.Empty);
+        });
+        var meter = new ActingMeter
+        {
+            // As a compiler does: nobody else may have the file open. Then it is another file, which must not be sent as this one.
+            OnWait = () =>
+            {
+                using var program = new FileStream(fixture.PathOf("a.txt"), FileMode.Create, FileAccess.Write, FileShare.None);
+                program.Write("rebuilt"u8);
+            },
+        };
+        using var server = Server(handler, fixture, meter);
+        var upload = () => server.UploadAsync("a.txt", new FileInfo(fixture.PathOf("a.txt")), string.Empty, Token);
+
+        await upload.Should().ThrowAsync<SyncException>();
+        requests.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Upload_WhenTheFileBecomesShorter_StopsThisFileOnly()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, TransferBufferBytes = 4096 });
+        fixture.Write("a.txt", new string('a', 1_000_000));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var receiving = ReceiveAsync(listener);
+        var meter = new ActingMeter
+        {
+            OnAdd = () =>
+            {
+                using var program = new FileStream(fixture.PathOf("a.txt"), FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+                program.SetLength(10);
+            },
+        };
+        var address = new UriBuilder(Uri.UriSchemeHttp, IPAddress.Loopback.ToString(), ((IPEndPoint)listener.LocalEndpoint).Port).Uri;
+        using (var server = new HttpSyncServer(new SocketsHttpHandler(), address, "ana", "password", fixture.Settings, fixture.Database, meter))
+        {
+            var upload = () => server.UploadAsync("a.txt", new FileInfo(fixture.PathOf("a.txt")), string.Empty, Token);
+
+            // A real connection: the client of .NET turns some errors of a body into errors of the network.
+            await upload.Should().ThrowAsync<SyncException>();
+        }
+
+        await receiving;
+    }
+
+    [Fact]
+    public async Task Upload_WhenAProgramStillWritesInALargeFile_PublishesNothing()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, PartsFromBytes = 1 });
+        fixture.Write("a.txt", "o");
+        FileStream? program = null;
+        var asked = new List<string>();
+        using var handler = new AnsweringHandler(request =>
+        {
+            var name = $"{request.Method} {request.RequestUri?.PathAndQuery}";
+            asked.Add(name);
+            var isPart = name.Contains("offset", StringComparison.Ordinal);
+            program ??= isPart ? new FileStream(fixture.PathOf("a.txt"), FileMode.Open, FileAccess.Write, FileShare.ReadWrite) : null;
+            return Answer(HttpStatusCode.OK, "application/json", $$"""{"id":"{{Guid.NewGuid()}}","received":{{(isPart ? 1 : 0)}},"size":1,"maximumPartBytes":100}""");
+        });
+        using var server = Server(handler, fixture);
+        var upload = () => server.UploadAsync("a.txt", new FileInfo(fixture.PathOf("a.txt")), string.Empty, Token);
+
+        // Windows may tell the new date of the file only once the program closes it: an unchanged date proves nothing.
+        await upload.Should().ThrowAsync<SyncException>();
+
+        program.Should().NotBeNull();
+        await (program?.DisposeAsync() ?? ValueTask.CompletedTask);
+        asked.Should().NotContain(name => name.EndsWith("publish", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Upload_WhenTheBodyIsLong_AsksBeforeSendingIt()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, TransferBufferBytes = 4096 });
+        fixture.Write("long.txt", new string('a', 10_000));
+        fixture.Write("short.txt", "a");
+        var asked = new Dictionary<string, bool?>(StringComparer.Ordinal);
+        using var handler = new AnsweringHandler(request =>
+        {
+            asked[request.RequestUri?.AbsolutePath ?? string.Empty] = request.Headers.ExpectContinue;
+            return Answer(HttpStatusCode.PreconditionFailed, "text/plain", string.Empty);
+        });
+        using var server = Server(handler, fixture);
+
+        await server.UploadAsync("long.txt", new FileInfo(fixture.PathOf("long.txt")), string.Empty, Token);
+        await server.UploadAsync("short.txt", new FileInfo(fixture.PathOf("short.txt")), string.Empty, Token);
+
+        asked["/dav/long.txt"].Should().BeTrue("a refusal must not cost a full upload");
+        asked["/dav/short.txt"].Should().NotBe(true);
+    }
+
+    [Fact]
+    public async Task DeleteFolder_WhenTheServerAsksToWait_DecidesAgainAfterwards()
+    {
+        using var fixture = new EngineFixture();
+        var requests = 0;
+        using var handler = new AnsweringHandler(_ =>
+        {
+            requests++;
+            return requests == 1 ? Refusal(TimeSpan.FromSeconds(1)) : Answer(HttpStatusCode.NoContent, "text/plain", string.Empty);
+        });
+        var meter = new ActingMeter();
+        using var server = Server(handler, fixture, meter);
+
+        // Another computer may have put a file in it during the wait.
+        (await server.DeleteAsync("folder", string.Empty, Token)).Should().BeFalse();
+
+        requests.Should().Be(1);
+        meter.Waits.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ReadSpace_WhenTheServerLimitsRequests_TellsItAtOnce()
+    {
+        using var fixture = new EngineFixture();
+        using var handler = new AnsweringHandler(_ => Refusal(TimeSpan.FromMinutes(1)));
+        using var server = Server(handler, fixture);
+        var read = () => server.ReadSpaceAsync(Token);
+
+        // Someone waits in front of the window that links the folder.
+        await read.Should().ThrowAsync<ServerUnavailableException>();
+    }
+
+    [Fact]
+    public async Task Upload_WhileTheFileIsSent_LetsItsProgramWriteInIt()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.txt", "one");
+        using var handler = new AnsweringHandler(request =>
+        {
+            using (var program = new FileStream(fixture.PathOf("a.txt"), FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+            {
+                program.WriteByte((byte)'O');
+            }
+
+            var answer = Answer(HttpStatusCode.Created, "text/plain", string.Empty);
+            answer.Headers.ETag = new EntityTagHeaderValue("\"3-a\"");
+            return answer;
+        });
+        using var server = Server(handler, fixture);
+
+        var tag = await server.UploadAsync("a.txt", new FileInfo(fixture.PathOf("a.txt")), string.Empty, Token);
+
+        tag.Should().Be("\"3-a\"");
     }
 
     [Fact]
@@ -137,8 +338,50 @@ public sealed class HttpSyncServerTests
         new FileInfo(target).Length.Should().BeLessThan(1_000_000);
     }
 
-    private static HttpSyncServer Server(HttpMessageHandler handler, EngineFixture fixture) =>
-        new(handler, new Uri("https://cloud.example.org/"), "ana", "password", fixture.Settings, fixture.Database, fixture.Meter);
+    private static HttpSyncServer Server(HttpMessageHandler handler, EngineFixture fixture, ITransferMeter? meter = null) =>
+        new(handler, new Uri("https://cloud.example.org/"), "ana", "password", fixture.Settings, fixture.Database, meter ?? fixture.Meter);
+
+    private static HttpResponseMessage Refusal(TimeSpan wait)
+    {
+        var refusal = Answer(HttpStatusCode.TooManyRequests, "application/problem+json", """{"title":"Too Many Requests"}""");
+        refusal.Headers.RetryAfter = new RetryConditionHeaderValue(wait);
+        return refusal;
+    }
+
+    // Takes all that comes, without ever answering.
+    private static async Task ReceiveAsync(TcpListener listener)
+    {
+        using var client = await listener.AcceptTcpClientAsync(Token);
+        try
+        {
+            await client.GetStream().CopyToAsync(Stream.Null, Token);
+        }
+        catch (IOException)
+        {
+            // The sender gives the file up in the middle, which is what the test expects.
+        }
+    }
+
+    /// <summary>Notes the waits without waiting, and acts at chosen moments.</summary>
+    private sealed class ActingMeter : ITransferMeter
+    {
+        public Action OnAdd { get; init; } = () => { };
+
+        public Action OnWait { get; init; } = () => { };
+
+        public List<TimeSpan> Waits { get; } = [];
+
+        public void Add(long bytes) => OnAdd();
+
+        public void Skip(long bytes) => OnAdd();
+
+        public Task WaitAsync(TimeSpan time, CancellationToken cancellationToken)
+        {
+            Waits.Add(time);
+            OnWait();
+            return Task.CompletedTask;
+        }
+    }
 
     private static SyncRunner Runner(EngineFixture fixture, HttpSyncServer server, Action<SyncStatus> onStatus)
     {

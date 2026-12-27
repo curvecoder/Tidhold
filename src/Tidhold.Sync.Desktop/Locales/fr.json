@@ -31,6 +31,8 @@
     "needsAgreement": "Votre accord est nécessaire",
     "offline": "Le serveur ne répond pas",
     "offlineDetail": "Tidhold Sync réessaie tout seul. Vos modifications partiront à son retour.",
+    "limited": "Le serveur limite les envois",
+    "limitedDetail": "La synchronisation reprendra toute seule vers {0}.",
     "signInRefused": "Mot de passe d'application refusé",
     "signInRefusedDetail": "Créez-en un nouveau dans Tidhold, puis donnez-le dans les réglages.",
     "folderUnavailable": "Dossier introuvable",

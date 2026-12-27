@@ -8,4 +8,7 @@ internal interface ITransferMeter
 
     /// <summary>Bytes the server already had, from an upload that was cut.</summary>
     void Skip(long bytes);
+
+    /// <summary>Waits for the time the server asked for, and tells so to whoever looks.</summary>
+    Task WaitAsync(TimeSpan time, CancellationToken cancellationToken);
 }

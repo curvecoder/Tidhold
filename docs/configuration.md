@@ -347,6 +347,7 @@ While both are empty, forwarded headers are ignored and every request is counted
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `Tidhold:RateLimiting:PermitLimit` | `300` | Requests per window. Signed-in requests are counted per account, others per client address. An administrator can give an account its own limit (Administration > Users > Request limit). Applies at once when changed in the administration. |
+| `Tidhold:RateLimiting:SyncPermitLimit` | `3000` | Requests per window that the computers and applications of an account send through Tidhold Sync and WebDAV. Counted apart, so that a large synchronisation does not close the browser of the same person. An account's own limit applies here too when it is below `PermitLimit`, or above this value. Applies at once when changed in the administration. |
 | `Tidhold:RateLimiting:Window` | `00:01:00` | Length of the window. A refused client gets `429` with `Retry-After` set to this length in seconds. |
 | `Tidhold:RateLimiting:ExemptPaths` | empty | Path prefixes never limited, each starting with `/`. Health checks are limited like any path by default, since the proxy makes them reachable from the Internet. An empty entry or `/` alone stops the start. |
 | `Tidhold:RateLimiting:Ipv6PrefixLength` | `64` | IPv6 clients are counted per network of this prefix length, since a home connection receives a whole /64 and could rotate addresses. |

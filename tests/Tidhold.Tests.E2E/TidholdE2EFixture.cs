@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Tidhold.Server.Blocking;
 using Tidhold.Server.Data;
+using Tidhold.Server.Network;
 using Tidhold.Tests.E2E.Pages;
 
 namespace Tidhold.Tests.E2E;
@@ -143,6 +144,14 @@ public sealed class TidholdE2EFixture : IAsyncLifetime
         }
 
         throw new TimeoutException($"No automatic ban of {address} was written.");
+    }
+
+    /// <summary>Gives an account its own request limit, as an administrator does (ADR 0024), without saving it.</summary>
+    internal async Task LimitRequestsAsync(string userName, int permits)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var user = await scope.ServiceProvider.GetRequiredService<TidholdDbContext>().Users.SingleAsync(entry => entry.UserName == userName);
+        _factory.Services.GetRequiredService<UserRequestLimits>().Set(user.Id, permits);
     }
 
     /// <summary>

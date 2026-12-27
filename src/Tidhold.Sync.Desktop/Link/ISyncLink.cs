@@ -27,6 +27,9 @@ internal interface ISyncLink
     /// <summary>The last changes, the newest first.</summary>
     IReadOnlyList<SyncChange> Changes { get; }
 
+    /// <summary>When the synchronisation goes on, if the server asked it to wait. Null otherwise.</summary>
+    DateTimeOffset? WaitsUntil { get; }
+
     /// <summary>How far the round is, or null when no file moves.</summary>
     SyncProgress? ReadProgress();
 }

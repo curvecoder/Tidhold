@@ -216,6 +216,7 @@ The synchronised folder stays in place, with all its files. You can delete what 
 | What you see | What to do |
 |---|---|
 | **The server does not answer** | Nothing if the cut is short: Tidhold Sync tries again by itself. Otherwise, check that Tidhold opens in the browser. |
+| **The server limits the requests** | Nothing. The server makes very large synchronisations wait now and then, and the files go on at the time shown. If it happens often, an administrator can raise `Tidhold:RateLimiting:SyncPermitLimit` in the settings of Tidhold. |
 | **App password refused** | Make a new one in Tidhold, for the same folder, and give it in the settings. |
 | **Folder not found** | Plug the disk back in, or put the folder back in its place. Nothing is deleted meanwhile. |
 | **Folder missing from Tidhold** | It was renamed or deleted there. Put it back, or choose another one with **Folders > Change**. Your files stay on the computer. If it was renamed, the main folder downloads it too, under its new name. |

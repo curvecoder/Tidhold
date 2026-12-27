@@ -31,6 +31,8 @@
     "needsAgreement": "Your agreement is needed",
     "offline": "The server does not answer",
     "offlineDetail": "Tidhold Sync tries again by itself. Your changes will go when it is back.",
+    "limited": "The server limits the requests",
+    "limitedDetail": "The synchronisation goes on by itself around {0}.",
     "signInRefused": "App password refused",
     "signInRefusedDetail": "Create another one in Tidhold, then give it in the settings.",
     "folderUnavailable": "Folder not found",

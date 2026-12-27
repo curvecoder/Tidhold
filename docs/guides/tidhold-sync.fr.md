@@ -223,6 +223,7 @@ lui : `%LOCALAPPDATA%\tidhold-sync` et `%APPDATA%\tidhold-sync` sous Windows, `~
 | Ce que vous voyez | Ce qu'il faut faire |
 |---|---|
 | **Le serveur ne répond pas** | Rien à faire si la coupure est passagère : Tidhold Sync réessaie tout seul. Sinon, vérifiez que Tidhold s'ouvre dans le navigateur. |
+| **Le serveur limite les envois** | Rien à faire. Le serveur fait patienter de temps en temps les très grosses synchronisations, et l'envoi reprend à l'heure affichée. Si cela arrive souvent, un administrateur peut relever `Tidhold:RateLimiting:SyncPermitLimit` dans les réglages de Tidhold. |
 | **Mot de passe d'application refusé** | Créez-en un nouveau dans Tidhold, pour le même dossier, et donnez-le dans les réglages. |
 | **Dossier introuvable** | Rebranchez le disque, ou remettez le dossier à sa place. Rien n'est supprimé en attendant. |
 | **Dossier absent de Tidhold** | Il y a été renommé ou supprimé. Remettez-le en place, ou choisissez-en un autre avec **Dossiers > Modifier**. Vos fichiers restent sur l'ordinateur. S'il a été renommé, le dossier principal le télécharge aussi, sous son nouveau nom. |

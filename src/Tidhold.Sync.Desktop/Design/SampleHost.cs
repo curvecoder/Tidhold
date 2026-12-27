@@ -38,7 +38,9 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public SyncProgress? Progress { get; init; }
 
-    public IReadOnlyList<SyncChange> Changes { get; } =
+    public DateTimeOffset? WaitsUntil { get; set; }
+
+    public IReadOnlyList<SyncChange> Changes { get; set; } =
     [
         new(SyncAction.Upload, "Budget familial.ods", string.Empty, At(14, 32)),
         new(SyncAction.Download, "Vacances/Plage.jpg", string.Empty, At(14, 28)),
@@ -149,7 +151,7 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     private IReadOnlyList<ISyncLink> ReadLinks() => Profile is null
         ? []
-        : [new SampleLink(SyncProfile.DefaultName, Profile, Status) { IsPaused = IsPaused, Changes = Changes, Progress = Progress }, .. Added];
+        : [new SampleLink(SyncProfile.DefaultName, Profile, Status) { IsPaused = IsPaused, Changes = Changes, Progress = Progress, WaitsUntil = WaitsUntil }, .. Added];
 
     private static SyncProfile ProfileOf(string folder) => new(new UriBuilder(Uri.UriSchemeHttps, "cloud.example.org").Uri, "camille", folder, "PC") { Main = SyncProfile.DefaultName };
 

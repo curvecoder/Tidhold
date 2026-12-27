@@ -264,7 +264,8 @@ Se connecter avec une clé d'accès compte pour les deux facteurs.
 - Si le compte n'existe pas ou s'il est verrouillé, la réponse prend quand même le temps d'une vérification de mot de
   passe. On ne peut donc pas deviner quels noms d'utilisateur existent en mesurant les temps de réponse.
 - La limitation de débit accepte `Tidhold:RateLimiting:PermitLimit` requêtes par période. Elle compte par compte pour un
-  utilisateur connecté, et par adresse pour les autres. En IPv6, elle compte par défaut par réseau `/64`. Une requête de
+  utilisateur connecté, et par adresse pour les autres. La synchronisation, faite avec un mot de passe d'application, a son propre compte, réglé
+  par `Tidhold:RateLimiting:SyncPermitLimit` ([ADR 0062](adr/0062-request-limit-of-the-synchronisation.md)). En IPv6, elle compte par défaut par réseau `/64`. Une requête de
   trop reçoit une erreur 429 avec `Retry-After`.
 - La liste de blocage refuse des réseaux entiers, avant tout autre traitement. Une adresse verrouillée plusieurs fois y
   entre pour un temps ([ADR 0039](adr/0039-allowed-networks-and-automatic-bans.md)).

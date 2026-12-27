@@ -10,6 +10,12 @@ internal sealed class RateLimitingOptions
     /// <summary>Requests one client may send per window.</summary>
     public int PermitLimit { get; set; } = 300;
 
+    /// <summary>
+    /// Requests per window of the computers and applications that synchronise an account. Counted apart: many small files
+    /// must not close the browser of the same person (ADR 0062).
+    /// </summary>
+    public int SyncPermitLimit { get; set; } = 3000;
+
     /// <summary>Length of the fixed window. Also sent to rejected clients as Retry-After.</summary>
     public TimeSpan Window { get; set; } = TimeSpan.FromMinutes(1);
 
