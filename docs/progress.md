@@ -402,3 +402,6 @@
 - The real window, asked ten times a second whether it answers while thousands of files go: 50 ms at worst, against 42 seconds out of 45 without an answer for 0.12.0.
 - The list of recent changes can be hidden (`ShowRecentChanges`). Hidden, it is not read at all.
 - Files are sent with `FileShare.ReadWrite`, after a check that no program has them open to write.
+- Scans of 0.13.0: nothing at medium or above. Nuclei gave the server up after 30 timeouts, at 51%, and ended well with an empty report. `-nmhe` stops that, and its messages stay visible. The server answered `/health/ready` within 0.1 s all along.
+- WebDAV fuzzer: a null character in the path is refused before the body is read, and the client may see a closed connection. This is no longer counted as a hang.
+- Tag `v0.13.0` is local, on `3cb8f63`. Archives tested: fresh install, update from 0.12.0, real synchronisation with several folders, rollback. Not run: the Windows installer.

@@ -218,8 +218,10 @@ try {
     }
     else {
         # -ni: no interaction server, so nothing leaves the machine. Templates are kept in a volume between runs.
+        # -nmhe: after 30 timeouts Nuclei gives a server up, ends well and reports nothing. Some of its malformed requests
+        # never get an answer by design. Its messages stay visible, so that a scan cut short can be seen.
         Invoke-Docker run --rm -v "${NucleiVolume}:/root" -v "${ReportDirectory}:/out" $NucleiImage `
-            -u "$target/" -u "$target$($session.publicLinkPath)" -etags dos -ni -silent -jle /out/nuclei.jsonl
+            -u "$target/" -u "$target$($session.publicLinkPath)" -etags dos -ni -nmhe -stats -stats-interval 30 -jle /out/nuclei.jsonl
         Assert-LastExitCode "Nuclei failed."
         $expectedReports += "nuclei.jsonl"
     }

@@ -5,25 +5,28 @@
 This page shows what the security tests of Tidhold found, and what they cannot tell. To run them yourself, see
 [Run the security tests](security-tests.md).
 
-**Last version tested: 0.12.0, on 27 December 2026.** No known flaw of medium severity or above is left open.
+**Last version tested: 0.13.0, on 27 December 2026.** No known flaw of medium severity or above is left open.
 
 ## The server attacked from outside
 
 These tools attack a throwaway copy of Tidhold, with the rights of a signed-in administrator. All of them ran on version
-0.12.0.
+0.13.0.
 
 | Tool | What it does | Result |
 |---|---|---|
-| OWASP ZAP | Attacks the API routes, the interface and the page of a public link | One internal error, fixed before the release |
-| Nuclei | Looks for known flaws and configuration mistakes | Nothing |
-| Schemathesis | Sends unexpected requests, valid or not, to each API route | One medium alert, a false one |
-| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 35,791 requests, no defect |
+| OWASP ZAP | Attacks the API routes, the interface and the page of a public link | Nothing medium or above |
+| Nuclei | Looks for known flaws and configuration mistakes | Nothing medium or above |
+| Schemathesis | Sends unexpected requests, valid or not, to each API route | Nothing medium or above |
+| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 36,509 requests, no defect |
 
-The error found by ZAP came from a folder shared while it was being moved. The share could stay on the old name, and a new
+Before 0.13.0, the scan of Nuclei could stop halfway without saying so, and its results were then incomplete. It now goes
+to the end, and an empty report makes the test fail.
+
+The scans of 0.12.0 had found an error with a folder shared while it was being moved. The share could stay on the old name, and a new
 folder of that name was then open to the same people. The review of the fix found two similar defects. All three need two
-requests of the same account at the same moment. They are in the earlier versions too, and are **fixed in 0.12.0**.
+requests of the same account at the same moment. They are in the versions before it, and are **fixed in 0.12.0**.
 
-The false alert of Schemathesis is about the API tokens of an account. Once all of them are revoked, Tidhold answers with
+Schemathesis sometimes gives a false alert about the API tokens of an account. Once all of them are revoked, Tidhold answers with
 an empty list, where the tool expected an error. Every alert set aside is listed with its reason in
 [`security/accepted-findings.json`](../../security/accepted-findings.json).
 

@@ -92,6 +92,15 @@ public sealed class DavOutcomeClassifierTests
     }
 
     [Fact]
+    public void Classify_WhenTheConnectionIsLostOnANullCharacterInThePath_ReturnsNothing()
+    {
+        var request = Request("PROPPATCH") with { Path = "/dav/Documents/notes.txt%00/", Body = new byte[14000] };
+
+        DavOutcomeClassifier.Classify(request, DavOutcome.Lost(), SmallestBodyLimit).Should().BeNull("the server refuses the address and closes, whatever the length of the body");
+        DavOutcomeClassifier.Classify(request, DavOutcome.Timeout(), SmallestBodyLimit).Should().Be(DavFindingKind.Hang);
+    }
+
+    [Fact]
     public void Classify_WhenTheConnectionIsLostOnABodyAboveTheSmallestLimitOfARoute_ReturnsNothing()
     {
         var request = Request("REPORT") with { Path = "/dav-calendars/%00/", Body = new byte[SmallestBodyLimit + 1] };

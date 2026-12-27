@@ -5,27 +5,30 @@
 Cette page présente ce que les tests de sécurité de Tidhold ont trouvé, et ce qu'ils ne permettent pas d'affirmer. Pour
 les relancer vous-même, voir [Lancer les tests de sécurité](security-tests.fr.md).
 
-**Dernière version testée : 0.12.0, le 27 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
+**Dernière version testée : 0.13.0, le 27 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
 ouverte.
 
 ## Le serveur attaqué de l'extérieur
 
 Ces outils attaquent une copie jetable de Tidhold, avec les droits d'un administrateur connecté. Ils ont tous été lancés
-sur la version 0.12.0.
+sur la version 0.13.0.
 
 | Outil | Ce qu'il fait | Résultat |
 |---|---|---|
-| OWASP ZAP | Attaque les routes de l'API, l'interface et la page d'un lien public | Une erreur interne, corrigée avant la publication |
-| Nuclei | Cherche des failles et des erreurs de configuration déjà connues | Rien |
-| Schemathesis | Envoie des requêtes inattendues, valides ou non, à chaque route de l'API | Une alerte moyenne, qui est une fausse alerte |
-| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas, aux contacts et aux routes de Tidhold Sync | 35 791 requêtes, aucun défaut |
+| OWASP ZAP | Attaque les routes de l'API, l'interface et la page d'un lien public | Rien de moyen ou plus grave |
+| Nuclei | Cherche des failles et des erreurs de configuration déjà connues | Rien de moyen ou plus grave |
+| Schemathesis | Envoie des requêtes inattendues, valides ou non, à chaque route de l'API | Rien de moyen ou plus grave |
+| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas, aux contacts et aux routes de Tidhold Sync | 36 509 requêtes, aucun défaut |
 
-L'erreur trouvée par ZAP survenait quand un dossier était partagé pendant son déplacement. Le partage pouvait rester sur
+Avant la 0.13.0, le scan de Nuclei pouvait s'arrêter en chemin sans le signaler, et ses résultats étaient alors
+incomplets. Il va maintenant jusqu'au bout, et un rapport vide fait échouer le test.
+
+Les scans de la 0.12.0 avaient trouvé une erreur quand un dossier était partagé pendant son déplacement. Le partage pouvait rester sur
 l'ancien nom, et un nouveau dossier de ce nom s'ouvrait alors aux mêmes personnes. La relecture de la correction a révélé
-deux défauts voisins. Tous trois demandent deux requêtes du même compte au même instant. Ils existent aussi dans les
-versions précédentes et sont **corrigés dans la 0.12.0**.
+deux défauts voisins. Tous trois demandent deux requêtes du même compte au même instant. Ils existent dans les
+versions antérieures et sont **corrigés dans la 0.12.0**.
 
-La fausse alerte de Schemathesis concerne les jetons d'API d'un compte. Une fois tous les jetons révoqués, Tidhold répond
+Schemathesis donne parfois une fausse alerte sur les jetons d'API d'un compte. Une fois tous les jetons révoqués, Tidhold répond
 par une liste vide, alors que l'outil attendait une erreur. Toutes les alertes écartées figurent, avec leur raison, dans
 [`security/accepted-findings.json`](../../security/accepted-findings.json).
 

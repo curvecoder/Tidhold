@@ -22,8 +22,11 @@ internal static class DavOutcomeClassifier
             // A request refused before its body is read (a 413 above the limit, a 400 for a null character in the path, a
             // path that leaves the route of the larger limit) is answered and the connection closed while the client is
             // still sending a body too large for the socket buffers. The client sees a reset: the expected answer, not a
-            // hang. Below the smallest limit of any route, the whole body is sent before the answer comes.
-            var refusedUnread = request.ExceedsLimit || request.Body.Length > smallestBodyLimitBytes;
+            // hang. Below the smallest limit of any route, the whole body is sent before the answer comes, except with a null
+            // character: the address is refused before anything else is looked at.
+            var refusedUnread = request.ExceedsLimit
+                || request.Body.Length > smallestBodyLimitBytes
+                || (request.Body.Length > 0 && request.Path.Contains("%00", StringComparison.Ordinal));
             return refusedUnread ? null : DavFindingKind.Hang;
         }
 
