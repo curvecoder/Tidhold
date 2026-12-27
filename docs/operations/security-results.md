@@ -5,19 +5,23 @@
 This page shows what the security tests of Tidhold found, and what they cannot tell. To run them yourself, see
 [Run the security tests](security-tests.md).
 
-**Last version tested: 0.11.1, on 26 December 2026.** No known flaw of medium severity or above is left open.
+**Last version tested: 0.12.0, on 27 December 2026.** No known flaw of medium severity or above is left open.
 
 ## The server attacked from outside
 
 These tools attack a throwaway copy of Tidhold, with the rights of a signed-in administrator. All of them ran on version
-0.11.1.
+0.12.0.
 
 | Tool | What it does | Result |
 |---|---|---|
-| OWASP ZAP | Attacks the API routes, the interface and the page of a public link | Nothing medium or above |
+| OWASP ZAP | Attacks the API routes, the interface and the page of a public link | One internal error, fixed before the release |
 | Nuclei | Looks for known flaws and configuration mistakes | Nothing |
 | Schemathesis | Sends unexpected requests, valid or not, to each API route | One medium alert, a false one |
-| WebDAV fuzzer | Sends malformed requests to files, calendars and contacts | 31,338 requests, no defect |
+| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 35,791 requests, no defect |
+
+The error found by ZAP came from a folder shared while it was being moved. The share could stay on the old name, and a new
+folder of that name was then open to the same people. The review of the fix found two similar defects. All three need two
+requests of the same account at the same moment. They are in the earlier versions too, and are **fixed in 0.12.0**.
 
 The false alert of Schemathesis is about the API tokens of an account. Once all of them are revoked, Tidhold answers with
 an empty list, where the tool expected an error. Every alert set aside is listed with its reason in
@@ -51,7 +55,7 @@ Each faulty input is kept and replayed at each check of the code.
 ## Reading the code
 
 - **CodeQL** reports nothing, in the server or in the interface.
-- **Semgrep** reports six points. They are false alerts, explained in
+- **Semgrep** reports seven points. They are false alerts, explained in
   [`security/accepted-sast.json`](../../security/accepted-sast.json).
 - **Dependencies** are compared with published flaws at each check of the code.
 - **Stryker** changes the code on purpose to see whether the tests notice. They caught the 107 changes to the check of
@@ -69,7 +73,7 @@ The one of 24 December 2026 found thirteen flaws, **all fixed in version 0.11.0*
 - Writing a user name differently went partly around the lock after several failures.
 - During a return to the previous version, a symbolic link planted by an attacker could be followed.
 
-If you run a version older than 0.11.0, [update your server](installation.md).
+If you run a version older than 0.12.0, [update your server](installation.md).
 
 ## What these results do not tell
 
@@ -77,6 +81,7 @@ If you run a version older than 0.11.0, [update your server](installation.md).
 - **No alert does not prove there is no flaw.** Tools find what they know how to look for.
 - **Your installation matters as much as the software.** The proxy, the system and the backups are yours to protect. See
   [Harden a Tidhold server](hardening.md).
-- **Tidhold Sync** is not covered by this page. It is still on trial.
+- **Tidhold Sync is covered in part only.** The routes it uses on the server are tested as the others, and its code was
+  read by the same tools. The application itself is still on trial.
 
 If you find a flaw, the [security policy](../../SECURITY.md) explains how to report it in private.

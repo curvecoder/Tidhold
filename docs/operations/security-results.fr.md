@@ -5,20 +5,25 @@
 Cette page présente ce que les tests de sécurité de Tidhold ont trouvé, et ce qu'ils ne permettent pas d'affirmer. Pour
 les relancer vous-même, voir [Lancer les tests de sécurité](security-tests.fr.md).
 
-**Dernière version testée : 0.11.1, le 26 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
+**Dernière version testée : 0.12.0, le 27 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
 ouverte.
 
 ## Le serveur attaqué de l'extérieur
 
 Ces outils attaquent une copie jetable de Tidhold, avec les droits d'un administrateur connecté. Ils ont tous été lancés
-sur la version 0.11.1.
+sur la version 0.12.0.
 
 | Outil | Ce qu'il fait | Résultat |
 |---|---|---|
-| OWASP ZAP | Attaque les routes de l'API, l'interface et la page d'un lien public | Rien de moyen ou plus |
+| OWASP ZAP | Attaque les routes de l'API, l'interface et la page d'un lien public | Une erreur interne, corrigée avant la publication |
 | Nuclei | Cherche des failles et des erreurs de configuration déjà connues | Rien |
 | Schemathesis | Envoie des requêtes inattendues, valides ou non, à chaque route de l'API | Une alerte moyenne, qui est une fausse alerte |
-| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas et aux contacts | 31 338 requêtes, aucun défaut |
+| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas, aux contacts et aux routes de Tidhold Sync | 35 791 requêtes, aucun défaut |
+
+L'erreur trouvée par ZAP survenait quand un dossier était partagé pendant son déplacement. Le partage pouvait rester sur
+l'ancien nom, et un nouveau dossier de ce nom s'ouvrait alors aux mêmes personnes. La relecture de la correction a révélé
+deux défauts voisins. Tous trois demandent deux requêtes du même compte au même instant. Ils existent aussi dans les
+versions précédentes et sont **corrigés dans la 0.12.0**.
 
 La fausse alerte de Schemathesis concerne les jetons d'API d'un compte. Une fois tous les jetons révoqués, Tidhold répond
 par une liste vide, alors que l'outil attendait une erreur. Toutes les alertes écartées figurent, avec leur raison, dans
@@ -52,7 +57,7 @@ Chaque entrée fautive est conservée et rejouée à chaque vérification du cod
 ## La lecture du code
 
 - **CodeQL** ne signale rien, ni dans le serveur ni dans l'interface.
-- **Semgrep** signale six points. Ce sont de fausses alertes, expliquées dans
+- **Semgrep** signale sept points. Ce sont de fausses alertes, expliquées dans
   [`security/accepted-sast.json`](../../security/accepted-sast.json).
 - **Les dépendances** sont comparées aux failles publiées à chaque vérification du code.
 - **Stryker** modifie volontairement le code pour voir si les tests s'en aperçoivent. Les tests ont détecté les
@@ -71,7 +76,7 @@ corrigées dans la version 0.11.0**. Les plus importantes :
 - Écrire un nom d'utilisateur autrement permettait de contourner en partie le blocage après plusieurs échecs.
 - Pendant un retour à la version précédente, un lien symbolique placé par un attaquant pouvait être suivi.
 
-Si vous utilisez une version antérieure à la 0.11.0, [mettez votre serveur à jour](installation.fr.md).
+Si vous utilisez une version antérieure à la 0.12.0, [mettez votre serveur à jour](installation.fr.md).
 
 ## Ce que ces résultats ne disent pas
 
@@ -79,6 +84,7 @@ Si vous utilisez une version antérieure à la 0.11.0, [mettez votre serveur à 
 - **Une absence d'alerte ne prouve pas une absence de faille.** Les outils trouvent ce qu'ils savent chercher.
 - **Votre installation compte autant que le logiciel.** Le proxy, le système et les sauvegardes restent à protéger. Voir
   [Durcir un serveur Tidhold](hardening.fr.md).
-- **Tidhold Sync** n'est pas couvert par cette page. Il est encore à l'essai.
+- **Tidhold Sync n'est couvert qu'en partie.** Les routes qu'il utilise sur le serveur sont testées comme les autres, et
+  son code a été lu par les mêmes outils. L'application elle-même est encore à l'essai.
 
 Si vous trouvez une faille, la [politique de sécurité](../../SECURITY.fr.md) explique comment la signaler en privé.

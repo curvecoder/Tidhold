@@ -381,3 +381,4 @@
 - An independent review of that fix found more: a row deleted meanwhile undid the changes of all the others (`SaveIgnoringGoneRowsAsync`), and a WebDAV copy forgot the shares and versions of an entry made while it was staged.
 - The WebDAV fuzzer now covers the routes of `/dav-sync`, except the event stream. An internal error reported by ZAP counts as high, no longer low.
 - Dependabot waits seven days before it offers a new version. Security updates do not wait.
+- Final scans of the corrected code: nothing at medium or above left open. Nuclei once ended without testing anything and still counted as run: an empty `nuclei.jsonl` must fail the scan (to do).
