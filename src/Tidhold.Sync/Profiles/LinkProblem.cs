@@ -24,6 +24,7 @@ internal enum LinkProblemKind
     RemoteFolderIsFile,
     FileNotValid,
     LastFolder,
+    ShareNotFound,
 }
 
 /// <summary>A problem the window tells in the language of the user, and the command in English.</summary>
@@ -53,6 +54,7 @@ internal sealed record LinkProblem(LinkProblemKind Kind, string Subject = "", st
         LinkProblemKind.RemoteFolderIsFile => $"{Subject} is a file in Tidhold, not a folder.",
         LinkProblemKind.FileNotValid => $"{Subject} cannot be synchronised alone.",
         LinkProblemKind.LastFolder => $"{Subject} is the only folder left. Run tidhold-sync disconnect to stop synchronising.",
+        LinkProblemKind.ShareNotFound => $"{Subject} is not shared with you. Run tidhold-sync shares to see what is.",
         LinkProblemKind.InUse => "This folder is already synchronised by another program. Stop it first.",
         _ => "The app password cannot be read. Run tidhold-sync disconnect, then connect again.",
     };

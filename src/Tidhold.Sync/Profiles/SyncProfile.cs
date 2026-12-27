@@ -23,6 +23,12 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
     /// <summary>Folder of Tidhold that goes with this one, or empty for all the files the password opens.</summary>
     public string RemoteFolder { get; init; } = string.Empty;
 
+    /// <summary>The share the files of Tidhold are in, or null for the account's own files (ADR 0067). A link keeps the one it was made with.</summary>
+    public Guid? Share { get; init; }
+
+    /// <summary>Name of the share when the link was made, for the user.</summary>
+    public string ShareLabel { get; init; } = string.Empty;
+
     /// <summary>The only files of the folder that are synchronised, or none when all are.</summary>
     public IReadOnlyList<string> Files { get; init; } = [];
 
@@ -114,14 +120,13 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
     public static async Task<IReadOnlyList<(string Name, SyncProfile Profile)>> LoadAllAsync(SyncPlaces places, CancellationToken cancellationToken)
     {
         var links = new List<(string, SyncProfile)>();
-        var files = Directory.Exists(places.Profiles) ? Directory.GetFiles(places.Profiles, "*.json") : [];
-        foreach (var file in files.Order(StringComparer.Ordinal))
+        foreach (var (name, file) in places.ProfileFiles())
         {
             // A link that was passed over would go on with files that another one takes.
             var profile = await LoadAsync(file, cancellationToken).ConfigureAwait(false) ?? throw new IOException($"The link {file} cannot be read. Try again.");
             if (profile.HasFolder)
             {
-                links.Add((Path.GetFileNameWithoutExtension(file), profile));
+                links.Add((name, profile));
             }
         }
 

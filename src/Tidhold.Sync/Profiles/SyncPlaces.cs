@@ -14,7 +14,24 @@ internal sealed record SyncPlaces(string Configuration, string Data)
 
     public string Profiles => Path.Combine(Configuration, "profiles");
 
-    public string ProfileFile(string name) => Path.Combine(Profiles, name + ".json");
+    /// <summary>
+    /// End of the name of a link to a share, and of its file. A version from before the shares reads the other files only. It
+    /// would take such a link for one of all the user's files, and mix them with those of someone else. A name the user gives
+    /// holds no dot.
+    /// </summary>
+    public const string ShareEnd = ".share";
+
+    private const string FileEnd = ".json";
+
+    public string ProfileFile(string name) => Path.Combine(Profiles, name.EndsWith(ShareEnd, StringComparison.Ordinal) ? name : name + FileEnd);
+
+    /// <summary>Files of all the links, with their names.</summary>
+    public IReadOnlyList<(string Name, string File)> ProfileFiles() =>
+        Directory.Exists(Profiles)
+            ? [.. Directory.GetFiles(Profiles, "*" + FileEnd).Select(file => (Path.GetFileNameWithoutExtension(file), file))
+                .Concat(Directory.GetFiles(Profiles, "*" + ShareEnd).Select(file => (Path.GetFileName(file), file)))
+                .OrderBy(link => link.Item2, StringComparer.Ordinal)]
+            : [];
 
     public string StateFolder(string name) => Path.Combine(Data, name);
 

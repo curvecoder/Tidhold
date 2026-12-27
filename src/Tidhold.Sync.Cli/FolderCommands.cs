@@ -29,16 +29,14 @@ internal sealed class FolderCommands(ProfileLinker linker, LocalNames names, Tex
 
     public async Task<LinkProblem?> RunAsync(SyncCommandLine command, CancellationToken cancellationToken)
     {
+        if (command.Verb == SyncVerb.Shares)
+        {
+            return await ListSharesAsync(command.Profile, cancellationToken).ConfigureAwait(false);
+        }
+
         if (command.Verb == SyncVerb.Add)
         {
-            if (command.Without.FirstOrDefault(path => RemotePaths.Read(path, names) is not { Length: > 0 }) is { } wrong)
-            {
-                return new LinkProblem(LinkProblemKind.RemoteFolderNotValid, wrong);
-            }
-
-            var pair = new FolderPair(command.Folder, command.RemoteFolder ?? string.Empty, command.Files) { Excluded = [.. command.Without.Select(path => RemotePaths.Read(path, names)).OfType<string>()] };
-            var (_, refused) = await linker.AddAsync(command.Profile, pair, cancellationToken).ConfigureAwait(false);
-            return await TellAsync(refused, $"{command.Folder} is now synchronised with {(command.RemoteFolder is null or "/" ? "all the files" : command.RemoteFolder)} in Tidhold.").ConfigureAwait(false);
+            return await AddAsync(command, cancellationToken).ConfigureAwait(false);
         }
 
         var links = await FindAsync(command.Profile, command.Folder, cancellationToken).ConfigureAwait(false);
@@ -64,6 +62,54 @@ internal sealed class FolderCommands(ProfileLinker linker, LocalNames names, Tex
         }
     }
 
+    private async Task<LinkProblem?> AddAsync(SyncCommandLine command, CancellationToken cancellationToken)
+    {
+        if (command.Without.FirstOrDefault(path => RemotePaths.Read(path, names) is not { Length: > 0 }) is { } wrong)
+        {
+            return new LinkProblem(LinkProblemKind.RemoteFolderNotValid, wrong);
+        }
+
+        RemoteShare? share = null;
+        if (command.Share.Length > 0)
+        {
+            share = (await linker.ReadSharesAsync(command.Profile, cancellationToken).ConfigureAwait(false)).FirstOrDefault(each => IsNamed(each, command.Share));
+            if (share is null)
+            {
+                return new LinkProblem(LinkProblemKind.ShareNotFound, command.Share);
+            }
+        }
+
+        // A file shared on its own is the only one there is.
+        var pair = new FolderPair(command.Folder, command.RemoteFolder ?? string.Empty, share is { IsFile: true } ? [share.Name] : command.Files)
+        {
+            Excluded = [.. command.Without.Select(path => RemotePaths.Read(path, names)).OfType<string>()],
+            Share = share,
+        };
+        var (_, refused) = await linker.AddAsync(command.Profile, pair, cancellationToken).ConfigureAwait(false);
+        var remote = command.RemoteFolder is null or "/" ? "all the files" : command.RemoteFolder;
+        return await TellAsync(refused, $"{command.Folder} is now synchronised with {remote} {(share is null ? "in Tidhold" : $"of {share.Label}")}.").ConfigureAwait(false);
+    }
+
+    // Two shares may have the same name. Their id, which the list shows, tells them apart.
+    private static bool IsNamed(RemoteShare share, string text) =>
+        string.Equals(share.Label, text, StringComparison.OrdinalIgnoreCase) || (Guid.TryParse(text, out var id) && share.Id == id);
+
+    private async Task<LinkProblem?> ListSharesAsync(string profile, CancellationToken cancellationToken)
+    {
+        if (await linker.LoadAsync(profile, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return new LinkProblem(LinkProblemKind.NotLinked, profile);
+        }
+
+        var shares = await linker.ReadSharesAsync(profile, cancellationToken).ConfigureAwait(false);
+        foreach (var share in shares)
+        {
+            await output.WriteLineAsync(PlainText.Of($"{share.Label}{(share.IsReadOnly ? ", read only" : string.Empty)} = {share.Id}")).ConfigureAwait(false);
+        }
+
+        return shares.Count > 0 ? null : await TellAsync(null, "Nothing is shared with you.").ConfigureAwait(false);
+    }
+
     private async Task<LinkProblem?> LeaveOutAsync(string name, SyncCommandLine command, CancellationToken cancellationToken)
     {
         if (RemotePaths.Read(command.Path, names) is not { Length: > 0 } path)
@@ -81,6 +127,7 @@ internal sealed class FolderCommands(ProfileLinker linker, LocalNames names, Tex
         foreach (var (_, profile) in links)
         {
             var remote = profile.RemoteFolder.Length > 0 ? profile.RemoteFolder : "all the files";
+            remote = profile.Share is null ? remote : $"{remote} of {profile.ShareLabel}";
             await output.WriteLineAsync(PlainText.Of($"{profile.Folder} = {remote}")).ConfigureAwait(false);
             foreach (var line in profile.Files.Select(file => $"  only {file}").Concat(profile.ExcludedFolders.Select(path => $"  without {path}")))
             {

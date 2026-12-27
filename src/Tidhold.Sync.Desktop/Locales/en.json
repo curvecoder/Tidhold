@@ -40,7 +40,9 @@
     "folderUnavailable": "Folder not found",
     "folderUnavailableDetail": "Nothing will be deleted. Plug the disk back in, or put the folder back.",
     "folderGone": "Folder missing from Tidhold",
-    "folderGoneDetail": "It was renamed or deleted there. Nothing is deleted here. Put it back, or choose another one under Folders."
+    "folderGoneDetail": "It was renamed or deleted there. Nothing is deleted here. Put it back, or choose another one under Folders.",
+    "shareGone": "No longer shared with you",
+    "shareGoneDetail": "Nothing is deleted here. Your copy stays, and synchronisation resumes if the share comes back."
   },
   "change": {
     "sent": "Sent",
@@ -119,7 +121,8 @@
     "cannotBeHeld": "It is a link, cannot be read, or has a name one of the two sides does not allow.",
     "refused": "The server refuses this file.",
     "noAccess": "Your account on this computer may not open it.",
-    "diskRefuses": "The file is open in another program, or the disk is full."
+    "diskRefuses": "The file is open in another program, or the disk is full.",
+    "readOnly": "Changed or added here, in a share you can only read. It stays on this computer."
   },
   "settings": {
     "computer": "This computer",
@@ -183,7 +186,9 @@
     "remoteFolderIsFile": "{0} is a file in Tidhold. Choose a folder.",
     "lastFolder": "{0} is the only synchronised folder. To stop everything, use “Stop synchronising” in the settings.",
     "fileNotValid": "{0} cannot be synchronised alone.",
-    "serverFolderGone": "This folder is no longer in Tidhold."
+    "serverFolderGone": "This folder is no longer in Tidhold.",
+    "serverShareGone": "This is no longer shared with you.",
+    "shareNotFound": "{0} is not shared with you."
   },
   "tray": {
     "open": "Open Tidhold Sync",
@@ -201,6 +206,13 @@
     "withAll": "With all your Tidhold files",
     "withTop": "At the top of Tidhold",
     "with": "With {0} in Tidhold",
+    "withShare": "With {0}, shared with you",
+    "readOnly": "{0} · Read only",
+    "source": "Where in Tidhold",
+    "ownFiles": "My files",
+    "sourceReadOnly": "{0}, read only",
+    "shareDetail": "Choose a folder, or leave this empty to follow all that is shared.",
+    "readOnlyDetail": "You can only receive these files. What you change here stays on this computer.",
     "change": "Change",
     "pause": "Pause",
     "resume": "Resume",

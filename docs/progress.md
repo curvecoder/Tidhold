@@ -444,3 +444,12 @@
 - An independent security review found no way to see the files around the shared one. It found eight defects, corrected: an upload or a restore that ended after the file had been moved, replaced or taken back still wrote (this one also concerned shares of a folder), a new kind of activity entry that would have broken the feed after a rollback, and locks of the folder shown to the guest. Six of them were first seen failing in a test.
 - Without a failing test first: a file that vanishes while it is listed, the locks left by a share that goes away, and the order of a drop link. They need two requests within a few milliseconds.
 - Known limits, in the ADR and the guide: a program that saves by replacing the file ends the share of its owner.
+
+## 2026-12-27: lot T72 done
+
+- Tidhold Sync follows a folder or a file shared by someone else (ADR 0067). A link keeps the id of the share, so a folder renamed by its owner stays linked.
+- The reading routes are `/dav-sync/shares` and `/dav-sync/shares/<id>/…`. Writing goes through `/dav-shares/<id>/`. An app password limited to a folder sees none of them.
+- A read-only share only receives. What was changed on the computer stays there and is listed under "To check". A share taken back stops its link and keeps the copy.
+- An independent review found no way for a share taken back or renamed to delete or overwrite anything. It found five defects, corrected after a test that failed first: a conflict on a file shared alone stopped its link, files deleted while a share was read-only were deleted for the owner once writing was allowed, a change of case blocked updates on Windows, the password could not be changed when the first share was gone, and an older version would have taken a share for the user's own files.
+- Known: a large file sent to a share starts again after a cut, because unfinished uploads count against the owner.
+- Names that differ only by case, files and whole folders, are tested on a Windows disk, and the guide has a section about Linux and Windows.

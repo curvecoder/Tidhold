@@ -21,6 +21,9 @@ internal sealed record SyncResult(int Done, IReadOnlyList<SyncProblem> Problems,
 
     /// <summary>What waits for an answer, or null.</summary>
     public PendingDeletions? Pending { get; init; }
+
+    /// <summary>Whether the user may only receive these files.</summary>
+    public bool IsReadOnly { get; init; }
 }
 
 /// <summary>Compares the folder with the server once, and brings both to the same state.</summary>
@@ -36,6 +39,18 @@ internal sealed partial class SyncRound(
     public async Task<SyncResult> RunAsync(DeletionAnswer? answer, CancellationToken cancellationToken)
     {
         executor.CheckFolder();
+        var access = await server.ReadAccessAsync(cancellationToken).ConfigureAwait(false);
+        if (access.OnlyFile is { } shared && !folder.Files.Contains(shared, StringComparer.Ordinal))
+        {
+            // Compared under its old name, it would look deleted.
+            throw new ServerUnavailableException(ServerProblem.FolderGone, $"The shared file is now called {shared}. Nothing is deleted on this computer.");
+        }
+
+        return await RunAsync(answer, access, cancellationToken).ConfigureAwait(false) with { IsReadOnly = access.IsReadOnly };
+    }
+
+    private async Task<SyncResult> RunAsync(DeletionAnswer? answer, ServerAccess access, CancellationToken cancellationToken)
+    {
         await RefreshRemoteAsync(cancellationToken).ConfigureAwait(false);
         var now = clock.GetUtcNow();
         folder.Today = DateOnly.FromDateTime((server.Date is { } date && date > now ? date : now).UtcDateTime);
@@ -44,14 +59,21 @@ internal sealed partial class SyncRound(
 
         // The disk may have gone away while it was read: everything would look deleted.
         executor.CheckFolder();
-        var agreed = ReadAgreed(local, otherDisks);
+        if (access.IsReadOnly)
+        {
+            local = NameClashes.TakeNamesOf(database.ReadRemote().Keys, local, names);
+        }
+
+        var agreed = ReadAgreed(local, otherDisks, access.IsReadOnly);
         await server.GiveUpUploadsAsync(path => !local.ContainsKey(path), cancellationToken).ConfigureAwait(false);
         var remote = NameClashes.Mark(local, database.ReadRemote().Where(entry => folder.IsFollowed(entry.Key)).ToDictionary(StringComparer.Ordinal), agreed, names);
         await FollowRenamesAsync(local, remote, agreed, cancellationToken).ConfigureAwait(false);
         LeaveExcluded(local, remote);
         var conflicts = local.Where(entry => entry.Value.Kind == EntryKind.File && ConflictName.OriginalOf(entry.Key) is not null).Select(entry => entry.Key).Order(StringComparer.Ordinal).ToList();
-        var snapshot = new SyncSnapshot(local, remote, agreed);
-        var plan = SyncPlanner.Plan(snapshot);
+
+        // What is missing here comes back when it may not be deleted there.
+        var snapshot = new SyncSnapshot(local, remote, agreed, MayDeleteRemote: !access.IsReadOnly);
+        var (plan, unsent) = SplitUnsent(SyncPlanner.Plan(snapshot), access);
         if (await FindPendingAsync(answer, plan, snapshot, cancellationToken).ConfigureAwait(false) is { } pending)
         {
             return pending with { Conflicts = conflicts };
@@ -62,6 +84,7 @@ internal sealed partial class SyncRound(
             .Distinct(StringComparer.Ordinal)
             .Where(path => !folder.IsExcluded(path) && !folder.IsSystemLink(path))
             .Select(path => new SyncProblem(path, "This entry is a link, cannot be read, or has a name one of the two sides cannot hold.", SyncProblemKind.CannotBeHeld))
+            .Concat(unsent.Select(path => new SyncProblem(path, "It was changed or added here, in a folder shared with you to read only. It stays on this computer.", SyncProblemKind.ReadOnly)))
             .ToList();
         if (plan.Count == 0)
         {
@@ -83,6 +106,19 @@ internal sealed partial class SyncRound(
 
         Mark();
         return result with { Conflicts = conflicts };
+    }
+
+    // In a read-only share nothing is sent. The files that differ stay as the user left them, and are told.
+    private static (IReadOnlyList<SyncOperation> Plan, IReadOnlyList<string> Unsent) SplitUnsent(IReadOnlyList<SyncOperation> plan, ServerAccess access)
+    {
+        if (!access.IsReadOnly)
+        {
+            // The place of a file shared alone holds nothing else: the second version of a conflict waits here for the user.
+            return (access.OnlyFile is { } only ? [.. plan.Where(operation => operation.Action != SyncAction.Upload || string.Equals(operation.Path, only, StringComparison.Ordinal))] : plan, []);
+        }
+
+        var received = plan.Where(operation => operation.Action is not (SyncAction.Upload or SyncAction.CreateRemoteFolder or SyncAction.MoveRemote or SyncAction.DeleteRemote)).ToList();
+        return (received, [.. plan.Where(operation => operation.Action == SyncAction.Upload).Select(operation => operation.Path)]);
     }
 
     // How the round ends when many files are gone from one side, or null when it may go on.
@@ -200,13 +236,23 @@ internal sealed partial class SyncRound(
     }
 
     // What both sides agreed on, without what an accident on this computer makes doubtful.
-    private Dictionary<string, AgreedEntry> ReadAgreed(Dictionary<string, LocalEntry> local, IReadOnlySet<string> otherDisks)
+    private Dictionary<string, AgreedEntry> ReadAgreed(Dictionary<string, LocalEntry> local, IReadOnlySet<string> otherDisks, bool isReadOnly)
     {
         if (database.WasCutShort || !database.Knows(folder.ReadMark()))
         {
             database.KeepAgreedOnlyWhereHeld(local);
             Mark();
         }
+
+        // What was deleted here while the files could only be received was to come back. It is not to be deleted there once the
+        // right to write is given.
+        if (database.WasReadOnly && !isReadOnly)
+        {
+            var held = local.Keys.ToHashSet(names.Comparer);
+            database.ForgetAgreed(path => !held.Contains(path));
+        }
+
+        database.NoteReadOnly(isReadOnly);
 
         // Taken back later, an excluded folder is compared as a new one.
         // So is a file followed again after it was not.

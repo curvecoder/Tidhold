@@ -8,6 +8,28 @@ namespace Tidhold.Sync.Local;
 /// </summary>
 internal static class NameClashes
 {
+    /// <summary>
+    /// The entries of the computer under the names the server gives them, where only the case differs. The user may write
+    /// <c>Photos</c> as <c>photos</c> in a folder that only receives: nothing can tell the server, and it is the same place here.
+    /// </summary>
+    public static Dictionary<string, LocalEntry> TakeNamesOf(IReadOnlyCollection<string> remote, Dictionary<string, LocalEntry> local, LocalNames names)
+    {
+        var exact = remote.ToHashSet(StringComparer.Ordinal);
+        var given = remote.ToHashSet(names.Comparer);
+        var named = new Dictionary<string, LocalEntry>(StringComparer.Ordinal);
+        foreach (var (path, entry) in local)
+        {
+            // A folder of Windows may be set to tell the case apart, and hold two names for one of the server.
+            var name = !exact.Contains(path) && given.TryGetValue(path, out var same) && !local.ContainsKey(same) ? same : path;
+            if (!named.TryAdd(name, entry))
+            {
+                named[path] = entry;
+            }
+        }
+
+        return named;
+    }
+
     /// <summary>Marks those entries as unavailable, in a copy of what the server holds.</summary>
     public static Dictionary<string, RemoteEntry> Mark(
         IReadOnlyDictionary<string, LocalEntry> local, IReadOnlyDictionary<string, RemoteEntry> remote, IReadOnlyDictionary<string, AgreedEntry> agreed, LocalNames names)

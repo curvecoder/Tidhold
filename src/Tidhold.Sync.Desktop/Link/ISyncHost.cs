@@ -1,5 +1,6 @@
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
+using Tidhold.Sync.Remote;
 using Tidhold.Sync.State;
 
 namespace Tidhold.Sync.Desktop.Link;
@@ -45,7 +46,13 @@ internal interface ISyncHost
     Task<IReadOnlyList<KnownEntry>> ListAsync(string link, string folder);
 
     /// <summary>What a folder of Tidhold holds, asked of the server. A link may follow only a part of it.</summary>
-    Task<IReadOnlyList<KnownEntry>> BrowseAsync(string folder, CancellationToken cancellationToken);
+    /// <param name="folder">Path of the folder, or empty for the top.</param>
+    /// <param name="share">The share it is in, or null for the user's own files.</param>
+    /// <param name="cancellationToken">Gives up the request.</param>
+    Task<IReadOnlyList<KnownEntry>> BrowseAsync(string folder, Guid? share, CancellationToken cancellationToken);
+
+    /// <summary>What others share with the user.</summary>
+    Task<IReadOnlyList<RemoteShare>> ReadSharesAsync(CancellationToken cancellationToken);
 
     /// <summary>Links another folder, or some files of it, to a folder of Tidhold.</summary>
     Task<LinkProblem?> AddAsync(FolderPair pair, CancellationToken cancellationToken);

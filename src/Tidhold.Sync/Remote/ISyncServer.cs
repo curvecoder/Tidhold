@@ -21,6 +21,9 @@ internal interface ISyncServer
     /// <summary>The date the server gave with its last answer, or null.</summary>
     DateTimeOffset? Date { get; }
 
+    /// <summary>What may be done with the files now. The owner of a share may change it at any time.</summary>
+    Task<ServerAccess> ReadAccessAsync(CancellationToken cancellationToken);
+
     Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken);
 
     Task<ServerChanges> ReadChangesAsync(string cursor, CancellationToken cancellationToken);

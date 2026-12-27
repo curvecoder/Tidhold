@@ -104,6 +104,24 @@ public static class SampleData
         }
     }
 
+    /// <summary>While a folder someone shares to read only is added.</summary>
+    public static ShellViewModel NewShareShell
+    {
+        get
+        {
+            var shell = ShellOf(new SampleHost { OnComputer = [new KnownEntry("Desserts", IsFolder: true)] });
+            shell.Select(1);
+            var folders = (FoldersViewModel)shell.Pages[1].Page;
+            folders.AddFolderCommand.Execute(null);
+            if (folders.Editor is { } editor)
+            {
+                editor.ChosenSource = editor.Sources[1];
+            }
+
+            return shell;
+        }
+    }
+
     /// <summary>Before there is a link.</summary>
     public static ShellViewModel UnlinkedShell => ShellOf(new SampleHost { Profile = null });
 

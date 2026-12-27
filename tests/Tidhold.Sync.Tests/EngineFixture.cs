@@ -207,6 +207,11 @@ internal sealed class MemoryServer : ISyncServer
         Entries[path] = (content, $"\"{_version}\"");
     }
 
+    /// <summary>What the account may do.</summary>
+    public ServerAccess Access { get; set; } = new();
+
+    public Task<ServerAccess> ReadAccessAsync(CancellationToken cancellationToken) => Task.FromResult(Access);
+
     public Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken)
     {
         if (Failure is { } problem)

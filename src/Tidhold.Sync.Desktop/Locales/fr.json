@@ -40,7 +40,9 @@
     "folderUnavailable": "Dossier introuvable",
     "folderUnavailableDetail": "Rien ne sera supprimé. Rebranchez le disque ou remettez le dossier en place.",
     "folderGone": "Dossier absent de Tidhold",
-    "folderGoneDetail": "Il y a été renommé ou supprimé. Rien n'est supprimé ici. Remettez-le en place, ou choisissez-en un autre dans Dossiers."
+    "folderGoneDetail": "Il y a été renommé ou supprimé. Rien n'est supprimé ici. Remettez-le en place, ou choisissez-en un autre dans Dossiers.",
+    "shareGone": "N'est plus partagé avec vous",
+    "shareGoneDetail": "Rien n'est supprimé ici. Votre copie reste, et la synchronisation reprendra si le partage revient."
   },
   "change": {
     "sent": "Envoyé",
@@ -119,7 +121,8 @@
     "cannotBeHeld": "C'est un lien, un fichier illisible ou un nom que l'un des deux côtés ne permet pas.",
     "refused": "Le serveur refuse ce fichier.",
     "noAccess": "Votre compte sur cet ordinateur n'a pas le droit d'y accéder.",
-    "diskRefuses": "Le fichier est ouvert dans un autre programme, ou le disque est plein."
+    "diskRefuses": "Le fichier est ouvert dans un autre programme, ou le disque est plein.",
+    "readOnly": "Modifié ou ajouté ici, dans un partage en lecture seule. Le fichier reste sur cet ordinateur."
   },
   "settings": {
     "computer": "Cet ordinateur",
@@ -183,7 +186,9 @@
     "remoteFolderIsFile": "{0} est un fichier dans Tidhold. Choisissez un dossier.",
     "lastFolder": "{0} est le seul dossier synchronisé. Pour tout arrêter, utilisez « Ne plus synchroniser » dans les réglages.",
     "fileNotValid": "{0} ne peut pas être synchronisé seul.",
-    "serverFolderGone": "Ce dossier n'existe plus dans Tidhold."
+    "serverFolderGone": "Ce dossier n'existe plus dans Tidhold.",
+    "serverShareGone": "Ce dossier ou ce fichier n'est plus partagé avec vous.",
+    "shareNotFound": "{0} n'est pas partagé avec vous."
   },
   "tray": {
     "open": "Ouvrir Tidhold Sync",
@@ -201,6 +206,13 @@
     "withAll": "Avec tous vos fichiers Tidhold",
     "withTop": "À la racine de Tidhold",
     "with": "Avec {0} dans Tidhold",
+    "withShare": "Avec {0}, partagé avec vous",
+    "readOnly": "{0} · Lecture seule",
+    "source": "Où dans Tidhold",
+    "ownFiles": "Mes fichiers",
+    "sourceReadOnly": "{0}, lecture seule",
+    "shareDetail": "Choisissez un dossier, ou laissez vide pour suivre tout le partage.",
+    "readOnlyDetail": "Vous pouvez seulement recevoir ces fichiers. Ce que vous modifiez ici reste sur cet ordinateur.",
     "change": "Modifier",
     "pause": "Mettre en pause",
     "resume": "Reprendre",

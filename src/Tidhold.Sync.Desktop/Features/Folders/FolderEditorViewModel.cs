@@ -18,7 +18,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     private readonly bool _mayTakeFile;
 
     // What the server told while the page is open: each letter typed must not ask it again.
-    private readonly Dictionary<string, Task<IReadOnlyList<KnownEntry>>> _space = new(StringComparer.Ordinal);
+    private Dictionary<string, Task<IReadOnlyList<KnownEntry>>> _space = new(StringComparer.Ordinal);
 
     // The choices when the page opened. Only what the user changes is saved: a round may leave out more meanwhile.
     private readonly IReadOnlyList<string> _before;
@@ -41,6 +41,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         _before = link?.Profile.ExcludedFolders ?? [];
         _leftOut = _before.ToHashSet(StringComparer.OrdinalIgnoreCase);
         _mayTakeFile = link is null && files.Count == 0;
+        ChosenSource = RemoteSource.Own;
         Folder = folder;
         RemoteFolder = link?.Profile.RemoteFolder ?? (files.Count > 0 ? string.Empty : Path.GetFileName(folder));
         Title = (link, files) switch
@@ -62,9 +63,33 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     public bool IsMain => _link is { Profile.Main.Length: 0 };
 
     /// <summary>Whether it may go with all the files of Tidhold: the main folder does, or a new one when there is none.</summary>
-    private bool MayFollowAll => IsMain || (_link is null && !IsOfFiles && _host.Links.All(link => link.Profile.Main.Length > 0));
+    private bool MayFollowAll => Share is null && (IsMain || (_link is null && !IsOfFiles && _host.Links.All(link => link.Profile.Main.Length > 0)));
 
     public bool IsNew => _link is null;
+
+    /// <summary>The user's own files, then what others share. A link keeps the one it was made with.</summary>
+    public ObservableCollection<RemoteSource> Sources { get; } = [];
+
+    /// <summary>Whether there is something to choose between.</summary>
+    public bool HasSources => Sources.Count > 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RemoteDetail), nameof(IsReadOnly), nameof(IsFolderShown))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial RemoteSource? ChosenSource { get; set; }
+
+    /// <summary>Whether what is chosen can only be received.</summary>
+    public bool IsReadOnly => ChosenSource?.Share is { IsReadOnly: true };
+
+    /// <summary>Whether a folder is to be chosen: a file shared on its own has none.</summary>
+    public bool IsFolderShown => ChosenSource?.Share is not { IsFile: true };
+
+    /// <summary>Name of the share a link was made with, or empty.</summary>
+    public string ShareLabel => _link?.Profile.ShareLabel ?? string.Empty;
+
+    public bool IsOfShare => ShareLabel.Length > 0;
+
+    private Guid? Share => _link is null ? ChosenSource?.Share?.Id : _link.Profile.Share;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
@@ -77,6 +102,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     /// <summary>What may be chosen in Tidhold.</summary>
     public string RemoteDetail => (MayFollowAll, _mayTakeFile) switch
     {
+        _ when Share is not null => UserText.Of("folders.shareDetail"),
         (true, _) => UserText.Of("folders.remoteOrAll"),
         (_, true) => UserText.Of("folders.remoteOrFile"),
         _ => UserText.Of("folders.remoteDetail"),
@@ -102,15 +128,47 @@ public sealed partial class FolderEditorViewModel : ObservableObject
 
     public bool HasContent => Content.Count > 0;
 
-    private bool CanSave => !string.IsNullOrWhiteSpace(Folder) && (!string.IsNullOrWhiteSpace(RemoteFolder) || IsOfFiles || MayFollowAll);
+    private bool CanSave => !string.IsNullOrWhiteSpace(Folder) && (!string.IsNullOrWhiteSpace(RemoteFolder) || IsOfFiles || MayFollowAll || Share is not null);
 
     /// <summary>Reads the first level of both trees.</summary>
     internal async Task ReadAsync()
     {
         try
         {
+            // First, the choice between the user's files and those of others. A server that does not know it offers none.
+            if (_link is null && Sources.Count == 0)
+            {
+                Sources.Add(ChosenSource ?? RemoteSource.Own);
+                foreach (var share in (await _host.ReadSharesAsync(CancellationToken.None).ConfigureAwait(true)).Where(share => _mayTakeFile || !share.IsFile))
+                {
+                    Sources.Add(RemoteSource.Of(share));
+                }
+
+                OnPropertyChanged(nameof(HasSources));
+            }
+        }
+        catch (Exception exception) when (ExpectedFailure.Is(exception))
+        {
+            Tell(exception);
+        }
+
+        await ReadFoldersAsync().ConfigureAwait(true);
+    }
+
+    private async Task ReadFoldersAsync()
+    {
+        try
+        {
             var tree = new RemoteTree(ReadSpaceAsync, new HashSet<string>(StringComparer.OrdinalIgnoreCase), Tell) { OnlyFolders = !_mayTakeFile };
-            Fill(RemoteFolders, await tree.ReadAsync(string.Empty).ConfigureAwait(true));
+            var source = ChosenSource;
+            var read = await tree.ReadAsync(string.Empty).ConfigureAwait(true);
+            if (!ReferenceEquals(source, ChosenSource))
+            {
+                // Another one was chosen meanwhile, and its folders are on their way.
+                return;
+            }
+
+            Fill(RemoteFolders, read);
             OnPropertyChanged(nameof(HasRemoteFolders));
         }
         catch (Exception exception) when (ExpectedFailure.Is(exception))
@@ -140,7 +198,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     {
         var (folder, remote) = (Folder.Trim(), RemoteFolder.Trim().Trim('/'));
         var profile = _link?.Profile ?? _host.Profile;
-        var wanted = profile is null ? null : profile with { Folder = folder, RemoteFolder = remote, Files = [] };
+        var wanted = profile is null ? null : profile with { Folder = folder, RemoteFolder = remote, Files = [], Share = Share };
         var taken = wanted is null || !Path.IsPathFullyQualified(folder) ? [] : FindTaken(wanted);
         return new RemoteTree(path => ReadBothAsync(folder, remote, path), _leftOut, Tell) { Taken = taken };
     }
@@ -182,7 +240,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
 
         if (remote.Length == 0)
         {
-            return MayFollowAll ? await ReadSpaceAsync(path).ConfigureAwait(true) : [];
+            return MayFollowAll || Share is not null ? await ReadSpaceAsync(path).ConfigureAwait(true) : [];
         }
 
         var entries = await ReadSpaceAsync(path.Length == 0 ? remote : $"{remote}/{path}").ConfigureAwait(true);
@@ -202,7 +260,35 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         async Task<IReadOnlyList<KnownEntry>> AskAsync()
         {
             var isKnown = folder.Length == 0 || (await ReadSpaceAsync(RemoteTree.ParentOf(folder)).ConfigureAwait(true)).Any(entry => entry.IsFolder && string.Equals(entry.Path, folder, StringComparison.OrdinalIgnoreCase));
-            return isKnown ? await _host.BrowseAsync(folder, CancellationToken.None).ConfigureAwait(true) : [];
+            return isKnown ? await _host.BrowseAsync(folder, Share, CancellationToken.None).ConfigureAwait(true) : [];
+        }
+    }
+
+    // The folders and the names typed for the last one mean nothing in this one.
+    partial void OnChosenSourceChanged(RemoteSource? value)
+    {
+        if (_link is not null || Sources.Count == 0)
+        {
+            return;
+        }
+
+        _space = new Dictionary<string, Task<IReadOnlyList<KnownEntry>>>(StringComparer.Ordinal);
+        _leftOut = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        ChosenRemote = null;
+        if (_mayTakeFile)
+        {
+            _files = value?.Share is { IsFile: true } file ? [file.Name] : [];
+            OnPropertyChanged(nameof(Files));
+            OnPropertyChanged(nameof(IsOfFiles));
+        }
+
+        Fill(RemoteFolders, []);
+        OnPropertyChanged(nameof(HasRemoteFolders));
+        RemoteFolder = string.Empty;
+        _ = ReadContentAsync();
+        if (IsFolderShown)
+        {
+            _ = ReadFoldersAsync();
         }
     }
 
@@ -277,6 +363,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         var pair = new FolderPair(Folder.Trim(), RemoteFolder.Trim().Trim('/'), _files)
         {
             Excluded = IsOfFiles ? [] : [.. _leftOut.Except(_before, StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal)],
+            Share = _link is null ? ChosenSource?.Share : null,
             TakenBack = IsOfFiles ? [] : [.. _before.Except(_leftOut, StringComparer.OrdinalIgnoreCase)],
         };
         if (_link is null)

@@ -97,8 +97,8 @@ password is kept in the system's own store: DPAPI on Windows, the Secret Service
   downloads under way stay in the synchronised folder, because a rename on the same disk is what makes a replacement
   complete or absent.
 
-**First version.** It synchronises the user's own files. Folders shared by others, files shown without being downloaded,
-and phones come later, if they are needed.
+**First version.** It synchronises the user's own files. Folders shared by others came with ADR 0067. Files shown without
+being downloaded, and phones, come later if they are needed.
 
 ## Alternatives Considered
 

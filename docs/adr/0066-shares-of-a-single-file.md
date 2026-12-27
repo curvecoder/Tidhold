@@ -24,7 +24,7 @@ them list, archive, search or follow what is below that root.
   shared folder. Manage changes the grants.
 - A file that comes to the path of a share whose file is gone never inherits it, as for folders.
 - `/dav-shares/` shows the share as a folder that holds the file, under the usual name.
-- `/dav-sync` opens no share at all, of a file or of a folder, until lot T72.
+- `/dav-sync` opened no share when this was decided. ADR 0067 added them.
 - The owner's feed says that the file was changed, not that a file was added. It is a mark on the existing kind of entry: a
   new kind would break the feed of the previous release after a rollback, which keeps the database.
 - A share is asked again when the body of an upload has arrived, and before a version is restored: a right taken back, or a

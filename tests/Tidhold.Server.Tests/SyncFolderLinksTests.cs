@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tidhold.Sync;
 using Tidhold.Sync.Profiles;
+using Tidhold.Sync.Remote;
 using Tidhold.Sync.Rounds;
 using static Tidhold.Server.Tests.DavTestClients;
 
@@ -487,9 +488,9 @@ public sealed class SyncFolderLinksTests : IDisposable
         (await ana.UploadAsync("a+b.txt")).Dispose();
         var linker = await ConnectAsync(factory, ana, remoteFolder: "Work");
 
-        (await linker.BrowseAsync("main", string.Empty, Token)).Select(entry => (entry.Path, entry.IsFolder)).Should().BeEquivalentTo([("Été & co", true), ("Work", true), ("a+b.txt", false)]);
-        (await linker.BrowseAsync("main", "Été & co", Token)).Select(entry => entry.Path).Should().Equal("Été & co/100 % #1");
-        (await linker.BrowseAsync("main", "Gone", Token)).Should().BeEmpty();
+        (await linker.BrowseAsync("main", string.Empty, share: null, Token)).Select(entry => (entry.Path, entry.IsFolder)).Should().BeEquivalentTo([("Été & co", true), ("Work", true), ("a+b.txt", false)]);
+        (await linker.BrowseAsync("main", "Été & co", share: null, Token)).Select(entry => entry.Path).Should().Equal("Été & co/100 % #1");
+        (await linker.BrowseAsync("main", "Gone", share: null, Token)).Should().BeEmpty();
     }
 
     [Fact]
@@ -651,6 +652,139 @@ public sealed class SyncFolderLinksTests : IDisposable
         (await RunAsync(linker, "main")).State.Should().Be(SyncState.UpToDate);
     }
 
+    [Theory]
+    [InlineData("read")]
+    [InlineData("write")]
+    public async Task Add_WhenTheFolderIsSharedByAnother_FollowsTheRightGiven(string right)
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        var share = await ShareAsync(ana, bob, "Team", right);
+        (await ana.UploadAsync("Team/plan.txt")).Dispose();
+        var linker = await ConnectAsync(factory, bob, userName: "bob");
+        var given = (await linker.ReadSharesAsync("main", Token)).Should().ContainSingle().Which;
+        var (added, problem) = await linker.AddAsync("main", new FolderPair(PathOf("team"), string.Empty, []) { Share = given }, Token);
+        problem.Should().BeNull();
+        await RunAsync(linker, added ?? string.Empty);
+        Write("team/mine.txt", "from bob");
+        (await ana.MoveAsync("Team", "Club")).EnsureSuccessStatusCode();
+
+        var status = await RunAsync(linker, added ?? string.Empty);
+        await RunAsync(linker, "main");
+
+        given.Id.Should().Be(share);
+        File.Exists(PathOf("team/plan.txt")).Should().BeTrue();
+        Directory.EnumerateFiles(PathOf("main")).Should().BeEmpty("a share is not among the own files");
+        status.IsReadOnly.Should().Be(right is "read");
+        (await ana.NamesAsync("Club")).Contains("mine.txt").Should().Be(right is "write");
+        (await File.ReadAllTextAsync(PathOf("team/mine.txt"), Token)).Should().Be("from bob");
+    }
+
+    [Fact]
+    public async Task Run_WhenTheShareIsTakenBack_StopsAndKeepsTheCopy()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        var share = await ShareAsync(ana, bob, "Team", "write");
+        (await ana.UploadAsync("Team/plan.txt")).Dispose();
+        var linker = await ConnectAsync(factory, bob, userName: "bob");
+        var (added, _) = await linker.AddAsync("main", new FolderPair(PathOf("team"), string.Empty, []) { Share = (await linker.ReadSharesAsync("main", Token))[0] }, Token);
+        await RunAsync(linker, added ?? string.Empty);
+        (await ana.Api.DeleteAsync($"/api/shares/{share}", Token)).EnsureSuccessStatusCode();
+
+        var stopped = await RunAsync(linker, added ?? string.Empty);
+        var password = (await CreateAppPasswordAsync(bob, "Another")).Password;
+        var changed = await linker.ChangePasswordAsync("main", password, Token);
+
+        stopped.State.Should().Be(SyncState.ShareGone);
+        File.Exists(PathOf("team/plan.txt")).Should().BeTrue();
+        (await RunAsync(linker, "main")).State.Should().Be(SyncState.UpToDate);
+        changed.Should().BeNull("a share taken back must not keep the account from a new password");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChangePassword_WhenOnlySharesAreLeftAndOneIsTakenBack_KeepsTheNewOne(bool isOneLeft)
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        var shares = new[] { await ShareAsync(ana, bob, "Team", "write"), await ShareAsync(ana, bob, "Club", "write") };
+        var linker = await ConnectAsync(factory, bob, userName: "bob");
+        foreach (var share in await linker.ReadSharesAsync("main", Token))
+        {
+            (await linker.AddAsync("main", new FolderPair(PathOf(share.Name), string.Empty, []) { Share = share }, Token)).Problem.Should().BeNull();
+        }
+
+        (await linker.RemoveAsync("main", Token)).Problem.Should().BeNull();
+        var first = (await linker.LoadAddedAsync("main", Token))[0].Profile.Share;
+        foreach (var share in shares.Where(share => !isOneLeft || share == first))
+        {
+            (await ana.Api.DeleteAsync($"/api/shares/{share}", Token)).EnsureSuccessStatusCode();
+        }
+
+        var password = (await CreateAppPasswordAsync(bob, "Another")).Password;
+
+        (await linker.ChangePasswordAsync("main", password, Token)).Should().BeNull();
+        (await FluentActions.Awaiting(() => linker.ChangePasswordAsync("main", "wrong", Token)).Should().ThrowAsync<ServerUnavailableException>()).Which.Problem.Should().Be(ServerProblem.SignInRefused);
+    }
+
+    [Fact]
+    public async Task Add_WhenItIsOfAShare_IsHiddenFromAnOlderVersion()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        await ShareAsync(ana, bob, "Team", "write");
+        var linker = await ConnectAsync(factory, bob, userName: "bob");
+
+        var (added, _) = await linker.AddAsync("main", new FolderPair(PathOf("team"), string.Empty, []) { Share = (await linker.ReadSharesAsync("main", Token))[0] }, Token);
+
+        // An older version reads every .json file there. Not knowing of shares, it would take this link for all the user's files.
+        Directory.EnumerateFiles(Places.Profiles, "*.json").Select(Path.GetFileName).Should().Equal("main.json");
+        (await SyncProfile.LoadAllAsync(Places, Token)).Select(link => link.Name).Should().BeEquivalentTo("main", added);
+    }
+
+    [Fact]
+    public async Task Add_WhenTheFileIsSharedAlone_FollowsItAndNothingElse()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        await ana.CreateFolderAsync("Team");
+        (await ana.UploadAsync("Team/plan.txt")).Dispose();
+        (await ana.UploadAsync("Team/private.txt")).Dispose();
+        await ShareAsync(ana, bob, "Team/plan.txt", "write", isThere: true);
+        var linker = await ConnectAsync(factory, bob, userName: "bob");
+        var (added, problem) = await linker.AddAsync("main", new FolderPair(PathOf("team"), string.Empty, ["plan.txt"]) { Share = (await linker.ReadSharesAsync("main", Token))[0] }, Token);
+        problem.Should().BeNull();
+        await RunAsync(linker, added ?? string.Empty);
+        Write("team/plan.txt", "changed by bob");
+        Write("team/notes.txt", "stays here");
+
+        await RunAsync(linker, added ?? string.Empty);
+
+        Directory.EnumerateFiles(PathOf("team")).Select(Path.GetFileName).Should().BeEquivalentTo("plan.txt", "notes.txt");
+        using var read = await ana.DownloadAsync("Team/plan.txt");
+        (await read.Content.ReadAsStringAsync(Token)).Should().Be("changed by bob");
+        (await ana.NamesAsync("Team")).Should().Equal("plan.txt", "private.txt");
+    }
+
+    private static async Task<Guid> ShareAsync(ShareTestSession owner, ShareTestSession guest, string path, string right, bool isThere = false)
+    {
+        if (!isThere)
+        {
+            await owner.CreateFolderAsync(path);
+        }
+
+        var share = await owner.ShareAsync(path);
+        (await owner.GrantAsync(share, "user", guest.UserId, right)).EnsureSuccessStatusCode();
+        return share;
+    }
+
     private static async Task RevokeAllButAsync(ShareTestSession ana, Guid kept)
     {
         using var answer = await ana.Api.Client.GetAsync(new Uri("/api/account/app-passwords", UriKind.Relative), Token);
@@ -668,11 +802,11 @@ public sealed class SyncFolderLinksTests : IDisposable
         File.WriteAllText(PathOf(path), content);
     }
 
-    private async Task<ProfileLinker> ConnectAsync(TidholdServerFactory factory, ShareTestSession ana, string remoteFolder = "")
+    private async Task<ProfileLinker> ConnectAsync(TidholdServerFactory factory, ShareTestSession ana, string remoteFolder = "", string userName = "ana")
     {
         var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
         var linker = LinkerOf(factory);
-        (await linker.ConnectAsync("main", "https://localhost", "ana", PathOf("main"), () => password, Token, remoteFolder)).Problem.Should().BeNull();
+        (await linker.ConnectAsync("main", "https://localhost", userName, PathOf("main"), () => password, Token, remoteFolder)).Problem.Should().BeNull();
         return linker;
     }
 

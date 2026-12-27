@@ -84,6 +84,36 @@ public sealed class SyncCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task Commands_WhenAFolderIsSharedByAnother_ListItAndSynchroniseIt()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        await ana.CreateFolderAsync("Team");
+        (await ana.UploadAsync("Team/plan.txt")).Dispose();
+        var share = await ana.ShareAsync("Team");
+        (await ana.GrantAsync(share, "user", bob.UserId, "read")).EnsureSuccessStatusCode();
+        var password = (await CreateAppPasswordAsync(bob, "PC")).Password;
+        var team = Path.Combine(_place.FullName, "team");
+        await RunAsync(factory, password, "connect", "https://localhost", "bob", Folder);
+
+        var shares = await RunAsync(factory, password, "shares");
+        var unknown = await RunAsync(factory, password, "add", team, "/", "--share", "Other (ana)");
+        var added = await RunAsync(factory, password, "add", team, "/", "--share", "Team (ana)");
+        var ran = await RunAsync(factory, password, "run", "--once");
+        var listed = await RunAsync(factory, password, "list");
+
+        shares.Should().Be((0, $"Team (ana), read only = {share}{Environment.NewLine}"));
+        unknown.Code.Should().Be(1);
+        unknown.Output.Should().Contain("tidhold-sync shares");
+        added.Code.Should().Be(0, added.Output);
+        ran.Code.Should().Be(0, ran.Output);
+        File.Exists(Path.Combine(team, "plan.txt")).Should().BeTrue();
+        File.Exists(Path.Combine(Folder, "Team", "plan.txt")).Should().BeFalse();
+        listed.Output.Should().Contain($"{team} = all the files of Team (ana)");
+    }
+
+    [Fact]
     public async Task Run_WhenOneFolderCannotOpen_EndsInsteadOfHidingIt()
     {
         using var factory = new TidholdServerFactory();

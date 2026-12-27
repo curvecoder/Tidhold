@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Remote;
 using Tidhold.Sync.Rounds;
 using Tidhold.Sync.State;
@@ -32,7 +33,7 @@ internal sealed class SyncSession : IDisposable
             _database.NoteChange(change, settings.RecentChanges);
             OnChange?.Invoke(change);
         });
-        _server = new HttpSyncServer(handler, profile.Server, profile.UserName, password, settings, _database, Meter);
+        _server = new HttpSyncServer(handler, profile.Server, profile.UserName, password, settings, _database, Meter) { Share = profile.Share };
         ISyncServer seen = _remoteFolder.Length > 0 ? new FolderServer(_server, _remoteFolder) : _server;
         var executor = new SyncExecutor(_folder, seen, _database, settings, profile.Computer, TimeProvider.System);
         _round = new SyncRound(_folder, names, seen, _database, executor, Meter, settings, TimeProvider.System, loggers.CreateLogger<SyncRound>());
@@ -108,6 +109,12 @@ internal sealed class SyncSession : IDisposable
         for (var end = 0; end < _remoteFolder.Length;)
         {
             end = _remoteFolder.IndexOf('/', end + 1) is > 0 and var next ? next : _remoteFolder.Length;
+            if (_server.Share is not null && (await _server.ReadEntryAsync(_remoteFolder[..end], cancellationToken).ConfigureAwait(false)).Kind == EntryKind.Folder)
+            {
+                // Asked to make it, a share that is read-only would refuse although it is there.
+                continue;
+            }
+
             if (!await _server.CreateFolderAsync(_remoteFolder[..end], cancellationToken).ConfigureAwait(false))
             {
                 return false;

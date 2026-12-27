@@ -38,7 +38,20 @@
                     </Grid>
                     <TextBlock Classes="muted small" IsVisible="{Binding !IsNew}" Text="{DynamicResource folders.moveFirst}" TextWrapping="Wrap" />
                 </StackPanel>
-                <StackPanel Classes="field">
+                <StackPanel Classes="field" IsVisible="{Binding HasSources}">
+                    <Label Target="Source" Content="{DynamicResource folders.source}" />
+                    <ComboBox Name="Source" HorizontalAlignment="Stretch" ItemsSource="{Binding Sources}" SelectedItem="{Binding ChosenSource}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate DataType="folders:RemoteSource"><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Classes="muted small" IsVisible="{Binding IsReadOnly}" Text="{DynamicResource folders.readOnlyDetail}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Classes="field" IsVisible="{Binding IsOfShare}">
+                    <TextBlock Classes="strong" Text="{DynamicResource folders.source}" />
+                    <TextBlock Text="{Binding ShareLabel}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Classes="field" IsVisible="{Binding IsFolderShown}">
                     <Label Target="RemoteFolder" Content="{DynamicResource folders.remote}" />
                     <TextBox Name="RemoteFolder" Text="{Binding RemoteFolder}" />
                     <TextBlock Classes="muted small" Text="{Binding RemoteDetail}" TextWrapping="Wrap" />

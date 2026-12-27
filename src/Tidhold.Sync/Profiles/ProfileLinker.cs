@@ -23,6 +23,9 @@ internal sealed record FolderPair(string Folder, string RemoteFolder, IReadOnlyL
     /// <summary>What the link left out and must synchronise again.</summary>
     public IReadOnlyList<string> TakenBack { get; init; } = [];
 
+    /// <summary>What someone shares with the account, or null for its own files. Only told when the link is made.</summary>
+    public RemoteShare? Share { get; init; }
+
     /// <summary>
     /// The choices of a link once the user changed some. A round may have left out more since they were shown, which a whole
     /// list would undo.
@@ -108,13 +111,13 @@ internal sealed partial class ProfileLinker(
             return (null, new LinkProblem(LinkProblemKind.NotLinked, main));
         }
 
-        if (!profile.HasFolder && pair.Files.Count == 0 && RemotePaths.Read(pair.RemoteFolder, LocalNames.Of(settings)) is { Length: 0 })
+        if (!profile.HasFolder && pair is { Share: null, Files.Count: 0 } && RemotePaths.Read(pair.RemoteFolder, LocalNames.Of(settings)) is { Length: 0 })
         {
             var refusal = await TakeMainFolderAsync(main, profile, pair, cancellationToken).ConfigureAwait(false);
             return (refusal is null ? main : null, refusal);
         }
 
-        var added = new SyncProfile(profile.Server, profile.UserName, profile.Folder, profile.Computer) { Main = main };
+        var added = new SyncProfile(profile.Server, profile.UserName, profile.Folder, profile.Computer) { Main = main, Share = pair.Share?.Id, ShareLabel = pair.Share?.Label ?? string.Empty };
         var (wanted, problem) = await ReadPairAsync(string.Empty, added, pair, cancellationToken).ConfigureAwait(false);
         if (wanted is null)
         {
@@ -126,8 +129,8 @@ internal sealed partial class ProfileLinker(
             return (null, new LinkProblem(LinkProblemKind.PasswordUnreadable, main));
         }
 
-        wanted = wanted with { RemoteFolder = await FindKnownAsync(profile, password, wanted.RemoteFolder, cancellationToken).ConfigureAwait(false) };
-        var name = Guid.NewGuid().ToString("N");
+        wanted = wanted with { RemoteFolder = await FindKnownAsync(wanted, password, wanted.RemoteFolder, cancellationToken).ConfigureAwait(false) };
+        var name = Guid.NewGuid().ToString("N") + (wanted.Share is null ? string.Empty : SyncPlaces.ShareEnd);
         IReadOnlyList<string> taken = profile.HasFolder ? [.. TakenPaths.Of(main, profile, wanted)] : [];
         if (release is not null && taken.Count == 0)
         {
@@ -334,8 +337,16 @@ internal sealed partial class ProfileLinker(
     /// <summary>What a folder of Tidhold holds, asked of the server, whatever the main link follows.</summary>
     /// <param name="main">Name of the main link.</param>
     /// <param name="folder">Path of the folder, or empty for the top.</param>
+    /// <param name="share">The share it is in, or null for the account's own files.</param>
     /// <param name="cancellationToken">Gives up the request.</param>
-    public async Task<IReadOnlyList<KnownEntry>> BrowseAsync(string main, string folder, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<KnownEntry>> BrowseAsync(string main, string folder, Guid? share, CancellationToken cancellationToken) =>
+        AskAsync(main, share, server => server.ReadFolderAsync(folder, cancellationToken), cancellationToken);
+
+    /// <summary>What others share with the account.</summary>
+    public Task<IReadOnlyList<RemoteShare>> ReadSharesAsync(string main, CancellationToken cancellationToken) =>
+        AskAsync(main, share: null, server => server.ReadSharesAsync(cancellationToken), cancellationToken);
+
+    private async Task<IReadOnlyList<T>> AskAsync<T>(string main, Guid? share, Func<HttpSyncServer, Task<IReadOnlyList<T>>> ask, CancellationToken cancellationToken)
     {
         if (await LoadAsync(main, cancellationToken).ConfigureAwait(false) is not { } profile || await ReadPasswordAsync(main, cancellationToken).ConfigureAwait(false) is not { } password)
         {
@@ -343,8 +354,8 @@ internal sealed partial class ProfileLinker(
         }
 
         using var handler = createHandler(profile.Server);
-        using var server = AskOnly(profile, password, handler);
-        return await server.ReadFolderAsync(folder, cancellationToken).ConfigureAwait(false);
+        using var server = AskOnly(profile with { Share = share }, password, handler);
+        return await ask(server).ConfigureAwait(false);
     }
 
     /// <summary>Opens a link to synchronise it.</summary>
@@ -384,16 +395,9 @@ internal sealed partial class ProfileLinker(
             return new LinkProblem(LinkProblemKind.NotLinked, name);
         }
 
-        using var session = Open(links[0].Name, links[0].Profile, password, _ => { });
-        if (session is null)
+        if (await FindRefusalAsync(links, password, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
-            return new LinkProblem(LinkProblemKind.InUse);
-        }
-
-        // Paths are told from the folder a password opens. Seen from another one, the files here would be taken for others.
-        if (!await session.OpensSameSpaceAsync(cancellationToken).ConfigureAwait(false))
-        {
-            return new LinkProblem(LinkProblemKind.OtherSpace);
+            return refusal;
         }
 
         foreach (var link in links.Select(link => link.Name).Append(name).Distinct(StringComparer.Ordinal))
@@ -401,6 +405,36 @@ internal sealed partial class ProfileLinker(
             await KeepPasswordAsync(link, password, cancellationToken).ConfigureAwait(false);
         }
 
+        return null;
+    }
+
+    // Why a password cannot take the place of the one these links have, or null. The account's own files answer first: a share
+    // may have been taken back, which says nothing of the password.
+    private async Task<LinkProblem?> FindRefusalAsync(IReadOnlyList<(string Name, SyncProfile Profile)> links, string password, CancellationToken cancellationToken)
+    {
+        foreach (var (name, profile) in links.OrderBy(link => link.Profile.Share is not null))
+        {
+            using var session = Open(name, profile, password, _ => { });
+            if (session is null)
+            {
+                return new LinkProblem(LinkProblemKind.InUse);
+            }
+
+            try
+            {
+                // Paths are told from the folder a password opens. Seen from another one, the files here would be taken for others.
+                return await session.OpensSameSpaceAsync(cancellationToken).ConfigureAwait(false) ? null : new LinkProblem(LinkProblemKind.OtherSpace);
+            }
+            catch (ServerUnavailableException exception) when (exception.Problem == ServerProblem.ShareGone)
+            {
+                // The next one may still be there.
+            }
+        }
+
+        // Every share was taken back. The server still tells whether it knows the password, by an exception when it does not.
+        using var handler = createHandler(links[0].Profile.Server);
+        using var server = AskOnly(links[0].Profile with { Share = null }, password, handler);
+        await server.ReadSharesAsync(cancellationToken).ConfigureAwait(false);
         return null;
     }
 
@@ -508,7 +542,7 @@ internal sealed partial class ProfileLinker(
 
         // An added folder that took all the files would leave nothing to the main one.
         var remote = RemotePaths.Read(pair.RemoteFolder, names);
-        if (remote is null || (remote.Length == 0 && !isForFiles && profile.Main.Length > 0))
+        if (remote is null || (remote.Length == 0 && !isForFiles && profile is { Main.Length: > 0, Share: null }))
         {
             return (null, new LinkProblem(LinkProblemKind.RemoteFolderNotValid, pair.RemoteFolder));
         }
@@ -546,6 +580,11 @@ internal sealed partial class ProfileLinker(
     // Whether two links of one account would write the same files in Tidhold. The main one leaves out what the others take.
     private static bool ShareRemote(string name, SyncProfile wanted, string otherName, SyncProfile other)
     {
+        if (wanted.Share != other.Share)
+        {
+            return false;
+        }
+
         if (wanted.Main.Length == 0)
         {
             return string.Equals(other.Main, name, StringComparison.Ordinal) && RemotePaths.Covers(other, wanted);
@@ -574,7 +613,7 @@ internal sealed partial class ProfileLinker(
 
     // A connection that moves no file.
     private HttpSyncServer AskOnly(SyncProfile profile, string password, HttpMessageHandler handler) =>
-        new(handler, profile.Server, profile.UserName, password, settings, new NoUploads(), new SyncMeter(settings, TimeProvider.System, _ => { }));
+        new(handler, profile.Server, profile.UserName, password, settings, new NoUploads(), new SyncMeter(settings, TimeProvider.System, _ => { })) { Share = profile.Share };
 
     private async Task<LinkProblem?> FindTakenAsync(string root, string except, CancellationToken cancellationToken)
     {

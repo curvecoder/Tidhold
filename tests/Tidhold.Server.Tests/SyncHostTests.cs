@@ -120,7 +120,7 @@ public sealed class SyncHostTests : IDisposable
         host.Profile.Should().NotBeNull("the computer is still linked to the account");
         await File.WriteAllTextAsync(Path.Combine(pictures, "a.jpg"), "one", Token);
         await UntilAsync(() => host.Links[0].Changes.Any(change => string.Equals(change.Path, "a.jpg", StringComparison.Ordinal)));
-        (await host.BrowseAsync(string.Empty, Token)).Select(entry => entry.Name).Should().Contain("Pictures");
+        (await host.BrowseAsync(string.Empty, share: null, Token)).Select(entry => entry.Name).Should().Contain("Pictures");
     }
 
     [Fact]

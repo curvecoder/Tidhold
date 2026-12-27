@@ -14,4 +14,7 @@ internal enum SyncProblemKind
 
     /// <summary>Another program holds it open, or the disk is full.</summary>
     DiskRefuses,
+
+    /// <summary>It was changed or added here, in a share whose owner lets the user read only.</summary>
+    ReadOnly,
 }

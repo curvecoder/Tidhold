@@ -1,6 +1,7 @@
 using Tidhold.Sync.Desktop.Link;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
+using Tidhold.Sync.Remote;
 using Tidhold.Sync.Rounds;
 using Tidhold.Sync.State;
 
@@ -121,7 +122,19 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
         _ => [],
     });
 
-    public Task<IReadOnlyList<KnownEntry>> BrowseAsync(string folder, CancellationToken cancellationToken) => ListAsync(SyncProfile.DefaultName, folder);
+    public Task<IReadOnlyList<KnownEntry>> BrowseAsync(string folder, Guid? share, CancellationToken cancellationToken) =>
+        share is null ? ListAsync(SyncProfile.DefaultName, folder) : Task.FromResult<IReadOnlyList<KnownEntry>>([.. SharedEntries.Where(_ => folder.Length == 0)]);
+
+    private static readonly KnownEntry[] SharedEntries = [new("Desserts", IsFolder: true), new("Tarte aux pommes.docx", IsFolder: false)];
+
+    /// <summary>What Paul shares: a folder to read, and a file to change.</summary>
+    public IReadOnlyList<RemoteShare> Shares { get; init; } =
+    [
+        new(new Guid("5f0c2a3e-0c1c-4a53-9c1b-6a2c6f1d0001"), "Recettes", "Paul Martin", IsReadOnly: true, IsFile: false),
+        new(new Guid("5f0c2a3e-0c1c-4a53-9c1b-6a2c6f1d0002"), "Courses.txt", "Paul Martin", IsReadOnly: false, IsFile: true),
+    ];
+
+    public Task<IReadOnlyList<RemoteShare>> ReadSharesAsync(CancellationToken cancellationToken) => Task.FromResult(Shares);
 
     /// <summary>What the folders of the computer hold beside what Tidhold has.</summary>
     public IReadOnlyList<KnownEntry> OnComputer { get; init; } = [];

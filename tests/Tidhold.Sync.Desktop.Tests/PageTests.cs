@@ -235,6 +235,37 @@ public sealed class PageTests
     });
 
     [Fact]
+    public Task FolderEditor_WhenAShareIsChosen_ShowsItsFoldersAndFollowsAllOfIt() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost();
+        var editor = new FolderEditorViewModel(host, host, link: null, "D:/Recipes", [], () => { });
+        _ = editor.ReadAsync();
+
+        editor.Sources.Select(source => source.Label).Should().Equal("My files", "Recettes (Paul Martin), read only", "Courses.txt (Paul Martin)");
+        editor.ChosenSource = editor.Sources[1];
+        editor.RemoteFolders.Select(node => node.Name).Should().Equal("Desserts", "Tarte aux pommes.docx");
+        editor.IsReadOnly.Should().BeTrue();
+        editor.RemoteFolder.Should().BeEmpty();
+        editor.SaveCommand.Execute(null);
+
+        host.Linked.Should().BeEquivalentTo(new FolderPair("D:/Recipes", string.Empty, []) { Share = host.Shares[0] });
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenASharedFileIsChosen_FollowsThatFileAlone() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost();
+        var editor = new FolderEditorViewModel(host, host, link: null, "D:/Lists", [], () => { });
+        _ = editor.ReadAsync();
+
+        editor.ChosenSource = editor.Sources[2];
+        editor.IsFolderShown.Should().BeFalse();
+        editor.SaveCommand.Execute(null);
+
+        host.Linked.Should().BeEquivalentTo(new FolderPair("D:/Lists", string.Empty, ["Courses.txt"]) { Share = host.Shares[1] });
+    });
+
+    [Fact]
     public Task FolderEditor_WhenFilesAreOnlyOnTheComputer_LetsThemBeLeftOutBeforeTheyAreSent() => InEnglishAsync(() =>
     {
         var host = new SampleHost { OnComputer = [new KnownEntry("Keys", IsFolder: true), new KnownEntry("Keys/base.kdbx", IsFolder: false), new KnownEntry("a.txt", IsFolder: false)] };

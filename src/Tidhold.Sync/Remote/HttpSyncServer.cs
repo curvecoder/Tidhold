@@ -18,6 +18,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     private const string DateHeader = "Tidhold-Modified-At";
     private const string DigestHeader = "Tidhold-Sha256";
     private const string AnyTag = "*";
+    private const string ReadRight = "read";
 
     private readonly HttpClient _client;
     private readonly Uri _server;
@@ -40,6 +41,12 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
     public DateTimeOffset? Date { get; private set; }
 
+    /// <summary>The share the files are in, or null for the account's own files.</summary>
+    public Guid? Share { get; init; }
+
+    // In the path, not in the query: an older server ignores a query, and would answer with the account's own files.
+    private string ReadRoot => Share is { } share ? $"dav-sync/shares/{share}/" : "dav-sync/";
+
     /// <summary>
     /// A handler that never follows a redirect, which could carry the password to another server, and never sends to a proxy
     /// what is meant for this very computer.
@@ -49,7 +56,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     public async Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
-        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, "dav-sync/tree?path=" + Uri.EscapeDataString(path)), limit).ConfigureAwait(false);
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, ReadRoot + "tree?path=" + Uri.EscapeDataString(path)), limit).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound && path.Length > 0)
         {
             // Deleted or renamed since it was named. The journal tells what became of it.
@@ -86,7 +93,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
     public Task<ServerChanges> ReadChangesAsync(string cursor, CancellationToken cancellationToken) =>
         ReadJsonAsync(
-            "dav-sync/changes?since=" + Uri.EscapeDataString(cursor),
+            ReadRoot + "changes?since=" + Uri.EscapeDataString(cursor),
             answer => new ServerChanges(
                 answer.GetProperty("cursor").GetString() ?? string.Empty,
                 answer.GetProperty("reset").GetBoolean(),
@@ -95,7 +102,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
             cancellationToken);
 
     public Task<ServerEntry> ReadEntryAsync(string path, CancellationToken cancellationToken) =>
-        ReadJsonAsync("dav-sync/entry?path=" + Uri.EscapeDataString(path), ReadEntry, cancellationToken);
+        ReadJsonAsync(ReadRoot + "entry?path=" + Uri.EscapeDataString(path), ReadEntry, cancellationToken);
 
     /// <summary>
     /// What the password opens, as a text without meaning that is the same for each password of the same folder. Asked once,
@@ -103,7 +110,32 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     /// server that limits the requests is told at once.
     /// </summary>
     public Task<string> ReadSpaceAsync(CancellationToken cancellationToken) =>
-        ReadJsonAsync("dav-sync/space", answer => answer.GetProperty("space").GetString() ?? string.Empty, cancellationToken, mayWait: false);
+        ReadJsonAsync(ReadRoot + "space", answer => answer.GetProperty("space").GetString() ?? string.Empty, cancellationToken, mayWait: false);
+
+    public Task<ServerAccess> ReadAccessAsync(CancellationToken cancellationToken) =>
+        Share is null
+            ? Task.FromResult(new ServerAccess())
+            : ReadJsonAsync(
+                ReadRoot + "space",
+                answer => new ServerAccess(Same(answer.GetProperty("right").GetString(), ReadRight), answer.GetProperty("onlyFile").GetString()),
+                cancellationToken);
+
+    /// <summary>What others share with the account. Nothing on a server that cannot synchronise it, nor for a password of one folder.</summary>
+    public async Task<IReadOnlyList<RemoteShare>> ReadSharesAsync(CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, "dav-sync/shares"), limit, mayWait: false).ConfigureAwait(false);
+
+        // A server from before this feature gives the page of its site for an address it does not know.
+        if (response.StatusCode == HttpStatusCode.NotFound || Same(response.Content.Headers.ContentType?.MediaType, "text/html"))
+        {
+            return [];
+        }
+
+        await RefuseAsync(response, limit).ConfigureAwait(false);
+        var shares = await limit.RunAsync(token => response.Content.ReadFromJsonAsync<List<ListedShare>>(token)).ConfigureAwait(false) ?? [];
+        return [.. shares.Select(share => new RemoteShare(share.Id, PlainText.Of(share.Name), PlainText.Of(share.Owner), Same(share.Right, ReadRight), share.IsFile))];
+    }
 
     /// <summary>
     /// What a folder holds, not below, or nothing when it is not there. Someone waits for it in front of a window.
@@ -155,7 +187,8 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     }
 
     public Task<string?> UploadAsync(string path, FileInfo file, string tag, CancellationToken cancellationToken) =>
-        file.Length >= _settings.PartsFromBytes
+        // The server takes no parts in a share: unfinished uploads would take the places of its owner (ADR 0067).
+        file.Length >= _settings.PartsFromBytes && Share is null
             ? UploadInPartsAsync(path, file, tag, cancellationToken)
             : UploadWholeAsync(path, file, tag, cancellationToken);
 
@@ -243,7 +276,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
 
         // The caller listens again later. Told as a wait, it would look as if no file went.
-        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, "dav-sync/events"), limit, mayWait: false).ConfigureAwait(false);
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, ReadRoot + "events"), limit, mayWait: false).ConfigureAwait(false);
         await RefuseAsync(response, limit).ConfigureAwait(false);
         await limit.RunAsync(async token =>
         {
@@ -438,7 +471,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         _uploads.Forget(path);
     }
 
-    private static async Task<string?> ReadNewTagAsync(HttpResponseMessage response, IdleLimit limit)
+    private async Task<string?> ReadNewTagAsync(HttpResponseMessage response, IdleLimit limit)
     {
         // 409: the folder that should hold the file is gone.
         if (response.StatusCode is HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict)
@@ -494,7 +527,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     }
 
     // Turns a refusal into what it stops: one entry, or the whole round.
-    private static async Task RefuseAsync(HttpResponseMessage response, IdleLimit limit, HttpStatusCode? expected = null)
+    private async Task RefuseAsync(HttpResponseMessage response, IdleLimit limit, HttpStatusCode? expected = null)
     {
         if (response.IsSuccessStatusCode)
         {
@@ -507,6 +540,13 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
             return;
         }
 
+        // A share answers this for a name it does not take as well as once it is taken back. Only its own page tells which.
+        var isWriteToShare = Share is not null && response.StatusCode == HttpStatusCode.NotFound && response.RequestMessage is { } request && request.Method != HttpMethod.Get;
+        if (isWriteToShare)
+        {
+            await limit.RunAsync(ReadAccessAsync).ConfigureAwait(false);
+        }
+
         var code = (int)response.StatusCode;
         var reason = await limit.RunAsync(token => ReadReasonAsync(response, token)).ConfigureAwait(false);
         var retry = response.Headers.RetryAfter?.Delta;
@@ -517,6 +557,8 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
             // 500 is left to the entry: a file the server fails on each time must not keep the others waiting.
             408 or 429 or 502 or 503 or 504 => new ServerUnavailableException(ServerProblem.Unreachable, reason, retry),
+            404 when isWriteToShare => new SyncException(reason),
+            404 when Share is not null => new ServerUnavailableException(ServerProblem.ShareGone, reason),
             404 or (>= 300 and < 400) => new ServerUnavailableException(ServerProblem.NotSupported, reason),
             _ => new SyncException(reason),
         };
@@ -593,7 +635,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         json.TryGetProperty("size", out var size) && size.ValueKind == JsonValueKind.Number ? size.GetInt64() : 0,
         json.TryGetProperty("modifiedAt", out var date) && date.ValueKind == JsonValueKind.String ? date.GetDateTimeOffset() : null);
 
-    private static string DavAddressOf(string path) => "dav/" + string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+    private string DavAddressOf(string path) => (Share is { } share ? $"dav-shares/{share}/" : "dav/") + string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
 
     private static HttpRequestMessage AddCondition(HttpRequestMessage request, string tag)
     {
@@ -608,6 +650,8 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     }
 
     private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
+
+    private sealed record ListedShare(Guid Id, string Name, string Owner, string Right, bool IsFile);
 
     private sealed record PartState(Guid Id, long Received, long Size, long MaximumPartBytes);
 }

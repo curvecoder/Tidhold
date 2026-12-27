@@ -211,7 +211,7 @@ public sealed partial class ReviewViewModel : ObservableObject
         var name = NameOf(path);
         var folder = path.Length > name.Length ? path[..^(name.Length + 1)] : string.Empty;
         var kind = problem.Kind.ToString();
-        var detail = problem.Kind == SyncProblemKind.CannotBeHeld ? string.Empty : problem.Reason;
+        var detail = problem.Kind is SyncProblemKind.CannotBeHeld or SyncProblemKind.ReadOnly ? string.Empty : problem.Reason;
         return new ProblemRow(name, folder, IconCatalog.OfFile(name), UserText.Of("reason." + char.ToLowerInvariant(kind[0]) + kind[1..]), detail);
     }
 

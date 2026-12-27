@@ -61,8 +61,6 @@ you get from `Get-FileHash` on Windows or `sha256sum` on Linux. The
 If the folder already holds files, nothing is deleted. Tidhold Sync compares both sides, sends what the server lacks and
 receives what the computer lacks. A file that differs between the two sides is kept twice.
 
-The first version synchronises your own files. Folders that others share with you are not part of it.
-
 ## Synchronise other folders
 
 ![The synchronised folders](../images/sync/folders.en.png)
@@ -99,6 +97,31 @@ The menu of each line changes a link at any time:
   it out. To have it there again, change one of them and select it. You can remove the main folder too, as long as another one
   is left. A folder added later may follow all your files again, if you leave **Folder in Tidhold** empty.
 
+## Synchronise what others share with you
+
+A folder or a file that someone shares with you can be on your computer too.
+
+1. Open **Folders**, select **Add a folder** and choose an empty folder of the computer.
+2. Under **Where in Tidhold**, choose the share. The name of its owner is in brackets. You only see this choice when
+   someone shares something with you.
+3. Leave **Folder in Tidhold** empty to follow the whole share, or choose one of its folders. Then select **Save**.
+
+![Choosing a shared folder that is read-only](../images/sync/new-share.en.png)
+
+What happens next depends on what the owner allows:
+
+- **You may change it:** changes go both ways. The files you add count in the owner's space.
+- **You may only read it:** you receive changes and never send any. A file you delete comes back. A file you change or add
+  stays on your computer, and the **To check** page tells you so. If the owner later lets you change the folder, those
+  files are sent: delete the ones you would rather keep to yourself first.
+
+When the owner renames or moves the folder, synchronisation goes on. When the owner stops sharing it, synchronisation
+stops too, and your copy stays on the computer. If a file shared on its own gets another name, remove the link and add it
+again.
+
+With an app password limited to a folder, shares are not offered. After a cut, a large file sent to a share starts again
+from the beginning.
+
 ## Free space on the computer
 
 Tidhold Sync keeps the real files, whole and usable without a connection. A synchronised folder therefore takes the same
@@ -107,6 +130,18 @@ the computer. Deleted without being cleared, they would be deleted in Tidhold to
 
 The choice is kept when you rename a folder above. If you rename the cleared entry itself, it is taken for a new one: clear
 it again.
+
+## Between Linux and Windows
+
+Linux accepts names that Windows cannot store. Nothing is lost or overwritten: those files stay where they are, and the
+**To check** page lists them.
+
+- **Characters Windows refuses:** `< > : " | ? *`, a dot or a space at the end, or a reserved name such as `CON`. By default
+  Tidhold refuses these names too, even when the server runs on Linux. The file therefore stays on the Linux computer.
+  Rename it to have it sent.
+- **Names that differ only by capital letters**, such as `Photo.jpg` and `photo.jpg`: Tidhold and Linux computers keep
+  both. A Windows computer receives only one. Rename one of them on Linux or in Tidhold to have both everywhere. Folders
+  follow the same rule: one arrives with its content, the other stays whole in Tidhold.
 
 ## Follow the synchronisation
 
@@ -203,6 +238,13 @@ tidhold-sync leave-out ~/Photos Drafts/2025
 tidhold-sync change ~/Photos /mnt/disk/Photos
 tidhold-sync remove ~/Photos
 tidhold-sync list
+```
+
+To follow what someone shares with you, list the shares first, then use the name shown. `/` stands for the whole share:
+
+```sh
+tidhold-sync shares
+tidhold-sync add ~/Recipes / --share "Recipes (Paul)"
 ```
 
 Stop the synchronisation before these commands, then start it again. When many files are gone from one side, the program

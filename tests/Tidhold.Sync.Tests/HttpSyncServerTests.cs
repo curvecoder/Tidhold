@@ -56,6 +56,35 @@ public sealed class HttpSyncServerTests
         entry.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Upload_WhenAShareRefusesTheName_StopsOnlyIfTheShareIsGone(bool isGone)
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.txt", "one");
+        using var handler = new AnsweringHandler(request => !isGone && (request.RequestUri?.AbsolutePath.EndsWith("/space", StringComparison.Ordinal) ?? false)
+            ? Answer(HttpStatusCode.OK, "application/json", """{"space":"x","right":"write","onlyFile":null}""")
+            : Answer(HttpStatusCode.NotFound, "text/plain", "no"));
+        using var server = Server(handler, fixture, share: Guid.NewGuid());
+
+        var thrown = await Record.ExceptionAsync(async () => await server.UploadAsync("a.txt", new FileInfo(fixture.PathOf("a.txt")), string.Empty, Token));
+
+        ServerProblem? problem = thrown is ServerUnavailableException unavailable ? unavailable.Problem : null;
+        problem.Should().Be(isGone ? ServerProblem.ShareGone : null);
+        thrown.Should().BeOfType(isGone ? typeof(ServerUnavailableException) : typeof(SyncException));
+    }
+
+    [Fact]
+    public async Task ReadShares_WhenTheServerIsOlder_TellsThereAreNone()
+    {
+        using var fixture = new EngineFixture();
+        using var handler = new AnsweringHandler(_ => Answer(HttpStatusCode.OK, "text/html", "<html>Tidhold</html>"));
+        using var server = Server(handler, fixture);
+
+        (await server.ReadSharesAsync(Token)).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Upload_WhenOneFileMakesTheServerFail_LeavesTheOthersGoOn()
     {
@@ -338,8 +367,8 @@ public sealed class HttpSyncServerTests
         new FileInfo(target).Length.Should().BeLessThan(1_000_000);
     }
 
-    private static HttpSyncServer Server(HttpMessageHandler handler, EngineFixture fixture, ITransferMeter? meter = null) =>
-        new(handler, new Uri("https://cloud.example.org/"), "ana", "password", fixture.Settings, fixture.Database, meter ?? fixture.Meter);
+    private static HttpSyncServer Server(HttpMessageHandler handler, EngineFixture fixture, ITransferMeter? meter = null, Guid? share = null) =>
+        new(handler, new Uri("https://cloud.example.org/"), "ana", "password", fixture.Settings, fixture.Database, meter ?? fixture.Meter) { Share = share };
 
     private static HttpResponseMessage Refusal(TimeSpan wait)
     {
@@ -394,6 +423,11 @@ public sealed class HttpSyncServerTests
 
     private sealed class AnsweringHandler(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(answer(request));
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = answer(request);
+            response.RequestMessage = request;
+            return Task.FromResult(response);
+        }
     }
 }

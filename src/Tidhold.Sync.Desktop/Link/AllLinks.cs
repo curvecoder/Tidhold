@@ -44,7 +44,7 @@ internal static class AllLinks
         _ => link.Status?.State switch
         {
             SyncState.SignInRefused => 1,
-            SyncState.FolderUnavailable or SyncState.FolderGone => 2,
+            SyncState.FolderUnavailable or SyncState.FolderGone or SyncState.ShareGone => 2,
             SyncState.NeedsAgreement => 3,
             SyncState.Offline => 4,
             SyncState.UpToDate or SyncState.HasProblems => 6,

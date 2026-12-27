@@ -58,7 +58,7 @@ public sealed class DavAuthorizationTests
         var shared = SharedRoot();
 
         var answers = new List<ProbeAnswer>();
-        foreach (var target in new[] { shared, shared + OwnerEstate.SharedFile, shared + "new.txt", shared + "Inner/" })
+        foreach (var target in new[] { shared, shared + OwnerEstate.SharedFile, shared + "new.txt", shared + "Inner/", $"/dav-shares/{estate.ShareId}/{OwnerEstate.SharedFile}", $"/dav-shares/{estate.ShareId}/new.txt" })
         {
             answers.AddRange(await SendAllAsync(files, target, "/dav/stolen.txt"));
         }
@@ -92,6 +92,10 @@ public sealed class DavAuthorizationTests
             $"/dav/%2e%2e/{home}/",
             SharedRoot(),
             SharedRoot() + OwnerEstate.SharedFile,
+            $"/dav-shares/{estate.ShareId}/{OwnerEstate.SharedFile}",
+            $"/dav-shares/{estate.FileShareId}/",
+            "/dav-sync/shares",
+            .. new[] { "space", "tree", "changes?since=0", "entry?path=" + OwnerEstate.SharedFile, "events" }.SelectMany(route => new[] { $"/dav-sync/shares/{estate.ShareId}/{route}", $"/dav-sync/shares/{estate.FileShareId}/{route}" }),
             $"/dav-shares/%2e%2e/dav/%2e%2e/{home}/{OwnerEstate.PrivateFile}",
             estate.CalendarHref,
             estate.AddressBookHref,

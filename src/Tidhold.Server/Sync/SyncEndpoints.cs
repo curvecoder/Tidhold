@@ -22,8 +22,12 @@ internal sealed record SyncChanges(string? Cursor, bool Reset, bool More, IReadO
 }
 
 /// <summary>What an app password opens.</summary>
-/// <param name="Space">The same for each password of the same folder of the same account. It names neither.</param>
-internal sealed record SyncSpace(string Space);
+/// <param name="Space">
+/// The same for each password of the same folder of the same account, or for each reading of the same share. It names neither.
+/// </param>
+/// <param name="Right"><c>owner</c>, or the right given on the share.</param>
+/// <param name="OnlyFile">Name of the file, for a share of one file.</param>
+internal sealed record SyncSpace(string Space, string Right, string? OnlyFile);
 
 /// <summary>Routes a synchronisation client reads (ADR 0059).</summary>
 internal static class SyncEndpoints
@@ -34,10 +38,15 @@ internal static class SyncEndpoints
     /// </summary>
     public static async Task<IResult> SpaceAsync(HttpContext context, FileRequestResolver resolver)
     {
-        var (root, _, failure) = await resolver.ResolveAsync(context, string.Empty, SpaceAccess.Read).ConfigureAwait(false);
-        return root is null
-            ? failure ?? TypedResults.NotFound()
-            : TypedResults.Ok(new SyncSpace(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{root.OwnerId:N}/{root.SpaceFolder}")))));
+        var (root, _, failure) = await resolver.ResolveListedAsync(context, string.Empty).ConfigureAwait(false);
+        if (root is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        // A share stays the same one when its owner renames the folder.
+        var named = FileRequestResolver.ShareIdOf(context) is { } share ? $"share/{share:N}" : $"{root.OwnerId:N}/{root.SpaceFolder}";
+        return TypedResults.Ok(new SyncSpace(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(named))), ShareRightText.Of(root.Access), root.OnlyEntry));
     }
 
     /// <summary>
@@ -48,7 +57,7 @@ internal static class SyncEndpoints
     public static async Task<IResult> TreeAsync(
         HttpContext context, string? path, FileRequestResolver resolver, FileChangeJournal journal, FileNameRules rules, SyncListingSlots slots, IOptions<SyncOptions> options)
     {
-        var (grant, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
+        var (grant, relative, failure) = await resolver.ResolveListedAsync(context, path).ConfigureAwait(false);
         if (grant is null)
         {
             return failure ?? TypedResults.NotFound();
@@ -79,7 +88,7 @@ internal static class SyncEndpoints
     /// <summary>One entry as it is now. A client asks before it deletes a copy whose file a listing does not show.</summary>
     public static async Task<IResult> EntryAsync(HttpContext context, string? path, FileRequestResolver resolver, SyncEntryReader reader)
     {
-        var (root, _, failure) = await resolver.ResolveAsync(context, string.Empty, SpaceAccess.Read).ConfigureAwait(false);
+        var (root, _, failure) = await resolver.ResolveListedAsync(context, string.Empty).ConfigureAwait(false);
         if (root is null)
         {
             return failure ?? TypedResults.NotFound();
@@ -92,7 +101,7 @@ internal static class SyncEndpoints
     public static async Task<IResult> ChangesAsync(
         HttpContext context, string? since, FileRequestResolver resolver, SyncEntryReader reader, TidholdDbContext database, IOptions<SyncOptions> options)
     {
-        var (root, _, failure) = await resolver.ResolveAsync(context, string.Empty, SpaceAccess.Read).ConfigureAwait(false);
+        var (root, _, failure) = await resolver.ResolveListedAsync(context, string.Empty).ConfigureAwait(false);
         if (root is null)
         {
             return failure ?? TypedResults.NotFound();
@@ -121,7 +130,7 @@ internal static class SyncEndpoints
         var more = lines.Count > maximum;
         var read = more ? lines[..maximum] : lines;
         var entries = new List<SyncEntry>();
-        foreach (var path in read.Select(line => SyncPaths.BelowSpace(line.Path, root.SpaceFolder)).OfType<string>().Distinct(StringComparer.Ordinal))
+        foreach (var path in read.Select(line => SyncPaths.SeenFrom(root, line.Path)).OfType<string>().Distinct(StringComparer.Ordinal))
         {
             entries.Add(await reader.ReadAsync(context, path).ConfigureAwait(false));
         }
@@ -140,8 +149,8 @@ internal static class SyncEndpoints
     // a home moved to another disk while it was read (ADR 0013) may pass for deleted files.
     private static async Task<bool> IsStillThereAsync(HttpContext context, FileRequestResolver resolver, FileAccessGrant started)
     {
-        var (now, _, _) = await resolver.ResolveAsync(context, string.Empty, SpaceAccess.Read).ConfigureAwait(false);
-        return now is not null && string.Equals(now.RootPath, started.RootPath, StringComparison.Ordinal);
+        var (now, _, _) = await resolver.ResolveListedAsync(context, string.Empty).ConfigureAwait(false);
+        return now is not null && string.Equals(now.RootPath, started.RootPath, StringComparison.Ordinal) && string.Equals(now.OnlyEntry, started.OnlyEntry, StringComparison.Ordinal);
     }
 
     private static IResult WentAway() =>

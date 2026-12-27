@@ -45,11 +45,13 @@ internal static class SyncRegistration
 
         group.AddEndpointFilter(OpenOwnFilesAsync);
         group.AddEndpointFilter(MarkDisksAsync);
-        group.MapGet("/space", SyncEndpoints.SpaceAsync);
-        group.MapGet("/tree", SyncEndpoints.TreeAsync);
-        group.MapGet("/changes", SyncEndpoints.ChangesAsync);
-        group.MapGet("/entry", SyncEndpoints.EntryAsync);
-        group.MapGet("/events", SyncEventEndpoints.StreamAsync);
+        MapReading(group);
+
+        // An app password limited to one folder sees no share, as on a network drive (ADR 0044).
+        group.MapGet("/shares", SyncShareEndpoints.ListAsync).AddEndpointFilter(DavFolderLimit.RefuseSharesAsync);
+        MapReading(group.MapGroup(SyncShareEndpoints.Route).AddEndpointFilter(DavFolderLimit.RefuseSharesAsync).AddEndpointFilter(SyncShareEndpoints.OpenAsync));
+
+        // For the account's own files only: unfinished uploads count against the owner, whose places a guest could use up.
         group.MapPost("/uploads", PartialUploadEndpoints.BeginAsync);
         group.MapGet("/uploads/{id:guid}", PartialUploadEndpoints.StateAsync);
         group.MapPut("/uploads/{id:guid}", PartialUploadEndpoints.PartAsync).WithMetadata(new PartSizeLimit(services));
@@ -57,7 +59,16 @@ internal static class SyncRegistration
         group.MapDelete("/uploads/{id:guid}", PartialUploadEndpoints.GiveUpAsync);
     }
 
-    // The first version keeps copies of the account's own files only (ADR 0059): a share named in the address is not opened.
+    private static void MapReading(RouteGroupBuilder group)
+    {
+        group.MapGet("/space", SyncEndpoints.SpaceAsync);
+        group.MapGet("/tree", SyncEndpoints.TreeAsync);
+        group.MapGet("/changes", SyncEndpoints.ChangesAsync);
+        group.MapGet("/entry", SyncEndpoints.EntryAsync);
+        group.MapGet("/events", SyncEventEndpoints.StreamAsync);
+    }
+
+    // The files of others have their own routes: a share named in the query is not opened.
     private static ValueTask<object?> OpenOwnFilesAsync(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
     {
         if (DavFolderLimit.FolderOf(invocation.HttpContext) is null)

@@ -64,9 +64,6 @@ liste.
 Si le dossier contient déjà des fichiers, rien n'est supprimé. Tidhold Sync compare les deux côtés, envoie ce qui manque
 au serveur et reçoit ce qui manque à l'ordinateur. Un fichier différent des deux côtés est gardé en double.
 
-La première version synchronise vos propres fichiers. Les dossiers que d'autres partagent avec vous n'en font pas
-partie.
-
 ## Synchroniser d'autres dossiers
 
 ![Les dossiers synchronisés](../images/sync/folders.fr.png)
@@ -105,6 +102,34 @@ Le menu de chaque ligne permet de faire évoluer une liaison à tout moment :
   pouvez aussi retirer le dossier principal, tant qu'il en reste un autre. Un
   dossier ajouté ensuite pourra de nouveau suivre tous vos fichiers, si vous laissez **Dossier dans Tidhold** vide.
 
+## Synchroniser ce qu'on partage avec vous
+
+Un dossier ou un fichier qu'une autre personne partage avec vous peut aussi se retrouver sur votre ordinateur.
+
+1. Ouvrez **Dossiers**, cliquez sur **Ajouter un dossier** et choisissez un dossier vide de l'ordinateur.
+2. Dans **Où dans Tidhold**, choisissez le partage. Le nom de son propriétaire est indiqué entre parenthèses. Ce choix
+   n'apparaît que si quelqu'un partage quelque chose avec vous.
+3. Laissez **Dossier dans Tidhold** vide pour suivre tout le partage, ou choisissez l'un de ses dossiers. Cliquez ensuite
+   sur **Enregistrer**.
+
+![Le choix d'un dossier partagé en lecture seule](../images/sync/new-share.fr.png)
+
+Ce qui se passe ensuite dépend de ce que le propriétaire vous permet :
+
+- **Vous pouvez modifier :** les changements circulent dans les deux sens. Les fichiers que vous ajoutez comptent dans
+  l'espace du propriétaire.
+- **Vous pouvez seulement lire :** vous recevez les changements, sans jamais rien envoyer. Un fichier que vous supprimez
+  revient. Un fichier que vous modifiez ou ajoutez reste sur votre ordinateur, et la page **À vérifier** le signale. Si
+  le propriétaire vous permet plus tard de modifier, ces fichiers seront envoyés : supprimez avant ceux que vous
+  préférez garder pour vous.
+
+Si le propriétaire renomme ou déplace le dossier, la synchronisation continue. S'il arrête le partage, elle s'arrête
+aussi, et votre copie reste sur l'ordinateur. Quand un fichier partagé seul change de nom, retirez la liaison puis
+ajoutez-la de nouveau.
+
+Avec un mot de passe d'application limité à un dossier, les partages ne sont pas proposés. Après une coupure, l'envoi d'un
+gros fichier vers un partage reprend du début.
+
 ## Libérer de la place sur l'ordinateur
 
 Tidhold Sync garde les vrais fichiers, entiers et utilisables sans connexion. Un dossier synchronisé prend donc la même
@@ -113,6 +138,19 @@ supprimez-les de l'ordinateur. Supprimés sans avoir été décochés, ils le se
 
 Ce choix est gardé quand vous renommez un dossier situé au-dessus. En revanche, si vous renommez l'élément décoché
 lui-même, il est pris pour un nouveau : décochez-le de nouveau.
+
+## Entre Linux et Windows
+
+Linux accepte des noms que Windows ne peut pas enregistrer. Rien n'est perdu ni écrasé : ces fichiers restent où ils
+sont, et la page **À vérifier** les signale.
+
+- **Caractères refusés par Windows :** `< > : " | ? *`, un point ou un espace à la fin, ou un nom réservé comme `CON`. Par
+  défaut, Tidhold refuse aussi ces noms, même quand le serveur tourne sous Linux. Le fichier reste donc sur l'ordinateur
+  Linux. Renommez-le pour qu'il parte.
+- **Noms qui ne diffèrent que par les majuscules**, comme `Photo.jpg` et `photo.jpg` : Tidhold et les ordinateurs Linux
+  gardent les deux. Un ordinateur Windows n'en reçoit qu'un. Renommez l'un des deux sous Linux ou dans Tidhold pour les
+  avoir partout. La règle est la même pour deux dossiers : l'un arrive avec son contenu, l'autre reste entièrement dans
+  Tidhold.
 
 ## Suivre la synchronisation
 
@@ -213,6 +251,14 @@ tidhold-sync leave-out ~/Photos Brouillons/2025
 tidhold-sync change ~/Photos /mnt/disque/Photos
 tidhold-sync remove ~/Photos
 tidhold-sync list
+```
+
+Pour suivre ce que quelqu'un partage avec vous, affichez d'abord les partages, puis reprenez le nom indiqué. `/` désigne
+tout le partage :
+
+```sh
+tidhold-sync shares
+tidhold-sync add ~/Recettes / --share "Recettes (Paul)"
 ```
 
 Arrêtez la synchronisation avant ces commandes, puis relancez-la. Quand beaucoup de fichiers ont disparu d'un côté, le

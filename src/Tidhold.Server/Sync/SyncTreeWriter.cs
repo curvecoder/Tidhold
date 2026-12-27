@@ -45,7 +45,7 @@ internal static class SyncTreeWriter
     {
         try
         {
-            return [.. folder.EnumerateFileSystemInfos().OrderBy(info => info.Name, StringComparer.Ordinal).Select(info => Read(info, path, tree))];
+            return [.. EntriesOf(folder, tree).OrderBy(info => info.Name, StringComparer.Ordinal).Select(info => Read(info, path, tree))];
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -53,6 +53,10 @@ internal static class SyncTreeWriter
             return [(SyncEntry.Unavailable(path.Value), null)];
         }
     }
+
+    // The folder around a file shared on its own is not read: only that file is told.
+    private static IEnumerable<FileSystemInfo> EntriesOf(DirectoryInfo folder, SyncTree tree) =>
+        tree.Grant.OnlyEntry is { } name ? new[] { new FileInfo(System.IO.Path.Combine(folder.FullName, name)) }.Where(file => file.Exists) : folder.EnumerateFileSystemInfos();
 
     private static (SyncEntry Entry, (DirectoryInfo Folder, RelativePath Path)? Below) Read(FileSystemInfo info, RelativePath parent, SyncTree tree)
     {

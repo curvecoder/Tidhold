@@ -15,6 +15,7 @@ internal enum SyncVerb
     Remove,
     LeaveOut,
     TakeBack,
+    Shares,
 }
 
 /// <summary>What the user asks on the command line.</summary>
@@ -35,6 +36,9 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
     /// <summary>The only files to synchronise, or none for all.</summary>
     public IReadOnlyList<string> Files { get; init; } = [];
 
+    /// <summary>Name or id of the share an added folder goes with, or empty for the user's own files.</summary>
+    public string Share { get; init; } = string.Empty;
+
     public const string Usage =
         """
         Usage:
@@ -46,9 +50,13 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
               Synchronises every linked folder until it is stopped, or once. --folder keeps to one of them. A round that
               would delete many files stops, and announces how many. Give one of the last options with that number to
               delete them on the other side too, to send or download them again, or to keep them without synchronising.
-          tidhold-sync add <folder> <folder in Tidhold> [--file <name>]... [--without <path>]... [--name <profile>]
+          tidhold-sync add <folder> <folder in Tidhold> [--file <name>]... [--without <path>]... [--share <share>]
+              [--name <profile>]
               Also synchronises another folder of the computer, or only the files named with --file. --without leaves out a
               file or a folder of it. "/" stands for all the files of Tidhold, once the main folder was removed.
+              --share takes the folder from what someone shares with you, where "/" stands for all of it.
+          tidhold-sync shares [--name <profile>]
+              Shows what is shared with you.
           tidhold-sync list [--name <profile>]
               Shows the linked folders and what is left out of them.
           tidhold-sync change <folder> <new folder> [<folder in Tidhold>] [--name <profile>]
@@ -67,7 +75,7 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
     /// <summary>Reads the arguments, or returns null when they are not a command.</summary>
     public static SyncCommandLine? Parse(IReadOnlyList<string> arguments)
     {
-        var (values, files, without, only) = (new List<string>(), new List<string>(), new List<string>(), string.Empty);
+        var (values, files, without, only, share) = (new List<string>(), new List<string>(), new List<string>(), string.Empty, string.Empty);
         var (profile, once) = (SyncProfile.DefaultName, false);
         DeletionAnswer? answer = null;
         var remaining = new Queue<string>(arguments);
@@ -83,6 +91,9 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
                     break;
                 case "--without" when remaining.TryDequeue(out var path):
                     without.Add(path);
+                    break;
+                case "--share" when remaining.TryDequeue(out var shared):
+                    share = shared;
                     break;
                 case "--folder" when remaining.TryDequeue(out var folder):
                     only = folder;
@@ -103,12 +114,12 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
 
         var command = Read(values, profile);
         var isRun = command?.Verb == SyncVerb.Run;
-        if (command is null || !SyncProfile.IsName(profile) || (!isRun && (once || answer is not null || only.Length > 0)) || (files.Count + without.Count > 0 && command.Verb != SyncVerb.Add))
+        if (command is null || !SyncProfile.IsName(profile) || (!isRun && (once || answer is not null || only.Length > 0)) || (files.Count + without.Count + share.Length > 0 && command.Verb != SyncVerb.Add))
         {
             return null;
         }
 
-        return isRun ? command with { Once = once, Answer = answer, Folder = only } : command with { Files = files, Without = without };
+        return isRun ? command with { Once = once, Answer = answer, Folder = only } : command with { Files = files, Without = without, Share = share };
     }
 
     private static DeletionChoice? ChoiceOf(string option) => option switch
@@ -125,6 +136,7 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
         ["connect", var server, var userName, var folder, var remote] => new SyncCommandLine(SyncVerb.Connect, profile, Server: server, UserName: userName, Folder: folder) { RemoteFolder = remote },
         ["run"] => new SyncCommandLine(SyncVerb.Run, profile),
         ["disconnect"] => new SyncCommandLine(SyncVerb.Disconnect, profile),
+        ["shares"] => new SyncCommandLine(SyncVerb.Shares, profile),
         ["list"] => new SyncCommandLine(SyncVerb.List, profile),
         ["add", var folder, var remote] => new SyncCommandLine(SyncVerb.Add, profile, Folder: folder) { RemoteFolder = remote },
         ["change", var folder, var place] => new SyncCommandLine(SyncVerb.Change, profile, Folder: folder) { NewFolder = place },

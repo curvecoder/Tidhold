@@ -53,13 +53,18 @@ internal static class DavShareEndpoints
         var name = context.GetRouteValue("share") as string ?? string.Empty;
         var catalog = context.RequestServices.GetRequiredService<ShareCatalog>();
         var names = await NamesForAsync(userId, users, catalog, context.RequestAborted).ConfigureAwait(false);
-        if (names.FirstOrDefault(share => string.Equals(share.Name, name, StringComparison.Ordinal)) is not { } found)
+
+        // Its id too, for a client that must follow a share whatever its owner renames (ADR 0067). A name ends with the owner in
+        // brackets, so an id is never the name of another share.
+        var found = names.FirstOrDefault(share => string.Equals(share.Name, name, StringComparison.Ordinal))
+            ?? (Guid.TryParseExact(name, "D", out var id) ? names.FirstOrDefault(share => share.ShareId == id) : null);
+        if (found is null)
         {
             return TypedResults.NotFound();
         }
 
         FileRequestResolver.UseSpace(context, FileSpace.Share(found.ShareId));
-        DavPaths.UseShare(context, found.Name);
+        DavPaths.UseShare(context, name);
         return await next(invocation).ConfigureAwait(false);
     }
 

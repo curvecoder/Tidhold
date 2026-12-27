@@ -165,7 +165,7 @@ public sealed partial class FoldersViewModel : ObservableObject
             link.Name,
             isFile ? string.Join(", ", profile.Files) : AllLinks.LabelOf(profile),
             profile.Folder,
-            RemoteOf(profile),
+            link.Status is { IsReadOnly: true } ? UserText.Of("folders.readOnly", RemoteOf(profile)) : RemoteOf(profile),
             ActivityOf(link),
             isFile ? IconCatalog.OfFile(profile.Files[0]) : IconKind.Folder,
             link.IsPaused,
@@ -175,6 +175,11 @@ public sealed partial class FoldersViewModel : ObservableObject
 
     private static string RemoteOf(SyncProfile profile)
     {
+        if (profile.Share is not null)
+        {
+            return UserText.Of("folders.withShare", string.Join(" / ", profile.RemoteFolder.Split('/', StringSplitOptions.RemoveEmptyEntries).Prepend(profile.ShareLabel)));
+        }
+
         if (profile.RemoteFolder.Length > 0)
         {
             return UserText.Of("folders.with", profile.RemoteFolder.Replace("/", " / ", StringComparison.Ordinal));

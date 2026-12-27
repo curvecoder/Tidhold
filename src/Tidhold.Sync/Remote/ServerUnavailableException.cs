@@ -17,6 +17,9 @@ public enum ServerProblem
 
     /// <summary>The folder of Tidhold that goes with this one was renamed or deleted there.</summary>
     FolderGone,
+
+    /// <summary>The share is no longer given to the account, or its owner deleted what it shared.</summary>
+    ShareGone,
 }
 
 /// <summary>The round stops here, and another one is tried later.</summary>

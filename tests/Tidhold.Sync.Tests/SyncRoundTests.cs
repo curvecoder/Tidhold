@@ -259,6 +259,24 @@ public sealed class SyncRoundTests
     }
 
     [Fact]
+    public async Task Round_WhenTwoFoldersDifferByCase_TakesOneAndLeavesTheOtherWhole()
+    {
+        using var fixture = new EngineFixture(new LocalNames(IsWindows: true, []));
+        fixture.Server.Put("Photos/a.txt", "upper");
+        fixture.Server.Put("photos/b.txt", "lower");
+        fixture.Server.Put("photos/deep/c.txt", "lower");
+
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+        var result = await fixture.RunAsync();
+
+        fixture.Read().Keys.Should().Equal("Photos/a.txt");
+        fixture.Server.Entries.Keys.Should().BeEquivalentTo("Photos", "Photos/a.txt", "photos", "photos/b.txt", "photos/deep", "photos/deep/c.txt");
+        fixture.Server.Moved.Should().BeEmpty();
+        result.Problems.Should().NotBeEmpty();
+    }
+
+    [Fact]
     public async Task Round_WhenOnlyIgnoredFilesRemainInADeletedFolder_DeletesTheFolder()
     {
         using var fixture = await AgreedAsync("f/a.txt", "one");

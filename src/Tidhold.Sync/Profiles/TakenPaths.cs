@@ -16,7 +16,8 @@ internal static class TakenPaths
     /// <summary>What another link takes: its folder of Tidhold when it was added to this one, and its place on the computer.</summary>
     public static IEnumerable<string> Of(string name, SyncProfile profile, SyncProfile other)
     {
-        var isAdded = name.Length > 0 && string.Equals(other.Main, name, StringComparison.Ordinal);
+        // A folder of a share has the paths of that share: it takes nothing from the account's own files.
+        var isAdded = name.Length > 0 && string.Equals(other.Main, name, StringComparison.Ordinal) && other.Share == profile.Share;
         var remote = isAdded ? RemotePaths.Of(other).Select(path => RemotePaths.Below(profile.RemoteFolder, path)).OfType<string>() : [];
         return remote.Concat(OnComputer(profile, other));
     }

@@ -18,13 +18,13 @@ internal static class SyncEventEndpoints
     public static async Task<IResult> StreamAsync(
         HttpContext context, FileRequestResolver resolver, SyncSignals signals, IServiceScopeFactory scopes, IOptions<SyncOptions> options, TimeProvider time)
     {
-        var (root, _, failure) = await resolver.ResolveAsync(context, string.Empty, SpaceAccess.Read).ConfigureAwait(false);
+        var (root, _, failure) = await resolver.ResolveListedAsync(context, string.Empty).ConfigureAwait(false);
         if (root is null)
         {
             return failure ?? TypedResults.NotFound();
         }
 
-        if (signals.Subscribe(root.OwnerId, root.SpaceFolder) is not { } subscription)
+        if (signals.Subscribe(root) is not { } subscription)
         {
             return TypedResults.Problem("Too many devices of this account wait for changes.", statusCode: StatusCodes.Status429TooManyRequests, title: "Too many open streams.");
         }
@@ -34,9 +34,11 @@ internal static class SyncEventEndpoints
 
         // nginx, and Nginx Proxy Manager with it, holds a response until its buffer fills unless told not to.
         context.Response.Headers["X-Accel-Buffering"] = "no";
+        var share = FileRequestResolver.ShareIdOf(context);
+
         // The request was signed in with this header, so it has the form the handler reads.
         var authorization = context.Request.Headers.Authorization.ToString();
-        return TypedResults.ServerSentEvents(EventsAsync(subscription, () => IsStillValidAsync(scopes, authorization, root.SpaceFolder), options.Value, time, context.RequestAborted));
+        return TypedResults.ServerSentEvents(EventsAsync(subscription, () => IsStillValidAsync(scopes, authorization, root, share), options.Value, time, context.RequestAborted));
     }
 
     private static async IAsyncEnumerable<SseItem<string>> EventsAsync(
@@ -74,7 +76,7 @@ internal static class SyncEventEndpoints
         }
     }
 
-    private static async Task<bool> IsStillValidAsync(IServiceScopeFactory scopes, string authorization, string spaceFolder)
+    private static async Task<bool> IsStillValidAsync(IServiceScopeFactory scopes, string authorization, FileAccessGrant root, Guid? share)
     {
         if (AppPasswordAuthenticationHandler.ReadCredentials(authorization[AppPasswordAuthenticationHandler.BasicPrefix.Length..]) is not var (userName, password))
         {
@@ -86,8 +88,21 @@ internal static class SyncEventEndpoints
         {
             var verified = await scope.ServiceProvider.GetRequiredService<AppPasswordStore>().VerifyAsync(userName, password, CancellationToken.None).ConfigureAwait(false);
 
+            if (verified is null or { FolderDetached: true })
+            {
+                return false;
+            }
+
+            if (share is { } shareId)
+            {
+                // Taken back, moved or given with another right: the client opens another stream, and learns it.
+                var decision = await scope.ServiceProvider.GetRequiredService<FileAccessPolicy>()
+                    .AuthorizeAsync(verified.User.Id, FileSpace.Share(shareId), RelativePath.Root, SpaceAccess.Read, SpaceRoot.SingleEntry, CancellationToken.None).ConfigureAwait(false);
+                return verified.Folder is null && decision.Grant == root;
+            }
+
             // A folder renamed since then is followed by its password, but not by this stream: the client opens another one.
-            return verified is { FolderDetached: false } && string.Equals(verified.Folder ?? string.Empty, spaceFolder, StringComparison.Ordinal);
+            return string.Equals(verified.Folder ?? string.Empty, root.SpaceFolder, StringComparison.Ordinal);
         }
     }
 }

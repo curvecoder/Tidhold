@@ -68,3 +68,4 @@
 | [0064](0064-update-command-with-the-script-of-the-release.md) | Updating with `tidholdctl update` alone | accepted | 2026-12-27 |
 | [0065](0065-verification-on-github.md) | The checks of `verify.ps1` run on GitHub too | accepted | 2026-12-27 |
 | [0066](0066-shares-of-a-single-file.md) | Shares of a single file | accepted | 2026-12-27 |
+| [0067](0067-shares-in-tidhold-sync.md) | Folders and files shared by others in Tidhold Sync | accepted | 2026-12-27 |

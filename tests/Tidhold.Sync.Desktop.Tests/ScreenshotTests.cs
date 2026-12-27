@@ -50,6 +50,7 @@ public sealed class ScreenshotTests
             content[1].Children[0].IsSynchronised = false;
             return shell;
         },
+        ["new-share"] = () => SampleData.NewShareShell,
         ["settings"] = () => PageOf(3),
         ["update"] = () => SampleData.UpdateShell,
     };
@@ -94,6 +95,9 @@ public sealed class ScreenshotTests
     [InlineData("new-folder", "fr", false)]
     [InlineData("new-folder", "fr", true)]
     [InlineData("new-folder", "en", false)]
+    [InlineData("new-share", "fr", false)]
+    [InlineData("new-share", "fr", true)]
+    [InlineData("new-share", "en", false)]
     [InlineData("settings", "fr", false)]
     [InlineData("settings", "fr", true)]
     [InlineData("settings", "en", false)]
@@ -105,7 +109,7 @@ public sealed class ScreenshotTests
         application.RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
         var window = new MainWindow { DataContext = Screens[screen]() };
         window.Show();
-        if (screen is "settings" or "folder" or "new-folder")
+        if (screen is "settings" or "folder" or "new-folder" or "new-share")
         {
             // Tall enough to show the whole page.
             window.Height = 1080;

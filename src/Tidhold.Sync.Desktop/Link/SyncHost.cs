@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
+using Tidhold.Sync.Remote;
 using Tidhold.Sync.State;
 
 namespace Tidhold.Sync.Desktop.Link;
@@ -112,7 +113,9 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         return Task.Run(() => KnownEntries.Read(file, folder), CancellationToken.None);
     }
 
-    public Task<IReadOnlyList<KnownEntry>> BrowseAsync(string folder, CancellationToken cancellationToken) => Linker.BrowseAsync(MainLink, folder, cancellationToken);
+    public Task<IReadOnlyList<KnownEntry>> BrowseAsync(string folder, Guid? share, CancellationToken cancellationToken) => Linker.BrowseAsync(MainLink, folder, share, cancellationToken);
+
+    public Task<IReadOnlyList<RemoteShare>> ReadSharesAsync(CancellationToken cancellationToken) => Linker.ReadSharesAsync(MainLink, cancellationToken);
 
     // Each link leaves out what the others take, which it reads when it opens. The linker closes those that must read it again.
     public Task<LinkProblem?> AddAsync(FolderPair pair, CancellationToken cancellationToken) =>

@@ -11,6 +11,8 @@ internal sealed class FolderServer(ISyncServer inner, string folder) : ISyncServ
 {
     public DateTimeOffset? Date => inner.Date;
 
+    public Task<ServerAccess> ReadAccessAsync(CancellationToken cancellationToken) => inner.ReadAccessAsync(cancellationToken);
+
     public async Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken)
     {
         var tree = await inner.ReadTreeAsync(In(path), cancellationToken).ConfigureAwait(false);

@@ -16,6 +16,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     private const string ListedKey = "listed-at";
 
     private const string SpaceKey = "space";
+    private const string ReadOnlyKey = "read-only";
     private const string RunningKey = "running";
     private const string MarkKey = "mark";
     private const string NextMarkKey = "next-mark";
@@ -47,6 +48,18 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
 
     /// <summary>Which files of the server the state is about: the whole home, or the folder an app password is limited to.</summary>
     public string? Space => ReadFact(SpaceKey);
+
+    /// <summary>Whether the files could only be received at the last round.</summary>
+    public bool WasReadOnly => ReadFact(ReadOnlyKey) is not null;
+
+    /// <summary>Notes whether the files can only be received.</summary>
+    public void NoteReadOnly(bool isReadOnly)
+    {
+        if (isReadOnly != WasReadOnly)
+        {
+            WriteFact(ReadOnlyKey, isReadOnly ? "yes" : null);
+        }
+    }
 
     public string? FolderIdentity => ReadFact(IdentityKey);
 

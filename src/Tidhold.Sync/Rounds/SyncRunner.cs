@@ -31,6 +31,9 @@ internal enum SyncState
 
     /// <summary>The folder of Tidhold that goes with this one is gone. Nothing is done until it is back or the link changes.</summary>
     FolderGone,
+
+    /// <summary>What the link follows is no longer shared with the user. Nothing is done until it is again.</summary>
+    ShareGone,
 }
 
 /// <summary>What the user is shown.</summary>
@@ -46,6 +49,9 @@ internal sealed record SyncStatus(SyncState State, IReadOnlyList<SyncProblem> Pr
 
     /// <summary>What waits for an answer, or null.</summary>
     public PendingDeletions? Pending { get; init; }
+
+    /// <summary>Whether the user may only receive these files.</summary>
+    public bool IsReadOnly { get; init; }
 }
 
 /// <summary>
@@ -113,13 +119,13 @@ internal sealed partial class SyncRunner(
             var result = await round.RunAsync(Interlocked.Exchange(ref _answer, null), cancellationToken).ConfigureAwait(false);
             if (result.NeedsAgreement > 0)
             {
-                onStatus(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts, Pending = result.Pending });
+                onStatus(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts, Pending = result.Pending, IsReadOnly = result.IsReadOnly });
                 return (settings.RoundInterval, false);
             }
 
             _lastSuccess = clock.GetUtcNow();
             Clean(_lastSuccess.Value);
-            onStatus(new SyncStatus(result.Problems.Count > 0 ? SyncState.HasProblems : SyncState.UpToDate, result.Problems, LastSuccess: _lastSuccess) { Conflicts = result.Conflicts });
+            onStatus(new SyncStatus(result.Problems.Count > 0 ? SyncState.HasProblems : SyncState.UpToDate, result.Problems, LastSuccess: _lastSuccess) { Conflicts = result.Conflicts, IsReadOnly = result.IsReadOnly });
             return (settings.RoundInterval, result.RunAgain);
         }
         catch (ServerUnavailableException exception)
@@ -129,6 +135,7 @@ internal sealed partial class SyncRunner(
             {
                 ServerProblem.SignInRefused => SyncState.SignInRefused,
                 ServerProblem.FolderGone => SyncState.FolderGone,
+                ServerProblem.ShareGone => SyncState.ShareGone,
                 _ => SyncState.Offline,
             };
             onStatus(new SyncStatus(state, [], LastSuccess: _lastSuccess, Reason: exception.Message));
