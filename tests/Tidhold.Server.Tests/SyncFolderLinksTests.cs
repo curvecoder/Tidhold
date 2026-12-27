@@ -506,6 +506,140 @@ public sealed class SyncFolderLinksTests : IDisposable
         Directory.Exists(PathOf("pictures")).Should().BeTrue();
     }
 
+    [Fact]
+    public async Task Remove_WhenItIsTheMainFolder_LeavesTheOthersAndTheAccount()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        var pictures = await AddAsync(linker, "pictures", "Pictures");
+        Write("main/a.txt", "one");
+        await RunAsync(linker, "main");
+
+        (await linker.RemoveAsync("main", Token)).Problem.Should().BeNull();
+        File.Delete(PathOf("main/a.txt"));
+        Write("pictures/b.jpg", "two");
+        await RunAsync(linker, pictures);
+        var notes = await AddAsync(linker, "main", "Notes");
+        Write("main/c.txt", "three");
+        await RunAsync(linker, notes);
+
+        (await ana.NamesAsync(string.Empty)).Should().BeEquivalentTo(["a.txt", "Pictures", "Notes"], "what the main folder held stays in Tidhold");
+        (await ana.NamesAsync("Pictures")).Should().Equal("b.jpg");
+        (await ana.NamesAsync("Notes")).Should().Equal(["c.txt"], "the freed folder may be linked again");
+        (await linker.LoadAddedAsync("main", Token)).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Remove_WhenTheMainFolderIsInsideAnotherOne_DoesNotSendItsFiles()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("main/secret.txt", "one");
+        Directory.CreateDirectory(PathOf("other"));
+        await linker.ChangeAsync("main", new FolderPair(PathOf("home/main"), "Work", []), Token);
+        Write("home/main/secret.txt", "one");
+        Write("home/a.txt", "two");
+        var home = await AddAsync(linker, "home", "Home");
+
+        (await linker.RemoveAsync("main", Token)).Problem.Should().BeNull();
+        await RunAsync(linker, home);
+
+        (await ana.NamesAsync("Home")).Should().Equal("a.txt");
+    }
+
+    [Fact]
+    public async Task Remove_WhenOnlyOneFolderIsLeft_IsRefused()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+
+        (await linker.RemoveAsync("main", Token)).Problem.Should().BeEquivalentTo(new { Kind = LinkProblemKind.LastFolder });
+        var added = await AddAsync(linker, "pictures", "Pictures");
+        await linker.RemoveAsync("main", Token);
+        (await linker.RemoveAsync(added, Token)).Problem.Should().BeEquivalentTo(new { Kind = LinkProblemKind.LastFolder });
+        (await linker.LoadAddedAsync("main", Token)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ChangePassword_WhenTheMainFolderWasRemoved_ReachesTheOthers()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        var pictures = await AddAsync(linker, "pictures", "Pictures");
+        await linker.RemoveAsync("main", Token);
+        var current = await CreateAppPasswordAsync(ana, "New");
+        await linker.ChangePasswordAsync("main", current.Password, Token);
+        await RevokeAllButAsync(ana, current.Id);
+
+        (await RunAsync(linker, pictures)).State.Should().Be(SyncState.UpToDate);
+        await AddAsync(linker, "notes", "Notes");
+        (await linker.DisconnectAsync("main", Token)).Problem.Should().BeNull();
+
+        Directory.EnumerateFiles(Places.Profiles).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Add_WhenTheMainFolderWasRemoved_MayFollowEverythingAgain()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        var pictures = await AddAsync(linker, "pictures", "Pictures");
+        Write("pictures/b.jpg", "two");
+        await RunAsync(linker, pictures);
+        await linker.RemoveAsync("main", Token);
+        Write("again/a.txt", "one");
+
+        (await linker.AddAsync("main", new FolderPair(PathOf("again"), string.Empty, []), Token)).Should().Be(("main", (LinkProblem?)null));
+        await RunAsync(linker, "main");
+
+        (await ana.NamesAsync(string.Empty)).Should().BeEquivalentTo("a.txt", "Pictures");
+        Directory.Exists(PathOf("again/Pictures")).Should().BeFalse("another link has it");
+    }
+
+    [Fact]
+    public async Task OpenOrChange_WhenTheFolderWasRemovedElsewhere_SaysItIsNotLinked()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        await AddAsync(linker, "pictures", "Pictures");
+        await linker.RemoveAsync("main", Token);
+
+        (await linker.OpenAsync("main", _ => { }, Token)).Problem.Should().BeEquivalentTo(new { Kind = LinkProblemKind.NotLinked });
+        (await linker.ChangeAsync("main", new FolderPair(PathOf("main"), "Work", []), Token)).Should().BeEquivalentTo(new { Kind = LinkProblemKind.NotLinked });
+        (await linker.ExcludeAsync("main", ["a"], [], Token)).Should().BeEquivalentTo(new { Kind = LinkProblemKind.NotLinked });
+    }
+
+    [Fact]
+    public async Task Connect_WhenADisconnectWasCutShort_StartsAgain()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        var pictures = await AddAsync(linker, "pictures", "Pictures");
+        await linker.RemoveAsync("main", Token);
+        File.Delete(Places.ProfileFile(pictures));
+        var password = (await CreateAppPasswordAsync(ana, "Again")).Password;
+
+        (await linker.ConnectAsync("main", "https://localhost", "ana", PathOf("main"), () => password, Token)).Problem.Should().BeNull();
+
+        (await RunAsync(linker, "main")).State.Should().Be(SyncState.UpToDate);
+    }
+
+    private static async Task RevokeAllButAsync(ShareTestSession ana, Guid kept)
+    {
+        using var answer = await ana.Api.Client.GetAsync(new Uri("/api/account/app-passwords", UriKind.Relative), Token);
+        foreach (var id in (await answer.ReadJsonAsync(Token)).EnumerateArray().Select(each => each.GetProperty("id").GetGuid()).Where(id => id != kept).ToList())
+        {
+            (await ana.Api.DeleteAsync($"/api/account/app-passwords/{id}", Token)).Dispose();
+        }
+    }
+
     private string PathOf(string path) => Path.Combine([_place.FullName, .. path.Split('/')]);
 
     private void Write(string path, string content)

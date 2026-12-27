@@ -22,9 +22,12 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
     private readonly CancellationTokenSource _life = new();
     private IReadOnlyList<SyncLink> _links = [];
 
+    // The main link, which keeps the account once its folder is removed.
+    private SyncProfile? _account;
+
     public event EventHandler? Updated;
 
-    public SyncProfile? Profile => Find(MainLink)?.Profile;
+    public SyncProfile? Profile => Find(MainLink)?.Profile ?? _account;
 
     public IReadOnlyList<ISyncLink> Links => _links;
 
@@ -237,20 +240,21 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
     {
         if (await Linker.LoadAsync(MainLink, cancellationToken).ConfigureAwait(true) is not { } main)
         {
-            _links = [];
+            (_links, _account) = ([], null);
             return;
         }
 
-        var added = await Linker.LoadAddedAsync(MainLink, cancellationToken).ConfigureAwait(true);
+        var added = (await Linker.LoadAddedAsync(MainLink, cancellationToken).ConfigureAwait(true)).OrderBy(link => link.Profile.Folder, StringComparer.CurrentCultureIgnoreCase);
         var links = new List<SyncLink>();
-        foreach (var (name, profile) in added.OrderBy(link => link.Profile.Folder, StringComparer.CurrentCultureIgnoreCase).Prepend((MainLink, main)))
+        foreach (var (name, profile) in main.HasFolder ? added.Prepend((MainLink, main)) : added)
         {
             var link = Find(name) ?? new SyncLink(name, profile, toWindow, () => Updated?.Invoke(this, EventArgs.Empty), _logger);
             link.Profile = profile;
             links.Add(link);
         }
 
-        _links = links;
+        // Together, once all of it was read: a computer that seems linked shows no failure of the start.
+        (_links, _account) = (links, links.Count > 0 ? main : null);
     }
 
     private async Task OpenAsync()

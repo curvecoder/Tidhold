@@ -107,6 +107,8 @@ public sealed partial class OverviewViewModel : ObservableObject
     /// <summary>Whether there is a list to show or to bring back.</summary>
     public bool HasRecent => HasChanges || !IsRecentShown;
 
+    private string FirstFolder => _host.Links.Count > 0 ? _host.Links[0].Profile.Folder : string.Empty;
+
     private bool CanSynchronise => !IsWorking && !IsPaused;
 
     /// <summary>Shows what the last round told.</summary>
@@ -114,7 +116,7 @@ public sealed partial class OverviewViewModel : ObservableObject
     internal void Show(int waiting)
     {
         var links = _host.Links;
-        Folder = links.Count > 1 ? UserText.Of("overview.folders", links.Count) : _host.Profile?.Folder ?? string.Empty;
+        Folder = links.Count > 1 ? UserText.Of("overview.folders", links.Count) : FirstFolder;
         IsPaused = links.Count > 0 && links.All(link => link.IsPaused);
         IsWorking = links.Any(link => link.Status?.State == SyncState.Working);
         Attention = waiting switch
@@ -221,7 +223,7 @@ public sealed partial class OverviewViewModel : ObservableObject
     private Task ResumeAsync() => _host.ResumeAsync();
 
     [RelayCommand]
-    private Task OpenFolderAsync() => _desk.OpenFolderAsync(_host.Profile?.Folder ?? string.Empty);
+    private Task OpenFolderAsync() => _desk.OpenFolderAsync(FirstFolder);
 
     [RelayCommand]
     private void Review() => _review();

@@ -112,6 +112,29 @@ public sealed class SyncCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task Remove_WhenItIsTheFirstFolder_RunsTheOthers()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var pictures = Path.Combine(_place.FullName, "pictures");
+        await RunAsync(factory, password, "connect", "https://localhost", "ana", Folder);
+        await RunAsync(factory, password, "add", pictures, "Pictures");
+        await File.WriteAllTextAsync(Path.Combine(pictures, "a.jpg"), "one", Token);
+
+        var removed = await RunAsync(factory, password, "remove", Folder);
+        var ran = await RunAsync(factory, password, "run", "--once");
+        var listed = await RunAsync(factory, password, "list");
+        var last = await RunAsync(factory, password, "remove", pictures);
+        var forgotten = await RunAsync(factory, password, "disconnect");
+
+        new[] { removed.Code, ran.Code, listed.Code, last.Code, forgotten.Code }.Should().Equal(0, 0, 0, 1, 0);
+        (await ana.NamesAsync("Pictures")).Should().Equal("a.jpg");
+        listed.Output.Should().Contain(pictures).And.NotContain(Folder);
+        last.Output.Should().Contain("tidhold-sync disconnect");
+    }
+
+    [Fact]
     public async Task Run_WhenManyFilesAreGone_PrintsCommandsForThisLinkOnTheirOwnLines()
     {
         using var factory = new TidholdServerFactory();

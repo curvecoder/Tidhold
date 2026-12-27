@@ -48,7 +48,7 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
               delete them on the other side too, to send or download them again, or to keep them without synchronising.
           tidhold-sync add <folder> <folder in Tidhold> [--file <name>]... [--without <path>]... [--name <profile>]
               Also synchronises another folder of the computer, or only the files named with --file. --without leaves out a
-              file or a folder of it.
+              file or a folder of it. "/" stands for all the files of Tidhold, once the main folder was removed.
           tidhold-sync list [--name <profile>]
               Shows the linked folders and what is left out of them.
           tidhold-sync change <folder> <new folder> [<folder in Tidhold>] [--name <profile>]
@@ -59,7 +59,7 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
           tidhold-sync take-back <folder> <path> [--name <profile>]
               Synchronises it again.
           tidhold-sync remove <folder> [--name <profile>]
-              Forgets an added folder. The files stay on both sides.
+              Stops synchronising one folder of several. The files stay on both sides.
           tidhold-sync disconnect [--name <profile>]
               Forgets the link, the added folders and the app password. The files stay on both sides.
         """;

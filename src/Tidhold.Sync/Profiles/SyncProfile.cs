@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FileForge.IO;
 using Tidhold.Sync.Local;
 
@@ -8,12 +9,16 @@ namespace Tidhold.Sync.Profiles;
 /// <summary>One folder of the computer synchronised with one account.</summary>
 /// <param name="Server">Address of the server, which ends with a slash.</param>
 /// <param name="UserName">User name in Tidhold.</param>
-/// <param name="Folder">Folder of the computer, in full form.</param>
+/// <param name="Folder">Folder of the computer, in full form, or empty for a main link whose folder was removed. It still keeps the account.</param>
 /// <param name="Computer">Name of the computer in the names of conflicts.</param>
 internal sealed record SyncProfile(Uri Server, string UserName, string Folder, string Computer)
 {
     /// <summary>Main link this one was added to, or empty when it is a main link itself (ADR 0061).</summary>
     public string Main { get; init; } = string.Empty;
+
+    /// <summary>Whether it synchronises anything (ADR 0063).</summary>
+    [JsonIgnore]
+    public bool HasFolder => Folder.Length > 0;
 
     /// <summary>Folder of Tidhold that goes with this one, or empty for all the files the password opens.</summary>
     public string RemoteFolder { get; init; } = string.Empty;
@@ -102,14 +107,14 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
         return null;
     }
 
-    /// <summary>Every link of this user, with its name.</summary>
+    /// <summary>Every link of this user that has a folder, with its name.</summary>
     public static async Task<IReadOnlyList<(string Name, SyncProfile Profile)>> LoadAllAsync(SyncPlaces places, CancellationToken cancellationToken)
     {
         var links = new List<(string, SyncProfile)>();
         var files = Directory.Exists(places.Profiles) ? Directory.GetFiles(places.Profiles, "*.json") : [];
         foreach (var file in files.Order(StringComparer.Ordinal))
         {
-            if (await LoadAsync(file, cancellationToken).ConfigureAwait(false) is { } profile)
+            if (await LoadAsync(file, cancellationToken).ConfigureAwait(false) is { HasFolder: true } profile)
             {
                 links.Add((Path.GetFileNameWithoutExtension(file), profile));
             }

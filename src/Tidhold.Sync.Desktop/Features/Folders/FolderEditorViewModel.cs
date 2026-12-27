@@ -61,6 +61,9 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     /// <summary>Whether this is the main folder, which may follow everything.</summary>
     public bool IsMain => _link is { Profile.Main.Length: 0 };
 
+    /// <summary>Whether it may go with all the files of Tidhold: the main folder does, or a new one when there is none.</summary>
+    private bool MayFollowAll => IsMain || (_link is null && !IsOfFiles && _host.Links.All(link => link.Profile.Main.Length > 0));
+
     public bool IsNew => _link is null;
 
     [ObservableProperty]
@@ -72,7 +75,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     public partial string RemoteFolder { get; set; }
 
     /// <summary>What may be chosen in Tidhold.</summary>
-    public string RemoteDetail => (IsMain, _mayTakeFile) switch
+    public string RemoteDetail => (MayFollowAll, _mayTakeFile) switch
     {
         (true, _) => UserText.Of("folders.remoteOrAll"),
         (_, true) => UserText.Of("folders.remoteOrFile"),
@@ -99,7 +102,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
 
     public bool HasContent => Content.Count > 0;
 
-    private bool CanSave => !string.IsNullOrWhiteSpace(Folder) && (!string.IsNullOrWhiteSpace(RemoteFolder) || IsOfFiles || IsMain);
+    private bool CanSave => !string.IsNullOrWhiteSpace(Folder) && (!string.IsNullOrWhiteSpace(RemoteFolder) || IsOfFiles || MayFollowAll);
 
     /// <summary>Reads the first level of both trees.</summary>
     internal async Task ReadAsync()
@@ -145,7 +148,8 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     // What the other links have, and what they had: the change leaves it out, or its old copies would be sent.
     private IReadOnlyList<string> FindTaken(SyncProfile wanted)
     {
-        var name = _link?.Name ?? string.Empty;
+        // A new folder that follows everything takes the place of the main one, to which the others were added.
+        var name = _link?.Name ?? (wanted.RemoteFolder.Length == 0 && MayFollowAll ? SyncProfile.DefaultName : string.Empty);
         var links = _host.Links.Select(link => (link.Name, link.Profile)).ToList();
         var released = _link is null ? [] : TakenPaths.Released(name, _link.Profile, wanted, links);
         return [.. TakenPaths.Of(name, wanted, links), .. released];
@@ -178,7 +182,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
 
         if (remote.Length == 0)
         {
-            return IsMain ? await ReadSpaceAsync(path).ConfigureAwait(true) : [];
+            return MayFollowAll ? await ReadSpaceAsync(path).ConfigureAwait(true) : [];
         }
 
         var entries = await ReadSpaceAsync(path.Length == 0 ? remote : $"{remote}/{path}").ConfigureAwait(true);

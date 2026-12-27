@@ -64,7 +64,7 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
             return (null, taken);
         }
 
-        if (File.Exists(places.ProfileFile(name)))
+        if (File.Exists(places.ProfileFile(name)) && !await IsLeftoverAsync(name, cancellationToken).ConfigureAwait(false))
         {
             return (null, new LinkProblem(LinkProblemKind.AlreadyLinked, name));
         }
@@ -80,19 +80,29 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
         return await JoinAsync(name, wanted, password, cancellationToken).ConfigureAwait(false);
     }
 
+    // An account whose folders are all gone, as after a disconnection that was cut short.
+    private async Task<bool> IsLeftoverAsync(string name, CancellationToken cancellationToken) =>
+        await LoadAsync(name, cancellationToken).ConfigureAwait(false) is { HasFolder: false } && (await LoadAddedAsync(name, cancellationToken).ConfigureAwait(false)).Count == 0;
+
     /// <summary>The links added to a main one, with their names.</summary>
     public async Task<IReadOnlyList<(string Name, SyncProfile Profile)>> LoadAddedAsync(string main, CancellationToken cancellationToken) =>
         [.. (await SyncProfile.LoadAllAsync(places, cancellationToken).ConfigureAwait(false)).Where(link => string.Equals(link.Profile.Main, main, StringComparison.Ordinal))];
 
     /// <summary>
     /// Adds a folder, or some files of it, to a main link, with the same account and password. The main link must not be open:
-    /// it leaves out what the new one takes the next time it opens.
+    /// it leaves out what the new one takes the next time it opens. Without a folder, it may take one for all the files.
     /// </summary>
     public async Task<(string? Name, LinkProblem? Problem)> AddAsync(string main, FolderPair pair, CancellationToken cancellationToken)
     {
         if (await LoadAsync(main, cancellationToken).ConfigureAwait(false) is not { Main.Length: 0 } profile)
         {
             return (null, new LinkProblem(LinkProblemKind.NotLinked, main));
+        }
+
+        if (!profile.HasFolder && pair.Files.Count == 0 && RemotePaths.Read(pair.RemoteFolder, LocalNames.Of(settings)) is { Length: 0 })
+        {
+            var refusal = await TakeMainFolderAsync(main, profile, pair, cancellationToken).ConfigureAwait(false);
+            return (refusal is null ? main : null, refusal);
         }
 
         var added = new SyncProfile(profile.Server, profile.UserName, profile.Folder, profile.Computer) { Main = main };
@@ -123,10 +133,27 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
             }
 
             // The user may delete the copy the main folder has before its next round. That is not a deletion in Tidhold.
-            ForgetLeftOut(places.StateFolder(main), [.. TakenPaths.Of(main, profile, wanted)]);
+            ForgetLeftOut(places.StateFolder(main), profile.HasFolder ? [.. TakenPaths.Of(main, profile, wanted)] : []);
             var (link, refused) = await JoinAsync(name, wanted, password, cancellationToken).ConfigureAwait(false);
             return (link is null ? null : name, refused);
         }
+    }
+
+    private async Task<LinkProblem?> TakeMainFolderAsync(string name, SyncProfile profile, FolderPair pair, CancellationToken cancellationToken)
+    {
+        var (wanted, problem) = await ReadPairAsync(name, profile, pair, cancellationToken).ConfigureAwait(false);
+        if (wanted is null)
+        {
+            return problem;
+        }
+
+        if (await ReadPasswordAsync(name, cancellationToken).ConfigureAwait(false) is not { } password)
+        {
+            return new LinkProblem(LinkProblemKind.PasswordUnreadable, name);
+        }
+
+        return await SetAsideAsync([name], null, wanted, cancellationToken).ConfigureAwait(false)
+            ?? (await JoinAsync(name, wanted, password, cancellationToken).ConfigureAwait(false)).Problem;
     }
 
     /// <summary>
@@ -135,7 +162,7 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
     /// </summary>
     public async Task<LinkProblem?> ChangeAsync(string name, FolderPair pair, CancellationToken cancellationToken)
     {
-        if (await LoadAsync(name, cancellationToken).ConfigureAwait(false) is not { } profile)
+        if (await LoadAsync(name, cancellationToken).ConfigureAwait(false) is not { HasFolder: true } profile)
         {
             return new LinkProblem(LinkProblemKind.NotLinked, name);
         }
@@ -213,13 +240,57 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
     }
 
     /// <summary>
-    /// Forgets an added link. The files stay on both sides, and the other links go on leaving them out: they would otherwise
-    /// send or download them all at once.
+    /// Stops synchronising one folder of several. The files stay on both sides, and the other links go on leaving them out:
+    /// they would otherwise send or download them all at once. The last folder goes with the account.
     /// </summary>
-    public async Task<(bool IsPasswordCleared, LinkProblem? Problem)> RemoveAsync(string name, CancellationToken cancellationToken) =>
-        await LoadAsync(name, cancellationToken).ConfigureAwait(false) is { Main.Length: > 0 }
+    public async Task<(bool IsPasswordCleared, LinkProblem? Problem)> RemoveAsync(string name, CancellationToken cancellationToken)
+    {
+        if (await LoadAsync(name, cancellationToken).ConfigureAwait(false) is not { HasFolder: true } profile)
+        {
+            return (false, new LinkProblem(LinkProblemKind.NotLinked, name));
+        }
+
+        var main = profile.Main.Length > 0 ? profile.Main : name;
+        var others = (await LoadAddedAsync(main, cancellationToken).ConfigureAwait(false)).Count(link => !string.Equals(link.Name, name, StringComparison.Ordinal));
+        if (others == 0 && (profile.Main.Length == 0 || await LoadAsync(main, cancellationToken).ConfigureAwait(false) is not { HasFolder: true }))
+        {
+            return (false, new LinkProblem(LinkProblemKind.LastFolder, profile.Folder));
+        }
+
+        return profile.Main.Length > 0
             ? await DisconnectAsync(name, cancellationToken).ConfigureAwait(false)
-            : (false, new LinkProblem(LinkProblemKind.NotLinked, name));
+            : (true, await RemoveMainFolderAsync(name, profile, cancellationToken).ConfigureAwait(false));
+    }
+
+    // The link stays without its folder: the others were added to it, and new ones need its account and its password.
+    private async Task<LinkProblem?> RemoveMainFolderAsync(string name, SyncProfile profile, CancellationToken cancellationToken)
+    {
+        if (await SetAsideAsync([name], profile, null, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return refused;
+        }
+
+        var state = places.StateFolder(name);
+        var alone = SyncSession.Reserve(state);
+        if (alone is null)
+        {
+            return new LinkProblem(LinkProblemKind.InUse);
+        }
+
+        await using (alone.ConfigureAwait(false))
+        {
+            using (var database = new SyncDatabase(Path.Combine(state, StateFiles.Database)))
+            {
+                database.ForgetAgreed(_ => true);
+            }
+
+            var account = new SyncProfile(profile.Server, profile.UserName, string.Empty, profile.Computer);
+            await account.SaveAsync(places.ProfileFile(name), cancellationToken).ConfigureAwait(false);
+        }
+
+        Forget(profile.Folder, SyncFolder.Release);
+        return null;
+    }
 
     /// <summary>What a folder of Tidhold holds, asked of the server, whatever the main link follows.</summary>
     /// <param name="main">Name of the main link.</param>
@@ -240,7 +311,7 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
     /// <summary>Opens a link to synchronise it.</summary>
     public async Task<(SyncSession? Session, LinkProblem? Problem)> OpenAsync(string name, Action<SyncStatus> onStatus, CancellationToken cancellationToken)
     {
-        if (await LoadAsync(name, cancellationToken).ConfigureAwait(false) is not { } profile)
+        if (await LoadAsync(name, cancellationToken).ConfigureAwait(false) is not { HasFolder: true } profile)
         {
             return (null, new LinkProblem(LinkProblemKind.NotLinked, name));
         }
@@ -263,12 +334,18 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
     /// <summary>Tries another app password, then keeps it, also for the links added to this one. None of them may be open.</summary>
     public async Task<LinkProblem?> ChangePasswordAsync(string name, string password, CancellationToken cancellationToken)
     {
-        if (await LoadAsync(name, cancellationToken).ConfigureAwait(false) is not { } profile)
+        var links = (await LoadAddedAsync(name, cancellationToken).ConfigureAwait(false)).ToList();
+        if (await LoadAsync(name, cancellationToken).ConfigureAwait(false) is { HasFolder: true } main)
+        {
+            links.Insert(0, (name, main));
+        }
+
+        if (links.Count == 0)
         {
             return new LinkProblem(LinkProblemKind.NotLinked, name);
         }
 
-        using var session = Open(name, profile, password, _ => { });
+        using var session = Open(links[0].Name, links[0].Profile, password, _ => { });
         if (session is null)
         {
             return new LinkProblem(LinkProblemKind.InUse);
@@ -280,7 +357,7 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
             return new LinkProblem(LinkProblemKind.OtherSpace);
         }
 
-        foreach (var link in (await LoadAddedAsync(name, cancellationToken).ConfigureAwait(false)).Select(link => link.Name).Prepend(name))
+        foreach (var link in links.Select(link => link.Name).Append(name).Distinct(StringComparer.Ordinal))
         {
             await KeepPasswordAsync(link, password, cancellationToken).ConfigureAwait(false);
         }
@@ -293,7 +370,7 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
     /// at once: deleted here, then taken back before a round, it would be deleted in Tidhold.
     /// </summary>
     public async Task<LinkProblem?> ExcludeAsync(string name, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, CancellationToken cancellationToken) =>
-        await LoadAsync(name, cancellationToken).ConfigureAwait(false) is { } profile
+        await LoadAsync(name, cancellationToken).ConfigureAwait(false) is { HasFolder: true } profile
             ? await KeepLeftOutAsync(name, profile with { ExcludedFolders = FolderPair.Merge(profile.ExcludedFolders, leftOut, takenBack) }, profile.ExcludedFolders, cancellationToken).ConfigureAwait(false)
             : new LinkProblem(LinkProblemKind.NotLinked, name);
 
@@ -340,7 +417,7 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
         foreach (var (added, _) in await LoadAddedAsync(name, cancellationToken).ConfigureAwait(false))
         {
             // One by one, as the user would: stopped in the middle, the main link still leaves their folders out.
-            var (isAddedCleared, problem) = await RemoveAsync(added, cancellationToken).ConfigureAwait(false);
+            var (isAddedCleared, problem) = await DisconnectAsync(added, cancellationToken).ConfigureAwait(false);
             if (problem is not null)
             {
                 return (false, problem);
@@ -350,12 +427,12 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
         }
 
         var profile = await LoadAsync(name, cancellationToken).ConfigureAwait(false);
-        if (await SetAsideAsync([name], profile, null, cancellationToken).ConfigureAwait(false) is { } refused)
+        var folder = profile is { HasFolder: true } ? profile.Folder : null;
+        if (await SetAsideAsync([name], folder is null ? null : profile, null, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return (false, refused);
         }
 
-        var folder = profile?.Folder;
         var state = places.StateFolder(name);
         var alone = SyncSession.Reserve(state);
         if (alone is null)
@@ -423,7 +500,7 @@ internal sealed partial class ProfileLinker(SyncPlaces places, SyncSettings sett
         }
 
         // Told from the folder, what is left out keeps its paths whatever the folder goes with. So does what the others took.
-        var released = name.Length > 0 ? TakenPaths.Released(name, profile, wanted, links) : [];
+        var released = name.Length > 0 && profile.HasFolder ? TakenPaths.Released(name, profile, wanted, links) : [];
         return (wanted with { ExcludedFolders = [.. FolderPair.Merge(profile.ExcludedFolders, pair.Excluded, pair.TakenBack).Union(released, StringComparer.OrdinalIgnoreCase)] }, null);
     }
 

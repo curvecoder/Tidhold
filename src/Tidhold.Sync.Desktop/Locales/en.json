@@ -181,6 +181,7 @@
     "remoteFolderNotValid": "“{0}” cannot be the name of a folder in Tidhold.",
     "remoteFolderShared": "{0} is already synchronised with {1}.",
     "remoteFolderIsFile": "{0} is a file in Tidhold. Choose a folder.",
+    "lastFolder": "{0} is the only synchronised folder. To stop everything, use “Stop synchronising” in the settings.",
     "fileNotValid": "{0} cannot be synchronised alone.",
     "serverFolderGone": "This folder is no longer in Tidhold."
   },

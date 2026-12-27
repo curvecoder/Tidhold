@@ -15,7 +15,8 @@ internal sealed class FolderCommands(ProfileLinker linker, LocalNames names, Tex
             return [];
         }
 
-        var all = (await linker.LoadAddedAsync(main, cancellationToken).ConfigureAwait(false)).Prepend((main, profile));
+        var all = (await linker.LoadAddedAsync(main, cancellationToken).ConfigureAwait(false)).AsEnumerable();
+        all = profile.HasFolder ? all.Prepend((main, profile)) : all;
         if (folder.Length == 0)
         {
             return [.. all];
@@ -23,7 +24,7 @@ internal sealed class FolderCommands(ProfileLinker linker, LocalNames names, Tex
 
         var wanted = Path.TrimEndingDirectorySeparator(LinkResolver.Resolve(Path.GetFullPath(folder)));
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        return [.. all.Where(link => string.Equals(link.Item2.Folder, wanted, comparison))];
+        return [.. all.Where(link => string.Equals(link.Profile.Folder, wanted, comparison))];
     }
 
     public async Task<LinkProblem?> RunAsync(SyncCommandLine command, CancellationToken cancellationToken)
@@ -37,7 +38,7 @@ internal sealed class FolderCommands(ProfileLinker linker, LocalNames names, Tex
 
             var pair = new FolderPair(command.Folder, command.RemoteFolder ?? string.Empty, command.Files) { Excluded = [.. command.Without.Select(path => RemotePaths.Read(path, names)).OfType<string>()] };
             var (_, refused) = await linker.AddAsync(command.Profile, pair, cancellationToken).ConfigureAwait(false);
-            return await TellAsync(refused, $"{command.Folder} is now synchronised with {command.RemoteFolder} in Tidhold.").ConfigureAwait(false);
+            return await TellAsync(refused, $"{command.Folder} is now synchronised with {(command.RemoteFolder is null or "/" ? "all the files" : command.RemoteFolder)} in Tidhold.").ConfigureAwait(false);
         }
 
         var links = await FindAsync(command.Profile, command.Folder, cancellationToken).ConfigureAwait(false);

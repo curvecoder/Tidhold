@@ -415,3 +415,5 @@
 - `FolderPair.Excluded` and `TakenBack` are now differences from the choices the link has. This replaces the whole list of T59.
 - One logo, the folder with a T, in `web/src/lib/icons.ts`. `favicon.svg` is checked against it, and `scripts/Render-AppIcons.ps1` draws the PNG files and `app.ico`.
 - Known: the interface and WebDAV show the date the server received a file, not its original date, which is kept in the database.
+- Any folder but the last can be removed, the first one too. Its profile stays without a folder (`SyncProfile.HasFolder`) and keeps the account.
+- Idea for later, set aside by the maintainer: show the original date of files in the interface and give it over WebDAV.

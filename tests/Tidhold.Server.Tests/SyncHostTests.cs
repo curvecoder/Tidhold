@@ -102,6 +102,27 @@ public sealed class SyncHostTests : IDisposable
     }
 
     [Fact]
+    public async Task Host_WhenTheFirstFolderIsRemoved_GoesOnWithTheOthers()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var pictures = Path.Combine(_place.FullName, "pictures");
+        Directory.CreateDirectory(pictures);
+        await using var host = Host(factory);
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await host.AddAsync(new FolderPair(pictures, "Pictures", []), Token);
+
+        (await host.RemoveAsync(SyncProfile.DefaultName)).Should().BeNull();
+
+        host.Links.Should().ContainSingle().Which.Profile.Folder.Should().Be(pictures);
+        host.Profile.Should().NotBeNull("the computer is still linked to the account");
+        await File.WriteAllTextAsync(Path.Combine(pictures, "a.jpg"), "one", Token);
+        await UntilAsync(() => host.Links[0].Changes.Any(change => string.Equals(change.Path, "a.jpg", StringComparison.Ordinal)));
+        (await host.BrowseAsync(string.Empty, Token)).Select(entry => entry.Name).Should().Contain("Pictures");
+    }
+
+    [Fact]
     public async Task Host_WhenLinksChangeWhileOthersRun_FollowsThem()
     {
         using var factory = new TidholdServerFactory();
@@ -184,6 +205,26 @@ public sealed class SyncHostTests : IDisposable
         await host.StartAsync(Token);
 
         host.Failure.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task Host_WhenAnAddedProfileIsDamaged_DoesNotSeemLinked()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        await using (var before = Host(factory))
+        {
+            await before.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        }
+
+        await File.WriteAllTextAsync(Places.ProfileFile("added"), "{ damaged", Token);
+        await using var host = Host(factory);
+
+        await host.StartAsync(Token);
+
+        host.Failure.Should().NotBeNullOrEmpty();
+        host.Profile.Should().BeNull("the window shows the failure on the page of a computer without a link");
     }
 
     /// <summary>A server that stops answering. It is given to several clients in turn, which each dispose it.</summary>

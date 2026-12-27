@@ -66,7 +66,7 @@
                                                     <MenuItem Header="{DynamicResource folders.open}" Command="{Binding Page.OpenCommand}" CommandParameter="{Binding}" />
                                                     <MenuItem Header="{DynamicResource folders.pause}" IsVisible="{Binding !IsPaused}" Command="{Binding Page.PauseOrResumeCommand}" CommandParameter="{Binding}" />
                                                     <MenuItem Header="{DynamicResource folders.resume}" IsVisible="{Binding IsPaused}" Command="{Binding Page.PauseOrResumeCommand}" CommandParameter="{Binding}" />
-                                                    <MenuItem Header="{DynamicResource folders.remove}" IsVisible="{Binding IsAdded}" Command="{Binding Page.AskToRemoveCommand}" CommandParameter="{Binding}" />
+                                                    <MenuItem Header="{DynamicResource folders.remove}" IsVisible="{Binding CanRemove}" Command="{Binding Page.AskToRemoveCommand}" CommandParameter="{Binding}" />
                                                 </MenuFlyout>
                                             </Button.Flyout>
                                         </Button>

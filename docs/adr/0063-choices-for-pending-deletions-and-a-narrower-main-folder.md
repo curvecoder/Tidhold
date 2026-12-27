@@ -54,6 +54,10 @@ may have left out more in the meantime.
 **An answer goes with what was shown.** In the window, it carries the places and the side that lost them. Other deletions,
 even as many, are asked about again. On the command line, only the number is known.
 
+**Any folder may be removed, the first one too.** The main link then keeps the account and the password without a folder,
+because the others were added to it. A new folder may then follow all the files and become the main one. The last folder cannot be removed alone: the account goes with it. A version before
+this one cannot read such a link.
+
 **What is left out is chosen before the first round**, from the files of both sides. The list showed only what Tidhold
 held, so a private folder could not be left out before it was sent.
 

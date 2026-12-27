@@ -16,9 +16,9 @@ namespace Tidhold.Sync.Desktop.Features.Folders;
 /// <param name="Icon">Icon of its kind.</param>
 /// <param name="IsTrouble">Whether it does not work.</param>
 /// <param name="IsPaused">Whether the user paused it.</param>
-/// <param name="IsAdded">Whether it may be removed alone.</param>
+/// <param name="CanRemove">Whether it may be removed. The last one goes with the account, in the settings.</param>
 /// <param name="Page">The page, whose commands the menu of the row runs.</param>
-public sealed record FolderRow(string Link, string Name, string Folder, string Remote, string State, IconKind Icon, bool IsTrouble, bool IsPaused, bool IsAdded, FoldersViewModel Page)
+public sealed record FolderRow(string Link, string Name, string Folder, string Remote, string State, IconKind Icon, bool IsTrouble, bool IsPaused, bool CanRemove, FoldersViewModel Page)
 {
     /// <summary>Name of the menu for a screen reader.</summary>
     public string Actions => UserText.Of("folders.actions", Name);
@@ -151,7 +151,7 @@ public sealed partial class FoldersViewModel : ObservableObject
             isFile ? IconCatalog.OfFile(profile.Files[0]) : IconKind.Folder,
             state.IsTrouble,
             link.IsPaused,
-            profile.Main.Length > 0,
+            _host.Links.Count > 1,
             this);
     }
 

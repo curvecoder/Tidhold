@@ -96,7 +96,8 @@ The menu of each line changes a link at any time:
   first, then give the new folder: nothing is sent or downloaded again.
 - **Pause:** the other folders go on. The pause ends the next time the application starts.
 - **Remove:** the folder is no longer synchronised, and its files stay on both sides. The other folders go on leaving
-  it out. To have it there again, change one of them and select it.
+  it out. To have it there again, change one of them and select it. You can remove the main folder too, as long as another one
+  is left. A folder added later may follow all your files again, if you leave **Folder in Tidhold** empty.
 
 ## Free space on the computer
 

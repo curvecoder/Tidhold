@@ -185,8 +185,11 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
         return Task.FromResult<LinkProblem?>(null);
     }
 
-    private IReadOnlyList<ISyncLink> ReadLinks() => Profile is null
-        ? []
+    /// <summary>False once the main folder was removed.</summary>
+    public bool HasMainFolder { get; init; } = true;
+
+    private IReadOnlyList<ISyncLink> ReadLinks() => Profile is null || !HasMainFolder
+        ? Added
         : [new SampleLink(SyncProfile.DefaultName, Profile, Status) { IsPaused = IsPaused, Changes = Changes, Progress = Progress, WaitsUntil = WaitsUntil }, .. Added];
 
     private static SyncProfile ProfileOf(string folder) => new(new UriBuilder(Uri.UriSchemeHttps, "cloud.example.org").Uri, "camille", folder, "PC") { Main = SyncProfile.DefaultName };

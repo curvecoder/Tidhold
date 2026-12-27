@@ -220,6 +220,32 @@ public sealed class PageTests
     });
 
     [Fact]
+    public Task Folders_WhenThereAreSeveral_LetAnyOfThemBeRemoved() => InEnglishAsync(() =>
+    {
+        var alone = new SampleHost();
+        var several = new SampleHost { Added = SampleHost.SeveralFolders };
+
+        new FoldersViewModel(alone, alone).Rows.Should().ContainSingle().Which.CanRemove.Should().BeFalse("the settings end the synchronisation");
+        new FoldersViewModel(several, several).Rows.Should().HaveCount(3).And.OnlyContain(row => row.CanRemove);
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenNoFolderFollowsEverything_MayDoSo() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { HasMainFolder = false, Added = SampleHost.SeveralFolders };
+        var editor = new FolderEditorViewModel(host, host, link: null, "D:/Home", [], () => { });
+        _ = editor.ReadAsync();
+
+        editor.RemoteFolder = string.Empty;
+
+        editor.SaveCommand.CanExecute(null).Should().BeTrue();
+        editor.RemoteDetail.Should().Contain("leave it empty");
+        editor.Content.Select(node => (node.Name, node.CanChoose)).Should().Contain([("Papiers", true), ("Photos", false)], "another link has the photos");
+        editor.SaveCommand.Execute(null);
+        host.Linked.Should().BeEquivalentTo(new { RemoteFolder = string.Empty, Files = Array.Empty<string>() });
+    });
+
+    [Fact]
     public Task FolderEditor_WhenALinkIsInsideTheFolder_LeavesItToThatLink() => InEnglishAsync(() =>
     {
         var home = SampleHost.Home("Documents");
@@ -257,8 +283,8 @@ public sealed class PageTests
     {
         var folders = SampleData.Folders;
 
-        folders.Rows.Select(row => (row.Name, row.Remote, row.IsAdded)).Should().Equal(
-            ("Tidhold", "With all your Tidhold files", false), ("Photos", "With Photos in Tidhold", true), ("Mots de passe.kdbx", "At the top of Tidhold", true));
+        folders.Rows.Select(row => (row.Name, row.Remote, row.CanRemove)).Should().Equal(
+            ("Tidhold", "With all your Tidhold files", true), ("Photos", "With Photos in Tidhold", true), ("Mots de passe.kdbx", "At the top of Tidhold", true));
         folders.AskToRemoveCommand.Execute(folders.Rows[1]);
         folders.Question.Should().Be("Stop synchronising Photos?");
         folders.RemoveCommand.Execute(null);

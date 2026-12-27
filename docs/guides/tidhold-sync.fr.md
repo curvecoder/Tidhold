@@ -101,7 +101,9 @@ Le menu de chaque ligne permet de faire évoluer une liaison à tout moment :
   déplacez d'abord les fichiers, puis indiquez le nouveau dossier : rien n'est envoyé ni téléchargé de nouveau.
 - **Mettre en pause :** les autres dossiers continuent. La pause prend fin au prochain démarrage de l'application.
 - **Retirer :** le dossier n'est plus synchronisé, et ses fichiers restent des deux côtés. Les autres dossiers
-  continuent de le laisser de côté. Pour l'y retrouver, cochez-le de nouveau en modifiant l'un d'eux.
+  continuent de le laisser de côté. Pour l'y retrouver, cochez-le de nouveau en modifiant l'un d'eux. Vous
+  pouvez aussi retirer le dossier principal, tant qu'il en reste un autre. Un
+  dossier ajouté ensuite pourra de nouveau suivre tous vos fichiers, si vous laissez **Dossier dans Tidhold** vide.
 
 ## Libérer de la place sur l'ordinateur
 
