@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
   import { apiPath, type ApiClient } from '../lib/api'
   import type { RestoredEntry, TrashEntry, TrashListing } from '../lib/contracts'
   import { formatSize, parentOf } from '../lib/files'
@@ -8,7 +7,9 @@
   import { t, tn } from '../lib/i18n.svelte'
   import { hrefOf } from '../lib/router'
   import { deletedWhat, expiryText, isCollection, placeText } from '../lib/trash'
+  import { trashDeletions, wholeTrash } from '../lib/deletions.svelte'
   import { Task } from '../lib/task.svelte'
+  import DeletionStatus from '../components/DeletionStatus.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import Icon from '../components/Icon.svelte'
   import KindIcon from '../components/KindIcon.svelte'
@@ -20,16 +21,27 @@
   let listing = $state<TrashListing | null>(null)
   let restored = $state<RestoredEntry | null>(null)
   const loading = new Task()
+  // Apart from the loading: reading the list again after a refused restore must not wipe its message.
+  const acting = new Task()
+  const deleting = $derived(trashDeletions.names)
+  const emptying = $derived(trashDeletions.has(wholeTrash))
+
+  // Two readings may cross after two deletions: the older one would bring back an entry that is gone.
+  let readings = 0
 
   async function load() {
+    const reading = ++readings
     await loading.run(async () => {
-      listing = await api.get<TrashListing>('/api/trash')
+      const read = await api.get<TrashListing>('/api/trash')
+      if (reading === readings) {
+        listing = read
+      }
     })
   }
 
   async function restore(entry: TrashEntry) {
     restored = null
-    await loading.run(async () => {
+    await acting.run(async () => {
       restored = await api.post<RestoredEntry>(`${apiPath('trash', entry.id)}/restore`)
     })
     await load()
@@ -43,10 +55,7 @@
       message: t('confirm.irreversible'),
       confirmLabel: t('trash.delete'),
       danger: true,
-      run: async () => {
-        await loading.run(() => api.delete(apiPath('trash', entry.id)))
-        await load()
-      },
+      run: () => trashDeletions.run(entry.id, entry.name, () => api.delete(apiPath('trash', entry.id))),
     })
   }
 
@@ -56,25 +65,32 @@
       message: t('confirm.irreversible'),
       confirmLabel: t('trash.empty'),
       danger: true,
-      run: async () => {
+      run: () => {
         restored = null
-        await loading.run(() => api.delete('/api/trash'))
-        await load()
+        return trashDeletions.run(wholeTrash, '', () => api.delete('/api/trash'))
       },
     })
   }
 
-  onMount(() => {
+  // Read at first, then after each deletion, also one started before the user went to another screen and came back.
+  $effect(() => {
+    trashDeletions.onEnd = load
     void load()
+    return () => {
+      trashDeletions.onEnd = null
+      trashDeletions.forgetErrors()
+    }
   })
 </script>
 
 <div class="toolbar">
   <h2>{t('trash.title')}</h2>
   {#if listing !== null && listing.items.length > 0}
-    <button type="button" class="danger" onclick={empty}>{t('trash.empty')}</button>
+    <button type="button" class="danger" disabled={deleting.length > 0} onclick={empty}>{emptying ? t('trash.emptying') : t('trash.empty')}</button>
   {/if}
 </div>
+<DeletionStatus deletions={trashDeletions} message={emptying ? t('trash.emptying') : deleting.length === 0 ? '' : t('entry.deleting-names', { names: deleting.join(', ') })} />
+<ErrorText message={acting.error} />
 <ErrorText message={loading.error} />
 
 {#if restored !== null}
@@ -119,10 +135,14 @@
               <span class="expiry">{expiryText(entry.expiresAt, new Date())}</span>
             </td>
             <td>
+              {#if emptying || trashDeletions.has(entry.id)}
+                <span class="deleting">{t('entry.deleting')}</span>
+              {:else}
               <div class="actions">
                 <button type="button" class="secondary" onclick={() => restore(entry)} aria-label={t('trash.restore-label', { name: entry.name })}>{t('trash.restore')}</button>
                 <button type="button" class="danger" onclick={() => deleteForever(entry)} aria-label={t('trash.delete-label', { name: entry.name })}>{t('trash.delete')}</button>
               </div>
+              {/if}
             </td>
           </tr>
         {/each}
@@ -152,6 +172,13 @@
     display: block;
     color: var(--muted);
     font-size: 13px;
+  }
+
+  .deleting {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+    text-align: right;
   }
 
   .details {

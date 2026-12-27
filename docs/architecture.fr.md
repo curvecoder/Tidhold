@@ -514,6 +514,9 @@ Aucune modification n'est acceptée sans être passée par `./verify.ps1`. Voici
    projets de test .NET, en mesurant la couverture.
 6. Il envoie les résultats à SonarQube et attend la Quality Gate, qui doit réussir.
 
+GitHub lance le même script, sans SonarQube, à chaque envoi sur `main` et pour chaque pull request
+([ADR 0065](adr/0065-verification-on-github.md)).
+
 | Suite | Ce qu'elle couvre |
 |-------|-------------------|
 | `tests/Tidhold.Server.Tests` | Le serveur, par des tests unitaires et des tests d'intégration avec `WebApplicationFactory`, sur un dossier de données jetable : autorisation des routes, protection de la connexion, fichiers, partages, liens, WebDAV, aperçus avec un faux bac à sable et un faux LibreOffice, réglages, santé. |

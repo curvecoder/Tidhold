@@ -183,7 +183,8 @@ The search field of the top bar finds files and folders whose name holds the tex
 | `Tidhold:Search:MinimumQueryLength` | `2` | Fewest characters searched, between 1 and 255. |
 | `Tidhold:Search:MaximumQueryLength` | `255` | Most characters searched, between the minimum and 255. |
 | `Tidhold:Search:MaximumResults` | `200` | Most results returned, between 1 and 10000. The answer says when more were found. |
-| `Tidhold:Search:MaximumScannedEntries` | `200000` | Most files and folders read for one search, between 1 and 10000000. The answer says when the search stopped early. |
+| `Tidhold:Search:MaximumScannedEntries` | `1000000` | Most files and folders read for one search, between 1 and 10000000. The answer says when the search stopped early. |
+| `Tidhold:Search:MaximumConcurrentPerUser` | `3` | Searches one user may run at the same time, between 1 and 100. More are refused with 429. |
 
 ## Versions
 

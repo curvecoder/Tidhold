@@ -59,6 +59,7 @@ internal static class FilesRegistration
         services.AddScoped<UploadLeftoverCleaner>();
         services.AddScoped<ComposedNamesUpgrade>();
         services.AddSingleton<UploadSlots>();
+        services.AddSingleton<SearchSlots>();
         services.AddSingleton<DirectorySearchLimiter>();
 
         // Registered after the database, so that the migrations have run when it reads the locations. The disks are marked
@@ -119,6 +120,7 @@ internal static class FilesRegistration
             .Validate(options => options.MaximumQueryLength is >= 1 and <= 255 && options.MaximumQueryLength >= options.MinimumQueryLength, $"The setting {search}:MaximumQueryLength must be between {search}:MinimumQueryLength and 255.")
             .Validate(options => options.MaximumResults is >= 1 and <= 10000, $"The setting {search}:MaximumResults must be between 1 and 10000.")
             .Validate(options => options.MaximumScannedEntries is >= 1 and <= 10000000, $"The setting {search}:MaximumScannedEntries must be between 1 and 10000000.")
+            .Validate(options => options.MaximumConcurrentPerUser is >= 1 and <= 100, $"The setting {search}:MaximumConcurrentPerUser must be between 1 and 100.")
             .ValidateOnStart();
         const string versions = VersionsOptions.SectionName;
         services.AddOptions<VersionsOptions>()

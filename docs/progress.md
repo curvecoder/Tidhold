@@ -426,3 +426,7 @@
 - T62: `tidholdctl update` alone runs the `get-tidhold.sh` of the installed release, which hands over to the one of the new release once it is checked (ADR 0064). An older "latest" is refused before any change (`can-update-to`, asked by the script). Tested in a container by `scripts/Test-Install.ps1`.
 - T63: in Tidhold Sync, a change of a folder closes only the links whose left-out paths change. `ProfileLinker` asks for it through its `release` callback. Profiles are read and written one at a time. A main folder that follows everything always restarts when a folder is added.
 - T63: the first page has a line for each folder that moves files, and the Folders page shows the state and the progress of each one (`FolderActivity`).
+- T64: `web/src/lib/deletions.svelte.ts` keeps the running deletions for the page, not for a screen, and is reset at sign-out. An independent review found that a refusal was lost when the user had changed screen, and that the focus was lost.
+- T65: the slow comparison without accents runs only when the text or the name is not plain ASCII.
+- T66 and T67 come from a review by Antigravity, checked against the code. Set aside, being recorded choices: no index for the search, no expansion of repeated events on the server, one process.
+- T67: the workflow was never run. The browser tests on Ubuntu are the unknown part (certificate trusted by Chromium).

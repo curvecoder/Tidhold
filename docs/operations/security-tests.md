@@ -274,6 +274,10 @@ authorization matrix calls it on every route: read those as not measured, not as
 links, WebDAV, installation and updates) with one brief: find a way in. Each finding becomes a test that fails before
 the fix.
 
+**Blind review.** Before each minor or major release, another AI model than the one that writes the code reads all of it,
+without the documentation. The angle changes each time: security, data loss, requests at the same moment, failures of the
+disk or the network. Each finding is checked in the code before anything is changed.
+
 ## Testing WebDAV with a real client
 
 `scripts/Test-WebDavClient.ps1` runs rclone, a real WebDAV client, against a throwaway server in Docker. It covers what the

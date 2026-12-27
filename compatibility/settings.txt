@@ -246,6 +246,7 @@ Tidhold:Releases:StopCommand
 Tidhold:ReverseProxy:ForwardLimit
 Tidhold:ReverseProxy:KnownNetworks
 Tidhold:ReverseProxy:KnownProxies
+Tidhold:Search:MaximumConcurrentPerUser
 Tidhold:Search:MaximumQueryLength
 Tidhold:Search:MaximumResults
 Tidhold:Search:MaximumScannedEntries

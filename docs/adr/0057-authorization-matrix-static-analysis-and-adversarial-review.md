@@ -31,6 +31,11 @@ Four layers are added.
 - **Adversarial review**: before each release, independent reviews read one area each (sign-in, files and shares,
   public links, WebDAV, installation and updates) with the brief to find a way in. Each finding becomes a test that fails
   before the fix.
+- **Blind review** (added 2026-12-27): before each minor or major release, another AI model than the one that writes the
+  code reads all of it, without its documentation or an explanation of its choices. The angle changes each time: security,
+  data loss, requests at the same moment, failures of the disk or the network. Reviews of one change or one area had
+  missed defects that sit between two parts, and shared the assumptions of the author. Such a review also reports false
+  defects, so each one is checked in the code before anything changes, and set aside in writing when it does not hold.
 
 ## Alternatives Considered
 

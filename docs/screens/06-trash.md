@@ -24,6 +24,8 @@
   brings one back to **Calendars and contacts** with everything in it and its shares. If you made another one with the
   same name meanwhile, it comes back with a number, such as `Family (2)`. The apps that sync it download it again in full.
 - The trash counts in your storage. Empty it to free space.
+- Deleting thousands of files for good takes a while. The line says **Deleting…** until it is done, and you can go on with
+  something else in Tidhold meanwhile.
 
 ---
 

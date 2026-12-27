@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
@@ -33,6 +35,7 @@ internal static class FileSearchEndpoints
         UserManager<TidholdUser> users,
         FileAccessPolicy policy,
         ShareCatalog catalog,
+        SearchSlots slots,
         IOptions<SearchOptions> options)
     {
         var limits = options.Value;
@@ -50,34 +53,68 @@ internal static class FileSearchEndpoints
             return TypedResults.Unauthorized();
         }
 
-        var search = new Search(text, limits, context.RequestAborted);
-        var home = await policy.AuthorizeAsync(userId, FileSpace.Home, RelativePath.Root, SpaceAccess.Read, context.RequestAborted).ConfigureAwait(false);
-        if (home.Grant is { } homeGrant)
+        using var slot = slots.TryTake(userId, limits.MaximumConcurrentPerUser);
+        if (slot is null)
         {
-            search.Walk(homeGrant.FullPath, path => new SearchPlace(null, null, null, path));
+            return TypedResults.Problem(
+                $"You already run {limits.MaximumConcurrentPerUser} searches. Wait for one to finish.",
+                statusCode: StatusCodes.Status429TooManyRequests,
+                title: "Too many searches at once.");
         }
 
-        foreach (var share in await catalog.IncomingAsync(userId, context.RequestAborted).ConfigureAwait(false))
+        var places = await PlacesAsync(userId, policy, catalog, context.RequestAborted).ConfigureAwait(false);
+
+        // Reading the names of a large home takes seconds and never waits: on a thread of its own, or the few threads that
+        // answer the other requests of a small server would be kept busy.
+        var search = new Search(text, limits, context.RequestAborted);
+        await Task.Factory.StartNew(
+            () => places.ForEach(place => search.Walk(place.Root, place.PlaceOf)),
+            context.RequestAborted,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default).ConfigureAwait(false);
+        return TypedResults.Ok(new SearchAnswer(search.Results, search.Truncated));
+    }
+
+    // The home, then each folder shared with the user, through the same policy as every file request.
+    private static async Task<List<(string Root, Func<string, SearchPlace> PlaceOf)>> PlacesAsync(
+        Guid userId, FileAccessPolicy policy, ShareCatalog catalog, CancellationToken cancellationToken)
+    {
+        var places = new List<(string Root, Func<string, SearchPlace> PlaceOf)>();
+        var home = await policy.AuthorizeAsync(userId, FileSpace.Home, RelativePath.Root, SpaceAccess.Read, cancellationToken).ConfigureAwait(false);
+        if (home.Grant is { } homeGrant)
         {
-            var decision = await policy.AuthorizeAsync(userId, FileSpace.Share(share.Id), RelativePath.Root, SpaceAccess.Read, context.RequestAborted).ConfigureAwait(false);
+            places.Add((homeGrant.FullPath, path => new SearchPlace(null, null, null, path)));
+        }
+
+        foreach (var share in await catalog.IncomingAsync(userId, cancellationToken).ConfigureAwait(false))
+        {
+            var decision = await policy.AuthorizeAsync(userId, FileSpace.Share(share.Id), RelativePath.Root, SpaceAccess.Read, cancellationToken).ConfigureAwait(false);
             if (decision.Grant is { } grant)
             {
-                search.Walk(grant.FullPath, path => new SearchPlace(share.Id, share.Name, share.OwnerName, path));
+                places.Add((grant.FullPath, path => new SearchPlace(share.Id, share.Name, share.OwnerName, path)));
             }
         }
 
-        return TypedResults.Ok(new SearchAnswer(search.Results, search.Truncated));
+        return places;
     }
 
     private sealed record SearchPlace(Guid? Share, string? ShareName, string? OwnerName, string Path);
 
     private sealed class Search(string text, SearchOptions limits, CancellationToken cancellationToken)
     {
+        private static readonly CompareInfo Names = CultureInfo.InvariantCulture.CompareInfo;
+
+        private readonly bool _isPlainText = Ascii.IsValid(text);
         private int scanned;
 
         public List<SearchResult> Results { get; } = [];
 
         public bool Truncated { get; private set; }
+
+        // "ete" finds "Été". The comparison that ignores accents is slow, and useless between two plain names: most of them are.
+        private bool Matches(string name) =>
+            name.Contains(text, StringComparison.OrdinalIgnoreCase)
+            || (!(_isPlainText && Ascii.IsValid(name)) && Names.IndexOf(name, text, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
 
         public void Walk(string root, Func<string, SearchPlace> placeOf)
         {
@@ -95,7 +132,7 @@ internal static class FileSearchEndpoints
                     return;
                 }
 
-                if (!entry.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
+                if (!Matches(entry.Name))
                 {
                     continue;
                 }
@@ -106,9 +143,20 @@ internal static class FileSearchEndpoints
                     return;
                 }
 
+                if (ResultOf(root, entry, placeOf) is { } result)
+                {
+                    Results.Add(result);
+                }
+            }
+        }
+
+        private static SearchResult? ResultOf(string root, FileSystemInfo entry, Func<string, SearchPlace> placeOf)
+        {
+            try
+            {
                 var relative = Path.GetRelativePath(root, entry.FullName).Replace(Path.DirectorySeparatorChar, '/');
                 var place = placeOf(relative);
-                Results.Add(new SearchResult(
+                return new SearchResult(
                     place.Share,
                     place.ShareName,
                     place.OwnerName,
@@ -116,7 +164,12 @@ internal static class FileSearchEndpoints
                     entry.Name,
                     entry is DirectoryInfo,
                     entry is FileInfo file ? file.Length : null,
-                    new DateTimeOffset(entry.LastWriteTimeUtc, TimeSpan.Zero)));
+                    new DateTimeOffset(entry.LastWriteTimeUtc, TimeSpan.Zero));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Deleted or closed to the server since its folder was read. The other results still help.
+                return null;
             }
         }
     }

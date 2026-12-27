@@ -224,6 +224,10 @@ public sealed class FilesPage(IPage page) : BasePage(page)
     public Task EnqueueAsync(string name) =>
         Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Add {name} to the queue", Exact = true }).ClickAsync();
 
+    /// <summary>The row of an entry, with its actions or what is happening to it.</summary>
+    public ILocator Row(string name) =>
+        Page.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { Has = FolderLink(name).Or(FileLink(name)) });
+
     /// <summary>Deletes an entry and answers the question the screen asks first. The entry goes to the trash.</summary>
     public async Task DeleteAsync(string name)
     {

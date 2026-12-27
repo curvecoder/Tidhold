@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using Microsoft.Playwright;
 using Tidhold.Tests.E2E.Pages;
 using static Microsoft.Playwright.Assertions;
@@ -56,6 +57,96 @@ public sealed class TrashFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
         await trash.EmptyAsync();
 
         await Expect(trash.Page.GetByText("The trash is empty.")).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task DeleteForGood_WhileTheEntryIsBeingDeleted_ShowsItAndTakesItsActionsAway()
+    {
+        var (files, _) = await OpenOwnFolderAsync();
+        var name = UniqueName();
+        await files.UploadAsync(name, [8]);
+        await DeleteAsync(files, name);
+        var trash = await TrashPage.OpenAsync(files.Page, fixture.BaseAddress);
+        await using var requests = await HeldRequests.OfDeletesAsync(files.Page, "**/api/trash/*");
+
+        await trash.DeleteForeverAsync(name);
+
+        await Expect(trash.Row(name)).ToContainTextAsync("Deleting…");
+        await Expect(trash.Row(name).GetByRole(AriaRole.Button)).ToHaveCountAsync(0);
+        await Expect(trash.EmptyButton).ToBeDisabledAsync();
+        await Expect(trash.Announcement).ToHaveTextAsync($"Deleting {name}…");
+        await Expect(trash.Announcement).ToBeFocusedAsync();
+        requests.Release();
+        await Expect(trash.Row(name)).ToHaveCountAsync(0);
+        requests.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Empty_WhileTheTrashIsBeingEmptied_StillShowsItAfterAnotherPageWasOpened()
+    {
+        var (files, _) = await OpenOwnFolderAsync();
+        var name = UniqueName();
+        await files.UploadAsync(name, [9]);
+        await DeleteAsync(files, name);
+        var trash = await TrashPage.OpenAsync(files.Page, fixture.BaseAddress);
+        await Expect(trash.Row(name)).ToHaveCountAsync(1);
+        await using var requests = await HeldRequests.OfDeletesAsync(files.Page, "**/api/trash");
+        await trash.EmptyAsync();
+        await Expect(trash.EmptyingButton).ToBeDisabledAsync();
+        await Expect(trash.Row(name).GetByRole(AriaRole.Button)).ToHaveCountAsync(0);
+
+        // Only the part after # changes, so the interface is not loaded again and keeps what it is doing.
+        await FilesPage.OpenAsync(files.Page, fixture.BaseAddress);
+        await TrashPage.OpenAsync(files.Page, fixture.BaseAddress);
+
+        await Expect(trash.EmptyingButton).ToBeDisabledAsync();
+        requests.Release();
+        await Expect(trash.Page.GetByText("The trash is empty.")).ToBeVisibleAsync();
+        requests.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task DeleteForGood_WhenTheServerRefuses_KeepsTheMessageOnScreen()
+    {
+        var (files, _) = await OpenOwnFolderAsync();
+        var name = UniqueName();
+        await files.UploadAsync(name, [10]);
+        await DeleteAsync(files, name);
+        var trash = await TrashPage.OpenAsync(files.Page, fixture.BaseAddress);
+
+        // The first reading of the list is over, so that the one waited for below is the one after the refusal.
+        await Expect(trash.Row(name)).ToHaveCountAsync(1);
+        await using var requests = await HeldRequests.OfDeletesAsync(files.Page, "**/api/trash/*");
+        await trash.DeleteForeverAsync(name);
+        var reloaded = trash.Page.WaitForResponseAsync(response => response.Url.EndsWith("/api/trash", StringComparison.Ordinal));
+
+        requests.Refuse();
+        await reloaded;
+
+        await Expect(trash.Row(name).GetByRole(AriaRole.Button)).ToHaveCountAsync(2);
+        await Expect(trash.Page.GetByRole(AriaRole.Alert)).ToContainTextAsync("A file could not be deleted.");
+    }
+
+    [Fact]
+    public async Task Empty_WhenTheServerRefusesWhileAnotherPageIsOpen_ShowsTheMessageOnReturn()
+    {
+        var (files, _) = await OpenOwnFolderAsync();
+        var name = UniqueName();
+        await files.UploadAsync(name, [11]);
+        await DeleteAsync(files, name);
+        var trash = await TrashPage.OpenAsync(files.Page, fixture.BaseAddress);
+        await using var requests = await HeldRequests.OfDeletesAsync(files.Page, "**/api/trash");
+        await trash.EmptyAsync();
+        await Expect(trash.EmptyingButton).ToBeDisabledAsync();
+        await FilesPage.OpenAsync(files.Page, fixture.BaseAddress);
+        var refused = trash.Page.WaitForResponseAsync(response => response.Status == 409);
+
+        requests.Refuse();
+        await refused;
+        await TrashPage.OpenAsync(files.Page, fixture.BaseAddress);
+
+        await Expect(trash.Page.GetByRole(AriaRole.Alert)).ToContainTextAsync("A file could not be deleted.");
+        await Expect(trash.EmptyButton).ToBeEnabledAsync();
     }
 
     [Fact]

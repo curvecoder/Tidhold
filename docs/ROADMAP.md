@@ -75,4 +75,11 @@
 | T61 | Tidhold Sync, choices for pending deletions (ADR 0063): keep the files without synchronising them, or put them back, with the names of the folders concerned. The main folder may go with one folder of Tidhold instead of all of them. Local files and folders are left out before they are sent, a linked folder may be inside another one, and Tidhold has one logo | done (ADR 0063) |
 | T62 | One command to update (ADR 0064): `tidholdctl update` alone finds, checks and installs the latest release, with the script of that release | done |
 | T63 | Several folders at once in Tidhold Sync (ADR 0061): each one shows its own state and current file, and a change stops only the folders it concerns | done |
+| T64 | Deletions that show: files and trash say what is being deleted, a second click does nothing, and a refusal is told even after the user went to another screen | done |
+| T65 | Search that ignores accents and reads up to a million entries, without holding the threads of the other requests (ADR 0030) | done |
+| T66 | After an outside review: the architecture rules cover Tidhold Sync, which takes the time from its clock. A partial file that cannot be deleted no longer hides the answer of an upload | done |
+| T67 | Verification on GitHub for each push and pull request (ADR 0065) | written, first run after the next push |
+| T68 | From a second outside review, checked against the code: a calendar import that cannot exhaust the memory of the server | planned |
+| T69 | From the same review: a detached disk raises the health alert, signing out never waits for the service worker, a replaced file cannot pass the quota, a failed database restore leaves the previous database in use, returning a setting to its default is checked first | planned |
+| T70 | From the same review: messages read only while the conversation is on screen, passkeys removed with the password, the owner's quota kept out of shares, WebDAV moves checked before the destination is replaced, imported files closed to other accounts, one finding per place in the ZAP reports, changes read in one query. Its other findings are checked one by one, then corrected or set aside with the reason | planned |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

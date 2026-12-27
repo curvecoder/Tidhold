@@ -15,5 +15,8 @@ internal sealed class SearchOptions
     public int MaximumResults { get; init; } = 200;
 
     /// <summary>Files and folders read at most for one search, so that a large home cannot keep the disk busy.</summary>
-    public int MaximumScannedEntries { get; init; } = 200000;
+    public int MaximumScannedEntries { get; init; } = 1000000;
+
+    /// <summary>Searches one user may run at the same time. More are refused with 429.</summary>
+    public int MaximumConcurrentPerUser { get; init; } = 3;
 }

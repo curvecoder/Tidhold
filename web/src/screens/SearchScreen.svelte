@@ -18,17 +18,27 @@
 
   $effect(() => {
     const text = query
+    // A search of a large home may end after the one that replaced it: only the last one asked is shown.
+    let current = true
     answer = null
     void loading.run(async () => {
-      answer = await api.get<SearchAnswer>(`/api/files/search?q=${encodeURIComponent(text)}`)
+      const found = await api.get<SearchAnswer>(`/api/files/search?q=${encodeURIComponent(text)}`)
+      if (current) {
+        answer = found
+      }
     })
+    return () => (current = false)
   })
 </script>
 
 <h2>{t('search.title', { query })}</h2>
 <ErrorText message={loading.error} />
 
-{#if answer !== null}
+{#if answer === null}
+  {#if !loading.error}
+    <p class="muted" role="status">{t('search.running')}</p>
+  {/if}
+{:else}
   {#if answer.results.length === 0}
     <p class="muted">{t('search.none')}</p>
   {:else}

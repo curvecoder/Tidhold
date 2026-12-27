@@ -13,10 +13,16 @@ are out of scope.
 ## Decision
 
 `GET /api/files/search?q=` walks the user's home, then each folder shared with them, through the same access policy as
-every file request, and returns the files and folders whose name holds the text, whatever its case. Links are not
+every file request, and returns the files and folders whose name holds the text, whatever its case and its accents: "ete"
+finds "Été". Links are not
 followed. The walk stops after `Tidhold:Search:MaximumScannedEntries` entries or `MaximumResults` results and says so.
 The text must be between `MinimumQueryLength` and `MaximumQueryLength` characters. The top bar holds the search field.
 A result opens the folder that holds it.
+
+The walk has a thread of its own, so that a long one does not hold the threads that answer the other requests, and a user
+runs `MaximumConcurrentPerUser` searches at most at once. The limit
+of entries went from 200,000 to 1,000,000 on 2026-12-27, after a first home of 450,000 files. Reading the names of 250,000
+files took 2 to 4 seconds on the development computer.
 
 ## Alternatives Considered
 

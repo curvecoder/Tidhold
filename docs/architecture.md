@@ -443,6 +443,9 @@ each held by a test that fails the build:
    certificate is trusted.
 6. Send the results to SonarQube and wait for the quality gate, which must pass.
 
+GitHub runs the same script without SonarQube for each push to `main` and each pull request
+([ADR 0065](adr/0065-verification-on-github.md)).
+
 | Suite | What it covers |
 |-------|----------------|
 | `tests/Tidhold.Server.Tests` | Unit tests and integration tests of the server through `WebApplicationFactory`, on a throwaway data folder: authorization of the routes, sign-in protections, files, shares, links, WebDAV, previews with a fake sandbox and a fake LibreOffice, settings, health. |

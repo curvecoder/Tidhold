@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Tidhold.Server.Files;
 using Xunit;
 
 namespace Tidhold.Server.Tests;
@@ -26,6 +28,23 @@ public sealed class FileSearchTests
         result.GetProperty("isFolder").GetBoolean().Should().BeFalse();
         result.GetProperty("share").ValueKind.Should().Be(JsonValueKind.Null);
         answer.GetProperty("truncated").GetBoolean().Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("ete", "Été à la mer.txt")]
+    [InlineData("ÉTÉ", "ete.txt")]
+    [InlineData("garcon", "Garçon.txt")]
+    [InlineData("a la m", "Été à la mer.txt")]
+    public async Task Search_WhenOnlyTheAccentsDiffer_ReturnsTheEntry(string text, string name)
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        (await ana.UploadAsync(name)).Dispose();
+        (await ana.UploadAsync("notes.txt")).Dispose();
+
+        var answer = await ana.GetJsonAsync($"/api/files/search?q={Uri.EscapeDataString(text)}");
+
+        answer.GetProperty("results").EnumerateArray().Should().ContainSingle().Which.GetProperty("name").GetString().Should().Be(name);
     }
 
     [Fact]
@@ -97,6 +116,37 @@ public sealed class FileSearchTests
 
         answer.GetProperty("results").GetArrayLength().Should().Be(2);
         answer.GetProperty("truncated").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public void TryTake_WhenTheUserRunsTheMostSearchesAllowed_RefusesUntilOneEnds()
+    {
+        var slots = new SearchSlots();
+        var user = Guid.NewGuid();
+        var running = slots.TryTake(user, maximum: 1);
+
+        var second = slots.TryTake(user, maximum: 1);
+        var other = slots.TryTake(Guid.NewGuid(), maximum: 1);
+        running?.Dispose();
+
+        second.Should().BeNull();
+        other.Should().NotBeNull();
+        slots.TryTake(user, maximum: 1).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Search_WhenTheUserRunsTheMostSearchesAllowed_Returns429()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var slots = factory.Services.GetRequiredService<SearchSlots>();
+        using var first = slots.TryTake(ana.UserId, maximum: 3);
+        using var second = slots.TryTake(ana.UserId, maximum: 3);
+        using var third = slots.TryTake(ana.UserId, maximum: 3);
+
+        using var response = await ana.Api.Client.GetAsync(new Uri("/api/files/search?q=note", UriKind.Relative), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
     }
 
     [Fact]

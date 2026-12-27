@@ -6,6 +6,9 @@ public abstract class BasePage(IPage page)
 {
     public IPage Page { get; } = page ?? throw new ArgumentNullException(nameof(page));
 
+    /// <summary>What a screen says to a screen reader while it deletes something, and where the focus waits meanwhile.</summary>
+    public ILocator Announcement => Page.GetByTestId("deletion-status");
+
     /// <summary>The question the app asks in its own dialog before it removes or cuts something.</summary>
     public ILocator Confirmation => Page.GetByRole(AriaRole.Alertdialog);
 

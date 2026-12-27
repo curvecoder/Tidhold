@@ -13,8 +13,8 @@
 
 ## Remarques
 
-- La recherche regarde les noms, pas le contenu des fichiers. Vous pouvez écrire en majuscules ou en minuscules, le
-  résultat est le même.
+- La recherche regarde les noms, pas le contenu des fichiers. Majuscules et accents ne comptent pas :
+  `ete` trouve aussi `Été`.
 - Elle couvre vos fichiers et les dossiers partagés avec vous.
 - Saisissez au moins 2 caractères. L'écran affiche 200 résultats au maximum. S'il indique que la recherche s'est arrêtée
   avant la fin, saisissez un nom plus précis. Voir [Recherche](../configuration.fr.md#recherche) dans la référence de la

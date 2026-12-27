@@ -90,7 +90,8 @@ modifier.
 - Tidhold vous demande confirmation avant de supprimer un élément, et avant de fermer l'éditeur si vous n'avez pas
   enregistré vos modifications. Pour en rester là, cliquez sur **Annuler** ou appuyez sur <kbd>Échap</kbd>.
 - Un fichier supprimé n'est pas perdu : il va dans votre corbeille. S'il se trouvait dans un dossier que l'on partage
-  avec vous, il va dans la corbeille de la personne qui l'a partagé.
+  avec vous, il va dans la corbeille de la personne qui l'a partagé. Pour un gros dossier, la ligne affiche
+  **Suppression en cours…** jusqu'à la fin.
 - Un nom ne peut pas contenir `< > : " | ? *` ni finir par un point ou un espace. Vous pourrez ainsi copier vos fichiers
   sur n'importe quel disque.
 - Dans un dossier partagé avec vous en **Peut consulter**, les boutons de modification n'apparaissent pas. L'écran vous

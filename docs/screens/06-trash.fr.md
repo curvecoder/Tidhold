@@ -25,6 +25,8 @@
   en avez créé un autre du même nom entre-temps, celui que vous restaurez revient avec un numéro, par exemple
   `Famille (2)`. Les applications qui le synchronisent le téléchargent de nouveau en entier.
 - Ce qui se trouve dans la corbeille occupe votre espace de stockage. Videz-la pour libérer de la place.
+- Supprimer définitivement des milliers de fichiers prend du temps. La ligne affiche **Suppression en cours…** jusqu'à la
+  fin. Vous pouvez continuer à utiliser Tidhold en attendant.
 
 ---
 

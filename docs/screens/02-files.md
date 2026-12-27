@@ -84,7 +84,7 @@ with the right **Can view**, the editor shows the file without letting you chang
 - Before deleting, Tidhold asks in a window of its own. **Cancel** or <kbd>Esc</kbd> leaves everything as it was. The
   same window asks before you close the editor with unsaved changes.
 - Deleting never destroys a file at once. It goes to your trash. In a folder someone shared with you, it goes to the
-  trash of the person who shared it.
+  trash of the person who shared it. For a large folder, the line says **Deleting…** until it is done.
 - Names cannot hold `< > : " | ? *` and cannot end with a dot or a space, so that the files can be copied to any disk.
 - In a folder shared with you with the right **Can view**, the buttons that change something are hidden and the screen
   says that changes are not allowed.

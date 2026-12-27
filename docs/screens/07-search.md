@@ -13,7 +13,8 @@
 
 ## Notes
 
-- The search looks at names only, not at the content of files. Upper and lower case do not matter.
+- The search looks at names only, not at the content of files. Upper and lower case do not matter, nor
+  do accents: `ete` finds `Été`.
 - It covers your home and the folders shared with you.
 - Type at least 2 characters. At most 200 results are shown. When the screen says the search stopped early, type more
   of the name. See [Search](../configuration.md#search) in the configuration reference.

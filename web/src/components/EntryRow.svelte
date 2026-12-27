@@ -27,6 +27,7 @@
     entry,
     share,
     canWrite,
+    deleting = false,
     onChange,
     onMove,
     onAsk,
@@ -45,6 +46,8 @@
     entry: FileEntry
     share?: string
     canWrite: boolean
+    /** Whether the entry is on its way to the trash: its actions make room for a word about it. */
+    deleting?: boolean
     onChange: (change: Change) => Promise<boolean>
     /** Opens the folder picker of the screen: a row of the table cannot hold a dialog. */
     onMove: () => void
@@ -148,7 +151,9 @@
   <td class="detail size figure">{entry.size === null ? '' : formatSize(entry.size)}</td>
   <td class="detail figure">{formatDateTime(entry.modifiedAt)}</td>
   <td class="row-actions">
-    {#if !editing && (canWrite || hasPreview || entry.isFolder || onVersions !== undefined || onEdit !== undefined || onEnqueue !== undefined)}
+    {#if deleting}
+      <span class="deleting">{t('entry.deleting')}</span>
+    {:else if !editing && (canWrite || hasPreview || entry.isFolder || onVersions !== undefined || onEdit !== undefined || onEnqueue !== undefined)}
       <div class="actions">
         {#if onPlayFolder !== undefined}
           <button type="button" class="icon" onclick={onPlayFolder} aria-label={t('entry.play-folder-label', { name: entry.name })} title={t('entry.play-folder')}><ListMusic {...glyph} /></button>
@@ -256,6 +261,13 @@
     justify-content: flex-end;
   }
 
+  .deleting {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+    text-align: right;
+  }
+
   @media (max-width: 40rem) {
     .detail {
       display: none;
@@ -267,6 +279,11 @@
 
     .extension {
       display: none;
+    }
+
+    .deleting {
+      padding-left: 52px;
+      text-align: left;
     }
 
     /* A phone has no room for a column of actions: they go on their own line under the name. */

@@ -28,4 +28,33 @@ public sealed class SearchFlowTests(TidholdE2EFixture fixture) : IClassFixture<T
 
         await Expect(files.FileLink(name)).ToBeVisibleAsync();
     }
+
+    [Fact]
+    public async Task Search_WhenAnEarlierSearchEndsLast_ShowsItRunsThenKeepsTheAnswerOfTheLastOne()
+    {
+        var page = await fixture.GetAdministratorPageAsync();
+        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await page.RouteAsync("**/api/files/search?q=slow", async route =>
+        {
+            await released.Task;
+            await route.FulfillAsync(new RouteFulfillOptions
+            {
+                ContentType = "application/json",
+                Body = """{"results":[{"share":null,"shareName":null,"ownerName":null,"path":"slow.txt","name":"slow.txt","isFolder":false,"size":1,"modifiedAt":"2026-12-27T10:00:00Z"}],"truncated":false}""",
+            });
+        });
+        await FilesPage.OpenAsync(page, fixture.BaseAddress);
+        var header = new HeaderBar(page);
+
+        await header.SearchAsync("slow");
+        await Expect(page.GetByText("Searching…")).ToBeVisibleAsync();
+        await header.SearchAsync("no-such-name");
+        await Expect(page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "no-such-name" })).ToBeVisibleAsync();
+        var slowAnswer = page.WaitForResponseAsync("**/api/files/search?q=slow");
+        released.SetResult();
+        await slowAnswer;
+
+        await Expect(page.GetByRole(AriaRole.Table, new PageGetByRoleOptions { Name = "Search results" })).ToHaveCountAsync(0);
+        await page.UnrouteAsync("**/api/files/search?q=slow");
+    }
 }

@@ -92,6 +92,27 @@ public sealed class FilesFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
     }
 
     [Fact]
+    public async Task Delete_WhileTheFolderIsBeingDeleted_ShowsItAndTakesItsActionsAway()
+    {
+        var files = await OpenOwnFolderAsync();
+        await files.CreateFolderAsync("Large");
+        await files.CreateFolderAsync("Other");
+        await using var requests = await HeldRequests.OfDeletesAsync(files.Page, "**/api/files?path=*");
+
+        await files.DeleteAsync("Large");
+
+        await Expect(files.Row("Large")).ToContainTextAsync("Deleting…");
+        await Expect(files.Row("Large").GetByRole(AriaRole.Button)).ToHaveCountAsync(0);
+        await Expect(files.Row("Other").GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Delete Other", Exact = true })).ToBeEnabledAsync();
+        await Expect(files.Announcement).ToBeFocusedAsync();
+        await files.CreateFolderAsync("Made meanwhile");
+        await Expect(files.FolderLink("Made meanwhile")).ToBeVisibleAsync();
+        requests.Release();
+        await Expect(files.FolderLink("Large")).ToHaveCountAsync(0);
+        requests.Count.Should().Be(1);
+    }
+
+    [Fact]
     public async Task Delete_WhenCancelledInTheDialog_KeepsTheFileAndGivesTheFocusBack()
     {
         var files = await OpenOwnFolderAsync();

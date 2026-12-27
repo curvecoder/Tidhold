@@ -220,7 +220,8 @@ Chaque recherche parcourt le disque. Les limites ci-dessous évitent qu'une seul
 | `Tidhold:Search:MinimumQueryLength` | `2` | Nombre de caractères à saisir au minimum pour lancer une recherche. De 1 à 255. |
 | `Tidhold:Search:MaximumQueryLength` | `255` | Nombre maximal de caractères d'une recherche. Ne peut ni être inférieur au minimum, ni dépasser 255. |
 | `Tidhold:Search:MaximumResults` | `200` | Nombre maximal de résultats. De 1 à 10000. S'il y en avait davantage, la réponse le signale. |
-| `Tidhold:Search:MaximumScannedEntries` | `200000` | Nombre maximal de fichiers et de dossiers parcourus pendant une recherche. De 1 à 10000000. Si la recherche s'arrête avant d'avoir tout vu, la réponse le signale. |
+| `Tidhold:Search:MaximumScannedEntries` | `1000000` | Nombre maximal de fichiers et de dossiers parcourus pendant une recherche. De 1 à 10000000. Si la recherche s'arrête avant d'avoir tout vu, la réponse le signale. |
+| `Tidhold:Search:MaximumConcurrentPerUser` | `3` | Nombre de recherches qu'un utilisateur peut lancer en même temps. De 1 à 100. Pour une recherche de plus, le serveur répond 429. |
 
 ## Versions
 

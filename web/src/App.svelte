@@ -22,6 +22,7 @@
   import { ApiClient, describeError } from './lib/api'
   import type { AccountProfile, ActivityFeed, SignInState, StorageUsage } from './lib/contracts'
   import { fetchReadiness, type Readiness } from './lib/readiness'
+  import { fileDeletions, trashDeletions } from './lib/deletions.svelte'
   import { Uploads } from './lib/uploads.svelte'
   import { InstallPrompt } from './lib/install.svelte'
   import { clearOwnCaches } from './lib/shell'
@@ -262,6 +263,8 @@
     player.stop()
     uploads.cancelAll()
     uploads.clearFinished()
+    fileDeletions.reset()
+    trashDeletions.reset()
     clearOwnCaches(window.caches).catch((error: unknown) => console.warn('The offline copy of the app could not be cleared.', error))
     // Signing out of this browser does not change the account's stamp, so the device is forgotten here, while still signed in.
     await forgetThisDevice(api).catch((error: unknown) => console.warn('Notifications on this device could not be turned off.', error))

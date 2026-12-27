@@ -32,6 +32,9 @@ public sealed class TrashPage(IPage page) : BasePage(page)
 
     public ILocator EmptyButton => Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Empty trash", Exact = true });
 
+    /// <summary>The same button while the trash is being emptied.</summary>
+    public ILocator EmptyingButton => Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Emptying the trash…", Exact = true });
+
     public async Task EmptyAsync()
     {
         await EmptyButton.ClickAsync();

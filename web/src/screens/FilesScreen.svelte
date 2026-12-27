@@ -25,6 +25,7 @@
   import { currentDocumentEnvironment, opensInTidhold } from '../lib/documents'
   import { hasExtension, thumbnailUrl } from '../lib/previews'
   import { hrefOf } from '../lib/router'
+  import { fileDeletions } from '../lib/deletions.svelte'
   import { PendingQuestion } from '../lib/questions.svelte'
   import { Task } from '../lib/task.svelte'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
@@ -32,6 +33,7 @@
   import List from '@lucide/svelte/icons/list'
   import FolderDown from '@lucide/svelte/icons/folder-down'
   import { tick } from 'svelte'
+  import DeletionStatus from '../components/DeletionStatus.svelte'
   import EntryRow from '../components/EntryRow.svelte'
   import FolderPicker from '../components/FolderPicker.svelte'
   import Icon from '../components/Icon.svelte'
@@ -91,12 +93,28 @@
   const loading = new Task()
   const acting = new Task()
   const questions = new PendingQuestion()
+  const deleting = $derived(fileDeletions.names)
+
+  // Two readings may cross, after two deletions or when the user moves on: only the last one asked is shown.
+  let readings = 0
 
   async function load() {
+    const reading = ++readings
     await loading.run(async () => {
-      listing = await api.get<FolderListing>(listUrl(path, share))
+      const read = await api.get<FolderListing>(listUrl(path, share))
+      if (reading === readings) {
+        listing = read
+      }
     })
   }
+
+  $effect(() => {
+    fileDeletions.onEnd = load
+    return () => {
+      fileDeletions.onEnd = null
+      fileDeletions.forgetErrors()
+    }
+  })
 
   // The listing follows the uploads once per batch: reloading it after each of thousands of files would double the
   // requests and run into the server's request limit.
@@ -213,17 +231,23 @@
   }
 
   function change(entry: FileEntry) {
-    return (request: { kind: 'move'; to: string } | { kind: 'delete' }) =>
-      acting.run(async () => {
-        const from = joinPath(path, entry.name)
-        if (request.kind === 'move') {
+    return (request: { kind: 'move'; to: string } | { kind: 'delete' }) => {
+      const from = joinPath(path, entry.name)
+      if (request.kind === 'move') {
+        return acting.run(async () => {
           await api.post(`/api/files/move${spaceQuery(share, '?')}`, { from, to: request.to })
-        } else {
-          await api.delete(`${apiPath('files')}?path=${encodeURIComponent(from)}${spaceQuery(share, '&')}`)
-        }
+          await load()
+        })
+      }
 
-        await load()
-      })
+      const address = `${apiPath('files')}?path=${encodeURIComponent(from)}${spaceQuery(share, '&')}`
+      return fileDeletions.run(deletionKey(entry), entry.name, () => api.delete(address))
+    }
+  }
+
+  // The same path in a share and in the user's own files names two entries.
+  function deletionKey(entry: FileEntry): string {
+    return `${share ?? ''}:${joinPath(path, entry.name)}`
   }
 
   // The entry is read before the picker closes: once closed, nothing names the entry being moved any more.
@@ -381,6 +405,7 @@
   {/key}
 {/if}
 
+<DeletionStatus deletions={fileDeletions} message={deleting.length === 0 ? '' : t('entry.deleting-names', { names: deleting.join(', ') })} />
 <ErrorText message={acting.error} />
 <ErrorText message={loading.error} />
 
@@ -437,6 +462,7 @@
             {entry}
             {share}
             canWrite={writable}
+            deleting={fileDeletions.has(deletionKey(entry))}
             onChange={change(entry)}
             onMove={() => (moving = entry)}
             onAsk={(question) => questions.ask(question)}
