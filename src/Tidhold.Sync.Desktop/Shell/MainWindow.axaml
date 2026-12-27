@@ -32,6 +32,9 @@
 
                 <ListBox Classes="side" ItemsSource="{Binding Pages}" SelectedItem="{Binding Selected}"
                          AutomationProperties.Name="{DynamicResource nav.label}" AutomationProperties.AutomationId="Navigation">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem" x:DataType="shell:PageLink"><Setter Property="AutomationProperties.Name" Value="{Binding Label}" /></Style>
+                    </ListBox.Styles>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="shell:PageLink">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">

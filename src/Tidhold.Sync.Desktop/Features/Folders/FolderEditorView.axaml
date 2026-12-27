@@ -14,6 +14,7 @@
     <UserControl.Styles>
         <Style Selector="TreeViewItem" x:DataType="folders:RemoteNode">
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
             <Setter Property="MinHeight" Value="32" />
         </Style>
     </UserControl.Styles>

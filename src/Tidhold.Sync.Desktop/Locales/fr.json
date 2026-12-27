@@ -50,10 +50,10 @@
     "setAside": "Gardé en double"
   },
   "attention": {
-    "one": "Un fichier demande votre attention",
-    "many": "{0} fichiers demandent votre attention",
-    "detail": "Ils restent tels quels tant que vous n'avez pas choisi.",
-    "review": "Les vérifier"
+    "one": "Un point à vérifier",
+    "many": "{0} points à vérifier",
+    "detail": "Rien ne change tant que vous n'avez pas choisi.",
+    "review": "Vérifier"
   },
   "progress": {
     "files": "{0:N0} fichiers sur {1:N0}",

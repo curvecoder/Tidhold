@@ -50,10 +50,10 @@
     "setAside": "Kept twice"
   },
   "attention": {
-    "one": "One file needs your attention",
-    "many": "{0} files need your attention",
-    "detail": "They are left as they are until you decide.",
-    "review": "Check them"
+    "one": "One thing to check",
+    "many": "{0} things to check",
+    "detail": "Nothing changes until you decide.",
+    "review": "Check"
   },
   "progress": {
     "files": "{0:N0} of {1:N0} files",

@@ -30,7 +30,7 @@ public sealed class PageTests
         shell.Select(0);
         var overview = shell.Page.Should().BeOfType<Features.Overview.OverviewViewModel>().Subject;
         overview.State.Should().Be("The rest is up to date");
-        overview.Attention.Should().Be("2 files need your attention");
+        overview.Attention.Should().Be("2 things to check");
 
         overview.ReviewCommand.Execute(null);
 
@@ -416,6 +416,24 @@ public sealed class PageTests
             names.Should().NotBeEmpty().And.NotContain(name => string.IsNullOrWhiteSpace(name) || name.Contains("Avalonia", StringComparison.Ordinal));
             window.Close();
         }
+    });
+
+    [Fact]
+    public Task Lines_WhenReadAloud_SayWhatTheyShow() => InEnglishAsync(() =>
+    {
+        var shell = SampleData.SeveralShell;
+        shell.Select(1);
+        var folders = (Features.Folders.FoldersViewModel)shell.Pages[1].Page;
+        folders.ChangeCommand.Execute(folders.Rows[1]);
+        var window = new MainWindow { DataContext = shell };
+        window.Show();
+
+        var names = window.GetVisualDescendants().OfType<Control>().Where(line => line is ListBoxItem or TreeViewItem)
+            .Select(line => ControlAutomationPeer.CreatePeerForElement(line).GetName()).ToList();
+
+        names.Should().Contain(["Synchronisation", "Folders", "To check", "Settings", "Papiers"])
+            .And.NotContain(name => string.IsNullOrWhiteSpace(name) || name.Contains("Tidhold.Sync", StringComparison.Ordinal));
+        window.Close();
     });
 
     [Theory]

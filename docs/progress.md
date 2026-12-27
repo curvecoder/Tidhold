@@ -417,3 +417,4 @@
 - Known: the interface and WebDAV show the date the server received a file, not its original date, which is kept in the database.
 - Any folder but the last can be removed, the first one too. Its profile stays without a folder (`SyncProfile.HasFolder`) and keeps the account.
 - Idea for later, set aside by the maintainer: show the original date of files in the interface and give it over WebDAV.
+- Before 0.14.0, the real window was used with clicks against a local server: 700 files deleted in Tidhold were put back, the first folder was removed while the other one went on, and a folder was added with a subfolder left out, which was never sent.
