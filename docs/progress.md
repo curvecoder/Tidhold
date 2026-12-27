@@ -419,3 +419,4 @@
 - Idea for later, set aside by the maintainer: show the original date of files in the interface and give it over WebDAV.
 - Before 0.14.0, the real window was used with clicks against a local server: 700 files deleted in Tidhold were put back, the first folder was removed while the other one went on, and a folder was added with a subfolder left out, which was never sent.
 - Tag `v0.14.0` is local. Archives tested: fresh install, update from 0.13.0 under systemd, `--put-back` of 700 files and removal of the first folder through a proxy, rollback. Scans, CodeQL and Semgrep: nothing new. Not run: the Windows installer. The server differs from 0.13.0 by its logo only.
+- `v0.14.0` published on 2026-12-27. The twelve files were downloaded without signing in: checksums and signature are good.
