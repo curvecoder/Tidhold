@@ -8,6 +8,39 @@ namespace Tidhold.Sync.Tests;
 /// <summary>What the user decides: how a conflict ends, and which folders are left out.</summary>
 public sealed class UserChoiceTests
 {
+    [Fact]
+    public async Task Round_WhenTheFolderIsAWholeDisk_LeavesWhatTheSystemKeepsOnIt()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Mounts.Add(fixture.Root);
+        fixture.Write("pagefile.sys", "memory");
+        fixture.Write("$RECYCLE.BIN/S-1-5-21/old.txt", "deleted");
+        fixture.Write("lost+found/x", "piece");
+        fixture.Write(".Trash-1000/files/old.txt", "deleted");
+        fixture.Write("notes.txt", "mine");
+        fixture.Write("Deep/lost+found/y", "mine too");
+
+        var result = await fixture.RunAsync();
+
+        fixture.Server.Entries.Where(entry => entry.Value.Content is not null).Select(entry => entry.Key).Should().Equal("Deep/lost+found/y", "notes.txt");
+        result.Problems.Should().BeEmpty();
+    }
+
+    // Names a system uses at the top of a disk are ordinary ones anywhere else.
+    [Theory]
+    [InlineData("Recovery")]
+    [InlineData("lost+found")]
+    [InlineData("Recycler")]
+    public async Task Round_WhenAFolderOfTheUserHasANameOfTheSystem_SynchronisesIt(string name)
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write($"{name}/keys.txt", "mine");
+
+        await fixture.RunAsync();
+
+        fixture.Server.Entries.Should().ContainKey($"{name}/keys.txt");
+    }
+
     [Theory]
     [InlineData("Budget (conflict PC 2026-12-26 14-32-05).ods", "Budget.ods")]
     [InlineData("a/Notes (conflict PC of Ana 2026-12-26 14-32-05 2)", "a/Notes")]

@@ -1,6 +1,6 @@
 namespace Tidhold.Sync.Planning;
 
-/// <summary>What to do with one path.</summary>
+/// <summary>What to do with one path. The history of the user keeps the numbers of these: a new one goes last.</summary>
 internal enum SyncAction
 {
     /// <summary>Both sides already hold the same kind of entry: only note it.</summary>
@@ -38,6 +38,12 @@ internal enum SyncAction
     /// was agreed at or below the path is forgotten, or the next round would take the free name for a deletion.
     /// </summary>
     SetLocalAside,
+
+    /// <summary>
+    /// Give the entry at <see cref="SyncOperation.From"/> its new path on the computer, as someone did on the server. The stamp
+    /// and the tag are those of a file, and are empty for a folder.
+    /// </summary>
+    MoveLocal,
 }
 
 /// <summary>One step of a round, with what each side held when it was planned. The step is dropped if that is no longer true.</summary>

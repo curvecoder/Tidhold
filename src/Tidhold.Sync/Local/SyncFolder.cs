@@ -26,7 +26,26 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     /// <summary>Folders the user keeps out of the synchronisation. They stay as they are on both sides.</summary>
     public IReadOnlyList<string> Excluded { get; set; } = [];
 
-    public bool IsExcluded(string path) => IsLeftOut(Excluded, path);
+    public bool IsExcluded(string path) => IsLeftOut(Excluded, path) || (IsWholeDisk && IsOfTheDisk(path));
+
+    // What the system keeps at the top of a disk: its trash and its own files. None of it is the user's to synchronise. Below
+    // an ordinary folder, the same names are the user's.
+    private static readonly string[] DiskEntries =
+        ["$RECYCLE.BIN", "System Volume Information", "RECYCLER", "$WinREAgent", "Config.Msi", "pagefile.sys", "swapfile.sys", "hiberfil.sys", "lost+found"];
+
+    private bool? _isWholeDisk;
+
+    private bool IsWholeDisk => _isWholeDisk ??= IsTopOfADisk(ReadMounts());
+
+    // The trash of a Linux desktop on a disk of its own carries the number of the user.
+    private const string DiskTrashPrefix = ".Trash-";
+
+    private static bool IsOfTheDisk(string path)
+    {
+        var first = path.Split('/')[0];
+        return DiskEntries.Contains(first, StringComparer.OrdinalIgnoreCase)
+            || (first.StartsWith(DiskTrashPrefix, StringComparison.Ordinal) && first[DiskTrashPrefix.Length..].All(char.IsAsciiDigit));
+    }
 
     /// <summary>Whether a path is one of those left out, below one of them, or the copy a conflict made of one.</summary>
     public static bool IsLeftOut(IReadOnlyList<string> leftOut, string path)
@@ -107,9 +126,15 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     /// </summary>
     public IReadOnlySet<string> ReadOtherDisks()
     {
-        var mounts = readMounts?.Invoke() ?? (OperatingSystem.IsWindows() ? [] : DriveInfo.GetDrives().Select(drive => drive.RootDirectory.FullName));
-        return mounts.Select(Path.TrimEndingDirectorySeparator).Where(mount => mount.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
+        var mounts = ReadMounts();
+        _isWholeDisk = IsTopOfADisk(mounts);
+        return mounts.Where(mount => mount.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
     }
+
+    private List<string> ReadMounts() =>
+        [.. (readMounts?.Invoke() ?? (OperatingSystem.IsWindows() ? [] : DriveInfo.GetDrives().Select(drive => drive.RootDirectory.FullName))).Select(Path.TrimEndingDirectorySeparator)];
+
+    private bool IsTopOfADisk(List<string> mounts) => string.Equals(Path.GetPathRoot(Root), Root, StringComparison.Ordinal) || mounts.Contains(Root, StringComparer.Ordinal);
 
     private string OwnFolder => Path.Combine(Root, OwnFolderName);
 
@@ -138,7 +163,7 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
         else
         {
             // It receives copies of files whose own rights may keep other users out.
-            File.SetUnixFileMode(OwnFolder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            CloseToOthers(OwnFolder);
         }
 
         var identity = Guid.NewGuid().ToString("N");
@@ -389,6 +414,32 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
         };
     }
 
+    /// <summary>
+    /// Gives a file or a folder another place. False when it is gone, when the new place is taken or when the folder that
+    /// should hold it is missing.
+    /// </summary>
+    public bool Move(string from, string to)
+    {
+        RefuseLinks(from);
+        RefuseLinks(to);
+        if (!Holds(from) || Holds(to) || !Directory.Exists(Path.GetDirectoryName(FullPathOf(to))))
+        {
+            return false;
+        }
+
+        if (File.Exists(FullPathOf(from)))
+        {
+            // Never over a file another program puts there at the same instant, which a folder's move would allow on Linux.
+            File.Move(FullPathOf(from), FullPathOf(to), overwrite: false);
+        }
+        else
+        {
+            Directory.Move(FullPathOf(from), FullPathOf(to));
+        }
+
+        return true;
+    }
+
     public void CreateFolder(string path)
     {
         RefuseLinks(path);
@@ -499,6 +550,23 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
             {
                 throw new SyncException($"{path} goes through a link, which is not followed.");
             }
+        }
+    }
+
+    private static void CloseToOthers(string folder)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        try
+        {
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A disk in exFAT or FAT32 keeps no rights: every file on it has those of its mount, the copies like the originals.
         }
     }
 

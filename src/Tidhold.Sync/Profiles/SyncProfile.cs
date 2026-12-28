@@ -63,7 +63,7 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
     }
 
     /// <summary>
-    /// Reads the folder to synchronise. A whole disk, the user's home and the client's own folders are refused: they hold
+    /// Reads the folder to synchronise. The disk of the system, the user's home and the client's own folders are refused: they hold
     /// files that programs change all the time, or that must not leave the computer.
     /// </summary>
     /// <param name="text">What the user gave.</param>
@@ -84,13 +84,13 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
 
         // Kept without any link on the way: a disk mounted inside is recognised by its real path.
         var folder = LinkResolver.Resolve(given);
-        string[] refused = [Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), places.Configuration, places.Data];
+        string[] refused = [Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetFolderPath(Environment.SpecialFolder.Windows), places.Configuration, places.Data];
         if (isForFiles)
         {
             return (folder, null);
         }
 
-        if (string.Equals(Path.GetPathRoot(folder), folder, StringComparison.OrdinalIgnoreCase) || refused.Where(place => place.Length > 0).Any(place => Holds(folder, LinkResolver.Resolve(place))))
+        if (refused.Where(place => place.Length > 0).Any(place => Holds(folder, LinkResolver.Resolve(place))))
         {
             return (null, new LinkProblem(LinkProblemKind.FolderTooWide, folder));
         }

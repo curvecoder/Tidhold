@@ -47,6 +47,12 @@ internal interface ISyncServer
     /// <summary>Fetches the version <paramref name="tag"/> of a file. Null when the server holds another one.</summary>
     Task<ServerEntry?> DownloadAsync(string path, string tag, string target, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Compares a file with the version <paramref name="tag"/> of the server without downloading it. Returns the SHA-256 of the
+    /// file when both are the same, and null when they differ or when the server cannot tell.
+    /// </summary>
+    Task<string?> CompareAsync(string path, string tag, FileInfo file, CancellationToken cancellationToken);
+
     /// <summary>Puts an entry in the server's trash, on condition that it still has <paramref name="tag"/> when one is given.</summary>
     Task<bool> DeleteAsync(string path, string tag, CancellationToken cancellationToken);
 

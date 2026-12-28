@@ -20,12 +20,27 @@ internal static class PasswordStore
                 "Tidhold Sync", new Dictionary<string, string>(StringComparer.Ordinal) { ["application"] = "tidhold-sync", ["profile"] = profile });
             if (await keyring.IsAvailableAsync(cancellationToken).ConfigureAwait(false))
             {
+                await AdoptAsync(keyring, stateFolder, cancellationToken).ConfigureAwait(false);
                 return (keyring, true);
             }
         }
 
         CreateOwnerOnlyFolder(stateFolder);
         return (new ProtectedFileStore(FileOf(stateFolder)), OperatingSystem.IsWindows());
+    }
+
+    /// <summary>
+    /// Takes into the keyring the password kept in a file while there was none, as after the first start of a desktop on what
+    /// was a server. The file goes as soon as a keyring has the password: one that is there was written after what the keyring
+    /// holds, as with <c>tidhold-sync password</c> over SSH.
+    /// </summary>
+    public static async Task AdoptAsync(ISecretStore keyring, string stateFolder, CancellationToken cancellationToken)
+    {
+        if (File.Exists(FileOf(stateFolder))
+            && await new ProtectedFileStore(FileOf(stateFolder)).ReadSecretAsync(cancellationToken).ConfigureAwait(false) is { Length: > 0 } password)
+        {
+            await KeepAsync(keyring, stateFolder, password, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

@@ -207,13 +207,20 @@ public sealed class HttpSyncServerTests
             var name = $"{request.Method} {request.RequestUri?.PathAndQuery}";
             asked.Add(name);
             var isPart = name.Contains("offset", StringComparison.Ordinal);
-            program ??= isPart ? new FileStream(fixture.PathOf("a.txt"), FileMode.Open, FileAccess.Write, FileShare.ReadWrite) : null;
+            if (isPart && program is null)
+            {
+                program = new FileStream(fixture.PathOf("a.txt"), FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+                program.WriteByte((byte)'n');
+                program.Flush();
+            }
+
             return Answer(HttpStatusCode.OK, "application/json", $$"""{"id":"{{Guid.NewGuid()}}","received":{{(isPart ? 1 : 0)}},"size":1,"maximumPartBytes":100}""");
         });
         using var server = Server(handler, fixture);
         var upload = () => server.UploadAsync("a.txt", new FileInfo(fixture.PathOf("a.txt")), string.Empty, Token);
 
-        // Windows may tell the new date of the file only once the program closes it: an unchanged date proves nothing.
+        // Windows may tell the new date of the file only once the program closes it: an unchanged date proves nothing there.
+        // Linux tells it at once, and does not say that a program has the file open.
         await upload.Should().ThrowAsync<SyncException>();
 
         program.Should().NotBeNull();

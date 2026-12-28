@@ -205,6 +205,15 @@ public sealed class SyncSimulationTests
                     }
 
                     break;
+                case SyncAction.MoveLocal:
+                    disk.SetAside(operation.From, path);
+                    foreach (var (moved, entry) in computer.Agreed.Where(agreed => IsAtOrBelow(agreed.Key, operation.From)).ToList())
+                    {
+                        computer.Agreed.Remove(moved);
+                        computer.Agreed[path + moved[operation.From.Length..]] = entry;
+                    }
+
+                    break;
                 case SyncAction.DeleteLocal:
                     disk.Remove(path);
                     computer.Agreed.Remove(path);

@@ -48,6 +48,8 @@ internal sealed class FolderServer(ISyncServer inner, string folder) : ISyncServ
     public async Task<ServerEntry?> DownloadAsync(string path, string tag, string target, CancellationToken cancellationToken) =>
         await inner.DownloadAsync(In(path), tag, target, cancellationToken).ConfigureAwait(false) is { } entry ? entry with { Path = path } : null;
 
+    public Task<string?> CompareAsync(string path, string tag, FileInfo file, CancellationToken cancellationToken) => inner.CompareAsync(In(path), tag, file, cancellationToken);
+
     public Task<bool> DeleteAsync(string path, string tag, CancellationToken cancellationToken) => inner.DeleteAsync(In(path), tag, cancellationToken);
 
     public Task<bool> MoveAsync(string from, string to, string tag, CancellationToken cancellationToken) => inner.MoveAsync(In(from), In(to), tag, cancellationToken);

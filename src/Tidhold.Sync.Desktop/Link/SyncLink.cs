@@ -32,6 +32,12 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
 
     public string? Failure { get; private set; }
 
+    /// <summary>Whether something unexpected kept it from opening, or ended its rounds. It is worth another try.</summary>
+    public bool HasFailed => !IsPaused && (_session is null || _rounds.IsCompleted) && (Failure is not null || IsPassing(Problem));
+
+    // The keyring may answer a little later, and the other program end.
+    private static bool IsPassing(LinkProblem? problem) => problem?.Kind is LinkProblemKind.PasswordUnreadable or LinkProblemKind.InUse;
+
     public bool IsPaused { get; set; }
 
     // Written by the round and read by the window, which looks at its own pace: called for each of thousands of small files,

@@ -21,6 +21,7 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
     // One start, stop or change at a time: two quick clicks must not open a link twice.
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _life = new();
+    private Task? _retries;
     private IReadOnlyList<SyncLink> _links = [];
 
     // The main link, which keeps the account once its folder is removed.
@@ -56,8 +57,42 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
 
         await OpenAsync().ConfigureAwait(true);
+        _retries ??= RetryAsync();
         return true;
     }, cancellationToken);
+
+    // The keyring of the session answers a little after the application starts, or a program held the state for a moment. The
+    // window is usually hidden then, and nobody would see that nothing is synchronised.
+    private async Task RetryAsync()
+    {
+        while (!_life.IsCancellationRequested)
+        {
+            await Task.Delay(Settings.RetryDelay, _life.Token).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            if (_life.IsCancellationRequested || !_links.Any(link => link.HasFailed))
+            {
+                continue;
+            }
+
+            try
+            {
+                await AloneAsync(async _ =>
+                {
+                    foreach (var link in _links.Where(link => link.HasFailed))
+                    {
+                        await link.CloseAsync().ConfigureAwait(true);
+                    }
+
+                    await OpenAsync().ConfigureAwait(true);
+                    return true;
+                }, CancellationToken.None).ConfigureAwait(true);
+            }
+            catch (OperationCanceledException) when (_life.IsCancellationRequested)
+            {
+                // The application ends.
+                return;
+            }
+        }
+    }
 
     public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "") => AloneAsync(async token =>
     {

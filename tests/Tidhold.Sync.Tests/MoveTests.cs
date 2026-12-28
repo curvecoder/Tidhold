@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
 
 namespace Tidhold.Sync.Tests;
 
@@ -35,6 +36,14 @@ public sealed class MoveTests
         fixture.Server.Kept.Should().BeEmpty();
         (await fixture.RunAsync()).Done.Should().Be(0);
     }
+
+    // The history of the user keeps these numbers: another order would show old deletions as something else.
+    [Theory]
+    [InlineData("DeleteLocal", 8)]
+    [InlineData("DeleteRemote", 9)]
+    [InlineData("SetLocalAside", 10)]
+    [InlineData("MoveLocal", 11)]
+    public void Action_WhenKeptInTheHistory_HasTheNumberItAlwaysHad(string action, int number) => ((int)Enum.Parse<SyncAction>(action)).Should().Be(number);
 
     [Fact]
     public async Task Round_WhenOnlyTheCaseChanges_MovesIt()
@@ -103,6 +112,69 @@ public sealed class MoveTests
 
         result.NeedsAgreement.Should().Be(0);
         fixture.Server.Entries.Should().ContainKey("g/29.txt");
+    }
+
+    // Taken for deletions, a big folder renamed on the site stopped the synchronisation, and "put back" sent it again under
+    // its old name.
+    [Fact]
+    public async Task Round_WhenABigFolderIsRenamedOnTheServer_RenamesItHereAndAsksNothing()
+    {
+        using var fixture = await WithAsync([.. Enumerable.Range(0, 30).Select(number => $"f/deep/{number}.txt")]);
+        fixture.Server.Rename("f", "g");
+        fixture.Server.Unreadable = "g/deep/7.txt";
+
+        var result = await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        result.NeedsAgreement.Should().Be(0);
+        fixture.Read().Keys.Should().HaveCount(30).And.OnlyContain(path => path.StartsWith("g/deep/", StringComparison.Ordinal));
+        fixture.Read(trash: true).Should().BeEmpty("nothing was deleted, and nothing downloaded again");
+        fixture.Server.Entries.Keys.Should().NotContain(path => path.StartsWith("f/", StringComparison.Ordinal));
+        (await fixture.RunAsync()).Done.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Round_WhenAFileWasAddedHereToAFolderRenamedOnTheServer_KeepsItWhereItWasWritten()
+    {
+        using var fixture = await WithAsync("f/a.txt", "f/b.txt");
+        fixture.Write("f/new.txt", "new here");
+        fixture.Server.Rename("f", "g");
+
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Read().Keys.Should().BeEquivalentTo("g/a.txt", "g/b.txt", "f/new.txt");
+        fixture.Read(trash: true).Should().BeEmpty();
+        fixture.Server.Entries.Should().ContainKey("f/new.txt");
+    }
+
+    [Fact]
+    public async Task Round_WhenAFileIsMovedToAnotherFolderOnTheServer_MovesItHere()
+    {
+        using var fixture = await WithAsync("a.txt", "g/b.txt");
+        fixture.Server.Rename("a.txt", "g/a.txt");
+        fixture.Server.Unreadable = "g/a.txt";
+
+        await fixture.RunAsync();
+
+        fixture.Read().Keys.Should().BeEquivalentTo("g/a.txt", "g/b.txt");
+        (await fixture.RunAsync()).Done.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Round_WhenAFolderRenamedOnTheServerHoldsAFileChangedHere_KeepsTheChange()
+    {
+        using var fixture = await WithAsync("f/a.txt", "f/b.txt");
+        fixture.Write("f/a.txt", "changed here, and longer");
+        fixture.Server.Rename("f", "g");
+
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Read().Values.Should().Contain("changed here, and longer");
+        fixture.Server.Entries.Values.Select(entry => entry.Content).Should().Contain("changed here, and longer");
+        fixture.Read().Keys.Should().Contain("g/b.txt");
     }
 
     [Fact]

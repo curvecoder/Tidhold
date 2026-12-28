@@ -26,6 +26,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
             {
                 SyncVerb.Connect => await ConnectAsync(command, cancellationToken).ConfigureAwait(false),
                 SyncVerb.Disconnect => await DisconnectAsync(command, cancellationToken).ConfigureAwait(false),
+                SyncVerb.Password => await ChangePasswordAsync(command, cancellationToken).ConfigureAwait(false),
                 SyncVerb.Run => await SynchroniseAsync(command, cancellationToken).ConfigureAwait(false),
                 _ => await Folders.RunAsync(command, cancellationToken).ConfigureAwait(false) is { } problem ? await FailAsync(problem).ConfigureAwait(false) : 0,
             };
@@ -51,6 +52,17 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
             await _output.WriteLineAsync($"No keyring answers on this computer: the app password is in {places.StateFolder(command.Profile)}, which only your user can open.").ConfigureAwait(false);
         }
 
+        return 0;
+    }
+
+    private async Task<int> ChangePasswordAsync(SyncCommandLine command, CancellationToken cancellationToken)
+    {
+        if (await _linker.ChangePasswordAsync(command.Profile, askPassword(), cancellationToken).ConfigureAwait(false) is { } problem)
+        {
+            return await FailAsync(problem).ConfigureAwait(false);
+        }
+
+        await _output.WriteLineAsync("The new app password is kept. Start the synchronisation again if it was running.").ConfigureAwait(false);
         return 0;
     }
 
@@ -237,7 +249,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
         {
             SyncState.UpToDate => ["Up to date."],
             SyncState.HasProblems => ["Up to date, except for: " + string.Join(" ", status.Problems.Select(problem => $"{problem.Path} ({problem.Reason})"))],
-            SyncState.SignInRefused => ["The app password is refused. Create another one in Tidhold, then disconnect and connect again."],
+            SyncState.SignInRefused => ["The app password is refused. Create another one in Tidhold, then give it with: tidhold-sync password"],
             SyncState.NeedsAgreement => Describe(status, status.Pending, $"tidhold-sync run --once{link.Options}"),
             _ => [status.Reason ?? "The server does not answer."],
         };

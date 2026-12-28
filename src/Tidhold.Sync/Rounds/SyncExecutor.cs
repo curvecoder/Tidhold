@@ -44,6 +44,7 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
             SyncAction.Reconcile => ReconcileAsync(operation, cancellationToken),
             SyncAction.DeleteLocal => DeleteLocalAsync(operation, cancellationToken),
             SyncAction.MoveRemote => MoveRemoteAsync(operation, cancellationToken),
+            SyncAction.MoveLocal => MoveLocalAsync(operation, cancellationToken),
             SyncAction.DeleteRemote => DeleteRemoteAsync(operation, cancellationToken),
             _ => Task.FromResult(SetLocalAside(operation.Path)),
         };
@@ -149,6 +150,18 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
             return false;
         }
 
+        // Two copies of the same disk, on the first synchronisation: comparing them moves no content.
+        if (await server.CompareAsync(operation.Path, operation.Tag, new FileInfo(path), cancellationToken).ConfigureAwait(false) is { } same)
+        {
+            if (!SyncFolder.IsUnchanged(path, operation.Stamp))
+            {
+                return false;
+            }
+
+            database.Agree(operation.Path, new AgreedEntry(EntryKind.File, operation.Stamp, operation.Tag, same));
+            return true;
+        }
+
         var incoming = folder.NewIncomingFile();
         try
         {
@@ -251,6 +264,31 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
         }
 
         database.Move(operation.From, operation.Path);
+        return true;
+    }
+
+    // Renamed on the server. What was changed here since the plan stops it, and the next round decides again.
+    private async Task<bool> MoveLocalAsync(SyncOperation operation, CancellationToken cancellationToken)
+    {
+        if ((await server.ReadEntryAsync(operation.From, cancellationToken).ConfigureAwait(false)).Kind != EntryKind.Missing)
+        {
+            return false;
+        }
+
+        var target = await server.ReadEntryAsync(operation.Path, cancellationToken).ConfigureAwait(false);
+        var isThere = operation.Stamp.Length > 0 ? target.Kind == EntryKind.File && Same(target.Tag, operation.Tag) : target.Kind == EntryKind.Folder;
+        var isUntouched = operation.Stamp.Length > 0
+            ? Same(folder.CurrentStamp(operation.From), operation.Stamp)
+            : database.ReadAgreed()
+                .Where(entry => entry.Value.Kind == EntryKind.File && IsAtOrBelow(entry.Key, operation.From))
+                .All(entry => Same(folder.CurrentStamp(entry.Key), entry.Value.Stamp));
+        if (!isThere || !isUntouched || !folder.Move(operation.From, operation.Path))
+        {
+            return false;
+        }
+
+        CheckFolder();
+        database.MoveHere(operation.From, operation.Path);
         return true;
     }
 

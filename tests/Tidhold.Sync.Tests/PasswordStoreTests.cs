@@ -22,6 +22,35 @@ public sealed class PasswordStoreTests
         state.Delete(recursive: true);
     }
 
+    [Fact]
+    public async Task Adopt_WhenThePasswordIsStillInAFile_TakesItIntoTheKeyring()
+    {
+        var state = Directory.CreateTempSubdirectory("tidhold-sync-password-");
+        var file = Path.Combine(state.FullName, StateFiles.Password);
+        await new ProtectedFileStore(file).WriteSecretAsync("kept without a keyring", TestContext.Current.CancellationToken);
+        var keyring = new MemoryKeyring();
+
+        await PasswordStore.AdoptAsync(keyring, state.FullName, TestContext.Current.CancellationToken);
+
+        keyring.Secret.Should().Be("kept without a keyring");
+        File.Exists(file).Should().BeFalse();
+        state.Delete(recursive: true);
+    }
+
+    [Fact]
+    public async Task Adopt_WhenTheKeyringHoldsAnOlderPassword_TakesTheOneOfTheFile()
+    {
+        var state = Directory.CreateTempSubdirectory("tidhold-sync-password-");
+        await new ProtectedFileStore(Path.Combine(state.FullName, StateFiles.Password)).WriteSecretAsync("given over SSH", TestContext.Current.CancellationToken);
+        var keyring = new MemoryKeyring();
+        await keyring.WriteSecretAsync("revoked", TestContext.Current.CancellationToken);
+
+        await PasswordStore.AdoptAsync(keyring, state.FullName, TestContext.Current.CancellationToken);
+
+        keyring.Secret.Should().Be("given over SSH", "a file stays only when it was written after the keyring");
+        state.Delete(recursive: true);
+    }
+
     private sealed class MemoryKeyring : ISecretStore
     {
         public string? Secret { get; private set; }

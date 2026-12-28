@@ -16,6 +16,7 @@ internal enum SyncVerb
     LeaveOut,
     TakeBack,
     Shares,
+    Password,
 }
 
 /// <summary>What the user asks on the command line.</summary>
@@ -68,6 +69,8 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
               Synchronises it again.
           tidhold-sync remove <folder> [--name <profile>]
               Stops synchronising one folder of several. The files stay on both sides.
+          tidhold-sync password [--name <profile>]
+              Takes a new app password, for all the linked folders, when the old one was revoked. Asked for as by connect.
           tidhold-sync disconnect [--name <profile>]
               Forgets the link, the added folders and the app password. The files stay on both sides.
         """;
@@ -136,6 +139,7 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
         ["connect", var server, var userName, var folder, var remote] => new SyncCommandLine(SyncVerb.Connect, profile, Server: server, UserName: userName, Folder: folder) { RemoteFolder = remote },
         ["run"] => new SyncCommandLine(SyncVerb.Run, profile),
         ["disconnect"] => new SyncCommandLine(SyncVerb.Disconnect, profile),
+        ["password"] => new SyncCommandLine(SyncVerb.Password, profile),
         ["shares"] => new SyncCommandLine(SyncVerb.Shares, profile),
         ["list"] => new SyncCommandLine(SyncVerb.List, profile),
         ["add", var folder, var remote] => new SyncCommandLine(SyncVerb.Add, profile, Folder: folder) { RemoteFolder = remote },

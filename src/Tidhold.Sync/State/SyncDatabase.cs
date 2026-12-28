@@ -187,6 +187,16 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         transaction.Commit();
     }
 
+    /// <summary>Gives what was agreed on at and below a path its new one, after a move the server told of.</summary>
+    public void MoveHere(string from, string to)
+    {
+        using var transaction = _connection.BeginTransaction();
+        var (first, end) = Below(from);
+        Execute("UPDATE OR REPLACE Agreed SET Path = $to || substr(Path, length($from) + 1) WHERE Path > $first AND Path < $end", ("$from", from), ("$to", to), ("$first", first), ("$end", end));
+        Execute("UPDATE OR REPLACE Agreed SET Path = $to WHERE Path = $from", ("$from", from), ("$to", to));
+        transaction.Commit();
+    }
+
     /// <summary>Forgets what was agreed at and below a path, whose name is taken by something else now.</summary>
     public void ForgetAgreedBelow(string path)
     {

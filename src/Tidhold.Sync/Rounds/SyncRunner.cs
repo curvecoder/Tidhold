@@ -71,6 +71,8 @@ internal sealed partial class SyncRunner(
     private DateTimeOffset? _lastSuccess;
     private DateOnly? _cleanedOn;
     private DeletionAnswer? _answer;
+    private FileSystemWatcher? _watcher;
+    private volatile bool _isWatchLost;
 
     /// <summary>Starts a round soon.</summary>
     public void Signal() => _signals.Writer.TryWrite(true);
@@ -84,7 +86,7 @@ internal sealed partial class SyncRunner(
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        using var watcher = Watch();
+        _watcher = Watch();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var listening = ListenAsync(stop.Token);
         try
@@ -94,6 +96,7 @@ internal sealed partial class SyncRunner(
             {
                 var (wait, again) = await RunOnceAsync(cancellationToken).ConfigureAwait(false);
                 following = again ? following + 1 : 0;
+                WatchAgain();
                 if (again && following <= MaximumFollowingRounds)
                 {
                     await Task.Delay(settings.SettleTime, clock, cancellationToken).ConfigureAwait(false);
@@ -107,7 +110,21 @@ internal sealed partial class SyncRunner(
         {
             await stop.CancelAsync().ConfigureAwait(false);
             await listening.ConfigureAwait(false);
+            _watcher?.Dispose();
         }
+    }
+
+    // The folder went away with its disk, or was replaced: the system no longer tells of its changes, even once it is back.
+    private void WatchAgain()
+    {
+        if (!_isWatchLost || !Directory.Exists(folder.Root))
+        {
+            return;
+        }
+
+        _isWatchLost = false;
+        _watcher?.Dispose();
+        _watcher = Watch();
     }
 
     /// <summary>One round with its status. Returns how long to wait for the next one, and whether it should follow at once.</summary>
@@ -153,6 +170,10 @@ internal sealed partial class SyncRunner(
         catch (Exception exception) when (exception is FolderUnavailableException or SqliteException or IOException or UnauthorizedAccessException)
         {
             LogFolderUnavailable(exception);
+
+            // Noted here rather than looked up afterwards: the folder may be back by then, and Linux says nothing when the
+            // watched folder itself goes.
+            _isWatchLost |= exception is FolderUnavailableException or DirectoryNotFoundException;
             onStatus(new SyncStatus(SyncState.FolderUnavailable, [], LastSuccess: _lastSuccess, Reason: exception.Message));
             return (settings.RetryDelay, false);
         }
@@ -249,14 +270,20 @@ internal sealed partial class SyncRunner(
             watcher.Deleted += (_, change) => SignalUnlessOwn(change);
             watcher.Renamed += (_, change) => SignalUnlessOwn(change);
 
-            // Its buffer overflowed: something changed, and a round reads the whole folder anyway.
-            watcher.Error += (_, _) => Signal();
+            // Its buffer overflowed: something changed, and a round reads the whole folder anyway. Any other error ends it.
+            watcher.Error += (_, error) =>
+            {
+                _isWatchLost |= error.GetException() is not InternalBufferOverflowException;
+                Signal();
+            };
             watcher.EnableRaisingEvents = true;
             return watcher;
         }
         catch (Exception exception) when (exception is IOException or ArgumentException)
         {
             // Linux limits the folders one user may watch, and a network disk may not be watched at all. The intervals remain.
+            // A folder that is not there, on a disk to plug in, is worth another try once it is.
+            _isWatchLost = !Directory.Exists(folder.Root);
             LogNotWatched(exception, folder.Root);
             return null;
         }

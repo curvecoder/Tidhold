@@ -219,6 +219,30 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         return entry.Kind == EntryKind.File && Same(entry.Tag, tag) && entry.Size == length ? entry : null;
     }
 
+    public async Task<string?> CompareAsync(string path, string tag, FileInfo file, CancellationToken cancellationToken)
+    {
+        // The tag carries the length: nothing is asked for two files that cannot be the same.
+        if (ServerTag.Parse(tag)?.Length != file.Length)
+        {
+            return null;
+        }
+
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, ReadRoot + "digests?path=" + Uri.EscapeDataString(path)), limit).ConfigureAwait(false);
+
+        // A server from before this feature, or one that is busy: the download tells as well.
+        if (response.StatusCode != HttpStatusCode.OK || !Same(response.Content.Headers.ContentType?.MediaType, "application/x-ndjson"))
+        {
+            return null;
+        }
+
+        return await limit.RunAsync(async token =>
+        {
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false));
+            return await ContentComparison.ReadAsync(reader, tag, file, _settings.TransferBufferBytes, limit, token).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+    }
+
     public async Task<bool> DeleteAsync(string path, string tag, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);

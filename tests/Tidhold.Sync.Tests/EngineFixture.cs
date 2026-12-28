@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
@@ -101,7 +102,7 @@ internal sealed class EngineFixture : IDisposable
         CopyFolder(backup, Root);
     }
 
-    private static void CopyFolder(string from, string to)
+    public static void CopyFolder(string from, string to)
     {
         Directory.CreateDirectory(to);
         foreach (var folder in Directory.EnumerateDirectories(from))
@@ -207,6 +208,16 @@ internal sealed class MemoryServer : ISyncServer
         Entries[path] = (content, $"\"{_version}\"");
     }
 
+    /// <summary>Renames an entry with all it holds, as someone does on the site: the files keep their tags.</summary>
+    public void Rename(string from, string to)
+    {
+        foreach (var path in Entries.Keys.Where(path => string.Equals(path, from, StringComparison.Ordinal) || path.StartsWith(from + "/", StringComparison.Ordinal)).ToList())
+        {
+            Entries[to + path[from.Length..]] = Entries[path];
+            Entries.Remove(path);
+        }
+    }
+
     /// <summary>What the account may do.</summary>
     public ServerAccess Access { get; set; } = new();
 
@@ -281,6 +292,14 @@ internal sealed class MemoryServer : ISyncServer
         IsGivenUp = isGone;
         return Task.CompletedTask;
     }
+
+    /// <summary>Whether the server can compare a content, as those since 0.15 do.</summary>
+    public bool CanCompare { get; set; }
+
+    public async Task<string?> CompareAsync(string path, string tag, FileInfo file, CancellationToken cancellationToken) =>
+        CanCompare && Holds(path, tag) && string.Equals(await File.ReadAllTextAsync(file.FullName, cancellationToken), Entries[path].Content, StringComparison.Ordinal)
+            ? Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(file.FullName, cancellationToken)))
+            : null;
 
     public async Task<ServerEntry?> DownloadAsync(string path, string tag, string target, CancellationToken cancellationToken)
     {

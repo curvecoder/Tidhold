@@ -30,6 +30,59 @@ public sealed class SyncRunnerTests
         running.IsCompleted.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task Run_WhenTheFolderWentAwayAndCameBack_StillSeesItsChangesAtOnce()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, RetryDelay = TimeSpan.FromMilliseconds(100) });
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var last = SyncState.Starting;
+        var runner = Runner(fixture, status => last = status.State);
+        var running = runner.RunAsync(stop.Token);
+        await UntilAsync(() => last == SyncState.UpToDate);
+        var backup = fixture.BackUp();
+        Directory.Delete(fixture.Root, recursive: true);
+
+        // Linux does not tell that the watched folder itself went: the next round finds out, within the interval.
+        runner.Signal();
+        await UntilAsync(() => last == SyncState.FolderUnavailable && !Directory.Exists(fixture.Root));
+
+        EngineFixture.CopyFolder(backup, fixture.Root);
+        await UntilAsync(() => last == SyncState.UpToDate);
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);
+        fixture.Write("a.txt", "one");
+
+        // The interval is five minutes.
+        await UntilAsync(() => fixture.Server.Entries.ContainsKey("a.txt"));
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+
+        fixture.Server.Entries["a.txt"].Content.Should().Be("one");
+    }
+
+    [Fact]
+    public async Task Run_WhenTheDiskIsPluggedInAfterTheStart_SeesItsChangesAtOnce()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, RetryDelay = TimeSpan.FromMilliseconds(100) });
+        var backup = fixture.BackUp();
+        Directory.Delete(fixture.Root, recursive: true);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var last = SyncState.Starting;
+        var running = Runner(fixture, status => last = status.State).RunAsync(stop.Token);
+        await UntilAsync(() => last == SyncState.FolderUnavailable);
+
+        EngineFixture.CopyFolder(backup, fixture.Root);
+        await UntilAsync(() => last == SyncState.UpToDate);
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);
+        fixture.Write("a.txt", "one");
+
+        // The interval is five minutes.
+        await UntilAsync(() => fixture.Server.Entries.ContainsKey("a.txt"));
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+
+        fixture.Server.Entries["a.txt"].Content.Should().Be("one");
+    }
+
     [Theory]
     [InlineData(ServerProblem.SignInRefused, false)]
     [InlineData(ServerProblem.Unreachable, true)]
