@@ -1,3 +1,5 @@
+using Tidhold.Ctl.Backups;
+
 namespace Tidhold.Ctl;
 
 /// <summary>The operations of tidholdctl.</summary>
@@ -15,6 +17,8 @@ internal enum ControlVerb
     ListBackups,
     EnableBackups,
     DisableBackups,
+    MarkScheduleOn,
+    MarkScheduleOff,
     Restore,
     RestoreFiles,
     ImportNextcloud,
@@ -114,6 +118,8 @@ internal static class ControlCommandLine
         ["backup", "--list"] or ["backups"] => Plain(ControlVerb.ListBackups),
         ["backup", "--enable"] => Plain(ControlVerb.EnableBackups),
         ["backup", "--disable"] => Plain(ControlVerb.DisableBackups),
+        ["backup", BackupScheduler.ScheduleOn] => Plain(ControlVerb.MarkScheduleOn),
+        ["backup", BackupScheduler.ScheduleOff] => Plain(ControlVerb.MarkScheduleOff),
         ["restore", var copy] when !copy.StartsWith('-') => Restore(ControlVerb.Restore, copy, force: false),
         ["restore", var copy, "--force"] when !copy.StartsWith('-') => Restore(ControlVerb.Restore, copy, force: true),
 

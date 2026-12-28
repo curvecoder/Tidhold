@@ -38,6 +38,29 @@ public sealed class BackupHealthCheckTests : IDisposable
         result.Status.Should().Be(HealthStatus.Healthy);
     }
 
+    [Theory]
+    [InlineData("succeeded")]
+    [InlineData("failed")]
+    public async Task Check_WhenScheduledBackupsWereTurnedOff_IsHealthyHoweverOldTheLastOneIs(string result)
+    {
+        await WriteStatusAsync($$"""{"finishedAt":"2026-11-01T03:41:00Z","result":"{{result}}","destination":"/mnt/backup/tidhold","sizeBytes":2048,"copiedBytes":10,"lastSuccessAt":"2026-11-01T03:41:00Z","scheduleOffAt":"2026-11-02T00:00:00Z"}""");
+
+        var check = await CheckAsync();
+
+        check.Status.Should().Be(HealthStatus.Healthy);
+        check.Description.Should().Be("Scheduled backups are off.");
+    }
+
+    [Theory]
+    [InlineData("succeeded", HealthStatus.Healthy)]
+    [InlineData("failed", HealthStatus.Degraded)]
+    public async Task Check_WhenACopyWasMadeAfterTheScheduleWasTurnedOff_StillTellsOfAFailure(string result, HealthStatus expected)
+    {
+        await WriteStatusAsync($$"""{"finishedAt":"2026-12-01T03:41:00Z","result":"{{result}}","destination":"/mnt/backup/tidhold","sizeBytes":0,"copiedBytes":0,"problems":1,"scheduleOffAt":"2026-11-02T00:00:00Z"}""");
+
+        (await CheckAsync()).Status.Should().Be(expected);
+    }
+
     [Fact]
     public async Task Check_WhenTheLastBackupFailed_IsDegradedWithoutNamingAnyPath()
     {

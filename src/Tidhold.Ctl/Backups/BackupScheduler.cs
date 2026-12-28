@@ -6,10 +6,14 @@ namespace Tidhold.Ctl.Backups;
 /// Turns the backup timer on and off (ADR 0050). The timer and its service ship disabled. Enabling writes two drop-in
 /// files: the schedule of the settings, and the destination as the only folder outside the data the service may write.
 /// </summary>
-internal sealed class BackupScheduler(IOptions<BackupsOptions> options, ICommandRunner commands, TextWriter output)
+internal sealed class BackupScheduler(IOptions<BackupsOptions> options, ICommandRunner commands, IServiceAccountRunner account, TextWriter output)
 {
     public const string TimerUnit = "tidhold-backup.timer";
     public const string ServiceUnit = "tidhold-backup.service";
+
+    /// <summary>Options of the command the service account runs, left out of the help.</summary>
+    public const string ScheduleOn = "--schedule-on";
+    public const string ScheduleOff = "--schedule-off";
 
     public async Task<bool> EnableAsync(CancellationToken cancellationToken)
     {
@@ -35,7 +39,7 @@ internal sealed class BackupScheduler(IOptions<BackupsOptions> options, ICommand
         }
 
         await output.WriteLineAsync($"Backups to {settings.Destination} run on the schedule {settings.Schedule}. See the next run with: systemctl list-timers {TimerUnit}").ConfigureAwait(false);
-        return true;
+        return await TellServerAsync(ScheduleOn, "it may not raise an alert when the last backup is old", cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<bool> DisableAsync(CancellationToken cancellationToken)
@@ -46,8 +50,13 @@ internal sealed class BackupScheduler(IOptions<BackupsOptions> options, ICommand
         }
 
         await output.WriteLineAsync("Scheduled backups are off. The copies already made are kept.").ConfigureAwait(false);
-        return true;
+        return await TellServerAsync(ScheduleOff, "it may still raise an alert about the last backup", cancellationToken).ConfigureAwait(false);
     }
+
+    // Written by the service account, which owns that folder: a link planted there must never make root write elsewhere.
+    private async Task<bool> TellServerAsync(string option, string consequence, CancellationToken cancellationToken) =>
+        await account.RunAsync(["backup", option], cancellationToken).ConfigureAwait(false) == 0
+        || await FailAsync($"The server could not be told, so {consequence}. Run this command again.").ConfigureAwait(false);
 
     private Task WriteDropInAsync(string unit, string file, string content, CancellationToken cancellationToken)
     {

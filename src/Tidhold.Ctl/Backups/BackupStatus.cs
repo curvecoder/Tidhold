@@ -13,6 +13,8 @@ namespace Tidhold.Ctl.Backups;
 /// shows it to administrators only.</param>
 /// <param name="Problems">How many problems were met, the ones left out of <paramref name="Problem"/> included. The server
 /// puts this count, never the text, in its alerts and its status.</param>
+/// <param name="ScheduleOffAt">When the administrator turned scheduled backups off, or null. The server then no longer warns
+/// about the backups made before, nor that the last one is old.</param>
 internal sealed record BackupStatus(
     DateTimeOffset FinishedAt,
     string Result,
@@ -22,7 +24,8 @@ internal sealed record BackupStatus(
     long CopiedBytes,
     DateTimeOffset? LastSuccessAt,
     string? Problem,
-    int Problems)
+    int Problems,
+    DateTimeOffset? ScheduleOffAt = null)
 {
     /// <summary>File name shared with the server, which looks for it in its data folder.</summary>
     public const string FileName = "backup-status.json";

@@ -12,7 +12,29 @@ internal sealed class BackupStatusRecorder(IOptions<ReleasesOptions> options, Te
     private string? Folder => Path.GetDirectoryName(options.Value.DatabaseFile);
 
     /// <summary>When the last copy that passed its check was finished, read from the status left by the previous backup.</summary>
-    public DateTimeOffset? LastSuccessAt()
+    public DateTimeOffset? LastSuccessAt() => ReadLast()?.LastSuccessAt;
+
+    /// <summary>Tells the server since when backups are no longer scheduled, or null when they are. Before the first one there is nothing to tell.</summary>
+    public async Task<bool> MarkScheduleAsync(DateTimeOffset? offAt, CancellationToken cancellationToken)
+    {
+        if (ReadLast() is { } last)
+        {
+            return await WriteAsync(last with { ScheduleOffAt = offAt }, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (Folder is not { } folder || !File.Exists(Path.Combine(folder, BackupStatus.FileName)))
+        {
+            return true;
+        }
+
+        await output.WriteLineAsync($"The status of the last backup cannot be read. Remove {Path.Combine(folder, BackupStatus.FileName)}: the next backup writes it again.").ConfigureAwait(false);
+        return false;
+    }
+
+    public Task RecordAsync(BackupStatus status, CancellationToken cancellationToken) =>
+        WriteAsync(status with { ScheduleOffAt = ReadLast()?.ScheduleOffAt }, cancellationToken);
+
+    private BackupStatus? ReadLast()
     {
         if (Folder is not { } folder)
         {
@@ -28,7 +50,7 @@ internal sealed class BackupStatusRecorder(IOptions<ReleasesOptions> options, Te
         try
         {
             using var stream = file.OpenRead();
-            return JsonSerializer.Deserialize<BackupStatus>(stream, BackupManifest.Json)?.LastSuccessAt;
+            return JsonSerializer.Deserialize<BackupStatus>(stream, BackupManifest.Json);
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -37,12 +59,12 @@ internal sealed class BackupStatusRecorder(IOptions<ReleasesOptions> options, Te
         }
     }
 
-    public async Task RecordAsync(BackupStatus status, CancellationToken cancellationToken)
+    private async Task<bool> WriteAsync(BackupStatus status, CancellationToken cancellationToken)
     {
         if (Folder is not { } folder || !Directory.Exists(folder))
         {
             await output.WriteLineAsync($"The server will not be told about this backup: the folder of {options.Value.DatabaseFile} does not exist.").ConfigureAwait(false);
-            return;
+            return false;
         }
 
         // Written whole to a new file, then renamed over the old one, so that the server never reads half a status.
@@ -56,12 +78,14 @@ internal sealed class BackupStatusRecorder(IOptions<ReleasesOptions> options, Te
             }
 
             File.Move(temporary, Path.Combine(folder, BackupStatus.FileName), overwrite: true);
+            return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             File.Delete(temporary);
             // The backup itself is done or failed already. Only what the server shows is lost, so say it and go on.
             await output.WriteLineAsync($"The server will not be told about this backup: {exception.Message}").ConfigureAwait(false);
+            return false;
         }
     }
 }

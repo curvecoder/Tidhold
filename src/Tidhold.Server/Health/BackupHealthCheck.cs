@@ -16,6 +16,8 @@ namespace Tidhold.Server.Health;
 /// </remarks>
 internal sealed class BackupHealthCheck(BackupStatusReader reader, IOptions<NotificationOptions> options, TimeProvider clock) : IHealthCheck
 {
+    private const string ScheduleOff = "Scheduled backups are off.";
+
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         var reading = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
@@ -29,6 +31,13 @@ internal sealed class BackupHealthCheck(BackupStatusReader reader, IOptions<Noti
             return HealthCheckResult.Healthy("No backup has run yet.");
         }
 
+        // The administrator chose it, often because the whole machine is saved another way. A copy made since then, by hand or
+        // by a task of their own, still tells when it fails.
+        if (status.ScheduleOffAt >= status.FinishedAt)
+        {
+            return HealthCheckResult.Healthy(ScheduleOff);
+        }
+
         if (string.Equals(status.Result, BackupStatusReport.Failed, StringComparison.Ordinal))
         {
             return HealthCheckResult.Degraded(string.Create(CultureInfo.InvariantCulture, $"The last backup failed. Problems found: {Math.Max(status.Problems, 1)}. The administration diagnostics list them."));
@@ -37,6 +46,11 @@ internal sealed class BackupHealthCheck(BackupStatusReader reader, IOptions<Noti
         if (string.Equals(status.Result, BackupStatusReport.CheckFailed, StringComparison.Ordinal))
         {
             return HealthCheckResult.Degraded(string.Create(CultureInfo.InvariantCulture, $"The check of the last backup failed. Problems found: {Math.Max(status.Problems, 1)}. Run tidholdctl backup --list to read them."));
+        }
+
+        if (status.ScheduleOffAt is not null)
+        {
+            return HealthCheckResult.Healthy(ScheduleOff);
         }
 
         var maximumAge = options.Value.BackupMaximumAge;

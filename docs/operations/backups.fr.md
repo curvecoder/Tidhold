@@ -64,7 +64,9 @@ La sauvegarde a lieu à 3 h 30. Si le serveur était éteint à ce moment-là, e
 - Pour changer l'heure, donnez à `Tidhold:Backups:Schedule` un événement calendaire de systemd (par exemple
   `*-*-* 01:00:00` ou `Sun 04:00`), puis relancez `tidholdctl backup --enable`.
 - Pour garder plus ou moins de copies, modifiez `Tidhold:Backups:CopiesToKeep`. Tidhold en garde sept par défaut.
-- Pour arrêter les sauvegardes, lancez `tidholdctl backup --disable`. Les copies déjà faites restent en place.
+- Pour arrêter les sauvegardes, lancez `tidholdctl backup --disable`. Les copies déjà faites restent en place, et
+  Tidhold ne vous alerte plus sur la dernière. Si vous en refaites une plus tard et qu'elle échoue, vous êtes prévenu. Si vous les aviez arrêtées avec une version antérieure à
+  la 0.16.0, relancez cette commande une fois pour que l'alerte disparaisse.
 
 Tous les réglages figurent dans la [référence de configuration](../configuration.fr.md#sauvegardes).
 

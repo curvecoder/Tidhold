@@ -36,6 +36,10 @@ journal and to `PreviewFailureRecord`, which the diagnostics show as the last fa
 another run from a disk that refuses writes. A backup records the second as a failure with its reason. A restore goes on
 from a read-only disk, since no backup can change it.
 
+The script restarts the server once, after every drop-in is written, and not at all when an update changes none of them,
+since `tidholdctl` has just started the new release (2026-12-28). Run again on the release already installed, it always
+restarts, because it is then used as a repair.
+
 ## Alternatives Considered
 
 ### Ship the unit without PrivateDevices and RestrictSUIDSGID

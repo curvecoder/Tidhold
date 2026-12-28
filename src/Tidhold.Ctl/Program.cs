@@ -69,7 +69,7 @@ if (command.Verb == ControlVerb.Backup && asRoot)
     return await OrInterruptedAsync(() => services.GetRequiredService<IServiceAccountRunner>().RunAsync(args, stop.Token)).ConfigureAwait(false);
 }
 
-if (command.Verb is ControlVerb.Backup or ControlVerb.RestoreFiles)
+if (command.Verb is ControlVerb.Backup or ControlVerb.RestoreFiles or ControlVerb.MarkScheduleOn or ControlVerb.MarkScheduleOff)
 {
     OwnerOnlyFiles.RestrictToOwner();
     TerminalSession.Leave();
@@ -84,6 +84,12 @@ if (command.Verb == ControlVerb.ImportNextcloudFiles)
 if (command.Verb is ControlVerb.Update or ControlVerb.Rollback && asRoot)
 {
     OwnerOnlyFiles.AllowReading();
+}
+
+if (command.Verb is ControlVerb.MarkScheduleOn or ControlVerb.MarkScheduleOff && asRoot)
+{
+    await Console.Error.WriteLineAsync("This option runs as the service account. Run tidholdctl backup --enable or --disable instead.").ConfigureAwait(false);
+    return 2;
 }
 
 if (command.Verb == ControlVerb.RestoreFiles && asRoot)
@@ -126,6 +132,8 @@ try
         ControlVerb.ListBackups => await ListBackupsAsync(services.GetRequiredService<BackupCatalog>(), stop.Token).ConfigureAwait(false),
         ControlVerb.EnableBackups => await services.GetRequiredService<BackupScheduler>().EnableAsync(stop.Token).ConfigureAwait(false),
         ControlVerb.DisableBackups => await services.GetRequiredService<BackupScheduler>().DisableAsync(stop.Token).ConfigureAwait(false),
+        ControlVerb.MarkScheduleOn or ControlVerb.MarkScheduleOff =>
+            await services.GetRequiredService<BackupStatusRecorder>().MarkScheduleAsync(command.Verb == ControlVerb.MarkScheduleOff ? services.GetRequiredService<TimeProvider>().GetUtcNow() : null, stop.Token).ConfigureAwait(false),
         ControlVerb.Restore =>
             await services.GetRequiredService<RestoreCoordinator>().RestoreAsync(command.Copy ?? string.Empty, command.Force, stop.Token).ConfigureAwait(false),
         ControlVerb.RestoreFiles =>

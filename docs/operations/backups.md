@@ -59,6 +59,8 @@ copies that file again instead of sharing it.
 The backup runs at 03:30 every night. A run missed while the server was off happens at the next start. To change the
 time, set `Tidhold:Backups:Schedule` to a systemd calendar event (such as `*-*-* 01:00:00` or `Sun 04:00`), then run
 `tidholdctl backup --enable` again. `tidholdctl backup --disable` turns the timer off and keeps the copies.
+Tidhold then no longer warns about the last one, but a copy you make later still raises an alert when it fails. If you turned it off with a version before 0.16.0, run that command
+once more to end the alert.
 `Tidhold:Backups:CopiesToKeep` sets how many copies are kept, seven by default. Every setting is in the
 [configuration reference](../configuration.md#backups).
 

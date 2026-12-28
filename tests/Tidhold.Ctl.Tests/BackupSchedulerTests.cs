@@ -6,6 +6,8 @@ namespace Tidhold.Ctl.Tests;
 /// <summary>backup --enable and --disable: the timer runs only once a destination is set (ADR 0050).</summary>
 public sealed class BackupSchedulerTests
 {
+    private readonly RecordingAccount _account = new();
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -14,7 +16,7 @@ public sealed class BackupSchedulerTests
         using var fixture = new BackupFixture(destination: string.Empty);
         var commands = new RecordingCommands();
 
-        var enabled = await new BackupScheduler(fixture.Backups, commands, fixture.Output).EnableAsync(Token);
+        var enabled = await new BackupScheduler(fixture.Backups, commands, _account, fixture.Output).EnableAsync(Token);
 
         enabled.Should().BeFalse();
         commands.Run.Should().BeEmpty();
@@ -27,7 +29,7 @@ public sealed class BackupSchedulerTests
         using var fixture = new BackupFixture(destination: Path.Combine(Path.GetTempPath(), "tidhold-no-such-disk", "tidhold"));
         var commands = new RecordingCommands();
 
-        var enabled = await new BackupScheduler(fixture.Backups, commands, fixture.Output).EnableAsync(Token);
+        var enabled = await new BackupScheduler(fixture.Backups, commands, _account, fixture.Output).EnableAsync(Token);
 
         enabled.Should().BeFalse();
         commands.Run.Should().BeEmpty();
@@ -40,7 +42,7 @@ public sealed class BackupSchedulerTests
         using var fixture = new BackupFixture();
         var commands = new RecordingCommands();
 
-        var enabled = await new BackupScheduler(fixture.Backups, commands, fixture.Output).EnableAsync(Token);
+        var enabled = await new BackupScheduler(fixture.Backups, commands, _account, fixture.Output).EnableAsync(Token);
 
         enabled.Should().BeTrue(fixture.Output.ToString());
         var systemd = fixture.Backups.Value.SystemdDirectory;
@@ -49,6 +51,7 @@ public sealed class BackupSchedulerTests
         commands.Run.Should().Equal(
             $"{fixture.Backups.Value.SystemctlPath} daemon-reload",
             $"{fixture.Backups.Value.SystemctlPath} enable --now tidhold-backup.timer");
+        _account.Run.Should().Equal("backup --schedule-on");
     }
 
     [Fact]
@@ -57,10 +60,23 @@ public sealed class BackupSchedulerTests
         using var fixture = new BackupFixture();
         var commands = new RecordingCommands();
 
-        var disabled = await new BackupScheduler(fixture.Backups, commands, fixture.Output).DisableAsync(Token);
+        var disabled = await new BackupScheduler(fixture.Backups, commands, _account, fixture.Output).DisableAsync(Token);
 
         disabled.Should().BeTrue();
         commands.Run.Should().Equal($"{fixture.Backups.Value.SystemctlPath} disable --now tidhold-backup.timer");
+        _account.Run.Should().Equal("backup --schedule-off");
+    }
+
+    [Fact]
+    public async Task Disable_WhenTheServerCannotBeTold_SaysSo()
+    {
+        using var fixture = new BackupFixture();
+        _account.ExitCode = 1;
+
+        var disabled = await new BackupScheduler(fixture.Backups, new RecordingCommands(), _account, fixture.Output).DisableAsync(Token);
+
+        disabled.Should().BeFalse();
+        fixture.Output.ToString().Should().Contain("Scheduled backups are off").And.Contain("may still raise an alert");
     }
 
     [Fact]
@@ -69,10 +85,23 @@ public sealed class BackupSchedulerTests
         using var fixture = new BackupFixture();
         var commands = new RecordingCommands { Failure = "Unit tidhold-backup.timer not found." };
 
-        var enabled = await new BackupScheduler(fixture.Backups, commands, fixture.Output).EnableAsync(Token);
+        var enabled = await new BackupScheduler(fixture.Backups, commands, _account, fixture.Output).EnableAsync(Token);
 
         enabled.Should().BeFalse();
         fixture.Output.ToString().Should().Contain("Unit tidhold-backup.timer not found.");
+    }
+
+    private sealed class RecordingAccount : IServiceAccountRunner
+    {
+        public List<string> Run { get; } = [];
+
+        public int ExitCode { get; set; }
+
+        public Task<int> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            Run.Add(string.Join(' ', arguments));
+            return Task.FromResult(ExitCode);
+        }
     }
 
     private sealed class RecordingCommands : ICommandRunner

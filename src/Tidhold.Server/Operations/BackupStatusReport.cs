@@ -15,6 +15,7 @@ namespace Tidhold.Server.Operations;
 /// <param name="LastSuccessAt">When the last copy that passed its check was finished.</param>
 /// <param name="Problem">Why the backup or its check failed. It names files and folders: administrators only see it.</param>
 /// <param name="Problems">How many problems were met. Alerts and the status endpoint give this count, never the text.</param>
+/// <param name="ScheduleOffAt">When <c>tidholdctl backup --disable</c> turned scheduled backups off, or null.</param>
 internal sealed partial record BackupStatusReport(
     DateTimeOffset FinishedAt,
     string Result,
@@ -24,7 +25,8 @@ internal sealed partial record BackupStatusReport(
     long CopiedBytes,
     DateTimeOffset? LastSuccessAt,
     string? Problem,
-    int Problems = 0)
+    int Problems = 0,
+    DateTimeOffset? ScheduleOffAt = null)
 {
     /// <summary>File name shared with tidholdctl (<c>BackupStatusRecorder</c>), which writes it in the folder of the database.</summary>
     public const string FileName = "backup-status.json";

@@ -45,8 +45,10 @@ grep -q "setup code" /tmp/install.log
 stat -c '%a %U' /var/lib/tidhold/keys
 
 echo "== running it again downloads nothing and checks the sandbox again"
+rm -f /tmp/systemctl.log
 sh /test/get-tidhold.sh --version "$version" >/tmp/again.log 2>&1
 grep -q "already installed" /tmp/again.log
+grep -q '^restart$' /tmp/systemctl.log || { echo "FAIL: running the script again does not start the server again"; exit 1; }
 
 echo "== tidholdctl update alone finds the release and checks the sandbox again"
 rm /usr/local/bin/tidhold-thumbnail
@@ -71,11 +73,14 @@ echo "== tidholdctl update moves to the latest release, with the script of that 
 mv /opt/tidhold/releases/"$version" /opt/tidhold/releases/0.0.1
 echo 0.0.1 >/opt/tidhold/current-release
 echo '# older' >>/opt/tidhold/releases/0.0.1/deploy/get-tidhold.sh
+rm -f /tmp/systemctl.log
 if ! tidholdctl update >/tmp/update.log 2>&1; then cat /tmp/update.log; echo "FAIL: update"; exit 1; fi
 cat /tmp/update.log
 [ "$(cat /opt/tidhold/current-release)" = "$version" ]
 [ "$(cat /opt/tidhold/previous-release)" = 0.0.1 ]
 grep -q "Going on with the script of Tidhold $version" /tmp/update.log
+# The release changes no drop-in here: only the start by tidholdctl is needed.
+[ "$(grep -c '^restart$' /tmp/systemctl.log)" = 1 ] || { cat /tmp/systemctl.log; echo "FAIL: the update restarts the server more than once"; exit 1; }
 if grep -q "Next: point" /tmp/update.log; then echo "FAIL: an update repeats the steps of a first installation"; exit 1; fi
 
 echo "== tidholdctl update refuses a forged latest release, whatever its script says"

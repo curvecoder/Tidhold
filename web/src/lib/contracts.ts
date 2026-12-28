@@ -428,6 +428,7 @@ export interface BackupStatus {
   copiedBytes: number
   lastSuccessAt: string | null
   problem: string | null
+  scheduleOffAt: string | null
 }
 
 export interface ChannelResult {

@@ -208,6 +208,8 @@ if [ -f /opt/tidhold/current-release ] && [ "$(cat /opt/tidhold/current-release)
   && [ -d "/opt/tidhold/releases/$version/deploy" ]; then
   echo "Tidhold $version is already installed: checking its sandbox and its Office previews."
   deploy=/opt/tidhold/releases/$version/deploy
+  # The administrator runs the script again to repair the server, so it is started again even when nothing changes.
+  must_restart=yes
 else
   install_release
 fi
@@ -234,6 +236,7 @@ install_packages bubblewrap
 install -m 755 "$deploy/thumbnails/tidhold-thumbnail" /usr/local/bin/tidhold-thumbnail
 dropins=/etc/systemd/system/tidhold.service.d
 install -d -m 755 "$dropins"
+dropins_before=$(cksum "$dropins"/*.conf 2>/dev/null || true)
 
 # The restrictions of tidhold.service and of its drop-ins, sandbox.conf aside, one per line, as systemd-run takes them.
 service_restrictions() {
@@ -307,7 +310,14 @@ if configure_sandbox; then
 else
   rm -f "$dropins/thumbnails.conf"
 fi
-restart_and_wait
+
+# Called once, when all is in place: on a small server, each start takes many seconds. tidholdctl already started the new
+# release and waited for it, so an update that changes no drop-in needs no other start.
+apply_dropins() {
+  if [ "${must_restart:-no}" = yes ] || [ "$dropins_before" != "$(cksum "$dropins"/*.conf 2>/dev/null || true)" ]; then
+    restart_and_wait
+  fi
+}
 
 # Office previews come after a successful installation, so a refused release changes nothing on the server.
 # A run again keeps the Office previews set up by an earlier run, without asking.
@@ -326,7 +336,10 @@ fi
 
 if [ "$office" = yes ]; then
   echo "Installing LibreOffice..."
-  install_packages libreoffice-writer libreoffice-calc libreoffice-impress
+  if ! install_packages libreoffice-writer libreoffice-calc libreoffice-impress; then
+    apply_dropins
+    fail "LibreOffice could not be installed. Tidhold runs, without Office previews. Run this script again to add them."
+  fi
   install -m 755 "$deploy/libreoffice/tidhold-soffice" /usr/local/bin/tidhold-soffice
   # Tidhold refuses to start when this path names no file. The drop-in survives the updates of the service file.
   printf '[Service]\nEnvironment=Tidhold__Previews__LibreOfficePath=/usr/local/bin/tidhold-soffice\n' \
@@ -335,12 +348,13 @@ if [ "$office" = yes ]; then
     echo "Note: the LibreOfficePath of /etc/tidhold/tidhold.json is replaced by /usr/local/bin/tidhold-soffice. Remove" >&2
     echo "$dropins/office.conf to keep yours." >&2
   fi
-  restart_and_wait
   if [ "$sandbox" = no ]; then
     echo "Note: Office previews need the bubblewrap sandbox, which cannot start here (see the note above). Until then" >&2
     echo "they fail and the rest works." >&2
   fi
 fi
+
+apply_dropins
 
 address=$(sed -n 's/^ *"Urls": *"\([^"]*\)".*/\1/p' /etc/tidhold/tidhold.json | head -n 1)
 echo

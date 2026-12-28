@@ -17,6 +17,9 @@ start() {
     nohup /opt/tidhold/bin/tidhold-start >>/var/lib/tidhold/.test-server.log 2>&1 & echo \$! >$pid_file"
 }
 
+# How many times the server was started, for the test that counts them.
+echo "${1:-}" >>/tmp/systemctl.log
+
 case ${1:-} in
   daemon-reload | enable) ;;
   start) start ;;

@@ -90,13 +90,17 @@
           })}
         </dd>
       {:else}
-        <dd class="problem">
+        <dd class:problem={!(Date.parse(diagnostics.lastBackup.scheduleOffAt ?? '') >= Date.parse(diagnostics.lastBackup.finishedAt))}>
           {t(diagnostics.lastBackup.result === 'failed' ? 'diagnostics.backup-failed' : 'diagnostics.backup-check-failed', {
             date: formatDateTime(diagnostics.lastBackup.finishedAt),
             destination: diagnostics.lastBackup.destination ?? '',
             problem: diagnostics.lastBackup.problem ?? '',
           })}
         </dd>
+      {/if}
+      {#if diagnostics.lastBackup?.scheduleOffAt}
+        <dt>{t('diagnostics.backup-schedule')}</dt>
+        <dd class="muted">{t('diagnostics.backup-schedule-off')}</dd>
       {/if}
     </dl>
 

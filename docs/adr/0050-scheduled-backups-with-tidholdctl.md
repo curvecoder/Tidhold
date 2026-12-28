@@ -87,6 +87,11 @@ place, on the same disk: files the copy does not have, files that differ, and th
 A file equal in size and date stays where it is, so a restore of a large library needs room only for what changed. The
 settings are not restored: the copy holds them for a server set up again by hand.
 
+**An alert that ends when backups are turned off.** `backup --disable` also writes in the status since when backups are no
+longer scheduled (2026-12-28). The check is then healthy, whatever the backups before that said and however old the last
+copy is. A copy made later, by hand or by another task, keeps that mark but still tells when it fails. `backup --enable`
+removes the mark. Before the first backup there is no status, and nothing to mark. Root does not write the file: the service account does, as for a backup.
+
 **A timer disabled until a destination is set.** The installation scripts install `tidhold-backup.service` and
 `tidhold-backup.timer` without enabling them. `tidholdctl backup --enable` checks that the destination is set and
 exists, writes the schedule and the destination as drop-ins, then enables the timer. The service runs as `tidhold`
