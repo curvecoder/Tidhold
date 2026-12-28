@@ -487,3 +487,4 @@
 - The release check now looks for the output folder too. It stopped the build twice: this note named it, and Avalonia wrote the path of the debug file in the application, which is now released without one.
 - Archives tested: fresh install, update from 0.14.0 and rollback in Docker and in a Proxmox container, Office previews with the real LibreOffice, the Restart button with a second factor, a real synchronisation with filters. Not run: the Windows installer.
 - Scans, CodeQL and Semgrep: nothing new.
+- `v0.15.0` published on 2026-12-28. The twelve files were downloaded without signing in: checksums and signature are good.
