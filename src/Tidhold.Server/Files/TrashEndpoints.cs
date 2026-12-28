@@ -23,8 +23,9 @@ internal sealed record TrashEntry(
 
 /// <summary>The user's trash, newest first.</summary>
 /// <param name="RetentionDays">Days an entry stays before it is deleted for good.</param>
-/// <param name="Items">Its entries.</param>
-internal sealed record TrashListing(int RetentionDays, IReadOnlyList<TrashEntry> Items);
+/// <param name="Items">Its entries, or those the filter found.</param>
+/// <param name="Truncated">Whether there are more, older, that are not listed.</param>
+internal sealed record TrashListing(int RetentionDays, IReadOnlyList<TrashEntry> Items, bool Truncated);
 
 /// <summary>Where a restored entry now is.</summary>
 /// <param name="Path">Its path in the home, with a number added when its name was taken, or null for a calendar or an address book.</param>
@@ -61,7 +62,13 @@ internal static partial class TrashEndpoints
     }
 
     private static async Task<IResult> ListAsync(
-        HttpContext context, UserManager<TidholdUser> users, TrashStore trash, PimCollectionTrash collections, IOptions<TrashOptions> options)
+        HttpContext context,
+        string? filter,
+        UserManager<TidholdUser> users,
+        TrashStore trash,
+        PimCollectionTrash collections,
+        SearchSlots slots,
+        IOptions<TrashOptions> options)
     {
         if (!Guid.TryParse(users.GetUserId(context.User), out var userId))
         {
@@ -70,8 +77,24 @@ internal static partial class TrashEndpoints
 
         var settings = options.Value;
         var cancellationToken = context.RequestAborted;
-        var items = await trash.ListAsync(userId, settings.MaximumListedItems, cancellationToken).ConfigureAwait(false);
-        var trashed = await collections.ListAsync(userId, settings.MaximumListedItems, cancellationToken).ConfigureAwait(false);
+        var text = filter?.Trim() ?? string.Empty;
+        var limits = context.RequestServices.GetRequiredService<IOptions<SearchOptions>>().Value;
+        if (text.Length > limits.MaximumQueryLength)
+        {
+            return TypedResults.Problem($"Type at most {limits.MaximumQueryLength} characters.", statusCode: StatusCodes.Status400BadRequest, title: "The filter is too long.");
+        }
+
+        // A filter reads the whole trash: it counts among the searches one account runs at once.
+        var search = text.Length == 0 ? null : new NameSearch(text);
+        using var slot = search is null ? null : slots.TryTake(userId, limits.MaximumConcurrentPerUser);
+        if (search is not null && slot is null)
+        {
+            return FileSearchEndpoints.TooManyAtOnce(limits);
+        }
+
+        // One more than the limit, to know whether there are others.
+        var items = await trash.ListAsync(userId, search, settings.MaximumListedItems + 1, cancellationToken).ConfigureAwait(false);
+        var trashed = await collections.ListAsync(userId, search, settings.MaximumListedItems + 1, cancellationToken).ConfigureAwait(false);
 
         // Only the owner deletes a calendar or an address book, so the owner's name is the one of who deleted it.
         var ownerName = trashed.Count == 0 ? string.Empty : users.GetUserName(context.User) ?? string.Empty;
@@ -90,7 +113,8 @@ internal static partial class TrashEndpoints
             collection.Count));
         return TypedResults.Ok(new TrashListing(
             settings.RetentionDays,
-            [.. files.Concat(calendars).OrderByDescending(entry => entry.DeletedAt).Take(settings.MaximumListedItems)]));
+            [.. files.Concat(calendars).OrderByDescending(entry => entry.DeletedAt).Take(settings.MaximumListedItems)],
+            items.Count + trashed.Count > settings.MaximumListedItems));
     }
 
     private static async Task<IResult> RestoreAsync(
@@ -185,7 +209,7 @@ internal static partial class TrashEndpoints
         }
 
         // Taken in batches of the listing size, so that a large trash is emptied without loading all of it at once.
-        while (await trash.ListAsync(userId, options.Value.MaximumListedItems, context.RequestAborted).ConfigureAwait(false) is { Count: > 0 } items)
+        while (await trash.ListAsync(userId, search: null, options.Value.MaximumListedItems, context.RequestAborted).ConfigureAwait(false) is { Count: > 0 } items)
         {
             var result = await DeleteForeverAsync(items, trash, loggers, context.RequestAborted).ConfigureAwait(false);
             if (result is not NoContent)

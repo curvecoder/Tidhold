@@ -30,10 +30,18 @@ internal sealed class PimCollectionTrash(TidholdDbContext database, PimCollectio
     /// <summary>Highest number tried after a name when the original name is taken, as for files.</summary>
     private const int MaximumNameNumber = 999;
 
-    /// <summary>The collections of the owner's trash, newest first.</summary>
-    public Task<List<TrashedCollection>> ListAsync(Guid ownerId, int limit, CancellationToken cancellationToken) =>
-        database.PimCollections.AsNoTracking()
-            .Where(collection => collection.OwnerId == ownerId && collection.DeletedAt != null)
+    /// <summary>The collections of the owner's trash, newest first, all of them or those a search finds.</summary>
+    public async Task<List<TrashedCollection>> ListAsync(Guid ownerId, Files.NameSearch? search, int limit, CancellationToken cancellationToken)
+    {
+        var trashed = database.PimCollections.AsNoTracking().Where(collection => collection.OwnerId == ownerId && collection.DeletedAt != null);
+        if (search is not null)
+        {
+            var names = await trashed.Select(collection => new { collection.Id, collection.Name }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            var found = names.Where(collection => search.Matches(collection.Name)).Select(collection => collection.Id).ToList();
+            trashed = trashed.Where(collection => found.Contains(collection.Id));
+        }
+
+        return await trashed
             .OrderByDescending(collection => collection.DeletedAt)
             .Take(limit)
             .Select(collection => new TrashedCollection(
@@ -43,7 +51,9 @@ internal sealed class PimCollectionTrash(TidholdDbContext database, PimCollectio
                 database.PimObjects.Count(item => item.CollectionId == collection.Id),
                 database.PimObjects.Where(item => item.CollectionId == collection.Id).Sum(item => (long?)item.Size) ?? 0,
                 collection.DeletedAt ?? DateTimeOffset.MinValue))
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Puts the collection back with its objects and grants, under a numbered name when its own is taken, or null when the

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { apiPath, type ApiClient } from '../lib/api'
   import type { RestoredEntry, TrashEntry, TrashListing } from '../lib/contracts'
   import { formatSize, parentOf } from '../lib/files'
@@ -26,17 +27,43 @@
   const deleting = $derived(trashDeletions.names)
   const emptying = $derived(trashDeletions.has(wholeTrash))
 
+  let filter = $state('')
+  /** The filter of the entries on screen, which follows the one typed. */
+  let applied = $state('')
+
   // Two readings may cross after two deletions: the older one would bring back an entry that is gone.
   let readings = 0
 
   async function load() {
     const reading = ++readings
+    const text = filter.trim()
     await loading.run(async () => {
-      const read = await api.get<TrashListing>('/api/trash')
+      const read = await api.get<TrashListing>(text === '' ? '/api/trash' : `/api/trash?filter=${encodeURIComponent(text)}`)
       if (reading === readings) {
         listing = read
+        applied = text
       }
     })
+  }
+
+  // Typing fast asks once more when the answer comes, not once per letter: the server reads the whole trash each time.
+  let isFiltering = false
+
+  async function applyFilter() {
+    if (isFiltering) {
+      return
+    }
+
+    isFiltering = true
+    try {
+      let asked: string
+      do {
+        asked = filter
+        await load()
+      } while (asked !== filter)
+    } finally {
+      isFiltering = false
+    }
   }
 
   async function restore(entry: TrashEntry) {
@@ -75,7 +102,7 @@
   // Read at first, then after each deletion, also one started before the user went to another screen and came back.
   $effect(() => {
     trashDeletions.onEnd = load
-    void load()
+    void untrack(load)
     return () => {
       trashDeletions.onEnd = null
       trashDeletions.forgetErrors()
@@ -85,7 +112,8 @@
 
 <div class="toolbar">
   <h2>{t('trash.title')}</h2>
-  {#if listing !== null && listing.items.length > 0}
+  <!-- With a filter, this button would still delete everything, also what is not shown. -->
+  {#if listing !== null && listing.items.length > 0 && applied === '' && filter.trim() === ''}
     <button type="button" class="danger" disabled={deleting.length > 0} onclick={empty}>{emptying ? t('trash.emptying') : t('trash.empty')}</button>
   {/if}
 </div>
@@ -107,8 +135,23 @@
   <p class="muted">
     {tn('trash.intro', listing.retentionDays)}
   </p>
+  {#if listing.items.length > 0 || applied !== '' || filter !== ''}
+    <label class="filter">
+      {t('trash.filter')}
+      <input type="search" bind:value={filter} oninput={applyFilter} autocomplete="off" />
+    </label>
+    <p class="muted" role="status">
+      {#if applied !== '' && listing.items.length === 0}
+        {t('trash.no-match')}
+      {:else if listing.truncated}
+        {tn(applied === '' ? 'trash.truncated' : 'trash.found-more', listing.items.length)}
+      {:else if applied !== ''}
+        {tn('trash.found', listing.items.length)}
+      {/if}
+    </p>
+  {/if}
   {#if listing.items.length === 0}
-    <p class="muted">{t('trash.is-empty')}</p>
+    {#if applied === ''}<p class="muted">{t('trash.is-empty')}</p>{/if}
   {:else}
     <table aria-label={t('trash.title')}>
       <thead>
@@ -160,6 +203,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+  }
+
+  .filter {
+    max-width: 480px;
   }
 
   .name {

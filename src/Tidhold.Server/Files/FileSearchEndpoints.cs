@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
@@ -56,10 +54,7 @@ internal static class FileSearchEndpoints
         using var slot = slots.TryTake(userId, limits.MaximumConcurrentPerUser);
         if (slot is null)
         {
-            return TypedResults.Problem(
-                $"You already run {limits.MaximumConcurrentPerUser} searches. Wait for one to finish.",
-                statusCode: StatusCodes.Status429TooManyRequests,
-                title: "Too many searches at once.");
+            return TooManyAtOnce(limits);
         }
 
         var places = await PlacesAsync(userId, policy, catalog, context.RequestAborted).ConfigureAwait(false);
@@ -74,6 +69,11 @@ internal static class FileSearchEndpoints
             TaskScheduler.Default).ConfigureAwait(false);
         return TypedResults.Ok(new SearchAnswer(search.Results, search.Truncated));
     }
+
+    public static IResult TooManyAtOnce(SearchOptions limits) => TypedResults.Problem(
+        $"You already run {limits.MaximumConcurrentPerUser} searches. Wait for one to finish.",
+        statusCode: StatusCodes.Status429TooManyRequests,
+        title: "Too many searches at once.");
 
     // The home, then each folder shared with the user, through the same policy as every file request.
     private static async Task<List<(string Root, string? OnlyEntry, Func<string, SearchPlace> PlaceOf)>> PlacesAsync(
@@ -102,19 +102,12 @@ internal static class FileSearchEndpoints
 
     private sealed class Search(string text, SearchOptions limits, CancellationToken cancellationToken)
     {
-        private static readonly CompareInfo Names = CultureInfo.InvariantCulture.CompareInfo;
-
-        private readonly bool _isPlainText = Ascii.IsValid(text);
+        private readonly NameSearch _names = new(text);
         private int scanned;
 
         public List<SearchResult> Results { get; } = [];
 
         public bool Truncated { get; private set; }
-
-        // "ete" finds "Été". The comparison that ignores accents is slow, and useless between two plain names: most of them are.
-        private bool Matches(string name) =>
-            name.Contains(text, StringComparison.OrdinalIgnoreCase)
-            || (!(_isPlainText && Ascii.IsValid(name)) && Names.IndexOf(name, text, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
 
         /// <summary>Looks through <paramref name="root"/>, or at its <paramref name="onlyEntry"/> alone for a share of one file.</summary>
         public void Walk(string root, string? onlyEntry, Func<string, SearchPlace> placeOf)
@@ -136,7 +129,7 @@ internal static class FileSearchEndpoints
                     return;
                 }
 
-                if (!Matches(entry.Name))
+                if (!_names.Matches(entry.Name))
                 {
                     continue;
                 }

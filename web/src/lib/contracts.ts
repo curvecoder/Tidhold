@@ -380,7 +380,10 @@ export interface SearchAnswer {
 
 export interface TrashListing {
   retentionDays: number
+  /** The newest entries, or those the filter found. */
   items: TrashEntry[]
+  /** Whether there are more, older, that are not listed. */
+  truncated: boolean
 }
 
 export interface RestoredEntry {

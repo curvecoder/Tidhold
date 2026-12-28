@@ -30,6 +30,11 @@ delete of a row whose files are gone drops it. After a home move the trash stays
 there copies the entry with a read-back check (the copier of ADR 0013) instead of renaming it, and a location that still
 holds trash cannot be removed.
 
+Added on 2026-12-28 (T80): the list says when it stops at its limit, and takes a filter. The filter reads the rows of the
+whole trash one by one, with the comparison of the file search (ADR 0030), since SQLite does not leave accents aside. It
+looks at names, or at original paths when it holds a "/". It does not look inside a deleted folder, which is one row. The
+interface hides "Empty trash" while a filter is active, because that button deletes everything.
+
 ## Alternatives Considered
 
 ### A hidden folder inside the home

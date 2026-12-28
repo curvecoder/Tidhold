@@ -99,13 +99,31 @@ internal sealed partial class TrashStore(
         }
     }
 
-    /// <summary>The entries of the owner's trash, newest first.</summary>
-    public Task<List<TrashItem>> ListAsync(Guid ownerId, int limit, CancellationToken cancellationToken) =>
-        database.TrashItems.AsNoTracking()
-            .Where(item => item.OwnerId == ownerId)
-            .OrderByDescending(item => item.DeletedAt)
-            .Take(limit)
-            .ToListAsync(cancellationToken);
+    /// <summary>The entries of the owner's trash, newest first, all of them or those a search finds.</summary>
+    public async Task<List<TrashItem>> ListAsync(Guid ownerId, NameSearch? search, int limit, CancellationToken cancellationToken)
+    {
+        var items = database.TrashItems.AsNoTracking().Where(item => item.OwnerId == ownerId).OrderByDescending(item => item.DeletedAt);
+        if (search is null)
+        {
+            return await items.Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // SQLite does not leave accents aside, and never waits for the disk: a large trash is read on a thread of its own, name
+        // by name, or the few threads of a small server would be kept busy.
+        var names = items.Select(item => new { item.Id, item.Name, item.Path }).AsEnumerable();
+        var found = await Task.Factory.StartNew(
+            () => names
+                .TakeWhile(_ => !cancellationToken.IsCancellationRequested)
+                .Where(item => search.Matches(search.IsAboutPaths ? $"/{item.Path}" : item.Name))
+                .Select(item => item.Id)
+                .Take(limit)
+                .ToList(),
+            cancellationToken,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        return await items.Where(item => found.Contains(item.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>The entry <paramref name="id"/> when it belongs to <paramref name="ownerId"/>.</summary>
     public Task<TrashItem?> FindAsync(Guid ownerId, Guid id, CancellationToken cancellationToken) =>

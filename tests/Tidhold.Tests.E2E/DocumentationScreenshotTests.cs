@@ -354,6 +354,7 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         await camera.CaptureAsync(page, "trash",
         [
             Button(page, texts.T("trash.empty")), page.GetByText(texts.T("trash.intro.other", ("count", "30"))),
+            page.GetByRole(AriaRole.Searchbox, new PageGetByRoleOptions { Name = texts.T("trash.filter"), Exact = true }),
             Button(page, texts.T("trash.restore-label", ("name", "Ancien devis.pdf"))), Button(page, texts.T("trash.delete-label", ("name", "Ancien devis.pdf"))),
             Row(trash, "Ancien devis.pdf").Locator("span.expiry"),
         ]);

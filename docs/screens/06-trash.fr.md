@@ -8,14 +8,20 @@
 |---|---|---|
 | <kbd>1</kbd> | **Vider la corbeille** | Supprime définitivement tout ce qu'elle contient, après confirmation. Vous ne pourrez plus rien récupérer. |
 | <kbd>2</kbd> | Conservation | Combien de jours un élément supprimé reste dans la corbeille. |
-| <kbd>3</kbd> | **Restaurer** | Remet l'élément là où il était. |
-| <kbd>4</kbd> | **Supprimer définitivement** | Supprime cet élément pour de bon, après confirmation. Vous ne pourrez plus le récupérer. |
-| <kbd>5</kbd> | Temps restant | Quand l'élément sera supprimé définitivement. |
+| <kbd>3</kbd> | **Filtrer par nom** | Cherche dans toute la corbeille les éléments dont le nom contient ce que vous saisissez. |
+| <kbd>4</kbd> | **Restaurer** | Remet l'élément là où il était. |
+| <kbd>5</kbd> | **Supprimer définitivement** | Supprime cet élément pour de bon, après confirmation. Vous ne pourrez plus le récupérer. |
+| <kbd>6</kbd> | Temps restant | Quand l'élément sera supprimé définitivement. |
 
 ## Remarques
 
 - Par défaut, un élément reste 30 jours dans la corbeille avant d'être supprimé définitivement. Voir
   [Corbeille](../configuration.fr.md#corbeille) dans la référence de la configuration.
+- **Filtrer par nom** ne tient compte ni des majuscules ni des accents. Ajoutez `/` pour chercher aussi dans l'emplacement
+  d'origine : `photos/` trouve ce qui se trouvait dans le dossier `Photos`. Un dossier supprimé en une fois compte pour un
+  seul élément. Le filtre ne regarde pas les fichiers qu'il contient, cherchez donc le nom du dossier.
+- Quand la corbeille contient plus de 1 000 éléments, seuls les plus récents s'affichent. Le filtre trouve aussi les autres.
+- Pendant que vous filtrez, **Vider la corbeille** disparaît, car ce bouton supprime tout, même ce que le filtre cache.
 - Quand vous partagez un dossier, ce que les autres y suppriment arrive dans votre corbeille, car le dossier est à vous.
   La colonne **Supprimé** indique qui l'a fait.
 - **Restaurer** recrée les dossiers qui n'existent plus. Si un autre élément a pris le même nom entre-temps, le vôtre

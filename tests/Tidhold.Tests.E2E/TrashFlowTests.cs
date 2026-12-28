@@ -60,6 +60,32 @@ public sealed class TrashFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
     }
 
     [Fact]
+    public async Task Filter_WhenANameIsTyped_ShowsItAloneAndHidesTheButtonThatEmptiesEverything()
+    {
+        var (files, _) = await OpenOwnFolderAsync();
+        var (wanted, other) = ("wanted-" + UniqueName(), "other-" + UniqueName());
+        foreach (var name in new[] { wanted, other })
+        {
+            await files.UploadAsync(name, [4]);
+            await DeleteAsync(files, name);
+        }
+
+        var trash = await TrashPage.OpenAsync(files.Page, fixture.BaseAddress);
+        await Expect(trash.Row(other)).ToHaveCountAsync(1);
+
+        await trash.Filter.PressSequentiallyAsync("WANTED-");
+
+        await Expect(trash.Row(other)).ToHaveCountAsync(0);
+        await Expect(trash.EmptyButton).ToBeHiddenAsync();
+        await trash.RestoreAsync(wanted);
+        await Expect(trash.Restored).ToContainTextAsync(wanted);
+        await Expect(trash.Page.GetByText("Nothing in the trash matches this filter.")).ToBeVisibleAsync();
+        await trash.Filter.FillAsync(string.Empty);
+        await Expect(trash.Row(other)).ToHaveCountAsync(1);
+        await Expect(trash.EmptyButton).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task DeleteForGood_WhileTheEntryIsBeingDeleted_ShowsItAndTakesItsActionsAway()
     {
         var (files, _) = await OpenOwnFolderAsync();

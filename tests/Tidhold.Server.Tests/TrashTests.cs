@@ -41,6 +41,64 @@ public sealed class TrashTests : IDisposable
         (item.GetProperty("expiresAt").GetDateTimeOffset() - item.GetProperty("deletedAt").GetDateTimeOffset()).Should().Be(TimeSpan.FromDays(30));
     }
 
+    // The list stops at a limit: a filter on what is listed would miss the older entries, the ones worth looking for.
+    [Theory]
+    [InlineData("first", "first.txt")]
+    [InlineData("FIRST", "first.txt")]
+    [InlineData("ete", "Été.txt")]
+    [InlineData("docs/", "Été.txt")]
+    [InlineData("/first", "first.txt")]
+    [InlineData("docs", null)]
+    [InlineData("theirs", null)]
+    public async Task List_WhenAFilterIsGiven_SearchesTheWholeTrash(string filter, string? expected)
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Trash:MaximumListedItems"] = "1" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        await bob.UploadFileAsync("theirs.txt", [1]);
+        (await bob.DeleteAsync("theirs.txt")).Dispose();
+        await ana.CreateFolderAsync("Docs");
+        foreach (var path in new[] { "first.txt", "Docs/Été.txt", "last.txt" })
+        {
+            await ana.UploadFileAsync(path, [1]);
+            (await ana.DeleteAsync(path)).Dispose();
+        }
+
+        var trash = await ana.GetJsonAsync($"/api/trash?filter={Uri.EscapeDataString(filter)}");
+
+        var found = string.Join(", ", trash.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("name").GetString()));
+        found.Should().Be(expected ?? string.Empty);
+        trash.GetProperty("truncated").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task List_WhenThereIsMoreThanTheLimit_SaysSo()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Trash:MaximumListedItems"] = "1" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        foreach (var path in new[] { "first.txt", "last.txt" })
+        {
+            await ana.UploadFileAsync(path, [1]);
+            (await ana.DeleteAsync(path)).Dispose();
+        }
+
+        var trash = await TrashAsync(ana);
+
+        trash.GetProperty("items").EnumerateArray().Should().ContainSingle().Which.GetProperty("name").GetString().Should().Be("last.txt");
+        trash.GetProperty("truncated").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task List_WhenTheFilterIsTooLong_Answers400()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+
+        using var response = await ana.Api.Client.GetAsync(new Uri($"/api/trash?filter={new string('a', 300)}", UriKind.Relative), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     [Fact]
     public async Task Restore_WhenTheItemIsAFolder_PutsItBackWithItsContent()
     {

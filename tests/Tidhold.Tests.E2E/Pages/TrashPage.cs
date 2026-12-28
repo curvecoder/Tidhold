@@ -21,6 +21,8 @@ public sealed class TrashPage(IPage page) : BasePage(page)
 
     public ILocator Row(string name) => Table.GetByRole(AriaRole.Row).Filter(new LocatorFilterOptions { HasText = name });
 
+    public ILocator Filter => Page.GetByRole(AriaRole.Searchbox, new PageGetByRoleOptions { Name = "Filter by name", Exact = true });
+
     public Task RestoreAsync(string name) =>
         Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Restore {name}", Exact = true }).ClickAsync();
 

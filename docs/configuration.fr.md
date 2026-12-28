@@ -206,7 +206,7 @@ ne quittent pas la base de données, où ils sont seulement marqués comme suppr
 |---------|--------|-------------|
 | `Tidhold:Trash:RetentionDays` | `30` | Nombre de jours pendant lesquels un élément reste dans la corbeille avant de disparaître pour de bon. De 1 à 3650. En attendant, il occupe toujours de la place sur le disque. |
 | `Tidhold:Trash:PurgeInterval` | `01:00:00` | Temps entre deux purges, qui suppriment les éléments expirés. Minimum : une minute. |
-| `Tidhold:Trash:MaximumListedItems` | `1000` | Nombre maximal d'éléments affichés dans la corbeille, les plus récents d'abord. De 1 à 100000. Vider la corbeille supprime tout, même ce qui n'est pas affiché, par lots de cette taille. |
+| `Tidhold:Trash:MaximumListedItems` | `1000` | Nombre maximal d'éléments affichés dans la corbeille, les plus récents d'abord. De 1 à 100000. Le filtre par nom cherche dans toute la corbeille, au-delà de cette limite. Vider la corbeille supprime tout, même ce qui n'est pas affiché, par lots de cette taille. |
 | `Tidhold:Trash:PurgeBatchSize` | `500` | Nombre d'éléments expirés que Tidhold lit à la fois dans la base pendant la purge. De 1 à 100000. |
 
 ## Recherche
@@ -220,7 +220,7 @@ Chaque recherche parcourt le disque. Les limites ci-dessous évitent qu'une seul
 | Réglage | Défaut | Description |
 |---------|--------|-------------|
 | `Tidhold:Search:MinimumQueryLength` | `2` | Nombre de caractères à saisir au minimum pour lancer une recherche. De 1 à 255. |
-| `Tidhold:Search:MaximumQueryLength` | `255` | Nombre maximal de caractères d'une recherche. Ne peut ni être inférieur au minimum, ni dépasser 255. |
+| `Tidhold:Search:MaximumQueryLength` | `255` | Nombre maximal de caractères d'une recherche, ou du filtre de la corbeille. Ne peut ni être inférieur au minimum, ni dépasser 255. |
 | `Tidhold:Search:MaximumResults` | `200` | Nombre maximal de résultats. De 1 à 10000. S'il y en avait davantage, la réponse le signale. |
 | `Tidhold:Search:MaximumScannedEntries` | `1000000` | Nombre maximal de fichiers et de dossiers parcourus pendant une recherche. De 1 à 10000000. Si la recherche s'arrête avant d'avoir tout vu, la réponse le signale. |
 | `Tidhold:Search:MaximumConcurrentPerUser` | `3` | Nombre de recherches qu'un utilisateur peut lancer en même temps. De 1 à 100. Pour une recherche de plus, le serveur répond 429. |
