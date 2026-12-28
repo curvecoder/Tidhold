@@ -225,14 +225,32 @@ L'écran **À vérifier** réunit trois situations :
   celle à garder. L'autre va dans la corbeille.
 - **Suppressions en attente.** Beaucoup de fichiers ont disparu d'un coup, ou un fichier que vous synchronisez seul.
   Tidhold Sync s'arrête et vous demande quoi faire, comme expliqué plus bas.
-- **Non synchronisés.** La raison est indiquée sous le nom du fichier. Le plus souvent, il est ouvert dans un autre
-  programme ou le disque est plein. Trois cas demandent une explication :
+- **Non synchronisés.** Ces fichiers sont rangés par dossier. Ouvrez un dossier pour voir la raison sous le nom de chaque
+  fichier. Le plus souvent, il est ouvert dans un autre programme ou le disque est plein. Trois cas demandent une explication :
   - **Un lien vers un autre emplacement.** Tidhold Sync ne suit pas les liens symboliques. Le fichier vers lequel le lien
     pointe est synchronisé s'il se trouve lui aussi dans le dossier.
   - **Un nom avec des caractères non permis.** Certains ne se voient pas, par exemple quand une étoile ou un accent a été
     mal converti. Renommez le fichier et il partira à la synchronisation suivante.
   - **Un fichier trop gros.** Tidhold refuse par défaut les fichiers de plus de 10 Gio. Un administrateur peut relever
     `Tidhold:Files:MaximumUploadBytes` dans les réglages.
+
+### Exclure ou ignorer des fichiers non synchronisés
+
+![Des fichiers non synchronisés, rangés par dossier](../images/sync/problems.fr.png)
+
+Cochez un dossier entier ou seulement quelques fichiers, puis choisissez :
+
+- **Exclure** les laisse définitivement de côté. L'application vous montre d'abord la liste et vous demande de confirmer,
+  car un dossier est exclu avec tout son contenu, y compris les fichiers qui se synchronisaient bien. Si Tidhold en garde
+  une copie, elle vous propose de la mettre à la corbeille. Pour revenir en arrière, retirez le filtre correspondant dans
+  **Dossiers > Modifier**.
+- **Ignorer** les retire seulement de la liste. L'application réessaie à chaque synchronisation, et un fichier ignoré part
+  dès que l'obstacle disparaît. Si un autre problème l'empêche de partir, il revient dans la liste. **Afficher de nouveau**
+  fait revenir tous les fichiers ignorés.
+
+Le bouton au bout de chaque ligne ouvre le dossier sur l'ordinateur. Un fichier synchronisé seul peut être ignoré, mais
+pas exclu : retirez-le plutôt dans **Dossiers**. De même, si deux noms ne diffèrent que par les majuscules, l'application
+refuse d'exclure l'un des deux, car l'autre serait exclu aussi.
 
 ### Répondre à des suppressions en attente
 

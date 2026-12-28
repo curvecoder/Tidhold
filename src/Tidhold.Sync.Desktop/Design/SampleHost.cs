@@ -118,7 +118,13 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public Task<bool> EndConflictAsync(string link, string path, bool keepCopy) => Task.FromResult(true);
 
-    public Task<IReadOnlyList<KnownEntry>> ListAsync(string link, string folder) => Task.FromResult<IReadOnlyList<KnownEntry>>(folder switch
+    /// <summary>What Tidhold holds, instead of the sample folders.</summary>
+    public IReadOnlyList<KnownEntry>? InTidhold { get; init; }
+
+    public Task<IReadOnlyList<KnownEntry>> ListAsync(string link, string folder) => InTidhold is null ? ListSample(link, folder) : Task.FromResult<IReadOnlyList<KnownEntry>>(
+        [.. InTidhold.Where(entry => string.Equals(entry.Path[..Math.Max(entry.Path.LastIndexOf('/'), 0)], folder, StringComparison.Ordinal))]);
+
+    private static Task<IReadOnlyList<KnownEntry>> ListSample(string link, string folder) => Task.FromResult<IReadOnlyList<KnownEntry>>(folder switch
     {
         "" when string.Equals(link, "photos", StringComparison.Ordinal) =>
             [new KnownEntry("2025", IsFolder: true), new KnownEntry("2026", IsFolder: true), new KnownEntry("Brouillons", IsFolder: true), new KnownEntry("Couverture.jpg", IsFolder: false)],
@@ -175,6 +181,21 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
         return Task.FromResult<(LinkProblem?, LeftOutEntries)>((null, StillThere));
     }
 
+    /// <summary>What the user asked no more news of.</summary>
+    public IReadOnlyList<IgnoredProblem> Ignored { get; private set; } = [];
+
+    public Task IgnoreAsync(string link, IReadOnlyList<IgnoredProblem> problems)
+    {
+        Ignored = [.. Ignored, .. problems];
+        return Task.CompletedTask;
+    }
+
+    public Task StopIgnoringAsync()
+    {
+        Ignored = [];
+        return Task.CompletedTask;
+    }
+
     /// <summary>What Tidhold still holds of what is left out.</summary>
     public LeftOutEntries StillThere { get; init; } = LeftOutEntries.None;
 
@@ -209,7 +230,14 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public Task<string?> PickFileAsync(string title) => Task.FromResult<string?>(null);
 
-    public Task OpenFolderAsync(string folder) => Task.CompletedTask;
+    /// <summary>The folder opened last.</summary>
+    public string? Opened { get; private set; }
+
+    public Task OpenFolderAsync(string folder)
+    {
+        Opened = folder;
+        return Task.CompletedTask;
+    }
 
     public void ShowIn(string language)
     {
@@ -248,7 +276,7 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     private IReadOnlyList<ISyncLink> ReadLinks() => Profile is null || !HasMainFolder
         ? Added
-        : [new SampleLink(SyncProfile.DefaultName, Profile, Status) { IsPaused = IsPaused, Changes = Changes, Progress = Progress, WaitsUntil = WaitsUntil, Settled = Settled, Deletions = Deletions, Answering = Answered }, .. Added];
+        : [new SampleLink(SyncProfile.DefaultName, Profile with { Ignored = Ignored }, Status) { IsPaused = IsPaused, Changes = Changes, Progress = Progress, WaitsUntil = WaitsUntil, Settled = Settled, Deletions = Deletions, Answering = Answered }, .. Added];
 
     private static SyncProfile ProfileOf(string folder) => new(new UriBuilder(Uri.UriSchemeHttps, "cloud.example.org").Uri, "camille", folder, "PC") { Main = SyncProfile.DefaultName };
 

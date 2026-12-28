@@ -72,6 +72,12 @@ internal interface ISyncHost
     /// <returns>What is wrong, or what Tidhold still holds of what was just left out.</returns>
     Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null);
 
+    /// <summary>Tells the user no more of some files left alone. They stay as they are.</summary>
+    Task IgnoreAsync(string link, IReadOnlyList<IgnoredProblem> problems);
+
+    /// <summary>Tells the user again of every file left alone, whatever the link.</summary>
+    Task StopIgnoringAsync();
+
     /// <summary>Puts it in the trash of Tidhold. The files of this computer stay. Returns how many files could not go.</summary>
     /// <param name="link">Name of the link.</param>
     /// <param name="found">What was found.</param>

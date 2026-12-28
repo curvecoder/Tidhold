@@ -43,9 +43,16 @@ internal sealed class UserDesk(TopLevel window, SessionStart session, Action<Cul
 
     public async Task OpenFolderAsync(string folder)
     {
-        if (Directory.Exists(folder))
+        // A file left alone may be in Tidhold only: the folder that would hold it is then not here either.
+        var place = folder;
+        while (place is not null && !Directory.Exists(place))
         {
-            await window.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folder)).ConfigureAwait(true);
+            place = Path.GetDirectoryName(place);
+        }
+
+        if (place is not null)
+        {
+            await window.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(place)).ConfigureAwait(true);
         }
     }
 

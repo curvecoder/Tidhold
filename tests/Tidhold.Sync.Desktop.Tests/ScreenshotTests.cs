@@ -37,6 +37,8 @@ public sealed class ScreenshotTests
         },
         ["leftover"] = () => SampleData.LeftoverShell,
         ["review"] = () => PageOf(2),
+        ["problems"] = () => ProblemsOf(isConfirming: false),
+        ["excluding"] = () => ProblemsOf(isConfirming: true),
         ["deletions"] = () =>
         {
             var shell = SampleData.DeletionsShell;
@@ -61,6 +63,21 @@ public sealed class ScreenshotTests
         ["settings"] = () => PageOf(3),
         ["update"] = () => SampleData.UpdateShell,
     };
+
+    private static ShellViewModel ProblemsOf(bool isConfirming)
+    {
+        var shell = SampleData.ProblemsShell;
+        shell.Select(2);
+        var review = (Features.Review.ReviewViewModel)shell.Pages[2].Page;
+        review.Problems[1].IsExpanded = true;
+        review.Problems[1].Children[1].IsTicked = true;
+        if (isConfirming)
+        {
+            review.ExcludeCommand.Execute(null);
+        }
+
+        return shell;
+    }
 
     [Theory]
     [InlineData("main", "fr", false)]
@@ -99,6 +116,11 @@ public sealed class ScreenshotTests
     [InlineData("review", "fr", false)]
     [InlineData("review", "fr", true)]
     [InlineData("review", "en", false)]
+    [InlineData("problems", "fr", false)]
+    [InlineData("problems", "fr", true)]
+    [InlineData("problems", "en", false)]
+    [InlineData("excluding", "fr", false)]
+    [InlineData("excluding", "en", false)]
     [InlineData("deletions", "fr", false)]
     [InlineData("deletions", "fr", true)]
     [InlineData("deletions", "en", false)]

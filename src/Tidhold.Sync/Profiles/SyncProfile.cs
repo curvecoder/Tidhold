@@ -49,6 +49,9 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
     /// <summary>Patterns of the files and folders the user leaves out, wherever they are (ADR 0069).</summary>
     public IReadOnlyList<ExclusionFilter> Filters { get; init; } = [];
 
+    /// <summary>Files left alone that the user no longer wants to be told of (ADR 0070).</summary>
+    public IReadOnlyList<IgnoredProblem> Ignored { get; init; } = [];
+
     // A round may save its link while another one is added: read in between, a file on its way would be refused or missing.
     private static readonly SemaphoreSlim Access = new(1, 1);
 
@@ -152,20 +155,49 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
         await Access.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!File.Exists(file))
-            {
-                return null;
-            }
-
-            var stream = File.OpenRead(file);
-            await using (stream.ConfigureAwait(false))
-            {
-                return await JsonSerializer.DeserializeAsync<SyncProfile>(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-            }
+            return await ReadAsync(file, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             Access.Release();
+        }
+    }
+
+    /// <summary>
+    /// Changes a link that may be open, and returns it, or null when there is none. Its round may do the same at any time:
+    /// what one keeps must not undo what the other did.
+    /// </summary>
+    public static async Task<SyncProfile?> UpdateAsync(string file, Func<SyncProfile, SyncProfile> change, CancellationToken cancellationToken)
+    {
+        await Access.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (await ReadAsync(file, cancellationToken).ConfigureAwait(false) is not { } profile)
+            {
+                return null;
+            }
+
+            var changed = change(profile);
+            await changed.WriteAsync(file, cancellationToken).ConfigureAwait(false);
+            return changed;
+        }
+        finally
+        {
+            Access.Release();
+        }
+    }
+
+    private static async Task<SyncProfile?> ReadAsync(string file, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(file))
+        {
+            return null;
+        }
+
+        var stream = File.OpenRead(file);
+        await using (stream.ConfigureAwait(false))
+        {
+            return await JsonSerializer.DeserializeAsync<SyncProfile>(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -202,13 +234,18 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
         await Access.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(file) ?? ".");
-            await AtomicFileWriter.WriteAllTextAsync(file, JsonSerializer.Serialize(this), cancellationToken: cancellationToken).ConfigureAwait(false);
+            await WriteAsync(file, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             Access.Release();
         }
+    }
+
+    private Task WriteAsync(string file, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file) ?? ".");
+        return AtomicFileWriter.WriteAllTextAsync(file, JsonSerializer.Serialize(this), cancellationToken: cancellationToken);
     }
 
     private static bool Holds(string folder, string place)

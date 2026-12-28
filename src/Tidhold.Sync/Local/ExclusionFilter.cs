@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Enumeration;
 using System.Text;
 using Tidhold.Sync.Planning;
@@ -19,6 +20,16 @@ internal sealed record ExclusionFilter(bool IsFolder, string Pattern)
     public bool Equals(ExclusionFilter? other) => other is not null && IsFolder == other.IsFolder && string.Equals(Pattern, other.Pattern, StringComparison.OrdinalIgnoreCase);
 
     public override int GetHashCode() => HashCode.Combine(IsFolder, StringComparer.OrdinalIgnoreCase.GetHashCode(Pattern));
+
+    /// <summary>
+    /// The filter of one path. Its name may be one the server refuses, with letters nobody can see or type: each of them
+    /// becomes a "?". Like every filter it leaves the case aside, so it may also match a neighbour, which the caller looks for.
+    /// </summary>
+    public static ExclusionFilter At(string path, bool isFolder)
+    {
+        var pattern = string.Concat(path.Select(letter => letter is '*' or '\\' || char.GetUnicodeCategory(letter) is UnicodeCategory.Control or UnicodeCategory.Format ? '?' : letter));
+        return new ExclusionFilter(isFolder, pattern.Contains('/', StringComparison.Ordinal) ? pattern : $"/{pattern}");
+    }
 
     /// <summary>The same filter once a folder above has a new path, or null when it is not about what that folder holds.</summary>
     public ExclusionFilter? Under(string from, string to)

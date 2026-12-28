@@ -95,7 +95,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         _review.Show();
         _reviewLink.Count = _review.Count;
-        _overview.Show(_review.Count);
+        _overview.Show(_review.Count, _review.Choices);
         _folders.Show();
         _settings.Show();
         _settings.ShowUpdate();

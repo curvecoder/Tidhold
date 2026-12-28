@@ -45,6 +45,19 @@ public sealed class ExclusionFilterTests
     public void Any_WhenGivenAnEntry_TellsFilesFromFolders(string pattern, bool isFolder, string path, object kind, bool expected) =>
         ExclusionFilter.Any([new ExclusionFilter(isFolder, pattern)], path, (EntryKind)kind).Should().Be(expected);
 
+    [Theory]
+    [InlineData("a.txt", "/a.txt", "b/a.txt")]
+    [InlineData("a/star\u0086.txt", "a/star?.txt", "star\u0086.txt")]
+    [InlineData("a/x*y\\z", "a/x?y?z", "a/xy")]
+    public void At_WhenGivenAPath_LeavesOutThatEntryOnly(string path, string pattern, string other)
+    {
+        var filter = ExclusionFilter.At(path, isFolder: false);
+
+        filter.Pattern.Should().Be(pattern);
+        ExclusionFilter.Any([filter], path, EntryKind.Unavailable).Should().BeTrue();
+        ExclusionFilter.Any([filter], other, EntryKind.File).Should().BeFalse();
+    }
+
     [Fact]
     public async Task Round_WhenFoldersAreFiltered_LeavesThemOnBothSidesAndSendsAFileOfThatName()
     {

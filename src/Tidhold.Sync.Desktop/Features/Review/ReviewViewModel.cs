@@ -19,17 +19,6 @@ namespace Tidhold.Sync.Desktop.Features.Review;
 /// <param name="Icon">Icon of its kind.</param>
 public sealed record ConflictRow(string Link, string Path, string Name, string Copy, IconKind Icon);
 
-/// <summary>A file left alone.</summary>
-/// <param name="Name">Name of the file.</param>
-/// <param name="Folder">Folder that holds it, or empty at the top.</param>
-/// <param name="Icon">Icon of its kind.</param>
-/// <param name="Reason">Why, in the language of the interface.</param>
-/// <param name="Detail">The words of the server or of the system.</param>
-public sealed record ProblemRow(string Name, string Folder, IconKind Icon, string Reason, string Detail)
-{
-    public bool HasFolder => Folder.Length > 0;
-}
-
 /// <summary>What becomes of an answer about deletions, from the click to the end of the round that took it.</summary>
 public sealed partial class DeletionWork : ObservableObject
 {
@@ -111,16 +100,20 @@ public sealed partial class ReviewViewModel : ObservableObject
 
     private readonly Dictionary<string, DeletionWork> _works = new(StringComparer.Ordinal);
 
+    private readonly ProblemTree _problems;
+
     internal ReviewViewModel(ISyncHost host, IDesk desk)
     {
         _host = host;
         _desk = desk;
+        _problems = new ProblemTree(OnTicked);
         Show();
     }
 
     public ObservableCollection<ConflictRow> Conflicts { get; } = [];
 
-    public ObservableCollection<ProblemRow> Problems { get; } = [];
+    /// <summary>The files left alone, by folder.</summary>
+    public ObservableCollection<ProblemNode> Problems => _problems.Nodes;
 
     public ObservableCollection<DeletionRow> Deletions { get; } = [];
 
@@ -137,10 +130,13 @@ public sealed partial class ReviewViewModel : ObservableObject
 
     public bool HasProblems => Problems.Count > 0;
 
-    public bool IsEmpty => !HasDeletions && !HasConflicts && !HasProblems;
+    public bool IsEmpty => !HasDeletions && !HasConflicts && !HasProblems && !HasIgnored && !HasLeftover;
 
     /// <summary>Number of things to look at, for the side bar.</summary>
-    public int Count => Conflicts.Count + Problems.Count + Deletions.Count(row => row.IsWaiting);
+    public int Count => Choices + _problems.Count;
+
+    /// <summary>Number of those that stay as they are until the user chooses. The files left alone ask for no answer.</summary>
+    internal int Choices => Conflicts.Count + Deletions.Count(row => row.IsWaiting);
 
     internal void Show()
     {
@@ -148,7 +144,7 @@ public sealed partial class ReviewViewModel : ObservableObject
         var waiting = _host.Links.Where(link => link.Settled is not null).Select(link => (Link: link, Status: link.Settled ?? throw new InvalidOperationException("Only settled links are kept."))).ToList();
         Replace(Deletions, waiting.Where(each => each.Status.Deletions > 0).Select(each => Known(RowOf(each.Link, each.Status))));
         Replace(Conflicts, waiting.SelectMany(each => each.Status.Conflicts.Where(path => !IsDecided(each.Link, each.Status, path)).Select(path => RowOf(each.Link, path))));
-        Replace(Problems, waiting.SelectMany(each => each.Status.Problems.Select(problem => RowOf(each.Link, problem))));
+        ShowProblems(waiting);
         Notice = waiting.Count > 0 ? Notice : string.Empty;
         OnPropertyChanged(string.Empty);
     }
@@ -299,16 +295,6 @@ public sealed partial class ReviewViewModel : ObservableObject
     {
         var name = NameOf(ConflictName.OriginalOf(path) ?? path);
         return new ConflictRow(link.Name, path, name, NameOf(path), IconCatalog.OfFile(name));
-    }
-
-    private static ProblemRow RowOf(ISyncLink link, SyncProblem problem)
-    {
-        var path = AllLinks.PathIn(link.Profile, problem.Path);
-        var name = NameOf(path);
-        var folder = path.Length > name.Length ? path[..^(name.Length + 1)] : string.Empty;
-        var kind = problem.Kind.ToString();
-        var detail = problem.Kind is SyncProblemKind.Refused or SyncProblemKind.NoAccess or SyncProblemKind.DiskRefuses ? problem.Reason : string.Empty;
-        return new ProblemRow(name, folder, IconCatalog.OfFile(name), UserText.Of("reason." + char.ToLowerInvariant(kind[0]) + kind[1..]), detail);
     }
 
     private static string NameOf(string path) => path[(path.LastIndexOf('/') + 1)..];

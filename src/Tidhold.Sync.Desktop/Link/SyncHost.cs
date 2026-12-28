@@ -167,7 +167,24 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
     }, CancellationToken.None);
 
     public Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null) =>
-        WhileClosedAsync([link], token => Linker.ExcludeAndFindAsync(link, leftOut, takenBack, filters, token), CancellationToken.None);
+        WhileClosedAsync([link], token => Linker.ExcludeAndFindAsync(link, leftOut, takenBack, filters, token), CancellationToken.None, keepsKnown: true);
+
+    public Task IgnoreAsync(string link, IReadOnlyList<IgnoredProblem> problems) =>
+        KeepIgnoredAsync(link, (name, token) => Linker.IgnoreAsync(name, problems, token));
+
+    public Task StopIgnoringAsync() => KeepIgnoredAsync(null, (name, token) => Linker.StopIgnoringAsync(name, token));
+
+    // The links go on: what the user is told of does not change what they do.
+    private Task KeepIgnoredAsync(string? link, Func<string, CancellationToken, Task<SyncProfile?>> change) => AloneAsync(async token =>
+    {
+        foreach (var chosen in Chosen(link))
+        {
+            var kept = await change(chosen.Name, token).ConfigureAwait(true);
+            chosen.Profile = chosen.Profile with { Ignored = kept?.Ignored ?? [] };
+        }
+
+        return true;
+    }, CancellationToken.None);
 
     // The links go on: they leave it alone, on both sides. The choices cannot change meanwhile.
     public Task<int> TrashLeftOutAsync(string link, LeftOutEntries found, Action<int> onProgress, CancellationToken cancellationToken) =>
@@ -267,8 +284,10 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
     }
 
     // Closes the named links, or all of them when names is null, for the time of a change. Those closed meanwhile open again too.
-    private Task<T> WhileClosedAsync<T>(string[]? names, Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken) => AloneAsync(async token =>
+    // The places of a link stay the same with keepsKnown: what its last round told still holds, even when the change fails.
+    private Task<T> WhileClosedAsync<T>(string[]? names, Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken, bool keepsKnown = false) => AloneAsync(async token =>
     {
+        var known = _links.Where(link => keepsKnown && link.Settled is not null).ToDictionary(link => link.Name, link => link.Settled, StringComparer.Ordinal);
         foreach (var link in _links.Where(link => names is null || names.Contains(link.Name, StringComparer.Ordinal)))
         {
             await link.CloseAsync().ConfigureAwait(true);
@@ -283,6 +302,13 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
             // Not given up with the change: what is on the disk now is what must run.
             await ReloadAsync().ConfigureAwait(true);
             await OpenAsync().ConfigureAwait(true);
+            foreach (var link in _links)
+            {
+                if (known.GetValueOrDefault(link.Name) is { } told)
+                {
+                    link.Recall(told);
+                }
+            }
         }
     }, cancellationToken);
 

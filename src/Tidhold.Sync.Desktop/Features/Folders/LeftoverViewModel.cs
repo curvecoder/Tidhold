@@ -28,6 +28,11 @@ public sealed partial class LeftoverViewModel : ObservableObject
 
     public string Question => UserText.Of("folders.leftover", _found.Files);
 
+    /// <summary>The folder it is about, or empty when there is only one.</summary>
+    public string Place => _host.Links.Count > 1 ? _host.Links.FirstOrDefault(link => string.Equals(link.Name, _link, StringComparison.Ordinal))?.Profile.Folder ?? string.Empty : string.Empty;
+
+    public bool HasPlace => Place.Length > 0;
+
     /// <summary>Said when a file is nowhere else, or empty.</summary>
     public string Warning => _found.OnlyInTidhold > 0 ? UserText.Of("folders.leftoverOnly", _found.OnlyInTidhold) : string.Empty;
 

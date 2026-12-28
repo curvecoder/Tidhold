@@ -212,14 +212,31 @@ The **To check** screen gathers three situations:
   other goes to the trash.
 - **Deletions that wait.** Many files went away at once, or a file you synchronise alone. Tidhold Sync stops and asks what
   to do, as explained below.
-- **Not synchronised.** The reason is under the name of the file. Most often it is open in another program, or the disk is
-  full. Three cases need a word:
+- **Not synchronised.** These files are sorted by folder. Open a folder to see the reason under the name of each file. Most
+  often it is open in another program, or the disk is full. Three cases need a word:
   - **A link to another place.** Tidhold Sync does not follow symbolic links. The file a link leads to is synchronised if
     it is in the folder as well.
   - **A name with characters that are not allowed.** Some do not show, as when a star or an accent was converted badly.
     Rename the file, and it goes with the next synchronisation.
   - **A file that is too large.** Tidhold refuses files over 10 GiB by default. An administrator can raise
     `Tidhold:Files:MaximumUploadBytes` in the settings.
+
+### Exclude or ignore files that are not synchronised
+
+![Files that are not synchronised, by folder](../images/sync/problems.en.png)
+
+Tick a whole folder or only some files, then choose:
+
+- **Exclude** leaves them out for good. The application first shows the list and asks you to confirm, because a folder is
+  excluded with all it holds, including the files that went well. If Tidhold has a copy, it offers to put it in the trash.
+  To undo it, remove the filter in **Folders > Change**.
+- **Ignore** only takes them off the list. The application tries again at each synchronisation, and an ignored file goes as
+  soon as nothing stops it. If something else stops it, it comes back to the list. **Show them again** brings back every
+  ignored file.
+
+The button at the end of each line opens the folder on the computer. A file synchronised alone can be ignored but not
+excluded. Remove it in **Folders** instead. When two names differ only by their capital letters, the application refuses to
+exclude one of them, because the other would be excluded too.
 
 ### Answer for deletions that wait
 

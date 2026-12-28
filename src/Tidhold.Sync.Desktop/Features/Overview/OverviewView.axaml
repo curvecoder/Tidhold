@@ -97,7 +97,7 @@
                             <icons:SiteIcon Kind="Activity" Width="20" Height="20" Margin="10,0" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Classes="strong" Text="{Binding Attention}" />
-                                <TextBlock Classes="muted small" Text="{DynamicResource attention.detail}" />
+                                <TextBlock Classes="muted small" Text="{Binding AttentionDetail}" />
                             </StackPanel>
                             <Button Grid.Column="2" Classes="secondary" VerticalAlignment="Center" Command="{Binding ReviewCommand}" Content="{DynamicResource attention.review}" />
                         </Grid>

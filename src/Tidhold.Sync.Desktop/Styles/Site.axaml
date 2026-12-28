@@ -210,6 +210,11 @@
         <Setter Property="Background" Value="{DynamicResource Accent}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
     </Style>
+    <Style Selector="CheckBox:indeterminate /template/ Border#NormalRectangle, CheckBox:indeterminate:pointerover /template/ Border#NormalRectangle, CheckBox:indeterminate:pressed /template/ Border#NormalRectangle">
+        <Setter Property="Background" Value="{DynamicResource Accent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="CheckBox:indeterminate /template/ Path#CheckGlyph"><Setter Property="Fill" Value="{DynamicResource AccentText}" /></Style>
     <Style Selector="CheckBox:checked /template/ Path#CheckGlyph"><Setter Property="Fill" Value="{DynamicResource AccentText}" /></Style>
 
     <Style Selector="ProgressBar">

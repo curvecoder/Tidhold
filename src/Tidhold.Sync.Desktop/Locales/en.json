@@ -55,6 +55,7 @@
     "one": "One thing to check",
     "many": "{0} things to check",
     "detail": "Nothing changes until you decide.",
+    "leftAlone": "Some files are not synchronised. You can exclude or ignore them.",
     "review": "Check"
   },
   "progress": {
@@ -92,7 +93,7 @@
   },
   "review": {
     "title": "To check",
-    "intro": "Nothing listed here changes until you decide.",
+    "intro": "What Tidhold Sync cannot settle without you.",
     "empty": "Nothing to check",
     "emptyDetail": "Files that need your opinion will appear here.",
     "deletions": "{0:N0} deletions wait for your answer",
@@ -120,6 +121,20 @@
     "keepCopy": "Keep the copy",
     "show": "Open the folder",
     "problems": "Not synchronised",
+    "problemsDetail": "These files stay where they are and do not reach the other side. Tick the ones to exclude or to ignore.",
+    "fileOne": "One file",
+    "fileMany": "{0:N0} files",
+    "exclude": "Exclude…",
+    "excludeConfirm": "Exclude",
+    "excludeOne": "Exclude this item from the synchronisation?",
+    "excludeMany": "Exclude these {0:N0} items from the synchronisation?",
+    "excludeDetail": "A folder is excluded with all it holds, even the files that go well. Nothing is deleted. To undo it, remove the filter in Folders > Change.",
+    "excludeOther": "{0} cannot be excluded, because that would also leave out {1}. You can ignore it.",
+    "ignore": "Ignore",
+    "ignoreAll": "Ignore all",
+    "ignoredOne": "One file that is not synchronised is ignored.",
+    "ignoredMany": "{0:N0} files that are not synchronised are ignored.",
+    "stopIgnoring": "Show them again",
     "changedMeanwhile": "{0} has just changed. Look at both versions before you choose.",
     "inUse": "{0} is open in another program. Close it, then try again."
   },

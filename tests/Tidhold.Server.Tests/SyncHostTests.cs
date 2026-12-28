@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using AwesomeAssertions;
 using desktop::Tidhold.Sync.Desktop.Link;
 using Microsoft.Extensions.Logging.Abstractions;
+using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
@@ -169,6 +170,53 @@ public sealed class SyncHostTests : IDisposable
         (before?.Conflicts ?? []).Should().ContainSingle();
         isEnded.Should().BeTrue();
         (MainOf(host)?.Settled?.Conflicts ?? []).Should().BeEmpty("the user ended it");
+    }
+
+    // The next round compares everything, which may take an hour: the page must not empty meanwhile.
+    [Fact]
+    public async Task Host_WhenAFileLeftAloneIsExcluded_ShowsTheOthersAtOnce()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        Directory.CreateDirectory(Folder);
+        await File.WriteAllTextAsync(FileOf("star\u0086.txt"), "a name with an invisible character", Token);
+        await File.WriteAllTextAsync(FileOf("moon\u0086.txt"), "another", Token);
+        await using var host = Host(factory);
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await UntilAsync(() => MainOf(host)?.Settled is { Problems.Count: 2 });
+        await host.IgnoreAsync(SyncProfile.DefaultName, [new IgnoredProblem("moon\u0086.txt", nameof(SyncProblemKind.Name))]);
+
+        var answer = await host.ExcludeAsync(SyncProfile.DefaultName, [], [], new FilterChange([ExclusionFilter.At("star\u0086.txt", isFolder: false)], []));
+
+        answer.Problem.Should().BeNull();
+        (MainOf(host)?.Settled?.Problems ?? []).Should().ContainSingle().Which.Path.Should().Be("moon\u0086.txt");
+        await UntilAsync(() => MainOf(host)?.Status is { State: SyncState.HasProblems, Problems.Count: 1 });
+        (MainOf(host)?.Profile.Ignored ?? []).Should().ContainSingle("the choice stays with the link");
+        await host.StopIgnoringAsync();
+        (MainOf(host)?.Profile.Ignored ?? []).Should().BeEmpty();
+    }
+
+    // Otherwise the same file, left alone again a year later, would go unsaved without a word.
+    [Fact]
+    public async Task Host_WhenAnIgnoredFileIsPutRight_IgnoresItNoMore()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        Directory.CreateDirectory(Folder);
+        await File.WriteAllTextAsync(FileOf("star\u0086.txt"), "a name with an invisible character", Token);
+        await using var host = Host(factory);
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await UntilAsync(() => MainOf(host)?.Settled is { Problems.Count: 1 });
+        await host.IgnoreAsync(SyncProfile.DefaultName, [new IgnoredProblem("star\u0086.txt", nameof(SyncProblemKind.Name))]);
+        (MainOf(host)?.Profile.Ignored ?? []).Should().ContainSingle();
+
+        File.Move(FileOf("star\u0086.txt"), FileOf("star.txt"));
+        await UntilAsync(() => MainOf(host)?.Status?.State == SyncState.UpToDate);
+
+        (MainOf(host)?.Profile.Ignored ?? []).Should().BeEmpty();
+        await UntilAsync(() => SyncProfile.LoadAsync(Places.ProfileFile(SyncProfile.DefaultName), Token).GetAwaiter().GetResult() is { Ignored.Count: 0 });
     }
 
     [Fact]

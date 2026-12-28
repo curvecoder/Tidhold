@@ -87,4 +87,6 @@
 | T73 | From the first complete review by readers who did not know the project: a crash never loses a replaced file, updates and restores that cannot be left half done, a restart button that restarts, renames made on the site followed by Tidhold Sync, two identical disks linked without a download, a whole disk synchronised, the password asked again before giving administrator rights. Its other findings were corrected or set aside with the reason in the progress note | done |
 | T74 | Tidhold Sync shows that an answer about deletions is at work and how far it is, and says whether a file is left alone for its name or because it is a link | done |
 | T75 | Tidhold Sync: filters that leave out files or folders by a name or a pattern, a list of the content that uses the whole window, and no more rounds started by what is left out | done |
+| T76 | Tidhold Sync: the files left alone in a tree with check boxes, to exclude, ignore or open at once | done |
+| T77 | Turning scheduled backups off ends their alert, and an update restarts the server only once | done |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

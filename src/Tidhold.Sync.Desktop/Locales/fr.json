@@ -55,6 +55,7 @@
     "one": "Un point à vérifier",
     "many": "{0} points à vérifier",
     "detail": "Rien ne change tant que vous n'avez pas choisi.",
+    "leftAlone": "Des fichiers ne sont pas synchronisés. Vous pouvez les exclure ou les ignorer.",
     "review": "Vérifier"
   },
   "progress": {
@@ -92,7 +93,7 @@
   },
   "review": {
     "title": "À vérifier",
-    "intro": "Rien de ce qui est listé ici ne change tant que vous ne décidez pas.",
+    "intro": "Voici ce que Tidhold Sync ne peut pas régler sans vous.",
     "empty": "Rien à vérifier",
     "emptyDetail": "Les fichiers qui demandent votre avis apparaîtront ici.",
     "deletions": "{0:N0} suppressions attendent votre réponse",
@@ -120,6 +121,20 @@
     "keepCopy": "Garder la copie",
     "show": "Ouvrir le dossier",
     "problems": "Non synchronisés",
+    "problemsDetail": "Ces fichiers restent où ils sont, sans passer de l'autre côté. Cochez ceux que vous voulez exclure ou ignorer.",
+    "fileOne": "Un fichier",
+    "fileMany": "{0:N0} fichiers",
+    "exclude": "Exclure…",
+    "excludeConfirm": "Exclure",
+    "excludeOne": "Exclure cet élément de la synchronisation ?",
+    "excludeMany": "Exclure ces {0:N0} éléments de la synchronisation ?",
+    "excludeDetail": "Un dossier est exclu avec tout son contenu, même les fichiers sans problème. Rien n'est supprimé. Pour revenir en arrière, retirez le filtre dans Dossiers > Modifier.",
+    "excludeOther": "{0} ne peut pas être exclu, car l'exclusion laisserait aussi de côté {1}. Vous pouvez l'ignorer.",
+    "ignore": "Ignorer",
+    "ignoreAll": "Tout ignorer",
+    "ignoredOne": "Un fichier non synchronisé est ignoré.",
+    "ignoredMany": "{0:N0} fichiers non synchronisés sont ignorés.",
+    "stopIgnoring": "Afficher de nouveau",
     "changedMeanwhile": "{0} vient d'être modifié. Vérifiez les deux versions avant de choisir.",
     "inUse": "{0} est ouvert dans un autre programme. Fermez-le, puis recommencez."
   },

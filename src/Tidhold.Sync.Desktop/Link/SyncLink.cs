@@ -141,9 +141,64 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
 
             // The round under way at the click ends without the answer: only the one that took it is done with it. Until
             // then, a lost connection must not hide the deletions the answer is about.
+            ForgetSolved(linker, status);
             Answering = ReferenceEquals(status.Answered, Answering) ? null : Answering;
             Settled = Answering is null || status.Deletions > 0 ? WithKnown(status) : Settled;
         });
+    }
+
+    // A file ignored while another program held it open has gone since. The next time it is left alone, the user must know.
+    private void ForgetSolved(ProfileLinker linker, SyncStatus status)
+    {
+        if (status.State is not (SyncState.UpToDate or SyncState.HasProblems) || Profile.Ignored.Count == 0)
+        {
+            return;
+        }
+
+        var current = status.Problems.Select(IgnoredProblem.Of).ToHashSet();
+        IgnoredProblem[] still = [.. Profile.Ignored.Where(current.Contains)];
+        if (still.Length < Profile.Ignored.Count)
+        {
+            Profile = Profile with { Ignored = still };
+            _ = KeepIgnoredAsync(linker, current);
+        }
+    }
+
+    private async Task KeepIgnoredAsync(ProfileLinker linker, HashSet<IgnoredProblem> current)
+    {
+        try
+        {
+            await linker.KeepIgnoredAsync(name, current, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (ExpectedFailure.Is(exception))
+        {
+            // The list on the disk is only longer than it should be. The first round after the next start does it again.
+            LogIgnoredKept(logger, exception, Profile.Folder);
+        }
+    }
+
+    /// <summary>
+    /// Shows again what the last round told before the choices changed, without what they leave out now. The next one compares
+    /// everything, which may be long, and the user may have more to choose meanwhile.
+    /// </summary>
+    public void Recall(SyncStatus known)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        // The question about deletions goes with the round that asked it.
+        Settled ??= known with
+        {
+            Problems = [.. known.Problems.Where(problem => !IsLeftOut(problem.Path, EntryKind.Unavailable))],
+            Conflicts = [.. known.Conflicts.Where(path => !IsLeftOut(path, EntryKind.File))],
+            Deletions = 0,
+            Pending = null,
+            Answered = null,
+        };
+
+        bool IsLeftOut(string path, EntryKind kind) => LeftOutEntries.IsLeftOut(Profile, path, kind);
     }
 
     public async Task CloseAsync()
@@ -203,6 +258,9 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
             Tell(session, () => (Failure, Answering) = (exception.Message, null));
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The files no longer to ignore in {Folder} could not be saved.")]
+    private static partial void LogIgnoredKept(ILogger logger, Exception exception, string folder);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The synchronisation of {Folder} stopped.")]
     private static partial void LogStopped(ILogger logger, Exception exception, string folder);

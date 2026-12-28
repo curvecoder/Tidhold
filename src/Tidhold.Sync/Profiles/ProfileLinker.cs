@@ -541,13 +541,20 @@ internal sealed partial class ProfileLinker(
     }
 
     // Called by the round of the link itself, which has the state.
-    private async Task LeaveOutTooAsync(string name, LeftOutChoices more, CancellationToken cancellationToken)
-    {
-        if (await LoadAsync(name, cancellationToken).ConfigureAwait(false) is { } profile)
-        {
-            await profile.LeaveOutToo(more).SaveAsync(places.ProfileFile(name), cancellationToken).ConfigureAwait(false);
-        }
-    }
+    private Task LeaveOutTooAsync(string name, LeftOutChoices more, CancellationToken cancellationToken) =>
+        SyncProfile.UpdateAsync(places.ProfileFile(name), profile => profile.LeaveOutToo(more), cancellationToken);
+
+    /// <summary>Tells the user no more of some files left alone (ADR 0070). The link may be open: nothing it does changes.</summary>
+    public Task<SyncProfile?> IgnoreAsync(string name, IReadOnlyList<IgnoredProblem> problems, CancellationToken cancellationToken) =>
+        SyncProfile.UpdateAsync(places.ProfileFile(name), profile => profile with { Ignored = [.. profile.Ignored.Union(problems)] }, cancellationToken);
+
+    /// <summary>Keeps ignoring only the files that are still left alone.</summary>
+    public Task<SyncProfile?> KeepIgnoredAsync(string name, IReadOnlySet<IgnoredProblem> current, CancellationToken cancellationToken) =>
+        SyncProfile.UpdateAsync(places.ProfileFile(name), profile => profile with { Ignored = [.. profile.Ignored.Where(current.Contains)] }, cancellationToken);
+
+    /// <summary>Tells the user again of every file left alone.</summary>
+    public Task<SyncProfile?> StopIgnoringAsync(string name, CancellationToken cancellationToken) =>
+        SyncProfile.UpdateAsync(places.ProfileFile(name), profile => profile with { Ignored = [] }, cancellationToken);
 
     /// <summary>
     /// Forgets a link and its password, after those added to it. The files stay on both sides. <c>IsPasswordCleared</c> is false when the keyring does

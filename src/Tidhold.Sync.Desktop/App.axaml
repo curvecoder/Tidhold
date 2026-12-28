@@ -26,6 +26,7 @@
     <Application.DataTemplates>
         <DataTemplate DataType="overview:OverviewViewModel"><overview:OverviewView /></DataTemplate>
         <DataTemplate DataType="folders:FoldersViewModel"><folders:FoldersView /></DataTemplate>
+        <DataTemplate DataType="folders:LeftoverViewModel"><folders:LeftoverView /></DataTemplate>
         <DataTemplate DataType="review:ReviewViewModel"><review:ReviewView /></DataTemplate>
         <DataTemplate DataType="settings:SettingsViewModel"><settings:SettingsView /></DataTemplate>
         <DataTemplate DataType="signIn:SignInViewModel"><signIn:SignInView /></DataTemplate>

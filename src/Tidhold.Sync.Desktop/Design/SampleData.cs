@@ -38,6 +38,8 @@ public static class SampleData
         }
     }
 
+    public static LeftoverViewModel Leftover => new(Usual, SyncProfile.DefaultName, new LeftOutEntries([], 1240, 3), _ => { });
+
     public static SettingsViewModel Settings => new(Usual, Usual, Usual);
 
     public static SignInViewModel SignIn => new(Usual, Usual) { Server = "cloud.example.org", UserName = "camille", Folder = SampleHost.Home("Tidhold") };
@@ -82,6 +84,19 @@ public static class SampleData
     public static ShellViewModel DeletionsShell => ShellOf(new SampleHost
     {
         Status = new SyncStatus(SyncState.NeedsAgreement, [], 612, SampleHost.Now) { Pending = new PendingDeletions(612, 612, ["Archives/2024", "Archives/2025"], CanLeaveOut: true) },
+    });
+
+    /// <summary>When files of a few folders are left alone.</summary>
+    public static ShellViewModel ProblemsShell => ShellOf(new SampleHost
+    {
+        Status = new SyncStatus(
+            SyncState.HasProblems,
+            [
+                .. new[] { "Affiche", "Dossier partagé", "Musique" }.Select(name => new SyncProblem($"Projets/Site du club/build/{name}", string.Empty, SyncProblemKind.Link)),
+                .. new[] { "journal.log", "session.lock" }.Select(name => new SyncProblem($"Projets/Comptabilité/en cours/{name}", string.Empty, SyncProblemKind.DiskRefuses)),
+                new SyncProblem("Photos/2026/\u00c9toile\u0086 filante.jpg", string.Empty, SyncProblemKind.Name),
+            ],
+            LastSuccess: SampleHost.Now),
     });
 
     /// <summary>While the deletions the user agreed to are made.</summary>

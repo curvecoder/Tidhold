@@ -88,6 +88,10 @@ public sealed partial class OverviewViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(NeedsAttention))]
     public partial string Attention { get; private set; } = string.Empty;
 
+    /// <summary>What becomes of it as long as the user does nothing.</summary>
+    [ObservableProperty]
+    public partial string AttentionDetail { get; private set; } = string.Empty;
+
     public bool NeedsAttention => Attention.Length > 0;
 
     [ObservableProperty]
@@ -112,9 +116,11 @@ public sealed partial class OverviewViewModel : ObservableObject
     private bool CanSynchronise => !IsWorking && !IsPaused;
 
     /// <summary>Shows what the last round told.</summary>
-    /// <param name="waiting">Number of things that wait for the user.</param>
-    internal void Show(int waiting)
+    /// <param name="waiting">Number of things to look at.</param>
+    /// <param name="choices">Number of those that wait for an answer.</param>
+    internal void Show(int waiting, int choices = 0)
     {
+        AttentionDetail = UserText.Of(choices > 0 ? "attention.detail" : "attention.leftAlone");
         var links = _host.Links;
         Folder = links.Count > 1 ? UserText.Of("overview.folders", links.Count) : FirstFolder;
         IsPaused = links.Count > 0 && links.All(link => link.IsPaused);

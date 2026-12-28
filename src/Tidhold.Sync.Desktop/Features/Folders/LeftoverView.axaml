@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:folders="using:Tidhold.Sync.Desktop.Features.Folders"
+             xmlns:design="using:Tidhold.Sync.Desktop.Design"
+             mc:Ignorable="d" d:DesignWidth="744"
+             x:Class="Tidhold.Sync.Desktop.Features.Folders.LeftoverView"
+             x:DataType="folders:LeftoverViewModel">
+
+    <Design.DataContext><x:Static Member="design:SampleData.Leftover" /></Design.DataContext>
+
+    <Border Classes="card" Padding="16,12">
+        <StackPanel Spacing="12">
+            <StackPanel>
+                <TextBlock Classes="strong" Text="{Binding Question}" TextWrapping="Wrap" />
+                <TextBlock Classes="small" IsVisible="{Binding HasPlace}" Text="{Binding Place}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted small" Text="{DynamicResource folders.leftoverDetail}" TextWrapping="Wrap" />
+                <TextBlock Classes="error small" IsVisible="{Binding HasWarning}" Text="{Binding Warning}" TextWrapping="Wrap" />
+                <TextBlock Classes="error small" IsVisible="{Binding HasProblem}" Text="{Binding Problem}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsWorking}">
+                <Button Classes="secondary" Command="{Binding KeepCommand}" Content="{DynamicResource folders.leftoverKeep}" />
+                <Button Classes="danger" Command="{Binding TrashCommand}" Content="{DynamicResource folders.leftoverTrash}" />
+            </StackPanel>
+            <StackPanel Spacing="4" IsVisible="{Binding IsWorking}">
+                <TextBlock Classes="small" Text="{Binding Progress}" AutomationProperties.LiveSetting="Polite" />
+                <ProgressBar Classes="thin" Value="{Binding Percent}" AutomationProperties.Name="{Binding Progress}" />
+                <Button Classes="secondary" Margin="0,8,0,0" HorizontalAlignment="Left" Command="{Binding StopCommand}" Content="{DynamicResource folders.leftoverStop}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>
