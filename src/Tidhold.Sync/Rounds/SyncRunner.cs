@@ -58,8 +58,8 @@ internal sealed record SyncStatus(SyncState State, IReadOnlyList<SyncProblem> Pr
 }
 
 /// <summary>
-/// Runs rounds for as long as the program lives: at once when the folder or the server changes, and at regular intervals in
-/// case a signal was lost.
+/// Runs rounds for as long as the program lives: soon after the folder or the server changes, and at regular intervals in case
+/// a signal was lost. A large folder, or one that changes all the time, has its rounds further apart (ADR 0071).
 /// </summary>
 internal sealed partial class SyncRunner(
     SyncRound round, ISyncServer server, SyncFolder folder, SyncSettings settings, TimeProvider clock, Action<SyncStatus> onStatus, ILogger<SyncRunner> logger)
@@ -70,7 +70,13 @@ internal sealed partial class SyncRunner(
 
     private static readonly TimeSpan OneDay = new(1, 0, 0, 0);
 
-    private readonly Channel<bool> _signals = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+    // The largest one Windows allows on a network disk. Once it overflows, the whole folder has to be read.
+    private const int WatchBufferBytes = 64 * 1024;
+
+    // What the user asks for, and what the folder or the server tells.
+    private readonly Channel<bool> _requests = CreateSignal();
+    private readonly Channel<bool> _signals = CreateSignal();
+    private readonly RoundRest _rest = new(settings, clock);
     private DateTimeOffset? _lastSuccess;
     private DateOnly? _cleanedOn;
     private DeletionAnswer? _answer;
@@ -79,20 +85,32 @@ internal sealed partial class SyncRunner(
     private DeletionAnswer? _taken;
     private FileSystemWatcher? _watcher;
     private volatile bool _isWatchLost;
+    private bool _isAnswerAwaited;
 
-    /// <summary>Starts a round soon.</summary>
-    public void Signal() => _signals.Writer.TryWrite(true);
+    // Whether the last round found the folder itself, and not the empty place of a disk that is away.
+    private bool _isFolderThere;
+
+    /// <summary>Starts a round soon, which reads the whole folder: the user asks for it when something seems missing.</summary>
+    public void Signal()
+    {
+        round.Changes.NoteAll();
+        _requests.Writer.TryWrite(true);
+    }
 
     /// <summary>What the user wants of the deletions the last status announced. The next round asks again for more.</summary>
     public void Answer(DeletionAnswer answer)
     {
         Interlocked.Exchange(ref _answer, answer);
-        Signal();
+        _requests.Writer.TryWrite(true);
     }
+
+    private static Channel<bool> CreateSignal() => Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+
+    private void SignalChange() => _signals.Writer.TryWrite(true);
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        _watcher = Watch();
+        BeginWatch();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var listening = ListenAsync(stop.Token);
         try
@@ -105,7 +123,8 @@ internal sealed partial class SyncRunner(
                 WatchAgain();
                 if (again && following <= MaximumFollowingRounds)
                 {
-                    await Task.Delay(settings.SettleTime, clock, cancellationToken).ConfigureAwait(false);
+                    // The user who has just answered waits to see it done.
+                    await RestAsync(_taken is null ? _rest.Next(isWoken: false) : settings.SettleTime, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
 
@@ -120,17 +139,38 @@ internal sealed partial class SyncRunner(
         }
     }
 
+    // What the user asks for ends it.
+    private async Task RestAsync(TimeSpan time, CancellationToken cancellationToken)
+    {
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        await Task.WhenAny(_requests.Reader.WaitToReadAsync(either.Token).AsTask(), Task.Delay(time, clock, either.Token)).ConfigureAwait(false);
+        await either.CancelAsync().ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        _requests.Reader.TryRead(out _);
+    }
+
     // The folder went away with its disk, or was replaced: the system no longer tells of its changes, even once it is back.
     private void WatchAgain()
     {
-        if (!_isWatchLost || !Directory.Exists(folder.Root))
+        if (!_isWatchLost || !_isFolderThere)
         {
             return;
         }
 
         _isWatchLost = false;
+        BeginWatch();
+    }
+
+    // Trusted only once it is in place: what changed before is not told.
+    private void BeginWatch()
+    {
         _watcher?.Dispose();
+        round.Changes.EndWatch();
         _watcher = Watch();
+        if (_watcher is not null && folder.CanBeWatched)
+        {
+            round.Changes.BeginWatch();
+        }
     }
 
     /// <summary>One round with its status. Returns how long to wait for the next one, and whether it should follow at once.</summary>
@@ -140,7 +180,11 @@ internal sealed partial class SyncRunner(
         Tell(new SyncStatus(SyncState.Working, [], LastSuccess: _lastSuccess));
         try
         {
+            (_isAnswerAwaited, _isFolderThere) = (false, false);
             var result = await round.RunAsync(_taken, cancellationToken).ConfigureAwait(false);
+            _isFolderThere = true;
+            _rest.Begin(result.Comparing);
+            _isAnswerAwaited = result.NeedsAgreement > 0;
             if (result.NeedsAgreement > 0)
             {
                 Tell(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts, Pending = result.Pending, IsReadOnly = result.IsReadOnly });
@@ -239,17 +283,36 @@ internal sealed partial class SyncRunner(
         using var both = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
         try
         {
-            await _signals.Reader.ReadAsync(both.Token).ConfigureAwait(false);
+            var request = _requests.Reader.WaitToReadAsync(both.Token).AsTask();
 
-            // Many files usually change together: one round takes them all.
-            await Task.Delay(settings.SettleTime, clock, cancellationToken).ConfigureAwait(false);
-            _signals.Reader.TryRead(out _);
+            // Nothing is changed on either side until the user answers: comparing again at each change would be for nothing.
+            if (!_isAnswerAwaited && await Task.WhenAny(request, _signals.Reader.WaitToReadAsync(both.Token).AsTask()).ConfigureAwait(false) != request)
+            {
+                // Many files usually change together: one round takes them all.
+                await Task.WhenAny(request, Task.Delay(_rest.Next(isWoken: true), clock, both.Token)).ConfigureAwait(false);
+            }
+            else
+            {
+                await request.ConfigureAwait(false);
+                await Task.Delay(settings.SettleTime, clock, cancellationToken).ConfigureAwait(false);
+            }
+
+            both.Token.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             // Nothing signalled a change for the whole interval: a round looks anyway.
             LogNoSignal();
         }
+        finally
+        {
+            // What still waits for the other signal must not stay behind.
+            await both.CancelAsync().ConfigureAwait(false);
+        }
+
+        // Before the round, so that what happens during it calls for another one.
+        _requests.Reader.TryRead(out _);
+        _signals.Reader.TryRead(out _);
     }
 
     // Signals only save time. Whatever happens to them, the rounds go on at their interval.
@@ -260,7 +323,7 @@ internal sealed partial class SyncRunner(
             var wait = settings.RetryDelay;
             try
             {
-                await server.ListenAsync(Signal, cancellationToken).ConfigureAwait(false);
+                await server.ListenAsync(SignalChange, cancellationToken).ConfigureAwait(false);
                 wait = TimeSpan.Zero;
             }
             catch (ServerUnavailableException exception)
@@ -290,6 +353,7 @@ internal sealed partial class SyncRunner(
             var watcher = new FileSystemWatcher(folder.Root)
             {
                 IncludeSubdirectories = folder.Files.Count == 0,
+                InternalBufferSize = WatchBufferBytes,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
             };
             watcher.Changed += (_, change) => SignalUnlessLeftAlone(change.Name, isWriting: true);
@@ -306,7 +370,8 @@ internal sealed partial class SyncRunner(
             watcher.Error += (_, error) =>
             {
                 _isWatchLost |= error.GetException() is not InternalBufferOverflowException;
-                Signal();
+                round.Changes.NoteAll();
+                SignalChange();
             };
             watcher.EnableRaisingEvents = true;
             return watcher;
@@ -329,9 +394,19 @@ internal sealed partial class SyncRunner(
 
         // A folder is written to when something in it is, which is told as well.
         var isOnlyItsFolder = isWriting && Directory.Exists(Path.Combine(folder.Root, path));
-        if (!isOnlyItsFolder && folder.IsWatched(path))
+        if (isOnlyItsFolder)
         {
-            Signal();
+            return;
+        }
+
+        if (folder.IsNoted(path))
+        {
+            round.Changes.Note(path);
+        }
+
+        if (folder.IsWatched(path))
+        {
+            SignalChange();
         }
     }
 

@@ -261,11 +261,18 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     /// Applies changes told by the server, with the cursor they lead to. What was known below <paramref name="replaced"/>
     /// is dropped first. The paths told are no longer waited for.
     /// </summary>
-    public void ApplyRemote(IEnumerable<string> replaced, IEnumerable<KeyValuePair<string, RemoteEntry>> entries, string cursor)
+    /// <returns>Whether the server holds anything else than what was known, as it does not after a change made from here.</returns>
+    public bool ApplyRemote(IReadOnlyCollection<string> replaced, IReadOnlyCollection<KeyValuePair<string, RemoteEntry>> entries, string cursor)
     {
         using var transaction = _connection.BeginTransaction();
+        var before = new Dictionary<string, RemoteEntry>(StringComparer.Ordinal);
         foreach (var path in replaced)
         {
+            foreach (var (known, entry) in ReadRemoteBelow(path))
+            {
+                before[known] = entry;
+            }
+
             ForgetRemoteBelow(path);
             Execute("DELETE FROM Written WHERE Path = $path", ("$path", path));
         }
@@ -273,6 +280,30 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         WriteRemote(entries);
         WriteFact(CursorKey, cursor);
         transaction.Commit();
+        var held = entries.Where(entry => entry.Value.Kind != EntryKind.Missing).ToList();
+        return held.Count != before.Count || held.Exists(entry => entry.Value != before.GetValueOrDefault(entry.Key));
+    }
+
+    /// <summary>Whether both sides hold what they agreed on, as after a download.</summary>
+    /// <param name="path">Path of the entry.</param>
+    /// <param name="local">What the computer holds there now, or null.</param>
+    public bool IsSettled(string path, LocalEntry? local)
+    {
+        using var command = Command(
+            """
+            SELECT Agreed.Kind, Agreed.Stamp, Remote.Kind = Agreed.Kind AND (Remote.Tag = Agreed.Tag OR Agreed.Kind = $folder)
+            FROM Agreed LEFT JOIN Remote ON Remote.Path = Agreed.Path WHERE Agreed.Path = $path
+            """,
+            ("$path", path), ("$folder", (int)EntryKind.Folder));
+        using var reader = command.ExecuteReader();
+        if (reader.Read())
+        {
+            return local is not null && (int)local.Kind == reader.GetInt32(0) && string.Equals(local.Stamp, reader.GetString(1), StringComparison.Ordinal)
+                && !reader.IsDBNull(2) && reader.GetBoolean(2);
+        }
+
+        using var held = Command("SELECT 1 FROM Remote WHERE Path = $path", ("$path", path));
+        return local is null && held.ExecuteScalar() is null;
     }
 
     public (Guid Id, string Stamp)? Find(string path)
@@ -330,6 +361,20 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     // Between which paths everything below one sorts: "0" is the character after "/". Asked this way, the database goes
     // straight to them. Compared by their beginning, all the paths would be read for each file of a round.
     private static (string First, string End) Below(string path) => (path + "/", path + "0");
+
+    private Dictionary<string, RemoteEntry> ReadRemoteBelow(string path)
+    {
+        if (path.Length == 0)
+        {
+            return ReadRemote();
+        }
+
+        var (first, end) = Below(path);
+        return Read(
+            "SELECT Path, Kind, Tag FROM Remote WHERE Path = $path UNION ALL SELECT Path, Kind, Tag FROM Remote WHERE Path > $first AND Path < $end",
+            reader => new RemoteEntry((EntryKind)reader.GetInt32(1), reader.GetString(2)),
+            ("$path", path), ("$first", first), ("$end", end));
+    }
 
     private void ForgetRemoteBelow(string path)
     {
@@ -395,9 +440,9 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         Execute("INSERT OR REPLACE INTO Facts VALUES ($name, $value)", ("$name", name), ("$value", value));
     }
 
-    private Dictionary<string, T> Read<T>(string query, Func<SqliteDataReader, T> describe)
+    private Dictionary<string, T> Read<T>(string query, Func<SqliteDataReader, T> describe, params (string Name, object Value)[] values)
     {
-        using var command = Command(query);
+        using var command = Command(query, values);
         using var reader = command.ExecuteReader();
         var found = new Dictionary<string, T>(StringComparer.Ordinal);
         while (reader.Read())

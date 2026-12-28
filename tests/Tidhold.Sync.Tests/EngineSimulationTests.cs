@@ -13,11 +13,15 @@ public sealed class EngineSimulationTests
     private static readonly string[] Paths = ["a", "b", "f/a", "f/b", "f/g/a", "g"];
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    public async Task Rounds_AfterRandomChangesOnTwoRealFolders_LoseNothing(int seed)
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    [InlineData(4, false)]
+    [InlineData(5, true)]
+    [InlineData(6, true)]
+    [InlineData(7, true)]
+    [InlineData(8, true)]
+    public async Task Rounds_AfterRandomChangesOnTwoRealFolders_LoseNothing(int seed, bool isWatched)
     {
         for (var run = 0; run < 25; run++)
         {
@@ -25,7 +29,7 @@ public sealed class EngineSimulationTests
             var server = new MemoryServer();
             using var first = new EngineFixture(server: server);
             using var second = new EngineFixture(server: server);
-            using var people = new People(random, server, [first, second]);
+            using var people = new People(random, server, [first, second], isWatched);
 
             for (var step = 0; step < 25; step++)
             {
@@ -37,18 +41,29 @@ public sealed class EngineSimulationTests
         }
     }
 
-    private sealed class People(Random random, MemoryServer server, EngineFixture[] computers) : IDisposable
+    /// <summary>What two people do on their computers.</summary>
+    /// <param name="random">Decides what happens.</param>
+    /// <param name="server">The server both computers use.</param>
+    /// <param name="computers">The two computers.</param>
+    /// <param name="isWatched">Whether the rounds only read again the places that changed.</param>
+    private sealed class People(Random random, MemoryServer server, EngineFixture[] computers, bool isWatched) : IDisposable
     {
         private readonly HashSet<string> _wanted = new(StringComparer.Ordinal);
         private readonly HashSet<string> _forsaken = new(StringComparer.Ordinal);
         private readonly HashSet<string> _written = new(StringComparer.Ordinal);
         private readonly List<string> _history = [];
         private readonly List<EngineFixture> _reopened = [];
+        private readonly HashSet<EngineFixture> _watched = [];
 
         public string History => string.Join('\n', _history);
 
         public async Task StepAsync()
         {
+            foreach (var computer in computers.Where(computer => isWatched && _watched.Add(computer)))
+            {
+                computer.Round.Changes.BeginWatch();
+            }
+
             var number = random.Next(computers.Length);
             if (random.Next(10) == 0)
             {
@@ -115,6 +130,18 @@ public sealed class EngineSimulationTests
                 ?? _written.Where(content => !kept.Contains(content) && !_forsaken.Contains(content)).Select(content => $"{content} is nowhere").FirstOrDefault();
         }
 
+        // As the system tells of it: the entry, and the folders made or deleted with it.
+        private static void Tell(EngineFixture computer, params IEnumerable<string> paths)
+        {
+            foreach (var path in paths)
+            {
+                for (var told = path; told.Length > 0; told = Local.SyncFolder.ParentOf(told))
+                {
+                    computer.Round.Changes.Note(told);
+                }
+            }
+        }
+
         private void Change(int number)
         {
             var computer = computers[number];
@@ -125,6 +152,7 @@ public sealed class EngineSimulationTests
                 Forsake(computer, path);
                 _history.Add($"{number} deletes {path}");
                 File.Delete(full);
+                Tell(computer, path);
                 return;
             }
 
@@ -133,6 +161,7 @@ public sealed class EngineSimulationTests
             {
                 _history.Add($"{number} renames {path} to {target}");
                 File.Move(full, computer.PathOf(target));
+                Tell(computer, path, target);
                 return;
             }
 
@@ -140,6 +169,7 @@ public sealed class EngineSimulationTests
             {
                 _history.Add($"{number} renames f to h");
                 Directory.Move(computer.PathOf("f"), computer.PathOf("h"));
+                Tell(computer, "f", "h");
                 return;
             }
 
@@ -152,6 +182,7 @@ public sealed class EngineSimulationTests
 
                 _history.Add($"{number} deletes f");
                 Directory.Delete(computer.PathOf("f"), recursive: true);
+                Tell(computer, Paths.Where(file => file.StartsWith("f/", StringComparison.Ordinal)));
                 return;
             }
 
@@ -160,6 +191,7 @@ public sealed class EngineSimulationTests
             Forsake(computer, path);
             _history.Add($"{number} writes {path} = {content.TrimEnd('.')}");
             computer.Write(path, content);
+            Tell(computer, path);
             _written.Add(content);
             _wanted.Add(content);
         }

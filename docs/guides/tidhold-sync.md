@@ -157,6 +157,9 @@ When you save, the application tells how many of the files you have just left ou
 - **Move to the trash of Tidhold:** only the copies in Tidhold go. What was added or changed there meanwhile stays. The files on this computer stay. Another computer that
   synchronises them deletes its copy too, unless it leaves them out as well.
 
+Thousands of files may take an hour to go. Meanwhile you can pause, or exclude something else. Other changes to the folders
+wait for their turn, and a message says so. **Stop** interrupts the move to the trash, and you can go on with it later.
+
 The question also comes for what you clear in the list. It never comes for files that others share with you, nor for what
 you had already left out.
 
@@ -195,6 +198,10 @@ which keeps the page short during a large synchronisation. **Show** brings it ba
 A folder renamed or moved in Tidhold is renamed or moved on the computer too, without downloading it again. A file you had
 just added to its old place stays there, and is sent from there.
 
+The computer tells Tidhold Sync of the changes, and only the places concerned are read again. Once an hour, the whole folder
+is read to be safe. After each comparison Tidhold Sync rests for a while, longer for a large folder or one that never stops
+changing, and never more than a minute. **Synchronise now** does not wait.
+
 A change is seen by the size and the date of a file. The rare programs that write in a file without changing either, such as
 VeraCrypt with its default settings, go unnoticed: make them change the date.
 
@@ -229,7 +236,7 @@ Tick a whole folder or only some files, then choose:
 
 - **Exclude** leaves them out for good. The application first shows the list and asks you to confirm, because a folder is
   excluded with all it holds, including the files that went well. If Tidhold has a copy, it offers to put it in the trash.
-  To undo it, remove the filter in **Folders > Change**.
+  They appear cleared in **Folders > Change**. To undo it, remove the filter there.
 - **Ignore** only takes them off the list. The application tries again at each synchronisation, and an ignored file goes as
   soon as nothing stops it. If something else stops it, it comes back to the list. **Show them again** brings back every
   ignored file.
@@ -242,7 +249,8 @@ exclude one of them, because the other would be excluded too.
 
 ![Deletions that wait](../images/sync/deletions.en.png)
 
-Tidhold Sync names the folders concerned and the side they are gone from. Nothing changes until you choose:
+Tidhold Sync names the folders concerned and the side they are gone from. Nothing changes until you choose, not even
+the other files of that folder. Your other synchronised folders go on.
 
 - **Put back:** the files are sent to Tidhold again, or downloaded to the computer. This is the right choice after a
   mistake.
@@ -267,6 +275,8 @@ The second choice is not offered for a file synchronised alone, nor when too man
 ![The settings](../images/sync/settings.en.png)
 
 - **Start Tidhold Sync when you sign in to this computer:** the application then starts without showing its window.
+- **Ask before deleting more than:** the number of files and the share of a folder from which Tidhold Sync waits for your
+  answer. Higher limits also apply to the deletions that already wait, which may then go without another question.
 - **Working folder:** Tidhold Sync notes the files it knows there. **Move** puts it on another disk.
 - **Version:** the application looks for an update once a day. When there is one, the **Install version** button appears in
   the side bar. Tidhold Sync closes properly, installs it and starts again. An update that the Tidhold release key did not

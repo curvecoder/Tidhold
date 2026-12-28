@@ -197,6 +197,41 @@ public sealed class SyncHostTests : IDisposable
         (MainOf(host)?.Profile.Ignored ?? []).Should().BeEmpty();
     }
 
+    // Tens of thousands of files take an hour. The user must be able to pause, or to leave out more, meanwhile.
+    [Fact]
+    public async Task Host_WhileFilesGoToTheTrash_StillPausesAndExcludesButTakesNothingBack()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        Directory.CreateDirectory(FileOf("build"));
+        await File.WriteAllTextAsync(FileOf("build/a.txt"), "one", Token);
+        var arrived = new TaskCompletionSource();
+        var goOn = new TaskCompletionSource();
+        await using var host = new SyncHost(Places, (_, _) => new SlowDeletions(factory.Server.CreateHandler(), arrived, goOn.Task), action => action(), NullLoggerFactory.Instance);
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await UntilAsync(() => MainOf(host)?.Status?.State == SyncState.UpToDate);
+        var build = ExclusionFilter.At("build", isFolder: true);
+        var (_, found) = await host.ExcludeAsync(SyncProfile.DefaultName, [], [], new FilterChange([build], []));
+        var trashing = host.TrashLeftOutAsync(SyncProfile.DefaultName, found, _ => { }, Token);
+        await arrived.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        await host.PauseAsync().WaitAsync(TimeSpan.FromSeconds(10), Token);
+        await host.ExcludeAsync(SyncProfile.DefaultName, [], [], new FilterChange([ExclusionFilter.At("other", isFolder: true)], [])).WaitAsync(TimeSpan.FromSeconds(10), Token);
+        var takingBack = host.ExcludeAsync(SyncProfile.DefaultName, [], [], new FilterChange([], [build]));
+        await Task.Delay(TimeSpan.FromMilliseconds(300), Token);
+        var isEarly = takingBack.IsCompleted;
+        var isExplained = host.IsWaitingForTrash;
+        goOn.SetResult();
+
+        (await trashing).Should().Be(0);
+        (await takingBack).Problem.Should().BeNull();
+        (isExplained, host.IsWaitingForTrash).Should().Be((true, false));
+        isEarly.Should().BeFalse("synchronised again meanwhile, the deletion would reach this computer");
+        File.Exists(FileOf("build/a.txt")).Should().BeTrue();
+        (MainOf(host)?.Profile.Filters ?? []).Should().ContainSingle().Which.Pattern.Should().Contain("other");
+    }
+
     // Otherwise the same file, left alone again a year later, would go unsaved without a word.
     [Fact]
     public async Task Host_WhenAnIgnoredFileIsPutRight_IgnoresItNoMore()
@@ -634,6 +669,20 @@ public sealed class SyncHostTests : IDisposable
     private static ISyncLink? MainOf(SyncHost host) => host.Links.Count > 0 ? host.Links[0] : null;
 
     private static IReadOnlyList<SyncChange> ChangesOf(SyncHost host) => MainOf(host)?.Changes ?? [];
+
+    private sealed class SlowDeletions(HttpMessageHandler inner, TaskCompletionSource arrived, Task goOn) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Delete)
+            {
+                arrived.TrySetResult();
+                await goOn.WaitAsync(cancellationToken);
+            }
+
+            return await base.SendAsync(request, cancellationToken);
+        }
+    }
 
     private SyncHost Host(TidholdServerFactory factory) => new(Places, (_, _) => factory.Server.CreateHandler(), action => action(), NullLoggerFactory.Instance);
 

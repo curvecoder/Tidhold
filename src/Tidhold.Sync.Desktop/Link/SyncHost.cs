@@ -21,6 +21,12 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
 
     // One start, stop or change at a time: two quick clicks must not open a link twice.
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    // Held while files left out go to the trash of Tidhold, which may take an hour. What could synchronise them again waits:
+    // their deletion would reach this computer. Always taken before the gate.
+    private readonly SemaphoreSlim _choices = new(1, 1);
+    private CancellationTokenSource? _trashing;
+    private int _waitingForTrash;
     private readonly CancellationTokenSource _life = new();
     private Task? _retries;
     private IReadOnlyList<SyncLink> _links = [];
@@ -35,6 +41,8 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
     public IReadOnlyList<ISyncLink> Links => _links;
 
     public string? Failure { get; private set; }
+
+    public bool IsWaitingForTrash => _trashing is not null && _waitingForTrash > 0;
 
     public SyncSettings Settings { get; private set; } = SettingsLoader.Load(usual);
 
@@ -95,7 +103,7 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
     }
 
-    public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "") => AloneAsync(async token =>
+    public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "") => WithChoicesAsync(either => AloneAsync(async token =>
     {
         var (link, problem) = await Linker.ConnectAsync(MainLink, server, userName, folder, () => password, token, remoteFolder).ConfigureAwait(true);
         if (link is not null)
@@ -106,7 +114,7 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
 
         return problem;
-    }, cancellationToken);
+    }, either), cancellationToken);
 
     public Task PauseAsync(string? link = null) => AloneAsync(async _ =>
     {
@@ -155,19 +163,24 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
 
     // Each link leaves out what the others take, which it reads when it opens. The linker closes those that must read it again.
     public Task<LinkProblem?> AddAsync(FolderPair pair, CancellationToken cancellationToken) =>
-        WhileClosedAsync([], async token => (await Linker.AddAsync(MainLink, pair, token).ConfigureAwait(true)).Problem, cancellationToken);
+        WithChoicesAsync(either => WhileClosedAsync([], async token => (await Linker.AddAsync(MainLink, pair, token).ConfigureAwait(true)).Problem, either), cancellationToken);
 
     public Task<LinkProblem?> ChangeAsync(string link, FolderPair pair, CancellationToken cancellationToken) =>
-        WhileClosedAsync([link], token => Linker.ChangeAsync(link, pair, token), cancellationToken);
+        WithChoicesAsync(either => WhileClosedAsync([link], token => Linker.ChangeAsync(link, pair, token), either), cancellationToken);
 
-    public Task<LinkProblem?> RemoveAsync(string link) => WhileClosedAsync([link], async token =>
+    public Task<LinkProblem?> RemoveAsync(string link) => WithChoicesAsync(either => WhileClosedAsync([link], async token =>
     {
         var (isCleared, problem) = await Linker.RemoveAsync(link, token).ConfigureAwait(true);
         return Tell(isCleared, problem);
-    }, CancellationToken.None);
+    }, either), CancellationToken.None);
 
-    public Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null) =>
-        WhileClosedAsync([link], token => Linker.ExcludeAndFindAsync(link, leftOut, takenBack, filters, token), CancellationToken.None, keepsKnown: true);
+    public Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null)
+    {
+        return takenBack.Count > 0 || filters is { Removed.Count: > 0 } ? WithChoicesAsync(ExcludeAsync, CancellationToken.None) : ExcludeAsync(CancellationToken.None);
+
+        Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(CancellationToken cancellationToken) =>
+            WhileClosedAsync([link], token => Linker.ExcludeAndFindAsync(link, leftOut, takenBack, filters, token), cancellationToken, keepsKnown: true);
+    }
 
     public Task IgnoreAsync(string link, IReadOnlyList<IgnoredProblem> problems) =>
         KeepIgnoredAsync(link, (name, token) => Linker.IgnoreAsync(name, problems, token));
@@ -186,14 +199,29 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         return true;
     }, CancellationToken.None);
 
-    // The links go on: they leave it alone, on both sides. The choices cannot change meanwhile.
+    // The links go on: they leave it alone, on both sides. Meanwhile the user may pause them, or leave out more.
     public Task<int> TrashLeftOutAsync(string link, LeftOutEntries found, Action<int> onProgress, CancellationToken cancellationToken) =>
-        AloneAsync(token => Linker.TrashLeftOutAsync(link, found, done => toWindow(() => onProgress(done)), token), cancellationToken);
+        WithChoicesAsync(async token =>
+        {
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+            _trashing = stop;
+            try
+            {
+                return await Linker.TrashLeftOutAsync(link, found, done => toWindow(() => onProgress(done)), stop.Token).ConfigureAwait(true);
+            }
+            finally
+            {
+                _trashing = null;
+                Updated?.Invoke(this, EventArgs.Empty);
+            }
+        }, cancellationToken);
+
+    public void StopTrash() => _trashing?.Cancel();
 
     public Task<LinkProblem?> ChangePasswordAsync(string password, CancellationToken cancellationToken) =>
         WhileClosedAsync(null, token => Linker.ChangePasswordAsync(MainLink, password, token), cancellationToken);
 
-    public Task<LinkProblem?> MoveStateAsync(string folder, CancellationToken cancellationToken) => WhileClosedAsync(null, async token =>
+    public Task<LinkProblem?> MoveStateAsync(string folder, CancellationToken cancellationToken) => WithChoicesAsync(either => WhileClosedAsync(null, async token =>
     {
         try
         {
@@ -204,17 +232,31 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
             // Whatever happened, the links must open again where the settings now say.
             Settings = SettingsLoader.Load(usual);
         }
-    }, cancellationToken);
+    }, either), cancellationToken);
 
     public Task ChooseLanguageAsync(string language) => KeepAsync(nameof(SyncSettings.Language), language);
 
+    public Task<LinkProblem?> LimitDeletionsAsync(int maximum, int percent) => WhileClosedAsync<LinkProblem?>(null, async token =>
+    {
+        try
+        {
+            await UserSettings.SetAsync(usual.SettingsFile, nameof(SyncSettings.MaximumDeletions), maximum, token).ConfigureAwait(true);
+            await UserSettings.SetAsync(usual.SettingsFile, nameof(SyncSettings.MaximumDeletedPercent), percent, token).ConfigureAwait(true);
+            return null;
+        }
+        finally
+        {
+            Settings = SettingsLoader.Load(usual);
+        }
+    }, CancellationToken.None, keepsKnown: true);
+
     public Task ShowRecentChangesAsync(bool isShown) => KeepAsync(nameof(SyncSettings.ShowRecentChanges), isShown);
 
-    public Task<LinkProblem?> DisconnectAsync() => WhileClosedAsync(null, async token =>
+    public Task<LinkProblem?> DisconnectAsync() => WithChoicesAsync(either => WhileClosedAsync(null, async token =>
     {
         var (isCleared, problem) = await Linker.DisconnectAsync(MainLink, token).ConfigureAwait(true);
         return Tell(isCleared, problem);
-    }, CancellationToken.None);
+    }, either), CancellationToken.None);
 
     private Task KeepAsync(string name, JsonNode value) => AloneAsync(async token =>
     {
@@ -235,9 +277,11 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
 
         await _life.CancelAsync().ConfigureAwait(false);
+        await _choices.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         await Task.WhenAll(_links.Select(link => link.CloseAsync())).ConfigureAwait(false);
         _gate.Dispose();
+        _choices.Dispose();
         _life.Dispose();
     }
 
@@ -261,6 +305,44 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         var closing = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
         toWindow(() => closing.SetResult(Find(name)?.CloseAsync() ?? Task.CompletedTask));
         await (await closing.Task.ConfigureAwait(false)).ConfigureAwait(false);
+    }
+
+    private async Task<T> WithChoicesAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken)
+    {
+        if (_life.IsCancellationRequested)
+        {
+            throw new OperationCanceledException("The application ends.");
+        }
+
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(_life.Token, cancellationToken);
+        var waiting = _choices.WaitAsync(either.Token);
+        if (!waiting.IsCompleted)
+        {
+            // The window says why nothing happens.
+            _waitingForTrash++;
+            Updated?.Invoke(this, EventArgs.Empty);
+            try
+            {
+                await waiting.ConfigureAwait(true);
+            }
+            finally
+            {
+                _waitingForTrash--;
+            }
+        }
+        else
+        {
+            await waiting.ConfigureAwait(true);
+        }
+
+        try
+        {
+            return await action(either.Token).ConfigureAwait(true);
+        }
+        finally
+        {
+            _choices.Release();
+        }
     }
 
     private async Task<T> AloneAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken)

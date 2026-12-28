@@ -51,6 +51,11 @@
     "trashed": "Mis à la corbeille",
     "setAside": "Gardé en double"
   },
+  "waiting": {
+    "title": "Votre changement attend son tour",
+    "detail": "Des fichiers exclus partent encore à la corbeille de Tidhold. Votre changement sera appliqué juste après. Pour ne pas attendre, arrêtez cet envoi : vous pourrez le reprendre plus tard.",
+    "stop": "Arrêter"
+  },
   "attention": {
     "one": "Un point à vérifier",
     "many": "{0} points à vérifier",
@@ -126,6 +131,8 @@
     "fileMany": "{0:N0} fichiers",
     "exclude": "Exclure…",
     "excludeConfirm": "Exclure",
+    "excluding": "Exclusion en cours…",
+    "excludingDetail": "Le dossier s'arrête un instant, puis compare de nouveau ses fichiers. Vous pourrez en exclure d'autres ensuite.",
     "excludeOne": "Exclure cet élément de la synchronisation ?",
     "excludeMany": "Exclure ces {0:N0} éléments de la synchronisation ?",
     "excludeDetail": "Un dossier est exclu avec tout son contenu, même les fichiers sans problème. Rien n'est supprimé. Pour revenir en arrière, retirez le filtre dans Dossiers > Modifier.",
@@ -159,6 +166,12 @@
     "startWithSession": "Démarrer Tidhold Sync à l'ouverture de la session",
     "language": "Langue",
     "systemLanguage": "Langue du système",
+    "deletions": "Demander avant de supprimer plus de",
+    "deletionsFiles": "fichiers d'un coup, ou",
+    "deletionsPercent": "% d'un dossier",
+    "deletionsDetail": "Sous ces deux limites, une suppression passe de l'autre côté toute seule. Les fichiers supprimés restent un temps dans la corbeille.",
+    "deletionsWrong": "Indiquez un nombre de fichiers à partir de 1, et une part de 1 à 100.",
+    "save": "Enregistrer",
     "stateFolder": "Dossier de travail",
     "stateFolderDetail": "Tidhold Sync y garde la liste des fichiers connus et les envois en cours. Vos fichiers ne sont pas ici.",
     "move": "Déplacer",

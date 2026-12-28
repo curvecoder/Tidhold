@@ -17,6 +17,7 @@ The page of things to check listed every file left alone (a link, a refused name
 - A filter leaves the case aside. When it would also match another entry Tidhold holds, such as `README.txt` for `Readme.txt`, the page refuses to exclude the file and offers to ignore it.
 - The name of a file may be refused because of a letter nobody can see or type. The filter is made from the path itself, with `?` for each such letter, and not read as a text the user would have typed.
 - **Ignore** only stops telling the user. The link keeps the path and the reason. A file left alone later for another reason is told of again. Once a complete round no longer leaves it alone, it is not ignored any more, so that a later trouble is told of. The reason is kept as a text, so that a version that does not know it still reads the link. The number of ignored files stays on the page, with a button to show them again.
+- The files left out may take an hour to go to the trash of Tidhold. Meanwhile the user can pause a link or leave out more. Only what could synchronise those files again waits, since their deletion would reach the computer. An exclusion under way is shown.
 - After an exclusion, the other files left alone stay on the page while the link compares everything again, which may take long.
 - The first page says that nothing changes until the user decides only when a conflict or deletions wait. Otherwise it says that files are not synchronised.
 - A link changes its choices and its ignored files under one lock with the round, which may add choices of its own.

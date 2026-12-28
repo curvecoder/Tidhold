@@ -33,6 +33,9 @@ cause.
 | `IgnoredNames` | `~$*\|~*.tmp\|.~lock.*#\|*.part\|*.crdownload\|Thumbs.db\|desktop.ini\|.DS_Store\|._*\|.directory` | Noms à laisser sur l'ordinateur, que Tidhold Sync n'envoie jamais. Séparez-les par `\|`. `*` remplace n'importe quels caractères. Les majuscules ne comptent pas. |
 | `SettleTime` | `00:00:02` | Temps pendant lequel un fichier ne doit plus changer avant d'être envoyé. Tidhold Sync évite ainsi d'envoyer un fichier que l'ordinateur est encore en train d'écrire. |
 | `RoundInterval` | `00:05:00` | Temps entre deux comparaisons avec le serveur quand aucun changement n'est signalé. Minimum : 5 secondes. |
+| `FullScanInterval` | `01:00:00` | Temps entre deux lectures complètes du dossier synchronisé. Entre les deux, Tidhold Sync ne relit que les endroits où l'ordinateur lui signale un changement. Minimum : 5 secondes. |
+| `RestFactor` | `10` | Repos entre deux comparaisons, en nombre de fois la durée de la dernière. Après une comparaison de 3 secondes, Tidhold Sync attend 30 secondes avant la suivante. Un gros dossier n'occupe donc pas l'ordinateur sans arrêt. De 0 à 1000, 0 pour aucun repos. |
+| `MaximumRest` | `00:01:00` | Repos le plus long. Quand un dossier change sans arrêt, le repos double à chaque comparaison, jusqu'à cette durée. Une synchronisation que vous demandez vous-même commence sans attendre. `00:00:00` pour aucun repos. |
 | `FullListingInterval` | `1.00:00:00` | Temps entre deux lectures complètes du serveur. Elles servent à trouver ce qui a été modifié directement sur son disque. Ne peut pas être inférieur à `RoundInterval`. |
 | `MaximumFolderListings` | `20` | Nombre maximal de dossiers modifiés que Tidhold Sync lit un par un. S'il y en a plus, il demande tout le contenu du serveur en une seule requête, car le serveur pourrait refuser des requêtes trop nombreuses. Minimum : 1. |
 | `RetryDelay` | `00:00:30` | Temps d'attente avant de réessayer quand le serveur ou le dossier ne répond pas. Minimum : 5 secondes. |
@@ -40,8 +43,8 @@ cause.
 | `ConnectionLifetime` | `00:05:00` | Temps après lequel Tidhold Sync refait sa connexion au serveur, pour s'apercevoir d'un éventuel changement d'adresse. Minimum : 5 secondes. |
 | `PartsFromBytes` | `16777216` | Taille, en octets, à partir de laquelle un fichier est envoyé en plusieurs parties. Si l'envoi est interrompu, il reprend là où il s'était arrêté. Minimum : 65536. |
 | `TransferBufferBytes` | `131072` | Mémoire utilisée pour lire et écrire les fichiers pendant un transfert, en octets. De 4096 à 16777216. |
-| `MaximumDeletions` | `500` | Nombre de suppressions d'un coup au-delà duquel Tidhold Sync s'arrête et vous demande votre accord. |
-| `MaximumDeletedPercent` | `50` | Même protection, en pourcentage des fichiers synchronisés. Si les suppressions dépassent cette part, Tidhold Sync demande aussi votre accord. |
+| `MaximumDeletions` | `500` | Nombre de suppressions d'un coup au-delà duquel Tidhold Sync s'arrête et vous demande votre accord. Il se change aussi dans les réglages de l'application. |
+| `MaximumDeletedPercent` | `50` | Même protection, en pourcentage des fichiers synchronisés. Si les suppressions dépassent cette part, Tidhold Sync demande aussi votre accord. Elle se change aussi dans les réglages de l'application. |
 | `MinimumDeletionsForPercent` | `10` | Nombre de suppressions en dessous duquel `MaximumDeletedPercent` ne compte pas. Sans ce minimum, un petit dossier demanderait votre accord sans arrêt. |
 | `MaximumPlacesLeftOut` | `100` | Nombre de fichiers et de dossiers que Tidhold Sync peut décocher d'un coup quand vous choisissez de garder des fichiers sans les synchroniser. Au-delà, ce choix n'est pas proposé. |
 | `SpeedWindow` | `00:00:10` | Période sur laquelle Tidhold Sync mesure la vitesse des transferts et calcule le temps restant. Minimum : 5 secondes. |

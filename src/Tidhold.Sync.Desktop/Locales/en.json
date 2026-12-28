@@ -51,6 +51,11 @@
     "trashed": "Moved to the trash",
     "setAside": "Kept twice"
   },
+  "waiting": {
+    "title": "Your change waits for its turn",
+    "detail": "Excluded files are still going to the trash of Tidhold. Your change is applied right after. To apply it now, stop them: you can go on with the rest later.",
+    "stop": "Stop"
+  },
   "attention": {
     "one": "One thing to check",
     "many": "{0} things to check",
@@ -126,6 +131,8 @@
     "fileMany": "{0:N0} files",
     "exclude": "Exclude…",
     "excludeConfirm": "Exclude",
+    "excluding": "Excluding…",
+    "excludingDetail": "The folder stops for a moment, then compares its files again. You can exclude more once this is done.",
     "excludeOne": "Exclude this item from the synchronisation?",
     "excludeMany": "Exclude these {0:N0} items from the synchronisation?",
     "excludeDetail": "A folder is excluded with all it holds, even the files that go well. Nothing is deleted. To undo it, remove the filter in Folders > Change.",
@@ -159,6 +166,12 @@
     "startWithSession": "Start Tidhold Sync when you sign in to this computer",
     "language": "Language",
     "systemLanguage": "Language of the system",
+    "deletions": "Ask before deleting more than",
+    "deletionsFiles": "files at once, or",
+    "deletionsPercent": "% of a folder",
+    "deletionsDetail": "Below both limits, a deletion goes to the other side by itself. The deleted files stay in the trash for a while.",
+    "deletionsWrong": "Type a number of files from 1, and a share from 1 to 100.",
+    "save": "Save",
     "stateFolder": "Working folder",
     "stateFolderDetail": "Tidhold Sync keeps the list of known files and the uploads under way there. Your files are not in it.",
     "move": "Move",

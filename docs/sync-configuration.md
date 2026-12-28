@@ -26,6 +26,9 @@ A wrong value stops the program at its start with a message that names the setti
 | `IgnoredNames` | `~$*\|~*.tmp\|.~lock.*#\|*.part\|*.crdownload\|Thumbs.db\|desktop.ini\|.DS_Store\|._*\|.directory` | Names that stay on the computer and are never sent, separated by `\|` and compared without case. `*` stands for any characters. |
 | `SettleTime` | `00:00:02` | Time a file must stay unchanged before it is sent, so that a file being written is not sent half done. |
 | `RoundInterval` | `00:05:00` | Time between two comparisons when nothing signalled a change. At least 5 seconds. |
+| `FullScanInterval` | `01:00:00` | Time between two readings of the whole synchronised folder. In between, only the places where the computer signals a change are read again. At least 5 seconds. |
+| `RestFactor` | `10` | Rest between two comparisons, as a number of times what the last one took. After a comparison of 3 seconds, the next one waits 30 seconds, so that a large folder does not keep the computer busy. Between 0 and 1000, 0 for no rest. |
+| `MaximumRest` | `00:01:00` | Longest rest. While a folder never stops changing, the rest doubles at each comparison, up to this time. A synchronisation you ask for starts without waiting. `00:00:00` for no rest. |
 | `FullListingInterval` | `1.00:00:00` | Time between two full readings of the server, which find what was changed directly on its disk. Not shorter than `RoundInterval`. |
 | `MaximumFolderListings` | `20` | Number of changed folders read one by one. Above it, everything on the server is listed in a single request, so that the server does not refuse too many requests. At least 1. |
 | `RetryDelay` | `00:00:30` | Wait before trying again when the server or the folder does not answer. At least 5 seconds. |
@@ -33,8 +36,8 @@ A wrong value stops the program at its start with a message that names the setti
 | `ConnectionLifetime` | `00:05:00` | Time after which a connection is made again, so that a new address of the server is noticed. At least 5 seconds. |
 | `PartsFromBytes` | `16777216` | Size from which a file is sent in parts, which lets an interrupted transfer go on where it stopped. At least 65536. |
 | `TransferBufferBytes` | `131072` | Memory used to read and write files during a transfer, between 4096 and 16777216. |
-| `MaximumDeletions` | `500` | Number of deletions in one go above which the synchronisation stops and asks. |
-| `MaximumDeletedPercent` | `50` | Share of the synchronised files, in percent, above which deletions also need an agreement. |
+| `MaximumDeletions` | `500` | Number of deletions in one go above which the synchronisation stops and asks. The settings of the application change it too. |
+| `MaximumDeletedPercent` | `50` | Share of the synchronised files, in percent, above which deletions also need an agreement. The settings of the application change it too. |
 | `MinimumDeletionsForPercent` | `10` | Number of deletions below which `MaximumDeletedPercent` is not looked at, so that a small folder does not ask all the time. |
 | `MaximumPlacesLeftOut` | `100` | Number of files and folders that may be left out at once when you choose to keep files without synchronising them. Above it, that choice is not offered. |
 | `SpeedWindow` | `00:00:10` | Time over which the speed of the transfers and the time left are measured. At least 5 seconds. |

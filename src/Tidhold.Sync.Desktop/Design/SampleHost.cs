@@ -86,6 +86,10 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public SyncSettings Settings { get; set; } = new();
 
+    public bool IsWaitingForTrash { get; set; }
+
+    public void StopTrash() => IsWaitingForTrash = false;
+
     public string StateFolder => Home("AppData", "Local", "tidhold-sync");
 
     public string HomeFolder => Home();
@@ -175,10 +179,14 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     /// <summary>The filters the last change gave, or null.</summary>
     public FilterChange? Filters { get; private set; }
 
-    public Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null)
+    /// <summary>What an exclusion waits for.</summary>
+    public Task Excluding { get; init; } = Task.CompletedTask;
+
+    public async Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null)
     {
         (LeftOut, Filters) = (leftOut, filters);
-        return Task.FromResult<(LinkProblem?, LeftOutEntries)>((null, StillThere));
+        await Excluding.ConfigureAwait(true);
+        return (null, StillThere);
     }
 
     /// <summary>What the user asked no more news of.</summary>
@@ -217,6 +225,12 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     public Task<LinkProblem?> MoveStateAsync(string folder, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);
 
     public Task ChooseLanguageAsync(string language) => Task.CompletedTask;
+
+    public Task<LinkProblem?> LimitDeletionsAsync(int maximum, int percent)
+    {
+        Settings = new SyncSettings { MaximumDeletions = maximum, MaximumDeletedPercent = percent };
+        return Task.FromResult<LinkProblem?>(null);
+    }
 
     public Task ShowRecentChangesAsync(bool isShown)
     {

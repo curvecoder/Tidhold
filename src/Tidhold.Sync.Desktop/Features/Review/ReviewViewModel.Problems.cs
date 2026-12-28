@@ -20,6 +20,10 @@ public sealed partial class ReviewViewModel
     [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(ExclusionQuestion))]
     public partial IReadOnlyList<ExclusionLine> Exclusions { get; private set; } = [];
 
+    /// <summary>Whether what the user confirmed is being applied.</summary>
+    [ObservableProperty]
+    public partial bool IsExcluding { get; private set; }
+
     public bool IsConfirming => Exclusions.Count > 0;
 
     public string ExclusionQuestion => Exclusions.Count == 1 ? UserText.Of("review.excludeOne") : UserText.Of("review.excludeMany", Exclusions.Count);
@@ -45,7 +49,7 @@ public sealed partial class ReviewViewModel
     private bool HasTicked => ReadTicked().Any();
 
     // A link of a few files follows them by their name, and has no filters.
-    private bool CanExclude => HasTicked && ReadTicked().All(node => _host.Links.Any(link => IsOf(link, node.Link) && link.Profile.Files.Count == 0));
+    private bool CanExclude => HasTicked && !IsExcluding && ReadTicked().All(node => _host.Links.Any(link => IsOf(link, node.Link) && link.Profile.Files.Count == 0));
 
     private void ShowProblems(IReadOnlyList<(ISyncLink Link, SyncStatus Status)> waiting)
     {
@@ -127,7 +131,8 @@ public sealed partial class ReviewViewModel
     {
         var wanted = Exclusions;
         var told = string.Empty;
-        Exclusions = [];
+        (Exclusions, IsExcluding) = ([], true);
+        AllowActions();
         try
         {
             foreach (var chosen in wanted.GroupBy(line => line.Link, StringComparer.Ordinal))
@@ -153,6 +158,7 @@ public sealed partial class ReviewViewModel
             AskAboutLeftover(string.Empty);
         }
 
+        IsExcluding = false;
         Show();
         Notice = told;
     }

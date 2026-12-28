@@ -83,6 +83,114 @@ public sealed class SyncRunnerTests
         fixture.Server.Entries["a.txt"].Content.Should().Be("one");
     }
 
+    // Nothing changes on either side before the answer: comparing at each change would keep the computer busy for nothing.
+    [Fact]
+    public async Task Run_WhileAnAnswerIsAwaited_DoesNotCompareAtEachChange()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, MaximumDeletions = 1 });
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var states = new ConcurrentQueue<SyncState>();
+        var runner = Runner(fixture, status => states.Enqueue(status.State));
+        await DeleteThreeAsync(fixture, runner);
+        var running = runner.RunAsync(stop.Token);
+        await UntilAsync(() => states.Contains(SyncState.NeedsAgreement));
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);
+        var before = states.Count;
+
+        fixture.Write("d", "one");
+        await Task.Delay(TimeSpan.FromSeconds(2), Token);
+        var after = states.Count;
+        runner.Answer(new DeletionAnswer(DeletionChoice.DeleteToo, 3));
+        await UntilAsync(() => fixture.Server.Entries is { Count: 1 } entries && entries.ContainsKey("d"));
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+
+        after.Should().Be(before);
+    }
+
+    // A file changed while it was sent calls for another round, which rests first.
+    [Fact]
+    public async Task Run_WhenARoundCallsForAnother_StillAnswersTheUserAtOnce()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, RestFactor = 1000, MaximumRest = TimeSpan.FromMinutes(4) });
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var last = SyncState.Starting;
+        var runner = Runner(fixture, status => last = status.State);
+        for (var number = 0; number < 300; number++)
+        {
+            fixture.Write($"{number}/a", "one");
+        }
+
+        fixture.Server.Meanwhile = () => fixture.Write("0/a", "changed while it is sent");
+        var running = runner.RunAsync(stop.Token);
+        await UntilAsync(() => fixture.Server.Entries.Count > 500);
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);
+        fixture.Server.Meanwhile = null;
+        fixture.Write("b", "one");
+
+        await UntilAsync(() =>
+        {
+            runner.Signal();
+            return fixture.Server.Entries.ContainsKey("b");
+        });
+
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+        last.Should().NotBe(SyncState.Starting);
+    }
+
+    // On Linux the empty place of a disk to plug in is a folder too. Watched for good, it would hide the changes of the disk.
+    [Fact]
+    public async Task Run_WhenTheDiskComesBackOverItsEmptyPlace_SeesItsChanges()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, RetryDelay = TimeSpan.FromMilliseconds(200) });
+        fixture.Write("a", "one");
+        await fixture.RunAsync();
+        var disk = fixture.Root + "-disk";
+        Directory.Move(fixture.Root, disk);
+        Directory.CreateDirectory(fixture.Root);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var last = SyncState.Starting;
+        var running = Runner(fixture, status => last = status.State).RunAsync(stop.Token);
+        await UntilAsync(() => last == SyncState.FolderUnavailable);
+        Directory.Move(fixture.Root, fixture.Root + "-empty");
+        Directory.Move(disk, fixture.Root);
+        await UntilAsync(() => last == SyncState.UpToDate);
+
+        fixture.Write("b", "one");
+
+        await UntilAsync(() => fixture.Server.Entries.ContainsKey("b"));
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+        fixture.Server.Entries.Keys.Should().BeEquivalentTo("a", "b");
+    }
+
+    // A comparison that takes long is not started again at each change, unless the user asks for it.
+    [Fact]
+    public async Task Run_WhenTheRestIsLong_StillAnswersTheUserAtOnce()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, RestFactor = 1000, MaximumRest = TimeSpan.FromMinutes(4) });
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var last = SyncState.Starting;
+        var runner = Runner(fixture, status => last = status.State);
+        for (var number = 0; number < 300; number++)
+        {
+            fixture.Write($"{number}/a", "one");
+        }
+
+        var running = runner.RunAsync(stop.Token);
+        await UntilAsync(() => last == SyncState.UpToDate);
+        fixture.Write("b", "one");
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);
+        var isSentAlone = fixture.Server.Entries.ContainsKey("b");
+        runner.Signal();
+        await UntilAsync(() => fixture.Server.Entries.ContainsKey("b"));
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+
+        isSentAlone.Should().BeFalse();
+    }
+
     [Theory]
     [InlineData(ServerProblem.SignInRefused, false)]
     [InlineData(ServerProblem.Unreachable, true)]

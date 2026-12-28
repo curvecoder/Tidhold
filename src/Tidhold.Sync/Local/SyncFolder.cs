@@ -35,8 +35,36 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
 
     /// <summary>Whether a change the system tells of is worth a round.</summary>
     /// <param name="path">What changed, from the top of the folder.</param>
-    public bool IsWatched(string path) =>
-        !path.Split('/').Contains(OwnFolderName, StringComparer.Ordinal) && IsFollowed(path) && !IsKeptOut(path, KindOnDisk(path));
+    public bool IsWatched(string path) => MayBeFollowed(path) && !IsKeptOut(path, KindOnDisk(path));
+
+    /// <summary>
+    /// Whether the next round must look there. Of what is gone, nothing tells whether it was a file or a folder: a filter of the
+    /// other kind may match its name. It is not worth a round of its own, as programs delete temporary files all day.
+    /// </summary>
+    public bool IsNoted(string path) =>
+        IsWatched(path) || (KindOnDisk(path) == EntryKind.Unavailable && MayBeFollowed(path) && !ExclusionFilter.Any(Filters, ParentOf(path), EntryKind.Folder));
+
+    private bool MayBeFollowed(string path) => !path.Split('/').Any(names.IsIgnored) && IsFollowed(path);
+
+    /// <summary>Whether the system can be trusted to tell of every change. It misses some on a disk of the network.</summary>
+    public bool CanBeWatched
+    {
+        get
+        {
+            try
+            {
+                return !Root.StartsWith(@"\\", StringComparison.Ordinal) && new DriveInfo(Root).DriveType != DriveType.Network;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                // Unknown: the whole folder is then read each time, which is slower and always right.
+                return false;
+            }
+        }
+    }
+
+    /// <summary>The folder that holds an entry, or empty for the top.</summary>
+    public static string ParentOf(string path) => path.LastIndexOf('/') is > 0 and var end ? path[..end] : string.Empty;
 
     private EntryKind KindOnDisk(string path)
     {

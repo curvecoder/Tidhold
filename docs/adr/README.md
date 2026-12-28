@@ -72,3 +72,4 @@
 | [0068](0068-corrections-after-the-complete-review.md) | Corrections after the first complete blind review | accepted | 2026-12-28 |
 | [0069](0069-exclusion-filters-in-tidhold-sync.md) | Exclusion filters in Tidhold Sync | accepted | 2026-12-28 |
 | [0070](0070-files-left-alone-in-a-tree.md) | Files left alone, shown in a tree | accepted | 2026-12-28 |
+| [0071](0071-lighter-search-for-changes.md) | A lighter search for changes in Tidhold Sync | accepted | 2026-12-28 |

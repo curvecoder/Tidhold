@@ -53,6 +53,15 @@
                     IsVisible="{Binding HasUpdateBeforeLink}" Command="{Binding InstallUpdateCommand}" Content="{Binding UpdateLabel}" />
             <TextBlock DockPanel.Dock="Bottom" HorizontalAlignment="Center" MaxWidth="440" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                        IsVisible="{Binding HasFailedBeforeLink}" Text="{DynamicResource settings.installFailed}" />
+            <Border DockPanel.Dock="Top" Classes="card" Padding="16,12" Margin="24,24,24,0" IsVisible="{Binding IsWaitingForTrash}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel>
+                        <TextBlock Classes="strong" Text="{DynamicResource waiting.title}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Classes="muted small" Text="{DynamicResource waiting.detail}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="secondary" VerticalAlignment="Center" Command="{Binding StopTrashCommand}" Content="{DynamicResource waiting.stop}" />
+                </Grid>
+            </Border>
             <ContentControl Content="{Binding Page}" />
         </DockPanel>
     </Grid>

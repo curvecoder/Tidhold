@@ -23,6 +23,23 @@ internal sealed record SyncSettings
     /// <summary>Time between two rounds when nothing signals a change.</summary>
     public TimeSpan RoundInterval { get; init; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// Time between two readings of the whole folder. In between, only the places the system told of are read again.
+    /// </summary>
+    public TimeSpan FullScanInterval { get; init; } = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// How many times longer than the last comparison the synchronisation rests before the next one, so that a large folder
+    /// does not keep the computer busy. 0 for no rest.
+    /// </summary>
+    public int RestFactor { get; init; } = 10;
+
+    /// <summary>
+    /// Longest rest while changes go on. The rest doubles each time a change comes during it, up to this one. A synchronisation
+    /// asked for by hand does not wait.
+    /// </summary>
+    public TimeSpan MaximumRest { get; init; } = TimeSpan.FromMinutes(1);
+
     /// <summary>Time between two full listings of the server, which find what was changed on its disk outside Tidhold.</summary>
     public TimeSpan FullListingInterval { get; init; } = TimeSpan.FromHours(24);
 
@@ -98,6 +115,9 @@ internal sealed record SyncSettings
             (Language.Length == 0 || Languages.Contains(Language, StringComparer.OrdinalIgnoreCase), $"{nameof(Language)} must be one of {string.Join(", ", Languages)}, or empty"),
             (SettleTime >= TimeSpan.Zero, $"{nameof(SettleTime)} cannot be negative"),
             (RoundInterval >= MinimumInterval, $"{nameof(RoundInterval)} must be at least {MinimumInterval}"),
+            (FullScanInterval >= MinimumInterval, $"{nameof(FullScanInterval)} must be at least {MinimumInterval}"),
+            (RestFactor is >= 0 and <= 1000, $"{nameof(RestFactor)} must be between 0 and 1000"),
+            (MaximumRest >= TimeSpan.Zero && MaximumRest <= MaximumTimer, $"{nameof(MaximumRest)} must be between zero and {MaximumTimer}"),
             (FullListingInterval >= RoundInterval, $"{nameof(FullListingInterval)} cannot be shorter than {nameof(RoundInterval)}"),
             (MaximumFolderListings >= 1, $"{nameof(MaximumFolderListings)} must be at least 1"),
             (RetryDelay >= MinimumInterval, $"{nameof(RetryDelay)} must be at least {MinimumInterval}"),

@@ -89,4 +89,5 @@
 | T75 | Tidhold Sync: filters that leave out files or folders by a name or a pattern, a list of the content that uses the whole window, and no more rounds started by what is left out | done |
 | T76 | Tidhold Sync: the files left alone in a tree with check boxes, to exclude, ignore or open at once | done |
 | T77 | Turning scheduled backups off ends their alert, and an update restarts the server only once | done |
+| T78 | Tidhold Sync: read only the places that changed, rest between comparisons, and change the limit of deletions in the settings | done |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

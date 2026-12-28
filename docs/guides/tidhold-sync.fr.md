@@ -166,6 +166,10 @@ supprimé.
 - **Mettre à la corbeille de Tidhold :** seules les copies de Tidhold partent. Ce qui y a été ajouté ou modifié entre-temps reste. Les fichiers de cet ordinateur restent. Un
   autre ordinateur qui les synchronise supprime aussi sa copie, sauf s'il les exclut lui-même.
 
+Des milliers de fichiers peuvent mettre une heure à partir. Pendant ce temps, vous pouvez mettre en pause ou exclure autre
+chose. Les autres changements de dossiers attendent leur tour, et un message vous le dit. **Arrêter** interrompt l'envoi,
+que vous pouvez reprendre ensuite.
+
 La question vaut aussi pour ce que vous décochez dans la liste. Elle n'est jamais posée pour les fichiers que d'autres
 partagent avec vous, ni pour ce que vous aviez déjà exclu.
 
@@ -207,6 +211,10 @@ revenir avec les derniers changements.
 Quand un dossier est renommé ou déplacé dans Tidhold, il l'est aussi sur l'ordinateur, sans nouveau téléchargement. Si vous
 veniez d'ajouter un fichier à son ancien emplacement, ce fichier y reste et part de là.
 
+L'ordinateur signale les changements à Tidhold Sync, qui ne relit que les endroits concernés. Une fois par heure, il relit
+tout le dossier par sécurité. Après chaque comparaison, il se repose un moment, d'autant plus long que le dossier est gros
+ou change sans arrêt, sans dépasser une minute. Pour ne pas attendre, cliquez sur **Synchroniser maintenant**.
+
 Tidhold Sync repère un fichier modifié à sa taille et à sa date. Quelques rares programmes écrivent dans un fichier sans
 changer ni l'une ni l'autre, comme VeraCrypt avec ses réglages d'origine. Ces modifications passent inaperçues : réglez le
 programme pour qu'il mette la date à jour.
@@ -242,8 +250,8 @@ Cochez un dossier entier ou seulement quelques fichiers, puis choisissez :
 
 - **Exclure** les laisse définitivement de côté. L'application vous montre d'abord la liste et vous demande de confirmer,
   car un dossier est exclu avec tout son contenu, y compris les fichiers qui se synchronisaient bien. Si Tidhold en garde
-  une copie, elle vous propose de la mettre à la corbeille. Pour revenir en arrière, retirez le filtre correspondant dans
-  **Dossiers > Modifier**.
+  une copie, elle vous propose de la mettre à la corbeille. Dans **Dossiers > Modifier**, ces éléments apparaissent
+  décochés. Pour revenir en arrière, retirez-y le filtre correspondant.
 - **Ignorer** les retire seulement de la liste. L'application réessaie à chaque synchronisation, et un fichier ignoré part
   dès que l'obstacle disparaît. Si un autre problème l'empêche de partir, il revient dans la liste. **Afficher de nouveau**
   fait revenir tous les fichiers ignorés.
@@ -256,7 +264,8 @@ refuse d'exclure l'un des deux, car l'autre serait exclu aussi.
 
 ![Des suppressions en attente](../images/sync/deletions.fr.png)
 
-Tidhold Sync indique les dossiers concernés et le côté où ils ont disparu. Rien ne change tant que vous n'avez pas choisi :
+Tidhold Sync indique les dossiers concernés et le côté où ils ont disparu. Rien ne change tant que vous n'avez pas choisi, pas
+même les autres fichiers de ce dossier. Vos autres dossiers synchronisés continuent.
 
 - **Remettre :** les fichiers sont de nouveau envoyés dans Tidhold, ou téléchargés sur l'ordinateur. C'est le bon choix
   après une erreur.
@@ -282,6 +291,9 @@ concernés.
 ![Les réglages](../images/sync/settings.fr.png)
 
 - **Démarrer Tidhold Sync à l'ouverture de la session :** l'application démarre alors sans montrer sa fenêtre.
+- **Demander avant de supprimer plus de :** le nombre de fichiers et la part du dossier à partir desquels Tidhold Sync
+  attend votre accord. Si vous augmentez ces limites, elles comptent aussi pour les suppressions déjà en attente, qui
+  peuvent alors se faire sans autre question.
 - **Dossier de travail :** Tidhold Sync y note les fichiers qu'il connaît. **Déplacer** permet de le mettre sur un autre
   disque.
 - **Version :** l'application cherche une mise à jour une fois par jour. Quand il y en a une, le bouton **Installer la

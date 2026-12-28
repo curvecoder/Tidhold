@@ -128,7 +128,7 @@ public sealed class PageTests
             link.Progress = progress;
             shell.ShowProgress();
             window.UpdateLayout();
-            heights.Add(window.GetVisualDescendants().OfType<Border>().First(border => border.Classes.Contains("card")).Bounds.Height);
+            heights.Add(window.GetVisualDescendants().OfType<Border>().First(border => border.IsEffectivelyVisible && border.Classes.Contains("card")).Bounds.Height);
         }
 
         heights.Distinct().Should().ContainSingle("the list below would go up and down at each file");
@@ -466,6 +466,24 @@ public sealed class PageTests
         editor.SaveCommand.Execute(null);
 
         host.Linked.Should().BeEquivalentTo(new { RemoteFolder = "Photos", Files = Array.Empty<string>() });
+    });
+
+    [Theory]
+    [InlineData("2000", "80", 2000, 80, "Saved")]
+    [InlineData(" 1 ", "100", 1, 100, "Saved")]
+    [InlineData("0", "50", 500, 50, "Type a number of files from 1, and a share from 1 to 100.")]
+    [InlineData("many", "50", 500, 50, "Type a number of files from 1, and a share from 1 to 100.")]
+    [InlineData("500", "101", 500, 50, "Type a number of files from 1, and a share from 1 to 100.")]
+    public Task Settings_WhenTheDeletionLimitIsTyped_KeepItOnlyWhenItMakesSense(string maximum, string percent, int kept, int keptPercent, string notice) => InEnglishAsync(() =>
+    {
+        var host = new SampleHost();
+        var settings = new SettingsViewModel(host, host, host);
+        (settings.MaximumDeletions, settings.MaximumDeletedPercent).Should().Be(("500", "50"));
+
+        (settings.MaximumDeletions, settings.MaximumDeletedPercent) = (maximum, percent);
+        settings.LimitDeletionsCommand.Execute(null);
+
+        (host.Settings.MaximumDeletions, host.Settings.MaximumDeletedPercent, settings.Notice).Should().Be((kept, keptPercent, notice));
     });
 
     [Fact]

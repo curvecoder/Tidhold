@@ -27,6 +27,7 @@ public sealed class ScreenshotTests
         ["limited"] = () => SampleData.LimitedShell,
         ["offline"] = () => SampleData.OfflineShell,
         ["sign-in"] = () => SampleData.UnlinkedShell,
+        ["waiting"] = () => new ShellViewModel(new SampleHost { IsWaitingForTrash = true }, new SampleHost(), new SampleHost(), TimeProvider.System),
         ["folders"] = () => PageOf(1),
         ["folder"] = () =>
         {
@@ -137,6 +138,9 @@ public sealed class ScreenshotTests
     [InlineData("settings", "fr", true)]
     [InlineData("settings", "en", false)]
     [InlineData("update", "fr", false)]
+    [InlineData("waiting", "fr", false)]
+    [InlineData("waiting", "fr", true)]
+    [InlineData("waiting", "en", false)]
     public Task MainWindow_WithSampleData_IsDrawn(string screen, string language, bool isDark) => WithoutScreen.RunAsync(() =>
     {
         var application = (App)(Application.Current ?? throw new InvalidOperationException("The session starts the application."));

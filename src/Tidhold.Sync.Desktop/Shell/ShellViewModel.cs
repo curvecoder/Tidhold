@@ -67,6 +67,9 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public string ServerName => _host.Profile?.Server.Host ?? string.Empty;
 
+    /// <summary>Whether a change waits for files to be in the trash, which the window explains.</summary>
+    public bool IsWaitingForTrash => _host.IsWaitingForTrash;
+
     /// <summary>Whether the server answered the last time.</summary>
     public bool IsConnected => !_overview.IsTrouble && !IsPaused;
 
@@ -134,6 +137,9 @@ public sealed partial class ShellViewModel : ObservableObject
             OnPropertyChanged(nameof(HasFailedBeforeLink));
         }
     }
+
+    [RelayCommand]
+    private void StopTrash() => _host.StopTrash();
 
     [RelayCommand]
     private Task PauseOrResumeAsync() => IsPaused ? _host.ResumeAsync() : _host.PauseAsync();

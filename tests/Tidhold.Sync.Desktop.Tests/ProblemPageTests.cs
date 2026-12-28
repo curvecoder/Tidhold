@@ -51,6 +51,25 @@ public sealed class ProblemPageTests
         review.HasLeftover.Should().BeTrue("Tidhold still holds 12 files of them");
     });
 
+    // An exclusion may wait for a round to end. A second one asked meanwhile could not be confirmed.
+    [Fact]
+    public Task Review_WhileAnExclusionIsApplied_SaysSoAndAllowsNoOther() => InEnglishAsync(() =>
+    {
+        var applied = new TaskCompletionSource();
+        var host = new SampleHost { Status = LeftAlone("a.txt", "b.txt"), Excluding = applied.Task };
+        var review = ReviewOf(host);
+        review.Problems[0].IsTicked = true;
+        review.ExcludeCommand.Execute(null);
+
+        review.ConfirmExclusionCommand.Execute(null);
+        var during = (review.IsExcluding, review.ExcludeCommand.CanExecute(null));
+        applied.SetResult();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        during.Should().Be((true, false));
+        (review.IsExcluding, review.ExcludeCommand.CanExecute(null)).Should().Be((false, true));
+    });
+
     // A folder moved to another disk, with a link in its place. Kept out as a file only, it would be deleted from Tidhold once
     // the link goes.
     [Theory]

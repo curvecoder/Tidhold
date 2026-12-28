@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tidhold.Sync.Desktop.Link;
@@ -31,6 +32,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         };
         Languages = [new LanguageChoice(string.Empty, UserText.Of("settings.systemLanguage")), new LanguageChoice("en", "English"), new LanguageChoice("fr", "Français")];
         Language = Languages.FirstOrDefault(language => string.Equals(language.Code, host.Settings.Language, StringComparison.OrdinalIgnoreCase)) ?? Languages[0];
+        MaximumDeletions = host.Settings.MaximumDeletions.ToString(CultureInfo.InvariantCulture);
+        MaximumDeletedPercent = host.Settings.MaximumDeletedPercent.ToString(CultureInfo.InvariantCulture);
         Show();
     }
 
@@ -55,6 +58,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Whether the user is asked to confirm that the link is to be forgotten.</summary>
     [ObservableProperty]
     public partial bool IsConfirming { get; private set; }
+
+    /// <summary>Deletions at once above which the user is asked, as typed.</summary>
+    [ObservableProperty]
+    public partial string MaximumDeletions { get; set; }
+
+    /// <summary>The same as a share of a folder, in percent.</summary>
+    [ObservableProperty]
+    public partial string MaximumDeletedPercent { get; set; }
 
     [ObservableProperty]
     public partial LanguageChoice Language { get; set; }
@@ -129,6 +140,21 @@ public sealed partial class SettingsViewModel : ObservableObject
         Password = string.Empty;
         return problem;
     }, "settings.passwordChanged");
+
+    [RelayCommand]
+    private Task LimitDeletionsAsync()
+    {
+        if (!TryRead(MaximumDeletions, int.MaxValue, out var maximum) || !TryRead(MaximumDeletedPercent, 100, out var percent))
+        {
+            Notice = UserText.Of("settings.deletionsWrong");
+            return Task.CompletedTask;
+        }
+
+        return TryAsync(() => _host.LimitDeletionsAsync(maximum, percent), "settings.saved");
+    }
+
+    private static bool TryRead(string typed, int most, out int number) =>
+        int.TryParse(typed.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out number) && number >= 1 && number <= most;
 
     [RelayCommand]
     private async Task MoveStateAsync(CancellationToken cancellationToken)

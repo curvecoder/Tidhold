@@ -24,6 +24,9 @@ internal sealed record SyncResult(int Done, IReadOnlyList<SyncProblem> Problems,
 
     /// <summary>Whether the user may only receive these files.</summary>
     public bool IsReadOnly { get; init; }
+
+    /// <summary>Time taken to read the folder and to compare both sides, without the transfers.</summary>
+    public TimeSpan Comparing { get; init; }
 }
 
 /// <summary>Compares the folder with the server once, and brings both to the same state.</summary>
@@ -33,12 +36,33 @@ internal sealed partial class SyncRound(
     /// <summary>Told what is left out from now on, because a folder above one that was has a new name.</summary>
     public Func<LeftOutChoices, CancellationToken, Task>? OnLeftOut { get; set; }
 
+    private readonly LocalListing _listing = new(folder, names, clock, settings.FullScanInterval);
+
+    // How the last comparison ended, while nothing changed since on either side. Null when the next round must compare.
+    private (SyncResult Result, ServerAccess Access)? _settled;
+
+    // What the last operations touched. The next round proves that both sides agree there.
+    private IReadOnlyList<string> _touched = [];
+
+    /// <summary>Where the folder changed since the last round, as told by whoever watches it.</summary>
+    public ChangedPaths Changes { get; } = new();
+
     /// <summary>Runs one round.</summary>
     /// <param name="answer">What the user wants of the deletions announced by the last round, or null.</param>
     /// <param name="cancellationToken">Stops between two operations, or in the middle of a transfer.</param>
     public async Task<SyncResult> RunAsync(DeletionAnswer? answer, CancellationToken cancellationToken)
     {
-        executor.CheckFolder();
+        try
+        {
+            executor.CheckFolder();
+        }
+        catch
+        {
+            _listing.Forget();
+            _settled = null;
+            throw;
+        }
+
         var access = await server.ReadAccessAsync(cancellationToken).ConfigureAwait(false);
         if (access.OnlyFile is { } shared && !folder.Files.Contains(shared, StringComparer.Ordinal))
         {
@@ -46,7 +70,17 @@ internal sealed partial class SyncRound(
             throw new ServerUnavailableException(ServerProblem.FolderGone, $"The shared file is now called {shared}. Nothing is deleted on this computer.");
         }
 
-        return await RunAsync(answer, access, cancellationToken).ConfigureAwait(false) with { IsReadOnly = access.IsReadOnly };
+        try
+        {
+            return await RunAsync(answer, access, cancellationToken).ConfigureAwait(false) with { IsReadOnly = access.IsReadOnly };
+        }
+        catch
+        {
+            // Nothing proves how far it went, nor that the disk was there all along.
+            _listing.Forget();
+            _settled = null;
+            throw;
+        }
     }
 
     private async Task<SyncResult> RunAsync(DeletionAnswer? answer, ServerAccess access, CancellationToken cancellationToken)
@@ -55,10 +89,20 @@ internal sealed partial class SyncRound(
         var now = clock.GetUtcNow();
         folder.Today = DateOnly.FromDateTime((server.Date is { } date && date > now ? date : now).UtcDateTime);
         var otherDisks = folder.ReadOtherDisks();
-        var local = await Task.Run(() => LocalScanner.Scan(folder, names, otherDisks, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var started = clock.GetTimestamp();
+        var mustReadAll = database.WasCutShort || !database.Knows(folder.ReadMark());
+        var changed = await Task.Run(() => _listing.Refresh(Changes, mustReadAll, otherDisks, cancellationToken), cancellationToken).ConfigureAwait(false);
 
         // The disk may have gone away while it was read: everything would look deleted.
         executor.CheckFolder();
+        if (answer is null && changed is not null && _settled is { } settled && settled.Access == access && IsStillTrue(settled.Result, changed))
+        {
+            _touched = [];
+            return settled.Result with { Done = 0, Comparing = clock.GetElapsedTime(started) };
+        }
+
+        _settled = null;
+        var local = _listing.ToEntries();
         if (access.IsReadOnly)
         {
             local = NameClashes.TakeNamesOf(database.ReadRemote().Keys, local, names);
@@ -78,22 +122,23 @@ internal sealed partial class SyncRound(
         var (plan, unsent) = SplitUnsent(SyncPlanner.Plan(snapshot), access);
         if (await FindPendingAsync(answer, plan, snapshot, cancellationToken).ConfigureAwait(false) is { } pending)
         {
-            return pending with { Conflicts = conflicts };
+            return Settle(pending with { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
         }
 
-        var problems = local.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key)
-            .Concat(remote.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key))
-            .Where(path => !folder.IsKeptOut(path, EntryKind.Unavailable) && !folder.IsSystemLink(path))
-            .Select(HighestRefused)
-            .Distinct(StringComparer.Ordinal)
-            .Select(LeftAlone)
-            .Concat(unsent.Select(path => new SyncProblem(path, "It was changed or added here, in a folder shared with you to read only. It stays on this computer.", SyncProblemKind.ReadOnly)))
-            .ToList();
+        var problems = FindProblems(local, remote, unsent);
         if (plan.Count == 0)
         {
-            return new SyncResult(0, problems, 0, RunAgain: false) { Conflicts = conflicts };
+            return Settle(new SyncResult(0, problems, 0, RunAgain: false) { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
         }
 
+        var comparing = clock.GetElapsedTime(started);
+        var result = await RunMarkedAsync(plan, problems, cancellationToken).ConfigureAwait(false) with { Conflicts = conflicts, Comparing = comparing };
+        _touched = [.. plan.SelectMany(operation => new[] { operation.Path, operation.From }).Where(path => path.Length > 0)];
+        return result.Done == plan.Count ? Settle(result, access) : result;
+    }
+
+    private async Task<SyncResult> RunMarkedAsync(IReadOnlyList<SyncOperation> plan, List<SyncProblem> problems, CancellationToken cancellationToken)
+    {
         // Before and after: a backup made in the middle of the round is told from one made at its end.
         Mark();
         meter.Begin(plan);
@@ -108,8 +153,33 @@ internal sealed partial class SyncRound(
         }
 
         Mark();
-        return result with { Conflicts = conflicts };
+        return result;
     }
+
+    private List<SyncProblem> FindProblems(IReadOnlyDictionary<string, LocalEntry> local, IReadOnlyDictionary<string, RemoteEntry> remote, IReadOnlyList<string> unsent) =>
+        local.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key)
+            .Concat(remote.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key))
+            .Where(path => !folder.IsKeptOut(path, EntryKind.Unavailable) && !folder.IsSystemLink(path))
+            .Select(HighestRefused)
+            .Distinct(StringComparer.Ordinal)
+            .Select(LeftAlone)
+            .Concat(unsent.Select(path => new SyncProblem(path, "It was changed or added here, in a folder shared with you to read only. It stays on this computer.", SyncProblemKind.ReadOnly)))
+            .ToList();
+
+    private SyncResult Settle(SyncResult result, ServerAccess access)
+    {
+        _settled = result.RunAgain ? null : (result, access);
+        return result;
+    }
+
+    // Files that wait for an answer or were left alone may have come right: any change is then worth a comparison.
+    private bool IsStillTrue(SyncResult result, IReadOnlyDictionary<string, LocalEntry?> changed) =>
+        (changed.Count == 0 || (result.Pending is null && result.Problems.Count == 0))
+        && changed.All(entry => IsSettled(entry.Key, entry.Value))
+        && _touched.All(path => IsSettled(path, _listing.Find(path)));
+
+    // The copy a conflict made of a file is shown to the user, even when it only came from the server.
+    private bool IsSettled(string path, LocalEntry? local) => ConflictName.OriginalOf(path) is null && database.IsSettled(path, local);
 
     // In a read-only share nothing is sent. The files that differ stay as the user left them, and are told.
     private static (IReadOnlyList<SyncOperation> Plan, IReadOnlyList<string> Unsent) SplitUnsent(IReadOnlyList<SyncOperation> plan, ServerAccess access)
@@ -195,7 +265,7 @@ internal sealed partial class SyncRound(
         }
 
         // By the name each side gives them, which may differ from the user's choice by its case.
-        foreach (var path in leftOut.Where(path => !folder.IsKeptOut(ParentOf(path), EntryKind.Folder)))
+        foreach (var path in leftOut.Where(path => !folder.IsKeptOut(SyncFolder.ParentOf(path), EntryKind.Folder)))
         {
             local[path] = new LocalEntry(EntryKind.Unavailable);
         }
@@ -305,6 +375,14 @@ internal sealed partial class SyncRound(
         {
             cancellationToken.ThrowIfCancellationRequested();
             var succeeded = false;
+
+            // Read again next time whatever the system tells of it, which may come late.
+            Changes.Note(operation.Path);
+            if (operation.From.Length > 0)
+            {
+                Changes.Note(operation.From);
+            }
+
             meter.Start(operation);
             try
             {
@@ -417,8 +495,11 @@ internal sealed partial class SyncRound(
         Replace(tree, held, doubtful);
     }
 
-    private void Replace(ServerTree tree, Dictionary<string, RemoteEntry> held, IEnumerable<string> doubtful) =>
+    private void Replace(ServerTree tree, Dictionary<string, RemoteEntry> held, IEnumerable<string> doubtful)
+    {
+        _settled = null;
         database.ReplaceRemote(held, tree.Cursor, clock.GetUtcNow(), [.. doubtful]);
+    }
 
     private static Dictionary<string, RemoteEntry> EntriesOf(ServerTree tree)
     {
@@ -436,7 +517,7 @@ internal sealed partial class SyncRound(
     // A line about a folder covers all it holds, and one about the top covers everything.
     private static bool IsTold(string path, HashSet<string> told)
     {
-        for (var current = path; current.Length > 0; current = ParentOf(current))
+        for (var current = path; current.Length > 0; current = SyncFolder.ParentOf(current))
         {
             if (told.Contains(current))
             {
@@ -470,14 +551,17 @@ internal sealed partial class SyncRound(
             found[below.Path] = Describe(below).Value;
         }
 
-        database.ApplyRemote(changes.Entries.Select(entry => entry.Path), found, changes.Cursor);
+        if (database.ApplyRemote([.. changes.Entries.Select(entry => entry.Path)], found, changes.Cursor))
+        {
+            _settled = null;
+        }
     }
 
     // What the changed folders hold. The listing of a folder covers those below it.
     private async Task<IReadOnlyList<ServerEntry>> ReadBelowAsync(ServerChanges changes, CancellationToken cancellationToken)
     {
         var folders = changes.Entries.Where(entry => entry.Kind == EntryKind.Folder).Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal);
-        var highest = folders.Where(path => path.Length == 0 || !IsTold(ParentOf(path), folders)).ToList();
+        var highest = folders.Where(path => path.Length == 0 || !IsTold(SyncFolder.ParentOf(path), folders)).ToList();
         if (highest.Count > settings.MaximumFolderListings)
         {
             return [.. (await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false)).Entries.Where(entry => IsTold(entry.Path, folders))];
@@ -491,8 +575,6 @@ internal sealed partial class SyncRound(
 
         return below;
     }
-
-    private static string ParentOf(string path) => path.LastIndexOf('/') is > 0 and var end ? path[..end] : string.Empty;
 
     private async Task<ServerTree> ReadWholeAsync(string path, CancellationToken cancellationToken)
     {

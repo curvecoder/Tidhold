@@ -23,6 +23,12 @@ internal interface ISyncHost
 
     SyncSettings Settings { get; }
 
+    /// <summary>Whether a change of the user waits for files left out to be in the trash of Tidhold.</summary>
+    bool IsWaitingForTrash { get; }
+
+    /// <summary>Stops putting them there. The user can go on with the rest later.</summary>
+    void StopTrash();
+
     /// <summary>Folder of the state of the links.</summary>
     string StateFolder { get; }
 
@@ -90,6 +96,11 @@ internal interface ISyncHost
     Task<LinkProblem?> MoveStateAsync(string folder, CancellationToken cancellationToken);
 
     Task ChooseLanguageAsync(string language);
+
+    /// <summary>Keeps from how many deletions at once the user is asked first.</summary>
+    /// <param name="maximum">Most deletions without asking.</param>
+    /// <param name="percent">Largest share of a folder without asking.</param>
+    Task<LinkProblem?> LimitDeletionsAsync(int maximum, int percent);
 
     /// <summary>Keeps whether the first page shows the recent changes.</summary>
     Task ShowRecentChangesAsync(bool isShown);

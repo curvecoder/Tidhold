@@ -47,6 +47,21 @@
                     </Border>
                     <Border Classes="row">
                         <Grid ColumnDefinitions="200,*,Auto">
+                            <TextBlock Classes="secondary" Text="{DynamicResource settings.deletions}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBox Width="80" Text="{Binding MaximumDeletions}" AutomationProperties.Name="{DynamicResource settings.deletionsFiles}" />
+                                    <TextBlock Text="{DynamicResource settings.deletionsFiles}" VerticalAlignment="Center" />
+                                    <TextBox Width="56" Text="{Binding MaximumDeletedPercent}" AutomationProperties.Name="{DynamicResource settings.deletionsPercent}" />
+                                    <TextBlock Text="{DynamicResource settings.deletionsPercent}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Classes="muted small" Text="{DynamicResource settings.deletionsDetail}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Classes="secondary" VerticalAlignment="Center" Command="{Binding LimitDeletionsCommand}" Content="{DynamicResource settings.save}" />
+                        </Grid>
+                    </Border>
+                    <Border Classes="row">
+                        <Grid ColumnDefinitions="200,*,Auto">
                             <TextBlock Classes="secondary" Text="{DynamicResource settings.stateFolder}" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1" Margin="0,0,16,0">
                                 <TextBlock Text="{Binding StateFolder}" TextTrimming="CharacterEllipsis" />
