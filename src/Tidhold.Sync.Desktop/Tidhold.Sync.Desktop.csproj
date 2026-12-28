@@ -9,6 +9,12 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
+  <!-- Avalonia rewrites the program after the compiler and names its debug file by its full path, which PathMap does not
+       reach. The package leaves debug files out anyway. -->
+  <PropertyGroup Condition="'$(TidholdRelease)' == 'true'">
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.4" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
