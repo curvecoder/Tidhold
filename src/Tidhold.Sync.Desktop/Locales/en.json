@@ -96,7 +96,13 @@
     "empty": "Nothing to check",
     "emptyDetail": "Files that need your opinion will appear here.",
     "deletions": "{0:N0} deletions wait for your answer",
+    "deletionsAnswered": "{0:N0} deletions",
     "deletionsDetail": "Nothing is deleted until you choose.",
+    "askedAgain": "Other files are gone since your answer. Look at the list again before you choose.",
+    "workWaits": "Answer saved. It is applied after the comparison under way.",
+    "workStarts": "Applying your answer…",
+    "workTransfers": "The other files go first, then the deletions.",
+    "workDeleted": "{0:N0} of {1:N0} handled",
     "leaveOutBoth": "Keep without synchronising",
     "leaveOutHere": "Keep in Tidhold only",
     "leaveOutInTidhold": "Keep here without synchronising",
@@ -118,8 +124,11 @@
     "inUse": "{0} is open in another program. Close it, then try again."
   },
   "reason": {
-    "cannotBeHeld": "It is a link, cannot be read, or has a name one of the two sides does not allow.",
+    "cannotBeHeld": "It cannot be read, or its name is set aside or too close to another one.",
+    "link": "It is a link to another place. Tidhold Sync does not follow links.",
+    "name": "Its name is not allowed: a character, sometimes invisible, a word Windows keeps for itself, or its length. Rename it.",
     "refused": "The server refuses this file.",
+    "tooLarge": "It is larger than the server allows. An administrator can raise that limit in the settings of Tidhold.",
     "noAccess": "Your account on this computer may not open it.",
     "diskRefuses": "The file is open in another program, or the disk is full.",
     "readOnly": "Changed or added here, in a share you can only read. It stays on this computer."

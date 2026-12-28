@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Tidhold.Sync.Local;
+using Tidhold.Sync.Rounds;
 
 namespace Tidhold.Sync.Tests;
 
@@ -116,6 +117,6 @@ public sealed class LinuxFolderTests
         var result = await fixture.RunAsync();
 
         fixture.Server.Entries.Should().BeEmpty();
-        result.Problems.Should().ContainSingle().Which.Path.Should().Be("passwords");
+        result.Problems.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Path = "passwords", Kind = SyncProblemKind.Link });
     }
 }

@@ -83,6 +83,22 @@ public static class SampleData
         Status = new SyncStatus(SyncState.NeedsAgreement, [], 612, SampleHost.Now) { Pending = new PendingDeletions(612, 612, ["Archives/2024", "Archives/2025"], CanLeaveOut: true) },
     });
 
+    /// <summary>While the deletions the user agreed to are made.</summary>
+    public static ShellViewModel DeletingShell
+    {
+        get
+        {
+            var answer = new DeletionAnswer(DeletionChoice.DeleteToo, 612);
+            return ShellOf(new SampleHost
+            {
+                Status = new SyncStatus(SyncState.Working, [], LastSuccess: SampleHost.Now) { Answered = answer },
+                Settled = new SyncStatus(SyncState.NeedsAgreement, [], 612, SampleHost.Now) { Pending = new PendingDeletions(612, 612, ["Archives/2024", "Archives/2025"], CanLeaveOut: true) },
+                Answered = answer,
+                Deletions = new DeletionProgress(245, 612),
+            });
+        }
+    }
+
     /// <summary>While a folder is added, whose files are only on the computer so far.</summary>
     public static ShellViewModel NewFolderShell
     {

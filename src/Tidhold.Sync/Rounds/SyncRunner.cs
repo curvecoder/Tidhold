@@ -50,6 +50,9 @@ internal sealed record SyncStatus(SyncState State, IReadOnlyList<SyncProblem> Pr
     /// <summary>What waits for an answer, or null.</summary>
     public PendingDeletions? Pending { get; init; }
 
+    /// <summary>The answer this round took, or null.</summary>
+    public DeletionAnswer? Answered { get; init; }
+
     /// <summary>Whether the user may only receive these files.</summary>
     public bool IsReadOnly { get; init; }
 }
@@ -71,6 +74,9 @@ internal sealed partial class SyncRunner(
     private DateTimeOffset? _lastSuccess;
     private DateOnly? _cleanedOn;
     private DeletionAnswer? _answer;
+
+    // The one of the round under way, which only its thread reads.
+    private DeletionAnswer? _taken;
     private FileSystemWatcher? _watcher;
     private volatile bool _isWatchLost;
 
@@ -130,19 +136,20 @@ internal sealed partial class SyncRunner(
     /// <summary>One round with its status. Returns how long to wait for the next one, and whether it should follow at once.</summary>
     public async Task<(TimeSpan Wait, bool Again)> RunOnceAsync(CancellationToken cancellationToken)
     {
-        onStatus(new SyncStatus(SyncState.Working, [], LastSuccess: _lastSuccess));
+        _taken = Interlocked.Exchange(ref _answer, null);
+        Tell(new SyncStatus(SyncState.Working, [], LastSuccess: _lastSuccess));
         try
         {
-            var result = await round.RunAsync(Interlocked.Exchange(ref _answer, null), cancellationToken).ConfigureAwait(false);
+            var result = await round.RunAsync(_taken, cancellationToken).ConfigureAwait(false);
             if (result.NeedsAgreement > 0)
             {
-                onStatus(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts, Pending = result.Pending, IsReadOnly = result.IsReadOnly });
+                Tell(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts, Pending = result.Pending, IsReadOnly = result.IsReadOnly });
                 return (settings.RoundInterval, false);
             }
 
             _lastSuccess = clock.GetUtcNow();
             Clean(_lastSuccess.Value);
-            onStatus(new SyncStatus(result.Problems.Count > 0 ? SyncState.HasProblems : SyncState.UpToDate, result.Problems, LastSuccess: _lastSuccess) { Conflicts = result.Conflicts, IsReadOnly = result.IsReadOnly });
+            Tell(new SyncStatus(result.Problems.Count > 0 ? SyncState.HasProblems : SyncState.UpToDate, result.Problems, LastSuccess: _lastSuccess) { Conflicts = result.Conflicts, IsReadOnly = result.IsReadOnly });
             return (settings.RoundInterval, result.RunAgain);
         }
         catch (ServerUnavailableException exception)
@@ -155,7 +162,12 @@ internal sealed partial class SyncRunner(
                 ServerProblem.ShareGone => SyncState.ShareGone,
                 _ => SyncState.Offline,
             };
-            onStatus(new SyncStatus(state, [], LastSuccess: _lastSuccess, Reason: exception.Message));
+            if (state == SyncState.Offline)
+            {
+                KeepAnswer();
+            }
+
+            Tell(new SyncStatus(state, [], LastSuccess: _lastSuccess, Reason: exception.Message));
 
             // A refused password is not tried every few seconds: the server would take it for an attack and block the address.
             return (state == SyncState.SignInRefused ? settings.RoundInterval : WaitOf(exception), false);
@@ -164,7 +176,8 @@ internal sealed partial class SyncRunner(
         {
             // Refused before any entry was looked at, as by a server that fails on its listing.
             LogServerUnavailable(exception, ServerProblem.Unreachable);
-            onStatus(new SyncStatus(SyncState.Offline, [], LastSuccess: _lastSuccess, Reason: exception.Message));
+            KeepAnswer();
+            Tell(new SyncStatus(SyncState.Offline, [], LastSuccess: _lastSuccess, Reason: exception.Message));
             return (settings.RetryDelay, false);
         }
         catch (Exception exception) when (exception is FolderUnavailableException or SqliteException or IOException or UnauthorizedAccessException)
@@ -174,8 +187,22 @@ internal sealed partial class SyncRunner(
             // Noted here rather than looked up afterwards: the folder may be back by then, and Linux says nothing when the
             // watched folder itself goes.
             _isWatchLost |= exception is FolderUnavailableException or DirectoryNotFoundException;
-            onStatus(new SyncStatus(SyncState.FolderUnavailable, [], LastSuccess: _lastSuccess, Reason: exception.Message));
+            Tell(new SyncStatus(SyncState.FolderUnavailable, [], LastSuccess: _lastSuccess, Reason: exception.Message));
             return (settings.RetryDelay, false);
+        }
+    }
+
+    // With the answer, so that the window knows when it was taken and when the round is done with it.
+    private void Tell(SyncStatus status) => onStatus(status with { Answered = _taken });
+
+    // The user need not answer again because the connection was lost. A newer answer wins, and an answer is only good for the
+    // deletions it was given for.
+    private void KeepAnswer()
+    {
+        if (_taken is { } kept)
+        {
+            Interlocked.CompareExchange(ref _answer, kept, null);
+            _taken = null;
         }
     }
 

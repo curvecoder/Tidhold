@@ -81,9 +81,10 @@ internal sealed partial class SyncRound(
 
         var problems = local.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key)
             .Concat(remote.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key))
-            .Distinct(StringComparer.Ordinal)
             .Where(path => !folder.IsExcluded(path) && !folder.IsSystemLink(path))
-            .Select(path => new SyncProblem(path, "This entry is a link, cannot be read, or has a name one of the two sides cannot hold.", SyncProblemKind.CannotBeHeld))
+            .Select(HighestRefused)
+            .Distinct(StringComparer.Ordinal)
+            .Select(LeftAlone)
             .Concat(unsent.Select(path => new SyncProblem(path, "It was changed or added here, in a folder shared with you to read only. It stays on this computer.", SyncProblemKind.ReadOnly)))
             .ToList();
         if (plan.Count == 0)
@@ -285,8 +286,30 @@ internal sealed partial class SyncRound(
         database.EndMark(mark);
     }
 
+    // The folder whose name is refused, rather than each file below it, whose own name may be good.
+    private string HighestRefused(string path)
+    {
+        for (var end = path.IndexOf('/', StringComparison.Ordinal); end > 0; end = path.IndexOf('/', end + 1))
+        {
+            if (!names.CanHold(path[..end]))
+            {
+                return path[..end];
+            }
+        }
+
+        return path;
+    }
+
+    private SyncProblem LeftAlone(string path) => path switch
+    {
+        _ when !names.CanHold(path) => new SyncProblem(path, "Its name is not allowed on one of the two sides: characters that may be invisible, a word Windows keeps for itself, or a length.", SyncProblemKind.Name),
+        _ when folder.LeadsElsewhere(path) => new SyncProblem(path, "It is a link to another place. Links are not followed.", SyncProblemKind.Link),
+        _ => new SyncProblem(path, "It cannot be read, or its name is set aside or too close to another one.", SyncProblemKind.CannotBeHeld),
+    };
+
     private static SyncProblemKind KindOf(Exception exception) => exception switch
     {
+        SyncException { IsTooLarge: true } => SyncProblemKind.TooLarge,
         SyncException => SyncProblemKind.Refused,
         UnauthorizedAccessException => SyncProblemKind.NoAccess,
         _ => SyncProblemKind.DiskRefuses,

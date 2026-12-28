@@ -39,9 +39,14 @@
                                         <TextBlock Classes="strong" Text="{Binding Text}" />
                                         <TextBlock Classes="secondary small" IsVisible="{Binding HasFolder}" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Classes="secondary small" IsVisible="{Binding HasPlaces}" Text="{Binding Places}" TextWrapping="Wrap" />
-                                        <TextBlock Classes="muted small" Text="{DynamicResource review.deletionsDetail}" TextWrapping="Wrap" />
+                                        <TextBlock Classes="muted small" IsVisible="{Binding IsWaiting}" Text="{Binding Detail}" TextWrapping="Wrap" />
                                     </StackPanel>
-                                    <WrapPanel Grid.Row="1" Grid.Column="1" ItemSpacing="8" LineSpacing="8">
+                                    <!-- In the place of the buttons, so that the page does not move. -->
+                                    <StackPanel Grid.Row="1" Grid.Column="1" DataContext="{Binding Work}" x:DataType="review:DeletionWork" IsVisible="{Binding !$parent[Grid].((review:DeletionRow)DataContext).IsWaiting}" MinHeight="36" Spacing="8">
+                                        <TextBlock Classes="strong small" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                        <ProgressBar IsIndeterminate="{Binding !IsCounted}" Value="{Binding Percent}" AutomationProperties.Name="{Binding Text}" />
+                                    </StackPanel>
+                                    <WrapPanel Grid.Row="1" Grid.Column="1" IsVisible="{Binding IsWaiting}" ItemSpacing="8" LineSpacing="8">
                                         <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).PutBackCommand}" CommandParameter="{Binding}" Content="{Binding PutBack}" />
                                         <Button Classes="secondary" IsVisible="{Binding CanLeaveOut}" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).LeaveOutCommand}" CommandParameter="{Binding}" Content="{Binding LeaveOut}" />
                                         <Button Classes="danger" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).AgreeToDeletionsCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.agree}" />

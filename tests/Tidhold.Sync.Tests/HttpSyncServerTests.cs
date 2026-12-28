@@ -56,6 +56,23 @@ public sealed class HttpSyncServerTests
         entry.Should().BeNull();
     }
 
+    // Tidhold and the proxy before it each have a limit, and answer the same.
+    [Theory]
+    [InlineData("application/problem+json", """{"title":"The file is too large."}""")]
+    [InlineData("text/html", "<h1>413</h1>")]
+    public async Task Round_WhenAFileIsLargerThanTheServerAllows_SaysThatItIsItsSize(string type, string body)
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.zip", "one");
+        using var handler = new AnsweringHandler(_ => Answer(HttpStatusCode.RequestEntityTooLarge, type, body));
+        using var server = Server(handler, fixture);
+        fixture.Server.Uploading = () => server.UploadAsync("a.zip", new FileInfo(fixture.PathOf("a.zip")), string.Empty, Token);
+
+        var result = await fixture.RunAsync();
+
+        result.Problems.Should().ContainSingle().Which.Kind.Should().Be(SyncProblemKind.TooLarge);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

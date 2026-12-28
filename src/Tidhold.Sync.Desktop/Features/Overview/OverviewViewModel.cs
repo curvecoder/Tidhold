@@ -241,7 +241,7 @@ public sealed partial class OverviewViewModel : ObservableObject
         var done = UserText.Of(waiting > 0 ? "state.restUpToDate" : "state.upToDate");
         var seen = link.Status?.LastSuccess is { } last ? UserText.Of("state.checked", Moment(last)) : string.Empty;
         var detail = state.Detail.Length > 0 ? state.Detail : seen;
-        var isNamed = _host.Links.Count > 1 && (state.IsTrouble || link.Status?.State == SyncState.NeedsAgreement);
+        var isNamed = _host.Links.Count > 1 && (state.IsTrouble || link is { Status.State: SyncState.NeedsAgreement, Answering: null });
         return (isDone ? done : state.Text, isNamed ? $"{link.Profile.Folder}\n{detail}" : detail, state.Icon, state.IsTrouble);
     }
 

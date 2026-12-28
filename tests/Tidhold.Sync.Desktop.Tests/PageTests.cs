@@ -199,7 +199,8 @@ public sealed class PageTests
         review.Deletions.Should().ContainSingle().Which.Text.Should().Be("612 deletions wait for your answer");
         review.Count.Should().Be(1);
         review.AgreeToDeletionsCommand.Execute(review.Deletions[0]);
-        review.IsEmpty.Should().BeTrue();
+        review.Count.Should().Be(0, "nothing waits for the user any more");
+        review.Deletions.Should().ContainSingle().Which.Should().BeEquivalentTo(new { IsWaiting = false, Text = "612 deletions" });
     });
 
     [Fact]
@@ -219,9 +220,93 @@ public sealed class PageTests
         });
         review.LeaveOutCommand.Execute(row);
         host.Answered.Should().Be(new DeletionAnswer(DeletionChoice.LeaveOut, 612, pending));
-        review.IsEmpty.Should().BeTrue();
+        review.Deletions.Should().ContainSingle().Which.IsWaiting.Should().BeFalse();
         review.PutBackCommand.Execute(row);
         host.Answered.Should().Be(new DeletionAnswer(DeletionChoice.PutBack, 612, pending));
+    });
+
+    [Fact]
+    public Task Review_WhileAnAnswerIsAtWork_SaysHowFarItIs() => InEnglishAsync(() =>
+    {
+        var answer = new DeletionAnswer(DeletionChoice.DeleteToo, 612);
+        var asked = new SyncStatus(SyncState.NeedsAgreement, [], 612);
+        var host = new SampleHost { Status = new SyncStatus(SyncState.Working, []), Settled = asked, Answered = answer };
+        var review = new ReviewViewModel(host, host);
+        var row = review.Deletions.Should().ContainSingle().Subject;
+        var work = row.Work ?? throw new InvalidOperationException("The answer is at work.");
+        var texts = new List<string> { work.Text };
+
+        host.Status = new SyncStatus(SyncState.Working, []) { Answered = answer };
+        Look();
+        (host.Deletions, host.Progress) = (new DeletionProgress(0, 612), SampleHost.SeveralMoving[0].Progress);
+        Look();
+        (host.Deletions, host.Progress) = (new DeletionProgress(153, 612), null);
+        Look();
+        host.Deletions = null;
+        Look();
+
+        texts.Should().Equal(
+            "Answer saved. It is applied after the comparison under way.",
+            "Applying your answer…",
+            "The other files go first, then the deletions.",
+            "153 of 612 handled",
+            "153 of 612 handled");
+        work.Should().BeEquivalentTo(new { IsCounted = true, Percent = 25d });
+        review.Deletions.Should().ContainSingle().Which.Should().BeSameAs(row, "a bar made again at each look would start again");
+        (host.Status, host.Settled, host.Answered) = (new SyncStatus(SyncState.UpToDate, []), null, null);
+        review.Show();
+        review.IsEmpty.Should().BeTrue();
+
+        void Look()
+        {
+            review.ShowProgress();
+            texts.Add(work.Text);
+        }
+    });
+
+    [Fact]
+    public Task Review_WhenOtherFilesWentAfterTheAnswer_SaysWhyItAsksAgain() => InEnglishAsync(() =>
+    {
+        var status = new SyncStatus(SyncState.NeedsAgreement, [], 620);
+        var first = new SampleHost { Status = status };
+        var again = new SampleHost { Status = status with { Answered = new DeletionAnswer(DeletionChoice.DeleteToo, 612) } };
+
+        new ReviewViewModel(first, first).Deletions[0].Detail.Should().Be("Nothing is deleted until you choose.");
+        new ReviewViewModel(again, again).Deletions[0].Should().BeEquivalentTo(new { IsWaiting = true, Detail = "Other files are gone since your answer. Look at the list again before you choose." });
+    });
+
+    [Fact]
+    public Task Review_WhenARoundFollowsTheSecondQuestion_StillSaysWhyItAsksAgain() => InEnglishAsync(() =>
+    {
+        var status = new SyncStatus(SyncState.NeedsAgreement, [], 620);
+        var host = new SampleHost { Status = status with { Answered = new DeletionAnswer(DeletionChoice.DeleteToo, 612) } };
+        var review = new ReviewViewModel(host, host);
+        var row = review.Deletions[0];
+
+        host.Status = status;
+        review.Show();
+        var same = review.Deletions[0];
+        host.Status = status with { Deletions = 5 };
+        review.Show();
+
+        same.Should().BeSameAs(row);
+        review.Deletions[0].Detail.Should().Be("Nothing is deleted until you choose.", "it is another question");
+    });
+
+    // Each round reads the same deletions again. Made again under the pointer, a button would lose the click.
+    [Fact]
+    public Task Review_WhenTheNextRoundFindsTheSame_KeepsTheRow() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Status = Asked() };
+        var review = new ReviewViewModel(host, host);
+        var row = review.Deletions[0];
+
+        host.Status = Asked();
+        review.Show();
+
+        review.Deletions.Should().ContainSingle().Which.Should().BeSameAs(row);
+
+        static SyncStatus Asked() => new(SyncState.NeedsAgreement, [], 12) { Pending = new PendingDeletions(12, 12, ["Album"], CanLeaveOut: true) };
     });
 
     [Theory]

@@ -222,23 +222,49 @@ public sealed class SyncRoundTests
         fixture.Read().Should().ContainKey("x/a.txt");
     }
 
+    [Fact]
+    public async Task Round_WhenAFolderOfTheServerHasARefusedName_NamesTheFolderOnce()
+    {
+        using var fixture = new EngineFixture(new LocalNames(IsWindows: true, []));
+        fixture.Server.Entries["Lib:v2/argon2.h"] = ("content", "\"1\"");
+        fixture.Server.Entries["Lib:v2/sub/types.h"] = ("content", "\"2\"");
+
+        var result = await fixture.RunAsync();
+
+        result.Problems.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Path = "Lib:v2", Kind = SyncProblemKind.Name });
+    }
+
+    // A star whose name was read in the wrong alphabet: its characters are there, but nothing shows them.
+    [Fact]
+    public async Task Round_WhenANameHoldsInvisibleCharacters_SaysThatItIsTheName()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("Lucky \u00e2\u0098\u0086 Star.cht", "content");
+
+        var result = await fixture.RunAsync();
+
+        result.Problems.Should().ContainSingle().Which.Kind.Should().Be(SyncProblemKind.Name);
+        fixture.Server.Entries.Should().BeEmpty();
+    }
+
     [Theory]
-    [InlineData("../outside.txt")]
-    [InlineData("a/../../outside.txt")]
-    [InlineData("C:/outside.txt")]
-    [InlineData("a\\b.txt")]
-    [InlineData("nul")]
-    [InlineData("what?.txt")]
-    [InlineData("dot.")]
-    [InlineData(".tidhold-sync/folder-id")]
-    public async Task Round_WhenTheServerNamesWhatWindowsCannotHold_LeavesItAlone(string path)
+    [InlineData("../outside.txt", "..")]
+    [InlineData("a/../../outside.txt", "a/..")]
+    [InlineData("C:/outside.txt", "C:")]
+    [InlineData("a\\b.txt", "a\\b.txt")]
+    [InlineData("nul", "nul")]
+    [InlineData("what?.txt", "what?.txt")]
+    [InlineData("dot.", "dot.")]
+    [InlineData(".tidhold-sync/folder-id", ".tidhold-sync/folder-id")]
+    public async Task Round_WhenTheServerNamesWhatWindowsCannotHold_LeavesItAlone(string path, string refused)
     {
         using var fixture = new EngineFixture(new LocalNames(IsWindows: true, []));
         fixture.Server.Entries[path] = ("content", "\"1\"");
 
         var result = await fixture.RunAsync();
 
-        result.Problems.Should().ContainSingle().Which.Path.Should().Be(path);
+        var kind = path.StartsWith(SyncFolder.OwnFolderName, StringComparison.Ordinal) ? SyncProblemKind.CannotBeHeld : SyncProblemKind.Name;
+        result.Problems.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Path = refused, Kind = kind });
         fixture.Read().Should().BeEmpty();
         fixture.Server.Entries.Should().ContainKey(path);
     }

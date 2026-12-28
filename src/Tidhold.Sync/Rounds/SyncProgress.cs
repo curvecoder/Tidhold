@@ -16,6 +16,11 @@ namespace Tidhold.Sync.Rounds;
 internal sealed record SyncProgress(
     int FilesDone, int FilesTotal, long BytesDone, long BytesTotal, string Path, bool IsUpload, long FileDone, long FileSize, long BytesPerSecond, TimeSpan? Remaining);
 
+/// <summary>How far the deletions of a round are.</summary>
+/// <param name="Done">Entries deleted or given up.</param>
+/// <param name="Total">Entries the round has to delete.</param>
+internal sealed record DeletionProgress(int Done, int Total);
+
 /// <summary>A change made on one side to follow the other.</summary>
 /// <param name="Action">What was done.</param>
 /// <param name="Path">Path of the entry.</param>

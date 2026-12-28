@@ -30,19 +30,70 @@ public sealed record ProblemRow(string Name, string Folder, IconKind Icon, strin
     public bool HasFolder => Folder.Length > 0;
 }
 
+/// <summary>What becomes of an answer about deletions, from the click to the end of the round that took it.</summary>
+public sealed partial class DeletionWork : ObservableObject
+{
+    [ObservableProperty]
+    public partial string Text { get; private set; } = string.Empty;
+
+    /// <summary>Part of the deletions that is done.</summary>
+    [ObservableProperty]
+    public partial double Percent { get; private set; }
+
+    /// <summary>Whether that part is known.</summary>
+    [ObservableProperty]
+    public partial bool IsCounted { get; private set; }
+
+    internal void Show(ISyncLink link)
+    {
+        if (link.Answering is not { } answer)
+        {
+            return;
+        }
+
+        // The deletions of a round come after its other files. Once they are done, the round still has to write its state.
+        var isTaken = link.Status is { State: SyncState.Working } status && ReferenceEquals(status.Answered, answer);
+        var deletions = isTaken ? link.ReadDeletions() : null;
+        if (isTaken && IsCounted && deletions is null)
+        {
+            return;
+        }
+
+        IsCounted = deletions is { Done: > 0 };
+        Percent = deletions is { } far ? 100.0 * far.Done / far.Total : 0;
+        Text = deletions switch
+        {
+            { Done: > 0 } counted => UserText.Of("review.workDeleted", counted.Done, counted.Total),
+            _ when !isTaken => UserText.Of("review.workWaits"),
+            { } when link.ReadProgress() is not null => UserText.Of("review.workTransfers"),
+            _ => UserText.Of("review.workStarts"),
+        };
+    }
+}
+
 /// <summary>Deletions that wait for an answer (ADR 0063).</summary>
 /// <param name="Link">Link of the folder.</param>
 /// <param name="Count">How many.</param>
 /// <param name="Text">The number, in the language of the interface.</param>
 /// <param name="Folder">The folder when there are several, or empty.</param>
 /// <param name="Places">Which files and folders are gone, and from which side, or empty.</param>
+/// <param name="Detail">What the user should know before choosing.</param>
 /// <param name="PutBack">Text of the button that sends or downloads them again.</param>
 /// <param name="LeaveOut">Text of the button that keeps them where they are.</param>
 /// <param name="CanLeaveOut">Whether that button is offered.</param>
-public sealed record DeletionRow(string Link, int Count, string Text, string Folder, string Places, string PutBack, string LeaveOut, bool CanLeaveOut)
+public sealed record DeletionRow(string Link, int Count, string Text, string Folder, string Places, string Detail, string PutBack, string LeaveOut, bool CanLeaveOut)
 {
     /// <summary>What this line is about, which the answer goes with.</summary>
     internal PendingDeletions? Pending { get; init; }
+
+    /// <summary>Whether an earlier answer did not cover them all.</summary>
+    internal bool IsAgain { get; init; }
+
+    /// <summary>What becomes of the answer, or null as long as there is none.</summary>
+    public DeletionWork? Work { get; init; }
+
+    /// <summary>Whether the user may choose. Once is enough: the answer stays until it is applied.</summary>
+    public bool IsWaiting => Work is null;
 
     public bool HasFolder => Folder.Length > 0;
 
@@ -57,6 +108,8 @@ public sealed partial class ReviewViewModel : ObservableObject
 
     // What the user decided since the last round of a link. The next one tells what is left.
     private readonly Dictionary<string, (SyncStatus Status, HashSet<string> Paths)> _decided = new(StringComparer.Ordinal);
+
+    private readonly Dictionary<string, DeletionWork> _works = new(StringComparer.Ordinal);
 
     internal ReviewViewModel(ISyncHost host, IDesk desk)
     {
@@ -87,17 +140,29 @@ public sealed partial class ReviewViewModel : ObservableObject
     public bool IsEmpty => !HasDeletions && !HasConflicts && !HasProblems;
 
     /// <summary>Number of things to look at, for the side bar.</summary>
-    public int Count => Conflicts.Count + Problems.Count + Deletions.Count;
+    public int Count => Conflicts.Count + Problems.Count + Deletions.Count(row => row.IsWaiting);
 
     internal void Show()
     {
         // Nothing waits for a link that is paused. While a round runs, the list of the last one stays.
         var waiting = _host.Links.Where(link => link.Settled is not null).Select(link => (Link: link, Status: link.Settled ?? throw new InvalidOperationException("Only settled links are kept."))).ToList();
-        Replace(Deletions, waiting.Where(each => each.Status.Deletions > 0 && !IsDecided(each.Link, each.Status, string.Empty)).Select(each => RowOf(each.Link, each.Status)));
+        Replace(Deletions, waiting.Where(each => each.Status.Deletions > 0).Select(each => Known(RowOf(each.Link, each.Status))));
         Replace(Conflicts, waiting.SelectMany(each => each.Status.Conflicts.Where(path => !IsDecided(each.Link, each.Status, path)).Select(path => RowOf(each.Link, path))));
         Replace(Problems, waiting.SelectMany(each => each.Status.Problems.Select(problem => RowOf(each.Link, problem))));
         Notice = waiting.Count > 0 ? Notice : string.Empty;
         OnPropertyChanged(string.Empty);
+    }
+
+    /// <summary>Follows the answers at work.</summary>
+    internal void ShowProgress()
+    {
+        foreach (var link in _host.Links)
+        {
+            if (_works.TryGetValue(link.Name, out var work))
+            {
+                work.Show(link);
+            }
+        }
     }
 
     [RelayCommand]
@@ -123,7 +188,7 @@ public sealed partial class ReviewViewModel : ObservableObject
     private void Answer(DeletionRow row, DeletionChoice choice)
     {
         _host.Answer(row.Link, new DeletionAnswer(choice, row.Count, row.Pending));
-        Decide(row.Link, string.Empty);
+        Show();
     }
 
     private ISyncLink? Find(string name) => _host.Links.FirstOrDefault(link => string.Equals(link.Name, name, StringComparison.Ordinal));
@@ -168,20 +233,51 @@ public sealed partial class ReviewViewModel : ObservableObject
     private DeletionRow RowOf(ISyncLink link, SyncStatus status)
     {
         var (lost, putBack, leaveOut) = TextsOf(status.Pending);
+
+        // It is said for as long as the question stays the same, not only until the next round.
+        var isAgain = status.Answered is not null
+            || Deletions.Any(shown => shown.IsAgain && string.Equals(shown.Link, link.Name, StringComparison.Ordinal) && shown.Count == status.Deletions && AreSame(shown.Pending, status.Pending));
         var places = status.Pending is { Places.Count: > 0 } pending ? UserText.Of(lost, NamesOf(pending)) : string.Empty;
         return new DeletionRow(
             link.Name,
             status.Deletions,
-            UserText.Of("review.deletions", status.Deletions),
+            UserText.Of(link.Answering is null ? "review.deletions" : "review.deletionsAnswered", status.Deletions),
             _host.Links.Count > 1 ? link.Profile.Folder : string.Empty,
             places,
+            UserText.Of(isAgain ? "review.askedAgain" : "review.deletionsDetail"),
             UserText.Of(putBack),
             UserText.Of(leaveOut),
             status.Pending is { CanLeaveOut: true })
         {
             Pending = status.Pending,
+            IsAgain = isAgain,
+            Work = WorkOf(link),
         };
     }
+
+    private DeletionWork? WorkOf(ISyncLink link)
+    {
+        if (link.Answering is null)
+        {
+            _works.Remove(link.Name);
+            return null;
+        }
+
+        if (!_works.TryGetValue(link.Name, out var work))
+        {
+            _works[link.Name] = work = new DeletionWork();
+        }
+
+        work.Show(link);
+        return work;
+    }
+
+    // A round finds the same deletions again, in a list of its own.
+    private DeletionRow Known(DeletionRow row) =>
+        Deletions.FirstOrDefault(shown => shown with { Pending = row.Pending } == row && AreSame(shown.Pending, row.Pending)) ?? row;
+
+    private static bool AreSame(PendingDeletions? one, PendingDeletions? other) =>
+        ReferenceEquals(one, other) || (one is not null && other is not null && one with { Places = other.Places } == other && one.Places.SequenceEqual(other.Places, StringComparer.Ordinal));
 
     // The texts of the side that lost the files.
     private static (string Lost, string PutBack, string LeaveOut) TextsOf(PendingDeletions? pending) => pending switch
@@ -211,7 +307,7 @@ public sealed partial class ReviewViewModel : ObservableObject
         var name = NameOf(path);
         var folder = path.Length > name.Length ? path[..^(name.Length + 1)] : string.Empty;
         var kind = problem.Kind.ToString();
-        var detail = problem.Kind is SyncProblemKind.CannotBeHeld or SyncProblemKind.ReadOnly ? string.Empty : problem.Reason;
+        var detail = problem.Kind is SyncProblemKind.Refused or SyncProblemKind.NoAccess or SyncProblemKind.DiskRefuses ? problem.Reason : string.Empty;
         return new ProblemRow(name, folder, IconCatalog.OfFile(name), UserText.Of("reason." + char.ToLowerInvariant(kind[0]) + kind[1..]), detail);
     }
 

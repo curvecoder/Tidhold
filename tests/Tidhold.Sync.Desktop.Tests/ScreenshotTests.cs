@@ -42,6 +42,12 @@ public sealed class ScreenshotTests
             shell.Select(2);
             return shell;
         },
+        ["deleting"] = () =>
+        {
+            var shell = SampleData.DeletingShell;
+            shell.Select(2);
+            return shell;
+        },
         ["new-folder"] = () =>
         {
             var shell = SampleData.NewFolderShell;
@@ -92,6 +98,9 @@ public sealed class ScreenshotTests
     [InlineData("deletions", "fr", false)]
     [InlineData("deletions", "fr", true)]
     [InlineData("deletions", "en", false)]
+    [InlineData("deleting", "fr", false)]
+    [InlineData("deleting", "fr", true)]
+    [InlineData("deleting", "en", false)]
     [InlineData("new-folder", "fr", false)]
     [InlineData("new-folder", "fr", true)]
     [InlineData("new-folder", "en", false)]

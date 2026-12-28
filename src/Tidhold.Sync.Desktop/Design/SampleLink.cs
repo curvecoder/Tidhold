@@ -1,4 +1,5 @@
 using Tidhold.Sync.Desktop.Link;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
 
@@ -11,7 +12,7 @@ internal sealed record SampleLink(string Name, SyncProfile Profile, SyncStatus? 
 
     public SyncProfile Profile { get; set; } = Profile;
 
-    public SyncStatus? Settled => Status?.State == SyncState.Working ? null : Status;
+    public SyncStatus? Settled { get => field ?? (Status?.State == SyncState.Working ? null : Status); init; }
 
     public LinkProblem? Problem { get; init; }
 
@@ -25,5 +26,11 @@ internal sealed record SampleLink(string Name, SyncProfile Profile, SyncStatus? 
 
     public SyncProgress? Progress { get; set; }
 
+    public DeletionAnswer? Answering { get; init; }
+
+    public DeletionProgress? Deletions { get; init; }
+
     public SyncProgress? ReadProgress() => Progress;
+
+    public DeletionProgress? ReadDeletions() => Deletions;
 }

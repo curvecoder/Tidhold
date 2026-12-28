@@ -96,7 +96,13 @@
     "empty": "Rien à vérifier",
     "emptyDetail": "Les fichiers qui demandent votre avis apparaîtront ici.",
     "deletions": "{0:N0} suppressions attendent votre réponse",
+    "deletionsAnswered": "{0:N0} suppressions",
     "deletionsDetail": "Rien n'est supprimé tant que vous n'avez pas choisi.",
+    "askedAgain": "D'autres fichiers ont disparu depuis votre réponse. Regardez de nouveau la liste avant de choisir.",
+    "workWaits": "Réponse enregistrée. Elle sera appliquée après la comparaison en cours.",
+    "workStarts": "Application de votre réponse…",
+    "workTransfers": "Les autres fichiers passent d'abord, puis les suppressions.",
+    "workDeleted": "{0:N0} suppressions traitées sur {1:N0}",
     "leaveOutBoth": "Garder sans synchroniser",
     "leaveOutHere": "Garder dans Tidhold seulement",
     "leaveOutInTidhold": "Garder ici sans synchroniser",
@@ -118,8 +124,11 @@
     "inUse": "{0} est ouvert dans un autre programme. Fermez-le, puis recommencez."
   },
   "reason": {
-    "cannotBeHeld": "C'est un lien, un fichier illisible ou un nom que l'un des deux côtés ne permet pas.",
+    "cannotBeHeld": "Il est illisible, ou son nom est réservé ou trop proche d'un autre.",
+    "link": "C'est un lien vers un autre emplacement. Tidhold Sync ne suit pas les liens.",
+    "name": "Son nom n'est pas permis : caractère interdit, parfois invisible, mot réservé par Windows ou nom trop long. Renommez-le.",
     "refused": "Le serveur refuse ce fichier.",
+    "tooLarge": "Il dépasse la taille permise par le serveur. Un administrateur peut la relever dans les réglages de Tidhold.",
     "noAccess": "Votre compte sur cet ordinateur n'a pas le droit d'y accéder.",
     "diskRefuses": "Le fichier est ouvert dans un autre programme, ou le disque est plein.",
     "readOnly": "Modifié ou ajouté ici, dans un partage en lecture seule. Le fichier reste sur cet ordinateur."

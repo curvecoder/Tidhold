@@ -29,7 +29,7 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public SyncProfile? Profile { get; init; } = new(new UriBuilder(Uri.UriSchemeHttps, "cloud.example.org").Uri, "camille", Home("Tidhold"), "PC") { ExcludedFolders = ["Archives"] };
 
-    public SyncStatus? Status { get; init; } = new(
+    public SyncStatus? Status { get; set; } = new(
         SyncState.HasProblems, [new SyncProblem("Papiers/Contrat.docx", string.Empty, SyncProblemKind.DiskRefuses)], LastSuccess: At(14, 32))
     {
         Conflicts = ["Budget familial (conflict PC 2026-12-26 11-05-12).ods"],
@@ -39,7 +39,12 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public bool IsPaused { get; init; }
 
-    public SyncProgress? Progress { get; init; }
+    public SyncProgress? Progress { get; set; }
+
+    /// <summary>What the last finished round told, when it is not the one of <see cref="Status"/>.</summary>
+    public SyncStatus? Settled { get; set; }
+
+    public DeletionProgress? Deletions { get; set; }
 
     public DateTimeOffset? WaitsUntil { get; set; }
 
@@ -106,7 +111,7 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     }
 
     /// <summary>What the user answered last about deletions.</summary>
-    public DeletionAnswer? Answered { get; private set; }
+    public DeletionAnswer? Answered { get; set; }
 
     public void Answer(string link, DeletionAnswer answer) => Answered = answer;
 
@@ -223,7 +228,7 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     private IReadOnlyList<ISyncLink> ReadLinks() => Profile is null || !HasMainFolder
         ? Added
-        : [new SampleLink(SyncProfile.DefaultName, Profile, Status) { IsPaused = IsPaused, Changes = Changes, Progress = Progress, WaitsUntil = WaitsUntil }, .. Added];
+        : [new SampleLink(SyncProfile.DefaultName, Profile, Status) { IsPaused = IsPaused, Changes = Changes, Progress = Progress, WaitsUntil = WaitsUntil, Settled = Settled, Deletions = Deletions, Answering = Answered }, .. Added];
 
     private static SyncProfile ProfileOf(string folder) => new(new UriBuilder(Uri.UriSchemeHttps, "cloud.example.org").Uri, "camille", folder, "PC") { Main = SyncProfile.DefaultName };
 

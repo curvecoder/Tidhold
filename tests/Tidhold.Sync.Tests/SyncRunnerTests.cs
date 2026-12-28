@@ -120,6 +120,48 @@ public sealed class SyncRunnerTests
         fixture.Server.Entries.Should().HaveCount(3);
     }
 
+    // The window shows that the answer is at work until the round that took it is over.
+    [Fact]
+    public async Task RunOnce_WhenAnAnswerIsGiven_TellsWhichRoundTookIt()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, MaximumDeletions = 1 });
+        var told = new List<SyncStatus>();
+        var runner = Runner(fixture, told.Add);
+        await DeleteThreeAsync(fixture, runner);
+        await runner.RunOnceAsync(Token);
+        var answer = new DeletionAnswer(DeletionChoice.DeleteToo, 3);
+        var before = told.Count;
+        runner.Answer(answer);
+
+        await runner.RunOnceAsync(Token);
+        await runner.RunOnceAsync(Token);
+
+        told.Take(before).Should().OnlyContain(status => status.Answered == null);
+        told.Skip(before).Select(status => (status.State, status.Answered)).Should().Equal(
+            (SyncState.Working, answer), (SyncState.UpToDate, answer), (SyncState.Working, null), (SyncState.UpToDate, null));
+    }
+
+    [Fact]
+    public async Task RunOnce_WhenTheConnectionIsLostAfterAnAnswer_AppliesItOnceItIsBack()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, MaximumDeletions = 1 });
+        var last = new SyncStatus(SyncState.Starting, []);
+        var runner = Runner(fixture, status => last = status);
+        await DeleteThreeAsync(fixture, runner);
+        await runner.RunOnceAsync(Token);
+        runner.Answer(new DeletionAnswer(DeletionChoice.DeleteToo, 3));
+        fixture.Server.Failure = ServerProblem.Unreachable;
+        await runner.RunOnceAsync(Token);
+        var offline = last;
+        fixture.Server.Failure = null;
+
+        await runner.RunOnceAsync(Token);
+
+        offline.Should().BeEquivalentTo(new { State = SyncState.Offline, Answered = (DeletionAnswer?)null });
+        last.State.Should().Be(SyncState.UpToDate);
+        fixture.Server.Entries.Should().BeEmpty();
+    }
+
     private static async Task DeleteThreeAsync(EngineFixture fixture, SyncRunner runner)
     {
         string[] names = ["a", "b", "c"];

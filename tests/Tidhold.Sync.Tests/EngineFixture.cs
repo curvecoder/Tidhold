@@ -273,8 +273,16 @@ internal sealed class MemoryServer : ISyncServer
         return Task.FromResult(Entries[path].Content is null);
     }
 
+    /// <summary>What takes the place of an upload, or null.</summary>
+    public Func<Task<string?>>? Uploading { get; set; }
+
     public async Task<string?> UploadAsync(string path, FileInfo file, string tag, CancellationToken cancellationToken)
     {
+        if (Uploading is { } instead)
+        {
+            return await instead();
+        }
+
         var content = await File.ReadAllTextAsync(file.FullName, cancellationToken);
         Interrupt();
         if (!Holds(path, tag))

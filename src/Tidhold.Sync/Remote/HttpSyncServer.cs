@@ -581,6 +581,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
             // 500 is left to the entry: a file the server fails on each time must not keep the others waiting.
             408 or 429 or 502 or 503 or 504 => new ServerUnavailableException(ServerProblem.Unreachable, reason, retry),
+            413 => new SyncException(reason) { IsTooLarge = true },
             404 when isWriteToShare => new SyncException(reason),
             404 when Share is not null => new ServerUnavailableException(ServerProblem.ShareGone, reason),
             404 or (>= 300 and < 400) => new ServerUnavailableException(ServerProblem.NotSupported, reason),

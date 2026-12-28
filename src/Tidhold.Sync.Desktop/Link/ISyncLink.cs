@@ -1,3 +1,4 @@
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
 
@@ -30,6 +31,12 @@ internal interface ISyncLink
     /// <summary>When the synchronisation goes on, if the server asked it to wait. Null otherwise.</summary>
     DateTimeOffset? WaitsUntil { get; }
 
+    /// <summary>The user's answer about deletions, from the click until a round is done with it. Null otherwise.</summary>
+    DeletionAnswer? Answering { get; }
+
     /// <summary>How far the round is, or null when no file moves.</summary>
     SyncProgress? ReadProgress();
+
+    /// <summary>How far the deletions of the round are, or null when it has none.</summary>
+    DeletionProgress? ReadDeletions();
 }

@@ -84,6 +84,20 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     /// <summary>Whether a path is a file the user chose by its name.</summary>
     public bool IsNamed(string path) => Files.Contains(path, names.Comparer);
 
+    /// <summary>Whether an entry of the computer leads elsewhere. The name must be one this computer can hold.</summary>
+    public bool LeadsElsewhere(string path)
+    {
+        try
+        {
+            return new FileInfo(Path.Combine(Root, path)).LinkTarget is not null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // It cannot be read at all, which is what the user is told instead.
+            return false;
+        }
+    }
+
     /// <summary>Whether a path is one of the hidden links Windows puts in the folders of a user, such as "My Music" in Documents.</summary>
     public bool IsSystemLink(string path)
     {

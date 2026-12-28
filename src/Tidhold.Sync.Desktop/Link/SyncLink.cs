@@ -46,12 +46,27 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
 
     public DateTimeOffset? WaitsUntil => _session?.Meter.WaitsUntil;
 
+    public DeletionAnswer? Answering { get; private set; }
+
     public SyncProgress? ReadProgress() => _session?.Meter.Read();
+
+    public DeletionProgress? ReadDeletions() => _session?.Meter.ReadDeletions();
 
     /// <summary>Starts a round soon.</summary>
     public void Signal() => _session?.Runner.Signal();
 
-    public void Answer(DeletionAnswer answer) => _session?.Runner.Answer(answer);
+    public void Answer(DeletionAnswer answer)
+    {
+        // Once its rounds ended by accident, nothing would take the answer before the link is opened again.
+        if (_session is not { } session || _rounds.IsCompleted)
+        {
+            return;
+        }
+
+        Answering = answer;
+        session.Runner.Answer(answer);
+        updated();
+    }
 
     /// <summary>Ends a conflict. False when a file changed meanwhile, or when the link is not open.</summary>
     public async Task<bool> EndConflictAsync(string path, bool keepCopy)
@@ -64,6 +79,11 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
         // The round checks the stamp of a file before it touches it: what is done here meanwhile is seen as the user's.
         var isEnded = await Task.Run(() => session.EndConflict(path, keepCopy), CancellationToken.None).ConfigureAwait(true);
         session.Runner.Signal();
+        if (isEnded && Settled is { } settled)
+        {
+            Settled = settled with { Conflicts = [.. settled.Conflicts.Where(other => !string.Equals(other, path, StringComparison.Ordinal))] };
+        }
+
         return isEnded;
     }
 
@@ -114,7 +134,15 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
         void OnStatus(SyncStatus status) => Tell(session, () =>
         {
             Status = status;
-            Settled = status.State == SyncState.Working ? Settled : status;
+            if (status.State == SyncState.Working)
+            {
+                return;
+            }
+
+            // The round under way at the click ends without the answer: only the one that took it is done with it. Until
+            // then, a lost connection must not hide the deletions the answer is about.
+            Answering = ReferenceEquals(status.Answered, Answering) ? null : Answering;
+            Settled = Answering is null || status.Deletions > 0 ? WithKnown(status) : Settled;
         });
     }
 
@@ -125,7 +153,7 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
             return;
         }
 
-        (_session, _stop, Status, Settled) = (null, null, null, null);
+        (_session, _stop, Status, Settled, Answering) = (null, null, null, null, null);
         await stop.CancelAsync().ConfigureAwait(true);
         await _rounds.ConfigureAwait(true);
         stop.Dispose();
@@ -137,6 +165,14 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
         LogStopped(logger, exception, Profile.Folder);
         Failure = exception.Message;
     }
+
+    // A round that did not compare everything knows nothing of the files to check: those of the last one that did still hold.
+    private SyncStatus WithKnown(SyncStatus status) => (status.State, Settled) switch
+    {
+        (SyncState.UpToDate or SyncState.HasProblems, _) or (_, null) => status,
+        (SyncState.NeedsAgreement, { } known) => status with { Problems = known.Problems },
+        (_, { } known) => status with { Problems = known.Problems, Conflicts = known.Conflicts },
+    };
 
     // What a closed session still had to say is too late.
     private void Tell(SyncSession? session, Action change) => toWindow(() =>
@@ -164,7 +200,7 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
         {
             // Nobody waits for this task: without this, the window would go on saying that all is well.
             LogStopped(logger, exception, Profile.Folder);
-            Tell(session, () => Failure = exception.Message);
+            Tell(session, () => (Failure, Answering) = (exception.Message, null));
         }
     }
 

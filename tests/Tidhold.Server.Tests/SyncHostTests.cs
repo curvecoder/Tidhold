@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using AwesomeAssertions;
 using desktop::Tidhold.Sync.Desktop.Link;
 using Microsoft.Extensions.Logging.Abstractions;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
 using static Tidhold.Server.Tests.DavTestClients;
@@ -75,6 +76,117 @@ public sealed class SyncHostTests : IDisposable
 
         ChangesOf(host).Should().HaveCount(host.Settings.RecentChanges);
         calls.Should().BeLessThan(files / 2, "thousands of small files would leave the window no time to answer");
+    }
+
+    [Fact]
+    public async Task Host_WhenDeletionsAreAgreedTo_TellsThatTheAnswerIsAtWorkUntilTheyAreDone()
+    {
+        string[] names = ["a.txt", "b.txt", "c.txt"];
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        foreach (var name in names)
+        {
+            (await ana.UploadAsync(name)).Dispose();
+        }
+
+        Directory.CreateDirectory(Places.Profiles);
+        await File.WriteAllTextAsync(Places.SettingsFile, """{ "TidholdSync": { "MaximumDeletions": 1, "SettleTime": "00:00:00" } }""", Token);
+        var held = new HeldDeletions(factory.Server.CreateHandler());
+        await using var host = new SyncHost(Places, (_, _) => held, action => action(), NullLoggerFactory.Instance);
+        (await host.ConnectAsync("https://localhost", "ana", Folder, password, Token)).Should().BeNull();
+        await UntilAsync(() => names.All(name => File.Exists(FileOf(name))) && MainOf(host)?.Status?.State == SyncState.UpToDate);
+        Array.ForEach(names, name => File.Delete(FileOf(name)));
+        await UntilAsync(() => MainOf(host)?.Settled?.Deletions == names.Length);
+
+        host.Answer(SyncProfile.DefaultName, new DeletionAnswer(DeletionChoice.DeleteToo, names.Length, MainOf(host)?.Settled?.Pending));
+        var atOnce = MainOf(host)?.Answering;
+        await held.IsAsked.WaitAsync(TimeSpan.FromSeconds(20), Token);
+        var (during, counted) = (MainOf(host)?.Answering, MainOf(host)?.ReadDeletions());
+        held.Release();
+        await UntilAsync(() => MainOf(host)?.Settled?.State == SyncState.UpToDate);
+
+        atOnce.Should().NotBeNull();
+        during.Should().BeSameAs(atOnce);
+        counted.Should().Be(new DeletionProgress(0, names.Length));
+        (MainOf(host)?.Answering).Should().BeNull();
+        (await ana.NamesAsync(string.Empty)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Host_WhenTheServerIsLostAfterAnAnswer_StillShowsTheDeletionsAtWork()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        (await ana.UploadAsync("a.txt")).Dispose();
+        (await ana.UploadAsync("b.txt")).Dispose();
+        Directory.CreateDirectory(Places.Profiles);
+        await File.WriteAllTextAsync(Places.SettingsFile, """{ "TidholdSync": { "MaximumDeletions": 1, "SettleTime": "00:00:00", "RetryDelay": "00:00:05" } }""", Token);
+        var lost = new LostServer(factory.Server.CreateHandler());
+        await using var host = new SyncHost(Places, (_, _) => lost, action => action(), NullLoggerFactory.Instance);
+        (await host.ConnectAsync("https://localhost", "ana", Folder, password, Token)).Should().BeNull();
+        await UntilAsync(() => File.Exists(FileOf("a.txt")) && File.Exists(FileOf("b.txt")) && MainOf(host)?.Status?.State == SyncState.UpToDate);
+        File.Delete(FileOf("a.txt"));
+        File.Delete(FileOf("b.txt"));
+        await UntilAsync(() => MainOf(host)?.Settled?.Deletions == 2);
+
+        lost.IsLost = true;
+        host.Answer(SyncProfile.DefaultName, new DeletionAnswer(DeletionChoice.DeleteToo, 2, MainOf(host)?.Settled?.Pending));
+        await UntilAsync(() => MainOf(host)?.Status?.State == SyncState.Offline);
+        var (answering, settled) = (MainOf(host)?.Answering, MainOf(host)?.Settled);
+        lost.IsLost = false;
+        await UntilAsync(() => MainOf(host)?.Settled?.State == SyncState.UpToDate);
+
+        answering.Should().NotBeNull();
+        (settled?.Deletions).Should().Be(2, "the page shows the answer beside them");
+        (await ana.NamesAsync(string.Empty)).Should().BeEmpty();
+    }
+
+    // Restarting the server emptied the page, as if all had been put right.
+    [Fact]
+    public async Task Host_WhenTheServerIsLost_KeepsWhatTheUserHasToCheck()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        Directory.CreateDirectory(Folder);
+        await File.WriteAllTextAsync(FileOf("star\u0086.txt"), "a name with an invisible character", Token);
+        await File.WriteAllTextAsync(FileOf("a (conflict PC 2026-12-26 11-05-12).txt"), "another version", Token);
+        await File.WriteAllTextAsync(FileOf("a.txt"), "one", Token);
+        var lost = new LostServer(factory.Server.CreateHandler());
+        await using var host = new SyncHost(Places, (_, _) => lost, action => action(), NullLoggerFactory.Instance);
+        (await host.ConnectAsync("https://localhost", "ana", Folder, password, Token)).Should().BeNull();
+        await UntilAsync(() => MainOf(host)?.Settled is { State: SyncState.HasProblems, Conflicts.Count: 1 });
+
+        lost.IsLost = true;
+        host.Synchronise();
+        await UntilAsync(() => MainOf(host)?.Status?.State == SyncState.Offline);
+        var before = MainOf(host)?.Settled;
+        var isEnded = await host.EndConflictAsync(SyncProfile.DefaultName, "a (conflict PC 2026-12-26 11-05-12).txt", keepCopy: false);
+
+        (before?.Problems ?? []).Should().ContainSingle().Which.Path.Should().Be("star\u0086.txt");
+        (before?.Conflicts ?? []).Should().ContainSingle();
+        isEnded.Should().BeTrue();
+        (MainOf(host)?.Settled?.Conflicts ?? []).Should().BeEmpty("the user ended it");
+    }
+
+    [Fact]
+    public async Task Host_WhenPausedAfterAnAnswer_AsksAgain()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        await using var host = Host(factory);
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await UntilAsync(() => MainOf(host)?.Status?.State == SyncState.UpToDate);
+        host.Answer(SyncProfile.DefaultName, new DeletionAnswer(DeletionChoice.DeleteToo, 3));
+        var given = MainOf(host)?.Answering;
+
+        await host.PauseAsync();
+
+        given.Should().NotBeNull();
+        (MainOf(host)?.Answering).Should().BeNull();
     }
 
     [Fact]
@@ -357,6 +469,40 @@ public sealed class SyncHostTests : IDisposable
 
         host.Failure.Should().NotBeNullOrEmpty();
         host.Profile.Should().BeNull("the window shows the failure on the page of a computer without a link");
+    }
+
+    /// <summary>A server that takes its time to delete.</summary>
+    private sealed class HeldDeletions(HttpMessageHandler inner) : HttpMessageHandler
+    {
+        private readonly HttpMessageInvoker _inner = new(inner);
+        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task IsAsked => _asked.Task;
+
+        public void Release() => _released.TrySetResult();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Delete)
+            {
+                _asked.TrySetResult();
+                await _released.Task.WaitAsync(cancellationToken);
+            }
+
+            return await _inner.SendAsync(request, cancellationToken);
+        }
+    }
+
+    /// <summary>A server whose connection is cut.</summary>
+    private sealed class LostServer(HttpMessageHandler inner) : HttpMessageHandler
+    {
+        private readonly HttpMessageInvoker _inner = new(inner);
+
+        public bool IsLost { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            IsLost ? throw new HttpRequestException("The connection is cut.") : _inner.SendAsync(request, cancellationToken);
     }
 
     /// <summary>A server that stops answering. It is given to several clients in turn, which each dispose it.</summary>

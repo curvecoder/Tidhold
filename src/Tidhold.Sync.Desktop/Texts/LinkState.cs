@@ -32,7 +32,7 @@ internal sealed record LinkState(string Text, string Detail, IconKind Icon, bool
         {
             SyncState.UpToDate => new LinkState(UserText.Of("state.upToDate"), string.Empty, IconKind.Check, IsTrouble: false),
             SyncState.HasProblems => new LinkState(UserText.Of("state.restUpToDate"), string.Empty, IconKind.Check, IsTrouble: false),
-            SyncState.NeedsAgreement => new LinkState(UserText.Of("state.needsAgreement"), string.Empty, IconKind.Pause, IsTrouble: false),
+            SyncState.NeedsAgreement when link.Answering is null => new LinkState(UserText.Of("state.needsAgreement"), string.Empty, IconKind.Pause, IsTrouble: false),
             SyncState.Offline => new LinkState(UserText.Of("state.offline"), UserText.Of("state.offlineDetail"), IconKind.RefreshCw, IsTrouble: true),
             SyncState.SignInRefused => new LinkState(UserText.Of("state.signInRefused"), UserText.Of("state.signInRefusedDetail"), IconKind.Close, IsTrouble: true),
             SyncState.FolderUnavailable => new LinkState(UserText.Of("state.folderUnavailable"), UserText.Of("state.folderUnavailableDetail"), IconKind.Close, IsTrouble: true),

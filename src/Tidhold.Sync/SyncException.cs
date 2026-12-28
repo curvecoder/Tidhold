@@ -16,4 +16,7 @@ public sealed class SyncException : Exception
         : base(message, innerException)
     {
     }
+
+    /// <summary>Whether the server refuses the file for its size. Only an administrator can change that.</summary>
+    public bool IsTooLarge { get; init; }
 }

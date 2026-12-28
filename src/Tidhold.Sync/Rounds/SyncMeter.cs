@@ -21,6 +21,7 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
     private bool _isRunning;
     private (int Files, long Bytes) _total;
     private (int Files, long Bytes) _done;
+    private (int Done, int Total) _deletions;
     private (string Path, bool IsUpload, long Done, long Size) _current = (string.Empty, false, 0, 0);
     private long _moved;
     private DateTimeOffset _waitsUntil;
@@ -55,6 +56,7 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
             var transfers = plan.Where(IsTransfer).ToList();
             _total = (transfers.Count, transfers.Sum(SizeOf));
             _done = default;
+            _deletions = (0, plan.Count(SyncPlanner.IsDeletion));
             _current = (string.Empty, false, 0, 0);
             _moved = 0;
             _samples.Clear();
@@ -79,6 +81,8 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
             {
                 _done = (_done.Files + 1, _done.Bytes + SizeOf(operation));
             }
+
+            _deletions.Done += SyncPlanner.IsDeletion(operation) ? 1 : 0;
 
             _current = (string.Empty, false, 0, 0);
         }
@@ -131,6 +135,15 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
             var (speed, isSteady) = ReadSpeed();
             TimeSpan? remaining = isSteady && speed >= 1 ? new TimeSpan((long)((_total.Bytes - bytes) / speed * TimeSpan.TicksPerSecond)) : null;
             return new SyncProgress(_done.Files, _total.Files, bytes, _total.Bytes, _current.Path, _current.IsUpload, _current.Done, _current.Size, (long)speed, remaining);
+        }
+    }
+
+    /// <summary>How far the deletions are, or null when the round has none.</summary>
+    public DeletionProgress? ReadDeletions()
+    {
+        lock (_lock)
+        {
+            return _isRunning && _deletions.Total > 0 ? new DeletionProgress(_deletions.Done, _deletions.Total) : null;
         }
     }
 

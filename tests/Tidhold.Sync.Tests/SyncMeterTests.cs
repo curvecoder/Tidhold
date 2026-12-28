@@ -41,6 +41,21 @@ public sealed class SyncMeterTests
     }
 
     [Fact]
+    public void ReadDeletions_WhenSomeAreDone_CountsThemApartFromTheFiles()
+    {
+        var delete = new SyncOperation(SyncAction.DeleteRemote, "old.txt");
+        _meter.ReadDeletions().Should().BeNull("no round runs");
+
+        _meter.Begin([Upload, delete, new SyncOperation(SyncAction.DeleteLocal, "older.txt")]);
+        _meter.Start(delete);
+        _meter.Finish(delete, succeeded: false);
+
+        _meter.ReadDeletions().Should().Be(new DeletionProgress(1, 2), "one that failed is behind too");
+        _meter.End();
+        _meter.ReadDeletions().Should().BeNull();
+    }
+
+    [Fact]
     public void Read_WhenAFileIsSentTwice_NeverGoesPastItsLength()
     {
         _meter.Begin([Upload]);
