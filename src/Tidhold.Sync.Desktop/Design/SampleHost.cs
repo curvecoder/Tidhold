@@ -1,4 +1,5 @@
 using Tidhold.Sync.Desktop.Link;
+using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Remote;
@@ -63,7 +64,7 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     /// <summary>A folder and a file with places of their own.</summary>
     public static IReadOnlyList<ISyncLink> SeveralFolders =>
     [
-        new SampleLink("photos", ProfileOf(OtherDisk("Photos")) with { RemoteFolder = "Photos", ExcludedFolders = ["Brouillons"] }, new SyncStatus(SyncState.UpToDate, [], LastSuccess: At(14, 31))),
+        new SampleLink("photos", ProfileOf(OtherDisk("Photos")) with { RemoteFolder = "Photos", ExcludedFolders = ["Brouillons"], Filters = [new ExclusionFilter(IsFolder: false, "*.tmp"), new ExclusionFilter(IsFolder: true, "Exports")] }, new SyncStatus(SyncState.UpToDate, [], LastSuccess: At(14, 31))),
         new SampleLink("keys", ProfileOf(Home("Documents")) with { Files = ["Mots de passe.kdbx"] }, new SyncStatus(SyncState.UpToDate, [], LastSuccess: At(14, 30))),
     ];
 
@@ -165,10 +166,29 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     /// <summary>What the last change of the choices leaves out.</summary>
     public IReadOnlyList<string>? LeftOut { get; private set; }
 
-    public Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack)
+    /// <summary>The filters the last change gave, or null.</summary>
+    public FilterChange? Filters { get; private set; }
+
+    public Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null)
     {
-        LeftOut = leftOut;
-        return Task.FromResult<LinkProblem?>(null);
+        (LeftOut, Filters) = (leftOut, filters);
+        return Task.FromResult<(LinkProblem?, LeftOutEntries)>((null, StillThere));
+    }
+
+    /// <summary>What Tidhold still holds of what is left out.</summary>
+    public LeftOutEntries StillThere { get; init; } = LeftOutEntries.None;
+
+    /// <summary>What was put in the trash of Tidhold, or null.</summary>
+    public LeftOutEntries? Trashed { get; private set; }
+
+    /// <summary>What the server waits for before it answers.</summary>
+    public Task<int> Trash { get; init; } = Task.FromResult(0);
+
+    public Task<int> TrashLeftOutAsync(string link, LeftOutEntries found, Action<int> onProgress, CancellationToken cancellationToken)
+    {
+        Trashed = found;
+        onProgress(found.Files / 3);
+        return Trash.WaitAsync(cancellationToken);
     }
 
     public Task<LinkProblem?> ChangePasswordAsync(string password, CancellationToken cancellationToken) => Task.FromResult<LinkProblem?>(null);

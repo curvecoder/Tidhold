@@ -65,6 +65,10 @@ public sealed class SyncCommandsTests : IDisposable
 
         var added = await RunAsync(factory, password, "add", pictures, "Pictures");
         var left = await RunAsync(factory, password, "leave-out", pictures, "raw");
+        await File.WriteAllTextAsync(Path.Combine(pictures, "c.tmp"), "three", Token);
+        var filtered = await RunAsync(factory, password, "leave-out", pictures, "--files-like", "*.tmp");
+        var notPattern = await RunAsync(factory, password, "leave-out", pictures, "--folders-like", "../x");
+        var notThere = await RunAsync(factory, password, "take-back", pictures, "--folders-like", "*.tmp");
         var listed = await RunAsync(factory, password, "list");
         var refused = await RunAsync(factory, password, "run", "--once", "--agree-to-deletions", "5");
         var ran = await RunAsync(factory, password, "run", "--once");
@@ -73,6 +77,10 @@ public sealed class SyncCommandsTests : IDisposable
 
         added.Code.Should().Be(0, added.Output);
         left.Code.Should().Be(0, left.Output);
+        filtered.Code.Should().Be(0, filtered.Output);
+        notPattern.Code.Should().Be(1);
+        notThere.Code.Should().Be(1, "the filter is about files");
+        listed.Output.Should().Contain("without files like *.tmp");
         listed.Output.Should().Contain($"{pictures} = Pictures").And.Contain("without raw").And.Contain("= all the files");
         refused.Should().Be((1, refused.Output), "the number was announced for one folder only");
         ran.Code.Should().Be(0, ran.Output);

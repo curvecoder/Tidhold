@@ -19,7 +19,7 @@ internal static class LocalScanner
                     var path = next.Path.Length == 0 ? info.Name : $"{next.Path}/{info.Name}";
                     var entry = otherDisks.Contains(info.FullName) ? new LocalEntry(EntryKind.Unavailable) : Describe(info, path, names);
                     found[path] = entry;
-                    if (entry.Kind == EntryKind.Folder)
+                    if (entry.Kind == EntryKind.Folder && !ExclusionFilter.Any(folder.Filters, path, EntryKind.Folder))
                     {
                         waiting.Push(((DirectoryInfo)info, path));
                     }

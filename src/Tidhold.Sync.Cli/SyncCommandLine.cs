@@ -34,6 +34,15 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
     /// <summary>Files and folders an added one leaves out from the start.</summary>
     public IReadOnlyList<string> Without { get; init; } = [];
 
+    /// <summary>Whether what is left out goes to the trash of Tidhold.</summary>
+    public bool TrashesInTidhold { get; init; }
+
+    /// <summary>Patterns of the files to leave out or to take back.</summary>
+    public IReadOnlyList<string> FilesLike { get; init; } = [];
+
+    /// <summary>Patterns of the folders to leave out or to take back.</summary>
+    public IReadOnlyList<string> FoldersLike { get; init; } = [];
+
     /// <summary>The only files to synchronise, or none for all.</summary>
     public IReadOnlyList<string> Files { get; init; } = [];
 
@@ -51,10 +60,10 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
               Synchronises every linked folder until it is stopped, or once. --folder keeps to one of them. A round that
               would delete many files stops, and announces how many. Give one of the last options with that number to
               delete them on the other side too, to send or download them again, or to keep them without synchronising.
-          tidhold-sync add <folder> <folder in Tidhold> [--file <name>]... [--without <path>]... [--share <share>]
-              [--name <profile>]
+          tidhold-sync add <folder> <folder in Tidhold> [--file <name>]... [--without <path>]... [--files-like <pattern>]...
+              [--folders-like <pattern>]... [--share <share>] [--name <profile>]
               Also synchronises another folder of the computer, or only the files named with --file. --without leaves out a
-              file or a folder of it. "/" stands for all the files of Tidhold, once the main folder was removed.
+              file or a folder of it, and the two patterns every file or every folder like them. "/" stands for all the files of Tidhold, once the main folder was removed.
               --share takes the folder from what someone shares with you, where "/" stands for all of it.
           tidhold-sync shares [--name <profile>]
               Shows what is shared with you.
@@ -63,10 +72,13 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
           tidhold-sync change <folder> <new folder> [<folder in Tidhold>] [--name <profile>]
               Gives a linked folder another place. Move its files there first. For the main folder, "/" stands for all the
               files of Tidhold.
-          tidhold-sync leave-out <folder> <path> [--name <profile>]
-              Stops synchronising a file or a folder below a linked one. It stays on both sides.
-          tidhold-sync take-back <folder> <path> [--name <profile>]
-              Synchronises it again.
+          tidhold-sync leave-out <folder> [<path>] [--files-like <pattern>]... [--folders-like <pattern>]...
+              [--trash-in-tidhold] [--name <profile>]
+              Stops synchronising a file or a folder below a linked one, or all the files or folders like a pattern, such as
+              "*.tmp" or "node_modules". They stay on both sides. "/build" is only about the top of the linked folder. With
+              --trash-in-tidhold, Tidhold puts its copies in its trash, and the files stay on this computer.
+          tidhold-sync take-back <folder> [<path>] [--files-like <pattern>]... [--folders-like <pattern>]... [--name <profile>]
+              Synchronises them again.
           tidhold-sync remove <folder> [--name <profile>]
               Stops synchronising one folder of several. The files stay on both sides.
           tidhold-sync password [--name <profile>]
@@ -79,7 +91,8 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
     public static SyncCommandLine? Parse(IReadOnlyList<string> arguments)
     {
         var (values, files, without, only, share) = (new List<string>(), new List<string>(), new List<string>(), string.Empty, string.Empty);
-        var (profile, once) = (SyncProfile.DefaultName, false);
+        var (filesLike, foldersLike) = (new List<string>(), new List<string>());
+        var (profile, once, trashes) = (SyncProfile.DefaultName, false, false);
         DeletionAnswer? answer = null;
         var remaining = new Queue<string>(arguments);
         while (remaining.TryDequeue(out var argument))
@@ -95,11 +108,20 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
                 case "--without" when remaining.TryDequeue(out var path):
                     without.Add(path);
                     break;
+                case "--files-like" when remaining.TryDequeue(out var pattern):
+                    filesLike.Add(pattern);
+                    break;
+                case "--folders-like" when remaining.TryDequeue(out var pattern):
+                    foldersLike.Add(pattern);
+                    break;
                 case "--share" when remaining.TryDequeue(out var shared):
                     share = shared;
                     break;
                 case "--folder" when remaining.TryDequeue(out var folder):
                     only = folder;
+                    break;
+                case "--trash-in-tidhold":
+                    trashes = true;
                     break;
                 case "--once":
                     once = true;
@@ -115,15 +137,28 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
             }
         }
 
-        var command = Read(values, profile);
-        var isRun = command?.Verb == SyncVerb.Run;
-        if (command is null || !SyncProfile.IsName(profile) || (!isRun && (once || answer is not null || only.Length > 0)) || (files.Count + without.Count + share.Length > 0 && command.Verb != SyncVerb.Add))
+        var (isRunOnly, isAddOnly) = (once || answer is not null || only.Length > 0, files.Count + without.Count + share.Length > 0);
+        if (Read(values, profile) is not { } command || !SyncProfile.IsName(profile)
+            || !IsFor(command.Verb, isRunOnly, isAddOnly, trashes) || !HasItsPatterns(command, filesLike.Count + foldersLike.Count))
         {
             return null;
         }
 
-        return isRun ? command with { Once = once, Answer = answer, Folder = only } : command with { Files = files, Without = without, Share = share };
+        return command.Verb == SyncVerb.Run
+            ? command with { Once = once, Answer = answer, Folder = only }
+            : command with { Files = files, Without = without, Share = share, FilesLike = filesLike, FoldersLike = foldersLike, TrashesInTidhold = trashes };
     }
+
+    private static bool IsFor(SyncVerb verb, bool isRunOnly, bool isAddOnly, bool isLeaveOutOnly) =>
+        (!isRunOnly || verb == SyncVerb.Run) && (!isAddOnly || verb == SyncVerb.Add) && (!isLeaveOutOnly || verb == SyncVerb.LeaveOut);
+
+    // Leaving out needs to be told what, by a path or by a pattern.
+    private static bool HasItsPatterns(SyncCommandLine command, int patterns) => command.Verb switch
+    {
+        SyncVerb.Add => true,
+        SyncVerb.LeaveOut or SyncVerb.TakeBack => patterns > 0 || command.Path.Length > 0,
+        _ => patterns == 0,
+    };
 
     private static DeletionChoice? ChoiceOf(string option) => option switch
     {
@@ -147,6 +182,8 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
         ["change", var folder, var place, var remote] => new SyncCommandLine(SyncVerb.Change, profile, Folder: folder) { NewFolder = place, RemoteFolder = remote },
         ["remove", var folder] => new SyncCommandLine(SyncVerb.Remove, profile, Folder: folder),
         ["leave-out", var folder, var path] => new SyncCommandLine(SyncVerb.LeaveOut, profile, Folder: folder) { Path = path },
+        ["leave-out", var folder] => new SyncCommandLine(SyncVerb.LeaveOut, profile, Folder: folder),
+        ["take-back", var folder] => new SyncCommandLine(SyncVerb.TakeBack, profile, Folder: folder),
         ["take-back", var folder, var path] => new SyncCommandLine(SyncVerb.TakeBack, profile, Folder: folder) { Path = path },
         _ => null,
     };

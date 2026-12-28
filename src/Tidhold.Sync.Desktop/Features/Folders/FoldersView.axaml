@@ -11,9 +11,9 @@
 
     <Design.DataContext><x:Static Member="design:SampleData.Folders" /></Design.DataContext>
 
-    <ScrollViewer>
-        <Panel>
-            <StackPanel IsVisible="{Binding IsList}" Margin="24,32,24,24" Spacing="16">
+    <Panel>
+        <ScrollViewer IsVisible="{Binding IsList}">
+            <StackPanel Margin="24,32,24,24" Spacing="16">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" Margin="0,0,0,4">
                     <StackPanel Spacing="4">
                         <TextBlock Classes="title" Text="{DynamicResource folders.title}" />
@@ -31,6 +31,32 @@
                 </Grid>
 
                 <TextBlock Classes="strong" IsVisible="{Binding HasNotice}" Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+
+                <Border Classes="card" IsVisible="{Binding HasLeftover}" Padding="16,12">
+                    <ContentControl Content="{Binding Leftover}">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate DataType="folders:LeftoverViewModel">
+                                <StackPanel Spacing="12">
+                                    <StackPanel>
+                                        <TextBlock Classes="strong" Text="{Binding Question}" TextWrapping="Wrap" />
+                                        <TextBlock Classes="muted small" Text="{DynamicResource folders.leftoverDetail}" TextWrapping="Wrap" />
+                                        <TextBlock Classes="error small" IsVisible="{Binding HasWarning}" Text="{Binding Warning}" TextWrapping="Wrap" />
+                                        <TextBlock Classes="error small" IsVisible="{Binding HasProblem}" Text="{Binding Problem}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsWorking}">
+                                        <Button Classes="secondary" Command="{Binding KeepCommand}" Content="{DynamicResource folders.leftoverKeep}" />
+                                        <Button Classes="danger" Command="{Binding TrashCommand}" Content="{DynamicResource folders.leftoverTrash}" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="4" IsVisible="{Binding IsWorking}">
+                                        <TextBlock Classes="small" Text="{Binding Progress}" AutomationProperties.LiveSetting="Polite" />
+                                        <ProgressBar Classes="thin" Value="{Binding Percent}" AutomationProperties.Name="{Binding Progress}" />
+                                        <Button Classes="secondary" Margin="0,8,0,0" HorizontalAlignment="Left" Command="{Binding StopCommand}" Content="{DynamicResource folders.leftoverStop}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                    </ContentControl>
+                </Border>
 
                 <Border Classes="card" IsVisible="{Binding IsConfirming}" Padding="16,12">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -81,12 +107,13 @@
                     </ItemsControl>
                 </Border>
             </StackPanel>
+        </ScrollViewer>
 
-            <ContentControl IsVisible="{Binding !IsList}" Content="{Binding Editor}">
-                <ContentControl.ContentTemplate>
-                    <DataTemplate DataType="folders:FolderEditorViewModel"><folders:FolderEditorView /></DataTemplate>
-                </ContentControl.ContentTemplate>
-            </ContentControl>
-        </Panel>
-    </ScrollViewer>
+        <!-- It scrolls by itself, and keeps its buttons in sight below a long list. -->
+        <ContentControl IsVisible="{Binding !IsList}" Content="{Binding Editor}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate DataType="folders:FolderEditorViewModel"><folders:FolderEditorView /></DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+    </Panel>
 </UserControl>

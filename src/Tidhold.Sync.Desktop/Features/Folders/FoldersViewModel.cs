@@ -55,6 +55,13 @@ public sealed partial class FoldersViewModel : ObservableObject
 
     public string Question => UserText.Of("folders.confirm", Removing?.Name ?? string.Empty);
 
+    /// <summary>The question about what Tidhold still holds of what was just left out, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLeftover))]
+    public partial LeftoverViewModel? Leftover { get; private set; }
+
+    public bool HasLeftover => Leftover is not null;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNotice))]
     public partial string Notice { get; private set; } = string.Empty;
@@ -66,7 +73,7 @@ public sealed partial class FoldersViewModel : ObservableObject
         var rows = _host.Links.Select(RowOf).ToList();
         if (rows.Count == 0)
         {
-            (Editor, Removing, Notice) = (null, null, string.Empty);
+            (Editor, Removing, Leftover, Notice) = (null, null, null, string.Empty);
         }
 
         // The same rows keep their place: replaced at each round, a button would vanish under the pointer.
@@ -153,8 +160,17 @@ public sealed partial class FoldersViewModel : ObservableObject
     private Task EditAsync(ISyncLink? link, string folder, IReadOnlyList<string> files)
     {
         (Notice, Removing) = (string.Empty, null);
-        Editor = new FolderEditorViewModel(_host, _desk, link, folder, files, () => Editor = null);
+        Editor = new FolderEditorViewModel(_host, _desk, link, folder, files, () => Editor = null) { OnSaved = AskAboutLeftover };
         return Editor.ReadAsync();
+    }
+
+    // Nothing goes by itself: the user may have left the files out to have them in Tidhold only.
+    private void AskAboutLeftover(string link, LeftOutEntries found)
+    {
+        if (found.Files > 0)
+        {
+            Leftover = new LeftoverViewModel(_host, link, found, told => (Leftover, Notice) = (null, told));
+        }
     }
 
     private FolderRow RowOf(ISyncLink link)

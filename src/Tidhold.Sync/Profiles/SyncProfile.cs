@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FileForge.IO;
 using Tidhold.Sync.Local;
+using Tidhold.Sync.Rounds;
 
 namespace Tidhold.Sync.Profiles;
 
@@ -34,6 +35,19 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
 
     /// <summary>Files and folders of the server the user leaves out, by their path from <see cref="RemoteFolder"/>.</summary>
     public IReadOnlyList<string> ExcludedFolders { get; init; } = [];
+
+    /// <summary>The filters that mean the same in another folder. A path does not.</summary>
+    public IReadOnlyList<ExclusionFilter> ReadFiltersForAll() => [.. Filters.Where(filter => filter.IsName)];
+
+    /// <summary>The same link, which leaves out more.</summary>
+    public SyncProfile LeaveOutToo(LeftOutChoices more) => this with
+    {
+        ExcludedFolders = [.. ExcludedFolders.Union(more.Paths, StringComparer.OrdinalIgnoreCase)],
+        Filters = [.. Filters.Union(more.Filters)],
+    };
+
+    /// <summary>Patterns of the files and folders the user leaves out, wherever they are (ADR 0069).</summary>
+    public IReadOnlyList<ExclusionFilter> Filters { get; init; } = [];
 
     // A round may save its link while another one is added: read in between, a file on its way would be refused or missing.
     private static readonly SemaphoreSlim Access = new(1, 1);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using FileForge.IO;
+using Tidhold.Sync.Planning;
 
 namespace Tidhold.Sync.Local;
 
@@ -25,6 +26,28 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
 
     /// <summary>Folders the user keeps out of the synchronisation. They stay as they are on both sides.</summary>
     public IReadOnlyList<string> Excluded { get; set; } = [];
+
+    /// <summary>Patterns of the files and folders the user keeps out, wherever they are.</summary>
+    public IReadOnlyList<ExclusionFilter> Filters { get; set; } = [];
+
+    /// <summary>Whether the user or the system keeps an entry out of the synchronisation.</summary>
+    public bool IsKeptOut(string path, EntryKind kind) => IsExcluded(path) || ExclusionFilter.Any(Filters, path, kind);
+
+    /// <summary>Whether a change the system tells of is worth a round.</summary>
+    /// <param name="path">What changed, from the top of the folder.</param>
+    public bool IsWatched(string path) =>
+        !path.Split('/').Contains(OwnFolderName, StringComparer.Ordinal) && IsFollowed(path) && !IsKeptOut(path, KindOnDisk(path));
+
+    private EntryKind KindOnDisk(string path)
+    {
+        var place = Path.Combine(Root, path);
+        if (Directory.Exists(place))
+        {
+            return EntryKind.Folder;
+        }
+
+        return File.Exists(place) ? EntryKind.File : EntryKind.Unavailable;
+    }
 
     public bool IsExcluded(string path) => IsLeftOut(Excluded, path) || (IsWholeDisk && IsOfTheDisk(path));
 

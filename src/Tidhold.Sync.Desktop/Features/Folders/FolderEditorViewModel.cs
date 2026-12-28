@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tidhold.Sync.Desktop.Link;
 using Tidhold.Sync.Desktop.Texts;
+using Tidhold.Sync.Local;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.State;
 
@@ -28,6 +29,9 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     private IReadOnlyList<string> _files;
     private RemoteTree? _content;
 
+    // What Tidhold still holds of what was just left out.
+    private LeftOutEntries _found = LeftOutEntries.None;
+
     /// <summary>Shows a link, or a new one.</summary>
     /// <param name="host">The synchronisation.</param>
     /// <param name="desk">Asks for a folder.</param>
@@ -41,6 +45,8 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         _before = link?.Profile.ExcludedFolders ?? [];
         _leftOut = _before.ToHashSet(StringComparer.OrdinalIgnoreCase);
         _mayTakeFile = link is null && files.Count == 0;
+        IsChoosingRemote = link is null;
+        Filters = new FilterListViewModel(link?.Profile.Filters ?? [], LocalNames.Of(host.Settings), RefreshContent, link is null ? ProposeFilters(host) : []);
         ChosenSource = RemoteSource.Own;
         Folder = folder;
         RemoteFolder = link?.Profile.RemoteFolder ?? (files.Count > 0 ? string.Empty : Path.GetFileName(folder));
@@ -51,6 +57,9 @@ public sealed partial class FolderEditorViewModel : ObservableObject
             _ => files.Count > 0 ? string.Join(", ", files) : AllLinks.LabelOf(link.Profile),
         };
     }
+
+    /// <summary>Told, once the link is saved, what Tidhold still holds of what the user left out.</summary>
+    internal Action<string, LeftOutEntries>? OnSaved { get; init; }
 
     public string Title { get; }
 
@@ -123,6 +132,16 @@ public sealed partial class FolderEditorViewModel : ObservableObject
 
     public bool HasRemoteFolders => RemoteFolders.Count > 0;
 
+    /// <summary>Whether they are shown. A link that has its folder already leaves the room to its content.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRemoteTreeShown))]
+    public partial bool IsChoosingRemote { get; set; }
+
+    public bool IsRemoteTreeShown => IsChoosingRemote && HasRemoteFolders;
+
+    /// <summary>Patterns of what is left out.</summary>
+    public FilterListViewModel Filters { get; }
+
     /// <summary>What the link holds, to leave some of it out.</summary>
     public ObservableCollection<RemoteNode> Content { get; } = [];
 
@@ -169,7 +188,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
             }
 
             Fill(RemoteFolders, read);
-            OnPropertyChanged(nameof(HasRemoteFolders));
+            TellRemoteFolders();
         }
         catch (Exception exception) when (ExpectedFailure.Is(exception))
         {
@@ -200,7 +219,21 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         var profile = _link?.Profile ?? _host.Profile;
         var wanted = profile is null ? null : profile with { Folder = folder, RemoteFolder = remote, Files = [], Share = Share };
         var taken = wanted is null || !Path.IsPathFullyQualified(folder) ? [] : FindTaken(wanted);
-        return new RemoteTree(path => ReadBothAsync(folder, remote, path), _leftOut, Tell) { Taken = taken };
+        return new RemoteTree(path => ReadBothAsync(folder, remote, path), _leftOut, Tell) { Taken = taken, Filters = Filters.Read };
+    }
+
+    private void TellRemoteFolders()
+    {
+        OnPropertyChanged(nameof(HasRemoteFolders));
+        OnPropertyChanged(nameof(IsRemoteTreeShown));
+    }
+
+    private void RefreshContent()
+    {
+        foreach (var node in Content)
+        {
+            node.Refresh();
+        }
     }
 
     // What the other links have, and what they had: the change leaves it out, or its old copies would be sent.
@@ -283,7 +316,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         }
 
         Fill(RemoteFolders, []);
-        OnPropertyChanged(nameof(HasRemoteFolders));
+        TellRemoteFolders();
         RemoteFolder = string.Empty;
         _ = ReadContentAsync();
         if (IsFolderShown)
@@ -336,12 +369,20 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     private async Task BrowseAsync() => Folder = await _desk.PickFolderAsync(UserText.Of("signIn.chooseFolder")).ConfigureAwait(true) ?? Folder;
 
     [RelayCommand]
+    private void ChooseRemote() => IsChoosingRemote = !IsChoosingRemote;
+
+    [RelayCommand]
     private void Cancel() => _close();
 
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
         Notice = string.Empty;
+        if (!IsOfFiles && !Filters.IsReady())
+        {
+            return;
+        }
+
         try
         {
             if (await ApplyAsync(cancellationToken).ConfigureAwait(true) is { } problem)
@@ -351,6 +392,10 @@ public sealed partial class FolderEditorViewModel : ObservableObject
             }
 
             _close();
+            if (_link is not null)
+            {
+                OnSaved?.Invoke(_link.Name, _found);
+            }
         }
         catch (Exception exception) when (ExpectedFailure.Is(exception))
         {
@@ -363,6 +408,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         var pair = new FolderPair(Folder.Trim(), RemoteFolder.Trim().Trim('/'), _files)
         {
             Excluded = IsOfFiles ? [] : [.. _leftOut.Except(_before, StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal)],
+            Filters = IsOfFiles ? FilterChange.None : Filters.ReadChange() ?? FilterChange.None,
             Share = _link is null ? ChosenSource?.Share : null,
             TakenBack = IsOfFiles ? [] : [.. _before.Except(_leftOut, StringComparer.OrdinalIgnoreCase)],
         };
@@ -379,10 +425,17 @@ public sealed partial class FolderEditorViewModel : ObservableObject
             return await _host.ChangeAsync(_link.Name, pair, cancellationToken).ConfigureAwait(true);
         }
 
-        return pair.Excluded.Count + pair.TakenBack.Count > 0
-            ? await _host.ExcludeAsync(_link.Name, pair.Excluded, pair.TakenBack).ConfigureAwait(true)
-            : null;
+        if (pair.Filters.IsNone && pair.Excluded.Count + pair.TakenBack.Count == 0)
+        {
+            return null;
+        }
+
+        (var problem, _found) = await _host.ExcludeAsync(_link.Name, pair.Excluded, pair.TakenBack, pair.Filters).ConfigureAwait(true);
+        return problem;
     }
+
+    // A folder taken out of the main one would otherwise send all that the main one leaves out.
+    private static IReadOnlyList<ExclusionFilter> ProposeFilters(ISyncHost host) => host.Links.FirstOrDefault(link => link.Profile.Main.Length == 0)?.Profile.ReadFiltersForAll() ?? [];
 
     private static void Fill(ObservableCollection<RemoteNode> nodes, IReadOnlyList<RemoteNode> read)
     {

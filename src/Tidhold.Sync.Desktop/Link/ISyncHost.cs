@@ -1,3 +1,4 @@
+using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Remote;
@@ -64,7 +65,19 @@ internal interface ISyncHost
     Task<LinkProblem?> RemoveAsync(string link);
 
     /// <summary>Leaves out more files and folders of a link, and takes some back.</summary>
-    Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack);
+    /// <param name="link">Name of the link.</param>
+    /// <param name="leftOut">Paths to leave out.</param>
+    /// <param name="takenBack">Paths to synchronise again.</param>
+    /// <param name="filters">Patterns to add or to remove.</param>
+    /// <returns>What is wrong, or what Tidhold still holds of what was just left out.</returns>
+    Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null);
+
+    /// <summary>Puts it in the trash of Tidhold. The files of this computer stay. Returns how many files could not go.</summary>
+    /// <param name="link">Name of the link.</param>
+    /// <param name="found">What was found.</param>
+    /// <param name="onProgress">Told how many files are done.</param>
+    /// <param name="cancellationToken">Stops between two files.</param>
+    Task<int> TrashLeftOutAsync(string link, LeftOutEntries found, Action<int> onProgress, CancellationToken cancellationToken);
 
     Task<LinkProblem?> ChangePasswordAsync(string password, CancellationToken cancellationToken);
 

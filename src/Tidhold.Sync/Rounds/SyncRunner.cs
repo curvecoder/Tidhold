@@ -292,10 +292,15 @@ internal sealed partial class SyncRunner(
                 IncludeSubdirectories = folder.Files.Count == 0,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
             };
-            watcher.Changed += (_, change) => SignalUnlessOwn(change);
-            watcher.Created += (_, change) => SignalUnlessOwn(change);
-            watcher.Deleted += (_, change) => SignalUnlessOwn(change);
-            watcher.Renamed += (_, change) => SignalUnlessOwn(change);
+            watcher.Changed += (_, change) => SignalUnlessLeftAlone(change.Name, isWriting: true);
+            watcher.Created += (_, change) => SignalUnlessLeftAlone(change.Name);
+            watcher.Deleted += (_, change) => SignalUnlessLeftAlone(change.Name);
+            watcher.Renamed += (_, change) =>
+            {
+                // It may leave the synchronisation by its new name, or enter it.
+                SignalUnlessLeftAlone(change.OldName);
+                SignalUnlessLeftAlone(change.Name);
+            };
 
             // Its buffer overflowed: something changed, and a round reads the whole folder anyway. Any other error ends it.
             watcher.Error += (_, error) =>
@@ -316,11 +321,15 @@ internal sealed partial class SyncRunner(
         }
     }
 
-    private void SignalUnlessOwn(FileSystemEventArgs change)
+    // Neither its own folder, nor the one of another link inside this one, nor what the user leaves out: a program that writes
+    // there all day must not have both sides compared again and again.
+    private void SignalUnlessLeftAlone(string? name, bool isWriting = false)
     {
-        // Its own folder, or the one of another link inside this one.
-        var name = (change.Name ?? string.Empty).Replace(Path.DirectorySeparatorChar, '/');
-        if (!name.Split('/').Contains(SyncFolder.OwnFolderName, StringComparer.Ordinal) && folder.IsFollowed(name))
+        var path = (name ?? string.Empty).Replace(Path.DirectorySeparatorChar, '/');
+
+        // A folder is written to when something in it is, which is told as well.
+        var isOnlyItsFolder = isWriting && Directory.Exists(Path.Combine(folder.Root, path));
+        if (!isOnlyItsFolder && folder.IsWatched(path))
         {
             Signal();
         }

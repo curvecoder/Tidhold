@@ -1,3 +1,6 @@
+using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
+
 namespace Tidhold.Sync.Profiles;
 
 /// <summary>
@@ -12,6 +15,33 @@ internal static class TakenPaths
     /// <param name="links">All the links.</param>
     public static IReadOnlyList<string> Of(string name, SyncProfile profile, IEnumerable<(string Name, SyncProfile Profile)> links) =>
         [.. links.Where(link => !string.Equals(link.Name, name, StringComparison.Ordinal)).SelectMany(link => Of(name, profile, link.Profile)).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>Tells whether another link of the same account synchronises an entry, told from the folder of one.</summary>
+    /// <param name="name">Name of the link.</param>
+    /// <param name="profile">The link.</param>
+    /// <param name="links">All the links.</param>
+    public static Func<string, EntryKind, bool> Rule(string name, SyncProfile profile, IReadOnlyCollection<(string Name, SyncProfile Profile)> links)
+    {
+        var taken = Of(name, profile, links);
+        var others = links
+            .Where(link => !string.Equals(link.Name, name, StringComparison.Ordinal) && link.Profile.HasFolder && link.Profile.Share == profile.Share
+                && link.Profile.Server == profile.Server && string.Equals(link.Profile.UserName, profile.UserName, StringComparison.OrdinalIgnoreCase))
+            .Select(link => (link.Profile, LeftToOthers: Of(link.Name, link.Profile, links))).ToList();
+        return (path, kind) => SyncFolder.IsLeftOut(taken, path)
+            || others.Exists(other => Synchronises(other.Profile, other.LeftToOthers, profile.RemoteFolder.Length == 0 ? path : $"{profile.RemoteFolder}/{path}", kind));
+    }
+
+    private static bool Synchronises(SyncProfile link, IReadOnlyList<string> leftToOthers, string remote, EntryKind kind)
+    {
+        if (string.Equals(remote, link.RemoteFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return RemotePaths.Below(link.RemoteFolder, remote) is { } path
+            && (link.Files.Count == 0 || link.Files.Contains(path, StringComparer.OrdinalIgnoreCase))
+            && !SyncFolder.IsLeftOut(leftToOthers, path) && !LeftOutEntries.IsLeftOut(link, path, kind);
+    }
 
     /// <summary>What another link takes: its folder of Tidhold when it was added to this one, and its place on the computer.</summary>
     public static IEnumerable<string> Of(string name, SyncProfile profile, SyncProfile other)

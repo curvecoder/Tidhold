@@ -5,6 +5,7 @@ using Tidhold.Sync.Desktop.Features.Settings;
 using Tidhold.Sync.Desktop.Features.SignIn;
 using Tidhold.Sync.Desktop.Shell;
 using Tidhold.Sync.Planning;
+using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
 using Tidhold.Sync.State;
 
@@ -100,6 +101,21 @@ public static class SampleData
     }
 
     /// <summary>While a folder is added, whose files are only on the computer so far.</summary>
+    /// <summary>The question about files that were just left out and that Tidhold still holds.</summary>
+    public static ShellViewModel LeftoverShell
+    {
+        get
+        {
+            var host = new SampleHost { Added = SampleHost.SeveralFolders, StillThere = new LeftOutEntries([], 1240, 3) };
+            var shell = ShellOf(host);
+            shell.Select(1);
+            var folders = (FoldersViewModel)shell.Pages[1].Page;
+            folders.ChangeCommand.Execute(folders.Rows[1]);
+            folders.Editor?.SaveCommand.Execute(null);
+            return shell;
+        }
+    }
+
     public static ShellViewModel NewFolderShell
     {
         get

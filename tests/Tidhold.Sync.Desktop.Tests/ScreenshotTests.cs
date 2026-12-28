@@ -35,6 +35,7 @@ public sealed class ScreenshotTests
             folders.ChangeCommand.Execute(folders.Rows[1]);
             return shell;
         },
+        ["leftover"] = () => SampleData.LeftoverShell,
         ["review"] = () => PageOf(2),
         ["deletions"] = () =>
         {
@@ -86,6 +87,9 @@ public sealed class ScreenshotTests
     [InlineData("sign-in", "fr", false)]
     [InlineData("sign-in", "fr", true)]
     [InlineData("sign-in", "en", false)]
+    [InlineData("leftover", "fr", false)]
+    [InlineData("leftover", "fr", true)]
+    [InlineData("leftover", "en", false)]
     [InlineData("folders", "fr", false)]
     [InlineData("folders", "fr", true)]
     [InlineData("folders", "en", false)]

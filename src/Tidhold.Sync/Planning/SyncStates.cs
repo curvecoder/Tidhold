@@ -38,4 +38,8 @@ internal sealed record SyncSnapshot(
     IReadOnlyDictionary<string, RemoteEntry> Remote,
     IReadOnlyDictionary<string, AgreedEntry> Agreed,
     bool MayDeleteLocal = true,
-    bool MayDeleteRemote = true);
+    bool MayDeleteRemote = true)
+{
+    /// <summary>What the user left out. A folder renamed on the computer with some of it inside is still the same folder.</summary>
+    public IReadOnlySet<string> LeftOut { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+}

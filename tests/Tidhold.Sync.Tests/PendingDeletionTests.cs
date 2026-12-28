@@ -39,9 +39,9 @@ public sealed class PendingDeletionTests
     {
         using var engine = await LostInTidholdAsync();
         var kept = new List<string>();
-        engine.Round.OnLeftOut = (paths, _) =>
+        engine.Round.OnLeftOut = (more, _) =>
         {
-            kept.AddRange(paths);
+            kept.AddRange(more.Paths);
             return Task.CompletedTask;
         };
 

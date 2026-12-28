@@ -219,9 +219,9 @@ public sealed class UserChoiceTests
         }
 
         var kept = new List<string>();
-        second.Round.OnLeftOut = (paths, _) =>
+        second.Round.OnLeftOut = (more, _) =>
         {
-            kept.AddRange(paths);
+            kept.AddRange(more.Paths);
             return Task.CompletedTask;
         };
         await second.RunAsync();

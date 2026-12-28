@@ -11,8 +11,10 @@ using Tidhold.Sync.Desktop.Features.Settings;
 using Tidhold.Sync.Desktop.Icons;
 using Tidhold.Sync.Desktop.Shell;
 using Tidhold.Sync.Desktop.Texts;
+using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
+using Tidhold.Sync.Remote;
 using Tidhold.Sync.Rounds;
 using Tidhold.Sync.State;
 
@@ -524,6 +526,113 @@ public sealed class PageTests
     });
 
     [Fact]
+    public Task FolderEditor_WhenAFilterIsAdded_ClearsWhatItMatchesAndSavesIt() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Added = SampleHost.SeveralFolders };
+        var editor = new FolderEditorViewModel(host, host, host.Links[1], host.Links[1].Profile.Folder, [], () => { });
+        _ = editor.ReadAsync();
+        editor.Filters.Rows.Select(row => (row.Kind, row.Pattern)).Should().Equal(("Files", "*.tmp"), ("Folders", "Exports"));
+
+        editor.Filters.Text = "20??";
+        editor.Filters.AddCommand.Execute(null);
+        var asFiles = editor.Content[0].IsSynchronised;
+        (editor.Filters.Kind, editor.Filters.Text) = (1, "2025");
+        editor.Filters.AddCommand.Execute(null);
+
+        asFiles.Should().BeTrue("the filter is about files");
+        editor.Content[0].Should().BeEquivalentTo(new { Name = "2025", IsSynchronised = false, CanChoose = false });
+        editor.Content[1].IsSynchronised.Should().BeTrue();
+        editor.Filters.RemoveCommand.Execute(editor.Filters.Rows[2]);
+        editor.SaveCommand.Execute(null);
+        host.Filters.Should().BeEquivalentTo(new FilterChange([new ExclusionFilter(true, "2025")], []));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Folders_WhenWhatIsLeftOutIsStillInTidhold_AskBeforeItGoesToTheTrash(bool goes) => InEnglishAsync(() =>
+    {
+        var trash = new TaskCompletionSource<int>();
+        var found = new LeftOutEntries([], 612, 4);
+        var host = new SampleHost { Added = SampleHost.SeveralFolders, StillThere = found, Trash = trash.Task };
+        var page = new FoldersViewModel(host, host);
+        page.ChangeCommand.Execute(page.Rows[1]);
+        (page.Editor ?? throw new InvalidOperationException("The page was opened.")).Filters.Text = "*.bak";
+        page.Editor.Filters.AddCommand.Execute(null);
+
+        page.Editor.SaveCommand.Execute(null);
+
+        var question = page.Leftover ?? throw new InvalidOperationException("Nothing was asked.");
+        (page.IsList, question.Question, question.Warning).Should().Be((true, "612 excluded files are still in Tidhold", "Careful: 4 are not on this computer."));
+        (goes ? (System.Windows.Input.ICommand)question.TrashCommand : question.KeepCommand).Execute(null);
+        host.Trashed.Should().Be(goes ? found : null);
+        question.Progress.Should().Be(goes ? "204 of 612 files handled" : string.Empty);
+        trash.SetResult(12);
+        page.HasLeftover.Should().BeFalse();
+        page.Notice.Should().Be(goes ? "Of 612 files, 12 could not go to the trash of Tidhold." : string.Empty);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Leftover_WhenTheTrashIsCutShort_KeepsTheQuestion(bool isStopped) => InEnglishAsync(() =>
+    {
+        var trash = new TaskCompletionSource<int>();
+        var closed = false;
+        var question = new LeftoverViewModel(new SampleHost { Trash = trash.Task }, "photos", new LeftOutEntries([], 612, 0), _ => closed = true);
+        question.TrashCommand.Execute(null);
+        question.IsWorking.Should().BeTrue();
+
+        if (isStopped)
+        {
+            question.StopCommand.Execute(null);
+        }
+        else
+        {
+            trash.SetException(new ServerUnavailableException(ServerProblem.Unreachable, "The request failed."));
+        }
+
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        (closed, question.IsWorking, question.HasProblem).Should().Be((false, false, !isStopped));
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenAFilterIsWrittenButNotAdded_ShowsItBeforeItIsSaved() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Added = SampleHost.SeveralFolders };
+        var isClosed = false;
+        var editor = new FolderEditorViewModel(host, host, host.Links[1], host.Links[1].Profile.Folder, [], () => isClosed = true);
+        _ = editor.ReadAsync();
+
+        editor.Filters.Text = "../x";
+        editor.SaveCommand.Execute(null);
+        var (notice, wasClosed) = (editor.Filters.Notice, isClosed);
+        editor.Filters.Text = "node_modules";
+        editor.SaveCommand.Execute(null);
+        var (shown, stillOpen) = (editor.Filters.Notice, !isClosed);
+        editor.SaveCommand.Execute(null);
+
+        (shown, stillOpen).Should().Be(("The filter was added to the list. Check it, then save.", true));
+        (notice, wasClosed).Should().Be(("\"../x\" cannot be a name. Examples: *.tmp or node_modules.", false));
+        isClosed.Should().BeTrue();
+        host.Filters.Should().BeEquivalentTo(new FilterChange([new ExclusionFilter(false, "node_modules")], []));
+    });
+
+    [Fact]
+    public Task FolderEditor_WhenAFolderIsAdded_ProposesTheFiltersOfTheMainOne() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Added = SampleHost.SeveralFolders };
+        var expected = host.Links[0].Profile.ReadFiltersForAll();
+
+        var editor = new FolderEditorViewModel(host, host, link: null, "D:/Work", [], () => { });
+
+        editor.Filters.Read().Should().Equal(expected);
+        editor.Filters.Hint.Should().Be("*.tmp");
+        editor.Filters.Kind = 1;
+        editor.Filters.Hint.Should().Be("node_modules");
+    });
+
+    [Fact]
     public Task FolderEditor_WhenSomethingIsOnlyInTidhold_OffersItsContentOrTakesTheFileAlone() => InEnglishAsync(() =>
     {
         var host = new SampleHost();
@@ -617,6 +726,7 @@ public sealed class PageTests
         shell.Select(1);
         var folders = (Features.Folders.FoldersViewModel)shell.Pages[1].Page;
         folders.ChangeCommand.Execute(folders.Rows[1]);
+        folders.Editor?.ChooseRemoteCommand.Execute(null);
         var window = new MainWindow { DataContext = shell };
         window.Show();
 

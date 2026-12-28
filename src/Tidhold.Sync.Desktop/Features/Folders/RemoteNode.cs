@@ -35,8 +35,8 @@ public sealed partial class RemoteNode : ObservableObject
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
 
-    /// <summary>Whether the user may choose: not below a folder that is left out itself, nor what another link takes.</summary>
-    public bool CanChoose => !_tree.IsDecided(Path);
+    /// <summary>Whether the user may choose: not below a folder that is left out itself, nor what another link or a filter takes.</summary>
+    public bool CanChoose => !_tree.IsDecided(Path, IsFolder);
 
     public bool IsSynchronised
     {
@@ -73,7 +73,8 @@ public sealed partial class RemoteNode : ObservableObject
         }
     }
 
-    private void Refresh()
+    /// <summary>Shows the choices again, here and below, after one changed elsewhere.</summary>
+    internal void Refresh()
     {
         OnPropertyChanged(nameof(CanChoose));
         OnPropertyChanged(nameof(IsSynchronised));

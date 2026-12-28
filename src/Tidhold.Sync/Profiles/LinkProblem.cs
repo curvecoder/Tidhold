@@ -25,6 +25,15 @@ internal enum LinkProblemKind
     FileNotValid,
     LastFolder,
     ShareNotFound,
+
+    /// <summary>What was given as a pattern could be no name.</summary>
+    FilterNotValid,
+
+    /// <summary>The filter to take back is not one of the link.</summary>
+    FilterNotThere,
+
+    /// <summary>A filter is about what a folder holds, and the link is about files alone.</summary>
+    FilterNeedsFolder,
 }
 
 /// <summary>A problem the window tells in the language of the user, and the command in English.</summary>
@@ -54,6 +63,9 @@ internal sealed record LinkProblem(LinkProblemKind Kind, string Subject = "", st
         LinkProblemKind.RemoteFolderIsFile => $"{Subject} is a file in Tidhold, not a folder.",
         LinkProblemKind.FileNotValid => $"{Subject} cannot be synchronised alone.",
         LinkProblemKind.LastFolder => $"{Subject} is the only folder left. Run tidhold-sync disconnect to stop synchronising.",
+        LinkProblemKind.FilterNotValid => $"{Subject} is not a name or a pattern of one, such as *.tmp.",
+        LinkProblemKind.FilterNotThere => $"This folder has no filter for {Subject}. Run tidhold-sync list to see those it has.",
+        LinkProblemKind.FilterNeedsFolder => $"{Subject} cannot be left out: only whole folders have filters.",
         LinkProblemKind.ShareNotFound => $"{Subject} is not shared with you. Run tidhold-sync shares to see what is.",
         LinkProblemKind.InUse => "This folder is already synchronised by another program. Stop it first.",
         _ => "The app password cannot be read. Run tidhold-sync disconnect, then connect again.",

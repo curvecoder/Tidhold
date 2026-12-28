@@ -150,6 +150,14 @@ public sealed class SettingsAndProfileTests
     [InlineData("remove D:/Pictures", true)]
     [InlineData("leave-out D:/Pictures raw/2025", true)]
     [InlineData("take-back D:/Pictures raw/2025", true)]
+    [InlineData("leave-out D:/Pictures", false)]
+    [InlineData("leave-out D:/Pictures --files-like *.tmp --folders-like cache", true)]
+    [InlineData("take-back D:/Pictures --folders-like cache", true)]
+    [InlineData("leave-out D:/Pictures raw --trash-in-tidhold", true)]
+    [InlineData("take-back D:/Pictures raw --trash-in-tidhold", false)]
+    [InlineData("add D:/Pictures Pictures --files-like *.tmp", true)]
+    [InlineData("list --files-like *.tmp", false)]
+    [InlineData("run --folders-like cache", false)]
     [InlineData("", false)]
     public void Parse_WhenGivenArguments_AcceptsOnlyTheCommands(string line, bool expected) =>
         (SyncCommandLine.Parse(line.Split(' ', StringSplitOptions.RemoveEmptyEntries)) is not null).Should().Be(expected);

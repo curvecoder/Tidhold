@@ -218,10 +218,13 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     }
 
     /// <summary>Forgets what was agreed on for some paths: both sides are compared there as for a new folder.</summary>
-    public void ForgetAgreed(Func<string, bool> isConcerned)
+    public void ForgetAgreed(Func<string, bool> isConcerned) => ForgetAgreed((path, _) => isConcerned(path));
+
+    /// <summary>Forgets what was agreed on for some entries, told by their path and by what they are.</summary>
+    public void ForgetAgreed(Func<string, AgreedEntry, bool> isConcerned)
     {
         using var transaction = _connection.BeginTransaction();
-        foreach (var path in ReadAgreed().Keys.Where(isConcerned))
+        foreach (var path in ReadAgreed().Where(entry => isConcerned(entry.Key, entry.Value)).Select(entry => entry.Key))
         {
             Execute("DELETE FROM Agreed WHERE Path = $path", ("$path", path));
         }

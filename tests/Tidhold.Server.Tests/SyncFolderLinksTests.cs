@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tidhold.Sync;
+using Tidhold.Sync.Local;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Remote;
 using Tidhold.Sync.Rounds;
@@ -221,6 +222,63 @@ public sealed class SyncFolderLinksTests : IDisposable
 
         (await ana.NamesAsync("Photos")).Should().Equal("b.txt");
         File.Exists(PathOf("main/Photos/b.txt")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TrashLeftOut_WhenAFilterWasAdded_EmptiesTidholdAndKeepsTheComputer()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        string[] all = ["a.txt", "b.log", "cache/c.bin", "work/cache/d.bin", "work/e.txt"];
+        foreach (var path in all)
+        {
+            Write($"main/{path}", path);
+        }
+
+        await RunAsync(linker, "main");
+        var (_, found) = await linker.ExcludeAndFindAsync("main", [], [], new FilterChange([new ExclusionFilter(IsFolder: false, "*.log"), new ExclusionFilter(IsFolder: true, "cache")], []), Token);
+        (await ana.UploadAsync("cache/new.bin")).EnsureSuccessStatusCode();
+        using var changed = await ana.Api.SendContentAsync(HttpMethod.Put, "/api/files/content?path=b.log&overwrite=true", new StringContent("changed"), Token);
+        changed.EnsureSuccessStatusCode();
+
+        var elsewhere = await linker.TrashLeftOutAsync("main", found with { Link = found.Link is { } link ? link with { RemoteFolder = "Other" } : null }, _ => { }, Token);
+        var kept = await linker.TrashLeftOutAsync("main", found, _ => { }, Token);
+        await RunAsync(linker, "main");
+
+        found.Files.Should().Be(3);
+        elsewhere.Should().Be(3, "the paths would be about another folder");
+        kept.Should().Be(1, "b.log changed in Tidhold since it was found");
+        (await ana.NamesAsync(string.Empty)).Should().BeEquivalentTo("a.txt", "b.log", "cache", "work");
+        (await ana.NamesAsync("cache")).Should().Equal(["new.bin"], "nobody was told of it");
+        (await ana.NamesAsync("work")).Should().Equal("e.txt");
+        all.Should().OnlyContain(path => File.Exists(PathOf($"main/{path}")));
+    }
+
+    [Fact]
+    public async Task Exclude_WhenAFilterIsTakenBackBeforeARound_DeletesNothingInTidhold()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("main/a.txt", "one");
+        Write("main/b.log", "two");
+        await RunAsync(linker, "main");
+
+        await linker.ExcludeAsync("main", [], [], Token, new FilterChange([new ExclusionFilter(IsFolder: false, "*.log")], []));
+        File.Delete(PathOf("main/b.log"));
+        Write("main/c.log", "three");
+        await RunAsync(linker, "main");
+        var filtered = await ana.NamesAsync(string.Empty);
+        await linker.ExcludeAsync("main", ["Other"], [], Token);
+        var kept = (await linker.LoadAsync("main", Token))?.Filters;
+        await linker.ExcludeAsync("main", [], [], Token, new FilterChange([], [new ExclusionFilter(IsFolder: false, "*.LOG")]));
+        await RunAsync(linker, "main");
+
+        filtered.Should().BeEquivalentTo("a.txt", "b.log");
+        kept.Should().ContainSingle("another choice keeps the filters").Which.Pattern.Should().Be("*.log");
+        (await ana.NamesAsync(string.Empty)).Should().BeEquivalentTo("a.txt", "b.log", "c.log");
+        File.Exists(PathOf("main/b.log")).Should().BeTrue();
     }
 
     [Fact]

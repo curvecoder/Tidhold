@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Remote;
@@ -165,8 +166,12 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         return Tell(isCleared, problem);
     }, CancellationToken.None);
 
-    public Task<LinkProblem?> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack) =>
-        WhileClosedAsync([link], token => Linker.ExcludeAsync(link, leftOut, takenBack, token), CancellationToken.None);
+    public Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null) =>
+        WhileClosedAsync([link], token => Linker.ExcludeAndFindAsync(link, leftOut, takenBack, filters, token), CancellationToken.None);
+
+    // The links go on: they leave it alone, on both sides. The choices cannot change meanwhile.
+    public Task<int> TrashLeftOutAsync(string link, LeftOutEntries found, Action<int> onProgress, CancellationToken cancellationToken) =>
+        AloneAsync(token => Linker.TrashLeftOutAsync(link, found, done => toWindow(() => onProgress(done)), token), cancellationToken);
 
     public Task<LinkProblem?> ChangePasswordAsync(string password, CancellationToken cancellationToken) =>
         WhileClosedAsync(null, token => Linker.ChangePasswordAsync(MainLink, password, token), cancellationToken);

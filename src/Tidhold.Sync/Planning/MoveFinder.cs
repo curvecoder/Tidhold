@@ -44,7 +44,7 @@ internal static class MoveFinder
     private static Direction OnServer(SyncSnapshot snapshot) =>
         new(SyncAction.DeleteLocal, SyncAction.CreateLocalFolder, SyncAction.MoveLocal, HeldThere(snapshot), entry => entry.Tag, HeldHere(snapshot), entry => entry.Stamp);
 
-    private static IEnumerable<Held> HeldHere(SyncSnapshot snapshot) => snapshot.Local.Select(entry => new Held(entry.Key, entry.Value.Kind, entry.Value.Stamp));
+    private static IEnumerable<Held> HeldHere(SyncSnapshot snapshot) => snapshot.Local.Where(entry => !snapshot.LeftOut.Contains(entry.Key)).Select(entry => new Held(entry.Key, entry.Value.Kind, entry.Value.Stamp));
 
     private static IEnumerable<Held> HeldThere(SyncSnapshot snapshot) => snapshot.Remote.Select(entry => new Held(entry.Key, entry.Value.Kind, entry.Value.Tag));
 

@@ -121,10 +121,10 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
         if (session.OnLeftOut is { } keep)
         {
             // The choices shown to the user follow, or saving them would undo it.
-            session.OnLeftOut = async (paths, token) =>
+            session.OnLeftOut = async (more, token) =>
             {
-                await keep(paths, token).ConfigureAwait(false);
-                Tell(session, () => Profile = Profile with { ExcludedFolders = [.. Profile.ExcludedFolders.Union(paths, StringComparer.OrdinalIgnoreCase)] });
+                await keep(more, token).ConfigureAwait(false);
+                Tell(session, () => Profile = Profile.LeaveOutToo(more));
             };
         }
 

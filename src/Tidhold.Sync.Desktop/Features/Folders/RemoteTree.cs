@@ -1,4 +1,6 @@
 using Tidhold.Sync.Desktop.Link;
+using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.State;
 
@@ -26,10 +28,13 @@ internal sealed class RemoteTree
     /// <summary>What other links take, which this one can only leave out.</summary>
     public IReadOnlyList<string> Taken { get; init; } = [];
 
+    /// <summary>Patterns of what is left out, which the user may change while the tree is shown.</summary>
+    public Func<IReadOnlyList<ExclusionFilter>> Filters { get; init; } = () => [];
+
     public bool IsLeftOut(string path) => _leftOut.Contains(path);
 
-    /// <summary>Whether the choice was made above: by a folder left out, or by another link.</summary>
-    public bool IsDecided(string path) => _leftOut.Any(folder => IsBelow(path, folder)) || Taken.Any(taken => IsBelow(path, taken) || string.Equals(path, taken, StringComparison.OrdinalIgnoreCase));
+    /// <summary>Whether the choice was made elsewhere: by a folder left out above, by another link or by a filter.</summary>
+    public bool IsDecided(string path, bool isFolder) => ExclusionFilter.Any(Filters(), path, isFolder ? EntryKind.Folder : EntryKind.File) || _leftOut.Any(folder => IsBelow(path, folder)) || Taken.Any(taken => IsBelow(path, taken) || string.Equals(path, taken, StringComparison.OrdinalIgnoreCase));
 
     public void Choose(string path, bool isSynchronised)
     {

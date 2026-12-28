@@ -24,7 +24,7 @@ internal sealed class SyncSession : IDisposable
         _alone = alone;
         _handler = handler;
         var names = _names = LocalNames.Of(settings);
-        _folder = new SyncFolder(profile.Folder, names, TimeProvider.System) { Excluded = profile.ExcludedFolders, Files = profile.Files };
+        _folder = new SyncFolder(profile.Folder, names, TimeProvider.System) { Excluded = profile.ExcludedFolders, Filters = profile.Filters, Files = profile.Files };
         _remoteFolder = profile.RemoteFolder;
         _database = new SyncDatabase(Path.Combine(stateFolder, StateFiles.Database));
         RecentChanges = _database.ReadChanges();
@@ -45,8 +45,8 @@ internal sealed class SyncSession : IDisposable
     /// <summary>Told each change as it is made, on the thread of the round.</summary>
     public Action<SyncChange>? OnChange { get; set; }
 
-    /// <summary>Told the paths left out from now on, because a folder above one that was has a new name.</summary>
-    public Func<IReadOnlyList<string>, CancellationToken, Task>? OnLeftOut
+    /// <summary>Told what is left out from now on, because a folder above one that was has a new name.</summary>
+    public Func<LeftOutChoices, CancellationToken, Task>? OnLeftOut
     {
         get => _round.OnLeftOut;
         set => _round.OnLeftOut = value;
@@ -146,7 +146,16 @@ internal sealed class SyncSession : IDisposable
     }
 
     /// <summary>Forgets what was agreed on for paths that are left out.</summary>
-    public void ForgetLeftOut(IReadOnlyList<string> leftOut) => _database.ForgetAgreed(path => SyncFolder.IsLeftOut(leftOut, path));
+    /// <param name="leftOut">Paths left out.</param>
+    /// <param name="filters">Patterns of what is left out.</param>
+    public void ForgetLeftOut(IReadOnlyList<string> leftOut, IReadOnlyList<ExclusionFilter> filters) => ForgetLeftOut(_database, leftOut, filters);
+
+    /// <summary>Forgets the same in a state no session has.</summary>
+    /// <param name="database">The state.</param>
+    /// <param name="leftOut">Paths left out.</param>
+    /// <param name="filters">Patterns of what is left out.</param>
+    public static void ForgetLeftOut(SyncDatabase database, IReadOnlyList<string> leftOut, IReadOnlyList<ExclusionFilter> filters) =>
+        database.ForgetAgreed((path, entry) => SyncFolder.IsLeftOut(leftOut, path) || ExclusionFilter.Any(filters, path, entry.Kind));
 
     // The folder of Tidhold counts too: the same files seen from another one have other paths.
     private async Task<string> ReadSpaceAsync(CancellationToken cancellationToken)
