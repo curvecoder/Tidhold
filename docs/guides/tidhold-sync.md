@@ -188,8 +188,14 @@ The **To check** screen gathers three situations:
   other goes to the trash.
 - **Deletions that wait.** Many files went away at once, or a file you synchronise alone. Tidhold Sync stops and asks what
   to do, as explained below.
-- **Not synchronised.** The file is open in another program, the disk is full, or one of the two systems does not allow
-  its name. The reason is under its name.
+- **Not synchronised.** The reason is under the name of the file. Most often it is open in another program, or the disk is
+  full. Three cases need a word:
+  - **A link to another place.** Tidhold Sync does not follow symbolic links. The file a link leads to is synchronised if
+    it is in the folder as well.
+  - **A name with characters that are not allowed.** Some do not show, as when a star or an accent was converted badly.
+    Rename the file, and it goes with the next synchronisation.
+  - **A file that is too large.** Tidhold refuses files over 10 GiB by default. An administrator can raise
+    `Tidhold:Files:MaximumUploadBytes` in the settings.
 
 ### Answer for deletions that wait
 
@@ -202,6 +208,9 @@ Tidhold Sync names the folders concerned and the side they are gone from. Nothin
 - **Keep without synchronising:** the files stay where they still are, and their folder is cleared. They no longer have a
   copy on the other side. You can select that folder again later with **Folders > Change**.
 - **Delete too:** the files are deleted on the other side. They go to the trash.
+
+One click is enough. Tidhold Sync ends the comparison under way, then applies your answer and shows how far it is. If other
+files go away meanwhile, it shows the new list and asks again.
 
 The second choice is not offered for a file synchronised alone, nor when too many different folders are concerned.
 

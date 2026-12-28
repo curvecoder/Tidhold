@@ -200,8 +200,14 @@ L'écran **À vérifier** réunit trois situations :
   celle à garder. L'autre va dans la corbeille.
 - **Suppressions en attente.** Beaucoup de fichiers ont disparu d'un coup, ou un fichier que vous synchronisez seul.
   Tidhold Sync s'arrête et vous demande quoi faire, comme expliqué plus bas.
-- **Non synchronisés.** Le fichier est ouvert dans un autre programme, le disque est plein, ou son nom n'est pas permis
-  par l'un des deux systèmes. La raison est indiquée sous son nom.
+- **Non synchronisés.** La raison est indiquée sous le nom du fichier. Le plus souvent, il est ouvert dans un autre
+  programme ou le disque est plein. Trois cas demandent une explication :
+  - **Un lien vers un autre emplacement.** Tidhold Sync ne suit pas les liens symboliques. Le fichier vers lequel le lien
+    pointe est synchronisé s'il se trouve lui aussi dans le dossier.
+  - **Un nom avec des caractères non permis.** Certains ne se voient pas, par exemple quand une étoile ou un accent a été
+    mal converti. Renommez le fichier et il partira à la synchronisation suivante.
+  - **Un fichier trop gros.** Tidhold refuse par défaut les fichiers de plus de 10 Gio. Un administrateur peut relever
+    `Tidhold:Files:MaximumUploadBytes` dans les réglages.
 
 ### Répondre à des suppressions en attente
 
@@ -214,6 +220,9 @@ Tidhold Sync indique les dossiers concernés et le côté où ils ont disparu. R
 - **Garder sans synchroniser :** les fichiers restent là où ils sont encore, et leur dossier est décoché. Ils n'ont plus
   de copie de l'autre côté. Vous pourrez cocher ce dossier plus tard avec **Dossiers > Modifier**.
 - **Supprimer aussi :** les fichiers sont supprimés de l'autre côté. Ils vont dans la corbeille.
+
+Un seul clic suffit. Tidhold Sync termine la comparaison en cours, puis applique votre réponse et montre où il en est. Si
+d'autres fichiers disparaissent entre-temps, il vous présente la nouvelle liste et vous repose la question.
 
 Le deuxième choix n'est pas proposé pour un fichier synchronisé seul, ni quand trop de dossiers différents sont
 concernés.

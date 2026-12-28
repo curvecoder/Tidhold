@@ -464,3 +464,11 @@
 - The corrections were then reviewed by two other readers. They found that a folder named "Recovery" at the top of a link was no longer synchronised, that a backup could pass although its source disk went away, and that the history showed old deletions as renames. These and nine smaller defects were corrected, each after a test that failed first where one could be written.
 - Not reproduced: a passkey without verification of the person, thumbnails without a sandbox.
 - Set aside: an account locked by someone else's attempts keeps its passkeys as a way in. Versions go with a deleted file (ADR 0028). A WebDAV move over a file sends the replaced one to the trash with its shares (ADR 0066). A moved data folder must be told to `tidholdctl`. A drop link holds the announced length during the upload. Two Nextcloud calendars of the same name are merged by the import. An imported calendar whose lines are folded inside a character is refused as not being UTF-8. Upload slots refused without a waiting time need a click on retry. Without a keyring, the desktop application does not say that the password is in a file only the user can open.
+
+## 2026-12-28: lot T74 done
+
+- "To check": an answer about deletions keeps its row until the round that took it is over. The buttons give way to a line and a bar: answer saved, other files first, number of deletions made. `SyncStatus.Answered` tells which round took the answer, `ISyncLink.Answering` keeps it for the window.
+- The row stays the same object while each round finds the same deletions, so that a click is not lost under the pointer.
+- Files left alone: a link, a refused name and a file larger than the server allows have a reason of their own. A refused folder is named once, not each file below it.
+- An answer about deletions survives a lost connection. A round that did not compare everything keeps the files to check of the last one that did: restarting the server emptied the page before.
+- The first `verify` run on GitHub failed on one browser test, whose Playwright requests do not trust the development certificate on Linux. The browser reads the manifest itself now. To confirm at the next push.

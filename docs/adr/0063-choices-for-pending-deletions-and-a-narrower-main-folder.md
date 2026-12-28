@@ -88,5 +88,8 @@ held, so a private folder could not be left out before it was sent.
 - Choosing a folder of Tidhold needs the server to answer.
 - Adding or changing a folder pauses those that have to leave something else out for a moment (ADR 0061).
 
+- An answer given during a round is applied by the next one. Until that round is over, the page shows the answer at work in
+  the place of the buttons, with the number of deletions made (added on 2026-12-28).
+
 ### Risks
 - A folder kept without being synchronised has no copy in Tidhold any more. The guide says so.
