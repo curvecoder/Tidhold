@@ -39,13 +39,21 @@ internal sealed class SingleInstance(string name, TimeSpan answerTime)
                 var pipe = new NamedPipeServerStream(name, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await using (pipe.ConfigureAwait(false))
                 {
-                    await pipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        await pipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (IOException)
+                    {
+                        // The other start left in the instant before it was waited for. It asked for the window all the same.
+                    }
+
                     onShow();
                 }
             }
             catch (IOException)
             {
-                // The other start left before it was answered. The wait keeps a name that stays unusable from filling the processor.
+                // The wait keeps a name that stays unusable from filling the processor.
                 await Task.Delay(answerTime / 10, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
             catch (UnauthorizedAccessException)

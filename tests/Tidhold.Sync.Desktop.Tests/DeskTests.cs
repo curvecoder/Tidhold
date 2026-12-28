@@ -36,7 +36,9 @@ public sealed class DeskTests : IDisposable
         using var shown = new SemaphoreSlim(0);
         var listening = first.ListenAsync(() => shown.Release(), stop.Token);
 
-        for (var start = 0; start < 3; start++)
+        // Many, on a busy computer: one that leaves in the instant before it is waited for was once lost.
+        var busy = Enumerable.Range(0, Environment.ProcessorCount * 2).Select(_ => Task.Factory.StartNew(() => SpinWait.SpinUntil(() => stop.IsCancellationRequested), TaskCreationOptions.LongRunning)).ToList();
+        for (var start = 0; start < 300; start++)
         {
             (await first.ShowOtherAsync(Token)).Should().BeTrue();
             (await shown.WaitAsync(TimeSpan.FromSeconds(5), Token)).Should().BeTrue("each start shows the window");
@@ -44,6 +46,7 @@ public sealed class DeskTests : IDisposable
 
         await stop.CancelAsync();
         await listening;
+        await Task.WhenAll(busy);
     }
 
     [Fact]
