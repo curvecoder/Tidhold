@@ -16,7 +16,9 @@ endroits. Tidhold les lit dans l'ordre suivant, et la dernière valeur trouvée 
 Tidhold vérifie les réglages au démarrage. Si une valeur manque ou n'est pas valide, il refuse de démarrer et nomme le
 réglage à corriger.
 
-Les durées s'écrivent `[j.]hh:mm:ss`. Par exemple, `00:01:00` vaut une minute et `365.00:00:00` vaut 365 jours.
+Les durées s'écrivent `[j.]hh:mm:ss`. Par exemple, `00:01:00` vaut une minute et `365.00:00:00` vaut 365 jours. Dans
+l'administration, une durée sans deux-points est refusée, car `60` seul voudrait dire 60 jours. Un intervalle ou un délai
+d'attente ne peut pas dépasser 24 jours.
 
 ## Stockage
 
@@ -527,7 +529,7 @@ d'application.
 | `Tidhold:Dav:MaximumAppPasswords` | `20` | Nombre maximal de mots de passe d'application par compte. Minimum : 1. |
 | `Tidhold:Dav:NameMaximumLength` | `100` | Longueur maximale du nom d'un mot de passe d'application, en caractères. De 1 à 200. |
 | `Tidhold:Dav:LastUsedUpdateInterval` | `00:05:00` | Temps minimal entre deux mises à jour de la date de dernière utilisation d'un mot de passe d'application. Un client qui envoie beaucoup de requêtes ne provoque ainsi pas une écriture dans la base à chaque fois. Ne peut pas être négatif. |
-| `Tidhold:Dav:MaximumListingEntries` | `10000` | Nombre maximal d'éléments affichés dans un dossier. WebDAV ne sait pas afficher la suite : si le dossier en contient plus, les autres ne sont pas visibles. Minimum : 1. |
+| `Tidhold:Dav:MaximumListingEntries` | `10000` | Nombre maximal d'éléments affichés dans un dossier. WebDAV ne sait pas afficher la suite. Un dossier plus grand est donc refusé (code 507) au lieu d'être affiché en partie, car un logiciel qui en fait une copie supprimerait le reste. Minimum : 1. |
 | `Tidhold:Dav:LockTimeout` | `01:00:00` | Durée d'un verrou. Pendant ce temps, ni les autres clients ni l'interface web ne peuvent modifier l'élément. Un client qui en a encore besoin renouvelle son verrou avant la fin. S'il l'abandonne, le verrou expire tout seul. Minimum : une seconde. |
 | `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Nombre de verrous qu'un compte peut avoir en même temps. Un verrou de plus est refusé avec 503. Minimum : 1. |
 | `Tidhold:Dav:Realm` | `Tidhold` | Nom que le client affiche quand il demande le nom d'utilisateur et le mot de passe d'application. Caractères ASCII imprimables uniquement, sans guillemet ni barre oblique inverse. |
@@ -553,7 +555,7 @@ complète.
 | `Tidhold:Sync:JournalRetentionDays` | `90` | Nombre de jours pendant lesquels le journal est gardé. De 1 à 3650. Un ordinateur resté éteint plus longtemps relit la liste complète quand il revient. Aucun fichier n'est perdu ni supprimé. |
 | `Tidhold:Sync:MaximumChangesPerAnswer` | `1000` | Nombre maximal de changements dans une réponse. De 1 à 100000. S'il y en a d'autres, le client demande la suite. |
 | `Tidhold:Sync:KeepAliveInterval` | `00:00:30` | Temps après lequel le serveur envoie un événement vide sur un flux inactif, pour que les proxys ne le coupent pas. Minimum : une seconde. |
-| `Tidhold:Sync:MaximumConcurrentListings` | `2` | Nombre de listes complètes qu'un compte peut demander en même temps. De 1 à 100. Pour chacune, le serveur lit tous les dossiers. Si le compte en demande une de plus, il répond 429. |
+| `Tidhold:Sync:MaximumConcurrentListings` | `2` | Nombre de listes complètes qu'un compte peut demander en même temps. De 1 à 100. Pour chacune, le serveur lit tous les dossiers. Le compte peut en plus comparer le contenu d'autant de fichiers à la fois. Au-delà, le serveur répond 429. |
 | `Tidhold:Sync:MaximumJournalLines` | `100000` | Nombre maximal de changements gardés par compte. De 100 à 10000000. Les plus anciens disparaissent en premier. Un ordinateur qui les a manqués relit la liste complète. |
 | `Tidhold:Sync:MaximumPartBytes` | `33554432` | Taille maximale, en octets, de chaque partie d'un gros fichier envoyé en plusieurs fois. De 65536 à 1073741824. Après une coupure, il n'y a au plus qu'une partie à renvoyer. |
 | `Tidhold:Sync:MaximumPendingUploads` | `20` | Nombre de fichiers qu'un compte peut avoir en cours d'envoi. De 1 à 10000. Dès le début d'un envoi, la taille complète du fichier est réservée dans le quota. |
@@ -746,6 +748,9 @@ de votre application d'authentification. Si vous n'utilisez pas d'application d'
 qui remplace le code. Cette confirmation vaut pour la session en cours, pendant `ReauthenticationLifetime`. Une erreur
 compte comme un échec de connexion, pour la protection de la connexion comme pour fail2ban. Tous les autres
 administrateurs voient le changement dans leur fil d'activité.
+
+La même confirmation est demandée avant de nommer un administrateur, de réinitialiser les seconds facteurs de quelqu'un ou
+de créer un lien pour un nouveau mot de passe.
 
 Quel que soit le niveau du réglage, chaque changement et chaque retour à la valeur d'origine est inscrit au journal de
 sécurité, sous l'événement `setting-changed`. On y trouve l'administrateur, le réglage, l'ancienne valeur et la

@@ -12,7 +12,8 @@ Every value an administrator may need to change is a setting. Tidhold reads them
 
 Tidhold checks the settings when it starts. A missing or invalid value stops the start with a message that names the setting.
 
-Durations use the `[d.]hh:mm:ss` format: `00:01:00` is one minute, `365.00:00:00` is 365 days.
+Durations use the `[d.]hh:mm:ss` format: `00:01:00` is one minute, `365.00:00:00` is 365 days. In the administration, a
+duration without a colon is refused, since `60` alone means 60 days, and an interval or a timeout cannot exceed 24 days.
 
 ## Storage
 
@@ -424,7 +425,7 @@ WebDAV lets a computer or a phone app mount the files of the account's home as a
 | `Tidhold:Dav:MaximumAppPasswords` | `20` | App passwords one account may hold. At least 1. |
 | `Tidhold:Dav:NameMaximumLength` | `100` | Most characters of the name of an app password, between 1 and 200. |
 | `Tidhold:Dav:LastUsedUpdateInterval` | `00:05:00` | How often the last use of an app password is written, so a client that sends many requests does not write the database each time. Not negative. |
-| `Tidhold:Dav:MaximumListingEntries` | `10000` | Most entries a folder listing returns. WebDAV has no paging, so a larger folder shows its first entries only. At least 1. |
+| `Tidhold:Dav:MaximumListingEntries` | `10000` | Most entries a folder listing returns. WebDAV has no paging, so a larger folder is refused (status 507) rather than shown in part: a program that mirrors it would delete the rest. At least 1. |
 | `Tidhold:Dav:LockTimeout` | `01:00:00` | Lifetime of a lock: while it lasts, other clients and the web interface cannot change the locked entry. Clients renew it before it ends, and an abandoned lock ends with it. At least one second. |
 | `Tidhold:Dav:MaximumLocksPerAccount` | `1000` | Locks one account may hold at once. Past it, a new lock is refused with 503. At least 1. |
 | `Tidhold:Dav:Realm` | `Tidhold` | Name the client shows when it asks for the user name and app password. Printable ASCII without quotes or backslashes. |
@@ -439,7 +440,7 @@ A synchronisation client keeps a folder of a computer the same as the account's 
 | `Tidhold:Sync:JournalRetentionDays` | `90` | Days the journal is kept, between 1 and 3650. A computer switched off for longer lists every file again at its next visit. No file is lost or deleted for it. |
 | `Tidhold:Sync:MaximumChangesPerAnswer` | `1000` | Most changes one answer holds, between 1 and 100000. The client asks again for the rest. |
 | `Tidhold:Sync:KeepAliveInterval` | `00:00:30` | Time between two empty events that keep an idle stream open through the proxies. At least one second. |
-| `Tidhold:Sync:MaximumConcurrentListings` | `2` | Full lists of files one account may ask for at once, between 1 and 100. Each one reads every folder. More are refused with 429. |
+| `Tidhold:Sync:MaximumConcurrentListings` | `2` | Full lists of files one account may ask for at once, between 1 and 100. Each one reads every folder. As many comparisons of the content of a file may run besides. More are refused with 429. |
 | `Tidhold:Sync:MaximumJournalLines` | `100000` | Most changes the journal keeps for one account, between 100 and 10000000. The oldest go first, and a computer that missed them lists every file again. |
 | `Tidhold:Sync:MaximumPartBytes` | `33554432` | Largest part of a large file sent in several parts, in bytes, between 65536 and 1073741824. An interruption loses at most one part. |
 | `Tidhold:Sync:MaximumPendingUploads` | `20` | Files one account may have half sent at once, between 1 and 10000. Their full size counts against the storage quota from the start. |
@@ -592,6 +593,9 @@ over this file and over environment variables. Each setting has one of three lev
   as a failed sign-in for the sign-in protection and fail2ban. Each change appears in the activity feed of every other
   administrator.
 - **Plain.** Every other setting, changed without a new confirmation.
+
+The same confirmation is asked before an administrator gives someone the administrator role, resets their second factors or
+makes a link for a new password.
 
 Every change or reset made from the screen, at any level, is written to the security log as a `setting-changed` event,
 with the administrator, the setting and the old and new value. Passwords and tokens are never written.

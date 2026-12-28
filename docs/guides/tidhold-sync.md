@@ -59,7 +59,12 @@ you get from `Get-FileHash` on Windows or `sha256sum` on Linux. The
 5. Select **Link**.
 
 If the folder already holds files, nothing is deleted. Tidhold Sync compares both sides, sends what the server lacks and
-receives what the computer lacks. A file that differs between the two sides is kept twice.
+receives what the computer lacks. A file that differs between the two sides is kept twice. A file that is the same on both
+sides is only compared: the server gives a digest of its content, and nothing is downloaded. Two disks that were already
+copies of each other are therefore linked without moving their content again.
+
+You can choose a whole disk, such as `D:\`. The trash of the system and the folders Windows or Linux keeps on it are left
+out. The disk that holds Windows and your personal folder is refused.
 
 ## Synchronise other folders
 
@@ -162,6 +167,12 @@ sent again. This is always the case for a main folder that follows all your file
 
 Below, **Recent changes** lists the last files sent, received or deleted. **Hide** removes the list and stops updating it,
 which keeps the page short during a large synchronisation. **Show** brings it back up to date.
+
+A folder renamed or moved in Tidhold is renamed or moved on the computer too, without downloading it again. A file you had
+just added to its old place stays there, and is sent from there.
+
+A change is seen by the size and the date of a file. The rare programs that write in a file without changing either, such as
+VeraCrypt with its default settings, go unnoticed: make them change the date.
 
 Closing the window stops nothing. Tidhold Sync goes on behind its icon near the clock. To stop it for good, choose
 **Quit** in the menu of that icon or in the settings.
@@ -274,6 +285,8 @@ loginctl enable-linger
 
 The last command keeps the service running while you are not signed in. This version does not update itself: stop the
 service, replace the files with those of the new archive, then start it again.
+
+When the app password was revoked, make another one in Tidhold, then give it with `tidhold-sync password`.
 
 Do not use the application and `tidhold-sync` at the same time for the same account: the second one to start stops and
 says so.

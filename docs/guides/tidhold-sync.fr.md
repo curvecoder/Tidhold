@@ -62,7 +62,12 @@ liste.
 5. Cliquez sur **Relier**.
 
 Si le dossier contient déjà des fichiers, rien n'est supprimé. Tidhold Sync compare les deux côtés, envoie ce qui manque
-au serveur et reçoit ce qui manque à l'ordinateur. Un fichier différent des deux côtés est gardé en double.
+au serveur et reçoit ce qui manque à l'ordinateur. Un fichier différent des deux côtés est gardé en double. Un fichier
+identique n'est pas téléchargé : le serveur donne l'empreinte de son contenu, et l'ordinateur la compare à la sienne. Si vos
+deux disques étaient déjà la copie l'un de l'autre, les relier ne fait donc rien circuler de nouveau.
+
+Vous pouvez choisir un disque entier, comme `D:\`. La corbeille du système et les dossiers que Windows ou Linux y gardent
+sont laissés de côté. Le disque de Windows, qui contient aussi votre dossier personnel, est refusé.
 
 ## Synchroniser d'autres dossiers
 
@@ -173,6 +178,13 @@ déjà envoyés ne repartent pas. C'est toujours le cas d'un dossier principal q
 En dessous, **Changements récents** liste les derniers fichiers envoyés, reçus ou supprimés. Pendant une grosse
 synchronisation, vous pouvez cliquer sur **Masquer** : la liste disparaît et n'est plus mise à jour. **Afficher** la fait
 revenir avec les derniers changements.
+
+Quand un dossier est renommé ou déplacé dans Tidhold, il l'est aussi sur l'ordinateur, sans nouveau téléchargement. Si vous
+veniez d'ajouter un fichier à son ancien emplacement, ce fichier y reste et part de là.
+
+Tidhold Sync repère un fichier modifié à sa taille et à sa date. Quelques rares programmes écrivent dans un fichier sans
+changer ni l'une ni l'autre, comme VeraCrypt avec ses réglages d'origine. Ces modifications passent inaperçues : réglez le
+programme pour qu'il mette la date à jour.
 
 Fermer la fenêtre n'arrête rien. Tidhold Sync continue derrière son icône, près de l'horloge. Pour l'arrêter vraiment,
 choisissez **Quitter** dans le menu de cette icône ou dans les réglages.
@@ -288,6 +300,9 @@ loginctl enable-linger
 
 La dernière commande garde le service en marche quand vous n'êtes pas connecté. Cette version ne se met pas à jour toute
 seule : arrêtez le service, remplacez les fichiers par ceux de la nouvelle archive, puis relancez-le.
+
+Si le mot de passe d'application a été révoqué, créez-en un autre dans Tidhold, puis donnez-le avec
+`tidhold-sync password`.
 
 N'utilisez pas l'application et `tidhold-sync` en même temps sur le même compte : le second qui démarre s'arrête et le
 signale.

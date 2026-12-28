@@ -24,7 +24,8 @@ or the database copies written before a migration. Links found in the data are l
 
 Every copy is complete and can be browsed with any file manager. A file that has not changed since the previous copy
 is not copied again: both copies share it through a hard link, so it takes room once. A daily copy of a 500 GB photo
-library therefore takes the room of what changed that day.
+library therefore takes the room of what changed that day. When a check finds a damaged file in a copy, the next backup
+copies that file again instead of sharing it.
 
 ## Set a destination
 
@@ -130,6 +131,8 @@ manifest, unless you add `--force`.
 
 It also refuses to write to a storage location whose disk is not mounted, which it knows from the missing
 `.tidhold-location-…` file. If the old disk is lost and you restore to a new one, add `--force`.
+
+Once it has begun to put files back, a restore goes on to its end, even if you press Ctrl+C or lose the connection.
 
 Nothing is lost by a restore. What it replaces is moved to a `.tidhold-replaced-<time>` folder:
 

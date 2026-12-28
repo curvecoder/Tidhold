@@ -28,7 +28,7 @@ un lien dans les données, il l'ignore et ne le suit jamais.
 Vous pouvez ouvrir une copie avec n'importe quel gestionnaire de fichiers : tout y est. Elle n'occupe pourtant que la
 place de ce qui a changé depuis la précédente. Un fichier inchangé est partagé entre les deux copies par un lien
 physique, et n'est donc stocké qu'une fois. Pour une photothèque de 500 Go, la copie du jour ne pèse que les changements
-du jour.
+du jour. Si le contrôle trouve un fichier abîmé dans une copie, la sauvegarde suivante le recopie au lieu de le partager.
 
 ## Choisir une destination
 
@@ -145,6 +145,9 @@ Elle refuse de continuer dans deux cas. Pour passer outre, ajoutez `--force`.
 - La copie n'a pas passé sa vérification, ou n'a pas de manifeste.
 - Le disque d'un emplacement n'est pas monté : le fichier `.tidhold-location-…` y manque. Si l'ancien disque est perdu
   et que vous restaurez sur un disque neuf, c'est normal, et `--force` est la bonne réponse.
+
+Une fois qu'elle a commencé à remettre des fichiers, la restauration va jusqu'au bout, même si vous faites Ctrl+C ou si la
+connexion se coupe.
 
 Rien n'est perdu : ce que la restauration remplace part dans un dossier `.tidhold-replaced-<heure>`. Vous trouvez ce
 dossier :
