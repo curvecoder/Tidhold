@@ -20,18 +20,26 @@ public sealed class InstallableAppTests(TidholdE2EFixture fixture) : IClassFixtu
         await new HomePage(page).OpenAsync(fixture.BaseAddress);
 
         await Expect(page.Locator("link[rel='manifest']")).ToHaveAttributeAsync("href", "/manifest.webmanifest");
-        var manifest = await page.APIRequest.GetAsync(new Uri(fixture.BaseAddress, "/manifest.webmanifest").ToString());
+        var manifest = await ReadAsync(page, "/manifest.webmanifest");
         Assert.True(manifest.Ok);
-        Assert.StartsWith("application/manifest+json", manifest.Headers["content-type"], StringComparison.Ordinal);
-        using var document = JsonDocument.Parse(await manifest.TextAsync());
+        Assert.StartsWith("application/manifest+json", manifest.Type, StringComparison.Ordinal);
+        using var document = JsonDocument.Parse(manifest.Text);
         Assert.Equal("Tidhold", document.RootElement.GetProperty("name").GetString());
         foreach (var icon in document.RootElement.GetProperty("icons").EnumerateArray())
         {
-            var image = await page.APIRequest.GetAsync(new Uri(fixture.BaseAddress, icon.GetProperty("src").GetString()).ToString());
-            Assert.True(image.Ok, $"{icon.GetProperty("src").GetString()} must load");
+            var source = icon.GetProperty("src").GetString() ?? string.Empty;
+            Assert.True((await ReadAsync(page, source)).Ok, $"{source} must load");
         }
 
         await context.DisposeAsync();
+    }
+
+    // Read by the browser: the requests of Playwright itself do not trust the development certificate on Linux.
+    private static async Task<(bool Ok, string Type, string Text)> ReadAsync(IPage page, string path)
+    {
+        var answer = await page.EvaluateAsync<string[]>(
+            "async path => { const answer = await fetch(path); return [String(answer.ok), answer.headers.get('content-type') ?? '', await answer.text()] }", path);
+        return (string.Equals(answer[0], "true", StringComparison.Ordinal), answer[1], answer[2]);
     }
 
     [Fact]
