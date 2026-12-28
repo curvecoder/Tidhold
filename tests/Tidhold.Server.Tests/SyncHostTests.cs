@@ -213,9 +213,9 @@ public sealed class SyncHostTests : IDisposable
         (MainOf(host)?.Profile.Ignored ?? []).Should().ContainSingle();
 
         File.Move(FileOf("star\u0086.txt"), FileOf("star.txt"));
-        await UntilAsync(() => MainOf(host)?.Status?.State == SyncState.UpToDate);
 
-        (MainOf(host)?.Profile.Ignored ?? []).Should().BeEmpty();
+        // Without a window thread, this test can read the state a moment before the list that goes with it.
+        await UntilAsync(() => MainOf(host) is { Status.State: SyncState.UpToDate, Profile.Ignored.Count: 0 });
         await UntilAsync(() => SyncProfile.LoadAsync(Places.ProfileFile(SyncProfile.DefaultName), Token).GetAwaiter().GetResult() is { Ignored.Count: 0 });
     }
 
