@@ -136,6 +136,30 @@ the computer. Deleted without being cleared, they would be deleted in Tidhold to
 The choice is kept when you rename a folder above. If you rename the cleared entry itself, it is taken for a new one: clear
 it again.
 
+## Leave out files or folders by their name
+
+To leave out the same thing everywhere, open **Folders > Change** and use the **Exclusion filters**. Choose **Files** or
+**Folders**, write a name or a pattern, then select **Add**:
+
+| Filter | Leaves out |
+|---|---|
+| Files, `*.tmp` | Every file ending in `.tmp`. A folder of that name is still synchronised |
+| Folders, `node_modules` | Every folder of that name with its content, at any depth |
+| Folders, `/build` | Only the folder `build` at the first level |
+
+`*` stands for several characters and `?` for one. Capitals make no difference. A filter that begins with a folder, such
+as `work/*.key`, follows that folder when you rename it. A new folder starts with the filters of the main one that are
+simple names, and you may remove them. If you remove a filter, both sides are compared again and nothing is deleted.
+
+When you save, the application tells how many of the files you have just left out are still in Tidhold:
+
+- **Keep in Tidhold:** they stay on both sides, and no longer follow each other's changes.
+- **Move to the trash of Tidhold:** only the copies in Tidhold go. What was added or changed there meanwhile stays. The files on this computer stay. Another computer that
+  synchronises them deletes its copy too, unless it leaves them out as well.
+
+The question also comes for what you clear in the list. It never comes for files that others share with you, nor for what
+you had already left out.
+
 ## Between Linux and Windows
 
 Linux accepts names that Windows cannot store. Nothing is lost or overwritten: those files stay where they are, and the
@@ -255,6 +279,7 @@ To synchronise other folders, a single file, or to leave something out:
 tidhold-sync add ~/Photos Photos --without Drafts
 tidhold-sync add ~/Documents Papers --file "Passwords.kdbx"
 tidhold-sync leave-out ~/Photos Drafts/2025
+tidhold-sync leave-out ~/Photos --files-like "*.tmp" --folders-like Exports --trash-in-tidhold
 tidhold-sync change ~/Photos /mnt/disk/Photos
 tidhold-sync remove ~/Photos
 tidhold-sync list

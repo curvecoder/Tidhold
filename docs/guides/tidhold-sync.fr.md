@@ -144,6 +144,31 @@ supprimez-les de l'ordinateur. Supprimés sans avoir été décochés, ils le se
 Ce choix est gardé quand vous renommez un dossier situé au-dessus. En revanche, si vous renommez l'élément décoché
 lui-même, il est pris pour un nouveau : décochez-le de nouveau.
 
+## Laisser de côté des fichiers ou des dossiers selon leur nom
+
+Pour laisser la même chose de côté partout, ouvrez **Dossiers > Modifier** et utilisez les **Filtres d'exclusion**. Choisissez **Fichiers** ou
+**Dossiers**, écrivez un nom ou un motif, puis cliquez sur **Ajouter** :
+
+| Filtre | Ce qui est laissé de côté |
+|---|---|
+| Fichiers, `*.tmp` | Tous les fichiers qui se terminent par `.tmp`. Un dossier portant ce nom reste synchronisé |
+| Dossiers, `node_modules` | Tous les dossiers de ce nom avec leur contenu, où qu'ils soient |
+| Dossiers, `/build` | Seulement le dossier `build` du premier niveau |
+
+`*` remplace plusieurs caractères et `?` un seul. Les majuscules ne comptent pas. Un filtre qui commence par un dossier,
+comme `travail/*.key`, suit ce dossier quand vous le renommez. Un nouveau dossier reprend les filtres du dossier
+principal qui sont de simples noms. Vous pouvez les retirer. Si vous retirez un filtre, les deux côtés sont de nouveau comparés et rien n'est
+supprimé.
+
+À l'enregistrement, l'application indique combien de fichiers exclus à l'instant se trouvent encore dans Tidhold :
+
+- **Garder dans Tidhold :** ils restent des deux côtés, mais une modification faite d'un côté ne passe plus à l'autre.
+- **Mettre à la corbeille de Tidhold :** seules les copies de Tidhold partent. Ce qui y a été ajouté ou modifié entre-temps reste. Les fichiers de cet ordinateur restent. Un
+  autre ordinateur qui les synchronise supprime aussi sa copie, sauf s'il les exclut lui-même.
+
+La question vaut aussi pour ce que vous décochez dans la liste. Elle n'est jamais posée pour les fichiers que d'autres
+partagent avec vous, ni pour ce que vous aviez déjà exclu.
+
 ## Entre Linux et Windows
 
 Linux accepte des noms que Windows ne peut pas enregistrer. Rien n'est perdu ni écrasé : ces fichiers restent où ils
@@ -269,6 +294,7 @@ Pour synchroniser d'autres dossiers, un seul fichier, ou laisser quelque chose d
 tidhold-sync add ~/Photos Photos --without Brouillons
 tidhold-sync add ~/Documents Papiers --file "Mots de passe.kdbx"
 tidhold-sync leave-out ~/Photos Brouillons/2025
+tidhold-sync leave-out ~/Photos --files-like "*.tmp" --folders-like Exports --trash-in-tidhold
 tidhold-sync change ~/Photos /mnt/disque/Photos
 tidhold-sync remove ~/Photos
 tidhold-sync list

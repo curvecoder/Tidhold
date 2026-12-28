@@ -472,3 +472,10 @@
 - Files left alone: a link, a refused name and a file larger than the server allows have a reason of their own. A refused folder is named once, not each file below it.
 - An answer about deletions survives a lost connection. A round that did not compare everything keeps the files to check of the last one that did: restarting the server emptied the page before.
 - The first `verify` run on GitHub failed on one browser test, whose Playwright requests do not trust the development certificate on Linux. The browser reads the manifest itself now. To confirm at the next push.
+
+## 2026-12-28: lot T75 done
+
+- Exclusion filters per link, for files or for folders (ADR 0069): engine, window and command (`--files-like`, `--folders-like`).
+- The content of a link is shown without an inner limit of height. The page scrolls, and its buttons stay in sight. The folders of Tidhold are folded once a link has one.
+- Once more is left out, the window offers to put the copies of Tidhold in its trash (`--trash-in-tidhold` for the command).
+- What is left out no longer starts a round.
