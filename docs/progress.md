@@ -489,9 +489,15 @@
 - Scans, CodeQL and Semgrep: nothing new.
 - `v0.15.0` published on 2026-12-28. The twelve files were downloaded without signing in: checksums and signature are good.
 
-## 2026-12-28: lots T76 and T77 done (not released)
+## 2026-12-28: lots T76 and T77 done
 
 - Tidhold Sync: the files left alone are in a tree with check boxes (ADR 0070). Exclude makes filters after a confirmation, Ignore keeps the path and the reason in the link until a round no longer reports the file, and each line opens its folder.
 - The independent review found three serious defects before the commit: a folder replaced by a link was excluded as a file, a refused folder name came back at each round, and excluding one of two names that differ by case left out both. Fixed with tests.
 - `tidholdctl backup --disable` ends the backup alert. The status keeps since when, so a later copy that fails still alerts (ADR 0050).
 - `get-tidhold.sh` restarts the server once, and not at all when an update changes no drop-in (ADR 0051). `Test-Install.ps1` counts the restarts: to run on the archives of the next release.
+
+## 0.16.0 (2026-12-28)
+
+- Tests on Windows and Linux. The Linux run found that a second start of Tidhold Sync right after another one could leave the window closed. Corrected before the tag.
+- Archives tested: fresh install, update from 0.15.0 and rollback in Docker and in a Proxmox container, one start of the server per update, the backup alert before and after `tidholdctl backup --disable`, Office previews with the real LibreOffice, the Restart button with a second factor, a real synchronisation with filters. Not run: the Windows installer.
+- Scans, CodeQL and Semgrep: nothing new of medium severity or above. The complete blind review was not repeated: 0.15.0 had it, and the changes since then had their own independent review.
