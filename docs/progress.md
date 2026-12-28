@@ -501,3 +501,9 @@
 - Tests on Windows and Linux. The Linux run found that a second start of Tidhold Sync right after another one could leave the window closed. Corrected before the tag.
 - Archives tested: fresh install, update from 0.15.0 and rollback in Docker and in a Proxmox container, one start of the server per update, the backup alert before and after `tidholdctl backup --disable`, Office previews with the real LibreOffice, the Restart button with a second factor, a real synchronisation with filters. Not run: the Windows installer.
 - Scans, CodeQL and Semgrep: nothing new of medium severity or above. The complete blind review was not repeated: 0.15.0 had it, and the changes since then had their own independent review.
+
+## 2026-12-28: lots T78 to T80 done, blind review of the synchronisation engine
+
+- T78 (ADR 0071): lighter search for changes. T79 (ADR 0072): people chosen from a list. T80 (ADR 0019): filter of the trash.
+- Blind review before 0.17.0, limited to `src/Tidhold.Sync` and to the loss of data. One serious defect, reproduced and fixed: a disk that went away during a round (ADR 0071).
+- Known and left as it is: a file edited without a change of size or date is not seen (in the guide). A file renamed to an ignored name, or renamed and edited but refused by the server, leaves the server for its trash while the computer keeps it. Agreements outlive a change of `IgnoredNames`. Two folders that differ only by case are left out together on Linux.

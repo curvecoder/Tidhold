@@ -46,6 +46,9 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     /// </summary>
     public bool WasCutShort { get; private set; }
 
+    /// <summary>Notes that the disk of the folder went away during a round, which makes it as doubtful as a power cut.</summary>
+    public void NoteCut() => WasCutShort = true;
+
     /// <summary>Which files of the server the state is about: the whole home, or the folder an app password is limited to.</summary>
     public string? Space => ReadFact(SpaceKey);
 

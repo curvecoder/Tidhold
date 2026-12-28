@@ -20,6 +20,13 @@ Each change signalled by the system made Tidhold Sync read the whole folder and 
 - A link reads its target only for the entries the system marks as links. Asking it of every file opened them one by one, and took most of the time.
 - The limits of the deletions made without asking can be changed in the settings of the application. A higher limit also applies to the deletions that already wait.
 
+### A disk that goes away during a round (added on 2026-12-28)
+
+A blind review found that a disk pulled out during a round could lose its last writes while the database, on another disk,
+kept that they were made. An older version put back by the disk was then sent over the newer one of the server. A round now
+writes its mark in the folder even when it fails. When the folder is gone at its end, the state becomes as doubtful as after
+a power cut: nothing is deleted at the next round, and both versions of a file that differs are kept.
+
 ## Alternatives Considered
 
 ### Compare only the changed files too

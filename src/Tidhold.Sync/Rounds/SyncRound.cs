@@ -150,10 +150,29 @@ internal sealed partial class SyncRound(
         finally
         {
             meter.End();
+            MarkEnd();
         }
 
-        Mark();
+        executor.CheckFolder();
         return result;
+    }
+
+    // Also after a round that failed. A disk that goes away loses its last writes, while the database on another disk keeps
+    // that they were made: files would look deleted here, or older versions look like the work of the user. Such a disk comes
+    // back without this mark, unless it was already gone.
+    private void MarkEnd()
+    {
+        try
+        {
+            executor.CheckFolder();
+            Mark();
+            executor.CheckFolder();
+        }
+        catch (FolderUnavailableException exception)
+        {
+            LogDiskLost(exception);
+            database.NoteCut();
+        }
     }
 
     private List<SyncProblem> FindProblems(IReadOnlyDictionary<string, LocalEntry> local, IReadOnlyDictionary<string, RemoteEntry> remote, IReadOnlyList<string> unsent) =>
@@ -592,6 +611,9 @@ internal sealed partial class SyncRound(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The mark of the round could not be written in the folder. The synchronisation goes on.")]
     private partial void LogNotMarked(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The folder went away during the round. Nothing is deleted when it is back, and both versions of a file that differs are kept.")]
+    private partial void LogDiskLost(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The server no longer knows what this computer last saw, as after a restored backup. Nothing is deleted this time.")]
     private partial void LogServerForgot();

@@ -66,6 +66,60 @@ public sealed class AccidentTests
         fixture.Read().Should().ContainKeys("a.txt", "b.txt");
     }
 
+    // A disk that goes away may lose what it was told last, while the program and its database go on.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Round_WhenTheDiskGoesAwayAndLosesItsLastWrites_KeepsWhatTheServerHas(bool isServerLostFirst)
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Put("a.txt", "old");
+        await fixture.RunAsync();
+        fixture.Server.Put("a.txt", "the newest");
+        fixture.Server.Put("b.txt", "added");
+        fixture.Server.Put("c.txt", "last");
+        var away = fixture.Root + ".away";
+        var (requests, mark) = (0, string.Empty);
+        fixture.Server.Meanwhile = Interrupt;
+        var round = () => fixture.RunAsync();
+
+        await round.Should().ThrowAsync<Exception>();
+        if (isServerLostFirst)
+        {
+            Directory.Move(fixture.Root, away);
+            await round.Should().ThrowAsync<Exception>();
+        }
+
+        fixture.Server.Meanwhile = null;
+        Directory.Move(away, fixture.Root);
+        fixture.Folder.WriteMark(mark);
+        fixture.Write("a.txt", "old");
+        File.Delete(fixture.PathOf("b.txt"));
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        fixture.Server.Entries["a.txt"].Content.Should().Be("the newest");
+        fixture.Server.Entries.Should().ContainKey("b.txt");
+        fixture.Read().Should().ContainKey("b.txt");
+
+        void Interrupt()
+        {
+            if (++requests != 3)
+            {
+                fixture.Server.Meanwhile = Interrupt;
+                return;
+            }
+
+            mark = fixture.Folder.ReadMark() ?? string.Empty;
+            if (isServerLostFirst)
+            {
+                throw new Remote.ServerUnavailableException(Remote.ServerProblem.Unreachable, "The request failed.");
+            }
+
+            Directory.Move(fixture.Root, away);
+        }
+    }
+
     [Fact]
     public async Task Round_WhenTheFolderIsGoneAfterItsLastDownload_SaysSoRatherThanBlameTheFile()
     {
