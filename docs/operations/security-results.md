@@ -5,19 +5,19 @@
 This page shows what the security tests of Tidhold found, and what they cannot tell. To run them yourself, see
 [Run the security tests](security-tests.md).
 
-**Last version tested: 0.16.0, on 28 December 2026.** No known flaw of medium severity or above is left open.
+**Last version tested: 0.17.0, on 28 December 2026.** No known flaw of medium severity or above is left open.
 
 ## The server attacked from outside
 
 These tools attack a throwaway copy of Tidhold, with the rights of a signed-in administrator. All of them ran on version
-0.16.0.
+0.17.0.
 
 | Tool | What it does | Result |
 |---|---|---|
 | OWASP ZAP | Attacks the API routes, the interface and the page of a public link | Nothing medium or above |
 | Nuclei | Looks for known flaws and configuration mistakes | Nothing medium or above |
 | Schemathesis | Sends unexpected requests, valid or not, to each API route | Nothing medium or above |
-| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 36,396 requests, no defect |
+| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 35,773 requests, no defect |
 
 Before 0.13.0, the scan of Nuclei could stop halfway without saying so, and its results were then incomplete. It now goes
 to the end, and an empty report makes the test fail.
@@ -83,6 +83,12 @@ wrong moment, such as an update or a restore left half done. One finding was abo
 enough to name another administrator. Tidhold now asks for the password again. All the confirmed defects are
 **fixed in version 0.15.0**, except a few limits kept on purpose and listed in the [progress note](../progress.md).
 
+Before 0.17.0, a reviewer who did not know the project looked for any way Tidhold Sync could lose data. It found one serious
+flaw: when an external or network disk went away during a synchronisation and lost its last writes, an older version of a
+file could replace the newer one on the server. It is **fixed in version 0.17.0**. The rest of the code was not read again
+that way for this version.
+
+If your files are on such a disk and you run Tidhold Sync older than 0.17.0, update it.
 If you run a version older than 0.15.0, [update your server](installation.md).
 
 ## What these results do not tell

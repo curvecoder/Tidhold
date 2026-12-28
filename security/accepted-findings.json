@@ -18,6 +18,12 @@
       "reason": "False positive. DELETE /api/files removes the file the path names, so the first request of the scan deletes it and every later one answers 404: the two boolean probes compare a deletion with a 404, not two SQL results. The path never reaches SQL, the server has no raw SQL and EF Core parameterises every query."
     },
     {
+      "tool": "zap",
+      "id": "10062",
+      "where": "/api/collections/id",
+      "reason": "False positive. ZAP took twelve digits in a row for a card number. The route refuses the request with an error that holds no data: its only variable part is the traceId, random hexadecimal digits that change with each answer. Seen once, in the run of 2026-12-28 on 0.17.0."
+    },
+    {
       "tool": "schemathesis",
       "id": "ST301",
       "where": "after `DELETE /api/admin/users/{id}/api-tokens`",

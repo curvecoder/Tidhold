@@ -507,3 +507,9 @@
 - T78 (ADR 0071): lighter search for changes. T79 (ADR 0072): people chosen from a list. T80 (ADR 0019): filter of the trash.
 - Blind review before 0.17.0, limited to `src/Tidhold.Sync` and to the loss of data. One serious defect, reproduced and fixed: a disk that went away during a round (ADR 0071).
 - Known and left as it is: a file edited without a change of size or date is not seen (in the guide). A file renamed to an ignored name, or renamed and edited but refused by the server, leaves the server for its trash while the computer keeps it. Agreements outlive a change of `IgnoredNames`. Two folders that differ only by case are left out together on Linux.
+
+## 0.17.0 (2026-12-28)
+
+- Tests on Windows and Linux, the correction of the lost disk included.
+- Archives tested: fresh install, update from 0.16.0 and rollback in Docker and in a Proxmox container, one start of the server per update, Office previews with the real LibreOffice, the Restart button with a second factor, a real synchronisation through an HTTPS proxy. Not run: the Windows installer.
+- Scans: one alert of ZAP, a random identifier taken for a card number, accepted for its route only. CodeQL and Semgrep: no open result.
