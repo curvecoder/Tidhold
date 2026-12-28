@@ -2,8 +2,8 @@ using System.Security.Cryptography;
 
 namespace Tidhold.Ctl.Backups;
 
-/// <summary>A copied file, with the size and date its source had when it was copied.</summary>
-internal sealed record SampledFile(string Source, string Copy, long Length, DateTime LastWriteUtc);
+/// <summary>A copied file, with the size and date its source had when it was copied, and whether it is a link to the previous copy.</summary>
+internal sealed record SampledFile(string Source, string Copy, long Length, DateTime LastWriteUtc, bool IsLinked);
 
 /// <summary>
 /// Keeps an even random choice of the copied files without listing them all (reservoir sampling), so that the memory of a

@@ -77,11 +77,73 @@ public sealed class BackupWriterTests
     }
 
     [Fact]
+    public async Task Write_WhenAFileIsDeletedDuringTheBackup_LeavesItOutAndPasses()
+    {
+        using var fixture = new BackupFixture();
+        await fixture.BackUpAsync();
+        fixture.Linker.Before = existing =>
+        {
+            if (existing.EndsWith("map.txt", StringComparison.Ordinal))
+            {
+                File.Delete(Path.Combine(fixture.DefaultRoot, "ana", "trips", "map.txt"));
+                return false;
+            }
+
+            return true;
+        };
+
+        var written = await fixture.Writer.WriteAsync(Token);
+
+        written.Should().BeTrue("people go on using the server while it is copied: " + fixture.Output);
+        var copy = fixture.Catalog.List()[0];
+        Directory.GetFiles(copy.Path, "map.txt", SearchOption.AllDirectories).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Write_WhenTheDiskOfALocationGoesAwayDuringTheCopy_FailsTheCheck()
+    {
+        using var fixture = new BackupFixture();
+        fixture.MarkLocations();
+        await fixture.BackUpAsync();
+        fixture.Linker.Before = existing =>
+        {
+            if (existing.EndsWith("notes.txt", StringComparison.Ordinal))
+            {
+                File.Delete(BackupFixture.MarkerOf(fixture.DefaultRoot, BackupFixture.DefaultLocation));
+                File.Delete(Path.Combine(fixture.DefaultRoot, "ana", "trips", "map.txt"));
+            }
+
+            return true;
+        };
+
+        var written = await fixture.Writer.WriteAsync(Token);
+
+        written.Should().BeFalse("what the copy lacks was not deleted by anyone");
+        fixture.Output.ToString().Should().Contain("went away");
+    }
+
+    [Fact]
+    public async Task Write_WhenAFileOfThePreviousCopyWasDamagedOnItsDisk_CopiesItAgain()
+    {
+        using var fixture = new BackupFixture();
+        await fixture.BackUpAsync();
+        fixture.Linker.Corruption = "damaged";
+
+        var written = await fixture.Writer.WriteAsync(Token);
+
+        written.Should().BeTrue(fixture.Output.ToString());
+        fixture.Output.ToString().Should().Contain("copied again");
+        var copy = fixture.Catalog.List()[0];
+        var map = Directory.GetFiles(copy.Path, "map.txt", SearchOption.AllDirectories).Should().ContainSingle().Which;
+        (await File.ReadAllTextAsync(map, Token)).Should().Be("north");
+    }
+
+    [Fact]
     public async Task Write_WhenACopiedFileDiffersFromItsSource_FailsTheCheckAndRemovesNoOlderCopy()
     {
         using var fixture = new BackupFixture(copiesToKeep: 1);
         var first = await fixture.BackUpAsync();
-        fixture.Linker.Corruption = "damaged";
+        fixture.DamageTheNextCopy(first);
 
         var written = await fixture.Writer.WriteAsync(Token);
 

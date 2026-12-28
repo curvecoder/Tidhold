@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -21,7 +22,7 @@ if (Environment.GetEnvironmentVariable("TIDHOLDCTL_SETTINGS") is { Length: > 0 }
 }
 
 var configuration = settings.AddEnvironmentVariables().Build();
-using var services = ControlServices.Build(configuration, Console.Out);
+using var services = ControlServices.Build(configuration, new TerminalWriter(Console.Out));
 try
 {
     _ = services.GetRequiredService<IOptions<ReleasesOptions>>().Value;
@@ -49,12 +50,23 @@ Console.CancelKeyPress += (_, cancel) =>
     stop.Cancel();
 };
 
+// A closed SSH connection, or a machine that shuts down, stops the work the way Ctrl+C does: before a release is switched or
+// data restored, not in the middle of it.
+void StopOnSignal(PosixSignalContext signal)
+{
+    signal.Cancel = true;
+    stop.Cancel();
+}
+
+using var hangup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, StopOnSignal);
+using var termination = PosixSignalRegistration.Create(PosixSignal.SIGTERM, StopOnSignal);
+
 // Copies and restored files are written by the service account only (ADR 0050): they get its owner without a chown, and
 // a link planted in the data or the destination can never make root write elsewhere.
 var asRoot = OperatingSystem.IsLinux() && Environment.IsPrivilegedProcess;
 if (command.Verb == ControlVerb.Backup && asRoot)
 {
-    return await services.GetRequiredService<IServiceAccountRunner>().RunAsync(args, stop.Token).ConfigureAwait(false);
+    return await OrInterruptedAsync(() => services.GetRequiredService<IServiceAccountRunner>().RunAsync(args, stop.Token)).ConfigureAwait(false);
 }
 
 if (command.Verb is ControlVerb.Backup or ControlVerb.RestoreFiles)
@@ -67,6 +79,11 @@ if (command.Verb == ControlVerb.ImportNextcloudFiles)
 {
     // Its files go into a folder every account of the machine could otherwise read until they are sent.
     OwnerOnlyFiles.RestrictToOwner();
+}
+
+if (command.Verb is ControlVerb.Update or ControlVerb.Rollback && asRoot)
+{
+    OwnerOnlyFiles.AllowReading();
 }
 
 if (command.Verb == ControlVerb.RestoreFiles && asRoot)
@@ -83,7 +100,7 @@ if ((command.Verb is ControlVerb.Restore or ControlVerb.EnableBackups or Control
 
 if (command.Verb is ControlVerb.ImportNextcloud or ControlVerb.ImportNextcloudFiles)
 {
-    return await ImportNextcloudAsync(command, args, services, asRoot, stop.Token).ConfigureAwait(false);
+    return await OrInterruptedAsync(() => ImportNextcloudAsync(command, args, services, asRoot, stop.Token)).ConfigureAwait(false);
 }
 
 var deployer = services.GetRequiredService<ReleaseDeployer>();
@@ -122,6 +139,25 @@ catch (Exception exception) when (exception is IOException or UnauthorizedAccess
     // A file of the installation could not be read or written: say which, and let the administrator run status.
     await Console.Error.WriteLineAsync($"The operation stopped: {exception.Message} Run tidholdctl status to see where it stands.").ConfigureAwait(false);
     return 1;
+}
+
+catch (OperationCanceledException) when (stop.IsCancellationRequested)
+{
+    await services.GetRequiredService<TextWriter>().WriteLineAsync("Interrupted. Run tidholdctl status to see where it stands.").ConfigureAwait(false);
+    return 1;
+}
+
+async Task<int> OrInterruptedAsync(Func<Task<int>> work)
+{
+    try
+    {
+        return await work().ConfigureAwait(false);
+    }
+    catch (OperationCanceledException) when (stop.IsCancellationRequested)
+    {
+        await services.GetRequiredService<TextWriter>().WriteLineAsync("Interrupted.").ConfigureAwait(false);
+        return 1;
+    }
 }
 
 static async Task<int> UpdateToLatestAsync(ServiceProvider services, bool asRoot, CancellationToken cancellationToken)

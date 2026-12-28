@@ -86,12 +86,14 @@ internal sealed class BackupRestorer(
         {
             await RestoreDatabaseAsync(database, asideName, cancellationToken).ConfigureAwait(false);
             await output.WriteLineAsync($"Database restored from {copy.Name}.").ConfigureAwait(false);
+
+            // From here on nothing stops it: the database would describe files that were not put back.
             var keys = backups.Value.KeysDirectory;
             var copiedKeys = Path.Combine(copy.Path, BackupLayout.KeysFolder);
             if (Directory.Exists(copiedKeys))
             {
                 OwnerOnlyFiles.CreateDirectory(keys);
-                await ReportAsync("Keys", await TreeRestorer.RestoreAsync(copiedKeys, keys, Path.Combine(keys, asideName), cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+                await ReportAsync("Keys", await TreeRestorer.RestoreAsync(copiedKeys, keys, Path.Combine(keys, asideName), CancellationToken.None).ConfigureAwait(false)).ConfigureAwait(false);
             }
 
             foreach (var location in locations)
@@ -103,7 +105,7 @@ internal sealed class BackupRestorer(
                     continue;
                 }
 
-                var result = await TreeRestorer.RestoreAsync(copied, location.RootPath, Path.Combine(location.RootPath, asideName), cancellationToken).ConfigureAwait(false);
+                var result = await TreeRestorer.RestoreAsync(copied, location.RootPath, Path.Combine(location.RootPath, asideName), CancellationToken.None).ConfigureAwait(false);
                 await ReportAsync($"Files of {location.Name}", result).ConfigureAwait(false);
             }
         }

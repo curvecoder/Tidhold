@@ -71,6 +71,8 @@ internal sealed class BackupWriter(
                 return await FailAsync(destination, problem ?? "The copy stopped.", cancellationToken).ConfigureAwait(false);
             }
 
+            // Older copies are removed once this one passed: it must be on the disk by then, not only in memory.
+            OwnerOnlyFiles.FlushDisks();
             Directory.Move(partial, Path.Combine(destination, name));
             return await FinishAsync(destination, name, previous?.Name, manifest, cancellationToken).ConfigureAwait(false);
         }
@@ -133,6 +135,12 @@ internal sealed class BackupWriter(
             }
 
             totals = totals.Add(await CopyAsync(location.RootPath, copy, previous, Path.Combine(BackupLayout.FilesFolder, location.Id), sample, problems, cancellationToken).ConfigureAwait(false));
+
+            // A file gone during the copy is taken for a deleted one. When the whole disk went, all the rest looks deleted too.
+            if (!Directory.Exists(location.RootPath) || location.LacksItsDisk())
+            {
+                problems.Add($"The disk of the storage location {location.Name} ({location.RootPath}) went away during the copy: files are missing from this copy.");
+            }
         }
 
         if (!Directory.Exists(settings.KeysDirectory))
@@ -188,6 +196,11 @@ internal sealed class BackupWriter(
         if (totals.SkippedLinks > 0)
         {
             await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{totals.SkippedLinks} links found in the data were left out, never followed.")).ConfigureAwait(false);
+        }
+
+        if (manifest.Check.CopiedAgain > 0)
+        {
+            await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{manifest.Check.CopiedAgain} files damaged in the previous copy were copied again. The disk of {destination} may be failing: check it.")).ConfigureAwait(false);
         }
 
         if (!passed)

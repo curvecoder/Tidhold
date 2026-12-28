@@ -46,11 +46,12 @@ internal sealed class RestoreCoordinator(
         bool running;
         try
         {
-            restored = await runner.RunAsync(arguments, cancellationToken).ConfigureAwait(false) == 0;
+            // Not interrupted either: the server would start on a mix of the files it had and the restored ones.
+            restored = await runner.RunAsync(arguments, CancellationToken.None).ConfigureAwait(false) == 0;
         }
         finally
         {
-            // Ctrl+C ends the restore, not the service: the server starts again whatever happened.
+            // The server starts again whatever happened.
             running = await StartAsync(CancellationToken.None).ConfigureAwait(false);
         }
 

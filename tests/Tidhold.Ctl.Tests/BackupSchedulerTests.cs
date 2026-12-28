@@ -45,7 +45,7 @@ public sealed class BackupSchedulerTests
         enabled.Should().BeTrue(fixture.Output.ToString());
         var systemd = fixture.Backups.Value.SystemdDirectory;
         (await File.ReadAllTextAsync(Path.Combine(systemd, "tidhold-backup.timer.d", "schedule.conf"), Token)).Should().Be("[Timer]\nOnCalendar=\nOnCalendar=*-*-* 03:30:00\n");
-        (await File.ReadAllTextAsync(Path.Combine(systemd, "tidhold-backup.service.d", "destination.conf"), Token)).Should().Be($"[Service]\nReadWritePaths={fixture.Destination}\n");
+        (await File.ReadAllTextAsync(Path.Combine(systemd, "tidhold-backup.service.d", "destination.conf"), Token)).Should().Be($"[Service]\nReadWritePaths=-{fixture.Destination}\n");
         commands.Run.Should().Equal(
             $"{fixture.Backups.Value.SystemctlPath} daemon-reload",
             $"{fixture.Backups.Value.SystemctlPath} enable --now tidhold-backup.timer");

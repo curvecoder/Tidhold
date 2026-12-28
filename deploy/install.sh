@@ -5,6 +5,9 @@
 # tidholdctl install and check the release. Later releases are installed with: /opt/tidhold/bin/tidholdctl update <archive>
 set -eu
 
+# The account of the server reads what root installs, whatever the umask of this root.
+umask 022
+
 archive=${1:?Give the path of the release archive. SHA256SUMS.txt and SHA256SUMS.txt.sig must be beside it.}
 here=$(dirname -- "$(readlink -f -- "$0")")
 release=$(dirname -- "$here")

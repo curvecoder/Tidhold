@@ -49,6 +49,33 @@ internal static class OwnerOnlyFiles
         }
     }
 
+    /// <summary>
+    /// Sets the usual umask, 022, for the commands that install a release. A root whose own umask is 027 or 077 would
+    /// otherwise install files the account of the server cannot read, and every update would fail its checks.
+    /// </summary>
+    public static void AllowReading()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            _ = SetMask(ReadableMask);
+        }
+    }
+
+    /// <summary>Writes what the system still holds in memory to every disk, on Linux.</summary>
+    public static void FlushDisks()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            FlushAll();
+        }
+    }
+
+    [DllImport("libc", EntryPoint = "sync")]
+    private static extern void FlushAll();
+
+    // 022: no writing for the group and the others.
+    private const uint ReadableMask = 0x12;
+
     // 077: no right for the group and the others.
     private const uint OwnerOnlyMask = 0x3F;
 

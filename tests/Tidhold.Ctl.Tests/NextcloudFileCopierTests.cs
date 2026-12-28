@@ -40,6 +40,22 @@ public sealed class NextcloudFileCopierTests : IDisposable
     }
 
     [Fact]
+    public async Task CopyAsync_WhenTheConnectionIsLostDuringAFile_ReportsItAndCopiesTheOthers()
+    {
+        await WriteResultAsync(created: false);
+        nextcloud.AddFile("a-film.mp4", "film", Modified);
+        nextcloud.AddFile("notes.txt", "hello", Modified);
+        nextcloud.BrokenDownloads.Add("a-film.mp4");
+
+        var copied = await Copier().CopyAsync(Server(), Token, Cancellation);
+
+        copied.Should().BeFalse();
+        output.ToString().Should().Contain("a-film.mp4");
+        File.Exists(Path.Combine(Home, "notes.txt")).Should().BeTrue();
+        Directory.GetFiles(Home).Should().ContainSingle("no half file is left");
+    }
+
+    [Fact]
     public async Task CopyAsync_WhenTheAccountExisted_PrintsNoLink()
     {
         await WriteResultAsync(created: false);

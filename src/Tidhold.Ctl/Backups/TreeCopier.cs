@@ -44,6 +44,11 @@ internal sealed class TreeCopier(IFileLinker linker)
         {
             entries = source.EnumerateFileSystemInfos().GetEnumerator();
         }
+        catch (DirectoryNotFoundException) when (!isRoot)
+        {
+            // The folder was deleted since its parent was listed, as a file can be.
+            return;
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             walk.Problems.Add($"{source.FullName} could not be read: {exception.Message}");
@@ -97,12 +102,23 @@ internal sealed class TreeCopier(IFileLinker linker)
 
     private async Task CopyFileAsync(FileInfo source, string target, string? previous, Walk walk, CancellationToken cancellationToken)
     {
-        var (length, written) = (source.Length, source.LastWriteTimeUtc);
-        var sampled = new SampledFile(source.FullName, target, length, written);
+        var length = 0L;
+        DateTime written;
+        try
+        {
+            (length, written) = (source.Length, source.LastWriteTimeUtc);
+        }
+        catch (FileNotFoundException)
+        {
+            // Deleted since the folder was listed. The server keeps running during the backup: this copy describes a moment
+            // when the file was already gone.
+            return;
+        }
+
         if (previous is not null && IsUnchanged(previous, length, written) && linker.TryLink(previous, target))
         {
             walk.Count(length, copied: false);
-            walk.Sample.Offer(sampled);
+            walk.Sample.Offer(new SampledFile(source.FullName, target, length, written, IsLinked: true));
             return;
         }
 
@@ -120,6 +136,11 @@ internal sealed class TreeCopier(IFileLinker linker)
 
             File.SetLastWriteTimeUtc(target, written);
         }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException && !File.Exists(source.FullName))
+        {
+            // Deleted meanwhile, as above.
+            return;
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The file is left out of this copy and named in its problems, which fail the check: the copy is incomplete.
@@ -129,7 +150,7 @@ internal sealed class TreeCopier(IFileLinker linker)
         }
 
         walk.Count(length, copied: true);
-        walk.Sample.Offer(sampled);
+        walk.Sample.Offer(new SampledFile(source.FullName, target, length, written, IsLinked: false));
     }
 
     private static bool IsUnchanged(string previous, long length, DateTime written)

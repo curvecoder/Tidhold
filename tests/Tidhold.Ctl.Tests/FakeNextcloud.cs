@@ -52,6 +52,9 @@ internal sealed class FakeNextcloud : HttpMessageHandler
 
     public List<string> Requests { get; } = [];
 
+    /// <summary>Files whose download breaks after its first byte, as a lost connection does.</summary>
+    public HashSet<string> BrokenDownloads { get; } = new(StringComparer.Ordinal);
+
     /// <summary>When set, the bytes every PROPFIND answers, in place of a listing, to stand for a broken or hostile server.</summary>
     public byte[]? PropFindAnswer { get; init; }
 
@@ -202,6 +205,11 @@ internal sealed class FakeNextcloud : HttpMessageHandler
     private HttpResponseMessage Download(string local)
     {
         var path = local[$"remote.php/dav/files/{AccountId}/".Length..];
+        if (BrokenDownloads.Contains(path))
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new LostConnectionStream()) };
+        }
+
         return Files.TryGetValue(path, out var file)
             ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(file.Content) }
             : new HttpResponseMessage(HttpStatusCode.NotFound);
@@ -236,4 +244,13 @@ internal sealed class FakeNextcloud : HttpMessageHandler
 
     private static HttpResponseMessage Text(string text, string mediaType) =>
         new(HttpStatusCode.OK) { Content = new StringContent(text, Encoding.UTF8, mediaType) };
+
+    private sealed class LostConnectionStream : MemoryStream
+    {
+        public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken) => Task.FromException(Lost());
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => ValueTask.FromException<int>(Lost());
+
+        private static HttpIOException Lost() => new(HttpRequestError.ResponseEnded, "The response ended prematurely.");
+    }
 }

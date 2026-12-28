@@ -111,8 +111,7 @@ public sealed class BackupRestorerTests
     public async Task Restore_WhenTheCopyFailedItsCheck_RefusesAndChangesNothing()
     {
         using var fixture = new BackupFixture();
-        await fixture.BackUpAsync();
-        fixture.Linker.Corruption = "damaged";
+        fixture.DamageTheNextCopy(await fixture.BackUpAsync());
         await fixture.Writer.WriteAsync(Token);
         var failed = fixture.Catalog.List()[0].Name;
         File.Delete(Path.Combine(fixture.PhotosRoot, "ben", "beach.jpg"));
@@ -128,8 +127,7 @@ public sealed class BackupRestorerTests
     public async Task Restore_WhenACopyThatFailedItsCheckIsForced_PutsItBack()
     {
         using var fixture = new BackupFixture();
-        await fixture.BackUpAsync();
-        fixture.Linker.Corruption = "damaged";
+        fixture.DamageTheNextCopy(await fixture.BackUpAsync());
         await fixture.Writer.WriteAsync(Token);
         var failed = fixture.Catalog.List()[0].Name;
         File.Delete(Path.Combine(fixture.PhotosRoot, "ben", "beach.jpg"));

@@ -216,6 +216,12 @@ internal sealed class NextcloudFileCopier(IOptions<MigrationOptions> options, IO
             // A file of that name appeared during the copy, written in Tidhold meanwhile: it wins, as any file already there.
             report.Kept.Add($"{shown}: kept as it is in Tidhold, which holds a different file of that name.");
         }
+        catch (Exception exception) when (exception is HttpRequestException or IOException || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            // The connection was lost, or the disk refused the file. The others are tried, and running the import again copies
+            // what is missing.
+            report.Failed.Add($"{shown}: {exception.Message}");
+        }
         finally
         {
             File.Delete(temporary);

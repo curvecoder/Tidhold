@@ -109,8 +109,11 @@ internal sealed class ControlFixture : IDisposable
     {
         public HashSet<string> BrokenVersions { get; } = new(StringComparer.Ordinal);
 
-        public Task<IReadOnlyList<string>> CheckAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<string>>(layout.Current is { } current && BrokenVersions.Contains(current.Value) ? ["/health/ready answered 503."] : []);
+        public Task<IReadOnlyList<string>> CheckAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult<IReadOnlyList<string>>(layout.Current is { } current && BrokenVersions.Contains(current.Value) ? ["/health/ready answered 503."] : []);
+        }
 
         public Task<bool> IsReadyAsync(CancellationToken cancellationToken) => Task.FromResult(true);
     }

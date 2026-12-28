@@ -15,6 +15,9 @@
 #   TIDHOLD_APT_WAIT       seconds to wait while another program uses apt, 300 by default
 set -eu
 
+# The account of the server reads what root installs, whatever the umask of this root.
+umask 022
+
 repository=${TIDHOLD_REPOSITORY:-curvecoder/Tidhold}
 version=${TIDHOLD_VERSION:-latest}
 office=${TIDHOLD_OFFICE:-ask}

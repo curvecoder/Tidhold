@@ -14,7 +14,10 @@ internal sealed class DatabaseRestorer(IOptions<ReleasesOptions> options, TimePr
     // SQLite's write-ahead log and shared memory: left in place, SQLite would replay the newer log onto the restored file.
     private static readonly string[] Companions = ["-wal", "-shm"];
 
-    /// <summary>The newest backup written at or after <paramref name="sinceUtc"/>, or null.</summary>
+    /// <summary>
+    /// The first backup written at or after <paramref name="sinceUtc"/>, or null. A release that failed to start and was
+    /// started again wrote several, and only the first holds the database as the previous release left it.
+    /// </summary>
     public string? FindBackupSince(DateTime sinceUtc)
     {
         var folder = options.Value.BackupDirectory;
@@ -22,7 +25,7 @@ internal sealed class DatabaseRestorer(IOptions<ReleasesOptions> options, TimePr
             ? Directory.EnumerateFiles(folder, BackupPattern)
                 .Select(file => (File: file, Written: File.GetLastWriteTimeUtc(file)))
                 .Where(entry => entry.Written >= sinceUtc)
-                .OrderByDescending(entry => entry.Written)
+                .OrderBy(entry => entry.Written)
                 .Select(entry => entry.File)
                 .FirstOrDefault()
             : null;
@@ -50,10 +53,12 @@ internal sealed class DatabaseRestorer(IOptions<ReleasesOptions> options, TimePr
     }
 
     /// <summary>
-    /// Sets the database and its log aside, then writes the backup into the database file. When that fails, the database and
-    /// its log go back as they were.
+    /// Writes the backup beside the database, then puts it in its place in one step. The database in use is whole at every
+    /// moment, so a machine that loses power meanwhile starts on the old one or on the restored one, never on half of each.
+    /// After a crash of the server, its last changes may still be in the log, which is set aside an instant before: a power cut
+    /// at that instant leaves the old database without them, and they are in the file whose name ends with the time.
     /// </summary>
-    /// <returns>The name of the database file that was set aside.</returns>
+    /// <returns>The name of the copy of the database that was replaced.</returns>
     public string Restore(string backup)
     {
         using var source = Backups.NoFollowFile.OpenRegular(backup, long.MaxValue)
@@ -66,49 +71,54 @@ internal sealed class DatabaseRestorer(IOptions<ReleasesOptions> options, TimePr
     {
         var database = options.Value.DatabaseFile;
         var suffix = $".replaced-{timeProvider.GetUtcNow():yyyyMMdd-HHmmss}";
-        var aside = database + suffix;
-
-        // Written into the existing file rather than replacing it, so that its owner and mode, those of the server's
-        // account, stay as they are. FindLinkProblem has checked that it is not a link. Opened first: a file that cannot be
-        // written stops the restore before anything moved.
-        var existed = File.Exists(database);
-        using var target = new FileStream(database, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read);
-        if (existed)
-        {
-            File.Copy(database, aside);
-        }
-
+        var incoming = $"{database}.restoring-{Guid.NewGuid():N}";
         var moved = new List<string>();
         try
         {
+            WriteBeside(source, incoming, database);
+            if (File.Exists(database))
+            {
+                File.Copy(database, database + suffix);
+            }
+
             foreach (var companion in Companions.Where(companion => File.Exists(database + companion)))
             {
                 File.Move(database + companion, database + companion + suffix);
                 moved.Add(companion);
             }
 
-            Overwrite(target, source);
+            File.Move(incoming, database, overwrite: true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            PutBack(target, existed ? aside : null, database, suffix, moved, exception);
+            File.Delete(incoming);
+            PutBack(database, suffix, moved, exception);
             throw;
         }
 
-        return Path.GetFileName(aside);
+        return Path.GetFileName(database + suffix);
     }
 
-    // The log belongs to the database it was written for: SQLite needs both back, or changes the log holds would be lost.
-    private static void PutBack(FileStream target, string? aside, string database, string suffix, List<string> moved, Exception cause)
+    // On the disk before it takes the place of the database, with the owner and mode the server's account needs.
+    private static void WriteBeside(Stream source, string incoming, string database)
+    {
+        var existed = File.Exists(database);
+        using var target = Backups.OwnerOnlyFiles.CreateNew(incoming);
+        source.CopyTo(target);
+        FileOwner.Copy(existed ? database : Path.GetDirectoryName(database) ?? database, target.SafeFileHandle);
+        if (existed && !OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(target.SafeFileHandle, File.GetUnixFileMode(database));
+        }
+
+        target.Flush(flushToDisk: true);
+    }
+
+    // The log belongs to the database it was written for: without it, the last changes would be lost.
+    private static void PutBack(string database, string suffix, List<string> moved, Exception cause)
     {
         try
         {
-            // Without a copy there was no database: what was written of the new one is emptied, and the server creates its own.
-            using (var previous = aside is null ? Stream.Null : File.OpenRead(aside))
-            {
-                Overwrite(target, previous);
-            }
-
             foreach (var companion in moved)
             {
                 File.Move(database + companion + suffix, database + companion);
@@ -117,16 +127,8 @@ internal sealed class DatabaseRestorer(IOptions<ReleasesOptions> options, TimePr
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             throw new DatabaseNotPutBackException(
-                $"{cause.Message} The previous database could not be put back either: {exception.Message} It is whole in the files named {Path.GetFileName(database)}*{suffix}. Copy them back under their names, then start the server.",
+                $"{cause.Message} The log of the database could not be put back either: {exception.Message} It is in the files named {Path.GetFileName(database)}-*{suffix}. Rename them without this ending, then start the server.",
                 exception);
         }
-    }
-
-    private static void Overwrite(FileStream target, Stream content)
-    {
-        target.SetLength(0);
-        target.Position = 0;
-        content.CopyTo(target);
-        target.Flush(flushToDisk: true);
     }
 }

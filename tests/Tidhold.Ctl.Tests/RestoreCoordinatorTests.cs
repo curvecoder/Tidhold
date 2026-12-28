@@ -28,8 +28,7 @@ public sealed class RestoreCoordinatorTests
     {
         using var backups = new BackupFixture();
         using var control = new ControlFixture();
-        await backups.BackUpAsync();
-        backups.Linker.Corruption = "damaged";
+        backups.DamageTheNextCopy(await backups.BackUpAsync());
         await backups.Writer.WriteAsync(Token);
         var failed = backups.Catalog.List()[0].Name;
         var runner = new ScriptedServiceAccount(exitCode: 0);
@@ -47,8 +46,7 @@ public sealed class RestoreCoordinatorTests
     {
         using var backups = new BackupFixture();
         using var control = new ControlFixture();
-        await backups.BackUpAsync();
-        backups.Linker.Corruption = "damaged";
+        backups.DamageTheNextCopy(await backups.BackUpAsync());
         await backups.Writer.WriteAsync(Token);
         var failed = backups.Catalog.List()[0].Name;
         var runner = new ScriptedServiceAccount(exitCode: 0);
@@ -89,7 +87,7 @@ public sealed class RestoreCoordinatorTests
     }
 
     [Fact]
-    public async Task Restore_WhenItIsInterrupted_StillStartsTheServerAgain()
+    public async Task Restore_WhenCtrlCIsPressedOnceItHasBegun_GoesOnToItsEnd()
     {
         using var backups = new BackupFixture();
         using var control = new ControlFixture();
@@ -97,9 +95,9 @@ public sealed class RestoreCoordinatorTests
         var copy = await backups.BackUpAsync();
         var runner = new ScriptedServiceAccount(exitCode: 0) { Meanwhile = interruption.Cancel };
 
-        var restore = () => Coordinator(backups, control, runner).RestoreAsync(copy, force: false, interruption.Token);
+        var restored = await Coordinator(backups, control, runner).RestoreAsync(copy, force: false, interruption.Token);
 
-        await restore.Should().ThrowAsync<OperationCanceledException>();
+        restored.Should().BeTrue("the server would start on a mix of old and restored files");
         control.Service.Actions.Should().Equal(ServiceAction.Stop, ServiceAction.Start);
     }
 

@@ -139,6 +139,21 @@ internal sealed class BackupFixture : IDisposable
         folder.Delete();
     }
 
+    /// <summary>
+    /// Makes the next copy fail its check: a file copied in that backup, not linked, no longer holds what was written, so the
+    /// disk cannot be trusted. <paramref name="previous"/> is the copy it links to.
+    /// </summary>
+    public void DamageTheNextCopy(string previous) => Linker.Before = existing =>
+    {
+        if (existing.EndsWith("key-1.xml", StringComparison.Ordinal))
+        {
+            var copies = Directory.GetFiles(Destination, "notes.txt", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.None });
+            File.WriteAllText(copies.Single(copy => !copy.Contains(previous, StringComparison.Ordinal)), "damaged");
+        }
+
+        return !existing.EndsWith("notes.txt", StringComparison.Ordinal);
+    };
+
     /// <summary>Adds what a server that marks its disks writes: the column, and the file of each location.</summary>
     public void MarkLocations()
     {
@@ -167,8 +182,16 @@ internal sealed class BackupFixture : IDisposable
         /// <summary>When set, a linked file gets this content instead, as a disk that damaged the copy would.</summary>
         public string? Corruption { get; set; }
 
+        /// <summary>Runs before each link, and tells whether the link can be made.</summary>
+        public Func<string, bool> Before { get; set; } = _ => true;
+
         public bool TryLink(string existing, string link)
         {
+            if (!Before(existing))
+            {
+                return false;
+            }
+
             Links.Add((existing, link));
             if (Corruption is { } damaged)
             {

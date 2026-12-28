@@ -76,6 +76,7 @@ internal sealed record BackupTotals(long Files, long Bytes, long CopiedFiles, lo
 /// <summary>
 /// The check of a copy: <c>PRAGMA integrity_check</c> on the copied database, and the hash of a sample of files compared
 /// with their source. <paramref name="Problems"/> is empty when it passed. <paramref name="ProblemCount"/> counts every
-/// problem, the ones left out of the list included.
+/// problem, the ones left out of the list included. <paramref name="CopiedAgain"/> counts the files found damaged in the
+/// previous copy and copied anew instead of linked.
 /// </summary>
-internal sealed record BackupCheck(bool Passed, string DatabaseIntegrity, int SampledFiles, IReadOnlyList<string> Problems, int ProblemCount);
+internal sealed record BackupCheck(bool Passed, string DatabaseIntegrity, int SampledFiles, IReadOnlyList<string> Problems, int ProblemCount, int CopiedAgain = 0);

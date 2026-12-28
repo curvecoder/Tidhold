@@ -356,6 +356,36 @@ public sealed class ReleaseDeployerTests
     }
 
     [Fact]
+    public async Task Rollback_WhenTheReleaseStartedSeveralTimes_PutsBackTheBackupOfItsFirstStart()
+    {
+        using var fixture = new ControlFixture();
+        await fixture.InstallAsync("1.0.0", "1.1.0");
+        await File.WriteAllTextAsync(fixture.Options.Value.DatabaseFile, "schema 2", Token);
+        Backup(fixture, "tidhold-20261219-100230-000.db", "schema 1", fixture.Clock.GetUtcNow().AddSeconds(5));
+        Backup(fixture, "tidhold-20261219-100240-000.db", "half of schema 2", fixture.Clock.GetUtcNow().AddSeconds(15));
+
+        var rolledBack = await fixture.Deployer.RollbackAsync(restoreDatabase: true, Token);
+
+        rolledBack.Should().BeTrue(fixture.Output.ToString());
+        (await File.ReadAllTextAsync(fixture.Options.Value.DatabaseFile, Token)).Should().Be("schema 1");
+    }
+
+    [Fact]
+    public async Task Update_WhenItIsInterruptedDuringTheRestart_StillChecksTheReleaseAndReturnsFromABrokenOne()
+    {
+        using var fixture = new ControlFixture();
+        await fixture.InstallAsync("1.0.0");
+        fixture.Probe.BrokenVersions.Add("1.1.0");
+        using var interruption = new CancellationTokenSource();
+        fixture.Service.During = _ => interruption.Cancel();
+
+        var updated = await fixture.Deployer.UpdateAsync(fixture.Archive("1.1.0"), interruption.Token);
+
+        updated.Should().BeFalse();
+        fixture.Layout.Current.Should().Be(ReleaseVersion.TryParse("1.0.0"), "a release nobody checked must not stay in use");
+    }
+
+    [Fact]
     public async Task Rollback_WhenNoBackupWasWrittenSinceTheSwitch_RefusesToRestoreTheDatabase()
     {
         using var fixture = new ControlFixture();
@@ -450,7 +480,8 @@ public sealed class ReleaseDeployerTests
         await fixture.InstallAsync("1.0.0", "1.1.0");
         var database = fixture.Options.Value.DatabaseFile;
         await File.WriteAllTextAsync(database, "schema 2", Token);
-        File.SetAttributes(database, FileAttributes.ReadOnly);
+        // Takes the name the database in use would be set aside under.
+        var taken = Directory.CreateDirectory($"{database}.replaced-{fixture.Clock.GetUtcNow():yyyyMMdd-HHmmss}");
         Backup(fixture, "tidhold-20261219-100230-000.db", "schema 1", fixture.Clock.GetUtcNow().AddSeconds(5));
 
         try
@@ -464,7 +495,7 @@ public sealed class ReleaseDeployerTests
         }
         finally
         {
-            File.SetAttributes(database, FileAttributes.Normal);
+            taken.Delete();
         }
     }
 

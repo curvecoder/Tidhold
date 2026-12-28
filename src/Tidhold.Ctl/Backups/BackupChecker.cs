@@ -17,7 +17,7 @@ internal static class BackupChecker
             problems.Add($"The copied database fails its integrity check: {integrity}");
         }
 
-        var compared = 0;
+        var (compared, copiedAgain) = (0, 0);
         foreach (var file in sample.Files)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -28,14 +28,24 @@ internal static class BackupChecker
             }
 
             compared++;
-            if (await DiffersAsync(file, cancellationToken).ConfigureAwait(false) is { } difference)
+            if (await DiffersAsync(file, cancellationToken).ConfigureAwait(false) is not { } difference)
             {
-                problems.Add(difference);
+                continue;
             }
+
+            // The disk damaged the file of an older copy, which this one only links to. Linked again each time, it would make
+            // every later backup fail its check. Copied anew, only the older copies keep the damage.
+            if (file.IsLinked && await CopyAgainAsync(file, cancellationToken).ConfigureAwait(false))
+            {
+                copiedAgain++;
+                continue;
+            }
+
+            problems.Add(difference);
         }
 
         var listed = problems.ToList();
-        return new BackupCheck(problems.IsEmpty, integrity, compared, listed, problems.Count);
+        return new BackupCheck(problems.IsEmpty, integrity, compared, listed, problems.Count, copiedAgain);
     }
 
     private static async Task<string?> DiffersAsync(SampledFile file, CancellationToken cancellationToken)
@@ -50,6 +60,34 @@ internal static class BackupChecker
         {
             return $"{file.Copy} could not be compared with its source: {exception.Message}";
         }
+    }
+
+    /// <summary>Replaces a link by a copy of the source, and tells whether it now matches.</summary>
+    private static async Task<bool> CopyAgainAsync(SampledFile file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            File.Delete(file.Copy);
+            var source = new FileStream(file.Source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await using (source.ConfigureAwait(false))
+            {
+                var copy = OwnerOnlyFiles.CreateNew(file.Copy, readOnly: !OwnerOnlyFiles.IsWritableByOwner(file.Source));
+                await using (copy.ConfigureAwait(false))
+                {
+                    await source.CopyToAsync(copy, cancellationToken).ConfigureAwait(false);
+                    copy.Flush(flushToDisk: true);
+                }
+            }
+
+            File.SetLastWriteTimeUtc(file.Copy, file.LastWriteUtc);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The difference found before is reported, and fails the check.
+            return false;
+        }
+
+        return await DiffersAsync(file, cancellationToken).ConfigureAwait(false) is null;
     }
 
     private static async Task<byte[]> HashAsync(string path, CancellationToken cancellationToken)

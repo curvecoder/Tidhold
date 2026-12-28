@@ -24,19 +24,23 @@ public sealed class DatabaseRestorerTests
         (await File.ReadAllTextAsync(database + "-wal", Token)).Should().Be("its log");
     }
 
+    // A machine that loses power runs no code to put anything back: the database in use must be whole at every moment.
     [Fact]
-    public async Task RestoreFrom_WhenThePreviousDatabaseCannotComeBackEither_SaysThatTheServerMustStayStopped()
+    public async Task RestoreFrom_WhileTheBackupIsBeingWritten_LeavesTheDatabaseInUseWhole()
     {
         using var fixture = new ControlFixture();
         var database = fixture.Options.Value.DatabaseFile;
         await File.WriteAllTextAsync(database, "the database in use", Token);
+        var meanwhile = string.Empty;
         using var broken = new BrokenStream();
-        broken.Failing = () => Directory.EnumerateFiles(Path.GetDirectoryName(database) ?? ".", "*.replaced-*").ToList().ForEach(File.Delete);
+        broken.Failing = () => meanwhile = ReadShared(database);
         var restorer = new DatabaseRestorer(fixture.Options, fixture.Clock);
 
         var restore = () => restorer.RestoreFrom(broken);
 
-        restore.Should().Throw<DatabaseNotPutBackException>().WithMessage("The disk failed.*");
+        restore.Should().Throw<IOException>().WithMessage("The disk failed.");
+        meanwhile.Should().Be("the database in use");
+        Directory.GetFiles(Path.GetDirectoryName(database) ?? ".").Should().Equal(database);
     }
 
     [Fact]
@@ -49,7 +53,13 @@ public sealed class DatabaseRestorerTests
         var restore = () => restorer.RestoreFrom(broken);
 
         restore.Should().Throw<IOException>().WithMessage("The disk failed.");
-        new FileInfo(fixture.Options.Value.DatabaseFile).Length.Should().Be(0);
+        File.Exists(fixture.Options.Value.DatabaseFile).Should().BeFalse("the server creates its own");
+    }
+
+    private static string ReadShared(string path)
+    {
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        return reader.ReadToEnd();
     }
 
     /// <summary>Gives one byte, then fails, as a disk that breaks during the copy.</summary>

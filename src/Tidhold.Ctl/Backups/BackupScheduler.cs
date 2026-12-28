@@ -25,7 +25,9 @@ internal sealed class BackupScheduler(IOptions<BackupsOptions> options, ICommand
         }
 
         await WriteDropInAsync(TimerUnit, "schedule.conf", $"[Timer]\nOnCalendar=\nOnCalendar={settings.Schedule}\n", cancellationToken).ConfigureAwait(false);
-        await WriteDropInAsync(ServiceUnit, "destination.conf", $"[Service]\nReadWritePaths={settings.Destination}\n", cancellationToken).ConfigureAwait(false);
+        // With the dash, systemd starts the backup even when the folder is missing: the backup then reports the unplugged disk,
+        // where systemd would refuse to start it and nobody would be told.
+        await WriteDropInAsync(ServiceUnit, "destination.conf", $"[Service]\nReadWritePaths=-{settings.Destination}\n", cancellationToken).ConfigureAwait(false);
         if (!await RunAsync([settings.SystemctlPath, "daemon-reload"], cancellationToken).ConfigureAwait(false)
             || !await RunAsync([settings.SystemctlPath, "enable", "--now", TimerUnit], cancellationToken).ConfigureAwait(false))
         {
