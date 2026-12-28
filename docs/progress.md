@@ -479,3 +479,11 @@
 - The content of a link is shown without an inner limit of height. The page scrolls, and its buttons stay in sight. The folders of Tidhold are folded once a link has one.
 - Once more is left out, the window offers to put the copies of Tidhold in its trash (`--trash-in-tidhold` for the command).
 - What is left out no longer starts a round.
+
+## 0.15.0 (2026-12-28)
+
+- Two independent reviews of T75. The second one blocked: a left-out folder went to the trash with whatever it held at that moment, and a filter could lose a renamed folder. Both were corrected before the first commit.
+- Tests on Windows and Linux. The Linux build refused a member order that the incremental Windows build had let through.
+- The release check now looks for the output folder too. It stopped the build twice: this note named it, and Avalonia wrote the path of the debug file in the application, which is now released without one.
+- Archives tested: fresh install, update from 0.14.0 and rollback in Docker and in a Proxmox container, Office previews with the real LibreOffice, the Restart button with a second factor, a real synchronisation with filters. Not run: the Windows installer.
+- Scans, CodeQL and Semgrep: nothing new.

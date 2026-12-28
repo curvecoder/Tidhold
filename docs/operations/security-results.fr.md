@@ -5,20 +5,20 @@
 Cette page présente ce que les tests de sécurité de Tidhold ont trouvé, et ce qu'ils ne permettent pas d'affirmer. Pour
 les relancer vous-même, voir [Lancer les tests de sécurité](security-tests.fr.md).
 
-**Dernière version testée : 0.14.0, le 27 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
+**Dernière version testée : 0.15.0, le 28 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
 ouverte.
 
 ## Le serveur attaqué de l'extérieur
 
 Ces outils attaquent une copie jetable de Tidhold, avec les droits d'un administrateur connecté. Ils ont tous été lancés
-sur la version 0.14.0.
+sur la version 0.15.0.
 
 | Outil | Ce qu'il fait | Résultat |
 |---|---|---|
 | OWASP ZAP | Attaque les routes de l'API, l'interface et la page d'un lien public | Rien de moyen ou plus grave |
 | Nuclei | Cherche des failles et des erreurs de configuration déjà connues | Rien de moyen ou plus grave |
 | Schemathesis | Envoie des requêtes inattendues, valides ou non, à chaque route de l'API | Rien de moyen ou plus grave |
-| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas, aux contacts et aux routes de Tidhold Sync | 36 909 requêtes, aucun défaut |
+| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas, aux contacts et aux routes de Tidhold Sync | 36 798 requêtes, aucun défaut |
 
 Avant la 0.13.0, le scan de Nuclei pouvait s'arrêter en chemin sans le signaler, et ses résultats étaient alors
 incomplets. Il va maintenant jusqu'au bout, et un rapport vide fait échouer le test.
@@ -62,7 +62,7 @@ Chaque entrée fautive est conservée et rejouée à chaque vérification du cod
 - **CodeQL** ne signale aucune faille, ni dans le serveur, ni dans Tidhold Sync, ni dans l'interface. Sa seule remarque
   recommande de comparer le XML d'une requête WebDAV à un schéma, ce que le protocole ne permet pas. Jusqu'à la 0.12.0, il
   ne reconnaissait que les deux tiers du code C#. Il suit maintenant une vraie compilation.
-- **Semgrep** signale sept points. Ce sont de fausses alertes, expliquées dans
+- **Semgrep** signale huit points. Ce sont de fausses alertes, expliquées dans
   [`security/accepted-sast.json`](../../security/accepted-sast.json).
 - **Les dépendances** sont comparées aux failles publiées à chaque vérification du code.
 - **Stryker** modifie volontairement le code pour voir si les tests s'en aperçoivent. Les tests ont détecté les
@@ -81,7 +81,13 @@ corrigées dans la version 0.11.0**. Les plus importantes :
 - Écrire un nom d'utilisateur autrement permettait de contourner en partie le blocage après plusieurs échecs.
 - Pendant un retour à la version précédente, un lien symbolique placé par un attaquant pouvait être suivi.
 
-Si vous utilisez une version antérieure à la 0.12.0, [mettez votre serveur à jour](installation.fr.md).
+Avant la 0.15.0, six relecteurs qui ne connaissaient pas le projet ont lu tout son code. Ils ont surtout trouvé des pannes
+au mauvais moment, comme une mise à jour ou une restauration laissée à moitié faite. Un seul constat touchait aux accès : une
+session d'administrateur laissée ouverte suffisait pour nommer un autre administrateur. Tidhold redemande maintenant le mot
+de passe. Tous les défauts confirmés sont **corrigés dans la version 0.15.0**, sauf quelques limites gardées volontairement et
+listées dans la [note de suivi](../progress.md), en anglais.
+
+Si vous utilisez une version antérieure à la 0.15.0, [mettez votre serveur à jour](installation.fr.md).
 
 ## Ce que ces résultats ne disent pas
 

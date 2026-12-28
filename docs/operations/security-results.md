@@ -5,19 +5,19 @@
 This page shows what the security tests of Tidhold found, and what they cannot tell. To run them yourself, see
 [Run the security tests](security-tests.md).
 
-**Last version tested: 0.14.0, on 27 December 2026.** No known flaw of medium severity or above is left open.
+**Last version tested: 0.15.0, on 28 December 2026.** No known flaw of medium severity or above is left open.
 
 ## The server attacked from outside
 
 These tools attack a throwaway copy of Tidhold, with the rights of a signed-in administrator. All of them ran on version
-0.14.0.
+0.15.0.
 
 | Tool | What it does | Result |
 |---|---|---|
 | OWASP ZAP | Attacks the API routes, the interface and the page of a public link | Nothing medium or above |
 | Nuclei | Looks for known flaws and configuration mistakes | Nothing medium or above |
 | Schemathesis | Sends unexpected requests, valid or not, to each API route | Nothing medium or above |
-| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 36,909 requests, no defect |
+| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 36,798 requests, no defect |
 
 Before 0.13.0, the scan of Nuclei could stop halfway without saying so, and its results were then incomplete. It now goes
 to the end, and an empty report makes the test fail.
@@ -60,7 +60,7 @@ Each faulty input is kept and replayed at each check of the code.
 - **CodeQL** reports no flaw, in the server, in Tidhold Sync or in the interface. Its one remark recommends comparing the
   XML of a WebDAV request with a schema, which the protocol does not allow. Up to 0.12.0 it recognised only two thirds of
   the C# code. It now follows a real build.
-- **Semgrep** reports seven points. They are false alerts, explained in
+- **Semgrep** reports eight points. They are false alerts, explained in
   [`security/accepted-sast.json`](../../security/accepted-sast.json).
 - **Dependencies** are compared with published flaws at each check of the code.
 - **Stryker** changes the code on purpose to see whether the tests notice. They caught the 107 changes to the check of
@@ -78,7 +78,12 @@ The one of 24 December 2026 found thirteen flaws, **all fixed in version 0.11.0*
 - Writing a user name differently went partly around the lock after several failures.
 - During a return to the previous version, a symbolic link planted by an attacker could be followed.
 
-If you run a version older than 0.12.0, [update your server](installation.md).
+Before 0.15.0, six reviewers who knew nothing of the project read all of its code. They found mostly failures at the
+wrong moment, such as an update or a restore left half done. One finding was about access: an administrator session left open was
+enough to name another administrator. Tidhold now asks for the password again. All the confirmed defects are
+**fixed in version 0.15.0**, except a few limits kept on purpose and listed in the [progress note](../progress.md).
+
+If you run a version older than 0.15.0, [update your server](installation.md).
 
 ## What these results do not tell
 
