@@ -16,6 +16,15 @@ internal static class TakenPaths
     public static IReadOnlyList<string> Of(string name, SyncProfile profile, IEnumerable<(string Name, SyncProfile Profile)> links) =>
         [.. links.Where(link => !string.Equals(link.Name, name, StringComparison.Ordinal)).SelectMany(link => Of(name, profile, link.Profile)).Distinct(StringComparer.OrdinalIgnoreCase)];
 
+    /// <summary>What another link takes: its folder of Tidhold when it was added to this one, and its place on the computer.</summary>
+    public static IEnumerable<string> Of(string name, SyncProfile profile, SyncProfile other)
+    {
+        // A folder of a share has the paths of that share: it takes nothing from the account's own files.
+        var isAdded = name.Length > 0 && string.Equals(other.Main, name, StringComparison.Ordinal) && other.Share == profile.Share;
+        var remote = isAdded ? RemotePaths.Of(other).Select(path => RemotePaths.Below(profile.RemoteFolder, path)).OfType<string>() : [];
+        return remote.Concat(OnComputer(profile, other));
+    }
+
     /// <summary>Tells whether another link of the same account synchronises an entry, told from the folder of one.</summary>
     /// <param name="name">Name of the link.</param>
     /// <param name="profile">The link.</param>
@@ -41,15 +50,6 @@ internal static class TakenPaths
         return RemotePaths.Below(link.RemoteFolder, remote) is { } path
             && (link.Files.Count == 0 || link.Files.Contains(path, StringComparer.OrdinalIgnoreCase))
             && !SyncFolder.IsLeftOut(leftToOthers, path) && !LeftOutEntries.IsLeftOut(link, path, kind);
-    }
-
-    /// <summary>What another link takes: its folder of Tidhold when it was added to this one, and its place on the computer.</summary>
-    public static IEnumerable<string> Of(string name, SyncProfile profile, SyncProfile other)
-    {
-        // A folder of a share has the paths of that share: it takes nothing from the account's own files.
-        var isAdded = name.Length > 0 && string.Equals(other.Main, name, StringComparison.Ordinal) && other.Share == profile.Share;
-        var remote = isAdded ? RemotePaths.Of(other).Select(path => RemotePaths.Below(profile.RemoteFolder, path)).OfType<string>() : [];
-        return remote.Concat(OnComputer(profile, other));
     }
 
     /// <summary>
