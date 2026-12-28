@@ -12,10 +12,10 @@ avoir un compte ici. Pour les autres, créez un [lien public](10-public-links.fr
 | <kbd>1</kbd> | **Personnes ayant accès** | Les personnes et les groupes avec qui vous partagez. |
 | <kbd>2</kbd> | Droit d'une personne | Change ce que cette personne peut faire. C'est immédiat. |
 | <kbd>3</kbd> | **Retirer** | Cette personne ou ce groupe n'a plus accès. |
-| <kbd>4</kbd> | **Rechercher une personne ou un groupe** | Saisissez un nom, puis cliquez sur **Rechercher**. |
-| <kbd>5</kbd> | **Donner accès à** | Choisissez la bonne personne ou le bon groupe parmi les résultats. |
+| <kbd>4</kbd> | **Filtrer par nom** | Réduit la liste aux noms qui contiennent ce que vous saisissez. |
+| <kbd>5</kbd> | **Personnes** et **Groupes** | Cochez une ou plusieurs personnes, un ou plusieurs groupes. |
 | <kbd>6</kbd> | **Droit à accorder** | Choisissez l'un des droits décrits plus bas. |
-| <kbd>7</kbd> | **Donner accès** | Donne l'accès à la personne ou au groupe choisi. |
+| <kbd>7</kbd> | **Donner accès** | Donne ce droit à tous ceux que vous avez cochés. |
 | <kbd>8</kbd> | **Arrêter le partage** | Retire l'accès à toutes ces personnes, après confirmation. Vos fichiers restent en place. |
 
 ## Droits
@@ -39,9 +39,12 @@ avoir un compte ici. Pour les autres, créez un [lien public](10-public-links.fr
 
 ## Trouver une personne
 
-La recherche ne montre jamais la liste de tous les comptes. Pour trouver une personne, saisissez son nom d'utilisateur
-en entier, ou le début de son nom affiché, par exemple `Paul`. Pour un groupe, n'importe quelle partie du nom suffit,
-mais vous devez en être membre. Il faut au moins 2 caractères. Les comptes désactivés n'apparaissent pas.
+La liste montre les personnes que vous voyez déjà dans les discussions, et les groupes dont vous êtes membre. Ceux qui ont
+déjà accès n'y figurent plus. Les comptes désactivés n'apparaissent pas.
+
+L'administrateur peut limiter cette liste aux membres de vos groupes. Le champ **Autre personne, par son nom** apparaît
+alors sous la liste. Saisissez le nom d'utilisateur en entier, ou le début du nom affiché, par exemple `Paul`, puis cliquez
+sur **Rechercher**. La personne trouvée s'ajoute à la liste, et il ne reste qu'à la cocher. Il faut au moins 2 caractères.
 
 ## Remarques
 

@@ -54,7 +54,7 @@ internal sealed class ShareCatalog(TidholdDbContext database, ShareAccessReader 
             ? new GrantSummary("user", user, userNames.GetValueOrDefault(user, string.Empty), ShareRightText.Of(grant.Right))
             : new GrantSummary("group", grant.GroupId ?? Guid.Empty, groupNames.GetValueOrDefault(grant.GroupId ?? Guid.Empty, string.Empty), ShareRightText.Of(grant.Right));
 
-        return [.. shares.Select(share => new ShareSummary(share.Id, share.Path, NameOf(share.Path), share.IsFile, [.. share.Grants.Select(Describe).OrderBy(grant => grant.Name, StringComparer.OrdinalIgnoreCase)]))];
+        return [.. shares.Select(share => new ShareSummary(share.Id, share.OwnerId, share.Path, NameOf(share.Path), share.IsFile, [.. share.Grants.Select(Describe).OrderBy(grant => grant.Name, StringComparer.OrdinalIgnoreCase)]))];
     }
 
     private static string NameOf(string path) => path[(path.LastIndexOf('/') + 1)..];

@@ -113,8 +113,8 @@ What to expect:
 
 ## Share a calendar or an address book
 
-On the **Calendars and contacts** screen, choose **Share** on the row of a calendar or an address book, find a person
-or a group, and give them **Can view** or **Can edit**. It appears with the others in their apps, named with your name,
+On the **Calendars and contacts** screen, choose **Share** on the row of a calendar or an address book, tick the
+people or the groups, choose **Can view** or **Can edit**, then select **Give access**. It appears with the others in their apps, named with your name,
 and in their own **Shared with you** list. A person who can only view it cannot change it from a device. To stop
 sharing, choose **Remove** next to their name.
 

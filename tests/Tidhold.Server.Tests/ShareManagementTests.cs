@@ -1,5 +1,7 @@
 using System.Net;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Tidhold.Server.Files;
 
 namespace Tidhold.Server.Tests;
 
@@ -46,6 +48,22 @@ public sealed class ShareManagementTests
         var grants = owned[0].GetProperty("grants").EnumerateArray()
             .Select(grant => $"{grant.GetProperty("kind").GetString()}:{grant.GetProperty("name").GetString()}:{grant.GetProperty("right").GetString()}");
         grants.Should().BeEquivalentTo("user:bob:read", "group:Family:manage");
+    }
+
+    // Thousands of deletions sent by a computer hold the home one after the other. Opening the panel again must not queue.
+    [Fact]
+    public async Task Create_WhenAlreadySharedAndTheHomeIsHeld_AnswersWithoutWaiting()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Holidays");
+        var share = await ana.ShareAsync("Holidays");
+        using var held = await factory.Services.GetRequiredService<FileReplaceGate>().EnterAsync(ana.UserId, "/", Token);
+
+        using var response = await ana.Api.PostAsync("/api/shares", new { path = "Holidays" }, Token).WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.ReadJsonAsync(Token)).GetProperty("id").GetGuid().Should().Be(share);
     }
 
     [Fact]

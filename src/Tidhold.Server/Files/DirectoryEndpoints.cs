@@ -8,6 +8,11 @@ namespace Tidhold.Server.Files;
 /// <summary>The search users run to find people and groups to share with. The full list stays with administrators (ADR 0009).</summary>
 internal static class DirectoryEndpoints
 {
+    /// <summary>The people and groups the caller may choose from without a search (ADR 0072).</summary>
+    public static async Task<IResult> PeopleAsync(HttpContext context, UserManager<TidholdUser> users, Chat.ChatDirectory directory) =>
+        ShareEndpoints.CallerOf(context, users) is { } callerId
+            ? TypedResults.Ok(await directory.ListForSharingAsync(callerId, context.RequestAborted).ConfigureAwait(false))
+            : TypedResults.Unauthorized();
 
     public static async Task<IResult> SearchAsync(
         HttpContext context, string? query, UserManager<TidholdUser> users, TidholdDbContext database, DirectorySearchLimiter limiter, IOptions<SharesOptions> options)

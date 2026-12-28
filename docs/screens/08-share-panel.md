@@ -12,10 +12,10 @@ something to anyone else, make a [public link](10-public-links.md).
 | <kbd>1</kbd> | **People with access** | The accounts and groups that have access. |
 | <kbd>2</kbd> | Right of a person | Changes what this person can do. The change applies at once. |
 | <kbd>3</kbd> | **Remove** | Takes the access away from this person or group. |
-| <kbd>4</kbd> | **Find a person or a group** | Type a name, then select **Search**. |
-| <kbd>5</kbd> | **Give access to** | Choose the person or the group found. |
+| <kbd>4</kbd> | **Filter by name** | Keeps the names that contain what you type. |
+| <kbd>5</kbd> | **People** and **Groups** | Tick one or more people or groups. |
 | <kbd>6</kbd> | **Right to give** | Choose the right, described below. |
-| <kbd>7</kbd> | **Give access** | Gives the access. |
+| <kbd>7</kbd> | **Give access** | Gives this right to everyone you ticked. |
 | <kbd>8</kbd> | **Stop sharing** | Takes the access away from everyone, after a confirmation. The files stay in your home. |
 
 ## Rights
@@ -38,9 +38,12 @@ something to anyone else, make a [public link](10-public-links.md).
 
 ## Finding people
 
-To keep the list of accounts private, the search finds a person by their whole user name, or by the start of their
-display name, such as `Paul`. A group is found by any part of its name, and only if you are a member of it. Type at least
-2 characters. Disabled accounts are never found.
+The list shows the people you already see in the chat, and the groups you are a member of. Those who have access already
+are left out, and so are disabled accounts.
+
+The administrator may limit the list to the members of your groups. A field, **Someone else, by name**, then shows below
+it. Type the whole user name, or the start of the display name, such as `Paul`, and select **Search**. The person found
+joins the list, ready to be ticked. Type at least 2 characters.
 
 ## Notes
 

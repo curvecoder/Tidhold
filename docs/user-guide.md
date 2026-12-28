@@ -41,7 +41,7 @@ This short walk-through takes about ten minutes. You need the invitation link an
 5. **Add files.** Select **New**, then **Upload files**, and pick a few photos, or drag them onto the list. The
    [uploads panel](screens/04-uploads.md) shows the progress. Select **Gallery** to see them as thumbnails.
 6. **Share the folder.** Go back to **Home** in the folder path. On the row of `Photos 2026`, select the
-   **Share with people** button. Type the first name of a family member, select **Search**, choose them, keep
+   **Share with people** button. Tick a family member in the list, keep
    **Can view** and select **Give access**. See [Share a file or a folder](screens/08-share-panel.md).
 7. **Install the app on your phone.** Open Tidhold in the phone's browser, sign in, open your account page and follow
    **App on this device**. See [Phone and installable app](screens/15-phone-app.md).
@@ -133,7 +133,7 @@ These tasks are for administrators. The administration needs a session opened wi
   [Administration: blocked networks](screens/20-blocked-networks.md).
 - **Limit the networks Tidhold answers from:** **Administration** > **Allowed networks**. See
   [Administration: allowed networks](screens/21-allowed-networks.md).
-- **Choose who appears in the chat:** set `Tidhold:Chat:Directory` under
+- **Choose who appears in the chat and when sharing:** set `Tidhold:Chat:Directory` under
   **Administration** > **Settings**. `Everyone` lists every account, and `SharedGroups` lists only the people who share a
   group with the reader.
 - **Change a setting:** **Administration** > **Settings**. See [Administration: settings](screens/22-settings.md) and the

@@ -26,6 +26,57 @@ public sealed class DirectoryTests
         found.GetProperty("groups").EnumerateArray().Select(group => group.GetProperty("name").GetString()).Should().Equal("Anagrams");
     }
 
+    private static string[] NamesOf(System.Text.Json.JsonElement people) =>
+        [.. people.EnumerateArray().Select(person => (person.TryGetProperty("displayName", out var name) ? name : person.GetProperty("name")).GetString() ?? string.Empty)];
+
+    [Fact]
+    public async Task People_WhenEveryoneMayWriteToEveryone_ListsPeopleAndOwnGroups()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var bob = await factory.CreateUserAsync("bob");
+        await factory.CreateGroupAsync("Family", ana.UserId);
+        await factory.CreateGroupAsync("Others", bob);
+
+        var listed = await ana.GetJsonAsync("/api/directory/people");
+
+        NamesOf(listed.GetProperty("users")).Should().Equal("bob");
+        NamesOf(listed.GetProperty("groups")).Should().Equal("Family");
+        listed.GetProperty("isComplete").GetBoolean().Should().BeTrue();
+    }
+
+    // Without discussions, nobody saw the names of the others before: only people of a common group are listed.
+    [Theory]
+    [InlineData("Tidhold:Chat:Directory", "SharedGroups")]
+    [InlineData("Tidhold:Chat:Enabled", "false")]
+    public async Task People_WhenTheListIsPrivate_ListsOnlyThoseOfACommonGroup(string setting, string value)
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { [setting] = value });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var bob = await factory.CreateUserAsync("bob");
+        await factory.CreateUserAsync("stranger");
+        await factory.CreateGroupAsync("Family", ana.UserId, bob);
+
+        var listed = await ana.GetJsonAsync("/api/directory/people");
+
+        NamesOf(listed.GetProperty("users")).Should().Equal("bob");
+        listed.GetProperty("isComplete").GetBoolean().Should().BeFalse("someone else can only be found by name");
+    }
+
+    [Fact]
+    public async Task People_WhenThereAreMoreThanTheLimit_SaysTheListIsNotComplete()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Chat:MaximumListedPeople"] = "1" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await factory.CreateUserAsync("bob");
+        await factory.CreateUserAsync("carl");
+
+        var listed = await ana.GetJsonAsync("/api/directory/people");
+
+        NamesOf(listed.GetProperty("users")).Should().Equal("bob");
+        listed.GetProperty("isComplete").GetBoolean().Should().BeFalse();
+    }
+
     [Fact]
     public async Task Search_WhenTheQueryIsTooShort_Answers400()
     {

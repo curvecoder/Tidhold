@@ -13,7 +13,7 @@ internal sealed record ShareCreated(Guid Id);
 internal sealed record GrantSummary(string Kind, Guid Id, string Name, string Right);
 
 /// <summary>A share as its owner and its managers see it.</summary>
-internal sealed record ShareSummary(Guid Id, string Path, string Name, bool IsFile, IReadOnlyList<GrantSummary> Grants);
+internal sealed record ShareSummary(Guid Id, Guid OwnerId, string Path, string Name, bool IsFile, IReadOnlyList<GrantSummary> Grants);
 
 /// <summary>A share given to the caller.</summary>
 internal sealed record IncomingShare(Guid Id, string Name, bool IsFile, string OwnerName, string Right);
@@ -23,6 +23,9 @@ internal sealed record DirectoryUser(Guid Id, string DisplayName);
 
 /// <summary>A group found by a directory search.</summary>
 internal sealed record DirectoryGroup(Guid Id, string Name);
+
+/// <summary>The people and groups to choose from when sharing. When the list is not complete, someone else is found by a search.</summary>
+internal sealed record SharePeople(IReadOnlyList<DirectoryUser> Users, IReadOnlyList<DirectoryGroup> Groups, bool IsComplete);
 
 /// <summary>What a directory search found.</summary>
 internal sealed record DirectoryResult(IReadOnlyList<DirectoryUser> Users, IReadOnlyList<DirectoryGroup> Groups);

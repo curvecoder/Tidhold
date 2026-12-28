@@ -47,8 +47,7 @@ Il vous faut le lien d'invitation envoyé par votre administrateur, et une dizai
    **Envoyer des fichiers**. Un [panneau](screens/04-uploads.fr.md) montre où en est l'envoi. Le bouton **Galerie**
    affiche ensuite les photos en miniatures.
 6. **Partagez le dossier.** Cliquez sur **Accueil**, au-dessus de la liste, pour remonter d'un niveau. Sur la ligne de
-   `Photos 2026`, cliquez sur **Partager avec des personnes**. Saisissez un prénom, cliquez sur **Rechercher** et
-   choisissez la personne. Gardez **Peut consulter** pour qu'elle voie les photos sans pouvoir les modifier, puis cliquez
+   `Photos 2026`, cliquez sur **Partager avec des personnes**. Cochez la personne dans la liste. Gardez **Peut consulter** pour qu'elle voie les photos sans pouvoir les modifier, puis cliquez
    sur **Donner accès**. Voir [Partager un fichier ou un dossier](screens/08-share-panel.fr.md).
 7. **Installez l'application sur votre téléphone.** Connectez-vous à Tidhold depuis le navigateur du téléphone, ouvrez
    **Mon compte** et suivez les indications de la partie **Application sur cet appareil**. Voir
@@ -157,7 +156,7 @@ d'authentification pour y accéder.
   [Administration : réseaux bloqués](screens/20-blocked-networks.fr.md).
 - **N'accepter que certains réseaux.** Ouvrez **Réseaux autorisés**. Voir
   [Administration : réseaux autorisés](screens/21-allowed-networks.fr.md).
-- **Choisir qui apparaît dans la discussion.** Dans **Réglages**, modifiez `Tidhold:Chat:Directory`. Avec `Everyone`,
+- **Choisir qui apparaît dans la discussion et dans le partage.** Dans **Réglages**, modifiez `Tidhold:Chat:Directory`. Avec `Everyone`,
   chacun voit tous les comptes. Avec `SharedGroups`, chacun ne voit que les membres de ses groupes.
 - **Modifier un autre réglage.** Ouvrez **Réglages**. Voir [Administration : réglages](screens/22-settings.fr.md) et la
   [référence de la configuration](configuration.fr.md).

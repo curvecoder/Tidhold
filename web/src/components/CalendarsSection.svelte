@@ -2,11 +2,12 @@
   import { onMount } from 'svelte'
   import { apiPath, type ApiClient } from '../lib/api'
   import { collectionAddress, groupByKind, importAccept, importReasonKey, pimAddress } from '../lib/collections'
-  import type { CollectionList, DirectoryResult, GrantSummary, ImportReport, OwnedCollection } from '../lib/contracts'
+  import type { CollectionList, GrantSummary, ImportReport, OwnedCollection } from '../lib/contracts'
   import { onSubmit } from '../lib/forms'
   import { t, tn } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
+  import GranteePicker from './GranteePicker.svelte'
   import { PendingQuestion } from '../lib/questions.svelte'
   import QuestionDialog from './QuestionDialog.svelte'
 
@@ -18,10 +19,10 @@
   let renaming = $state<string | null>(null)
   let newName = $state('')
   let sharing = $state<string | null>(null)
-  let query = $state('')
-  let found = $state<DirectoryResult | null>(null)
-  let chosen = $state('')
-  let right = $state<'read' | 'write'>('read')
+  const shareRights: { value: GrantSummary['right']; label: string }[] = [
+    { value: 'read', label: 'share-panel.right.read' },
+    { value: 'write', label: 'share-panel.right.write' },
+  ]
   const task = new Task()
   const importTask = new Task()
   let picker = $state<HTMLInputElement | null>(null)
@@ -72,28 +73,6 @@
 
   function toggleSharing(collection: OwnedCollection) {
     sharing = sharing === collection.id ? null : collection.id
-    query = ''
-    found = null
-  }
-
-  async function search() {
-    await task.run(async () => {
-      found = await api.get<DirectoryResult>(`/api/directory?query=${encodeURIComponent(query.trim())}`)
-      chosen = ''
-    })
-  }
-
-  async function give(collection: OwnedCollection) {
-    const [granteeKind, id] = chosen.split(':')
-    if (id === undefined) {
-      return
-    }
-
-    if (await task.run(() => api.put(apiPath('collections', collection.id, 'grants'), { kind: granteeKind, id, right }))) {
-      found = null
-      query = ''
-      await task.run(load)
-    }
   }
 
   async function revoke(collection: OwnedCollection, grant: GrantSummary) {
@@ -195,38 +174,7 @@
           </form>
         {/if}
         {#if sharing === collection.id}
-          <form class="inline" onsubmit={onSubmit(search)}>
-            <label>{t('share-panel.find')} <input bind:value={query} required /></label>
-            <button type="submit" class="secondary" disabled={task.busy}>{t('share-panel.search')}</button>
-          </form>
-          {#if found !== null}
-            {#if found.users.length + found.groups.length === 0}
-              <p class="muted">{t('share-panel.no-match')}</p>
-            {:else}
-              <form class="inline" onsubmit={onSubmit(() => give(collection))}>
-                <label>
-                  {t('share-panel.give-access-to')}
-                  <select bind:value={chosen} required>
-                    <option value="" disabled>{t('share-panel.choose')}</option>
-                    {#each found.users as user (user.id)}
-                      <option value={`user:${user.id}`}>{user.displayName}</option>
-                    {/each}
-                    {#each found.groups as group (group.id)}
-                      <option value={`group:${group.id}`}>{t('share-panel.group-name', { name: group.name })}</option>
-                    {/each}
-                  </select>
-                </label>
-                <label>
-                  {t('share-panel.right-to-give')}
-                  <select bind:value={right}>
-                    <option value="read">{t('share-panel.right.read')}</option>
-                    <option value="write">{t('share-panel.right.write')}</option>
-                  </select>
-                </label>
-                <button type="submit" disabled={task.busy}>{t('share-panel.give-access')}</button>
-              </form>
-            {/if}
-          {/if}
+          <GranteePicker {api} grants={collection.grants} rights={shareRights} onGive={(grantee, right) => api.put(apiPath('collections', collection.id, 'grants'), { ...grantee, right })} onGiven={load} />
         {/if}
       </li>
     {/each}

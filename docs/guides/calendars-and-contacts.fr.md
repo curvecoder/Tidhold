@@ -128,7 +128,8 @@ Quelques précisions :
 ## Partager un agenda ou un carnet d'adresses
 
 1. Sur l'écran **Agendas et contacts**, cliquez sur **Partager** à côté d'un agenda ou d'un carnet d'adresses.
-2. Cherchez une personne ou un groupe, et choisissez **Peut consulter** ou **Peut modifier**.
+2. Cochez les personnes ou les groupes, choisissez **Peut consulter** ou **Peut modifier**, puis cliquez sur
+   **Donner accès**.
 
 La personne le trouve dans ses applications, avec votre nom, et sur son écran **Agendas et contacts**, dans la liste
 **Partagés avec vous**. Si elle peut seulement le consulter, elle ne peut rien y changer depuis ses appareils. Pour

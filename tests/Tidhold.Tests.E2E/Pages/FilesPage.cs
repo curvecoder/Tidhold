@@ -170,9 +170,7 @@ public sealed class FilesPage(IPage page) : BasePage(page)
     public async Task ShareAsync(string folder, string userName, string rightLabel)
     {
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Share {folder}", Exact = true }).ClickAsync();
-        await SharePanel.GetByLabel("Find a person or a group").FillAsync(userName);
-        await SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Search" }).ClickAsync();
-        await SharePanel.GetByLabel("Give access to").SelectOptionAsync(new SelectOptionValue { Label = userName });
+        await SharePanel.GetByRole(AriaRole.Checkbox, new LocatorGetByRoleOptions { Name = userName, Exact = true }).CheckAsync();
         await SharePanel.GetByLabel("Right to give").SelectOptionAsync(new SelectOptionValue { Label = rightLabel });
         await SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Give access" }).ClickAsync();
         await Assertions.Expect(SharePanel.GetByRole(AriaRole.Cell, new LocatorGetByRoleOptions { Name = userName, Exact = true })).ToBeVisibleAsync();

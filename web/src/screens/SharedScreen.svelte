@@ -15,7 +15,7 @@
 
   let incoming = $state<IncomingShare[]>([])
   let owned = $state<ShareSummary[]>([])
-  let managing = $state<{ shareId: string; isOwner: boolean } | null>(null)
+  let managing = $state<{ shareId: string; name: string; isOwner: boolean } | null>(null)
   const loading = new Task()
 
   const labels: Record<IncomingShare['right'], string> = { read: 'shared.right.read', write: 'shared.right.write', manage: 'shared.right.manage' }
@@ -42,7 +42,7 @@
 {#if managing !== null}
   <!-- A new panel for each share: it reads its share once, when it opens. -->
   {#key managing.shareId}
-    <SharePanel {api} target={{ shareId: managing.shareId }} isOwner={managing.isOwner} onClose={closePanel} />
+    <SharePanel {api} target={{ shareId: managing.shareId }} name={managing.name} isOwner={managing.isOwner} onClose={closePanel} />
   {/key}
 {/if}
 
@@ -61,7 +61,7 @@
             <td>{t(labels[share.right])}</td>
             <td>
               {#if share.right === 'manage'}
-                <button type="button" class="secondary" onclick={() => (managing = { shareId: share.id, isOwner: false })} aria-label={t('shared.manage-label', { name: share.name })}>{t('shared.manage')}</button>
+                <button type="button" class="secondary" onclick={() => (managing = { shareId: share.id, name: share.name, isOwner: false })} aria-label={t('shared.manage-label', { name: share.name })}>{t('shared.manage')}</button>
               {/if}
             </td>
           </tr>
@@ -84,7 +84,7 @@
             <!-- A file has no page of its own: the link opens the folder that holds it. -->
             <td><a class="shared" href={hrefOf({ name: 'files', path: share.isFile ? parentOf(share.path) : share.path })}><KindIcon kind={kindOf(share.name, !share.isFile)} size={24} />{share.path}</a></td>
             <td>{share.grants.length === 0 ? t('shared.nobody-yet') : share.grants.map((grant) => grant.name).join(', ')}</td>
-            <td><button type="button" class="secondary" onclick={() => (managing = { shareId: share.id, isOwner: true })} aria-label={t('shared.manage-label', { name: share.name })}>{t('shared.manage')}</button></td>
+            <td><button type="button" class="secondary" onclick={() => (managing = { shareId: share.id, name: share.name, isOwner: true })} aria-label={t('shared.manage-label', { name: share.name })}>{t('shared.manage')}</button></td>
           </tr>
         {/each}
       </tbody>

@@ -8,11 +8,11 @@
   let {
     directory,
     exclude = [],
+    emptyText,
     users = $bindable([]),
     groups = $bindable([]),
-  }: { directory: ChatDirectory; exclude?: string[]; users?: string[]; groups?: string[] } = $props()
-
-  let text = $state('')
+    text = $bindable(''),
+  }: { directory: ChatDirectory; exclude?: string[]; emptyText?: string; users?: string[]; groups?: string[]; text?: string } = $props()
 
   // The choice is kept apart from the boxes shown: someone ticked stays chosen while the filter hides them.
   function toggle(chosen: string[], id: string, checked: boolean): string[] {
@@ -32,7 +32,7 @@
 </script>
 
 {#if offered.length + directory.groups.length === 0}
-  <p class="muted">{exclude.length === 0 ? t('chat.nobody-to-write') : t('chat.invite-none')}</p>
+  <p class="muted">{emptyText ?? (exclude.length === 0 ? t('chat.nobody-to-write') : t('chat.invite-none'))}</p>
 {:else}
   <label>
     {t('chat.filter')}

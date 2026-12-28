@@ -192,9 +192,9 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
     private async Task ShareBothWaysAsync(IPage claire, IPage paul)
     {
         var files = await FilesPage.OpenAsync(claire, fixture.BaseAddress);
-        await GiveAccessAsync(files, Holidays, "paul", "Paul Martin", "Can edit");
+        await GiveAccessAsync(files, Holidays, "Paul Martin", "Paul Martin", "Can edit");
         await files.SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Close" }).ClickAsync();
-        await GiveAccessAsync(files, Photos, "Famille", $"{Group} (group)", "Can view");
+        await GiveAccessAsync(files, Photos, $"Group {Group}", $"{Group} (group)", "Can view");
         await files.SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Close" }).ClickAsync();
 
         var paulFiles = await FilesPage.OpenAsync(paul, fixture.BaseAddress);
@@ -202,7 +202,7 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
         await paulFiles.OpenFolderAsync("Recettes");
         await paulFiles.UploadAsync("Tarte aux pommes.txt", Encoding.UTF8.GetBytes("Pommes, farine, beurre"));
         paulFiles = await FilesPage.OpenAsync(paul, fixture.BaseAddress);
-        await GiveAccessAsync(paulFiles, "Recettes", "claire", "Claire Martin", "Can view");
+        await GiveAccessAsync(paulFiles, "Recettes", "Claire Martin", "Claire Martin", "Can view");
 
         var holidays = await (await SharedPage.OpenAsync(paul, fixture.BaseAddress)).OpenIncomingAsync(Holidays);
         await holidays.UploadAsync("Camping.jpg", Photo(21));
@@ -210,15 +210,13 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
         await holidays.ClearFinishedUploadsAsync();
     }
 
-    private static async Task GiveAccessAsync(FilesPage files, string folder, string search, string option, string right)
+    private static async Task GiveAccessAsync(FilesPage files, string folder, string choice, string grantee, string right)
     {
         await files.Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Share {folder}", Exact = true }).ClickAsync();
-        await files.SharePanel.GetByLabel("Find a person or a group").FillAsync(search);
-        await files.SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Search" }).ClickAsync();
-        await files.SharePanel.GetByLabel("Give access to").SelectOptionAsync(new SelectOptionValue { Label = option });
+        await files.SharePanel.GetByRole(AriaRole.Checkbox, new LocatorGetByRoleOptions { Name = choice, Exact = true }).CheckAsync();
         await files.SharePanel.GetByLabel("Right to give").SelectOptionAsync(new SelectOptionValue { Label = right });
         await files.SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Give access" }).ClickAsync();
-        await Expect(files.SharePanel.GetByRole(AriaRole.Cell, new LocatorGetByRoleOptions { Name = option, Exact = true })).ToBeVisibleAsync();
+        await Expect(files.SharePanel.GetByRole(AriaRole.Cell, new LocatorGetByRoleOptions { Name = grantee, Exact = true })).ToBeVisibleAsync();
     }
 
     private async Task<(string Read, string Drop)> MakeLinksAsync(IPage page)

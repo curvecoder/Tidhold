@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
+using Tidhold.Server.Files;
 using Tidhold.Server.Groups;
 
 namespace Tidhold.Server.Chat;
@@ -28,6 +29,31 @@ internal sealed class ChatDirectory(TidholdDbContext database, ChatPresence pres
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         return new ChatDirectoryView([.. people.Select(person => new ChatPerson(person.Id, person.DisplayName, presence.Of(person.Id, person.HidesPresence), person.IsServiceAccount))], groups);
+    }
+
+    /// <summary>
+    /// The people the caller may choose from when sharing (ADR 0072): those of the discussions, without the accounts of programs.
+    /// Where discussions are off, only people of a common group, whose names the caller could already see.
+    /// </summary>
+    public async Task<SharePeople> ListForSharingAsync(Guid caller, CancellationToken cancellationToken)
+    {
+        var limits = options.Value;
+        var scope = limits.Enabled ? limits.Directory : ChatDirectoryScope.SharedGroups;
+        var people = await PeopleOf(caller, scope)
+            .Where(user => !user.IsServiceAccount)
+            .OrderBy(user => user.DisplayName)
+            .Take(limits.MaximumListedPeople + 1)
+            .Select(user => new DirectoryUser(user.Id, user.DisplayName))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var groups = await database.Groups.AsNoTracking()
+            .Where(group => group.Members.Any(member => member.UserId == caller))
+            .OrderBy(group => group.Name)
+            .Select(group => new DirectoryGroup(group.Id, group.Name))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var isComplete = scope == ChatDirectoryScope.Everyone && people.Count <= limits.MaximumListedPeople;
+        return new SharePeople([.. people.Take(limits.MaximumListedPeople)], groups, isComplete);
     }
 
     /// <summary>Those of <paramref name="ids"/> the caller may write to.</summary>
@@ -91,10 +117,12 @@ internal sealed class ChatDirectory(TidholdDbContext database, ChatPresence pres
 
     // Disabled accounts never appear, and deleted ones no longer exist. A group shared with the caller is one both are
     // members of, whatever the group's name.
-    private IQueryable<TidholdUser> PeopleOf(Guid caller)
+    private IQueryable<TidholdUser> PeopleOf(Guid caller) => PeopleOf(caller, options.Value.Directory);
+
+    private IQueryable<TidholdUser> PeopleOf(Guid caller, ChatDirectoryScope scope)
     {
         var active = database.Users.AsNoTracking().Where(user => user.Id != caller && !user.IsDisabled);
-        if (options.Value.Directory == ChatDirectoryScope.Everyone)
+        if (scope == ChatDirectoryScope.Everyone)
         {
             return active;
         }

@@ -424,8 +424,9 @@
 
 {#if sharing !== null}
   {@const target = { path: sharing }}
+  {@const name = sharing.slice(sharing.lastIndexOf('/') + 1)}
   {#key sharing}
-    <LazyView part={sharePanel}>{#snippet children(SharePanel)}<SharePanel {api} {target} isOwner={true} onClose={() => (sharing = null)} />{/snippet}</LazyView>
+    <LazyView part={sharePanel}>{#snippet children(SharePanel)}<SharePanel {api} {target} {name} isOwner={true} onClose={() => (sharing = null)} />{/snippet}</LazyView>
   {/key}
 {/if}
 

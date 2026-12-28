@@ -196,6 +196,7 @@ internal static class FilesRegistration
         shares.MapDelete("/{id:guid}", ShareEndpoints.DeleteAsync).CookieOnly();
         shares.MapPut("/{id:guid}/grants", ShareGrantEndpoints.GrantAsync).WithMetadata(bodyLimit).CookieOnly();
         shares.MapDelete("/{id:guid}/grants/{kind}/{granteeId:guid}", ShareGrantEndpoints.RevokeAsync).CookieOnly();
+        endpoints.MapGet("/api/directory/people", DirectoryEndpoints.PeopleAsync).RequireAuthorization().CookieOnly();
         endpoints.MapGet("/api/directory", DirectoryEndpoints.SearchAsync).RequireAuthorization().CookieOnly();
         endpoints.MapGet("/api/account/storage", StorageQuotaEndpoints.GetOwnAsync).RequireAuthorization().CookieOnly();
         endpoints.MapTidholdFileVersions();

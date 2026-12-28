@@ -1,23 +1,19 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { apiPath, type ApiClient } from '../lib/api'
-  import type { DirectoryResult, GrantSummary, ShareSummary } from '../lib/contracts'
-  import { onSubmit } from '../lib/forms'
+  import type { GrantSummary, ShareSummary } from '../lib/contracts'
   import { t } from '../lib/i18n.svelte'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
+  import GranteePicker from './GranteePicker.svelte'
   import { PendingQuestion } from '../lib/questions.svelte'
   import QuestionDialog from './QuestionDialog.svelte'
 
   type Target = { path: string } | { shareId: string }
 
-  let { api, target, isOwner, onClose }: { api: ApiClient; target: Target; isOwner: boolean; onClose: () => void } = $props()
+  let { api, target, name, isOwner, onClose }: { api: ApiClient; target: Target; name: string; isOwner: boolean; onClose: () => void } = $props()
 
   let share = $state<ShareSummary | null>(null)
-  let query = $state('')
-  let found = $state<DirectoryResult | null>(null)
-  let chosen = $state('')
-  let right = $state<GrantSummary['right']>('read')
   const task = new Task()
 
   const rights: { value: GrantSummary['right']; label: string }[] = [
@@ -37,27 +33,6 @@
       await load(id)
     })
   })
-
-  async function search() {
-    await task.run(async () => {
-      found = await api.get<DirectoryResult>(`/api/directory?query=${encodeURIComponent(query.trim())}`)
-      chosen = ''
-    })
-  }
-
-  async function give() {
-    const current = share
-    const [kind, id] = chosen.split(':')
-    if (current === null || id === undefined) {
-      return
-    }
-
-    if (await task.run(() => api.put(apiPath('shares', current.id, 'grants'), { kind, id, right }))) {
-      found = null
-      query = ''
-      await load(current.id)
-    }
-  }
 
   async function change(grant: GrantSummary, choice: HTMLSelectElement) {
     const newRight = choice.value as GrantSummary['right']
@@ -108,8 +83,11 @@
 </script>
 
 <section class="card" aria-label={t('share-panel.label')}>
-  <h3>{t('share-panel.title', { name: share?.name ?? '' })}</h3>
+  <h3>{t('share-panel.title', { name: share?.name ?? name })}</h3>
   <ErrorText message={task.error} />
+  {#if share === null && task.busy}
+    <p class="muted" role="status">{t('share-panel.loading')}</p>
+  {/if}
   {#if share !== null}
     {#if share.grants.length === 0}
       <p class="muted">{t('share-panel.nobody')}</p>
@@ -133,42 +111,8 @@
       </table>
     {/if}
 
-    <form class="inline" onsubmit={onSubmit(search)}>
-      <label>
-        {t('share-panel.find')}
-        <input bind:value={query} required />
-      </label>
-      <button type="submit" class="secondary" disabled={task.busy}>{t('share-panel.search')}</button>
-    </form>
-    {#if found !== null}
-      {#if found.users.length + found.groups.length === 0}
-        <p class="muted">{t('share-panel.no-match')}</p>
-      {:else}
-        <form class="inline" onsubmit={onSubmit(give)}>
-          <label>
-            {t('share-panel.give-access-to')}
-            <select bind:value={chosen} required>
-              <option value="" disabled>{t('share-panel.choose')}</option>
-              {#each found.users as user (user.id)}
-                <option value={`user:${user.id}`}>{user.displayName}</option>
-              {/each}
-              {#each found.groups as group (group.id)}
-                <option value={`group:${group.id}`}>{t('share-panel.group-name', { name: group.name })}</option>
-              {/each}
-            </select>
-          </label>
-          <label>
-            {t('share-panel.right-to-give')}
-            <select bind:value={right}>
-              {#each rights as option (option.value)}
-                <option value={option.value}>{t(option.label)}</option>
-              {/each}
-            </select>
-          </label>
-          <button type="submit" disabled={task.busy}>{t('share-panel.give-access')}</button>
-        </form>
-      {/if}
-    {/if}
+    {@const id = share.id}
+    <GranteePicker {api} grants={share.grants} ownerId={share.ownerId} {rights} onGive={(grantee, right) => api.put(apiPath('shares', id, 'grants'), { ...grantee, right })} onGiven={() => load(id)} />
   {/if}
   <div class="actions">
     {#if isOwner && share !== null}
@@ -179,3 +123,11 @@
 </section>
 
 <QuestionDialog pending={questions} />
+
+<style>
+  .actions {
+    margin-top: 16px;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+  }
+</style>

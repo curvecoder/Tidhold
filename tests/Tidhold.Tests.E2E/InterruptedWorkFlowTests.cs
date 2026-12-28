@@ -69,6 +69,73 @@ public sealed class InterruptedWorkFlowTests(TidholdE2EFixture fixture) : IClass
     }
 
     [Fact]
+    public async Task Share_WhileTheServerIsSlow_NamesTheFolderAndSaysItWaits()
+    {
+        var (files, _) = await OpenOwnFolderAsync();
+        await files.CreateFolderAsync("slow-share");
+        await using var requests = await HeldRequests.OfAsync(files.Page, "**/api/shares", "POST");
+
+        await files.Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Share slow-share", Exact = true }).ClickAsync();
+
+        await Expect(files.SharePanel.GetByRole(AriaRole.Heading)).ToHaveTextAsync("Sharing slow-share");
+        await Expect(files.SharePanel.GetByRole(AriaRole.Status)).ToHaveTextAsync("Loading who has access…");
+        requests.Release();
+        await Expect(files.SharePanel.GetByText("Nobody else has access yet.")).ToBeVisibleAsync();
+        await Expect(files.SharePanel.GetByRole(AriaRole.Status)).ToBeHiddenAsync();
+    }
+
+    [Fact]
+    public async Task GiveAccess_WhenOneOfTwoIsRefused_GivesTheOtherAndKeepsOnlyTheRefusedOne()
+    {
+        var (first, second) = (NewName("abel"), NewName("beth"));
+        await (await fixture.SignInNewUserAsync(first)).Context.DisposeAsync();
+        await (await fixture.SignInNewUserAsync(second)).Context.DisposeAsync();
+        var (files, _) = await OpenOwnFolderAsync();
+        await files.CreateFolderAsync("half-share");
+        await files.Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Share half-share", Exact = true }).ClickAsync();
+        var asked = 0;
+        await files.Page.RouteAsync("**/api/shares/*/grants", route => Interlocked.Increment(ref asked) == 1
+            ? route.FulfillAsync(new RouteFulfillOptions { Status = 409, ContentType = "application/problem+json", Body = """{"title":"Not now.","status":409}""" })
+            : route.ContinueAsync());
+
+        await Choice(files, first).CheckAsync();
+        await Choice(files, second).CheckAsync();
+        await files.SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Give access" }).ClickAsync();
+
+        await Expect(files.SharePanel.GetByRole(AriaRole.Cell, new LocatorGetByRoleOptions { Name = second, Exact = true })).ToBeVisibleAsync();
+        await Expect(files.SharePanel.GetByRole(AriaRole.Alert).Filter(new LocatorFilterOptions { HasText = first })).ToBeVisibleAsync();
+        await Expect(Choice(files, first)).ToBeCheckedAsync();
+        await files.Page.UnrouteAsync("**/api/shares/*/grants");
+        await files.SharePanel.GetByLabel("Right to give").SelectOptionAsync(new SelectOptionValue { Label = "Can edit" });
+        await files.SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Give access" }).ClickAsync();
+        await Expect(files.SharePanel.GetByLabel($"Right of {first}")).ToHaveValueAsync("write");
+        await Expect(files.SharePanel.GetByLabel($"Right of {second}")).ToHaveValueAsync("read");
+    }
+
+    [Fact]
+    public async Task GiveAccess_WhenAManagerOpensTheShare_DoesNotOfferItsOwner()
+    {
+        var (owner, manager) = (NewName("olga"), NewName("mark"));
+        var (managerContext, managerPage) = await fixture.SignInNewUserAsync(manager);
+        await using var _1 = managerContext;
+        var (ownerContext, ownerPage) = await fixture.SignInNewUserAsync(owner);
+        await using var _2 = ownerContext;
+        var files = await FilesPage.OpenAsync(ownerPage, fixture.BaseAddress);
+        await files.CreateFolderAsync("managed-share");
+        await files.ShareAsync("managed-share", manager, "Can edit and share");
+        var shared = await SharedPage.OpenAsync(managerPage, fixture.BaseAddress);
+
+        await ManageButton(shared, "managed-share").ClickAsync();
+
+        var panel = managerPage.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Sharing", Exact = true });
+        await Expect(panel.GetByRole(AriaRole.Checkbox).First).ToBeVisibleAsync();
+        await Expect(panel.GetByRole(AriaRole.Checkbox, new LocatorGetByRoleOptions { Name = owner, Exact = true })).ToHaveCountAsync(0);
+    }
+
+    private static ILocator Choice(FilesPage files, string name) =>
+        files.SharePanel.GetByRole(AriaRole.Checkbox, new LocatorGetByRoleOptions { Name = name, Exact = true });
+
+    [Fact]
     public async Task ManageShare_WhenAnotherShareIsChosen_ShowsThatOne()
     {
         var userName = NewName("zoe");
@@ -83,10 +150,10 @@ public sealed class InterruptedWorkFlowTests(TidholdE2EFixture fixture) : IClass
         var panel = files.Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Sharing", Exact = false });
 
         await ManageButton(shared, "first-share").ClickAsync();
-        await Expect(panel.GetByRole(AriaRole.Heading)).ToContainTextAsync("first-share");
+        await Expect(panel.GetByRole(AriaRole.Heading, new LocatorGetByRoleOptions { Level = 3 })).ToContainTextAsync("first-share");
         await ManageButton(shared, "second-share").ClickAsync();
 
-        await Expect(panel.GetByRole(AriaRole.Heading)).ToContainTextAsync("second-share");
+        await Expect(panel.GetByRole(AriaRole.Heading, new LocatorGetByRoleOptions { Level = 3 })).ToContainTextAsync("second-share");
     }
 
     [Fact]

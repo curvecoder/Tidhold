@@ -274,15 +274,15 @@ public sealed class DocumentationScreenshotTests(TidholdE2EFixture fixture) : IC
         await OpenAsync(page, "#/", Table(page, texts.T("files.table")));
         await Button(page, texts.T("entry.share-label", ("name", FamilySeeder.Holidays))).ClickAsync();
         var share = Region(page, texts.T("share-panel.label"));
-        await Field(page, texts.T("share-panel.find")).FillAsync("Famille");
-        await share.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("share-panel.search"), Exact = true }).ClickAsync();
+        var people = share.GetByRole(AriaRole.Group, new LocatorGetByRoleOptions { Name = texts.T("chat.people"), Exact = true });
+        await people.GetByRole(AriaRole.Checkbox).First.CheckAsync();
         await camera.CaptureAsync(page, "share-panel",
         [
             share.GetByRole(AriaRole.Table, new LocatorGetByRoleOptions { Name = texts.T("share-panel.people") }),
             Field(page, texts.T("share-panel.right-of", ("name", "Paul Martin"))),
             Button(page, texts.T("share-panel.remove-label", ("name", "Paul Martin"))),
-            Field(page, texts.T("share-panel.find")),
-            Picker(page, texts.T("share-panel.give-access-to")),
+            share.GetByLabel(texts.T("chat.filter"), new LocatorGetByLabelOptions { Exact = true }),
+            people,
             Picker(page, texts.T("share-panel.right-to-give")),
             share.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("share-panel.give-access"), Exact = true }),
             share.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = texts.T("share-panel.stop"), Exact = true }),

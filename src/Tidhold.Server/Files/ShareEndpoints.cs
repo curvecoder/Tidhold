@@ -21,6 +21,13 @@ internal static class ShareEndpoints
             return failure ?? TypedResults.NotFound();
         }
 
+        // The panel asks this each time it opens. A share that is there already changes nothing, so it does not queue behind the
+        // deletions a computer sends by the thousand.
+        if (await FindAsync(database, grant.OwnerId, relative, context.RequestAborted).ConfigureAwait(false) is { } known && IsStillThere(known, grant.FullPath))
+        {
+            return TypedResults.Ok(new ShareCreated(known.Id));
+        }
+
         using var held = await follower.HoldAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
         if (relative.IsRoot)
         {
@@ -33,9 +40,7 @@ internal static class ShareEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This file or folder does not exist.");
         }
 
-        var existing = await database.Shares.AsNoTracking()
-            .FirstOrDefaultAsync(share => share.OwnerId == grant.OwnerId && share.Path == relative.Value, context.RequestAborted)
-            .ConfigureAwait(false);
+        var existing = await FindAsync(database, grant.OwnerId, relative, context.RequestAborted).ConfigureAwait(false);
         if (existing is not null && existing.IsFile == isFile)
         {
             return TypedResults.Ok(new ShareCreated(existing.Id));
@@ -63,6 +68,11 @@ internal static class ShareEndpoints
 
         return TypedResults.Created($"/api/shares/{created.Id}", new ShareCreated(created.Id));
     }
+
+    private static Task<Share?> FindAsync(TidholdDbContext database, Guid ownerId, RelativePath path, CancellationToken cancellationToken) =>
+        database.Shares.AsNoTracking().FirstOrDefaultAsync(share => share.OwnerId == ownerId && share.Path == path.Value, cancellationToken);
+
+    private static bool IsStillThere(Share share, string fullPath) => share.IsFile ? File.Exists(fullPath) : Directory.Exists(fullPath);
 
     public static async Task<IResult> OwnedAsync(HttpContext context, UserManager<TidholdUser> users, ShareCatalog catalog) =>
         CallerOf(context, users) is { } userId

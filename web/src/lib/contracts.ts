@@ -202,6 +202,7 @@ export interface GrantSummary {
 /** A share as its owner and its managers see it. */
 export interface ShareSummary {
   id: string
+  ownerId: string
   path: string
   name: string
   isFile: boolean
@@ -221,6 +222,11 @@ export interface IncomingShare {
 export interface DirectoryResult {
   users: { id: string; displayName: string }[]
   groups: { id: string; name: string }[]
+}
+
+/** The people and groups to choose from when sharing. When the list is not complete, someone else is found by a search. */
+export interface SharePeople extends DirectoryResult {
+  isComplete: boolean
 }
 
 /** What the server allows when creating a public link. */
