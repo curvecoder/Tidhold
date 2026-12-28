@@ -30,7 +30,7 @@
   const drafts = new Map<string, string>()
   let thread = $state<HTMLOListElement | undefined>()
   /** The question asked before leaving or removing someone, or null. */
-  let confirming = $state<{ action: 'leave' } | { action: 'remove'; person: ChatPerson } | null>(null)
+  let confirming = $state<({ action: 'leave' } | { action: 'remove'; person: ChatPerson }) | null>(null)
 
   const current = $derived(chat.conversations.find((entry) => entry.id === conversation))
 
@@ -41,6 +41,8 @@
   $effect(() => {
     const id = conversation
     inviting = false
+    // Asked about the conversation that was on screen: answered after a move to another one, it would act on that one.
+    confirming = null
     if (id === undefined) {
       return
     }
@@ -173,7 +175,7 @@
 
     const done = await task.run(() => (question.action === 'leave' ? chat.leave(id) : chat.remove(id, question.person.id)))
     confirming = null
-    if (done && question.action === 'leave') {
+    if (done && question.action === 'leave' && conversation === id) {
       location.hash = hrefOf({ name: 'chat' })
     }
   }
@@ -214,6 +216,7 @@
     </div>
 
     <ErrorText message={error} />
+    <ErrorText message={conversation === undefined ? task.error : ''} />
     <ErrorText message={chat.streamError ? t('chat.stream-refused') : ''} />
     {#if creating}
       <form class="card new" aria-label={t('chat.new')} onsubmit={onSubmit(start)}>
@@ -277,7 +280,6 @@
 
   <section class="thread" aria-label={current === undefined ? t('chat.title') : currentName}>
     {#if conversation === undefined}
-      <ErrorText message={task.error} />
       <p class="empty muted"><MessageCircle size={18} strokeWidth={1.75} aria-hidden="true" />{t('chat.pick')}</p>
     {:else}
       <div class="toolbar">

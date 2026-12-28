@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Accounts;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
+using Tidhold.Server.Settings;
 
 namespace Tidhold.Server.Administration;
 
@@ -14,13 +15,14 @@ internal static class UserAdministrationEndpoints
     {
         var users = administration.MapGroup("/users");
         users.MapGet(string.Empty, ListAsync);
-        users.MapPost(string.Empty, CreateAsync);
-        users.MapPost("/{id:guid}/reset-link", IssueResetLinkAsync);
+        users.MapPost(string.Empty, CreateAsync).AddEndpointFilter((invocation, next) =>
+            invocation.Arguments.OfType<CreateUserRequest>().Any(request => request.IsAdministrator) ? AskPasswordAgainAsync(invocation, next) : next(invocation));
+        users.MapPost("/{id:guid}/reset-link", IssueResetLinkAsync).AddEndpointFilter(AskPasswordAgainAsync);
         users.MapPost("/{id:guid}/disable", (HttpContext context, Guid id, UserAccountChanges changes) => changes.DisableAsync(context, id));
         users.MapPost("/{id:guid}/enable", (HttpContext context, Guid id, UserAccountChanges changes) => changes.EnableAsync(context, id));
-        users.MapPost("/{id:guid}/administrator/grant", (HttpContext context, Guid id, UserAccountChanges changes) => changes.GrantAdministratorAsync(context, id));
+        users.MapPost("/{id:guid}/administrator/grant", (HttpContext context, Guid id, UserAccountChanges changes) => changes.GrantAdministratorAsync(context, id)).AddEndpointFilter(AskPasswordAgainAsync);
         users.MapPost("/{id:guid}/administrator/revoke", (HttpContext context, Guid id, UserAccountChanges changes) => changes.RevokeAdministratorAsync(context, id));
-        users.MapPost("/{id:guid}/second-factors/reset", (HttpContext context, Guid id, UserAccountChanges changes) => changes.ResetSecondFactorsAsync(context, id));
+        users.MapPost("/{id:guid}/second-factors/reset", (HttpContext context, Guid id, UserAccountChanges changes) => changes.ResetSecondFactorsAsync(context, id)).AddEndpointFilter(AskPasswordAgainAsync);
         users.MapPut("/{id:guid}/quota", (HttpContext context, Guid id, QuotaRequest request, UserAccountChanges changes) => changes.SetQuotaAsync(context, id, request));
         users.MapPut("/{id:guid}/request-limit", (HttpContext context, Guid id, RequestLimitRequest request, UserAccountChanges changes) => changes.SetRequestLimitAsync(context, id, request));
         users.MapDelete("/{id:guid}", async (HttpContext context, Guid id, AccountDeletionService deletion, FileLockStore locks) =>
@@ -39,6 +41,14 @@ internal static class UserAdministrationEndpoints
         deleted.MapDelete("/{id:guid}", (HttpContext context, Guid id, AccountDeletionService deletion) => deletion.RemoveFilesAsync(id, context.RequestAborted));
 
         return administration;
+    }
+
+    // Each of these gives the rights of an administrator, or a way into an account that exists: a stolen session must not turn
+    // into either (ADR 0037, ADR 0068).
+    private static ValueTask<object?> AskPasswordAgainAsync(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
+    {
+        var context = invocation.HttpContext;
+        return context.RequestServices.GetRequiredService<SensitiveChangeCheck>().Refusal(context) is { } refusal ? ValueTask.FromResult<object?>(refusal) : next(invocation);
     }
 
     private static async Task<IResult> ListAsync(HttpContext context, UserSummaryReader summaries) =>

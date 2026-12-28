@@ -57,8 +57,17 @@ internal sealed partial class EmailConfirmationService(
     {
         var settings = options.Value;
         var now = clock.GetUtcNow();
-        var state = await database.TodayAsync(user.Id, ActivityEmailSender.ChannelName, ActivityChannelStateQueries.DayOf(now), cancellationToken).ConfigureAwait(false);
-        if (state.ConfirmationsSent >= settings.ConfirmationEmailsPerDay)
+
+        // Counted by the database, and before the send. Requests sent together would otherwise all read the same count, and a
+        // mail server that fails must not let the same account ask again without limit.
+        var today = ActivityChannelStateQueries.DayOf(now);
+        await database.TodayAsync(user.Id, ActivityEmailSender.ChannelName, today, cancellationToken).ConfigureAwait(false);
+        await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var counted = await database.ActivityChannelStates
+            .Where(state => state.UserId == user.Id && state.Channel == ActivityEmailSender.ChannelName && state.Day == today && state.ConfirmationsSent < settings.ConfirmationEmailsPerDay)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(state => state.ConfirmationsSent, state => state.ConfirmationsSent + 1), cancellationToken)
+            .ConfigureAwait(false);
+        if (counted == 0)
         {
             return ConfirmationMailOutcome.LimitReached;
         }
@@ -75,9 +84,6 @@ internal sealed partial class EmailConfirmationService(
         pending.CodeHash = HashOf(user.Id, code);
         pending.ExpiresAt = now + settings.EmailConfirmationLifetime;
         pending.Attempts = 0;
-
-        // Counted before the send: a mail server that fails must not let the same account ask again without limit.
-        state.ConfirmationsSent++;
         await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return await TrySendAsync(user, address, code, cancellationToken).ConfigureAwait(false);
     }

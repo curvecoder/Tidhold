@@ -20,6 +20,9 @@ internal static class PimImportReasons
 
     /// <summary>A card whose <c>UID</c> an earlier card of the same file already has.</summary>
     public const string DuplicateUid = "duplicate-uid";
+
+    /// <summary>Changed dates of an event the calendar holds, which would take the place of the whole event.</summary>
+    public const string OccurrenceOnly = "occurrence-only";
 }
 
 /// <summary>

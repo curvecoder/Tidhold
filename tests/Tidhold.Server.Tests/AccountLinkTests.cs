@@ -115,6 +115,7 @@ public sealed class AccountLinkTests
         var bobId = await factory.CreateUserAsync("bob");
         using var bob = await ApiSession.StartAsync(factory, Token);
         (await bob.SignInAsync("bob", AccountSeeder.Password, Token)).Dispose();
+        await administrator.ReauthenticateAsync(Token);
         using var issued = await administrator.PostAsync($"/api/admin/users/{bobId}/reset-link", body: null, Token);
         var token = (await issued.ReadJsonAsync(Token)).GetProperty("token").GetString() ?? string.Empty;
         using var visitor = await ApiSession.StartAsync(factory, Token);
@@ -137,6 +138,7 @@ public sealed class AccountLinkTests
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
         var bobId = await factory.CreateUserAsync("bob");
+        await administrator.ReauthenticateAsync(Token);
         using var first = await administrator.PostAsync($"/api/admin/users/{bobId}/reset-link", body: null, Token);
         var oldToken = (await first.ReadJsonAsync(Token)).GetProperty("token").GetString() ?? string.Empty;
         (await administrator.PostAsync($"/api/admin/users/{bobId}/reset-link", body: null, Token)).Dispose();
@@ -159,6 +161,7 @@ public sealed class AccountLinkTests
             await bob.EnableAuthenticatorAsync(Token);
         }
 
+        await administrator.ReauthenticateAsync(Token);
         using var issued = await administrator.PostAsync($"/api/admin/users/{bobId}/reset-link", body: null, Token);
         var token = (await issued.ReadJsonAsync(Token)).GetProperty("token").GetString() ?? string.Empty;
         using var visitor = await ApiSession.StartAsync(factory, Token);

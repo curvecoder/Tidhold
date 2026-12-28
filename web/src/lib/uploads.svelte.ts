@@ -32,6 +32,23 @@ export const browserWait: Wait = (milliseconds, signal) =>
 
 export type UploadState = 'waiting' | 'sending' | 'sent' | 'taken' | 'failed'
 
+/** What was added at once, with the folders it needs. A class, so that every file of it holds the same one. */
+class UploadBatch {
+  /**
+   * @param ready Settles once the folders exist. Holds why they could not be created.
+   * @param createFolders Creates them again.
+   */
+  constructor(
+    public ready: Promise<string | null>,
+    private readonly createFolders: () => Promise<string | null>,
+  ) {}
+
+  /** Creates the folders again when that failed. */
+  repair(): void {
+    this.ready = this.ready.then((failure) => (failure === null ? null : this.createFolders()))
+  }
+}
+
 export interface UploadItem {
   id: number
   file: File
@@ -41,8 +58,7 @@ export interface UploadItem {
   state: UploadState
   message: string
   controller: AbortController
-  /** Settles once the folders of the upload exist. Holds why they could not be created. */
-  ready: Promise<string | null>
+  batch: UploadBatch
 }
 
 const millisecondsPerSecond = 1000
@@ -91,6 +107,11 @@ export class Uploads {
     return { total: this.items.length, sent, failed, taken, waiting, bytes, loaded }
   }
 
+  /** Whether closing the page would cut an upload, a file sent again by the user included. */
+  get busy(): boolean {
+    return this.running || this.items.some((item) => item.state === 'sending')
+  }
+
   /** The uploads that need the user: the one being sent, and those that failed or whose name is taken. */
   get visible(): UploadItem[] {
     return this.items.filter((item) => item.state === 'sending' || item.state === 'failed' || item.state === 'taken')
@@ -98,7 +119,9 @@ export class Uploads {
 
   /** Queues the files of a tree below a folder, with the folders they need. Resolves once the queue is empty. */
   add(tree: PickedTree, base: string, share?: string): Promise<void> {
-    const ready = this.#createFolders(base, share, tree.folders)
+    const createFolders = () => this.#createFolders(base, share, tree.folders)
+    const batch = new UploadBatch(createFolders(), createFolders)
+    const { ready } = batch
     this.#folders = ready
     for (const picked of tree.files) {
       this.items.push({
@@ -110,7 +133,7 @@ export class Uploads {
         state: 'waiting',
         message: '',
         controller: new AbortController(),
-        ready,
+        batch,
       })
     }
 
@@ -137,7 +160,12 @@ export class Uploads {
   }
 
   retryFailed(): Promise<void> {
-    for (const item of this.items.filter((entry) => entry.state === 'failed')) {
+    const failed = this.items.filter((entry) => entry.state === 'failed')
+    for (const batch of new Set(failed.map((item) => item.batch))) {
+      batch.repair()
+    }
+
+    for (const item of failed) {
       this.#reset(item)
     }
 
@@ -182,7 +210,6 @@ export class Uploads {
     item.message = ''
     item.loaded = 0
     item.controller = new AbortController()
-    item.ready = Promise.resolve(null)
   }
 
   #drain(): Promise<void> {
@@ -218,7 +245,7 @@ export class Uploads {
 
   async #send(item: UploadItem, overwrite: boolean) {
     const { signal } = item.controller
-    const failure = await item.ready
+    const failure = await item.batch.ready
     if (failure !== null) {
       item.state = 'failed'
       item.message = failure

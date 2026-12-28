@@ -23,7 +23,23 @@ public sealed class StagedFileWriterTests
         flushes.Should().Be(0);
     }
 
-    private static async Task<int> WriteAsync(int writes, int bytesPerWrite, long flushToDiskBytes)
+    [Fact]
+    public async Task CompleteAsync_WhenBytesStillWait_PutsThemOnTheDisk()
+    {
+        var flushes = await WriteAsync(writes: 2, bytesPerWrite: 400, flushToDiskBytes: 1000, isCompleted: true);
+
+        flushes.Should().Be(1, "an upload is only confirmed once a power cut can no longer take it back");
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenTheLastFlushTookEverything_DoesNotWaitAgain()
+    {
+        var flushes = await WriteAsync(writes: 3, bytesPerWrite: 400, flushToDiskBytes: 1200, isCompleted: true);
+
+        flushes.Should().Be(1);
+    }
+
+    private static async Task<int> WriteAsync(int writes, int bytesPerWrite, long flushToDiskBytes, bool isCompleted = false)
     {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.part");
         try
@@ -35,6 +51,11 @@ public sealed class StagedFileWriterTests
                 for (var index = 0; index < writes; index++)
                 {
                     await writer.WriteAsync(new byte[bytesPerWrite], Token);
+                }
+
+                if (isCompleted)
+                {
+                    await writer.CompleteAsync(Token);
                 }
 
                 new FileInfo(path).Length.Should().Be((long)writes * bytesPerWrite);

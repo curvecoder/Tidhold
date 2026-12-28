@@ -55,7 +55,7 @@ internal static class DavReadEndpoints
         // of the home holds (ADR 0044).
         var wholeHome = DavFolderLimit.FolderOf(context) is null && grant.SpaceFolder.Length == 0 && grant.OnlyEntry is null;
         var quota = wholeHome ? await QuotaOfAsync(grant, services.Quotas, services.FreeSpace, context.RequestAborted).ConfigureAwait(false) : null;
-        var (entries, _) = FolderEntryReader.Read(grant, relative, services.Rules, services.Options.Value.MaximumListingEntries);
+        var (entries, isCut) = FolderEntryReader.Read(grant, relative, services.Rules, services.Options.Value.MaximumListingEntries);
 
         // The folder around a file shared on its own does not even tell when it changed.
         if (grant.OnlyEntry is not null && entries.Count == 0)
@@ -68,6 +68,12 @@ internal static class DavReadEndpoints
         if (string.Equals(context.Request.Headers["Depth"].ToString(), "0", StringComparison.Ordinal))
         {
             return DavXml.Properties([self]);
+        }
+
+        // WebDAV has no way to say that entries are missing. A program that mirrors the folder would delete its copies of those.
+        if (isCut)
+        {
+            return TypedResults.StatusCode(StatusCodes.Status507InsufficientStorage);
         }
 
         var children = entries.Select(entry => relative.Append(entry.Name, services.Rules).Path is { } child ? Locked(ResourceOf(context, child, entry), child) : null).OfType<DavResource>();

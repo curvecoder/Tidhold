@@ -133,9 +133,4 @@ app.MapTidholdApi();
 app.MapFallback("/api/{**path}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound)).AllowAnonymous().CookieOnly();
 app.MapTidholdInterfaceFallback();
 
-// Not RunAsync: it disposes the host when the start fails, and the test host then reads a disposed container instead of
-// reporting the setting or folder that stopped the start. The process exits on that exception either way.
-await app.StartAsync().ConfigureAwait(false);
-await app.WaitForShutdownAsync().ConfigureAwait(false);
-await app.DisposeAsync().ConfigureAwait(false);
-return 0;
+return await ServerRun.UntilStoppedAsync(app).ConfigureAwait(false);

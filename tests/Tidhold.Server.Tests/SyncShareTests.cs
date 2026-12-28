@@ -49,6 +49,24 @@ public sealed class SyncShareTests
     }
 
     [Fact]
+    public async Task Digests_OfAFile_AreGivenOnlyInsideWhatIsShared()
+    {
+        using var family = await StartAsync("read");
+        (await family.Ana.UploadAsync(Neighbour)).Dispose();
+
+        var digests = await LinesAsync(family.Device, family.At("digests?path=plan.txt"));
+        using var above = await family.Device.GetAsync(family.At("digests?path=" + Uri.EscapeDataString("../" + Neighbour)), Token);
+        using var folder = await family.Device.GetAsync(family.At("digests?path=Deep"), Token);
+        using var own = await family.Device.GetAsync("/dav-sync/digests?path=" + Neighbour, Token);
+
+        digests[^1].GetProperty("complete").GetInt32().Should().Be(1);
+        Text(digests[1], "sha256").Should().HaveLength(64);
+        above.IsSuccessStatusCode.Should().BeFalse();
+        folder.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        own.StatusCode.Should().Be(HttpStatusCode.NotFound, "the guest has no such file");
+    }
+
+    [Fact]
     public async Task Tree_OfAShare_ListsItsFolderFromItsTop()
     {
         using var family = await StartAsync("read");

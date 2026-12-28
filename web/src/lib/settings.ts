@@ -31,6 +31,17 @@ export function filterSettings(settings: SettingView[], query: string, describe:
     : settings.filter((setting) => words.every((word) => `${setting.key} ${setting.value ?? ''} ${describe(setting.key)}`.toLowerCase().includes(word)))
 }
 
+/** What the field of a setting shows before anyone types in it. A secret is never sent to the browser. */
+export function shownValue(setting: SettingView): string {
+  return setting.isSecret ? '' : (setting.value ?? '')
+}
+
+/** The fields after a reading of the settings: those someone typed in keep their text, except the one just saved. */
+export function draftsAfter(read: SettingView[], before: SettingView[], drafts: Record<string, string>, saved?: string): Record<string, string> {
+  const typed = before.filter((setting) => setting.key !== saved && setting.key in drafts && drafts[setting.key] !== shownValue(setting)).map((setting) => setting.key)
+  return Object.fromEntries(read.map((setting) => [setting.key, typed.includes(setting.key) ? drafts[setting.key] : shownValue(setting)]))
+}
+
 /** Key of the translation that says what a setting does. */
 export function descriptionKey(key: string): string {
   return `settings.description.${key}`

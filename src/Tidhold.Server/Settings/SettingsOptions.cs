@@ -3,6 +3,9 @@ namespace Tidhold.Server.Settings;
 /// <summary>How settings changed in the administration are used (section <c>Tidhold:Settings</c>, ADR 0024).</summary>
 internal sealed class SettingsOptions
 {
+    /// <summary>Longest time the system can wait at once, a little under 2^31 milliseconds. A longer one stops the server when it starts.</summary>
+    public static readonly TimeSpan LongestWait = TimeSpan.FromDays(24);
+
     public const string SectionName = "Tidhold:Settings";
 
     /// <summary>

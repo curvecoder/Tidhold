@@ -1,3 +1,5 @@
+using Tidhold.Server.Settings;
+
 namespace Tidhold.Server.Previews;
 
 /// <summary>Settings of the thumbnails (section <c>Tidhold:Thumbnails</c>, ADR 0011).</summary>
@@ -54,5 +56,6 @@ internal sealed class ThumbnailsOptions
     public long CacheMaximumBytes { get; init; } = 1_073_741_824;
 
     /// <summary>Time between two trims of the cache.</summary>
+    [WaitedFor]
     public TimeSpan CacheTrimInterval { get; init; } = TimeSpan.FromHours(1);
 }

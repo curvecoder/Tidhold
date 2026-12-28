@@ -95,7 +95,7 @@ internal static class AccountEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<NoContent, UnauthorizedHttpResult>> SignOutEverywhereAsync(
+    private static async Task<Results<NoContent, UnauthorizedHttpResult, ProblemHttpResult>> SignOutEverywhereAsync(
         HttpContext context,
         UserManager<TidholdUser> users,
         SignInManager<TidholdUser> signIn,
@@ -115,7 +115,13 @@ internal static class AccountEndpoints
         // as the lockdown does (ADR 0040).
         var now = time.GetUtcNow();
         user.SessionsRevokedAt = now;
-        await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
+        if (!(await users.UpdateSecurityStampAsync(user).ConfigureAwait(false)).Succeeded)
+        {
+            // Another request changed the account at the same moment. Saying "done" while the other sessions live on is the worst
+            // answer to someone who fears an intrusion.
+            return TypedResults.Problem("The other sessions could not be ended. Try again.", statusCode: StatusCodes.Status409Conflict);
+        }
+
         revocations.Record(now);
 
         // The app passwords and API tokens end too (ADR 0027, ADR 0041).

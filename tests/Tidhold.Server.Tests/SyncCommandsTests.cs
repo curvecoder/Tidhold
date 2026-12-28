@@ -142,6 +142,24 @@ public sealed class SyncCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task Password_WhenTheOldOneIsRevoked_TakesTheNewOneAndGoesOn()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var old = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var next = (await CreateAppPasswordAsync(ana, "PC2")).Password;
+        await RunAsync(factory, old, "connect", "https://localhost", "ana", Folder);
+
+        var wrong = await RunAsync(factory, "not-a-password", "password");
+        var changed = await RunAsync(factory, next, "password");
+        var ran = await RunAsync(factory, "unused", "run", "--once");
+
+        wrong.Code.Should().Be(1);
+        changed.Code.Should().Be(0, changed.Output);
+        ran.Output.Should().Contain("Up to date.");
+    }
+
+    [Fact]
     public async Task Remove_WhenItIsTheFirstFolder_RunsTheOthers()
     {
         using var factory = new TidholdServerFactory();

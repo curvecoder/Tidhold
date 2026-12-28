@@ -1,4 +1,5 @@
 using System.Globalization;
+using Tidhold.Server.Dav;
 
 namespace Tidhold.Server.Calendars;
 
@@ -76,12 +77,11 @@ internal static class PimPaths
     /// </summary>
     public static PimTarget? TargetOf(HttpContext context, string href)
     {
-        if (!Uri.TryCreate(href.Trim(), UriKind.RelativeOrAbsolute, out var uri))
+        if (HrefPath.Of(href) is not { } path)
         {
             return null;
         }
 
-        var path = uri.IsAbsoluteUri ? uri.AbsolutePath : uri.OriginalString.Split('?', 2)[0];
         var pathBase = context.Request.PathBase.Value ?? string.Empty;
         if (pathBase.Length > 0)
         {

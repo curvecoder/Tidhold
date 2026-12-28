@@ -66,6 +66,7 @@ internal sealed class ChatOptions
 
     /// <summary>Time between two passes that delete the messages older than <see cref="RetentionDays"/>.</summary>
     [ReadAtStart]
+    [WaitedFor]
     public TimeSpan RetentionInterval { get; init; } = TimeSpan.FromHours(1);
 
     /// <summary>

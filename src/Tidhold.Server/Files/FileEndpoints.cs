@@ -341,7 +341,13 @@ internal static partial class FileEndpoints
                     await writer.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 }
 
-                return read == 0 ? CopyOutcome.Complete : CopyOutcome.Interrupted;
+                if (read != 0)
+                {
+                    return CopyOutcome.Interrupted;
+                }
+
+                await writer.CompleteAsync(cancellationToken).ConfigureAwait(false);
+                return CopyOutcome.Complete;
             }
             finally
             {
@@ -425,7 +431,7 @@ internal static partial class FileEndpoints
             return QuotaUsedUp();
         }
 
-        FileVersion? kept;
+        KeptVersion? kept;
         try
         {
             kept = overwrite && File.Exists(grant.FullPath)
@@ -479,7 +485,7 @@ internal static partial class FileEndpoints
         return null;
     }
 
-    private static async Task PutBackAsync(UploadTarget target, FileVersion kept, ILogger logger)
+    private static async Task PutBackAsync(UploadTarget target, KeptVersion kept, ILogger logger)
     {
         try
         {

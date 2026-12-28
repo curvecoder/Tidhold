@@ -72,7 +72,7 @@ internal sealed class PimImporter(
         using var reservation = await quotas.ReserveAsync(collection.OwnerId, needed, cancellationToken).ConfigureAwait(false);
         var outcome = await writer.WriteAsync(collection.Id, checkedFile.Objects, reservation.RemainingBytes, cancellationToken).ConfigureAwait(false);
         quotas.Added(collection.OwnerId, reservation, Math.Max(0, outcome.AddedBytes));
-        return new PimImportResult(null, collection.Kind, ReportOf(outcome, checkedFile.RefusedObjects));
+        return new PimImportResult(null, collection.Kind, ReportOf(outcome, [.. checkedFile.RefusedObjects.Concat(outcome.Occurrences.Select(item => new ImportRefusal(item.Position, item.Label, PimImportReasons.OccurrenceOnly))).OrderBy(refusal => refusal.Position)]));
     }
 
     private static PimImportResult Refused(PimImportRefusal refusal, PimKind kind) => new(refusal, kind, null);
@@ -168,7 +168,7 @@ internal sealed class PimImporter(
         }
 
         var parsed = PimWriteEndpoints.Parse(kind, text, name);
-        return parsed.Facts is { } facts ? (new PimImportObject(name, text, facts, bytes), null) : (null, ReasonOf(parsed.Refusal));
+        return parsed.Facts is { } facts ? (new PimImportObject(name, text, facts, bytes, part.Position, part.Label), null) : (null, ReasonOf(parsed.Refusal));
     }
 
     private static string ReasonOf(string? precondition) => precondition switch

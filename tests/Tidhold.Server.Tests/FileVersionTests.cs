@@ -37,6 +37,27 @@ public sealed class FileVersionTests
     }
 
     [Fact]
+    public async Task KeepAsync_BeforeTheNewContentComes_LeavesTheFileInItsPlace()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("notes.txt", [1]);
+        using var scope = factory.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<TidholdDbContext>();
+        var home = await database.UserHomes.SingleAsync(entry => entry.UserId == ana.UserId, Token);
+        var location = await database.StorageLocations.SingleAsync(entry => entry.Id == home.LocationId, Token);
+        var root = Path.Combine(location.RootPath, home.Folder);
+        var grant = new FileAccessGrant(ana.UserId, ana.UserId, string.Empty, SpaceAccess.Write, location.Id, location.RootPath, root, Path.Combine(root, "notes.txt"));
+        using var room = await scope.ServiceProvider.GetRequiredService<StorageQuotaService>().ReserveAsync(ana.UserId, 1, Token);
+
+        await scope.ServiceProvider.GetRequiredService<FileVersionStore>().KeepAsync(grant, "notes.txt", "ana", room, 1, Token);
+
+        // A power cut here must not leave the folder without the file.
+        (await File.ReadAllBytesAsync(grant.FullPath, Token)).Should().Equal(1);
+        (await VersionContentAsync(ana, "notes.txt", await OnlyVersionIdAsync(ana, "notes.txt"))).Should().Equal(1);
+    }
+
+    [Fact]
     public async Task Restore_WhenAVersionIsRestored_SwapsItWithTheCurrentContent()
     {
         using var factory = new TidholdServerFactory();

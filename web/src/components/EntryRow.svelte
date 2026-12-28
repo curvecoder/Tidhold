@@ -2,11 +2,12 @@
   import type { FileEntry } from '../lib/contracts'
   import { archiveUrl, contentUrl, formatSize, joinPath } from '../lib/files'
   import { formatDateTime, onSubmit } from '../lib/forms'
-  import { previewUrl, thumbnailUrl } from '../lib/previews'
+  import { previewUrl } from '../lib/previews'
   import { t } from '../lib/i18n.svelte'
   import { kindOf } from '../lib/kinds'
   import { hrefOf } from '../lib/router'
   import KindIcon from './KindIcon.svelte'
+  import Thumbnail from './Thumbnail.svelte'
   import Eye from '@lucide/svelte/icons/eye'
   import FilePen from '@lucide/svelte/icons/file-pen'
   import FolderDown from '@lucide/svelte/icons/folder-down'
@@ -93,7 +94,6 @@
     return tail.length <= 5 ? tail : ''
   })
 
-  let thumbnailFailed = $state(false)
 
   let editing = $state(false)
   let value = $state('')
@@ -134,9 +134,10 @@
         </a>
       {:else}
         <a href={contentUrl(path, share)} download={onOpen === undefined ? entry.name : undefined} onclick={open}>
-          {#if hasThumbnail && !thumbnailFailed}
-            <!-- The server answers 415 or 503 when it has no thumbnail. The plain tile stays then. -->
-            <img class="thumbnail tile" src={thumbnailUrl(path, share)} alt="" loading="lazy" onerror={() => (thumbnailFailed = true)} />
+          {#if hasThumbnail}
+            <Thumbnail {path} {share} class="thumbnail tile">
+              {#snippet fallback()}<KindIcon kind={kindOf(entry.name, false)} />{/snippet}
+            </Thumbnail>
           {:else}
             <KindIcon kind={kindOf(entry.name, false)} />
           {/if}
@@ -237,7 +238,7 @@
     border-radius: var(--radius-control);
   }
 
-  img.tile {
+  .entry :global(img.tile) {
     object-fit: cover;
     background: var(--sunken);
   }

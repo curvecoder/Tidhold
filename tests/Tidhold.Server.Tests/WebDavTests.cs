@@ -16,6 +16,25 @@ public sealed class WebDavTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Propfind_WhenTheFolderHoldsMoreThanAListingMay_RefusesRatherThanHidingTheRest()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Dav:MaximumListingEntries"] = "2" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var device = await DavTestClients.DeviceAsync(factory, ana, "ana", "Laptop");
+        await ana.UploadFileAsync("a.txt", [1]);
+        await ana.UploadFileAsync("b.txt", [1]);
+        using var whole = await device.SendAsync(DavTestClients.Propfind("/dav/", "1"), TestContext.Current.CancellationToken);
+        await ana.UploadFileAsync("c.txt", [1]);
+
+        using var tooMany = await device.SendAsync(DavTestClients.Propfind("/dav/", "1"), TestContext.Current.CancellationToken);
+        using var itself = await device.SendAsync(DavTestClients.Propfind("/dav/", "0"), TestContext.Current.CancellationToken);
+
+        whole.StatusCode.Should().Be(HttpStatusCode.MultiStatus);
+        tooMany.StatusCode.Should().Be(HttpStatusCode.InsufficientStorage, "a program that mirrors the folder would delete what it does not see");
+        itself.StatusCode.Should().Be(HttpStatusCode.MultiStatus);
+    }
+
+    [Fact]
     public async Task CreateAppPassword_WhenTheCurrentPasswordIsRight_ShowsThePasswordOnceAndListsItWithoutIt()
     {
         using var factory = new TidholdServerFactory();
@@ -121,9 +140,11 @@ public sealed class WebDavTests
         using var factory = new TidholdServerFactory(Settings(("Tidhold:SignInProtection:AddressMaxFailures", "2")));
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         var created = await CreateAppPasswordAsync(ana, "Laptop");
-        using var wrong = DavClient(factory, "ana", "aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa");
-        for (var attempt = 0; attempt < 2; attempt++)
+
+        // Two different ones: a device that repeats a password that was revoked guesses nothing.
+        foreach (var guess in new[] { "aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa", "bbbb-bbbb-bbbb-bbbb-bbbb-bbbb-bbbb-bbbb" })
         {
+            using var wrong = DavClient(factory, "ana", guess);
             (await wrong.SendAsync(Propfind("/dav/", "0"), Token)).Dispose();
         }
 
@@ -131,6 +152,23 @@ public sealed class WebDavTests
         using var response = await right.SendAsync(Propfind("/dav/", "0"), Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    // fail2ban bans the address after a few of these lines: a phone that repeats an old password must not cut the household off.
+    [Fact]
+    public async Task Propfind_WhenADeviceRepeatsTheSameWrongPassword_LogsItOnce()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var device = DavClient(factory, "ana", "aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa-aaaa");
+
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            using var response = await device.SendAsync(Propfind("/dav/", "0"), Token);
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
+
+        (await factory.StopAndReadSecurityLogAsync(Token)).Should().ContainSingle(line => line.Contains("app-password-failed", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -471,6 +509,7 @@ public sealed class WebDavTests
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         using var client = DavClient(factory, "bob", (await CreateAppPasswordAsync(bob, "Laptop")).Password);
+        await administrator.ReauthenticateAsync(Token);
         using var issued = await administrator.PostAsync($"/api/admin/users/{bob.UserId}/reset-link", body: null, Token);
         var token = (await issued.ReadJsonAsync(Token)).GetProperty("token").GetString() ?? string.Empty;
         using var visitor = await ApiSession.StartAsync(factory, Token);

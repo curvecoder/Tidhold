@@ -5,7 +5,7 @@ namespace Tidhold.Server.Settings;
 
 /// <summary>
 /// A sensitive change goes through only within the lifetime of a re-authentication made in this very session (ADR 0037):
-/// sensitive settings, and the allowed networks lists (ADR 0039).
+/// sensitive settings, the allowed networks lists (ADR 0039), and what gives someone an administrator's rights or a way in.
 /// </summary>
 internal sealed class SensitiveChangeCheck(IOptions<SettingsOptions> options, TimeProvider clock)
 {

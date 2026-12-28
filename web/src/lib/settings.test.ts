@@ -1,3 +1,4 @@
+import { draftsAfter } from './settings'
 import { describe, expect, it } from 'vitest'
 import type { SettingView } from './contracts'
 import { ApiError } from './api'
@@ -60,5 +61,16 @@ describe('settings', () => {
     expect(needsReauthentication(new ApiError(403, { type: 'reauthentication-required' }))).toBe(true)
     expect(needsReauthentication(new ApiError(403, { detail: 'Only in the settings file.' }))).toBe(false)
     expect(needsReauthentication(new Error('reauthentication-required'))).toBe(false)
+  })
+})
+
+describe('draftsAfter', () => {
+  const setting = (key: string, value: string, isSecret = false) => ({ key, value: isSecret ? null : value, isSecret }) as SettingView
+
+  it('draftsAfter_WhenOneSettingIsSaved_KeepsWhatWasTypedInTheOthers', () => {
+    const before = [setting('a', '1'), setting('b', '2'), setting('c', '3'), setting('s', '', true)]
+    const drafts = { a: '10', b: '20', c: '3', s: 'typed' }
+
+    expect(draftsAfter([setting('a', '10'), setting('b', '2'), setting('c', '30'), setting('s', '', true)], before, drafts, 'a')).toEqual({ a: '10', b: '20', c: '30', s: 'typed' })
   })
 })

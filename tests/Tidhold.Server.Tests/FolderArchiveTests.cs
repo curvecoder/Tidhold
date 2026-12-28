@@ -32,6 +32,22 @@ public sealed class FolderArchiveTests
     }
 
     [Fact]
+    public async Task Archive_WhenAFileIsOlderThanZipCanSay_StillHoldsEveryFile()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Album");
+        await ana.UploadFileAsync("Album/a.txt", [1]);
+        await ana.UploadFileAsync("Album/b.txt", [2]);
+        var album = Directory.GetDirectories(factory.DataDirectory, "Album", SearchOption.AllDirectories).Single();
+        File.SetLastWriteTimeUtc(Path.Combine(album, "a.txt"), new DateTime(1970, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+
+        using var response = await ana.Api.Client.GetAsync(ArchiveUri("Album"), Token);
+
+        (await ReadEntriesAsync(response)).Keys.Should().BeEquivalentTo("a.txt", "b.txt");
+    }
+
+    [Fact]
     public async Task Archive_WhenTheFolderHoldsALinkToAnotherFolder_LeavesItOut()
     {
         using var factory = new TidholdServerFactory();

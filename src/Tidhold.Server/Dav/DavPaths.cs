@@ -74,13 +74,11 @@ internal static class DavPaths
     // Segments are compared unescaped: a client may escape a share's name otherwise than the server's links do.
     private static List<string>? DestinationSegments(HttpContext context)
     {
-        var value = context.Request.Headers["Destination"].ToString();
-        if (value.Length == 0 || !Uri.TryCreate(value, UriKind.RelativeOrAbsolute, out var uri))
+        if (HrefPath.Of(context.Request.Headers["Destination"].ToString()) is not { } path)
         {
             return null;
         }
 
-        var path = uri.IsAbsoluteUri ? uri.AbsolutePath : value.Split('?', 2)[0];
         var pathBase = context.Request.PathBase.Value ?? string.Empty;
         if (pathBase.Length > 0)
         {

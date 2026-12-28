@@ -91,6 +91,43 @@ public sealed class PasskeyTests
     }
 
     [Fact]
+    public async Task SignIn_WhenTheKeyOnlyChecksThatSomeoneTouchedIt_IsRefused()
+    {
+        using var factory = new TidholdServerFactory();
+        await factory.CreateUserAsync(UserName);
+        using var authenticator = new SoftwareAuthenticator();
+        using (var setup = await SignedInSessionAsync(factory))
+        {
+            (await RegisterAsync(setup, authenticator, "Key")).Dispose();
+        }
+
+        authenticator.VerifiesUser = false;
+        using var session = await ApiSession.StartAsync(factory, Token);
+        using var response = await PasskeySignInAsync(session, authenticator);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, "a found key without a PIN would count as two factors");
+    }
+
+    [Fact]
+    public async Task Remove_WhenAnotherSessionIsOpen_EndsItAndKeepsThisOne()
+    {
+        using var factory = new TidholdServerFactory(Settings(("Tidhold:Accounts:SessionValidationInterval", "00:00:00")));
+        await factory.CreateUserAsync(UserName);
+        using var authenticator = new SoftwareAuthenticator();
+        using var session = await SignedInSessionAsync(factory);
+        (await RegisterAsync(session, authenticator, "Phone")).Dispose();
+        using var lost = await ApiSession.StartAsync(factory, Token);
+        (await PasskeySignInAsync(lost, authenticator)).EnsureSuccessStatusCode();
+
+        (await session.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = AccountSeeder.Password }, Token)).EnsureSuccessStatusCode();
+        using var fromLost = await lost.Client.GetAsync(new Uri("/api/files/list?path=", UriKind.Relative), Token);
+        using var fromHere = await session.Client.GetAsync(new Uri("/api/files/list?path=", UriKind.Relative), Token);
+
+        fromLost.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        fromHere.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task SignIn_WhenAccountIsLockedByPasswordGuesses_StillLetsTheOwnerInAndUnlocks()
     {
         using var factory = new TidholdServerFactory(Settings(("Tidhold:SignInProtection:AccountMaxFailures", "2")));

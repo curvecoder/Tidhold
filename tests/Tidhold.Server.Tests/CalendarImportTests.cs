@@ -122,6 +122,24 @@ public sealed class CalendarImportTests
     }
 
     [Fact]
+    public async Task Import_WhenTheFileHoldsOneChangedDateOfAStoredSeries_KeepsTheSeriesAndSaysSo()
+    {
+        using var test = await PimTestAccount.StartAsync();
+        var calendar = await OwnedAsync(test.Session, "calendar");
+        (await ImportAsync(test.Session, calendar.Id, Encoding.UTF8.GetBytes(Event("weekly", extra: "RRULE:FREQ=WEEKLY")))).Dispose();
+
+        using var response = await ImportAsync(test.Session, calendar.Id, Encoding.UTF8.GetBytes(Event("weekly", "20261229T140000Z", "20261229T150000Z", "RECURRENCE-ID:20261229T100000Z")));
+        var report = await ReportOf(response);
+        using var listing = await test.Client.SendAsync(Propfind(calendar.Href, "1"), Token);
+        var stored = await test.Client.GetStringAsync(new Uri(Hrefs(await MultistatusAsync(listing))[^1], UriKind.Relative), Token);
+
+        stored.Should().Contain("RRULE:FREQ=WEEKLY");
+        report.GetProperty("updated").GetInt32().Should().Be(0);
+        report.GetProperty("notImported").GetInt32().Should().Be(0);
+        report.GetProperty("refused").EnumerateArray().Single().GetProperty("reason").GetString().Should().Be("occurrence-only");
+    }
+
+    [Fact]
     public async Task Import_WhenACardWithoutUidWasEditedSinceTheLastImport_AddsTheEditedCardBesideTheOldOne()
     {
         using var test = await PimTestAccount.StartAsync();

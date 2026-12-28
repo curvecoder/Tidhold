@@ -48,7 +48,7 @@ internal sealed class AppPasswordAuthenticationHandler(
         var verified = await store.VerifyAsync(userName, password, Context.RequestAborted).ConfigureAwait(false);
         if (verified is not { User: var user })
         {
-            failures.RecordFailure(Context, SecurityEventKind.AppPasswordFailed);
+            failures.RecordFailure(Context, SecurityEventKind.AppPasswordFailed, new Credential($"{userName}:{password}"));
             return AuthenticateResult.Fail("Wrong user name or app password.");
         }
 

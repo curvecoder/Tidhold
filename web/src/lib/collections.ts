@@ -24,7 +24,7 @@ export function importAccept(kind: OwnedCollection['kind']): string {
   return kind === 'calendar' ? '.ics,.ical,.ifb,text/calendar' : '.vcf,.vcard,text/vcard,text/x-vcard'
 }
 
-const importReasons = ['not-valid', 'unsupported-component', 'unsupported-version', 'too-large', 'duplicate-uid']
+const importReasons = ['not-valid', 'unsupported-component', 'unsupported-version', 'too-large', 'duplicate-uid', 'occurrence-only']
 
 /** The text key of the reason the server gives for an object it did not import. A reason it adds later reads as not valid. */
 export function importReasonKey(reason: string): string {

@@ -10,6 +10,9 @@ namespace Tidhold.Server.Calendars;
 /// <summary>OPTIONS, PROPFIND and GET on calendars and contacts (ADR 0045).</summary>
 internal static class PimReadEndpoints
 {
+    /// <summary>Most properties one request may name. Clients name about twenty, and the protocols define about forty.</summary>
+    private const int MostAskedProperties = 100;
+
     private const string AllowedMethods = "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, REPORT";
 
     public static IResult Options(HttpContext context)
@@ -89,9 +92,11 @@ internal static class PimReadEndpoints
         return TypedResults.Text(item.Data, PimPropertyReader.MediaTypeOf(opened.Collection.Kind));
     }
 
-    /// <summary>The names inside <c>prop</c>, or null for <c>allprop</c>, <c>propname</c> or no body at all.</summary>
+    /// <summary>
+    /// The names inside <c>prop</c>, up to <see cref="MostAskedProperties"/>, since each object answers for each of them, or null for <c>allprop</c>, <c>propname</c> or no body at all.
+    /// </summary>
     public static List<XName>? AskedProperties(XElement? root) =>
-        root?.Element(WebDav + "prop") is { } prop ? [.. prop.Elements().Select(element => element.Name)] : null;
+        root?.Element(WebDav + "prop") is { } prop ? [.. prop.Elements().Select(element => element.Name).Distinct().Take(MostAskedProperties)] : null;
 
     private static async IAsyncEnumerable<XElement> Responses(
         IAsyncEnumerable<PimResource> resources, PimPropertyReader reader, List<XName>? asked, [EnumeratorCancellation] CancellationToken cancellationToken)

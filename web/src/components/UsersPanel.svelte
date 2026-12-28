@@ -7,11 +7,13 @@
   import { t } from '../lib/i18n.svelte'
   import { accountDefaults, limitSetting, usageText } from '../lib/quotas'
   import { accountLinkUrl } from '../lib/router'
+  import { Reauthentication } from '../lib/reauthentication.svelte'
   import { Task } from '../lib/task.svelte'
   import { accountLabel, secondFactors, userStatus } from '../lib/users'
   import DeletedAccountsPanel from './DeletedAccountsPanel.svelte'
   import ErrorText from './ErrorText.svelte'
   import LinkBox from './LinkBox.svelte'
+  import ReauthenticationDialog from './ReauthenticationDialog.svelte'
   import UserDetailsPanel from './UserDetailsPanel.svelte'
 
   let { api }: { api: ApiClient } = $props()
@@ -29,6 +31,7 @@
   const openers: Record<string, HTMLButtonElement> = {}
   const creating = new Task()
   const creatingService = new Task()
+  const sensitive = new Reauthentication(creating)
   const acting = new Task()
   const reading = new Task()
 
@@ -40,15 +43,14 @@
   }
 
   async function create() {
-    const created = await creating.run(async () => {
-      const result = await api.post<CreatedUser>('/api/admin/users', { userName, displayName, isAdministrator })
+    const request = { userName, displayName, isAdministrator }
+    await sensitive.run(async () => {
+      const result = await api.post<CreatedUser>('/api/admin/users', request)
       issued = { label: t('users.invitation-link', { name: result.user.userName }), link: result.link }
-    })
-    if (created) {
       userName = displayName = ''
       isAdministrator = false
       await acting.run(load)
-    }
+    })
   }
 
   async function createService() {
@@ -157,6 +159,10 @@
     </tbody>
   </table>
 </section>
+
+{#if sensitive.waiting}
+  <ReauthenticationDialog {api} onConfirmed={() => sensitive.confirmed()} onCancel={() => sensitive.cancel()} />
+{/if}
 
 {#if selected}
   {#key selected.id}

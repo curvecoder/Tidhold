@@ -219,6 +219,50 @@ public sealed class PushTests
     }
 
     [Fact]
+    public async Task SendMessage_ToAMemberWhoseOnlyPageIsHidden_StillSendsItToTheirDevice()
+    {
+        var push = new PushRecorder(HttpStatusCode.Created);
+        using var factory = PushFactory(push);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        using var device = new TestDevice(Endpoint);
+        await AddDeviceAsync(bob, device, "Phone");
+        var conversation = await ana.CreateConversationAsync([bob.UserId]);
+
+        // A tab left behind on a computer keeps its stream but gives no sign of life.
+        using var stream = await bob.Api.Client.GetAsync(new Uri("/api/chat/events", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, Token);
+        await ana.SendMessageAsync(conversation, "First");
+        await push.WaitForAsync(1);
+        (await bob.Api.PostAsync("/api/chat/heartbeat", null, Token)).EnsureSuccessStatusCode();
+        await ana.SendMessageAsync(conversation, "Seen on the page");
+        (await bob.Api.PostAsync("/api/push/test", null, Token)).Dispose();
+
+        var bodies = (await push.WaitForAsync(2)).Select(sent => device.Read(sent.Body).GetProperty("body").GetString()).ToList();
+        bodies[0].Should().Be("First");
+        bodies.Should().NotContain("Seen on the page");
+    }
+
+    [Fact]
+    public async Task Send_WhenThePushServiceFailsForAWhile_KeepsTheDevice()
+    {
+        var push = new PushRecorder(HttpStatusCode.ServiceUnavailable);
+        using var factory = PushFactory(push, ("Tidhold:Push:MaximumFailures", "2"));
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        using var device = new TestDevice(Endpoint);
+        await AddDeviceAsync(bob, device, "Phone");
+        var conversation = await ana.CreateConversationAsync([bob.UserId]);
+
+        for (var message = 1; message <= 4; message++)
+        {
+            await ana.SendMessageAsync(conversation, "Hello");
+            await push.WaitForAsync(message);
+        }
+
+        (await DevicesAsync(factory)).Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task Send_WhenThePushServiceAnswersGone_ForgetsTheDevice()
     {
         var push = new PushRecorder(HttpStatusCode.Gone);

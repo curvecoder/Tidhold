@@ -19,7 +19,8 @@
   <section class="card" aria-label={t('upload-panel.label')}>
     <div class="head">
       <h3>{t('upload-panel.title')}</h3>
-      <p class="figure" aria-live="polite">
+      <!-- Silent while files go: read aloud at each change, the figures would never stop. -->
+      <p class="figure" aria-live={uploads.running ? 'off' : 'polite'}>
         {tn('upload-panel.summary', summary.total, { sent: summary.sent, total: summary.total, loaded: formatSize(summary.loaded), bytes: formatSize(summary.bytes) })}
         {#if summary.failed > 0}<span class="error"> {tn('upload-panel.failed', summary.failed)}</span>{/if}
         {#if summary.taken > 0}<span class="error"> {tn('upload-panel.taken', summary.taken)}</span>{/if}

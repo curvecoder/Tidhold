@@ -6,6 +6,9 @@ namespace Tidhold.Server.Files;
 /// <summary>Sends a folder and everything below it as one zip archive, written while it is sent.</summary>
 internal sealed partial class FolderArchiveWriter(FileNameRules rules, IOptions<FilesOptions> files, ILogger<FolderArchiveWriter> logger)
 {
+    private static readonly DateTime OldestZipDate = new(1980, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime NewestZipDate = new(2107, 12, 31, 23, 59, 58, DateTimeKind.Utc);
+
     /// <summary>
     /// The archive of <paramref name="folder"/>, written straight to the response: nothing is kept in memory or on disk, so
     /// a folder of any size costs the same.
@@ -85,7 +88,7 @@ internal sealed partial class FolderArchiveWriter(FileNameRules rules, IOptions<
         await using (source.ConfigureAwait(false))
         {
             var entry = archive.CreateEntry(name, settings.ArchiveCompressionLevel);
-            entry.LastWriteTime = new DateTimeOffset(file.LastWriteTimeUtc, TimeSpan.Zero);
+            entry.LastWriteTime = ZipDateOf(file.LastWriteTimeUtc);
             var target = await entry.OpenAsync(cancellationToken).ConfigureAwait(false);
             await using (target.ConfigureAwait(false))
             {
@@ -93,6 +96,10 @@ internal sealed partial class FolderArchiveWriter(FileNameRules rules, IOptions<
             }
         }
     }
+
+    // A zip archive has no date outside these years. Files copied from an old camera or a FAT disk may say 1970.
+    private static DateTimeOffset ZipDateOf(DateTime written) =>
+        new(Math.Clamp(written.Ticks, OldestZipDate.Ticks, NewestZipDate.Ticks), TimeSpan.Zero);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A file was left out of a folder archive: {Name} ({Reason}).")]
     private static partial void LogFileLeftOut(ILogger logger, string name, string reason);

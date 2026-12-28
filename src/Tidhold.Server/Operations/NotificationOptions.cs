@@ -11,6 +11,7 @@ internal sealed class NotificationOptions
 
     /// <summary>Time between two runs of the health checks and of the error count.</summary>
     [ReadAtStart]
+    [WaitedFor]
     public TimeSpan CheckInterval { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>Time before the same alert is sent again while its problem lasts.</summary>

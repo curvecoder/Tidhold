@@ -30,6 +30,7 @@
 
 <!-- Always there and empty most of the time: a screen reader announces a change of text, not a text that comes with its element. -->
 <p bind:this={status} class="visually-hidden" role="status" tabindex="-1" data-testid="deletion-status">{message}</p>
-{#each deletions.errors as error (error)}
+<!-- By place: two deletions may fail for the same reason, and a repeated key stops the whole page. -->
+{#each deletions.errors as error, index (index)}
   <ErrorText message={error} />
 {/each}

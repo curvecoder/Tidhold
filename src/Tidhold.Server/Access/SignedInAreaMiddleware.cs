@@ -7,7 +7,7 @@ namespace Tidhold.Server.Access;
 /// to everyone, since the people they are sent to have no account and may be anywhere, and so do the health probes and the
 /// files those pages load.
 /// The server's own host passes only for the pages tidholdctl checks after an update, and only when the request came straight
-/// from it: a proxy on the same host that is not declared makes every visitor look local, and its forwarded headers give it
+/// from it, through loopback or through the address the server listens on, which is then both ends of the connection: a proxy on the same host that is not declared makes every visitor look local, and its forwarded headers give it
 /// away.
 /// </summary>
 internal sealed class SignedInAreaMiddleware(RequestDelegate next, AllowedNetworkLists lists)
@@ -44,7 +44,7 @@ internal sealed class SignedInAreaMiddleware(RequestDelegate next, AllowedNetwor
 
     private static bool IsProbeFromTheServerHost(HttpContext context) =>
         context.Connection.RemoteIpAddress is { } client
-        && IPAddress.IsLoopback(client)
+        && (IPAddress.IsLoopback(client) || client.Equals(context.Connection.LocalIpAddress))
         && ProbedPages.Any(page => context.Request.Path.Equals(page, StringComparison.Ordinal))
         && !ForwardingHeaders.Any(context.Request.Headers.ContainsKey);
 }

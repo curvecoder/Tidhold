@@ -31,10 +31,12 @@ internal sealed class ActivityOptions
 
     /// <summary>Time between two scans for links about to expire and entries past the retention.</summary>
     [ReadAtStart]
+    [WaitedFor]
     public TimeSpan ScanInterval { get; init; } = TimeSpan.FromHours(1);
 
     /// <summary>Time between two rounds of digests.</summary>
     [ReadAtStart]
+    [WaitedFor]
     public TimeSpan DeliveryInterval { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>

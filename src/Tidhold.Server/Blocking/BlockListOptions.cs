@@ -1,3 +1,5 @@
+using Tidhold.Server.Settings;
+
 namespace Tidhold.Server.Blocking;
 
 /// <summary>Bounds of the block list an administrator manages.</summary>
@@ -15,5 +17,6 @@ internal sealed class BlockListOptions
     public TimeSpan MaximumDuration { get; init; } = TimeSpan.FromDays(365);
 
     /// <summary>Time between two passes that delete the entries whose duration has passed, automatic bans included.</summary>
+    [WaitedFor]
     public TimeSpan PurgeInterval { get; init; } = TimeSpan.FromHours(1);
 }

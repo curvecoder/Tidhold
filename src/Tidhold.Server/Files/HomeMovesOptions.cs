@@ -1,3 +1,5 @@
+using Tidhold.Server.Settings;
+
 namespace Tidhold.Server.Files;
 
 /// <summary>Settings of the moves of a home between storage locations (ADR 0013).</summary>
@@ -12,6 +14,7 @@ internal sealed class HomeMovesOptions
     public int MaximumPasses { get; init; } = 3;
 
     /// <summary>Shortest time between two saves of a move's progress.</summary>
+    [WaitedFor]
     public TimeSpan ProgressSaveInterval { get; init; } = TimeSpan.FromSeconds(2);
 
     /// <summary>Most moves the administration lists, newest first.</summary>

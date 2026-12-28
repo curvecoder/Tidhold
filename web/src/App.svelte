@@ -247,7 +247,7 @@
   // Closing or reloading the tab would stop the uploads that are left, and lose the text not saved.
   $effect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (uploads.running || unsavedText.any) {
+      if (uploads.busy || unsavedText.any) {
         event.preventDefault()
       }
     }
@@ -459,7 +459,7 @@
       <p class="muted">{t('app.loading')}</p>
     {:else if route.name === 'link'}
       {@const token = route.token}
-      <div class="narrow"><LazyView part={linkScreen}>{#snippet children(LinkScreen)}<LinkScreen {api} {token} />{/snippet}</LazyView></div>
+      <div class="narrow"><LazyView part={linkScreen}>{#snippet children(LinkScreen)}{#key token}<LinkScreen {api} {token} />{/key}{/snippet}</LazyView></div>
     {:else if session.setupRequired}
       <div class="narrow"><LazyView part={setupScreen}>{#snippet children(SetupScreen)}<SetupScreen {api} onDone={signedIn} />{/snippet}</LazyView></div>
     {:else}

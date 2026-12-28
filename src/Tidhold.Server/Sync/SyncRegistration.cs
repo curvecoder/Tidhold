@@ -65,6 +65,7 @@ internal static class SyncRegistration
         group.MapGet("/tree", SyncEndpoints.TreeAsync);
         group.MapGet("/changes", SyncEndpoints.ChangesAsync);
         group.MapGet("/entry", SyncEndpoints.EntryAsync);
+        group.MapGet("/digests", SyncEndpoints.DigestsAsync);
         group.MapGet("/events", SyncEventEndpoints.StreamAsync);
     }
 

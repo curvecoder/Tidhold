@@ -22,6 +22,9 @@ export const documentVisibility: PageVisibility = {
   },
 }
 
+/** Wait after a sign of life that was lost, when the server could not say its interval. */
+const retryDelay = 60_000
+
 const wait = (milliseconds: number) => new Promise<void>((done) => setTimeout(done, milliseconds))
 
 /**
@@ -59,9 +62,10 @@ export class PresenceHeartbeat {
       try {
         interval = (await this.api.post<{ intervalSeconds: number }>(heartbeatPath)).intervalSeconds * 1000
       } catch (error) {
-        // A lost sign of life only lets the presence fall to away. The next time the page is shown, a new round starts.
+        // A lost sign of life lets the presence fall to away for a while. The page stays on screen for hours on a desk, so the
+        // next one must not wait for it to be hidden and shown again.
         console.warn('The chat presence could not be sent.', error)
-        return
+        interval = retryDelay
       }
 
       await this.delay(interval)

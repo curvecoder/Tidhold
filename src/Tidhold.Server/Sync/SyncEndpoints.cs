@@ -98,6 +98,35 @@ internal static class SyncEndpoints
         return await IsStillThereAsync(context, resolver, root).ConfigureAwait(false) ? TypedResults.Ok(entry) : WentAway();
     }
 
+    /// <summary>The SHA-256 of each block of a file, for a client that may already have the same one.</summary>
+    public static async Task<IResult> DigestsAsync(
+        HttpContext context, string? path, FileRequestResolver resolver, SyncListingSlots slots, IOptions<SyncOptions> options, IOptions<FilesOptions> files)
+    {
+        var (grant, _, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Read).ConfigureAwait(false);
+        if (grant is null)
+        {
+            return failure ?? TypedResults.NotFound();
+        }
+
+        if (!File.Exists(grant.FullPath))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "This file does not exist.");
+        }
+
+        if (slots.TryTakeComparison(grant.UserId, options.Value.MaximumConcurrentListings) is not { } slot)
+        {
+            return TypedResults.Problem(
+                "Other devices of this account compare their files. Try again in a moment.", statusCode: StatusCodes.Status429TooManyRequests, title: "Too many comparisons at once.");
+        }
+
+        context.Response.RegisterForDispose(slot);
+        var file = new FileStream(grant.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        context.Response.RegisterForDispose(file);
+        return TypedResults.Stream(
+            output => SyncDigestWriter.WriteAsync(output, file, options.Value.MaximumPartBytes, files.Value.TransferBufferBytes, context.RequestAborted),
+            "application/x-ndjson");
+    }
+
     public static async Task<IResult> ChangesAsync(
         HttpContext context, string? since, FileRequestResolver resolver, SyncEntryReader reader, TidholdDbContext database, IOptions<SyncOptions> options)
     {

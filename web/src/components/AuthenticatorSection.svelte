@@ -70,7 +70,8 @@
 
   {#if security.twoFactorEnabled}
     <p>{t('authenticator.on-codes-left')} <strong>{security.recoveryCodesLeft}</strong>.</p>
-    <form>
+    <!-- Two buttons act on this field: Enter must choose neither, and must not reload the page. -->
+    <form onsubmit={(event) => event.preventDefault()}>
       <label>{t('authenticator.current-password')} <input type="password" bind:value={currentPassword} autocomplete="current-password" /></label>
       <ErrorText message={task.error} />
       <div class="actions">

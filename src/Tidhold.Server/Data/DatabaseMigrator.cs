@@ -36,6 +36,7 @@ internal sealed class DatabaseMigrator(
         var pending = (await context.Database.GetPendingMigrationsAsync(cancellationToken).ConfigureAwait(false)).ToList();
         if (pending.Count == 0)
         {
+            retention.EndUpdate();
             return;
         }
 
@@ -43,6 +44,7 @@ internal sealed class DatabaseMigrator(
         if (backup is not null)
         {
             logger.LogInformation("Copied the database to {Backup} before applying {Migrations}", backup, pending);
+            retention.BeginUpdate(backup);
             retention.Prune();
         }
 
@@ -59,6 +61,13 @@ internal sealed class DatabaseMigrator(
                 exception);
         }
 
+        // Pruned first: the copy made before the first attempt is the one a return to the previous release needs.
+        if (backup is not null)
+        {
+            retention.Prune();
+        }
+
+        retention.EndUpdate();
         logger.LogInformation("Applied the database migrations {Migrations}", pending);
     }
 

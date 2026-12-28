@@ -194,7 +194,8 @@ internal sealed class ChatMembershipService(
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             foreach (var notice in outcome.Notices)
             {
-                await writer.PublishAsync(conversation, notice, caller, cancellationToken).ConfigureAwait(false);
+                // Stored already, so the others hear of it even when the caller has gone.
+                await writer.PublishAsync(conversation, notice, caller, CancellationToken.None).ConfigureAwait(false);
             }
 
             return outcome.Result;

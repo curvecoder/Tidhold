@@ -57,6 +57,7 @@ public sealed class ApiTokenRevocationTests
 
     private static async Task ResetWithLinkAsync(TidholdServerFactory factory, ApiSession administrator, Guid userId)
     {
+        await administrator.ReauthenticateAsync(Token);
         using var issued = await administrator.PostAsync($"/api/admin/users/{userId}/reset-link", body: null, Token);
         var link = (await issued.ReadJsonAsync(Token)).GetProperty("token").GetString() ?? string.Empty;
         using var visitor = await ApiSession.StartAsync(factory, Token);

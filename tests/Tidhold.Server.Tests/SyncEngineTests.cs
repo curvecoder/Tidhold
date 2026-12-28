@@ -90,6 +90,29 @@ public sealed class SyncEngineTests
         second.Read().Should().ContainSingle().Which.Key.Should().Be("a.txt");
     }
 
+    // Two disks that were copies of each other before Tidhold: nothing of them goes through the network again.
+    [Theory]
+    [InlineData(200000, true)]
+    [InlineData(65536, true)]
+    [InlineData(200000, false)]
+    public async Task Rounds_WhenBothSidesHadTheSameLongFileFirst_CompareItWithoutADownload(int length, bool isSame)
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Sync:MaximumPartBytes"] = "65536" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var downloads = new DownloadCounter();
+        using var first = await Computer.ConnectAsync(factory, ana, "PC1");
+        using var second = await Computer.ConnectAsync(factory, ana, "PC2", downloads: downloads);
+        var content = new string('a', length);
+        first.Write("Films/a.txt", content);
+        await SettleAsync(first);
+        second.Write("Films/a.txt", isSame ? content : content[..^1] + "b");
+
+        await SettleAsync(second);
+
+        downloads.Count.Should().Be(isSame ? 0 : 1);
+        second.Read().Should().HaveCount(isSame ? 1 : 2);
+    }
+
     [Fact]
     public async Task Round_WhenTheFolderLostItsDisk_DeletesNothing()
     {
@@ -247,6 +270,23 @@ public sealed class SyncEngineTests
         }
     }
 
+    /// <summary>Counts the files a computer downloads.</summary>
+    private sealed class DownloadCounter
+    {
+        public int Count { get; private set; }
+
+        public HttpMessageHandler Over(HttpMessageHandler server) => new Handler(this) { InnerHandler = server };
+
+        private sealed class Handler(DownloadCounter counter) : DelegatingHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                counter.Count += request.Method == HttpMethod.Get && request.RequestUri?.AbsolutePath.StartsWith("/dav/", StringComparison.Ordinal) == true ? 1 : 0;
+                return base.SendAsync(request, cancellationToken);
+            }
+        }
+    }
+
     private sealed class Computer : IDisposable
     {
         private readonly DirectoryInfo _place = Directory.CreateTempSubdirectory("tidhold-sync-");
@@ -270,8 +310,8 @@ public sealed class SyncEngineTests
 
         public string Folder { get; }
 
-        public static async Task<Computer> ConnectAsync(TidholdServerFactory factory, ShareTestSession user, string name, SyncSettings? settings = null, string? password = null) =>
-            new(factory.Server.CreateHandler(), "ana", password ?? (await CreateAppPasswordAsync(user, name)).Password, name, settings ?? new SyncSettings { SettleTime = TimeSpan.Zero });
+        public static async Task<Computer> ConnectAsync(TidholdServerFactory factory, ShareTestSession user, string name, SyncSettings? settings = null, string? password = null, DownloadCounter? downloads = null) =>
+            new(downloads?.Over(factory.Server.CreateHandler()) ?? factory.Server.CreateHandler(), "ana", password ?? (await CreateAppPasswordAsync(user, name)).Password, name, settings ?? new SyncSettings { SettleTime = TimeSpan.Zero });
 
         public Task<SyncResult> RoundAsync(bool mayDeleteMany = false) => _round.RunAsync(mayDeleteMany ? new DeletionAnswer(DeletionChoice.DeleteToo, int.MaxValue) : null, Token);
 

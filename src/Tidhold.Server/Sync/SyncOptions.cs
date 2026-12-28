@@ -27,7 +27,9 @@ internal sealed class SyncOptions
     /// <summary>Most changes one answer holds. A client asks again until none is left.</summary>
     public int MaximumChangesPerAnswer { get; init; } = 1000;
 
-    /// <summary>Full listings one account may run at once. More are refused with 429.</summary>
+    /// <summary>
+    /// Full listings one account may run at once, and as many comparisons of the content of a file. More are refused with 429.
+    /// </summary>
     public int MaximumConcurrentListings { get; init; } = 2;
 
     /// <summary>Open streams of changes one account may hold at once. More are refused with 429.</summary>

@@ -41,6 +41,7 @@
   import PopupMenu from '../components/PopupMenu.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import KindIcon from '../components/KindIcon.svelte'
+  import Thumbnail from '../components/Thumbnail.svelte'
   import LazyView from '../components/LazyView.svelte'
   import QuestionDialog from '../components/QuestionDialog.svelte'
 
@@ -75,8 +76,12 @@
   const album = $derived(breadcrumbs(path).at(-1)?.name ?? (share === undefined ? t('files.home') : t('files.top')))
   const tracks = $derived<TrackSource[]>(folderTracks(listing?.entries ?? [], path, album, capabilities.mediaTypes, share))
 
+  // By name: looked for in the whole list for each row, a folder of thousands of files would freeze the page.
+  const trackPlaces = $derived(new Map(tracks.map((track, index) => [track.name, index])))
+  const mediaPlaces = $derived(new Map(media.map((item, index) => [item.name, index])))
+
   function trackOf(entry: FileEntry): number {
-    return entry.isFolder ? -1 : tracks.findIndex((track) => track.name === entry.name)
+    return entry.isFolder ? -1 : (trackPlaces.get(entry.name) ?? -1)
   }
 
   function choose(next: FilesView) {
@@ -91,7 +96,7 @@
       return () => player.play(tracks[track])
     }
 
-    const index = entry.isFolder ? -1 : media.findIndex((item) => item.name === entry.name)
+    const index = entry.isFolder ? -1 : (mediaPlaces.get(entry.name) ?? -1)
     return index < 0 ? undefined : () => (viewing = index)
   }
   const loading = new Task()
@@ -479,7 +484,9 @@
               <a class="tile" href={contentUrl(entryPath, share)} download={open === undefined ? entry.name : undefined} onclick={(event) => { if (open !== undefined) { event.preventDefault(); open() } }}>
                 <span class="picture">
                   {#if hasExtension(entry.name, capabilities.thumbnailExtensions)}
-                    <img src={thumbnailUrl(entryPath, share)} alt="" loading="lazy" />
+                    <Thumbnail path={entryPath} {share}>
+                      {#snippet fallback()}<KindIcon kind={kindOf(entry.name, false)} size={56} />{/snippet}
+                    </Thumbnail>
                   {:else}
                     <KindIcon kind={kindOf(entry.name, false)} size={56} />
                   {/if}
@@ -602,7 +609,7 @@
     background: var(--surface);
   }
 
-  .picture img {
+  .picture :global(img) {
     width: 100%;
     height: 100%;
     object-fit: cover;

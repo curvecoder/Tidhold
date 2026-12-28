@@ -20,6 +20,9 @@ internal sealed class SoftwareAuthenticator : IDisposable
     private byte[] _userHandle = [];
     private uint _signCount;
 
+    /// <summary>Whether it asks for a PIN, a face or a fingerprint. A bare security key only checks that someone touches it.</summary>
+    public bool VerifiesUser { get; set; } = true;
+
     public string CredentialId => Base64Url(_credentialId);
 
     /// <summary>Answers <c>navigator.credentials.create()</c> for the options the server returned, as JSON.</summary>
@@ -55,7 +58,7 @@ internal sealed class SoftwareAuthenticator : IDisposable
         var rpId = options.GetProperty("rpId").GetString() ?? string.Empty;
         var clientData = ClientData("webauthn.get", options.GetProperty("challenge").GetString());
         _signCount++;
-        var authenticatorData = AuthenticatorData(rpId, flags: 0x05, attestedCredentialData: []);
+        var authenticatorData = AuthenticatorData(rpId, flags: (byte)(VerifiesUser ? 0x05 : 0x01), attestedCredentialData: []);
         var signature = _key.SignData([.. authenticatorData, .. SHA256.HashData(clientData)], HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
 
         return Credential(new JsonObject

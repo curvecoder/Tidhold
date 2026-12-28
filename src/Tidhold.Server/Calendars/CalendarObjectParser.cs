@@ -43,7 +43,7 @@ internal static class CalendarObjectParser
         var bounds = main.Select(BoundsOf).ToList();
         var start = bounds.Exists(bound => bound.Start is null) ? null : bounds.Min(bound => bound.Start);
         var end = bounds.Exists(bound => bound.End is null) ? null : bounds.Max(bound => bound.End);
-        return new PimParseResult(new PimObjectFacts(uid, main[0].Name, start, end), null);
+        return new PimParseResult(new PimObjectFacts(uid, main[0].Name, start, end) { IsOccurrenceOnly = main.TrueForAll(component => component.Has("RECURRENCE-ID")) }, null);
     }
 
     private static (long? Start, long? End) BoundsOf(PimComponent component)

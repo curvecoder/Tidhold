@@ -45,6 +45,24 @@ public sealed class CalendarLimitsTests
     }
 
     [Fact]
+    public async Task Propfind_WhenThousandsOfUnknownPropertiesAreNamed_AnswersOnlyTheFirstOnes()
+    {
+        using var test = await PimTestAccount.StartAsync();
+        var names = string.Concat(Enumerable.Range(0, 5000).Select(index => $"<x:p{index}/><x:same/>"));
+        using var request = new HttpRequestMessage(new HttpMethod("PROPFIND"), "/dav-calendars/")
+        {
+            Content = new StringContent($"<d:propfind xmlns:d=\"DAV:\" xmlns:x=\"urn:example\"><d:prop><d:displayname/>{names}</d:prop></d:propfind>", System.Text.Encoding.UTF8, "application/xml"),
+        };
+        request.Headers.TryAddWithoutValidation("Depth", "0");
+
+        using var response = await test.Client.SendAsync(request, TestContext.Current.CancellationToken);
+        var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.MultiStatus);
+        text.Length.Should().BeLessThan(20_000, "every object of a collection repeats what it does not have");
+    }
+
+    [Fact]
     public async Task SyncCollection_WhenTheChangesPassTheLimit_AnswersThemByPagesUntilTheEnd()
     {
         using var test = await PimTestAccount.StartAsync(("Tidhold:Calendars:MaximumSyncResults", "3"));

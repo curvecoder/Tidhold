@@ -41,7 +41,7 @@ internal static class PimKindText
 /// <summary>An object of an imported file that was not stored, and why.</summary>
 /// <param name="Position">Its rank in the file, from 1.</param>
 /// <param name="Label">The name of the card or the summary of the event, empty when it has none.</param>
-/// <param name="Reason">One of <c>not-valid</c>, <c>unsupported-component</c>, <c>unsupported-version</c>, <c>too-large</c>, <c>duplicate-uid</c>.</param>
+/// <param name="Reason">One of <c>not-valid</c>, <c>unsupported-component</c>, <c>unsupported-version</c>, <c>too-large</c>, <c>duplicate-uid</c>, <c>occurrence-only</c>.</param>
 internal sealed record ImportRefusal(int Position, string Label, string Reason);
 
 /// <summary>

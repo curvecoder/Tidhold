@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Options;
 
 namespace Tidhold.Server.Accounts;
@@ -8,8 +10,14 @@ namespace Tidhold.Server.Accounts;
 /// </summary>
 internal sealed class AddressSignInGuard(IOptions<SignInProtectionOptions> options, TimeProvider timeProvider)
 {
+    /// <summary>For how many lockouts the credentials already tried are remembered, which bounds the memory of one address.</summary>
+    private const int RememberedLockouts = 10;
+
     private readonly Dictionary<string, AddressRecord> _records = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
+
+    // Keeps no password in memory, even a wrong one: it is often another account's.
+    private readonly byte[] _key = RandomNumberGenerator.GetBytes(HMACSHA256.HashSizeInBytes);
 
     /// <summary>Time left before the address may try again, or null when it is not locked.</summary>
     public TimeSpan? RetryAfter(string address)
@@ -21,9 +29,22 @@ internal sealed class AddressSignInGuard(IOptions<SignInProtectionOptions> optio
         }
     }
 
-    /// <summary>Counts a failure of the address.</summary>
+    /// <summary>Whether the address already failed with this credential, which then tells nothing new.</summary>
+    public bool HasTried(string address, string credential)
+    {
+        lock (_gate)
+        {
+            return _records.TryGetValue(address, out var record) && record.Tried.Contains(Fingerprint(credential));
+        }
+    }
+
+    /// <summary>
+    /// Counts a failure of the address. The same wrong <paramref name="credential"/> counts once: a phone or a synchronisation
+    /// program tries again and again with an app password that was just revoked, and the whole household behind the address
+    /// would end up banned. Someone who guesses sends a different one each time.
+    /// </summary>
     /// <returns>True when this failure locked the address, which an automatic ban counts (ADR 0039).</returns>
-    public bool RecordFailure(string address)
+    public bool RecordFailure(string address, string? credential = null)
     {
         var settings = options.Value;
         var now = timeProvider.GetUtcNow();
@@ -33,6 +54,16 @@ internal sealed class AddressSignInGuard(IOptions<SignInProtectionOptions> optio
             if (record is null || record.LockedUntil > now)
             {
                 return false;
+            }
+
+            if (credential is not null && !record.Tried.Add(Fingerprint(credential)))
+            {
+                return false;
+            }
+
+            if (record.Tried.Count > settings.AddressMaxFailures * RememberedLockouts)
+            {
+                record.Tried.Clear();
             }
 
             record.LastFailure = now;
@@ -48,6 +79,8 @@ internal sealed class AddressSignInGuard(IOptions<SignInProtectionOptions> optio
             return true;
         }
     }
+
+    private string Fingerprint(string credential) => Convert.ToBase64String(HMACSHA256.HashData(_key, Encoding.UTF8.GetBytes(credential)));
 
     private AddressRecord? FindOrTrack(string address, DateTimeOffset now, SignInProtectionOptions settings)
     {
@@ -102,6 +135,8 @@ internal sealed class AddressSignInGuard(IOptions<SignInProtectionOptions> optio
 
     private sealed class AddressRecord
     {
+        public HashSet<string> Tried { get; } = new(StringComparer.Ordinal);
+
         public int Failures { get; set; }
 
         public int Lockouts { get; set; }

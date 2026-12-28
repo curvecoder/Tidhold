@@ -352,6 +352,23 @@ public sealed partial class ActivityTests
     }
 
     [Fact]
+    public async Task SetDelivery_WhenManyAreAskedAtOnce_MailsNoMoreThanTheDailyLimit()
+    {
+        var mail = new RecordingMail();
+        using var factory = DeliveryFactory(new RecordingHandler(HttpStatusCode.OK), mail, ("Tidhold:Activity:ConfirmationEmailsPerDay", "2"));
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+        (await SetDeliveryAsync(bob, "bob0@example.org", ntfyTopic: null)).Dispose();
+
+        var answers = await Task.WhenAll(Enumerable.Range(1, 12).Select(index => SetDeliveryAsync(bob, $"bob{index}@example.org", ntfyTopic: null)));
+        foreach (var answer in answers)
+        {
+            answer.Dispose();
+        }
+
+        mail.Sent.Where(sent => sent.To.StartsWith("bob", StringComparison.Ordinal)).Should().HaveCountLessThanOrEqualTo(2);
+    }
+
+    [Fact]
     public async Task DeliverDigests_WhenAChannelAlwaysFails_TriesItAtMostTheMaximumAttempts()
     {
         var ntfy = new RecordingHandler(HttpStatusCode.InternalServerError);

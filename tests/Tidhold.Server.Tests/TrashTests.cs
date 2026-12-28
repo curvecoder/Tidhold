@@ -60,6 +60,25 @@ public sealed class TrashTests : IDisposable
     }
 
     [Fact]
+    public async Task Restore_WhenTheDiskHoldsTheNameDecomposed_PutsTheFileBack()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("caf\u00e9.txt", [7]);
+        (await ana.DeleteAsync("caf\u00e9.txt")).Dispose();
+
+        // Deleted under a version before 0.11, whose names were kept as the Mac sent them (ComposedNamesUpgrade).
+        var onDisk = Directory.GetFiles(TrashFolder(factory.DataDirectory, ana.UserId), "*", SearchOption.AllDirectories).Single();
+        File.Move(onDisk, Path.Combine(Path.GetDirectoryName(onDisk) ?? string.Empty, "cafe\u0301.txt"));
+
+        using var restore = await RestoreAsync(ana, await OnlyItemIdAsync(ana));
+        using var download = await ana.DownloadAsync("caf\u00e9.txt");
+
+        restore.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await download.Content.ReadAsByteArrayAsync(Token)).Should().Equal(7);
+    }
+
+    [Fact]
     public async Task Restore_WhenAStaleShareStillNamesItsPath_DoesNotOpenTheRestoredFolderToTheShare()
     {
         // A share whose folder left the disk without the server noticing still names its path. The folder restored there must

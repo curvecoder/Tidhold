@@ -17,6 +17,10 @@ internal enum VersionRestoreFailure
     NoRoomForCurrent,
 }
 
+/// <summary>A version made of a file about to be replaced.</summary>
+/// <param name="IsInPlace">Whether the file still has its name as well. False when the disk has no hard links: it was then moved away.</param>
+internal sealed record KeptVersion(FileVersion Version, bool IsInPlace);
+
 /// <summary>
 /// Keeps the previous contents of replaced files in the trash folder of their storage location, one folder per version
 /// next to the trash entries, so that account deletion, location removal and the start-up tidying treat them alike (ADR 0028).
@@ -38,7 +42,7 @@ internal sealed partial class FileVersionStore(
     public static string ContentOf(string locationRoot, FileVersion version) => Path.Combine(FolderOf(locationRoot, version), ContentName);
 
     /// <summary>
-    /// Moves the file the grant points at into a new version, just before it is replaced, and null when versions are switched off
+    /// Makes a version of the file the grant points at, just before it is replaced, and null when versions are switched off
     /// or the version does not fit in the owner's quota, and the file is then replaced without a version.
     /// </summary>
     /// <param name="grant">The file.</param>
@@ -47,20 +51,24 @@ internal sealed partial class FileVersionStore(
     /// <param name="room">What the replace holds of the owner's quota.</param>
     /// <param name="neededBytes">What it must hold for the version to stay beside the new content.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    /// <exception cref="IOException">The file could not be moved. It is still in place and no version is recorded.</exception>
-    public Task<FileVersion?> KeepAsync(
+    /// <exception cref="IOException">The file could not be kept. It is still in place and no version is recorded.</exception>
+    public Task<KeptVersion?> KeepAsync(
         FileAccessGrant grant, string homePath, string replacedBy, QuotaReservation room, long neededBytes, CancellationToken cancellationToken) =>
-        options.Value.Enabled ? KeepAlwaysAsync(grant, homePath, replacedBy, room, neededBytes, cancellationToken) : Task.FromResult<FileVersion?>(null);
+        options.Value.Enabled ? KeepAlwaysAsync(grant, homePath, replacedBy, room, neededBytes, cancellationToken) : Task.FromResult<KeptVersion?>(null);
 
     /// <summary>Holds the file against other replaces until the returned object is disposed. See <see cref="FileReplaceGate"/>.</summary>
     public Task<IDisposable> HoldAsync(Guid ownerId, string homePath, CancellationToken cancellationToken) =>
         gate.EnterAsync(ownerId, homePath, cancellationToken);
 
     /// <summary>Puts back a version kept for a replace that then failed, so that the file is as it was.</summary>
-    public Task ReturnAsync(FileVersion version, FileAccessGrant grant)
+    public Task ReturnAsync(KeptVersion kept, FileAccessGrant grant)
     {
-        File.Move(ContentOf(grant.LocationRootPath, version), grant.FullPath, overwrite: false);
-        return DropAsync(version, grant.LocationRootPath);
+        if (!kept.IsInPlace)
+        {
+            File.Move(ContentOf(grant.LocationRootPath, kept.Version), grant.FullPath, overwrite: false);
+        }
+
+        return DropAsync(kept.Version, grant.LocationRootPath);
     }
 
     /// <summary>Deletes the oldest versions of the file beyond the most kept per file.</summary>
@@ -164,7 +172,38 @@ internal sealed partial class FileVersionStore(
             return VersionRestoreFailure.ContentGone;
         }
 
-        FileVersion? current = null;
+        // Another disk, after a move of the home: copied beside the file first, so that the file keeps its place until the end.
+        var staging = string.Equals(root, grant.LocationRootPath, StringComparison.Ordinal) ? null : StagingFor(grant);
+        try
+        {
+            if (staging is not null)
+            {
+                await CopyToDiskAsync(content, staging, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (await SwapAsync(version, staging ?? content, grant, homePath, restoredBy, cancellationToken).ConfigureAwait(false) is { } failure)
+            {
+                return failure;
+            }
+        }
+        finally
+        {
+            if (staging is not null)
+            {
+                File.Delete(staging);
+            }
+        }
+
+        await DropAsync(version, root).ConfigureAwait(false);
+        await TrimAsync(grant.OwnerId, homePath, CancellationToken.None).ConfigureAwait(false);
+        return null;
+    }
+
+    // One rename puts the restored content in place: the path names the old content or the new one at any moment.
+    private async Task<VersionRestoreFailure?> SwapAsync(
+        FileVersion version, string content, FileAccessGrant grant, string homePath, string restoredBy, CancellationToken cancellationToken)
+    {
+        KeptVersion? current = null;
         if (File.Exists(grant.FullPath))
         {
             // The restored content leaves the versions as the current one joins them: only the difference needs room.
@@ -179,7 +218,7 @@ internal sealed partial class FileVersionStore(
 
         try
         {
-            PlaceContent(content, root, grant);
+            File.Move(content, grant.FullPath, overwrite: current is { IsInPlace: true });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -192,8 +231,6 @@ internal sealed partial class FileVersionStore(
             throw;
         }
 
-        await DropAsync(version, root).ConfigureAwait(false);
-        await TrimAsync(grant.OwnerId, homePath, CancellationToken.None).ConfigureAwait(false);
         return null;
     }
 
@@ -230,7 +267,7 @@ internal sealed partial class FileVersionStore(
         return true;
     }
 
-    private async Task<FileVersion?> KeepAlwaysAsync(
+    private async Task<KeptVersion?> KeepAlwaysAsync(
         FileAccessGrant grant, string homePath, string replacedBy, QuotaReservation room, long neededBytes, CancellationToken cancellationToken)
     {
         // The version stays in the account's storage: when it does not fit, the file is replaced without one. The room is held
@@ -262,9 +299,16 @@ internal sealed partial class FileVersionStore(
         database.FileVersions.Add(version);
         await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         database.Entry(version).State = EntityState.Detached;
+        var content = Path.Combine(folder, ContentName);
+        if (HardLink.TryCreate(grant.FullPath, content))
+        {
+            // The file keeps its name until the new content takes it: a stop of the server in between loses nothing.
+            return new KeptVersion(version, IsInPlace: true);
+        }
+
         try
         {
-            File.Move(grant.FullPath, Path.Combine(folder, ContentName), overwrite: false);
+            File.Move(grant.FullPath, content, overwrite: false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -273,28 +317,26 @@ internal sealed partial class FileVersionStore(
             throw;
         }
 
-        return version;
+        return new KeptVersion(version, IsInPlace: false);
     }
 
-    // Same disk: one rename. Another location, after a move of the home: copied beside the file, then renamed into place.
-    private static void PlaceContent(string content, string versionRoot, FileAccessGrant grant)
+    private static string StagingFor(FileAccessGrant grant) =>
+        Path.Combine(Directory.CreateDirectory(Path.Combine(grant.LocationRootPath, FileEndpoints.UploadsFolder)).FullName, $"{Guid.NewGuid():N}{FileEndpoints.PartialFileExtension}");
+
+    private static async Task CopyToDiskAsync(string source, string target, CancellationToken cancellationToken)
     {
-        if (string.Equals(versionRoot, grant.LocationRootPath, StringComparison.Ordinal))
+        var reader = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using (reader.ConfigureAwait(false))
         {
-            File.Move(content, grant.FullPath, overwrite: false);
-            return;
+            var writer = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0, FileOptions.Asynchronous);
+            await using (writer.ConfigureAwait(false))
+            {
+                await reader.CopyToAsync(writer, cancellationToken).ConfigureAwait(false);
+                await Task.Run(() => writer.Flush(flushToDisk: true), cancellationToken).ConfigureAwait(false);
+            }
         }
 
-        var staging = Path.Combine(Directory.CreateDirectory(Path.Combine(grant.LocationRootPath, FileEndpoints.UploadsFolder)).FullName, $"{Guid.NewGuid():N}{FileEndpoints.PartialFileExtension}");
-        try
-        {
-            File.Copy(content, staging, overwrite: false);
-            File.Move(staging, grant.FullPath, overwrite: false);
-        }
-        finally
-        {
-            File.Delete(staging);
-        }
+        File.SetLastWriteTimeUtc(target, File.GetLastWriteTimeUtc(source));
     }
 
     private async Task DropAsync(FileVersion version, string locationRoot)

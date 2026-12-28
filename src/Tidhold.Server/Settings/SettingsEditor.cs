@@ -49,6 +49,12 @@ internal sealed partial class SettingsEditor(
             return [$"The value is not a valid {KindOf(setting.Property.PropertyType)}."];
         }
 
+        if (parsed is TimeSpan wait && wait > SettingsOptions.LongestWait && IsWait(setting.Property.Name))
+        {
+            var days = (int)SettingsOptions.LongestWait.TotalDays;
+            return [$"This duration cannot be longer than {days} days."];
+        }
+
         var failures = (IReadOnlyList<string>)(ValidateMethod.MakeGenericMethod(setting.OptionsType).Invoke(this, [setting, parsed]) ?? Array.Empty<string>());
         if (failures.Count > 0)
         {
@@ -78,6 +84,9 @@ internal sealed partial class SettingsEditor(
         LogReset(setting.Key, by);
         return [];
     }
+
+    // What the server waits for itself, by a timer or a time limit.
+    private static bool IsWait(string name) => name.EndsWith("Interval", StringComparison.Ordinal) || name.EndsWith("Timeout", StringComparison.Ordinal) || name.EndsWith("Wait", StringComparison.Ordinal);
 
     private static string KindOf(Type type) => type switch
     {

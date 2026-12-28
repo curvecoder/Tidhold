@@ -69,6 +69,7 @@ public sealed class GuessablePasswordTests
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
         var bobId = await factory.CreateUserAsync("bob");
+        await administrator.ReauthenticateAsync(Token);
         using var issued = await administrator.PostAsync($"/api/admin/users/{bobId}/reset-link", body: null, Token);
         var token = (await issued.ReadJsonAsync(Token)).GetProperty("token").GetString() ?? string.Empty;
         using var visitor = await ApiSession.StartAsync(factory, Token);

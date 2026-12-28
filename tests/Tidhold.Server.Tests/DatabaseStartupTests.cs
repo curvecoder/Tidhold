@@ -88,6 +88,59 @@ public sealed class DatabaseStartupTests : IDisposable
     }
 
     [Fact]
+    public void Start_WhenTheUpdateOfTheDatabaseFailsAgainAndAgain_KeepsTheCopyMadeBeforeTheFirstAttempt()
+    {
+        // A table of the schema already there makes the first migration fail, at each start.
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString()))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "CREATE TABLE AspNetUsers (Id INTEGER PRIMARY KEY);";
+            command.ExecuteNonQuery();
+        }
+
+        var first = string.Empty;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            using var factory = CreateFactory(("Tidhold:Database:BackupsToKeep", "2"));
+            var start = () => factory.CreateClient();
+            start.Should().Throw<InvalidOperationException>();
+            first = first.Length == 0 ? ListBackups().Should().ContainSingle().Which : first;
+        }
+
+        ListBackups().Should().Contain(first, "it is the one to return to").And.HaveCountLessThanOrEqualTo(3, "a server that starts again every five seconds must not fill the disk");
+    }
+
+    [Fact]
+    public void Start_WhenTheUpdateSucceedsAfterManyFailures_StillKeepsTheCopyToReturnTo()
+    {
+        Run("CREATE TABLE AspNetUsers (Id INTEGER PRIMARY KEY);");
+        var first = string.Empty;
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            using var failing = CreateFactory(("Tidhold:Database:BackupsToKeep", "2"));
+            var start = () => failing.CreateClient();
+            start.Should().Throw<InvalidOperationException>();
+            first = first.Length == 0 ? ListBackups().Should().ContainSingle().Which : first;
+        }
+
+        Run("DROP TABLE AspNetUsers;");
+        using var factory = CreateFactory(("Tidhold:Database:BackupsToKeep", "2"));
+        using var client = factory.CreateClient();
+
+        ListBackups().Should().Contain(first, "the administrator may return to the previous version after the update").And.HaveCount(2);
+
+        void Run(string statement)
+        {
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString());
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = statement;
+            command.ExecuteNonQuery();
+        }
+    }
+
+    [Fact]
     public void Start_WhenBackupDirectoryIsSet_WritesBackupThere()
     {
         var elsewhere = Path.Combine(_dataDirectory, "elsewhere");
@@ -128,7 +181,9 @@ public sealed class DatabaseStartupTests : IDisposable
     [InlineData("Tidhold:Database:FileName", "")]
     [InlineData("Tidhold:Database:FileName", "sub/tidhold.db")]
     [InlineData("Tidhold:Database:FileName", "..")]
-    public void Start_WhenDatabaseSettingIsInvalid_FailsWithMessageNamingTheSetting(string key, string value)
+    [InlineData("Tidhold:Trash:PurgeInterval", "60")]
+    [InlineData("Tidhold:Notifications:CheckInterval", "25.00:00:00")]
+    public void Start_WhenASettingIsInvalid_FailsWithMessageNamingTheSetting(string key, string value)
     {
         using var factory = CreateFactory((key, value));
 

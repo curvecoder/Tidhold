@@ -3,7 +3,7 @@
   import { apiPath, type ApiClient } from '../lib/api'
   import type { SettingView } from '../lib/contracts'
   import { t } from '../lib/i18n.svelte'
-  import { descriptionKey, fileOnlyKey, filterSettings, groupSettings, nameOf, needsReauthentication } from '../lib/settings'
+  import { descriptionKey, draftsAfter, fileOnlyKey, filterSettings, groupSettings, nameOf, needsReauthentication, shownValue } from '../lib/settings'
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
   import ReauthenticationDialog from './ReauthenticationDialog.svelte'
@@ -49,13 +49,14 @@
     return parts.join(' ')
   }
 
-  async function load() {
-    settings = await api.get<SettingView[]>('/api/admin/settings')
-    drafts = Object.fromEntries(settings.map((setting) => [setting.key, setting.isSecret ? '' : (setting.value ?? '')]))
+  async function load(saved?: string) {
+    const read = await api.get<SettingView[]>('/api/admin/settings')
+    drafts = draftsAfter(read, settings, drafts, saved)
+    settings = read
   }
 
   function changed(setting: SettingView): boolean {
-    return setting.isSecret ? drafts[setting.key] !== '' : drafts[setting.key] !== (setting.value ?? '')
+    return drafts[setting.key] !== shownValue(setting)
   }
 
   /** Runs a change, and keeps it for the dialog when the server first wants the password and second factor again. */
@@ -84,7 +85,7 @@
   async function save(setting: SettingView) {
     await change(async () => {
       await api.put(apiPath('admin', 'settings', setting.key), { value: drafts[setting.key] })
-      await load()
+      await load(setting.key)
     })
   }
 
@@ -99,7 +100,7 @@
       run: () =>
         change(async () => {
           await api.delete(apiPath('admin', 'settings', setting.key))
-          await load()
+          await load(setting.key)
         }),
     })
   }
@@ -119,7 +120,7 @@
   }
 
   onMount(() => {
-    void loading.run(load)
+    void loading.run(() => load())
   })
 </script>
 

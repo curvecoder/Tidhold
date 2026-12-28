@@ -27,6 +27,7 @@ internal sealed class CopyStaging(FileAccessGrant target, ILogger logger)
             await using (writer.ConfigureAwait(false))
             {
                 await reader.CopyToAsync(writer, cancellationToken).ConfigureAwait(false);
+                await Task.Run(() => writer.Flush(flushToDisk: true), cancellationToken).ConfigureAwait(false);
             }
         }
     }

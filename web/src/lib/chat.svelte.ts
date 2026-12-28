@@ -100,6 +100,7 @@ export class Chat {
   ) {}
 
   async start(): Promise<void> {
+    this.#connected = false
     this.#open()
     await this.reload()
   }
@@ -119,7 +120,6 @@ export class Chat {
 
   #open() {
     this.#stream?.close()
-    this.#connected = false
     const stream = this.openStream(chatEventsUrl)
     this.#stream = stream
     stream.addEventListener('message', (event) => this.#receive(JSON.parse(event.data) as ChatMessage))
@@ -139,6 +139,8 @@ export class Chat {
     }
 
     this.streamError = true
+    // Nothing was told since: once the stream is accepted, the lists are read again, even if it never opened before.
+    this.#connected = true
     const delay = retryDelays[Math.min(this.#refusals, retryDelays.length - 1)] ?? 0
     this.#refusals += 1
     await this.delay(delay)
@@ -164,9 +166,19 @@ export class Chat {
       return
     }
 
-    this.messages = page.messages
-    this.hasMore = page.hasMore
+    this.#showPage(page)
     await this.#markRead(id)
+  }
+
+  // Read again after a cut, the last page joins what is on screen: the older messages the reader loaded stay, and so does one
+  // that arrived during the answer. When more than a page was missed, the page alone is shown, since a hole would hide them.
+  #showPage(page: MessagePage) {
+    const [first, last] = [page.messages[0]?.id, page.messages.at(-1)?.id]
+    const joins = first !== undefined && this.messages.some((message) => message.id === first)
+    const older = joins ? this.messages.filter((message) => message.id < first) : []
+    const newer = this.messages.filter((message) => last === undefined || message.id > last)
+    this.messages = [...older, ...page.messages, ...newer]
+    this.hasMore = older.length > 0 ? this.hasMore : page.hasMore
   }
 
   close() {
@@ -287,18 +299,23 @@ export class Chat {
       return
     }
 
+    const isOpen = this.openId === message.conversationId
+    if (isOpen && !this.messages.some((entry) => entry.id === message.id)) {
+      this.messages = [...this.messages, message]
+    }
+
     const known = this.conversations.find((conversation) => conversation.id === message.conversationId)
     if (known === undefined) {
       // A conversation someone else just started, or one this account hid: the list does not have it. A new message shows a
       // hidden conversation again (ADR 0036), so it leaves the hidden ones.
       this.hidden = this.hidden.filter((conversation) => conversation.id !== message.conversationId)
-      this.#inBackground(this.reload())
+      // Read on the screen, it must not come back as unread.
+      this.#inBackground(
+        isOpen && !message.mine
+          ? this.api.post(`${conversationsPath}/${message.conversationId}/read`).then(() => this.reload())
+          : this.reload(),
+      )
       return
-    }
-
-    const isOpen = this.openId === message.conversationId
-    if (isOpen && !this.messages.some((entry) => entry.id === message.id)) {
-      this.messages = [...this.messages, message]
     }
 
     const raise = !isOpen && !message.mine ? 1 : 0

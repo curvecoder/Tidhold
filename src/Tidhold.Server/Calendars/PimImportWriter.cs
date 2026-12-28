@@ -7,7 +7,9 @@ namespace Tidhold.Server.Calendars;
 /// <summary>An object of an imported file that passed the checks of a device's write, ready to be stored.</summary>
 /// <param name="Name">The resource name it takes when it is new. An object replaced keeps its own.</param>
 /// <param name="Bytes">The size of its text in UTF-8, which counts in the owner's storage.</param>
-internal sealed record PimImportObject(string Name, string Text, PimObjectFacts Facts, long Bytes);
+/// <param name="Position">Its rank in the file, from 1.</param>
+/// <param name="Label">The name of the card or the summary of the event, empty when it has none.</param>
+internal sealed record PimImportObject(string Name, string Text, PimObjectFacts Facts, long Bytes, int Position, string Label);
 
 /// <summary>Why an import stopped before its last object.</summary>
 internal enum PimImportStop
@@ -22,7 +24,11 @@ internal enum PimImportStop
 /// were because the collection held them word for word, the objects left unwritten after a stop, and the bytes added to the
 /// collection, negative when the replacements are shorter.
 /// </summary>
-internal sealed record PimImportOutcome(int Imported, int Updated, int Unchanged, PimImportStop Stop, int NotImported, long AddedBytes);
+internal sealed record PimImportOutcome(int Imported, int Updated, int Unchanged, PimImportStop Stop, int NotImported, long AddedBytes)
+{
+    /// <summary>Changed dates of an event the collection holds, left out: they would have replaced the whole event.</summary>
+    public IReadOnlyList<PimImportObject> Occurrences { get; init; } = [];
+}
 
 /// <summary>
 /// Stores the objects of an imported file in one transaction, which first raises the revision of the collection, as a
@@ -52,6 +58,7 @@ internal sealed class PimImportWriter(TidholdDbContext database, IOptions<Calend
             var stored = await StoredAsync(collectionId, cancellationToken).ConfigureAwait(false);
             var count = stored.Count;
             var (imported, updated, unchanged, added, pending) = (0, 0, 0, 0L, 0);
+            var occurrences = new List<PimImportObject>();
             var stop = PimImportStop.None;
             foreach (var item in objects)
             {
@@ -59,6 +66,12 @@ internal sealed class PimImportWriter(TidholdDbContext database, IOptions<Calend
                 if (existing is not null && await HoldsSameTextAsync(collectionId, existing, item, cancellationToken).ConfigureAwait(false))
                 {
                     unchanged++;
+                    continue;
+                }
+
+                if (existing is not null && item.Facts.IsOccurrenceOnly)
+                {
+                    occurrences.Add(item);
                     continue;
                 }
 
@@ -83,27 +96,38 @@ internal sealed class PimImportWriter(TidholdDbContext database, IOptions<Calend
                 }
 
                 added += item.Bytes - (existing?.Size ?? 0);
-                if (pending == RowsPerSave)
-                {
-                    await SaveAsync(cancellationToken).ConfigureAwait(false);
-                    pending = 0;
-                }
+                pending = await SaveWhenManyAsync(pending, cancellationToken).ConfigureAwait(false);
             }
 
             var written = imported + updated;
-            var outcome = new PimImportOutcome(imported, updated, unchanged, stop, objects.Count - written - unchanged, added);
-            if (written == 0)
+            var outcome = new PimImportOutcome(imported, updated, unchanged, stop, objects.Count - written - unchanged - occurrences.Count, added) { Occurrences = occurrences };
+            if (written > 0)
             {
-                return outcome;
+                await SaveLastAsync(collectionId, revision + written - 1, cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            await SaveAsync(cancellationToken).ConfigureAwait(false);
-            await database.PimCollections.Where(collection => collection.Id == collectionId)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(collection => collection.Revision, revision + written - 1), cancellationToken)
-                .ConfigureAwait(false);
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return outcome;
         }
+    }
+
+    private async Task<int> SaveWhenManyAsync(int pending, CancellationToken cancellationToken)
+    {
+        if (pending < RowsPerSave)
+        {
+            return pending;
+        }
+
+        await SaveAsync(cancellationToken).ConfigureAwait(false);
+        return 0;
+    }
+
+    private async Task SaveLastAsync(Guid collectionId, long revision, CancellationToken cancellationToken)
+    {
+        await SaveAsync(cancellationToken).ConfigureAwait(false);
+        await database.PimCollections.Where(collection => collection.Id == collectionId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(collection => collection.Revision, revision), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private PimImportStop StopBefore(PimImportObject item, StoredObject? existing, int count, long added, long availableBytes)

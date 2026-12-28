@@ -73,6 +73,7 @@ internal sealed class PublicLinksOptions
 
     /// <summary>Time between two passes that delete the links expired for longer than <see cref="ExpiredLinkRetention"/>.</summary>
     [ReadAtStart]
+    [WaitedFor]
     public TimeSpan ExpiredLinkCleanupInterval { get; init; } = TimeSpan.FromHours(1);
 
     /// <summary>Most expired links deleted in one statement, so that a long backlog never holds the database for long.</summary>

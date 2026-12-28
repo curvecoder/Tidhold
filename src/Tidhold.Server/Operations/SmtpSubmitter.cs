@@ -30,8 +30,11 @@ internal sealed class SmtpSubmitter(IOptions<EmailOptions> options) : IMailSubmi
             await client.DisconnectAsync(quit: true, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is SocketException or IOException or SslHandshakeException or AuthenticationException
-            or CommandException or ProtocolException or ServiceNotConnectedException or ServiceNotAuthenticatedException)
+            or CommandException or ProtocolException or ServiceNotConnectedException or ServiceNotAuthenticatedException
+            or NotSupportedException or InvalidOperationException)
         {
+            // MailKit reports a server without STARTTLS or without sign-in as "not supported". Left alone, it would stop the
+            // background task that sends the alerts, and the whole server with it.
             throw new NotificationException($"The mail server {settings.Host}:{settings.Port} refused the message or cannot be reached: {exception.Message}", exception);
         }
     }

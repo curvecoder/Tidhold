@@ -127,8 +127,7 @@ internal sealed partial class TrashStore(
 
         var folder = ItemFolderOf(location.RootPath, item);
         RefuseLinks(location.RootPath, folder);
-        var source = Path.Combine(folder, item.Name);
-        if (!Exists(source))
+        if (NameOnDisk(folder, item) is not { } name)
         {
             await DropAsync(item.Id, cancellationToken).ConfigureAwait(false);
             return new TrashRestore(null, TrashRestoreFailure.FilesGone);
@@ -145,7 +144,7 @@ internal sealed partial class TrashStore(
                 await copier.CopyAsync(folder, staging, _ => { }, cancellationToken).ConfigureAwait(false);
             }
 
-            restored = await PlaceAsync(item, Path.Combine(staging ?? folder, item.Name), parent, follower, cancellationToken).ConfigureAwait(false);
+            restored = await PlaceAsync(item, Path.Combine(staging ?? folder, name), parent, follower, cancellationToken).ConfigureAwait(false);
             if (restored.Path is null)
             {
                 return restored;
@@ -158,6 +157,18 @@ internal sealed partial class TrashStore(
 
         RemoveItemFolder(folder);
         return restored;
+    }
+
+    // Each entry has its own folder, which holds nothing else. An entry deleted under a version before 0.11 may still have there
+    // the decomposed name a Mac sent, while its row was composed since. It must not be taken for gone, and its row dropped.
+    private static string? NameOnDisk(string folder, TrashItem item)
+    {
+        if (Exists(Path.Combine(folder, item.Name)))
+        {
+            return item.Name;
+        }
+
+        return Directory.Exists(folder) && Directory.GetFileSystemEntries(folder) is [var only] ? Path.GetFileName(only) : null;
     }
 
     // Copied next to the target with a read-back check or already on its disk, the entry goes into place by one rename: the

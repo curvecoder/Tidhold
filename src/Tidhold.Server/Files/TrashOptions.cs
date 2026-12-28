@@ -16,6 +16,7 @@ internal sealed class TrashOptions
 
     /// <summary>Time between two passes that delete the expired entries.</summary>
     [ReadAtStart]
+    [WaitedFor]
     public TimeSpan PurgeInterval { get; init; } = TimeSpan.FromHours(1);
 
     /// <summary>Most entries the trash lists, newest first.</summary>

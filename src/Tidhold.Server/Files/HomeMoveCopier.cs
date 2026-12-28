@@ -132,6 +132,9 @@ internal sealed class HomeMoveCopier(IOptions<HomeMovesOptions> options) : IFold
                         await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                         progress(read);
                     }
+
+                    // The original is removed once the copy is checked: the copy must be on the disk by then, not only in memory.
+                    await Task.Run(() => output.Flush(flushToDisk: true), cancellationToken).ConfigureAwait(false);
                 }
             }
 

@@ -9,7 +9,7 @@ namespace Tidhold.Server.Chat;
 /// Saves a message or a notice in a conversation, with the changes of members already made on it, and hands it to the open
 /// streams of the members.
 /// </summary>
-internal sealed class ChatMessageWriter(TidholdDbContext database, ChatEvents events, PushQueue pushes, IOptions<PushOptions> pushOptions, TimeProvider time)
+internal sealed class ChatMessageWriter(TidholdDbContext database, ChatEvents events, ChatPresence presence, PushQueue pushes, IOptions<PushOptions> pushOptions, TimeProvider time)
 {
     /// <summary>
     /// Saves the message in one transaction with the pending changes of <paramref name="conversation"/>, which must be
@@ -24,7 +24,9 @@ internal sealed class ChatMessageWriter(TidholdDbContext database, ChatEvents ev
         {
             var message = await SaveAsync(conversation, authorId, kind, text, subjectId, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return await PublishAsync(conversation, message, authorId, cancellationToken).ConfigureAwait(false);
+
+            // The message is stored: a sender who goes away now must not keep it from the others.
+            return await PublishAsync(conversation, message, authorId, CancellationToken.None).ConfigureAwait(false);
         }
     }
 
@@ -86,7 +88,10 @@ internal sealed class ChatMessageWriter(TidholdDbContext database, ChatEvents ev
         return view;
     }
 
-    // A member with a page of Tidhold open sees the message there. The others get it on their devices (ADR 0055).
+    // An open stream is not enough: a tab left behind on a computer keeps its own, and the phone would stay silent.
+    private bool IsReading(Guid userId) => events.IsListening(userId) && string.Equals(presence.Of(userId, hidden: false), ChatPresence.Online, StringComparison.Ordinal);
+
+    // A member with a page of Tidhold in front of them sees the message there. The others get it on their devices (ADR 0055).
     private void Push(Conversation conversation, ChatMessage message, Guid authorId, string? author)
     {
         var preview = pushOptions.Value.MessagePreviewLength;
@@ -97,7 +102,7 @@ internal sealed class ChatMessageWriter(TidholdDbContext database, ChatEvents ev
         }
 
         var title = author is null ? "New message" : $"Message from {author}";
-        foreach (var member in conversation.Members.Where(member => member.State == ConversationMemberState.Active && member.UserId != authorId && !events.IsListening(member.UserId)))
+        foreach (var member in conversation.Members.Where(member => member.State == ConversationMemberState.Active && member.UserId != authorId && !IsReading(member.UserId)))
         {
             pushes.Enqueue(new PushNotice(member.UserId, PushKinds.Messages, title, text, TranslateBody: preview == 0, "/#/chat", $"chat-{conversation.Id:N}"));
         }

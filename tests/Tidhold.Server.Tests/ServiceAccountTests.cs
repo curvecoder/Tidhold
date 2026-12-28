@@ -149,6 +149,7 @@ public sealed class ServiceAccountTests
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
         var (service, _) = await administrator.CreateServiceAccountAsync("Home Assistant");
+        await administrator.ReauthenticateAsync(Token);
 
         using var response = await administrator.PostAsync($"/api/admin/users/{service}/{change}", null, Token);
 

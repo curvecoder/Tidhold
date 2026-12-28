@@ -292,6 +292,53 @@ public sealed class SyncHostTests : IDisposable
         host.Failure.Should().NotBeNullOrEmpty();
     }
 
+    // Started with the session, the window is hidden: nobody would see that nothing is synchronised.
+    [Fact]
+    public async Task Host_WhenTheStateIsHeldForAMoment_OpensItAgainByItself()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        await using (var before = Host(factory))
+        {
+            await before.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        }
+
+        await File.WriteAllTextAsync(Places.SettingsFile, """{ "TidholdSync": { "RetryDelay": "00:00:05" } }""", Token);
+        var database = Path.Combine(Places.StateFolder(SyncProfile.DefaultName), StateFiles.Database);
+        File.Move(database, database + ".kept");
+        Directory.CreateDirectory(database);
+        await using var host = Host(factory);
+        await host.StartAsync(Token);
+        var failure = MainOf(host)?.Failure;
+
+        Directory.Delete(database);
+        File.Move(database + ".kept", database);
+
+        await UntilAsync(() => MainOf(host)?.Status?.State == SyncState.UpToDate);
+        failure.Should().NotBeNullOrEmpty();
+        (MainOf(host)?.Failure).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Host_WhenAnotherProgramHoldsTheLinkForAMoment_OpensItOnceItIsFree()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var before = Host(factory);
+        await before.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await File.WriteAllTextAsync(Places.SettingsFile, """{ "TidholdSync": { "RetryDelay": "00:00:05" } }""", Token);
+        await using var host = Host(factory);
+        await host.StartAsync(Token);
+        var problem = MainOf(host)?.Problem;
+
+        await before.DisposeAsync();
+
+        await UntilAsync(() => MainOf(host)?.Status?.State == SyncState.UpToDate);
+        (problem?.Kind).Should().Be(LinkProblemKind.InUse);
+    }
+
     [Fact]
     public async Task Host_WhenAnAddedProfileIsDamaged_DoesNotSeemLinked()
     {

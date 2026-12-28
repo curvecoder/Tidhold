@@ -61,6 +61,22 @@ describe('PresenceHeartbeat', () => {
     heartbeat.stop()
   })
 
+  it('beat_WhenOneSignOfLifeIsLost_SendsTheNextOne', async () => {
+    const { api, posted } = scripted()
+    vi.mocked(api.post).mockRejectedValueOnce(new Error('offline'))
+    const waits: number[] = []
+    const heartbeat = new PresenceHeartbeat(api, new FakeVisibility(), (milliseconds) => {
+      waits.push(milliseconds)
+      return new Promise<void>((done) => setTimeout(done, 0))
+    })
+
+    heartbeat.start()
+    await vi.waitFor(() => expect(posted.length).toBeGreaterThanOrEqual(1))
+    heartbeat.stop()
+
+    expect(waits[0]).toBe(60_000)
+  })
+
   it('stop_WhenCalled_SendsNoMoreSignsOfLifeAndForgetsThePage', async () => {
     const { api, posted } = scripted()
     const visibility = new FakeVisibility()

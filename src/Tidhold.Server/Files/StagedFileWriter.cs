@@ -21,6 +21,17 @@ internal sealed class StagedFileWriter(FileStream target, long flushToDiskBytes)
             return;
         }
 
+        await FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Puts the last bytes on the disk. The file then takes the place of another one: a power cut soon after would leave an
+    /// empty or short file where the client was told that all is saved.
+    /// </summary>
+    public Task CompleteAsync(CancellationToken cancellationToken) => _sinceFlush == 0 ? Task.CompletedTask : FlushAsync(cancellationToken);
+
+    private async Task FlushAsync(CancellationToken cancellationToken)
+    {
         _sinceFlush = 0;
         // Waiting for the disk is the point: the upload reads no more of the network until its pages are written, so the
         // memory it holds stays bounded. The system call has no asynchronous form, so it runs on a pool thread.

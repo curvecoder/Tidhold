@@ -68,6 +68,52 @@ function scriptedApi(
 }
 
 describe('Chat', () => {
+  it('open_WhenTheFirstStreamWasRefused_ReadsTheListAgainOnceItIsAccepted', async () => {
+    const { api } = scriptedApi([summary(ana, 0)])
+    const streams: FakeStream[] = []
+    const chat = new Chat(api, () => (streams.push(new FakeStream()), streams[streams.length - 1]), () => Promise.resolve())
+    await chat.start()
+    streams[0].readyState = 2
+    streams[0].emit('error')
+    await vi.waitFor(() => expect(streams).toHaveLength(2))
+    vi.mocked(api.get).mockClear()
+
+    streams[1].emit('open')
+
+    await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/chat/conversations'))
+  })
+
+  it('reconnect_WhenEarlierMessagesWereLoaded_KeepsThem', async () => {
+    const page = [message(5, ana, 'five'), message(6, ana, 'six')]
+    const { api } = scriptedApi([summary(ana, 0)], { [`/api/chat/conversations/${ana}/messages`]: { messages: page, hasMore: true } })
+    const stream = new FakeStream()
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    stream.emit('open')
+    await chat.open(ana)
+    chat.messages = [message(1, ana, 'one'), message(4, ana, 'four'), ...chat.messages]
+    chat.hasMore = false
+
+    stream.emit('open')
+    await vi.waitFor(() => expect(vi.mocked(api.get).mock.calls.filter(([path]) => path.endsWith('/messages'))).toHaveLength(2))
+    await Promise.resolve()
+
+    expect(chat.messages.map((entry) => entry.id)).toEqual([1, 4, 5, 6])
+    expect(chat.hasMore).toBe(false)
+  })
+
+  it('receive_WhenTheOpenConversationIsHidden_ShowsTheMessage', async () => {
+    const { api } = scriptedApi([], {}, [], [summary(ana, 0)])
+    const stream = new FakeStream()
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    await chat.open(ana)
+
+    stream.emit('message', JSON.stringify(message(7, ana, 'still there')))
+
+    expect(chat.messages.map((entry) => entry.text)).toEqual(['still there'])
+  })
+
   it('start_WhenConversationsHaveUnreadMessages_CountsThemAll', async () => {
     const { api } = scriptedApi([summary(ana, 2), summary(team, 3)])
     const chat = new Chat(api, () => new FakeStream())
@@ -163,6 +209,20 @@ describe('Chat', () => {
     stream.emit('message', JSON.stringify(message(5, ana, 'back')))
 
     expect(chat.hidden).toEqual([])
+  })
+
+  it('stream_WhenAMessageArrivesForAHiddenConversationOnTheScreen_MarksItRead', async () => {
+    const stream = new FakeStream()
+    const { api, posted } = scriptedApi([summary(team, 0)])
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    await chat.open(ana)
+    posted.length = 0
+
+    stream.emit('message', JSON.stringify(message(5, ana, 'back')))
+    await Promise.resolve()
+
+    expect(posted).toContain(`/api/chat/conversations/${ana}/read`)
   })
 
   it('stream_WhenAMessageArrivesForAHiddenConversation_ReadsTheListAgain', async () => {

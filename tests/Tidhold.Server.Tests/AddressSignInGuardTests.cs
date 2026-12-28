@@ -24,6 +24,21 @@ public sealed class AddressSignInGuardTests
     }
 
     [Fact]
+    public void RecordFailure_WhenADeviceRepeatsTheSameOldPassword_CountsItOnce()
+    {
+        var guard = CreateGuard(maxFailures: 3);
+
+        for (var retry = 0; retry < 50; retry++)
+        {
+            guard.RecordFailure(Address, "ana:old-password").Should().BeFalse();
+        }
+
+        guard.RetryAfter(Address).Should().BeNull();
+        guard.RecordFailure(Address, "ana:guess-1");
+        guard.RecordFailure(Address, "ana:guess-2").Should().BeTrue("three different passwords are guesses");
+    }
+
+    [Fact]
     public void RecordFailure_WhenLimitIsReached_LocksForTheBaseDuration()
     {
         var guard = CreateGuard(maxFailures: 3);

@@ -103,6 +103,9 @@ internal sealed partial class PushDelivery(
             case PushOutcome.Delivered:
                 device.Failures = 0;
                 break;
+            case PushOutcome.Unreachable:
+                // Counted, a few hours without Internet would turn the notifications of every device off for good.
+                break;
             case PushOutcome.Gone:
                 database.PushSubscriptions.Remove(device);
                 break;

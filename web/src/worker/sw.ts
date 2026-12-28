@@ -82,13 +82,18 @@ scope.addEventListener('fetch', (event) => {
   event.respondWith(route === 'page' ? pageFromNetworkFirst(event.request) : shellFromCacheFirst(event.request))
 })
 
+// In the background, and without failing the page: a full disk only means it will not open offline.
+function keep(cache: Cache, key: RequestInfo, response: Response) {
+  cache.put(key, response).catch((error: unknown) => console.warn('The page could not be kept for offline use.', error))
+}
+
 // The page is asked from the server each time, so a new release is seen at once. The kept copy only opens the app offline.
 async function pageFromNetworkFirst(request: Request): Promise<Response> {
   const cache = await caches.open(cacheName)
   try {
     const response = await fetch(request)
     if (mayKeep(response)) {
-      await cache.put(pageKey, response.clone())
+      keep(cache, pageKey, response.clone())
     }
 
     return response
@@ -113,7 +118,7 @@ async function shellFromCacheFirst(request: Request): Promise<Response> {
 
   const response = await fetch(request)
   if (mayKeep(response)) {
-    await cache.put(request, response.clone())
+    keep(cache, request, response.clone())
   }
 
   return response

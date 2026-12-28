@@ -174,6 +174,8 @@ public sealed class AllowedNetworksTests
     [InlineData("127.0.0.1", "/api/account/security", HttpStatusCode.Unauthorized)]
     [InlineData("::1", "/api/account/security", HttpStatusCode.Unauthorized)]
     [InlineData("127.0.0.1", "/", HttpStatusCode.OK)]
+    [InlineData("192.0.2.10", "/api/account/security", HttpStatusCode.Unauthorized)]
+    [InlineData("192.0.2.11", "/api/account/security", HttpStatusCode.Forbidden)]
     public async Task SignedInArea_WhenTheServerHostProbesLikeTidholdctl_LetsItThrough(string loopback, string path, HttpStatusCode expected)
     {
         using var factory = new TidholdServerFactory();

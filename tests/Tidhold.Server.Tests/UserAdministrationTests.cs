@@ -33,6 +33,7 @@ public sealed class UserAdministrationTests
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
 
+        await administrator.ReauthenticateAsync(Token);
         using var response = await administrator.PostAsync("/api/admin/users", new { userName = "carol", displayName = "Carol", isAdministrator = true }, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -134,6 +135,7 @@ public sealed class UserAdministrationTests
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
         var self = await factory.FindUserAsync(AdministratorSession.UserName);
+        await administrator.ReauthenticateAsync(Token);
 
         using var response = await administrator.PostAsync($"/api/admin/users/{self.Id}/{action}", body: null, Token);
 
@@ -167,6 +169,7 @@ public sealed class UserAdministrationTests
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
         var self = await factory.FindUserAsync(AdministratorSession.UserName);
 
+        await administrator.ReauthenticateAsync(Token);
         using var response = await administrator.PostAsync($"/api/admin/users/{self.Id}/reset-link", body: null, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -205,6 +208,7 @@ public sealed class UserAdministrationTests
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
         var bobId = await factory.CreateUserAsync("bob");
 
+        await administrator.ReauthenticateAsync(Token);
         using var granted = await administrator.PostAsync($"/api/admin/users/{bobId}/administrator/grant", body: null, Token);
         var afterGrant = await IsAdministratorAsync(factory, "bob");
         using var revoked = await administrator.PostAsync($"/api/admin/users/{bobId}/administrator/revoke", body: null, Token);
@@ -227,6 +231,7 @@ public sealed class UserAdministrationTests
             await bob.EnableAuthenticatorAsync(Token);
         }
 
+        await administrator.ReauthenticateAsync(Token);
         using var reset = await administrator.PostAsync($"/api/admin/users/{bobId}/second-factors/reset", body: null, Token);
         using var visitor = await ApiSession.StartAsync(factory, Token);
         using var signIn = await visitor.SignInAsync("bob", AccountSeeder.Password, Token);
@@ -252,6 +257,28 @@ public sealed class UserAdministrationTests
         bob.GetProperty("isAdministrator").GetBoolean().Should().BeFalse();
         bob.GetProperty("twoFactorEnabled").GetBoolean().Should().BeFalse();
         bob.GetProperty("passkeyCount").GetInt32().Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("reset-link")]
+    [InlineData("administrator/grant")]
+    [InlineData("second-factors/reset")]
+    public async Task Post_WhenItGivesAWayIn_AsksForThePasswordAgain(string action)
+    {
+        using var factory = new TidholdServerFactory();
+        var administrator = await AdministratorSession.StartAsync(factory, Token);
+        var (bobId, _) = await administrator.InviteAsync("bob", Token);
+
+        using var refused = await administrator.PostAsync($"/api/admin/users/{bobId}/{action}", body: null, Token);
+        using var created = await administrator.PostAsync("/api/admin/users", new { userName = "carol", displayName = "Carol", isAdministrator = true }, Token);
+        var type = (await refused.ReadJsonAsync(Token)).GetProperty("type").GetString();
+        await administrator.ReauthenticateAsync(Token);
+        using var accepted = await administrator.PostAsync($"/api/admin/users/{bobId}/{action}", body: null, Token);
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        type.Should().Be("reauthentication-required");
+        created.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        accepted.IsSuccessStatusCode.Should().BeTrue();
     }
 
     private static async Task<bool> IsAdministratorAsync(TidholdServerFactory factory, string userName)

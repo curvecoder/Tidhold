@@ -68,6 +68,36 @@ describe('Uploads', () => {
     expect(uploads.summary).toMatchObject({ sent: 1, failed: 0 })
   })
 
+  it('retryFailed_WhenTheFoldersCouldNotBeCreated_CreatesThemAgainFirst', async () => {
+    const { api, sent } = scriptedApi()
+    vi.mocked(api.post).mockRejectedValueOnce(new ApiError(503, { title: 'Gone.' }))
+    const uploads = new Uploads(api, noWait)
+    const files = ['a.txt', 'b.txt'].map((name) => ({ file: new File(['abc'], name), path: `album/${name}` }))
+    await uploads.add({ files, folders: ['album'] }, '')
+    const failed = uploads.summary.failed
+
+    await uploads.retryFailed()
+
+    expect(failed).toBe(2)
+    expect(api.post).toHaveBeenCalledTimes(2)
+    expect(sent).toEqual(['album/a.txt', 'album/b.txt'])
+  })
+
+  it('replace_WhileTheFileIsSent_CountsAsBusy', async () => {
+    const answer = held()
+    const { api } = scriptedApi({ 'a.txt': [() => Promise.reject(new ApiError(409, {})), () => answer.promise] })
+    const uploads = new Uploads(api, noWait)
+    await uploads.add(tree('a.txt'), '')
+
+    const replacing = uploads.replace(uploads.items[0])
+    const during = uploads.busy
+    answer.resolve({})
+    await replacing
+
+    expect(during).toBe(true)
+    expect(uploads.busy).toBe(false)
+  })
+
   it('add_WhenA429HasNoRetryAfter_MarksTheFileFailed', async () => {
     const { api } = scriptedApi({ 'a.txt': [() => Promise.reject(new ApiError(429, {}))] })
     const uploads = new Uploads(api, noWait)

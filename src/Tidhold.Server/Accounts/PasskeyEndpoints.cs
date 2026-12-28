@@ -125,12 +125,21 @@ internal static class PasskeyEndpoints
             return TypedResults.ValidationProblem(IdentityErrors.ToDictionary(removed));
         }
 
+        // The device may be lost: a session it opened must not outlive it. This session gets a cookie with the new stamp.
+        if (!(await users.UpdateSecurityStampAsync(user).ConfigureAwait(false)).Succeeded)
+        {
+            return TypedResults.Problem(
+                "The passkey is removed, but the other sessions could not be ended. Sign out everywhere.", statusCode: StatusCodes.Status409Conflict);
+        }
+
         // Without any factor left, the session no longer counts as two factors, as after turning the authenticator app off.
         if (!user.TwoFactorEnabled && (await users.GetPasskeysAsync(user).ConfigureAwait(false)).Count == 0)
         {
             await SessionRenewal.SignInAgainAsync(context, signIn, user, secondFactorUsed: false).ConfigureAwait(false);
+            return TypedResults.NoContent();
         }
 
+        await SessionRenewal.RefreshAsync(context, signIn, user).ConfigureAwait(false);
         return TypedResults.NoContent();
     }
 }

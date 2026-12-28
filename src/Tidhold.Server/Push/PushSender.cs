@@ -16,7 +16,11 @@ internal enum PushOutcome
     /// <summary>The push service no longer knows the device (404 or 410): the subscription is deleted.</summary>
     Gone,
 
+    /// <summary>The push service refused the notification. A device refused again and again is forgotten.</summary>
     Failed,
+
+    /// <summary>The push service cannot answer now: no network, no answer in time, too busy. It says nothing of the device.</summary>
+    Unreachable,
 }
 
 /// <summary>Posts one encrypted notification to one device's push service, signed with the server's key (RFC 8030, 8291, 8292).</summary>
@@ -59,18 +63,18 @@ internal sealed partial class PushSender(IHttpClientFactory clients, IOptions<Pu
             }
 
             LogRefused(endpoint.Host, (int)response.StatusCode);
-            return PushOutcome.Failed;
+            return response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.RequestTimeout or >= HttpStatusCode.InternalServerError ? PushOutcome.Unreachable : PushOutcome.Failed;
         }
         catch (HttpRequestException exception)
         {
             LogUnreachable(exception, endpoint.Host);
-            return PushOutcome.Failed;
+            return PushOutcome.Unreachable;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            // Only the send time limit ran out, not the server's shutdown: the device counts one failure and the next notice tries again.
+            // Only the send time limit ran out, not the server's shutdown: the next notice tries again.
             LogTimedOut(endpoint.Host, settings.SendTimeout);
-            return PushOutcome.Failed;
+            return PushOutcome.Unreachable;
         }
     }
 

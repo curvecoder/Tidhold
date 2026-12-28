@@ -191,6 +191,25 @@ public sealed class ServerSettingsTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "the server would refuse its next start");
     }
 
+    // "60" is read as sixty days, and a wait of more than 24 days stops the server at its next start.
+    [Theory]
+    [InlineData("Tidhold:BlockList:PurgeInterval", "60")]
+    [InlineData("Tidhold:BlockList:PurgeInterval", "60.00:00:00")]
+    [InlineData("Tidhold:Notifications:CheckInterval", "60.00:00:00")]
+    [InlineData("Tidhold:Dav:LockTimeout", "30")]
+    public async Task Set_WhenADurationIsAPlainNumberOrAWaitOfWeeks_IsRefused(string key, string value)
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
+
+        using var refused = await SetAsync(administrator, key, value);
+        using var accepted = await SetAsync(administrator, key, "02:00:00");
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        accepted.IsSuccessStatusCode.Should().BeTrue();
+    }
+
     [Fact]
     public async Task Restart_WhenAsked_StopsTheServerSoThatSystemdStartsItAgain()
     {
@@ -231,6 +250,8 @@ public sealed class ServerSettingsTests
     private sealed class RecordingRestart : IServerRestart
     {
         public bool Requested { get; private set; }
+
+        public int ExitCode => 0;
 
         public void Request() => Requested = true;
     }

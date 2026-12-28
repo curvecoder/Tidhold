@@ -42,6 +42,7 @@ internal static class SettingValueFormat
         return TryParseScalar(type, text.Trim(), out value);
     }
 
+    // A duration without a colon is refused: TimeSpan reads "60" as sixty days, where a person means minutes or seconds.
     private static bool TryParseScalar(Type type, string text, out object? value)
     {
         value = null;
@@ -61,7 +62,7 @@ internal static class SettingValueFormat
         {
             value = real;
         }
-        else if (type == typeof(TimeSpan) && TimeSpan.TryParse(text, CultureInfo.InvariantCulture, out var span))
+        else if (type == typeof(TimeSpan) && text.Contains(':', StringComparison.Ordinal) && TimeSpan.TryParse(text, CultureInfo.InvariantCulture, out var span))
         {
             value = span;
         }

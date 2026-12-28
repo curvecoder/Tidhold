@@ -8,11 +8,13 @@
   import { t } from '../lib/i18n.svelte'
   import { limitFields, limitFromFields, limitUnits, parseRequestLimit, usageText, type LimitUnit } from '../lib/quotas'
   import { accountLinkUrl } from '../lib/router'
+  import { Reauthentication } from '../lib/reauthentication.svelte'
   import { Task } from '../lib/task.svelte'
   import { accountLabel, apiTokensText, hasSecondFactors, panelParts, secondFactors, userStatus } from '../lib/users'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import ErrorText from './ErrorText.svelte'
   import LinkBox from './LinkBox.svelte'
+  import ReauthenticationDialog from './ReauthenticationDialog.svelte'
   import ServiceAccountTokens from './ServiceAccountTokens.svelte'
 
   type Question = { title: string; message: string; confirmLabel: string; danger: boolean; run: () => Promise<void> }
@@ -37,6 +39,7 @@
   const parts = $derived(panelParts(user))
   const label = $derived(accountLabel(user))
   const acting = new Task()
+  const sensitive = new Reauthentication(acting)
   let dialog: HTMLDialogElement | undefined = $state()
   let closeButton: HTMLButtonElement | undefined = $state()
   let question = $state<Question | null>(null)
@@ -85,7 +88,7 @@
       return
     }
 
-    await acting.run(current.run)
+    await sensitive.run(current.run)
     question = null
   }
 
@@ -152,7 +155,7 @@
   }
 
   async function issueResetLink() {
-    await acting.run(async () => {
+    await sensitive.run(async () => {
       resetLink = await api.post<IssuedAccountLink>(apiPath('admin', 'users', user.id, 'reset-link'))
     })
   }
@@ -338,6 +341,10 @@
     onConfirm={answer}
     onCancel={() => (question = null)}
   />
+{/if}
+
+{#if sensitive.waiting}
+  <ReauthenticationDialog {api} onConfirmed={() => sensitive.confirmed()} onCancel={() => sensitive.cancel()} />
 {/if}
 
 <style>
