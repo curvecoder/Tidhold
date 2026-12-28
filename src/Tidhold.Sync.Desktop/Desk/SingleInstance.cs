@@ -32,40 +32,62 @@ internal sealed class SingleInstance(string name, TimeSpan answerTime)
     /// <summary>Waits for later starts and calls <paramref name="onShow"/> for each.</summary>
     public async Task ListenAsync(Action onShow, CancellationToken cancellationToken)
     {
-        while (!cancellationToken.IsCancellationRequested)
+        NamedPipeServerStream? pipe = null;
+        try
         {
-            try
+            while (!cancellationToken.IsCancellationRequested)
             {
-                var pipe = new NamedPipeServerStream(name, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await using (pipe.ConfigureAwait(false))
+                try
                 {
-                    try
+                    pipe ??= Open();
+                    await WaitAsync(pipe, cancellationToken).ConfigureAwait(false);
+                    var answered = pipe;
+                    pipe = null;
+                    await using (answered.ConfigureAwait(false))
                     {
-                        await pipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+                        // Before the one that answered ends: on Linux, the last one would take with it the starts already queued.
+                        pipe = Open();
+                        onShow();
                     }
-                    catch (IOException)
-                    {
-                        // The other start left in the instant before it was waited for. It asked for the window all the same.
-                    }
-
-                    onShow();
+                }
+                catch (IOException)
+                {
+                    // The wait keeps a name that stays unusable from filling the processor.
+                    await Task.Delay(answerTime / 10, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Another user of the computer took the name: only the return to a hidden window is lost.
+                    return;
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    // The application ends, and nobody can ask for its window any more.
+                    return;
                 }
             }
-            catch (IOException)
+        }
+        finally
+        {
+            if (pipe is not null)
             {
-                // The wait keeps a name that stays unusable from filling the processor.
-                await Task.Delay(answerTime / 10, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                await pipe.DisposeAsync().ConfigureAwait(false);
             }
-            catch (UnauthorizedAccessException)
-            {
-                // Another user of the computer took the name: only the return to a hidden window is lost.
-                return;
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                // The application ends, and nobody can ask for its window any more.
-                return;
-            }
+        }
+    }
+
+    private NamedPipeServerStream Open() =>
+        new(name, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+    private static async Task WaitAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await pipe.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // The other start left in the instant before it was waited for. It asked for the window all the same.
         }
     }
 }
