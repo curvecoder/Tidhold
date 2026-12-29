@@ -28,7 +28,7 @@ public sealed class LocalListingTests : IDisposable
         _fixture.Write("a.txt", "one");
 
         Refresh().Should().BeNull();
-        _listing.ToEntries().Keys.Should().Equal("a.txt");
+        _listing.Held.ToEntries().Keys.Should().Equal("a.txt");
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class LocalListingTests : IDisposable
         _clock.Advance(TimeSpan.FromMinutes(minutes));
 
         (Refresh() is null).Should().Be(isFull);
-        _listing.ToEntries().ContainsKey("a.txt").Should().Be(isFull);
+        _listing.Held.ToEntries().ContainsKey("a.txt").Should().Be(isFull);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class LocalListingTests : IDisposable
 
         Refresh();
 
-        _listing.ToEntries().Should().BeEmpty();
+        _listing.Held.ToEntries().Should().BeEmpty();
     }
 
     // Nothing tells that a folder can be read again.
@@ -110,12 +110,12 @@ public sealed class LocalListingTests : IDisposable
         Directory.Move(_fixture.PathOf("x"), _fixture.PathOf("away"));
         Changes.Note("x/a");
         Refresh();
-        _listing.ToEntries()["x"].Kind.Should().Be(EntryKind.Unavailable);
+        _listing.Held.ToEntries()["x"].Kind.Should().Be(EntryKind.Unavailable);
         Directory.Move(_fixture.PathOf("away"), _fixture.PathOf("x"));
 
         Refresh().Should().NotBeNull();
 
-        _listing.ToEntries().Keys.Should().BeEquivalentTo("x", "x/a", "b");
+        _listing.Held.ToEntries().Keys.Should().BeEquivalentTo("x", "x/a", "b");
     }
 
     // A program may delete a folder and make it again with other files between two rounds.
@@ -132,7 +132,7 @@ public sealed class LocalListingTests : IDisposable
         Changes.Note("two");
 
         Refresh().Should().NotBeNull();
-        _listing.ToEntries().Should().BeEquivalentTo(Scan());
+        _listing.Held.ToEntries().Should().BeEquivalentTo(Scan());
     }
 
     [Theory]
@@ -152,12 +152,12 @@ public sealed class LocalListingTests : IDisposable
                 Change(random);
             }
 
-            var before = _listing.ToEntries();
+            var before = _listing.Held.ToEntries();
             var told = Refresh();
 
             var now = Scan();
             told.Should().NotBeNull();
-            _listing.ToEntries().Should().Equal(now);
+            _listing.Held.ToEntries().Should().Equal(now);
             before.Keys.Union(now.Keys, StringComparer.Ordinal).Where(path => before.GetValueOrDefault(path) != now.GetValueOrDefault(path)).Should().BeSubsetOf(told?.Keys);
         }
     }

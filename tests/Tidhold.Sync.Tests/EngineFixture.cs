@@ -63,6 +63,10 @@ internal sealed class EngineFixture : IDisposable
 
     public SyncMeter Meter { get; }
 
+    /// <summary>Writes that both sides agreed on these entries, and that the server still holds them.</summary>
+    public void Agree(IReadOnlyDictionary<string, AgreedEntry> agreed) =>
+        StateFiller.Fill(_database, agreed, agreed.ToDictionary(entry => entry.Key, entry => new RemoteEntry(entry.Value.Kind, entry.Value.Tag), StringComparer.Ordinal));
+
     public Task<SyncResult> RunAsync(bool mayDeleteMany = false) => Round.RunAsync(mayDeleteMany ? new DeletionAnswer(DeletionChoice.DeleteToo, int.MaxValue) : null, TestContext.Current.CancellationToken);
 
     /// <summary>The next start of the program on the same folder, after a stop or after a cut.</summary>
@@ -146,18 +150,21 @@ internal sealed class EngineFixture : IDisposable
     // The runner reads the mark of the folder from time to time, and Windows does not delete a file being read.
     private static void Delete(string folder)
     {
-        for (var attempt = 1; ; attempt++)
+        for (var attempt = 1; attempt < 50; attempt++)
         {
             try
             {
                 Directory.Delete(folder, recursive: true);
                 return;
             }
-            catch (IOException) when (attempt < 50)
+            catch (IOException)
             {
+                // Held for a moment: tried again, and the last try below tells what is wrong.
                 Thread.Sleep(20);
             }
         }
+
+        Directory.Delete(folder, recursive: true);
     }
 }
 

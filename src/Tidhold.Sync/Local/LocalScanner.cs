@@ -6,24 +6,24 @@ namespace Tidhold.Sync.Local;
 internal static class LocalScanner
 {
     public static Dictionary<string, LocalEntry> Scan(SyncFolder folder, LocalNames names, IReadOnlySet<string> otherDisks, CancellationToken cancellationToken) =>
-        ScanFolders(folder, names, otherDisks, [], cancellationToken).Values.SelectMany(entries => entries).ToDictionary(StringComparer.Ordinal);
+        ScanFolders(folder, names, otherDisks, [], cancellationToken).ToEntries();
 
     /// <summary>What each folder holds, by its path. The top is the empty one. The folders that could not be read go to <paramref name="unread"/>.</summary>
-    public static Dictionary<string, Dictionary<string, LocalEntry>> ScanFolders(SyncFolder folder, LocalNames names, IReadOnlySet<string> otherDisks, ICollection<string> unread, CancellationToken cancellationToken)
+    public static HeldFolders ScanFolders(SyncFolder folder, LocalNames names, IReadOnlySet<string> otherDisks, ICollection<string> unread, CancellationToken cancellationToken)
     {
-        var found = new Dictionary<string, Dictionary<string, LocalEntry>>(StringComparer.Ordinal);
+        var found = new HeldFolders();
         var waiting = new Stack<string>([string.Empty]);
         while (waiting.TryPop(out var next))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (ReadFolder(folder, names, otherDisks, next) is not { } entries)
             {
-                found[SyncFolder.ParentOf(next)][next] = new LocalEntry(EntryKind.Unavailable);
+                found.SetEntry(next, new LocalEntry(EntryKind.Unavailable));
                 unread.Add(next);
                 continue;
             }
 
-            found[next] = entries;
+            found.Set(next, entries);
             foreach (var (path, _) in entries.Where(entry => IsRead(folder, entry.Key, entry.Value)))
             {
                 waiting.Push(path);

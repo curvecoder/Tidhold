@@ -26,7 +26,8 @@ internal static class ContentComparison
         await using (stream.ConfigureAwait(false))
         {
             using var whole = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var buffer = new byte[bufferBytes];
+            using var rented = new RentedBuffer(bufferBytes);
+            var buffer = rented.Memory;
             var count = 0;
             while (true)
             {
@@ -53,14 +54,14 @@ internal static class ContentComparison
     private static async Task<JsonElement> ReadLineAsync(StreamReader answer, CancellationToken cancellationToken) =>
         JsonSerializer.Deserialize<JsonElement>(await answer.ReadLineAsync(cancellationToken).ConfigureAwait(false) ?? string.Empty);
 
-    private static async Task<string> HashBlockAsync(FileStream stream, long length, byte[] buffer, IncrementalHash whole, CancellationToken cancellationToken)
+    private static async Task<string> HashBlockAsync(FileStream stream, long length, Memory<byte> buffer, IncrementalHash whole, CancellationToken cancellationToken)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var left = length;
-        while (left > 0 && await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, left)), cancellationToken).ConfigureAwait(false) is > 0 and var read)
+        while (left > 0 && await stream.ReadAsync(buffer[..(int)Math.Min(buffer.Length, left)], cancellationToken).ConfigureAwait(false) is > 0 and var read)
         {
-            hash.AppendData(buffer, 0, read);
-            whole.AppendData(buffer, 0, read);
+            hash.AppendData(buffer.Span[..read]);
+            whole.AppendData(buffer.Span[..read]);
             left -= read;
         }
 

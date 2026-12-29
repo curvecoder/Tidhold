@@ -72,17 +72,17 @@ internal sealed record PendingDeletions(int Count, int LostInTidhold, IReadOnlyL
     {
         var inTidhold = deletions.Where(operation => operation.Action == SyncAction.DeleteLocal).Select(operation => operation.Path).ToList();
         var onComputer = deletions.Where(operation => operation.Action != SyncAction.DeleteLocal).Select(operation => operation.Path).ToList();
-        var places = FindPlaces(inTidhold, snapshot.Remote.ContainsKey, snapshot.Remote.Keys, snapshot.Agreed, maximumPlaces)
-            .Concat(FindPlaces(onComputer, snapshot.Local.ContainsKey, snapshot.Local.Keys, snapshot.Agreed, maximumPlaces))
+        var places = FindPlaces(inTidhold, snapshot.Remote.ContainsKey, snapshot.Remote.Keys, snapshot, maximumPlaces)
+            .Concat(FindPlaces(onComputer, snapshot.Local.ContainsKey, snapshot.Local.Keys, snapshot, maximumPlaces))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
         return new PendingDeletions(deletions.Count, inTidhold.Count, places, places.Count <= maximumPlaces && !places.Exists(folder.IsNamed));
     }
 
-    private static HashSet<string> FindPlaces(List<string> lost, Func<string, bool> isHeld, IEnumerable<string> held, IReadOnlyDictionary<string, AgreedEntry> agreed, int maximum)
+    private static HashSet<string> FindPlaces(List<string> lost, Func<string, bool> isHeld, IEnumerable<string> held, SyncSnapshot snapshot, int maximum)
     {
-        var places = lost.Select(path => HighestLost(path, isHeld, agreed)).ToHashSet(StringComparer.Ordinal);
+        var places = lost.Select(path => HighestLost(path, isHeld, snapshot.Agreed)).ToHashSet(StringComparer.Ordinal);
         if (places.Count <= maximum)
         {
             return places;
@@ -90,7 +90,7 @@ internal sealed record PendingDeletions(int Count, int LostInTidhold, IReadOnlyL
 
         // A folder emptied of its many files stands for them, as long as it holds nothing else on that side.
         var notEmpty = held.Select(ParentOf).ToHashSet(StringComparer.Ordinal);
-        return places.Select(path => ParentOf(path) is { Length: > 0 } parent && !notEmpty.Contains(parent) ? parent : path).ToHashSet(StringComparer.Ordinal);
+        return places.Select(path => ParentOf(path) is { Length: > 0 } parent && !notEmpty.Contains(parent) && !snapshot.PartlySame.Contains(parent) ? parent : path).ToHashSet(StringComparer.Ordinal);
     }
 
     private static string HighestLost(string path, Func<string, bool> isHeld, IReadOnlyDictionary<string, AgreedEntry> agreed)

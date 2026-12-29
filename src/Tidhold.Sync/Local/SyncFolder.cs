@@ -91,11 +91,11 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     // The trash of a Linux desktop on a disk of its own carries the number of the user.
     private const string DiskTrashPrefix = ".Trash-";
 
-    private static bool IsOfTheDisk(string path)
+    private bool IsOfTheDisk(string path)
     {
         var first = path.Split('/')[0];
         return DiskEntries.Contains(first, StringComparer.OrdinalIgnoreCase)
-            || (first.StartsWith(DiskTrashPrefix, StringComparison.Ordinal) && first[DiskTrashPrefix.Length..].All(char.IsAsciiDigit));
+            || (first.StartsWith(DiskTrashPrefix, names.IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) && first[DiskTrashPrefix.Length..].All(char.IsAsciiDigit));
     }
 
     /// <summary>Whether a path is one of those left out, below one of them, or the copy a conflict made of one.</summary>

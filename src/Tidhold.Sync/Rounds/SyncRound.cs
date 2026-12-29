@@ -80,6 +80,9 @@ internal sealed partial class SyncRound(
 
     // Made on first use, once the other parts are.
     private DirectPlanner? _planner;
+    private SidesReader? _sides;
+
+    private SidesReader Sides => _sides ??= new SidesReader(folder, names, database, Mark) { OnLeftOut = (choices, token) => OnLeftOut?.Invoke(choices, token) ?? Task.CompletedTask };
 
     private DirectPlanner Direct => _planner ??= new DirectPlanner(folder, names, _listing, database, _uploads, settings, clock);
 
@@ -160,27 +163,12 @@ internal sealed partial class SyncRound(
 
         OnWork?.Invoke();
         _last = null;
-        var local = _listing.ToEntries();
-        if (access.IsReadOnly)
-        {
-            local = NameClashes.TakeNamesOf(database.ReadRemote().Keys, local, names);
-        }
-
-        // Read before a program cut short makes the round forget the folders that are gone: some may only have a new name.
-        var paths = local.Keys.ToHashSet(StringComparer.Ordinal);
-        var known = database.ReadAgreedVersions(local, paths);
-        var agreed = ForgetDoubtful(known, local, paths, otherDisks, access.IsReadOnly);
-        await server.GiveUpUploadsAsync(path => !local.ContainsKey(path), cancellationToken).ConfigureAwait(false);
-        var remote = NameClashes.Mark(local, FindFollowed(database.ReadRemoteVersions(agreed, paths)), agreed, names);
-        await FollowRenamesAsync(local, remote, known, cancellationToken).ConfigureAwait(false);
-        var leftOut = LeaveExcluded(local, remote);
-        var conflicts = local.Where(entry => entry.Value.Kind == EntryKind.File && ConflictName.OriginalOf(entry.Key) is not null).Select(entry => entry.Key).Order(StringComparer.Ordinal).ToList();
-
-        // What is missing here comes back when it may not be deleted there.
-        var snapshot = new SyncSnapshot(local, remote, agreed, MayDeleteRemote: !access.IsReadOnly) { LeftOut = leftOut };
+        await server.GiveUpUploadsAsync(path => _listing.Find(path) is null, cancellationToken).ConfigureAwait(false);
+        var sides = await Sides.ReadAsync(_listing.Held, otherDisks, access.IsReadOnly, cancellationToken).ConfigureAwait(false);
+        var (snapshot, conflicts) = (sides.Snapshot, sides.Conflicts);
         var (plan, unsent) = SplitUnsent(SyncPlanner.Plan(snapshot), access);
         _open.Clear();
-        if (await FindPendingAsync(answer, plan, snapshot, cancellationToken).ConfigureAwait(false) is { } pending)
+        if (await FindPendingAsync(answer, plan, sides, cancellationToken).ConfigureAwait(false) is { } pending)
         {
             return Settle(pending with { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
         }
@@ -329,7 +317,7 @@ internal sealed partial class SyncRound(
     }
 
     // How the round ends when many files are gone from one side, or null when it may go on.
-    private async Task<SyncResult?> FindPendingAsync(DeletionAnswer? answer, IReadOnlyList<SyncOperation> plan, SyncSnapshot snapshot, CancellationToken cancellationToken)
+    private async Task<SyncResult?> FindPendingAsync(DeletionAnswer? answer, IReadOnlyList<SyncOperation> plan, ComparedSides sides, CancellationToken cancellationToken)
     {
         var deletions = plan.Where(SyncPlanner.IsDeletion).ToList();
         if (deletions.Count == 0)
@@ -339,13 +327,13 @@ internal sealed partial class SyncRound(
 
         // A file followed by its name is all its link is about: losing it is never usual.
         var guard = new DeletionGuard(settings.MaximumDeletions, settings.MaximumDeletedPercent, settings.MinimumDeletionsForPercent);
-        var mustAsk = deletions.Exists(operation => folder.IsNamed(operation.Path)) || guard.Stops(plan, snapshot.Agreed.Count, snapshot.Agreed.Values.Count(entry => entry.Kind == EntryKind.File));
+        var mustAsk = deletions.Exists(operation => folder.IsNamed(operation.Path)) || guard.Stops(plan, sides.AgreedEntries, sides.AgreedFiles);
         if (answer is null && !mustAsk)
         {
             return null;
         }
 
-        var pending = PendingDeletions.Of(deletions, snapshot, folder, settings.MaximumPlacesLeftOut);
+        var pending = PendingDeletions.Of(deletions, sides.Snapshot, folder, settings.MaximumPlacesLeftOut);
         var isAnswered = answer?.Covers(pending) == true;
         if (isAnswered ? answer?.Choice == DeletionChoice.DeleteToo : !mustAsk)
         {
@@ -385,79 +373,6 @@ internal sealed partial class SyncRound(
         folder.Excluded = [.. folder.Excluded, .. pending.Places];
         return true;
     }
-
-    // The same as what cannot be read: nothing is done at or below it, and the folders above it stay.
-    private HashSet<string> LeaveExcluded(Dictionary<string, LocalEntry> local, Dictionary<string, RemoteEntry> remote)
-    {
-        // A name may be a file on one side and a folder on the other: a filter that is about one of them leaves both alone.
-        var keptOut = new KeptOutLookup(folder);
-        var leftOut = local.Where(entry => keptOut.Contains(entry.Key, entry.Value.Kind)).Select(entry => entry.Key)
-            .Concat(remote.Where(entry => keptOut.Contains(entry.Key, entry.Value.Kind)).Select(entry => entry.Key))
-            .ToHashSet(StringComparer.Ordinal);
-        foreach (var path in leftOut)
-        {
-            local.Remove(path);
-            remote.Remove(path);
-        }
-
-        // By the name each side gives them, which may differ from the user's choice by its case.
-        foreach (var path in leftOut.Where(path => !keptOut.Contains(SyncFolder.ParentOf(path), EntryKind.Folder)))
-        {
-            local[path] = new LocalEntry(EntryKind.Unavailable);
-        }
-
-        return leftOut;
-    }
-
-    private async Task FollowRenamesAsync(Dictionary<string, LocalEntry> local, Dictionary<string, RemoteEntry> remote, IReadOnlyDictionary<string, AgreedEntry> known, CancellationToken cancellationToken)
-    {
-        if (known.Count == 0 || !RenamedChoices.AreNeededBy(folder) || new RenamedChoices(folder, known).Find(local, remote) is not { IsEmpty: false } more)
-        {
-            return;
-        }
-
-        // Kept before anything is done: a stop in the middle must not forget it.
-        if (OnLeftOut is { } keep)
-        {
-            await keep(more, cancellationToken).ConfigureAwait(false);
-        }
-
-        (folder.Excluded, folder.Filters) = ([.. folder.Excluded, .. more.Paths], [.. folder.Filters, .. more.Filters]);
-    }
-
-    // What both sides agreed on, without what an accident on this computer makes doubtful.
-    private Dictionary<string, AgreedEntry> ForgetDoubtful(Dictionary<string, AgreedEntry> agreed, Dictionary<string, LocalEntry> local, HashSet<string> paths, IReadOnlySet<string> otherDisks, bool isReadOnly)
-    {
-        if (database.WasCutShort || !database.Knows(folder.ReadMark()))
-        {
-            database.KeepAgreedOnlyWhereHeld(local);
-            Mark();
-            agreed = database.ReadAgreedVersions(local, paths);
-        }
-
-        // What was deleted here while the files could only be received was to come back. It is not to be deleted there once the
-        // right to write is given.
-        if (database.WasReadOnly && !isReadOnly)
-        {
-            var held = local.Keys.ToHashSet(names.Comparer);
-            database.ForgetAgreed(path => !held.Contains(path));
-            agreed = database.ReadAgreedVersions(local, paths);
-        }
-
-        database.NoteReadOnly(isReadOnly);
-
-        // Taken back later, an excluded folder is compared as a new one. So is a file followed again after it was not. Once a
-        // disk goes away, the place it is mounted on is an empty folder: its files must not look deleted.
-        var keptOut = new KeptOutLookup(folder);
-        var disks = otherDisks.Select(disk => Path.GetRelativePath(folder.Root, disk).Replace(Path.DirectorySeparatorChar, '/')).ToHashSet(StringComparer.Ordinal);
-        var doubtful = agreed.Where(entry => keptOut.Contains(entry.Key, entry.Value.Kind) || !folder.IsFollowed(entry.Key) || (disks.Count > 0 && IsTold(entry.Key, disks)))
-            .Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
-        database.ForgetAgreedAt(doubtful);
-        return doubtful.Count == 0 ? agreed : agreed.Where(entry => !doubtful.Contains(entry.Key)).ToDictionary(StringComparer.Ordinal);
-    }
-
-    private Dictionary<string, RemoteEntry> FindFollowed(Dictionary<string, RemoteEntry> remote) =>
-        folder.Files.Count == 0 ? remote : remote.Where(entry => folder.IsFollowed(entry.Key)).ToDictionary(StringComparer.Ordinal);
 
     private void Mark()
     {
@@ -633,7 +548,6 @@ internal sealed partial class SyncRound(
         var before = database.Cursor ?? string.Empty;
         var tree = await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false);
         var held = EntriesOf(tree);
-        var known = database.ReadRemote();
         var (told, isKnown) = await FollowAsync(before, cancellationToken).ConfigureAwait(false);
         if (!isKnown)
         {
@@ -641,10 +555,8 @@ internal sealed partial class SyncRound(
             return;
         }
 
-        var doubtful = known
-            .Where(entry => !IsTold(entry.Key, told))
-            .Where(entry => !held.TryGetValue(entry.Key, out var now) || ServerTag.IsOlder(now.Tag, entry.Value.Tag))
-            .Select(entry => entry.Key);
+        // What the journal just changed is among the paths it told of, and is left aside.
+        var doubtful = database.FindRemote((path, entry) => !IsTold(path, told) && (!held.TryGetValue(path, out var now) || ServerTag.IsOlder(now.Tag, entry.Tag)));
         Replace(tree, held, doubtful);
     }
 
@@ -668,7 +580,7 @@ internal sealed partial class SyncRound(
     private static bool IsSame(RemoteEntry? now, AgreedEntry? agreed) => now?.Kind == agreed?.Kind && string.Equals(now?.Tag, agreed?.Tag, StringComparison.Ordinal);
 
     // A line about a folder covers all it holds, and one about the top covers everything.
-    private static bool IsTold(string path, HashSet<string> told)
+    internal static bool IsTold(string path, HashSet<string> told)
     {
         for (var current = path; current.Length > 0; current = SyncFolder.ParentOf(current))
         {

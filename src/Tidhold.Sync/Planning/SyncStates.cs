@@ -42,4 +42,10 @@ internal sealed record SyncSnapshot(
 {
     /// <summary>What the user left out. A folder renamed on the computer with some of it inside is still the same folder.</summary>
     public IReadOnlySet<string> LeftOut { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Folders that also hold entries that are not here, because they are the same on both sides and agreed on. Empty when the
+    /// snapshot holds everything.
+    /// </summary>
+    public IReadOnlySet<string> PartlySame { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 }

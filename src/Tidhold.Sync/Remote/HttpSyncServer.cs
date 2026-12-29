@@ -424,16 +424,17 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         {
             source.Position = offset;
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var buffer = new byte[_settings.TransferBufferBytes];
+            using var rented = new RentedBuffer(_settings.TransferBufferBytes);
+            var buffer = rented.Memory;
             for (var left = length; left > 0;)
             {
-                var read = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(left, buffer.Length)), cancellationToken).ConfigureAwait(false);
+                var read = await source.ReadAsync(buffer[..(int)Math.Min(left, buffer.Length)], cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {
                     throw new SyncException($"{file.Name} became shorter while it was sent.");
                 }
 
-                hash.AppendData(buffer, 0, read);
+                hash.AppendData(buffer.Span[..read]);
                 left -= read;
             }
 
@@ -627,18 +628,19 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     // Stops past the length the tag gives: an answer without end must not fill the disk.
     private async Task CopyAsync(Stream source, FileStream target, long length, IdleLimit limit, CancellationToken cancellationToken)
     {
-        var buffer = new byte[_settings.TransferBufferBytes];
+        using var rented = new RentedBuffer(_settings.TransferBufferBytes);
+        var buffer = rented.Memory;
         int read;
         while (target.Length <= length && (read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
         {
             limit.Reset();
-            await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+            await target.WriteAsync(buffer[..read], cancellationToken).ConfigureAwait(false);
             _meter.Add(read);
         }
     }
 
     // An empty file is not opened: on Linux, a pipe or a device has no length either, and would be waited for.
-    private Stream Open(FileInfo file, string stamp)
+    private static Stream Open(FileInfo file, string stamp)
     {
         if (file.Length == 0)
         {
@@ -659,8 +661,9 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         }
     }
 
-    private FileStream Open(FileInfo file, FileShare share) =>
-        new(file.FullName, FileMode.Open, FileAccess.Read, share, _settings.TransferBufferBytes, FileOptions.Asynchronous | FileOptions.SequentialScan);
+    // Without a buffer of its own: whoever reads has one.
+    private static FileStream Open(FileInfo file, FileShare share) =>
+        new(file.FullName, FileMode.Open, FileAccess.Read, share, bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
 
     private static ServerEntry ReadEntry(JsonElement json) => new(
         json.GetProperty("path").GetString() ?? string.Empty,

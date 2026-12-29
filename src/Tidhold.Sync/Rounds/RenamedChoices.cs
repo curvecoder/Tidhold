@@ -16,14 +16,23 @@ internal sealed class RenamedChoices(SyncFolder folder, IReadOnlyDictionary<stri
     /// <summary>Whether a choice of the folder depends on the names above it.</summary>
     public static bool AreNeededBy(SyncFolder folder) => folder.Excluded.Any(path => path.Contains('/', StringComparison.Ordinal)) || !folder.Filters.All(filter => filter.IsName);
 
+    /// <summary>
+    /// Whether <see cref="Find"/> may find something. The entries that are the same on both sides may be missing here: they
+    /// can only make the answer true too often, never false.
+    /// </summary>
+    public bool MayFind(IReadOnlyDictionary<string, LocalEntry> local, IReadOnlyDictionary<string, RemoteEntry> remote) =>
+        Array.Exists(ReadSides(local, remote), side => side.LostAFolder || side.Renamed.Count > 0);
+
+    private Side[] ReadSides(IReadOnlyDictionary<string, LocalEntry> local, IReadOnlyDictionary<string, RemoteEntry> remote) =>
+    [
+        Read(local.Select(entry => (entry.Key, entry.Value.Kind, entry.Value.Stamp)), entry => entry.Stamp),
+        Read(remote.Select(entry => (entry.Key, entry.Value.Kind, entry.Value.Tag)), entry => entry.Tag),
+    ];
+
     /// <summary>What to leave out from now on.</summary>
     public LeftOutChoices Find(IReadOnlyDictionary<string, LocalEntry> local, IReadOnlyDictionary<string, RemoteEntry> remote)
     {
-        Side[] sides =
-        [
-            Read(local.Select(entry => (entry.Key, entry.Value.Kind, entry.Value.Stamp)), entry => entry.Stamp),
-            Read(remote.Select(entry => (entry.Key, entry.Value.Kind, entry.Value.Tag)), entry => entry.Tag),
-        ];
+        var sides = ReadSides(local, remote);
         var filters = folder.Filters.Where(filter => !filter.IsName).SelectMany(filter => sides.SelectMany(side => Follow(filter, side))).Distinct().Except(folder.Filters).ToList();
         var paths = folder.Excluded.SelectMany(path => sides.SelectMany(side => Follow(path, side)).Concat(FollowUnread(path, sides[0])))
             .Where(path => !folder.IsExcluded(path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();

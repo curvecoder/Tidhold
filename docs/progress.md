@@ -560,3 +560,13 @@
 - Whole application measured on Windows with 160,000 small files and a local server. The memory is not lower than in 0.17.0: 334 MB private after the first comparison against 341, then 415 against 342 after three new files. The gain measured on one comparison alone (T81, T82) does not show in the whole application.
 - In the same trial a new file reached the server in 26 seconds for the first one, then 2.2 seconds. With 0.17.0 none arrived within 120 seconds, but its first comparison had not been seen to end after 25 minutes, so the two figures are not a fair comparison.
 - `v0.18.0` published on 2026-12-29. The twelve files were downloaded without signing in: checksums and signature are good.
+
+## Lot T84: memory of Tidhold Sync (2026-12-29)
+
+- A comparison streams both sides and holds only the differences (ADR 0074). The planner is unchanged. The former whole reading stays for the rare cases, and is the reference of 18,000 random states in the tests.
+- Antigravity was asked the same question without knowing the solution, and came to the same one. It also proposed to draw the window without the graphics card.
+- Whole application, 160,000 files in 40,000 folders, at rest: 171 MB instead of 319, peak 174 MB. Without the window: 61 instead of 214. The full listing of the server, once a day: peak 231 MB, then 191.
+- Reviewed by Antigravity: no file lost or wrongly deleted. Five states where the new reading decided otherwise than the former one were corrected, each with a test. The most serious sent a folder the user had left out, after a rename among many files alike. The random states were widened, and 84,000 of them gave no difference.
+- Left as it was before this lot: if the program is cut in the instant after an accident was dealt with, and before the choice of a renamed folder is saved, that choice is lost.
+- Not done, to be decided by the maintainer: drawing the window with the processor instead of the graphics card. On the same folder the application then took 82 MB at rest. Its fluidity and its texts were not looked at.
+- The 0.18.0 trial data for these measurements are in `%LOCALAPPDATA%/Temp/tidhold-ram`, outside the project.

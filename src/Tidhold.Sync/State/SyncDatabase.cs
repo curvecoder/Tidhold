@@ -85,6 +85,16 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     public Dictionary<string, AgreedEntry> ReadAgreed() =>
         Read("SELECT Path, Kind, Stamp, Tag, Hash FROM Agreed", reader => new AgreedEntry((EntryKind)reader.GetInt32(1), reader.GetString(2), reader.GetString(3), reader.GetString(4)));
 
+    /// <summary>What was agreed on at a path and below it.</summary>
+    public Dictionary<string, AgreedEntry> ReadAgreedAtOrBelow(string path)
+    {
+        var (first, end) = Below(path);
+        return Read(
+            "SELECT Path, Kind, Stamp, Tag, Hash FROM Agreed WHERE Path = $path UNION ALL SELECT Path, Kind, Stamp, Tag, Hash FROM Agreed WHERE Path > $first AND Path < $end",
+            reader => new AgreedEntry((EntryKind)reader.GetInt32(1), reader.GetString(2), reader.GetString(3), reader.GetString(4)),
+            ("$path", path), ("$first", first), ("$end", end));
+    }
+
     /// <summary>
     /// The same without the digests of the contents, which only a move needs. The texts already in memory are used again:
     /// most entries are the same on both sides, and there may be hundreds of thousands of them.
@@ -100,6 +110,30 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
                 return new AgreedEntry((EntryKind)reader.GetInt32(1), Shared(stamp, held), reader.GetString(3));
             },
             paths);
+
+    /// <summary>
+    /// Every path known of the server or agreed on, one after the other in the order of the database: a folder comes before
+    /// all it holds. Nothing else may use the database until the end.
+    /// </summary>
+    public IEnumerable<(string Path, AgreedEntry? Agreed, RemoteEntry? Remote)> ReadBoth()
+    {
+        // The same tag is not read twice: it is the same for most of them.
+        using var command = Command(
+            """
+            SELECT A.Path, A.Kind, A.Stamp, A.Tag, R.Kind, CASE WHEN R.Tag <> A.Tag THEN R.Tag END FROM Agreed A LEFT JOIN Remote R ON R.Path = A.Path
+            UNION ALL
+            SELECT Path, NULL, NULL, NULL, Kind, Tag FROM Remote R WHERE NOT EXISTS (SELECT 1 FROM Agreed WHERE Path = R.Path)
+            ORDER BY 1
+            """);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var agreed = reader.IsDBNull(1) ? null : new AgreedEntry((EntryKind)reader.GetInt32(1), reader.GetString(2), reader.GetString(3));
+            var tag = reader.IsDBNull(5) ? agreed?.Tag ?? string.Empty : reader.GetString(5);
+            var remote = reader.IsDBNull(4) ? null : new RemoteEntry((EntryKind)reader.GetInt32(4), tag);
+            yield return (reader.GetString(0), agreed, remote);
+        }
+    }
 
     /// <summary>The files both sides agreed on with one of these sizes and dates.</summary>
     public IReadOnlyList<string> FindAgreed(IReadOnlyCollection<string> stamps)
@@ -137,6 +171,24 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     public Dictionary<string, RemoteEntry> ReadRemote() =>
         Read("SELECT Path, Kind, Tag FROM Remote", reader => new RemoteEntry((EntryKind)reader.GetInt32(1), reader.GetString(2)));
 
+    /// <summary>The paths of the server for which something is true, without holding the others.</summary>
+    public IReadOnlyList<string> FindRemote(Func<string, RemoteEntry, bool> isWanted)
+    {
+        using var command = Command("SELECT Path, Kind, Tag FROM Remote");
+        using var reader = command.ExecuteReader();
+        var found = new List<string>();
+        while (reader.Read())
+        {
+            var path = reader.GetString(0);
+            if (isWanted(path, new RemoteEntry((EntryKind)reader.GetInt32(1), reader.GetString(2))))
+            {
+                found.Add(path);
+            }
+        }
+
+        return found;
+    }
+
     /// <summary>
     /// Begins with a folder. Whatever was agreed on with another one is forgotten: every file of it would look deleted here.
     /// </summary>
@@ -172,6 +224,9 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         transaction.Commit();
         WasCutShort = false;
     }
+
+    /// <summary>Notes that what the accident made doubtful was forgotten.</summary>
+    public void EndAccident() => WasCutShort = false;
 
     /// <summary>Notes the mark the folder has and the one it is about to receive, before it is written there.</summary>
     public void BeginMark(string? current, string next)

@@ -8,8 +8,7 @@ namespace Tidhold.Sync.Local;
 /// </summary>
 internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProvider clock, TimeSpan fullInterval)
 {
-    // What each folder holds, by its path: the top is the empty one.
-    private Dictionary<string, Dictionary<string, LocalEntry>>? _held;
+    private HeldFolders? _held;
     private IReadOnlySet<string> _otherDisks = new HashSet<string>(StringComparer.Ordinal);
     private IReadOnlyList<ExclusionFilter> _filters = [];
     private long _readAt;
@@ -20,24 +19,15 @@ internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProv
     /// <summary>Forgets it all: the next reading is a full one.</summary>
     public void Forget() => _held = null;
 
-    /// <summary>Every entry of the folder. The caller may change what it receives.</summary>
-    public Dictionary<string, LocalEntry> ToEntries()
-    {
-        var entries = new Dictionary<string, LocalEntry>(_held?.Values.Sum(below => below.Count) ?? 0, StringComparer.Ordinal);
-        foreach (var (path, entry) in (_held ?? new(StringComparer.Ordinal)).Values.SelectMany(below => below))
-        {
-            entries[path] = entry;
-        }
-
-        return entries;
-    }
+    /// <summary>What was read last. It must not be changed, and is only good until the next reading.</summary>
+    public HeldFolders Held => _held ?? new HeldFolders();
 
     /// <summary>What it holds at a path, or null.</summary>
-    public LocalEntry? Find(string path) => _held?.GetValueOrDefault(SyncFolder.ParentOf(path))?.GetValueOrDefault(path);
+    public LocalEntry? Find(string path) => _held?.Find(path);
 
     /// <summary>Whether the folder of an entry holds the same name in another case.</summary>
     public bool HoldsAnotherCaseOf(string path, StringComparer comparer) =>
-        _held?.GetValueOrDefault(SyncFolder.ParentOf(path))?.Keys.Any(held => comparer.Equals(held, path) && !string.Equals(held, path, StringComparison.Ordinal)) == true;
+        _held?.Read(SyncFolder.ParentOf(path))?.Keys.Any(held => comparer.Equals(held, path) && !string.Equals(held, path, StringComparison.Ordinal)) == true;
 
     /// <summary>Whether reading only the places that changed is enough.</summary>
     /// <param name="changes">Where the system told of a change.</param>
@@ -63,7 +53,7 @@ internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProv
         var isUsable = !mustReadAll && paths is not null && held is not null && IsCurrent(otherDisks);
         List<string> places = [.. (paths ?? []).Union(_unread, StringComparer.Ordinal)];
         _unread.Clear();
-        if (isUsable && new Reader(folder, names, otherDisks, held ?? new(StringComparer.Ordinal), _unread, cancellationToken) is var reader && reader.Follow(places))
+        if (isUsable && new Reader(folder, names, otherDisks, held ?? new HeldFolders(), _unread, cancellationToken) is var reader && reader.Follow(places))
         {
             _held = held;
             return reader.Changed;
@@ -76,7 +66,7 @@ internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProv
     }
 
     /// <summary>One reading of the places that changed.</summary>
-    private sealed class Reader(SyncFolder folder, LocalNames names, IReadOnlySet<string> otherDisks, Dictionary<string, Dictionary<string, LocalEntry>> held, HashSet<string> unread, CancellationToken cancellationToken)
+    private sealed class Reader(SyncFolder folder, LocalNames names, IReadOnlySet<string> otherDisks, HeldFolders held, HashSet<string> unread, CancellationToken cancellationToken)
     {
         private readonly HashSet<string> _read = new(StringComparer.Ordinal);
 
@@ -90,7 +80,7 @@ internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProv
                 cancellationToken.ThrowIfCancellationRequested();
                 var parent = SyncFolder.ParentOf(path);
                 var known = parent;
-                while (!held.ContainsKey(known))
+                while (!held.Contains(known))
                 {
                     known = SyncFolder.ParentOf(known);
                 }
@@ -99,13 +89,13 @@ internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProv
 
                 // Gone since, or left alone with all it holds. Still there but not listed, it was told of by another name, as
                 // the short ones of Windows.
-                if (held.ContainsKey(known) && IsUnderAnotherName(known, path))
+                if (held.Contains(known) && IsUnderAnotherName(known, path))
                 {
                     return false;
                 }
 
                 // A folder is told of when it is made, renamed or deleted: another one may have taken its name.
-                if (held.ContainsKey(path))
+                if (held.Contains(path))
                 {
                     ReadBelow(path);
                 }
@@ -119,18 +109,13 @@ internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProv
             var start = known.Length == 0 ? 0 : known.Length + 1;
             var end = wanted.IndexOf('/', start);
             var next = end < 0 ? wanted : wanted[..end];
-            return held.TryGetValue(known, out var entries) && !entries.ContainsKey(next) && !names.IsIgnored(next[start..]) && Path.Exists(Path.Combine(folder.Root, next));
+            return held.Find(next) is null && !names.IsIgnored(next[start..]) && Path.Exists(Path.Combine(folder.Root, next));
         }
 
         private void ReadBelow(string path)
         {
             Read(path);
-            if (!held.TryGetValue(path, out var entries))
-            {
-                return;
-            }
-
-            foreach (var below in entries.Keys.Where(held.ContainsKey).ToList())
+            foreach (var below in (held.Read(path)?.Keys ?? Enumerable.Empty<string>()).Where(held.Contains).ToList())
             {
                 ReadBelow(below);
             }
@@ -149,14 +134,14 @@ internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProv
             {
                 unread.Add(path);
                 var unavailable = new LocalEntry(EntryKind.Unavailable);
-                held[SyncFolder.ParentOf(path)][path] = unavailable;
+                held.SetEntry(path, unavailable);
                 Changed[path] = unavailable;
                 Drop(path);
                 return;
             }
 
-            var before = held.GetValueOrDefault(path) ?? new(StringComparer.Ordinal);
-            held[path] = now;
+            var before = held.Read(path) ?? new(StringComparer.Ordinal);
+            held.Set(path, now);
             foreach (var gone in before.Keys.Where(entry => !now.ContainsKey(entry)))
             {
                 Changed[gone] = null;
@@ -172,8 +157,8 @@ internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProv
                     Read(entry);
                 }
 
-                // Tried again for nothing.
-                if (now[entry] == before.GetValueOrDefault(entry))
+                // Tried again for nothing: it still cannot be read.
+                if (held.Find(entry) == before.GetValueOrDefault(entry))
                 {
                     Changed.Remove(entry);
                 }
@@ -183,12 +168,7 @@ internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProv
         // What was below a folder that is gone, or is no longer one.
         private void Drop(string path)
         {
-            if (!held.Remove(path, out var entries))
-            {
-                return;
-            }
-
-            foreach (var entry in entries.Keys)
+            foreach (var entry in held.Remove(path) ?? [])
             {
                 Changed.TryAdd(entry, null);
                 Drop(entry);

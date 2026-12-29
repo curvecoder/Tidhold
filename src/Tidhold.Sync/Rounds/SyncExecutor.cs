@@ -279,8 +279,8 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
         var isThere = operation.Stamp.Length > 0 ? target.Kind == EntryKind.File && Same(target.Tag, operation.Tag) : target.Kind == EntryKind.Folder;
         var isUntouched = operation.Stamp.Length > 0
             ? Same(folder.CurrentStamp(operation.From), operation.Stamp)
-            : database.ReadAgreed()
-                .Where(entry => entry.Value.Kind == EntryKind.File && IsAtOrBelow(entry.Key, operation.From))
+            : database.ReadAgreedAtOrBelow(operation.From)
+                .Where(entry => entry.Value.Kind == EntryKind.File)
                 .All(entry => Same(folder.CurrentStamp(entry.Key), entry.Value.Stamp));
         if (!isThere || !isUntouched || !folder.Move(operation.From, operation.Path))
         {
@@ -295,7 +295,7 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
     // Whether every file agreed on at the old path stands at the new one with the same content.
     private async Task<bool> IsSameContentAsync(SyncOperation operation, CancellationToken cancellationToken)
     {
-        foreach (var (path, agreed) in database.ReadAgreed().Where(entry => entry.Value.Kind == EntryKind.File && IsAtOrBelow(entry.Key, operation.From)))
+        foreach (var (path, agreed) in database.ReadAgreedAtOrBelow(operation.From).Where(entry => entry.Value.Kind == EntryKind.File))
         {
             var moved = folder.FullPathOf(operation.Path + path[operation.From.Length..]);
             if (!File.Exists(moved) || !Same(await HashOfAsync(moved, cancellationToken).ConfigureAwait(false), agreed.Hash))
@@ -346,10 +346,17 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
 
     private async Task<string> HashOfAsync(string file, CancellationToken cancellationToken)
     {
-        var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, settings.TransferBufferBytes, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
         await using (stream.ConfigureAwait(false))
         {
-            return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
+            using var rented = new RentedBuffer(settings.TransferBufferBytes);
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            while (await stream.ReadAsync(rented.Memory, cancellationToken).ConfigureAwait(false) is > 0 and var read)
+            {
+                hash.AppendData(rented.Memory.Span[..read]);
+            }
+
+            return Convert.ToHexStringLower(hash.GetHashAndReset());
         }
     }
 
@@ -375,19 +382,21 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
             return true;
         }
 
-        var first = new FileStream(left, FileMode.Open, FileAccess.Read, FileShare.Read, settings.TransferBufferBytes, FileOptions.Asynchronous);
+        var first = new FileStream(left, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0, FileOptions.Asynchronous);
         await using (first.ConfigureAwait(false))
         {
-            var second = new FileStream(right, FileMode.Open, FileAccess.Read, FileShare.Read, settings.TransferBufferBytes, FileOptions.Asynchronous);
+            var second = new FileStream(right, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0, FileOptions.Asynchronous);
             await using (second.ConfigureAwait(false))
             {
-                var buffers = (First: new byte[settings.TransferBufferBytes], Second: new byte[settings.TransferBufferBytes]);
+                using var firstBuffer = new RentedBuffer(settings.TransferBufferBytes);
+                using var secondBuffer = new RentedBuffer(settings.TransferBufferBytes);
+                var buffers = (First: firstBuffer.Memory, Second: secondBuffer.Memory);
                 int read;
                 do
                 {
                     read = await first.ReadAtLeastAsync(buffers.First, buffers.First.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
                     var other = await second.ReadAtLeastAsync(buffers.Second, buffers.Second.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
-                    if (!buffers.First.AsSpan(0, read).SequenceEqual(buffers.Second.AsSpan(0, other)))
+                    if (!buffers.First.Span[..read].SequenceEqual(buffers.Second.Span[..other]))
                     {
                         return false;
                     }
@@ -399,8 +408,6 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
             }
         }
     }
-
-    private static bool IsAtOrBelow(string path, string top) => Same(path, top) || path.StartsWith(top + "/", StringComparison.Ordinal);
 
     private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
 }
