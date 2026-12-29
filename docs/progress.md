@@ -513,3 +513,4 @@
 - Tests on Windows and Linux, the correction of the lost disk included.
 - Archives tested: fresh install, update from 0.16.0 and rollback in Docker and in a Proxmox container, one start of the server per update, Office previews with the real LibreOffice, the Restart button with a second factor, a real synchronisation through an HTTPS proxy. Not run: the Windows installer.
 - Scans: one alert of ZAP, a random identifier taken for a card number, accepted for its route only. CodeQL and Semgrep: no open result.
+- `v0.17.0` published on 2026-12-29. The twelve files were downloaded without signing in: checksums and signature are good.
