@@ -152,6 +152,9 @@ internal sealed class MemoryServer : ISyncServer
     /// <summary>A file whose download fails, or null.</summary>
     public string? Unreadable { get; set; }
 
+    /// <summary>Times the journal was read.</summary>
+    public int JournalReads { get; private set; }
+
     /// <summary>Lines of the journal in one answer.</summary>
     public int PageSize { get; set; } = int.MaxValue;
 
@@ -253,6 +256,7 @@ internal sealed class MemoryServer : ISyncServer
         }
 
         Count();
+        JournalReads++;
         var start = int.Parse(cursor, CultureInfo.InvariantCulture);
         var read = Journal.Skip(start).Take(PageSize).ToList();
         var whole = new ServerEntry(string.Empty, IsTopGone ? EntryKind.Missing : EntryKind.Folder);

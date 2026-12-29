@@ -211,9 +211,15 @@ revenir avec les derniers changements.
 Quand un dossier est renommé ou déplacé dans Tidhold, il l'est aussi sur l'ordinateur, sans nouveau téléchargement. Si vous
 veniez d'ajouter un fichier à son ancien emplacement, ce fichier y reste et part de là.
 
-L'ordinateur signale les changements à Tidhold Sync, qui ne relit que les endroits concernés. Une fois par heure, il relit
-tout le dossier par sécurité. Après chaque comparaison, il se repose un moment, d'autant plus long que le dossier est gros
-ou change sans arrêt, sans dépasser une minute. Pour ne pas attendre, cliquez sur **Synchroniser maintenant**.
+Un fichier nouveau ou modifié part, ou arrive, quelques secondes après la fin de son écriture, quelle que soit la taille du
+dossier. Un fichier qui change souvent, comme un journal, est envoyé moins souvent, environ une fois par minute, et seulement
+pendant une pause de l'écriture.
+
+Un déplacement ou une suppression prend un peu plus de temps, jusqu'à une minute environ. Tidhold Sync compare d'abord les
+deux côtés, pour distinguer l'un de l'autre et compter ce qui serait supprimé. Les nouveaux fichiers attendent aussi, car
+l'un d'eux peut être celui qui a été déplacé. Après chaque comparaison, il se repose un moment, plus longtemps si le dossier
+est gros. Pour ne pas attendre, cliquez sur **Synchroniser maintenant**. Une fois par heure, il relit tout le dossier par
+sécurité.
 
 Tidhold Sync repère un fichier modifié à sa taille et à sa date. Quelques rares programmes écrivent dans un fichier sans
 changer ni l'une ni l'autre, comme VeraCrypt avec ses réglages d'origine. Ces modifications passent inaperçues : réglez le

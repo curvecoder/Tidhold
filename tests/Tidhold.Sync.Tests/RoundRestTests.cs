@@ -61,5 +61,5 @@ public sealed class RoundRestTests
         rest.Next(isWoken: true).TotalSeconds.Should().Be(2);
     }
 
-    private RoundRest Rest(SyncSettings? settings = null) => new(settings ?? new SyncSettings(), _clock);
+    private RoundRest Rest(SyncSettings? settings = null) => new(settings ?? new SyncSettings(), (settings ?? new SyncSettings()).MaximumRest, _clock);
 }

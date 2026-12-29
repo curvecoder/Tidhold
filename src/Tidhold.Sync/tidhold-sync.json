@@ -7,6 +7,7 @@
     "FullScanInterval": "01:00:00",
     "RestFactor": 10,
     "MaximumRest": "00:01:00",
+    "MaximumDirectRest": "00:00:10",
     "FullListingInterval": "1.00:00:00",
     "MaximumFolderListings": 20,
     "RetryDelay": "00:00:30",

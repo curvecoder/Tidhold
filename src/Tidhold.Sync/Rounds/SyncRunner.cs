@@ -59,7 +59,8 @@ internal sealed record SyncStatus(SyncState State, IReadOnlyList<SyncProblem> Pr
 
 /// <summary>
 /// Runs rounds for as long as the program lives: soon after the folder or the server changes, and at regular intervals in case
-/// a signal was lost. A large folder, or one that changes all the time, has its rounds further apart (ADR 0071).
+/// a signal was lost. What changed is sent and received at once (ADR 0073). Both sides are compared whole only when it is
+/// needed, and less often for a large folder or one that changes all the time (ADR 0071).
 /// </summary>
 internal sealed partial class SyncRunner(
     SyncRound round, ISyncServer server, SyncFolder folder, SyncSettings settings, TimeProvider clock, Action<SyncStatus> onStatus, ILogger<SyncRunner> logger)
@@ -76,7 +77,18 @@ internal sealed partial class SyncRunner(
     // What the user asks for, and what the folder or the server tells.
     private readonly Channel<bool> _requests = CreateSignal();
     private readonly Channel<bool> _signals = CreateSignal();
-    private readonly RoundRest _rest = new(settings, clock);
+    private readonly RoundRest _rest = new(settings, settings.MaximumRest, clock);
+    private readonly RoundRest _directRest = new(settings, settings.MaximumDirectRest, clock);
+    private readonly long _start = clock.GetTimestamp();
+
+    // On the time since the start. The first round and the one after a failure do not wait for a reason to compare.
+    private bool _isWholeAsked = true;
+    private TimeSpan? _compareAt;
+    private TimeSpan _intervalEnd;
+
+    // When a file that was held back may go, from the end of the round on.
+    private TimeSpan? _later;
+    private int _following;
     private DateTimeOffset? _lastSuccess;
     private DateOnly? _cleanedOn;
     private DeletionAnswer? _answer;
@@ -85,7 +97,9 @@ internal sealed partial class SyncRunner(
     private DeletionAnswer? _taken;
     private FileSystemWatcher? _watcher;
     private volatile bool _isWatchLost;
-    private bool _isAnswerAwaited;
+
+    // An answer is awaited, or the server or the folder cannot be used: a change is no reason to try again.
+    private bool _isDeaf;
 
     // Whether the last round found the folder itself, and not the empty place of a disk that is away.
     private bool _isFolderThere;
@@ -115,19 +129,10 @@ internal sealed partial class SyncRunner(
         var listening = ListenAsync(stop.Token);
         try
         {
-            var following = 0;
             while (!cancellationToken.IsCancellationRequested)
             {
-                var (wait, again) = await RunOnceAsync(cancellationToken).ConfigureAwait(false);
-                following = again ? following + 1 : 0;
+                var (wait, _) = await RunOnceAsync(NextScope(), cancellationToken).ConfigureAwait(false);
                 WatchAgain();
-                if (again && following <= MaximumFollowingRounds)
-                {
-                    // The user who has just answered waits to see it done.
-                    await RestAsync(_taken is null ? _rest.Next(isWoken: false) : settings.SettleTime, cancellationToken).ConfigureAwait(false);
-                    continue;
-                }
-
                 await WaitAsync(wait, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -139,15 +144,45 @@ internal sealed partial class SyncRunner(
         }
     }
 
-    // What the user asks for ends it.
-    private async Task RestAsync(TimeSpan time, CancellationToken cancellationToken)
+    private TimeSpan Now => clock.GetElapsedTime(_start);
+
+    private RoundScope NextScope()
     {
-        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        await Task.WhenAny(_requests.Reader.WaitToReadAsync(either.Token).AsTask(), Task.Delay(time, clock, either.Token)).ConfigureAwait(false);
-        await either.CancelAsync().ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        _requests.Reader.TryRead(out _);
+        var isWhole = _isWholeAsked || Now >= _intervalEnd || Now >= _compareAt;
+        _isWholeAsked = false;
+        return isWhole ? RoundScope.Complete : RoundScope.Direct;
     }
+
+    // Decides when the next round comes, and returns how long to wait for it if nothing happens before.
+    private TimeSpan Schedule(SyncResult result, RoundScope scope)
+    {
+        _directRest.Begin(result.Comparing);
+        if (result.IsCompared)
+        {
+            _rest.Begin(result.Comparing);
+            _following = result.RunAgain ? _following + 1 : 0;
+        }
+
+        if (scope == RoundScope.Complete)
+        {
+            (_intervalEnd, _compareAt) = (Now + settings.RoundInterval, null);
+        }
+
+        if (result.RunAgain && result.IsCompared && _following <= MaximumFollowingRounds)
+        {
+            // The user who has just answered waits to see it done.
+            _compareAt = Now + (_taken is null ? _rest.Next(isWoken: false) : settings.SettleTime);
+        }
+        else if (result.NeedsComparison)
+        {
+            _compareAt ??= Now + _rest.Next(isWoken: true);
+        }
+
+        _later = result.Later;
+        return Earliest(_intervalEnd, _compareAt) - Now;
+    }
+
+    private static TimeSpan Earliest(TimeSpan one, TimeSpan? other) => other is { } time && time < one ? time : one;
 
     // The folder went away with its disk, or was replaced: the system no longer tells of its changes, even once it is back.
     private void WatchAgain()
@@ -173,28 +208,30 @@ internal sealed partial class SyncRunner(
         }
     }
 
-    /// <summary>One round with its status. Returns how long to wait for the next one, and whether it should follow at once.</summary>
-    public async Task<(TimeSpan Wait, bool Again)> RunOnceAsync(CancellationToken cancellationToken)
+    /// <summary>One whole round with its status. Returns how long to wait for the next one, and whether it should follow at once.</summary>
+    public Task<(TimeSpan Wait, bool Again)> RunOnceAsync(CancellationToken cancellationToken) => RunOnceAsync(RoundScope.Complete, cancellationToken);
+
+    private async Task<(TimeSpan Wait, bool Again)> RunOnceAsync(RoundScope scope, CancellationToken cancellationToken)
     {
         _taken = Interlocked.Exchange(ref _answer, null);
-        Tell(new SyncStatus(SyncState.Working, [], LastSuccess: _lastSuccess));
+        TellWork(scope);
         try
         {
-            (_isAnswerAwaited, _isFolderThere) = (false, false);
-            var result = await round.RunAsync(_taken, cancellationToken).ConfigureAwait(false);
-            _isFolderThere = true;
-            _rest.Begin(result.Comparing);
-            _isAnswerAwaited = result.NeedsAgreement > 0;
+            // Until the round succeeds.
+            (_isDeaf, _isWholeAsked, _isFolderThere) = (true, true, false);
+            var result = await round.RunAsync(_taken, scope, cancellationToken).ConfigureAwait(false);
+            (_isDeaf, _isWholeAsked, _isFolderThere) = (result.NeedsAgreement > 0, false, true);
+            var wait = Schedule(result, scope);
             if (result.NeedsAgreement > 0)
             {
                 Tell(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts, Pending = result.Pending, IsReadOnly = result.IsReadOnly });
-                return (settings.RoundInterval, false);
+                return (wait, false);
             }
 
             _lastSuccess = clock.GetUtcNow();
             Clean(_lastSuccess.Value);
             Tell(new SyncStatus(result.Problems.Count > 0 ? SyncState.HasProblems : SyncState.UpToDate, result.Problems, LastSuccess: _lastSuccess) { Conflicts = result.Conflicts, IsReadOnly = result.IsReadOnly });
-            return (settings.RoundInterval, result.RunAgain);
+            return (wait, result.RunAgain);
         }
         catch (ServerUnavailableException exception)
         {
@@ -233,6 +270,17 @@ internal sealed partial class SyncRunner(
             _isWatchLost |= exception is FolderUnavailableException or DirectoryNotFoundException;
             Tell(new SyncStatus(SyncState.FolderUnavailable, [], LastSuccess: _lastSuccess, Reason: exception.Message));
             return (settings.RetryDelay, false);
+        }
+    }
+
+    // Most of the direct rounds find nothing to do, and would only make the window blink.
+    private void TellWork(RoundScope scope)
+    {
+        void Work() => Tell(new SyncStatus(SyncState.Working, [], LastSuccess: _lastSuccess));
+        round.OnWork = scope == RoundScope.Complete ? null : Work;
+        if (scope == RoundScope.Complete)
+        {
+            Work();
         }
     }
 
@@ -277,19 +325,22 @@ internal sealed partial class SyncRunner(
         }
     }
 
+    private Task SettleAsync(CancellationToken cancellationToken) => Task.Delay(_later ?? Timeout.InfiniteTimeSpan, clock, cancellationToken);
+
     private async Task WaitAsync(TimeSpan longest, CancellationToken cancellationToken)
     {
-        using var limit = new CancellationTokenSource(longest, clock);
+        using var limit = new CancellationTokenSource(longest > TimeSpan.Zero ? longest : TimeSpan.Zero, clock);
         using var both = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
         try
         {
             var request = _requests.Reader.WaitToReadAsync(both.Token).AsTask();
 
             // Nothing is changed on either side until the user answers: comparing again at each change would be for nothing.
-            if (!_isAnswerAwaited && await Task.WhenAny(request, _signals.Reader.WaitToReadAsync(both.Token).AsTask()).ConfigureAwait(false) != request)
+            if (!_isDeaf && await Task.WhenAny(request, _signals.Reader.WaitToReadAsync(both.Token).AsTask(), SettleAsync(both.Token)).ConfigureAwait(false) != request)
             {
-                // Many files usually change together: one round takes them all.
-                await Task.WhenAny(request, Task.Delay(_rest.Next(isWoken: true), clock, both.Token)).ConfigureAwait(false);
+                // Many files usually change together: one round takes them all. While they keep coming, one always settles
+                // soon: the rest between two rounds counts for them too.
+                await Task.WhenAny(request, Task.Delay(_directRest.Next(isWoken: true), clock, both.Token)).ConfigureAwait(false);
             }
             else
             {
@@ -311,7 +362,7 @@ internal sealed partial class SyncRunner(
         }
 
         // Before the round, so that what happens during it calls for another one.
-        _requests.Reader.TryRead(out _);
+        _isWholeAsked |= _requests.Reader.TryRead(out _);
         _signals.Reader.TryRead(out _);
     }
 

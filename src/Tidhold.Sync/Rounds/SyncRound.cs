@@ -27,6 +27,25 @@ internal sealed record SyncResult(int Done, IReadOnlyList<SyncProblem> Problems,
 
     /// <summary>Time taken to read the folder and to compare both sides, without the transfers.</summary>
     public TimeSpan Comparing { get; init; }
+
+    /// <summary>Whether both sides were compared whole.</summary>
+    public bool IsCompared { get; init; }
+
+    /// <summary>Whether something found by the round is left to a comparison of both sides.</summary>
+    public bool NeedsComparison { get; init; }
+
+    /// <summary>When a file that was held back may be sent, from now on, or null.</summary>
+    public TimeSpan? Later { get; init; }
+}
+
+/// <summary>How far a round may go.</summary>
+internal enum RoundScope
+{
+    /// <summary>Only what can be sent or received without comparing both sides whole (ADR 0073).</summary>
+    Direct,
+
+    /// <summary>Everything, with a comparison of both sides when one is needed.</summary>
+    Complete,
 }
 
 /// <summary>Compares the folder with the server once, and brings both to the same state.</summary>
@@ -38,19 +57,46 @@ internal sealed partial class SyncRound(
 
     private readonly LocalListing _listing = new(folder, names, clock, settings.FullScanInterval);
 
-    // How the last comparison ended, while nothing changed since on either side. Null when the next round must compare.
-    private (SyncResult Result, ServerAccess Access)? _settled;
+    // Beyond, something is wrong that only a comparison finds.
+    private const int MaximumInterrupted = 5;
 
-    // What the last operations touched. The next round proves that both sides agree there.
-    private IReadOnlyList<string> _touched = [];
+    private readonly UploadRest _uploads = new(settings, clock);
+
+    // How the last comparison ended, with what was done since. Null when nothing is known: the next round must compare.
+    private (SyncResult Result, ServerAccess Access)? _last;
+
+    // Where either side may differ from what both agreed on. Everywhere else was looked at by the last comparison.
+    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+
+    // Whether anything may have changed anywhere, whether something found needs a comparison, and whether the last one left
+    // something undone, which is tried again at the next interval.
+    private bool _isOpenEverywhere;
+    private bool _needsComparison;
+    private bool _isSomethingGone;
+
+    // Direct rounds in a row that found something moving under them.
+    private int _interrupted;
+    private bool _isUnfinished;
+
+    // Made on first use, once the other parts are.
+    private DirectPlanner? _planner;
+
+    private DirectPlanner Direct => _planner ??= new DirectPlanner(folder, names, _listing, database, _uploads, settings, clock);
+
+    /// <summary>Told when the round has something to do, before it does it.</summary>
+    public Action? OnWork { get; set; }
 
     /// <summary>Where the folder changed since the last round, as told by whoever watches it.</summary>
     public ChangedPaths Changes { get; } = new();
 
+    /// <summary>Runs one round that may go as far as it needs.</summary>
+    public Task<SyncResult> RunAsync(DeletionAnswer? answer, CancellationToken cancellationToken) => RunAsync(answer, RoundScope.Complete, cancellationToken);
+
     /// <summary>Runs one round.</summary>
     /// <param name="answer">What the user wants of the deletions announced by the last round, or null.</param>
+    /// <param name="scope">How far it may go.</param>
     /// <param name="cancellationToken">Stops between two operations, or in the middle of a transfer.</param>
-    public async Task<SyncResult> RunAsync(DeletionAnswer? answer, CancellationToken cancellationToken)
+    public async Task<SyncResult> RunAsync(DeletionAnswer? answer, RoundScope scope, CancellationToken cancellationToken)
     {
         try
         {
@@ -58,8 +104,7 @@ internal sealed partial class SyncRound(
         }
         catch
         {
-            _listing.Forget();
-            _settled = null;
+            Forget();
             throw;
         }
 
@@ -72,18 +117,23 @@ internal sealed partial class SyncRound(
 
         try
         {
-            return await RunAsync(answer, access, cancellationToken).ConfigureAwait(false) with { IsReadOnly = access.IsReadOnly };
+            return await RunAsync(answer, access, scope, cancellationToken).ConfigureAwait(false) with { IsReadOnly = access.IsReadOnly };
         }
         catch
         {
             // Nothing proves how far it went, nor that the disk was there all along.
-            _listing.Forget();
-            _settled = null;
+            Forget();
             throw;
         }
     }
 
-    private async Task<SyncResult> RunAsync(DeletionAnswer? answer, ServerAccess access, CancellationToken cancellationToken)
+    private void Forget()
+    {
+        _listing.Forget();
+        _last = null;
+    }
+
+    private async Task<SyncResult> RunAsync(DeletionAnswer? answer, ServerAccess access, RoundScope scope, CancellationToken cancellationToken)
     {
         await RefreshRemoteAsync(cancellationToken).ConfigureAwait(false);
         var now = clock.GetUtcNow();
@@ -91,17 +141,25 @@ internal sealed partial class SyncRound(
         var otherDisks = folder.ReadOtherDisks();
         var started = clock.GetTimestamp();
         var mustReadAll = database.WasCutShort || !database.Knows(folder.ReadMark());
+        _isOpenEverywhere |= mustReadAll || !_listing.CanFollow(Changes, otherDisks);
+        if (scope == RoundScope.Direct && _last is { } before && (_isOpenEverywhere || before.Access != access))
+        {
+            return before.Result with { Done = 0, IsCompared = false, NeedsComparison = true };
+        }
+
         var changed = await Task.Run(() => _listing.Refresh(Changes, mustReadAll, otherDisks, cancellationToken), cancellationToken).ConfigureAwait(false);
 
         // The disk may have gone away while it was read: everything would look deleted.
         executor.CheckFolder();
-        if (answer is null && changed is not null && _settled is { } settled && settled.Access == access && IsStillTrue(settled.Result, changed))
+        _isOpenEverywhere |= changed is null;
+        _open.UnionWith(changed?.Keys ?? []);
+        if (answer is null && _last is { } last && last.Access == access && await RunDirectAsync(last.Result, access, scope, started, cancellationToken).ConfigureAwait(false) is { } direct)
         {
-            _touched = [];
-            return settled.Result with { Done = 0, Comparing = clock.GetElapsedTime(started) };
+            return direct;
         }
 
-        _settled = null;
+        OnWork?.Invoke();
+        _last = null;
         var local = _listing.ToEntries();
         if (access.IsReadOnly)
         {
@@ -109,10 +167,11 @@ internal sealed partial class SyncRound(
         }
 
         // Read before a program cut short makes the round forget the folders that are gone: some may only have a new name.
-        IReadOnlyDictionary<string, AgreedEntry> known = RenamedChoices.AreNeededBy(folder) ? database.ReadAgreed() : new Dictionary<string, AgreedEntry>(StringComparer.Ordinal);
-        var agreed = ReadAgreed(local, otherDisks, access.IsReadOnly);
+        var paths = local.Keys.ToHashSet(StringComparer.Ordinal);
+        var known = database.ReadAgreedVersions(local, paths);
+        var agreed = ForgetDoubtful(known, local, paths, otherDisks, access.IsReadOnly);
         await server.GiveUpUploadsAsync(path => !local.ContainsKey(path), cancellationToken).ConfigureAwait(false);
-        var remote = NameClashes.Mark(local, database.ReadRemote().Where(entry => folder.IsFollowed(entry.Key)).ToDictionary(StringComparer.Ordinal), agreed, names);
+        var remote = NameClashes.Mark(local, FindFollowed(database.ReadRemoteVersions(agreed, paths)), agreed, names);
         await FollowRenamesAsync(local, remote, known, cancellationToken).ConfigureAwait(false);
         var leftOut = LeaveExcluded(local, remote);
         var conflicts = local.Where(entry => entry.Value.Kind == EntryKind.File && ConflictName.OriginalOf(entry.Key) is not null).Select(entry => entry.Key).Order(StringComparer.Ordinal).ToList();
@@ -120,6 +179,7 @@ internal sealed partial class SyncRound(
         // What is missing here comes back when it may not be deleted there.
         var snapshot = new SyncSnapshot(local, remote, agreed, MayDeleteRemote: !access.IsReadOnly) { LeftOut = leftOut };
         var (plan, unsent) = SplitUnsent(SyncPlanner.Plan(snapshot), access);
+        _open.Clear();
         if (await FindPendingAsync(answer, plan, snapshot, cancellationToken).ConfigureAwait(false) is { } pending)
         {
             return Settle(pending with { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
@@ -133,8 +193,67 @@ internal sealed partial class SyncRound(
 
         var comparing = clock.GetElapsedTime(started);
         var result = await RunMarkedAsync(plan, problems, cancellationToken).ConfigureAwait(false) with { Conflicts = conflicts, Comparing = comparing };
-        _touched = [.. plan.SelectMany(operation => new[] { operation.Path, operation.From }).Where(path => path.Length > 0)];
-        return result.Done == plan.Count ? Settle(result, access) : result;
+        return Settle(result, access, isUnfinished: result.Done < plan.Count);
+    }
+
+    // What can be sent or received without comparing both sides whole, or null when they must be.
+    private async Task<SyncResult?> RunDirectAsync(SyncResult last, ServerAccess access, RoundScope scope, long started, CancellationToken cancellationToken)
+    {
+        var isComplete = scope == RoundScope.Complete;
+        if (_isOpenEverywhere || (last.Pending is not null && _open.Count > 0) || (isComplete && _isUnfinished))
+        {
+            return isComplete ? null : last with { Done = 0, IsCompared = false, NeedsComparison = true };
+        }
+
+        // The copy a conflict made of a file is shown to the user, even when it only came from the server.
+        var copies = _open.Where(path => ConflictName.OriginalOf(path) is not null).ToList();
+        if (copies.Count > 0)
+        {
+            var conflicts = last.Conflicts.Except(copies, StringComparer.Ordinal).Concat(copies.Where(path => _listing.Find(path)?.Kind == EntryKind.File));
+            last = last with { Conflicts = [.. conflicts.Order(StringComparer.Ordinal)] };
+            _last = (last, access);
+        }
+
+        var mayAct = access == new ServerAccess() && !database.WasReadOnly && folder.Files.Count == 0;
+        var held = _open.Where(Direct.IsStillFailed).ToList();
+        _open.ExceptWith(held);
+        var plan = Direct.Plan(_open, mayAct, _isSomethingGone);
+        _isSomethingGone |= plan.NeedsComparison;
+        _needsComparison |= plan.NeedsComparison;
+        foreach (var path in plan.Gone)
+        {
+            Changes.Note(path);
+        }
+
+        if (isComplete && _needsComparison)
+        {
+            return null;
+        }
+
+        // What came right by itself is no longer told, nor what is tried again.
+        _open.ExceptWith(plan.Left);
+        var result = last with { Problems = [.. last.Problems.Where(problem => !_open.Contains(problem.Path))] };
+        _last = (result, access);
+        _open.Clear();
+        _open.UnionWith([.. plan.Left, .. held]);
+        var comparing = clock.GetElapsedTime(started);
+        var later = plan.Later;
+        if (plan.Operations.Count > 0)
+        {
+            var known = result.Problems.Count;
+            OnWork?.Invoke();
+            result = await RunMarkedAsync(plan.Operations, [.. result.Problems], cancellationToken).ConfigureAwait(false) with { Conflicts = last.Conflicts };
+
+            // A file that changed during its upload is tried again soon, without holding the others back.
+            _interrupted = result.RunAgain ? _interrupted + 1 : 0;
+            _needsComparison |= _interrupted > MaximumInterrupted;
+            later = result.RunAgain && !(later < settings.SettleTime) ? settings.SettleTime : later;
+            _isUnfinished |= result.Done < plan.Operations.Count;
+            _last = (result with { RunAgain = false }, access);
+            Direct.NoteFailures(result.Problems.Skip(known).Select(problem => problem.Path));
+        }
+
+        return result with { Done = plan.Operations.Count > 0 ? result.Done : 0, Comparing = comparing, IsCompared = false, NeedsComparison = _needsComparison, Later = later };
     }
 
     private async Task<SyncResult> RunMarkedAsync(IReadOnlyList<SyncOperation> plan, List<SyncProblem> problems, CancellationToken cancellationToken)
@@ -185,20 +304,15 @@ internal sealed partial class SyncRound(
             .Concat(unsent.Select(path => new SyncProblem(path, "It was changed or added here, in a folder shared with you to read only. It stays on this computer.", SyncProblemKind.ReadOnly)))
             .ToList();
 
-    private SyncResult Settle(SyncResult result, ServerAccess access)
+    // Both sides were compared whole, and what the round found was done, but for what failed.
+    private SyncResult Settle(SyncResult result, ServerAccess access, bool isUnfinished = false)
     {
-        _settled = result.RunAgain ? null : (result, access);
-        return result;
+        (_isOpenEverywhere, _needsComparison, _isSomethingGone, _isUnfinished, _interrupted) = (false, false, false, isUnfinished || result.RunAgain, 0);
+        _last = (result with { RunAgain = false }, access);
+        Direct.ForgetFailures();
+        Direct.NoteFailures(result.Problems.Select(problem => problem.Path));
+        return result with { IsCompared = true };
     }
-
-    // Files that wait for an answer or were left alone may have come right: any change is then worth a comparison.
-    private bool IsStillTrue(SyncResult result, IReadOnlyDictionary<string, LocalEntry?> changed) =>
-        (changed.Count == 0 || (result.Pending is null && result.Problems.Count == 0))
-        && changed.All(entry => IsSettled(entry.Key, entry.Value))
-        && _touched.All(path => IsSettled(path, _listing.Find(path)));
-
-    // The copy a conflict made of a file is shown to the user, even when it only came from the server.
-    private bool IsSettled(string path, LocalEntry? local) => ConflictName.OriginalOf(path) is null && database.IsSettled(path, local);
 
     // In a read-only share nothing is sent. The files that differ stay as the user left them, and are told.
     private static (IReadOnlyList<SyncOperation> Plan, IReadOnlyList<string> Unsent) SplitUnsent(IReadOnlyList<SyncOperation> plan, ServerAccess access)
@@ -239,6 +353,7 @@ internal sealed partial class SyncRound(
 
         if (isAnswered && await SettleAsync(answer?.Choice, pending, cancellationToken).ConfigureAwait(false))
         {
+            _isUnfinished = true;
             return new SyncResult(0, [], 0, RunAgain: true);
         }
 
@@ -274,8 +389,9 @@ internal sealed partial class SyncRound(
     private HashSet<string> LeaveExcluded(Dictionary<string, LocalEntry> local, Dictionary<string, RemoteEntry> remote)
     {
         // A name may be a file on one side and a folder on the other: a filter that is about one of them leaves both alone.
-        var leftOut = local.Where(entry => folder.IsKeptOut(entry.Key, entry.Value.Kind)).Select(entry => entry.Key)
-            .Concat(remote.Where(entry => folder.IsKeptOut(entry.Key, entry.Value.Kind)).Select(entry => entry.Key))
+        var keptOut = new KeptOutLookup(folder);
+        var leftOut = local.Where(entry => keptOut.Contains(entry.Key, entry.Value.Kind)).Select(entry => entry.Key)
+            .Concat(remote.Where(entry => keptOut.Contains(entry.Key, entry.Value.Kind)).Select(entry => entry.Key))
             .ToHashSet(StringComparer.Ordinal);
         foreach (var path in leftOut)
         {
@@ -284,7 +400,7 @@ internal sealed partial class SyncRound(
         }
 
         // By the name each side gives them, which may differ from the user's choice by its case.
-        foreach (var path in leftOut.Where(path => !folder.IsKeptOut(SyncFolder.ParentOf(path), EntryKind.Folder)))
+        foreach (var path in leftOut.Where(path => !keptOut.Contains(SyncFolder.ParentOf(path), EntryKind.Folder)))
         {
             local[path] = new LocalEntry(EntryKind.Unavailable);
         }
@@ -294,7 +410,7 @@ internal sealed partial class SyncRound(
 
     private async Task FollowRenamesAsync(Dictionary<string, LocalEntry> local, Dictionary<string, RemoteEntry> remote, IReadOnlyDictionary<string, AgreedEntry> known, CancellationToken cancellationToken)
     {
-        if (known.Count == 0 || new RenamedChoices(folder, known).Find(local, remote) is not { IsEmpty: false } more)
+        if (known.Count == 0 || !RenamedChoices.AreNeededBy(folder) || new RenamedChoices(folder, known).Find(local, remote) is not { IsEmpty: false } more)
         {
             return;
         }
@@ -309,12 +425,13 @@ internal sealed partial class SyncRound(
     }
 
     // What both sides agreed on, without what an accident on this computer makes doubtful.
-    private Dictionary<string, AgreedEntry> ReadAgreed(Dictionary<string, LocalEntry> local, IReadOnlySet<string> otherDisks, bool isReadOnly)
+    private Dictionary<string, AgreedEntry> ForgetDoubtful(Dictionary<string, AgreedEntry> agreed, Dictionary<string, LocalEntry> local, HashSet<string> paths, IReadOnlySet<string> otherDisks, bool isReadOnly)
     {
         if (database.WasCutShort || !database.Knows(folder.ReadMark()))
         {
             database.KeepAgreedOnlyWhereHeld(local);
             Mark();
+            agreed = database.ReadAgreedVersions(local, paths);
         }
 
         // What was deleted here while the files could only be received was to come back. It is not to be deleted there once the
@@ -323,22 +440,23 @@ internal sealed partial class SyncRound(
         {
             var held = local.Keys.ToHashSet(names.Comparer);
             database.ForgetAgreed(path => !held.Contains(path));
+            agreed = database.ReadAgreedVersions(local, paths);
         }
 
         database.NoteReadOnly(isReadOnly);
 
-        // Taken back later, an excluded folder is compared as a new one.
-        // So is a file followed again after it was not.
-        database.ForgetAgreed((path, entry) => folder.IsKeptOut(path, entry.Kind) || !folder.IsFollowed(path));
-
-        // Once its disk goes away, the place it is mounted on is an empty folder: its files must not look deleted.
-        foreach (var disk in otherDisks)
-        {
-            database.ForgetAgreedBelow(Path.GetRelativePath(folder.Root, disk).Replace(Path.DirectorySeparatorChar, '/'));
-        }
-
-        return database.ReadAgreed();
+        // Taken back later, an excluded folder is compared as a new one. So is a file followed again after it was not. Once a
+        // disk goes away, the place it is mounted on is an empty folder: its files must not look deleted.
+        var keptOut = new KeptOutLookup(folder);
+        var disks = otherDisks.Select(disk => Path.GetRelativePath(folder.Root, disk).Replace(Path.DirectorySeparatorChar, '/')).ToHashSet(StringComparer.Ordinal);
+        var doubtful = agreed.Where(entry => keptOut.Contains(entry.Key, entry.Value.Kind) || !folder.IsFollowed(entry.Key) || (disks.Count > 0 && IsTold(entry.Key, disks)))
+            .Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+        database.ForgetAgreedAt(doubtful);
+        return doubtful.Count == 0 ? agreed : agreed.Where(entry => !doubtful.Contains(entry.Key)).ToDictionary(StringComparer.Ordinal);
     }
+
+    private Dictionary<string, RemoteEntry> FindFollowed(Dictionary<string, RemoteEntry> remote) =>
+        folder.Files.Count == 0 ? remote : remote.Where(entry => folder.IsFollowed(entry.Key)).ToDictionary(StringComparer.Ordinal);
 
     private void Mark()
     {
@@ -395,18 +513,24 @@ internal sealed partial class SyncRound(
             cancellationToken.ThrowIfCancellationRequested();
             var succeeded = false;
 
-            // Read again next time whatever the system tells of it, which may come late.
-            Changes.Note(operation.Path);
-            if (operation.From.Length > 0)
+            // Read again next time whatever the system tells of it, which may come late. The next round proves that both
+            // sides agree there.
+            foreach (var path in new[] { operation.Path, operation.From }.Where(path => path.Length > 0))
             {
-                Changes.Note(operation.From);
+                Changes.Note(path);
+                _open.Add(path);
             }
 
             meter.Start(operation);
+            var begun = clock.GetTimestamp();
             try
             {
                 succeeded = await executor.RunAsync(operation, cancellationToken).ConfigureAwait(false);
                 done += succeeded ? 1 : 0;
+                if (succeeded && operation.Action == SyncAction.Upload)
+                {
+                    _uploads.Note(operation.Path, clock.GetElapsedTime(begun));
+                }
 
                 // A conflict leaves a new file to send, and what moved meanwhile must be looked at again.
                 runAgain |= !succeeded || operation.Action is SyncAction.Reconcile or SyncAction.SetLocalAside;
@@ -516,7 +640,7 @@ internal sealed partial class SyncRound(
 
     private void Replace(ServerTree tree, Dictionary<string, RemoteEntry> held, IEnumerable<string> doubtful)
     {
-        _settled = null;
+        _isOpenEverywhere = true;
         database.ReplaceRemote(held, tree.Cursor, clock.GetUtcNow(), [.. doubtful]);
     }
 
@@ -570,10 +694,7 @@ internal sealed partial class SyncRound(
             found[below.Path] = Describe(below).Value;
         }
 
-        if (database.ApplyRemote([.. changes.Entries.Select(entry => entry.Path)], found, changes.Cursor))
-        {
-            _settled = null;
-        }
+        _open.UnionWith(database.ApplyRemote([.. changes.Entries.Select(entry => entry.Path)], found, changes.Cursor));
     }
 
     // What the changed folders hold. The listing of a folder covers those below it.

@@ -25,7 +25,7 @@ internal static partial class ConflictName
     /// <summary>Whether <paramref name="path"/> is the copy a conflict made of <paramref name="original"/>, whose name may have been shortened. A copy is never the original.</summary>
     public static bool IsCopyOf(string path, string original, StringComparer comparer)
     {
-        if (Mark().IsMatch(original) || Mark().Match(path) is not { Success: true } mark)
+        if (!MayHaveMark(path) || Mark().IsMatch(original) || Mark().Match(path) is not { Success: true } mark)
         {
             return false;
         }
@@ -41,7 +41,10 @@ internal static partial class ConflictName
     /// The path an entry had before the conflict, or null when its name is not one of a conflict. A name that left no room for
     /// the mark comes back shortened: <see cref="IsCopyOf"/> recognises it.
     /// </summary>
-    public static string? OriginalOf(string path) => Mark().Match(path) is { Success: true } mark ? path.Remove(mark.Index, mark.Length) : null;
+    public static string? OriginalOf(string path) => MayHaveMark(path) && Mark().Match(path) is { Success: true } mark ? path.Remove(mark.Index, mark.Length) : null;
+
+    // Asked of every file of a comparison, for a name that almost none has.
+    private static bool MayHaveMark(string path) => path.Contains(" (conflict ", StringComparison.Ordinal);
 
     // Shortened by whole characters: half of one is not a name.
     private static string Marked(string stem, string mark, string extension)

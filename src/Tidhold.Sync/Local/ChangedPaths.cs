@@ -40,6 +40,18 @@ internal sealed class ChangedPaths
         }
     }
 
+    /// <summary>Whether the whole folder must be read.</summary>
+    public bool IsEverywhere
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return !_isWatching || _paths is null;
+            }
+        }
+    }
+
     /// <summary>The paths noted since the last call, or null when the whole folder must be read.</summary>
     public IReadOnlyCollection<string>? Take()
     {

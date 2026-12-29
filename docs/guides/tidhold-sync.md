@@ -198,9 +198,13 @@ which keeps the page short during a large synchronisation. **Show** brings it ba
 A folder renamed or moved in Tidhold is renamed or moved on the computer too, without downloading it again. A file you had
 just added to its old place stays there, and is sent from there.
 
-The computer tells Tidhold Sync of the changes, and only the places concerned are read again. Once an hour, the whole folder
-is read to be safe. After each comparison Tidhold Sync rests for a while, longer for a large folder or one that never stops
-changing, and never more than a minute. **Synchronise now** does not wait.
+A new or modified file is sent or received a few seconds after the end of its writing, whatever the size of the folder. A
+file that changes often, such as a journal, is sent less often, about once a minute, and only while nothing writes in it.
+
+A move or a deletion takes a little longer, up to about a minute. Tidhold Sync first compares both sides, to tell one from
+the other and to count what would be deleted. New files wait with it, since one of them may be the file that moved. After
+each comparison it rests for a while, longer for a large folder. **Synchronise now** does not wait. Once an hour, the whole
+folder is read to be safe.
 
 A change is seen by the size and the date of a file. The rare programs that write in a file without changing either, such as
 VeraCrypt with its default settings, go unnoticed: make them change the date.

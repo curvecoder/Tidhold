@@ -35,6 +35,17 @@ internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProv
     /// <summary>What it holds at a path, or null.</summary>
     public LocalEntry? Find(string path) => _held?.GetValueOrDefault(SyncFolder.ParentOf(path))?.GetValueOrDefault(path);
 
+    /// <summary>Whether the folder of an entry holds the same name in another case.</summary>
+    public bool HoldsAnotherCaseOf(string path, StringComparer comparer) =>
+        _held?.GetValueOrDefault(SyncFolder.ParentOf(path))?.Keys.Any(held => comparer.Equals(held, path) && !string.Equals(held, path, StringComparison.Ordinal)) == true;
+
+    /// <summary>Whether reading only the places that changed is enough.</summary>
+    /// <param name="changes">Where the system told of a change.</param>
+    /// <param name="otherDisks">Folders where another disk is mounted.</param>
+    public bool CanFollow(ChangedPaths changes, IReadOnlySet<string> otherDisks) => _held is not null && !changes.IsEverywhere && IsCurrent(otherDisks);
+
+    private bool IsCurrent(IReadOnlySet<string> otherDisks) => clock.GetElapsedTime(_readAt) < fullInterval && otherDisks.SetEquals(_otherDisks) && _filters.SequenceEqual(folder.Filters);
+
     /// <summary>
     /// Brings it up to date. Returns the entries that are new, different or gone (null), or null when the whole folder was read.
     /// </summary>
@@ -49,7 +60,7 @@ internal sealed class LocalListing(SyncFolder folder, LocalNames names, TimeProv
 
         // Until the end, so that a reading cut in the middle is never taken for a whole one.
         _held = null;
-        var isUsable = !mustReadAll && paths is not null && held is not null && clock.GetElapsedTime(_readAt) < fullInterval && otherDisks.SetEquals(_otherDisks) && _filters.SequenceEqual(folder.Filters);
+        var isUsable = !mustReadAll && paths is not null && held is not null && IsCurrent(otherDisks);
         List<string> places = [.. (paths ?? []).Union(_unread, StringComparer.Ordinal)];
         _unread.Clear();
         if (isUsable && new Reader(folder, names, otherDisks, held ?? new(StringComparer.Ordinal), _unread, cancellationToken) is var reader && reader.Follow(places))

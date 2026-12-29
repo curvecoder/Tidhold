@@ -101,32 +101,62 @@ internal sealed record ExclusionFilter(bool IsFolder, string Pattern)
 
         for (var end = path.IndexOf('/', StringComparison.Ordinal); end > 0; end = path.IndexOf('/', end + 1))
         {
-            var above = path[..end];
-            if (filters.Any(filter => filter.IsFolder && filter.Matches(above)))
+            if (AnyHere(filters, path[..end], EntryKind.Folder))
             {
                 return true;
             }
         }
 
-        // The copy a conflict made of a file goes with it: kept, it would replace the one that is left out.
-        var original = kind == EntryKind.File ? ConflictName.OriginalOf(path) : null;
-        return filters.Any(filter => (kind == EntryKind.Unavailable || filter.IsFolder == (kind == EntryKind.Folder)) && (filter.Matches(path) || (original is not null && filter.Matches(original))));
+        return AnyHere(filters, path, kind);
     }
 
-    private bool Matches(string path)
+    /// <summary>Whether one of the filters keeps an entry out by itself, whatever the folders above it.</summary>
+    public static bool AnyHere(IReadOnlyList<ExclusionFilter> filters, string path, EntryKind kind)
+    {
+        if (filters.Count == 0)
+        {
+            return false;
+        }
+
+        // The copy a conflict made of a file goes with it: kept, it would replace the one that is left out.
+        var original = kind == EntryKind.File ? ConflictName.OriginalOf(path) : null;
+        var depth = path.AsSpan().Count('/') + 1;
+        return filters.Any(filter => (kind == EntryKind.Unavailable || filter.IsFolder == (kind == EntryKind.Folder)) && (filter.Matches(path, depth) || (original is not null && filter.Matches(original, depth))));
+    }
+
+    // The names of the pattern, from the top, or its only one.
+    private readonly string[] _names = Pattern.TrimStart('/').Split('/');
+
+    private bool Matches(string path, int depth)
     {
         if (IsName)
         {
-            return IsLike(Pattern, path[(path.LastIndexOf('/') + 1)..]);
+            return IsLike(Pattern, path.AsSpan(path.LastIndexOf('/') + 1));
         }
 
-        // The depth first: every entry of a folder is compared, and most end here.
-        var wanted = Pattern.TrimStart('/');
-        return wanted.AsSpan().Count('/') == path.AsSpan().Count('/') && AreLike(wanted.Split('/'), path.Split('/'));
+        // The depth first, then from the last name up: every entry of a folder is compared, and most end here.
+        if (_names.Length != depth)
+        {
+            return false;
+        }
+
+        var end = path.Length;
+        for (var index = _names.Length - 1; index >= 0; index--)
+        {
+            var start = path.LastIndexOf('/', end - 1, end) + 1;
+            if (!IsLike(_names[index], path.AsSpan(start, end - start)))
+            {
+                return false;
+            }
+
+            end = start - 1;
+        }
+
+        return true;
     }
 
     private static bool AreLike(string[] wanted, string[] names) => wanted.Length == names.Length && wanted.Zip(names).All(pair => IsLike(pair.First, pair.Second));
 
     // Without regard to case, as the other choices of the user.
-    private static bool IsLike(string pattern, string name) => FileSystemName.MatchesSimpleExpression(pattern, name, ignoreCase: true);
+    private static bool IsLike(string pattern, ReadOnlySpan<char> name) => FileSystemName.MatchesSimpleExpression(pattern, name, ignoreCase: true);
 }

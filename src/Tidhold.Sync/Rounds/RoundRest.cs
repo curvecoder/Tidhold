@@ -4,7 +4,10 @@ namespace Tidhold.Sync.Rounds;
 /// How long the synchronisation rests between two rounds (ADR 0071): in proportion to what the last comparison took, and
 /// longer while changes never stop.
 /// </summary>
-internal sealed class RoundRest(SyncSettings settings, TimeProvider clock)
+/// <param name="settings">Gives the shortest rest, and how it grows.</param>
+/// <param name="longest">Longest rest.</param>
+/// <param name="clock">Clock of the rests.</param>
+internal sealed class RoundRest(SyncSettings settings, TimeSpan longest, TimeProvider clock)
 {
     // More would change nothing: the longest rest is reached long before.
     private const int MaximumInARow = 10;
@@ -41,7 +44,7 @@ internal sealed class RoundRest(SyncSettings settings, TimeProvider clock)
     private TimeSpan Doubled() => Limit(_rest * Math.Pow(2, _inARow));
 
     // The time a file must stay unchanged always counts, even above the longest rest.
-    private TimeSpan Limit(TimeSpan rest) => Longest(settings.SettleTime, rest < settings.MaximumRest ? rest : settings.MaximumRest);
+    private TimeSpan Limit(TimeSpan rest) => Longest(settings.SettleTime, rest < longest ? rest : longest);
 
     private static TimeSpan Longest(TimeSpan one, TimeSpan other) => one > other ? one : other;
 }

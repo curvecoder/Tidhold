@@ -21,6 +21,10 @@ public sealed class EngineSimulationTests
     [InlineData(6, true)]
     [InlineData(7, true)]
     [InlineData(8, true)]
+    [InlineData(9, true)]
+    [InlineData(10, true)]
+    [InlineData(11, true)]
+    [InlineData(12, true)]
     public async Task Rounds_AfterRandomChangesOnTwoRealFolders_LoseNothing(int seed, bool isWatched)
     {
         for (var run = 0; run < 25; run++)
@@ -91,16 +95,26 @@ public sealed class EngineSimulationTests
             _history.Add($"round of {number}, {server.Unreadable} unreadable, {server.Allowed} requests");
             try
             {
+                // As the program does: most rounds only send and receive what changed.
+                if (isWatched && random.Next(3) > 0)
+                {
+                    _history.Add("  a direct one");
+                    await computers[number].Round.RunAsync(answer: null, Rounds.RoundScope.Direct, TestContext.Current.CancellationToken);
+                    return;
+                }
+
                 await computers[number].RunAsync(mayDeleteMany: true);
             }
             catch (Remote.ServerUnavailableException)
             {
                 _history.Add("the server went away");
             }
-
-            server.Meanwhile = null;
-            server.Unreadable = null;
-            server.Allowed = int.MaxValue;
+            finally
+            {
+                server.Meanwhile = null;
+                server.Unreadable = null;
+                server.Allowed = int.MaxValue;
+            }
         }
 
         public async Task SettleAsync()

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Remote;
@@ -83,6 +84,55 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
 
     public Dictionary<string, AgreedEntry> ReadAgreed() =>
         Read("SELECT Path, Kind, Stamp, Tag, Hash FROM Agreed", reader => new AgreedEntry((EntryKind)reader.GetInt32(1), reader.GetString(2), reader.GetString(3), reader.GetString(4)));
+
+    /// <summary>
+    /// The same without the digests of the contents, which only a move needs. The texts already in memory are used again:
+    /// most entries are the same on both sides, and there may be hundreds of thousands of them.
+    /// </summary>
+    /// <param name="local">What the computer holds.</param>
+    /// <param name="paths">The paths in memory.</param>
+    public Dictionary<string, AgreedEntry> ReadAgreedVersions(IReadOnlyDictionary<string, LocalEntry> local, HashSet<string> paths) =>
+        Read(
+            "SELECT Path, Kind, Stamp, Tag FROM Agreed",
+            reader =>
+            {
+                var (stamp, held) = (reader.GetString(2), local.GetValueOrDefault(reader.GetString(0))?.Stamp);
+                return new AgreedEntry((EntryKind)reader.GetInt32(1), Shared(stamp, held), reader.GetString(3));
+            },
+            paths);
+
+    /// <summary>The files both sides agreed on with one of these sizes and dates.</summary>
+    public IReadOnlyList<string> FindAgreed(IReadOnlyCollection<string> stamps)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT Path FROM Agreed WHERE Kind = $kind AND Stamp IN (SELECT value FROM json_each($stamps))";
+        command.Parameters.AddWithValue("$kind", (int)EntryKind.File);
+        command.Parameters.AddWithValue("$stamps", JsonSerializer.Serialize(stamps));
+        using var reader = command.ExecuteReader();
+        var found = new List<string>();
+        while (reader.Read())
+        {
+            found.Add(reader.GetString(0));
+        }
+
+        return found;
+    }
+
+    /// <summary>What the server holds, with the texts already in memory used again.</summary>
+    /// <param name="agreed">What both sides agreed on.</param>
+    /// <param name="paths">The paths in memory.</param>
+    public Dictionary<string, RemoteEntry> ReadRemoteVersions(IReadOnlyDictionary<string, AgreedEntry> agreed, HashSet<string> paths) =>
+        Read(
+            "SELECT Path, Kind, Tag FROM Remote",
+            reader =>
+            {
+                var (tag, known) = (reader.GetString(2), agreed.GetValueOrDefault(reader.GetString(0))?.Tag);
+                return new RemoteEntry((EntryKind)reader.GetInt32(1), Shared(tag, known));
+            },
+            paths);
+
+    // The text already in memory when it is the same.
+    private static string Shared(string text, string? held) => held is not null && string.Equals(text, held, StringComparison.Ordinal) ? held : text;
 
     public Dictionary<string, RemoteEntry> ReadRemote() =>
         Read("SELECT Path, Kind, Tag FROM Remote", reader => new RemoteEntry((EntryKind)reader.GetInt32(1), reader.GetString(2)));
@@ -220,6 +270,23 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         transaction.Commit();
     }
 
+    /// <summary>Forgets what was agreed on at some paths, all or none.</summary>
+    public void ForgetAgreedAt(IReadOnlyCollection<string> paths)
+    {
+        if (paths.Count == 0)
+        {
+            return;
+        }
+
+        using var transaction = _connection.BeginTransaction();
+        foreach (var path in paths)
+        {
+            Execute("DELETE FROM Agreed WHERE Path = $path", ("$path", path));
+        }
+
+        transaction.Commit();
+    }
+
     /// <summary>Forgets what was agreed on for some paths: both sides are compared there as for a new folder.</summary>
     public void ForgetAgreed(Func<string, bool> isConcerned) => ForgetAgreed((path, _) => isConcerned(path));
 
@@ -264,8 +331,8 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     /// Applies changes told by the server, with the cursor they lead to. What was known below <paramref name="replaced"/>
     /// is dropped first. The paths told are no longer waited for.
     /// </summary>
-    /// <returns>Whether the server holds anything else than what was known, as it does not after a change made from here.</returns>
-    public bool ApplyRemote(IReadOnlyCollection<string> replaced, IReadOnlyCollection<KeyValuePair<string, RemoteEntry>> entries, string cursor)
+    /// <returns>Where the server holds anything else than what was known, as it does not after a change made from here.</returns>
+    public IReadOnlyCollection<string> ApplyRemote(IReadOnlyCollection<string> replaced, IReadOnlyCollection<KeyValuePair<string, RemoteEntry>> entries, string cursor)
     {
         using var transaction = _connection.BeginTransaction();
         var before = new Dictionary<string, RemoteEntry>(StringComparer.Ordinal);
@@ -283,30 +350,19 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         WriteRemote(entries);
         WriteFact(CursorKey, cursor);
         transaction.Commit();
-        var held = entries.Where(entry => entry.Value.Kind != EntryKind.Missing).ToList();
-        return held.Count != before.Count || held.Exists(entry => entry.Value != before.GetValueOrDefault(entry.Key));
+        var held = entries.Where(entry => entry.Value.Kind != EntryKind.Missing).ToDictionary(StringComparer.Ordinal);
+        return [.. before.Keys.Where(path => !held.ContainsKey(path)), .. held.Where(entry => entry.Value != before.GetValueOrDefault(entry.Key)).Select(entry => entry.Key)];
     }
 
-    /// <summary>Whether both sides hold what they agreed on, as after a download.</summary>
-    /// <param name="path">Path of the entry.</param>
-    /// <param name="local">What the computer holds there now, or null.</param>
-    public bool IsSettled(string path, LocalEntry? local)
+    /// <summary>What the server holds at a path, and what both sides agreed on there, or null.</summary>
+    public (RemoteEntry? Remote, AgreedEntry? Agreed) ReadEntry(string path)
     {
-        using var command = Command(
-            """
-            SELECT Agreed.Kind, Agreed.Stamp, Remote.Kind = Agreed.Kind AND (Remote.Tag = Agreed.Tag OR Agreed.Kind = $folder)
-            FROM Agreed LEFT JOIN Remote ON Remote.Path = Agreed.Path WHERE Agreed.Path = $path
-            """,
-            ("$path", path), ("$folder", (int)EntryKind.Folder));
-        using var reader = command.ExecuteReader();
-        if (reader.Read())
-        {
-            return local is not null && (int)local.Kind == reader.GetInt32(0) && string.Equals(local.Stamp, reader.GetString(1), StringComparison.Ordinal)
-                && !reader.IsDBNull(2) && reader.GetBoolean(2);
-        }
-
-        using var held = Command("SELECT 1 FROM Remote WHERE Path = $path", ("$path", path));
-        return local is null && held.ExecuteScalar() is null;
+        var remote = Read("SELECT Path, Kind, Tag FROM Remote WHERE Path = $path", reader => new RemoteEntry((EntryKind)reader.GetInt32(1), reader.GetString(2)), ("$path", path));
+        var agreed = Read(
+            "SELECT Path, Kind, Stamp, Tag, Hash FROM Agreed WHERE Path = $path",
+            reader => new AgreedEntry((EntryKind)reader.GetInt32(1), reader.GetString(2), reader.GetString(3), reader.GetString(4)),
+            ("$path", path));
+        return (remote.GetValueOrDefault(path), agreed.GetValueOrDefault(path));
     }
 
     public (Guid Id, string Stamp)? Find(string path)
@@ -443,14 +499,17 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         Execute("INSERT OR REPLACE INTO Facts VALUES ($name, $value)", ("$name", name), ("$value", value));
     }
 
-    private Dictionary<string, T> Read<T>(string query, Func<SqliteDataReader, T> describe, params (string Name, object Value)[] values)
+    private Dictionary<string, T> Read<T>(string query, Func<SqliteDataReader, T> describe, params (string Name, object Value)[] values) => Read(query, describe, paths: null, values);
+
+    private Dictionary<string, T> Read<T>(string query, Func<SqliteDataReader, T> describe, HashSet<string>? paths, params (string Name, object Value)[] values)
     {
         using var command = Command(query, values);
         using var reader = command.ExecuteReader();
         var found = new Dictionary<string, T>(StringComparer.Ordinal);
         while (reader.Read())
         {
-            found[reader.GetString(0)] = describe(reader);
+            var path = reader.GetString(0);
+            found[paths?.TryGetValue(path, out var held) == true ? held : path] = describe(reader);
         }
 
         return found;

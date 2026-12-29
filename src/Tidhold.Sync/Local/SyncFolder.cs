@@ -270,6 +270,12 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     /// <summary>The length a stamp tells, or 0 when it is empty.</summary>
     public static long LengthOf(string stamp) => long.TryParse(stamp.Split('-')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var length) ? length : 0;
 
+    /// <summary>The date a stamp tells, in the time of the world, or the first one there is when it is empty.</summary>
+    public static DateTime DateOf(string stamp) =>
+        long.TryParse(stamp.AsSpan(stamp.IndexOf('-', StringComparison.Ordinal) + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) && ticks <= DateTime.MaxValue.Ticks
+            ? new DateTime(ticks, DateTimeKind.Utc)
+            : DateTime.MinValue;
+
     /// <summary>The stamp of the file at a path, or empty when nothing stands there. A folder or a link is refused.</summary>
     public string CurrentStamp(string path)
     {

@@ -40,6 +40,12 @@ internal sealed record SyncSettings
     /// </summary>
     public TimeSpan MaximumRest { get; init; } = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// Longest rest between two rounds that only send or receive what changed, without comparing both sides whole. A file
+    /// that never stops changing waits up to <see cref="MaximumRest"/>, without holding the others back.
+    /// </summary>
+    public TimeSpan MaximumDirectRest { get; init; } = TimeSpan.FromSeconds(10);
+
     /// <summary>Time between two full listings of the server, which find what was changed on its disk outside Tidhold.</summary>
     public TimeSpan FullListingInterval { get; init; } = TimeSpan.FromHours(24);
 
@@ -118,6 +124,7 @@ internal sealed record SyncSettings
             (FullScanInterval >= MinimumInterval, $"{nameof(FullScanInterval)} must be at least {MinimumInterval}"),
             (RestFactor is >= 0 and <= 1000, $"{nameof(RestFactor)} must be between 0 and 1000"),
             (MaximumRest >= TimeSpan.Zero && MaximumRest <= MaximumTimer, $"{nameof(MaximumRest)} must be between zero and {MaximumTimer}"),
+            (MaximumDirectRest >= TimeSpan.Zero && MaximumDirectRest <= MaximumTimer, $"{nameof(MaximumDirectRest)} must be between zero and {MaximumTimer}"),
             (FullListingInterval >= RoundInterval, $"{nameof(FullListingInterval)} cannot be shorter than {nameof(RoundInterval)}"),
             (MaximumFolderListings >= 1, $"{nameof(MaximumFolderListings)} must be at least 1"),
             (RetryDelay >= MinimumInterval, $"{nameof(RetryDelay)} must be at least {MinimumInterval}"),

@@ -180,15 +180,87 @@ public sealed class SyncRunnerTests
 
         var running = runner.RunAsync(stop.Token);
         await UntilAsync(() => last == SyncState.UpToDate);
-        fixture.Write("b", "one");
+        File.Delete(fixture.PathOf("7/a"));
         await Task.Delay(TimeSpan.FromSeconds(1), Token);
-        var isSentAlone = fixture.Server.Entries.ContainsKey("b");
+        var isDeletedAlone = !fixture.Server.Entries.ContainsKey("7/a");
         runner.Signal();
-        await UntilAsync(() => fixture.Server.Entries.ContainsKey("b"));
+        await UntilAsync(() => !fixture.Server.Entries.ContainsKey("7/a"));
         await stop.CancelAsync();
         await Task.WhenAny(running);
 
-        isSentAlone.Should().BeFalse();
+        isDeletedAlone.Should().BeFalse();
+    }
+
+    // What is new or changed does not wait for the rest between two comparisons, on either side.
+    [Fact]
+    public async Task Run_WhenTheRestIsLong_StillSendsAndReceivesWhatIsNew()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, RestFactor = 1000, MaximumRest = TimeSpan.FromMinutes(4), MaximumDirectRest = TimeSpan.Zero });
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var last = SyncState.Starting;
+        var runner = Runner(fixture, status => last = status.State);
+        for (var number = 0; number < 300; number++)
+        {
+            fixture.Write($"{number}/a", "one");
+        }
+
+        var running = runner.RunAsync(stop.Token);
+        await UntilAsync(() => last == SyncState.UpToDate);
+        fixture.Server.Put("there", "added there");
+        fixture.Write("here", "added here");
+        await UntilAsync(() => fixture.Server.Entries.ContainsKey("here") && fixture.Read().ContainsKey("there"));
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+
+        fixture.Server.Entries["here"].Content.Should().Be("added here");
+    }
+
+    // An archive that is extracted: some file always has just been written.
+    [Fact]
+    public async Task Run_WhenFilesNeverStopComing_KeepsARestBetweenTheRounds()
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.FromMilliseconds(400) });
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var last = SyncState.Starting;
+        var running = Runner(fixture, status => last = status.State).RunAsync(stop.Token);
+        await UntilAsync(() => last == SyncState.UpToDate);
+        var before = fixture.Server.JournalReads;
+
+        for (var number = 0; number < 150; number++)
+        {
+            fixture.Write($"{number}", "one");
+            await Task.Delay(TimeSpan.FromMilliseconds(40), Token);
+        }
+
+        var rounds = fixture.Server.JournalReads - before;
+        await UntilAsync(() => fixture.Server.Entries.Count == 150);
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+
+        rounds.Should().BeLessThan(8);
+    }
+
+    // A server that refuses the password would take a try at each change for an attack.
+    [Fact]
+    public async Task Run_WhenTheServerRefuses_DoesNotTryAgainAtEachChange()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.Failure = ServerProblem.SignInRefused;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var states = new ConcurrentQueue<SyncState>();
+        var running = Runner(fixture, status => states.Enqueue(status.State)).RunAsync(stop.Token);
+        await UntilAsync(() => states.Contains(SyncState.SignInRefused));
+
+        for (var number = 0; number < 5; number++)
+        {
+            fixture.Write($"{number}", "one");
+            await Task.Delay(TimeSpan.FromMilliseconds(200), Token);
+        }
+
+        await stop.CancelAsync();
+        await Task.WhenAny(running);
+
+        states.Count(state => state == SyncState.SignInRefused).Should().Be(1);
     }
 
     [Theory]

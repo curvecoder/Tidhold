@@ -514,3 +514,10 @@
 - Archives tested: fresh install, update from 0.16.0 and rollback in Docker and in a Proxmox container, one start of the server per update, Office previews with the real LibreOffice, the Restart button with a second factor, a real synchronisation through an HTTPS proxy. Not run: the Windows installer.
 - Scans: one alert of ZAP, a random identifier taken for a card number, accepted for its route only. CodeQL and Semgrep: no open result.
 - `v0.17.0` published on 2026-12-29. The twelve files were downloaded without signing in: checksums and signature are good.
+
+## 2026-12-29: lots T81 and T82, Tidhold Sync sends what changed at once (ADR 0073)
+
+- Direct rounds send and receive new and modified files without a whole comparison, in both directions. Deletions, moves and doubtful cases still go through the comparison and its rest. New setting `MaximumDirectRest`.
+- A comparison of a real folder of 163,000 files went from 8.1 to 3.1 seconds, and the memory kept after it from 246 to 158 MB (measured on one comparison alone, not in the whole application).
+- An independent review found seven defects before the commit, each reproduced by a test and corrected: rounds back to back while files keep coming, an excluded folder sent after a rename on both sides, a move seen halfway sent as new, and four smaller ones.
+- Known limit, older than this lot: a move that happens in the middle of a whole comparison may be taken for a deletion and a new file. The file is kept in the trash, but its versions, shares and links do not follow.

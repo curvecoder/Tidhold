@@ -10,6 +10,35 @@ public sealed class ExclusionFilterTests
 {
     private static readonly LocalNames Windows = new(IsWindows: true, []);
 
+    // The quick answer of a comparison is the same as the one asked for each entry.
+    [Fact]
+    public void KeptOutLookup_ForAnyEntry_SaysTheSameAsTheFolder()
+    {
+        var place = Directory.CreateTempSubdirectory("tidhold-kept-out-");
+        try
+        {
+            var folder = new SyncFolder(place.FullName, new LocalNames(IsWindows: true, []), TimeProvider.System)
+            {
+                Excluded = ["left", "a/left"],
+                Filters = [new(true, "obj"), new(false, "*.log"), new(true, "a/b*"), new(false, "/top.txt"), new(false, "a/?/c.txt"), new(true, "x/y/z")],
+            };
+            string[] names = ["a", "b", "bb", "c.txt", "left", "LEFT", "obj", "d.log", "top.txt", "x", "y", "z", "top (conflict PC 2026-12-28 13-26-57).txt"];
+            var paths = names.Concat(names.SelectMany(one => names.Select(two => $"{one}/{two}"))).Concat(names.SelectMany(one => names.SelectMany(two => names.Select(three => $"{one}/{two}/{three}")))).ToList();
+            var lookup = new KeptOutLookup(folder);
+
+            var different = paths.SelectMany(path => new[] { EntryKind.File, EntryKind.Folder, EntryKind.Unavailable }.Select(kind => (path, kind)))
+                .Where(entry => lookup.Contains(entry.path, entry.kind) != folder.IsKeptOut(entry.path, entry.kind))
+                .ToList();
+
+            different.Should().BeEmpty();
+            paths.Should().Contain(path => folder.IsKeptOut(path, EntryKind.File)).And.Contain(path => !folder.IsKeptOut(path, EntryKind.File));
+        }
+        finally
+        {
+            place.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(" *.tmp ", "*.tmp")]
     [InlineData("node_modules/", "node_modules")]

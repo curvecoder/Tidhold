@@ -92,4 +92,6 @@
 | T78 | Tidhold Sync: read only the places that changed, rest between comparisons, and change the limit of deletions in the settings | done |
 | T79 | Sharing: choose people from a list, as in discussions, in files, calendars and contacts. The panel opens at once and says what it waits for | done |
 | T80 | Trash: a filter by name, to find one file to restore among thousands. The server searches the whole trash, not only the items listed | done |
+| T81 | Tidhold Sync: send and receive new and modified files within seconds, without a whole comparison | done |
+| T82 | Tidhold Sync: less memory and time for a comparison of a large folder | done |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |
