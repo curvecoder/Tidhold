@@ -151,6 +151,10 @@ Elle refuse de continuer dans deux cas. Pour passer outre, ajoutez `--force`.
 Une fois qu'elle a commencé à remettre des fichiers, la restauration va jusqu'au bout, même si vous faites Ctrl+C ou si la
 connexion se coupe.
 
+Si elle doit s'arrêter en route, par exemple parce que le disque est plein, le serveur reste arrêté. Il peut manquer des
+fichiers à ce moment-là, et Tidhold Sync les croirait supprimés. Corrigez la cause affichée à l'écran, puis relancez la même
+commande `restore`. Faites-le avant de redémarrer la machine, car le serveur démarre avec elle.
+
 Rien n'est perdu : ce que la restauration remplace part dans un dossier `.tidhold-replaced-<heure>`. Vous trouvez ce
 dossier :
 

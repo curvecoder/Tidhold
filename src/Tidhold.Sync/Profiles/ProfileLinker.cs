@@ -706,6 +706,7 @@ internal sealed partial class ProfileLinker(
     // Tries the link on the server, then keeps it. Both sides are compared as for a new one.
     private async Task<(ProfileLink? Link, LinkProblem? Problem)> JoinAsync(string name, SyncProfile profile, string password, CancellationToken cancellationToken)
     {
+        var isProtected = false;
         using (var session = Open(name, profile, password, _ => { }))
         {
             if (session is null)
@@ -713,14 +714,14 @@ internal sealed partial class ProfileLinker(
                 return (null, new LinkProblem(LinkProblemKind.InUse));
             }
 
-            if (!await session.ConnectAsync(cancellationToken).ConfigureAwait(false))
+            if (!await session.ConnectAsync(async token => isProtected = await KeepPasswordAsync(name, password, token).ConfigureAwait(false), cancellationToken).ConfigureAwait(false))
             {
                 return (null, new LinkProblem(LinkProblemKind.RemoteFolderIsFile, profile.RemoteFolder));
             }
         }
 
-        var isProtected = await KeepPasswordAsync(name, password, cancellationToken).ConfigureAwait(false);
-        await profile.SaveAsync(places.ProfileFile(name), cancellationToken).ConfigureAwait(false);
+        // The state is already about this folder. Given up now, the link would name another one and never run again.
+        await profile.SaveAsync(places.ProfileFile(name), CancellationToken.None).ConfigureAwait(false);
         return (new ProfileLink(profile, isProtected), null);
     }
 

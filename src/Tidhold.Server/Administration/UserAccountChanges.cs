@@ -21,12 +21,15 @@ internal sealed class UserAccountChanges(
     LastAdministratorCheck lastAdministrator,
     ApiTokenStore apiTokens,
     AppPasswordStore appPasswords,
-    FileLockStore locks)
+    FileLockStore locks,
+    SessionRevocations revocations,
+    TimeProvider clock)
 {
     public Task<IResult> DisableAsync(HttpContext context, Guid id) =>
-        ApplyKeepingAnAdministratorAsync(context, id, async user =>
+        EndingSessionsAsync(at => ApplyKeepingAnAdministratorAsync(context, id, async user =>
         {
             user.IsDisabled = true;
+            user.SessionsRevokedAt = at;
             await users.UpdateAsync(user).ConfigureAwait(false);
 
             // Links handed out before stay dead: enabling the account again must not revive a link given to the wrong person.
@@ -40,7 +43,7 @@ internal sealed class UserAccountChanges(
 
             // A new security stamp ends the account's sessions at their next check.
             return await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
-        });
+        }));
 
     public Task<IResult> EnableAsync(HttpContext context, Guid id) =>
         ApplyAsync(context, id, refuseOnSelf: false, user =>
@@ -71,8 +74,9 @@ internal sealed class UserAccountChanges(
 
     /// <summary>For a user who lost their phone and passkeys: they sign in with the password alone and set up new factors.</summary>
     public Task<IResult> ResetSecondFactorsAsync(HttpContext context, Guid id) =>
-        ApplyAsync(context, id, refuseOnSelf: true, async user =>
+        EndingSessionsAsync(at => ApplyAsync(context, id, refuseOnSelf: true, async user =>
         {
+            user.SessionsRevokedAt = at;
             await users.SetTwoFactorEnabledAsync(user, enabled: false).ConfigureAwait(false);
             await users.ResetAuthenticatorKeyAsync(user).ConfigureAwait(false);
             await users.GenerateNewTwoFactorRecoveryCodesAsync(user, number: 0).ConfigureAwait(false);
@@ -83,7 +87,7 @@ internal sealed class UserAccountChanges(
 
             // Sessions opened with the removed factors still count as two factors until they end.
             return await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
-        });
+        }));
 
     /// <summary>Sets the account's own storage limit: null follows the default, 0 means no limit (ADR 0021).</summary>
     public Task<IResult> SetQuotaAsync(HttpContext context, Guid id, QuotaRequest request)
@@ -124,6 +128,20 @@ internal sealed class UserAccountChanges(
         if (result is NoContent)
         {
             requestLimits.Set(id, request.Permits);
+        }
+
+        return result;
+    }
+
+    // The time of the end makes the check of its sessions come on their next request. Noted once the change is saved: a check made
+    // before would find the account as it was.
+    private async Task<IResult> EndingSessionsAsync(Func<DateTimeOffset, Task<IResult>> change)
+    {
+        var at = clock.GetUtcNow();
+        var result = await change(at).ConfigureAwait(false);
+        if (result is NoContent)
+        {
+            revocations.Record(at);
         }
 
         return result;

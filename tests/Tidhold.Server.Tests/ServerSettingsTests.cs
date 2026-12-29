@@ -130,6 +130,27 @@ public sealed class ServerSettingsTests
         (await ListAsync(administrator))[PermitLimit].GetProperty("value").GetString().Should().Be("300");
     }
 
+    // Each is right with the value the other had, and wrong with the one it takes.
+    [Fact]
+    public async Task Set_WhenTwoSettingsThatDependOnEachOtherChangeAtOnce_RefusesOne()
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
+        for (var round = 0; round < 5; round++)
+        {
+            (await SetAsync(administrator, "Tidhold:PublicLinks:MaximumDropFilesPerLink", "900000")).Dispose();
+            (await SetAsync(administrator, "Tidhold:PublicLinks:MaximumDropFiles", "1")).Dispose();
+
+            var answers = await Task.WhenAll(
+                SetAsync(administrator, "Tidhold:PublicLinks:MaximumDropFilesPerLink", "1000"),
+                SetAsync(administrator, "Tidhold:PublicLinks:MaximumDropFiles", "5000"));
+
+            answers.Count(answer => answer.StatusCode == HttpStatusCode.NoContent).Should().Be(1);
+            Array.ForEach(answers, answer => answer.Dispose());
+        }
+    }
+
     [Fact]
     public async Task Reset_WhenDone_ReturnsToTheDefault()
     {

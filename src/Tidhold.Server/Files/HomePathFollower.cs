@@ -101,18 +101,11 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
 
     /// <summary>
     /// Removes the share of a single file left on a path where a new file is about to come: the file it named was removed outside
-    /// Tidhold, and the new one was never shared (ADR 0066). One indexed read, cheap enough for every new file. The home is held
-    /// only when there is such a share, so the caller must not hold it.
+    /// Tidhold, and the new one was never shared (ADR 0066). One indexed read, cheap enough for every new file. The caller
+    /// holds the home: a move in progress may have taken the file away already and be about to rewrite the path of its share.
     /// </summary>
     public async Task ForgetFileShareAsync(Guid ownerId, string path, CancellationToken cancellationToken)
     {
-        if ((await FileSharesAtAsync(ownerId, path, cancellationToken).ConfigureAwait(false)).Count == 0)
-        {
-            return;
-        }
-
-        // A move in progress may have taken the file away already and be about to rewrite the path of its share.
-        using var held = await HoldAsync(ownerId, cancellationToken).ConfigureAwait(false);
         var gone = await FileSharesAtAsync(ownerId, path, cancellationToken).ConfigureAwait(false);
         if (gone.Count > 0)
         {

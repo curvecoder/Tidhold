@@ -114,7 +114,13 @@ internal static class PimReportEndpoints
 
     private static IResult CardQueryOf(PimReport report, XElement root)
     {
-        var filter = PimCardFilter.Read(root.Element(CardDav + "filter"));
+        var asked = root.Element(CardDav + "filter");
+        if (PimCardFilter.IsTooLong(asked))
+        {
+            return Error(StatusCodes.Status403Forbidden, CardDav + "supported-filter");
+        }
+
+        var filter = PimCardFilter.Read(asked);
         return Multistatus(report.Responses(Matching(report.Objects.ListAsync(report.Opened.Collection.Id), filter, report.Context.RequestAborted)));
     }
 

@@ -134,7 +134,9 @@ internal sealed class PimCollectionTrash(TidholdDbContext database, PimCollectio
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
             var ids = batch.Select(entry => entry.Id).ToList();
-            purged += await database.PimCollections.Where(entry => ids.Contains(entry.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+
+            // Asked again: one may have been restored since it was read.
+            purged += await database.PimCollections.Where(entry => ids.Contains(entry.Id) && entry.DeletedAt != null && entry.DeletedAt < expiry).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             foreach (var owner in batch.Select(entry => entry.OwnerId).Distinct())
             {
                 usages.Forget(owner);

@@ -18,6 +18,7 @@ internal sealed partial class AccountDeletionService(
     HomeWriteLeases leases,
     StorageQuotaService quotas,
     LastAdministratorCheck lastAdministrator,
+    SessionRevocations revocations,
     TimeProvider timeProvider,
     ILogger<AccountDeletionService> logger)
 {
@@ -173,6 +174,7 @@ internal sealed partial class AccountDeletionService(
             }
 
             await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            revocations.Record(timeProvider.GetUtcNow());
             return null;
         }
     }

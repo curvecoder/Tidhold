@@ -1344,6 +1344,8 @@
   "server.too-many-searches": "Trop de recherches.",
   "server.too-many-searches-at-once": "Trop de recherches en même temps.",
   "server.too-many-uploads-at-once": "Trop d'envois simultanés.",
+  "server.the-account-was-changed-meanwhile-reload-the": "Le compte a été modifié entre-temps. Rechargez la page, puis recommencez.",
+  "server.the-file-is-being-read": "Quelqu'un lit ce fichier.",
   "server.turn-the-authenticator-app-off-before-setting": "Désactivez l'application d'authentification avant d'en configurer une nouvelle.",
   "server.type-between-and-characters": "Saisissez entre {directoryQueryMinimumLength} et {directoryQueryMaximumLength} caractères.",
   "server.wait-a-moment-before-searching-again": "Patientez un instant avant de relancer une recherche.",

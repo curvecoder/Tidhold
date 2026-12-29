@@ -344,14 +344,37 @@ public sealed class HomeMoveTests : IDisposable
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
         using var user = await ShareTestSession.SignInAsync(factory, "alice");
         (await user.UploadAsync("a.txt")).Dispose();
-        await InsertRunningMoveAsync(factory, user.UserId, await AddLocationAsync(administrator));
+        var id = await InsertRunningMoveAsync(factory, user.UserId, await AddLocationAsync(administrator));
         CopyFolder(SourceHome(factory, user.UserId), TargetHome(user.UserId));
+
+        // Left just before the rename.
+        Directory.CreateDirectory(Path.Combine(disk.FullName, ".moves"));
+        await File.WriteAllTextAsync(Path.Combine(disk.FullName, ".moves", id.ToString("N") + ".switching"), string.Empty, Token);
 
         await RecoverAsync(factory);
         var move = await WaitUntilFinishedAsync(administrator);
 
         move.GetProperty("state").GetString().Should().Be("done");
         Directory.GetFiles(TargetHome(user.UserId)).Select(Path.GetFileName).Should().Equal("a.txt");
+    }
+
+    // The server stopped while the move still waited for an upload: nothing had been looked at in the new place.
+    [Fact]
+    public async Task Recover_WhenAFolderWasAlreadyInTheNewPlace_LeavesItAndRefusesTheMove()
+    {
+        using var factory = Factory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        using var user = await ShareTestSession.SignInAsync(factory, "alice");
+        (await user.UploadAsync("a.txt")).Dispose();
+        await InsertRunningMoveAsync(factory, user.UserId, await AddLocationAsync(administrator));
+        Directory.CreateDirectory(TargetHome(user.UserId));
+        await File.WriteAllTextAsync(Path.Combine(TargetHome(user.UserId), "older.txt"), "from an earlier move", Token);
+
+        await RecoverAsync(factory);
+        var move = await WaitUntilFinishedAsync(administrator);
+
+        move.GetProperty("state").GetString().Should().Be("failed");
+        File.Exists(Path.Combine(TargetHome(user.UserId), "older.txt")).Should().BeTrue();
     }
 
     [Fact]

@@ -185,7 +185,7 @@ internal sealed partial class SyncRound(
             return Settle(pending with { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
         }
 
-        var problems = FindProblems(local, remote, unsent);
+        var problems = FindProblems(snapshot, unsent);
         if (plan.Count == 0)
         {
             return Settle(new SyncResult(0, problems, 0, RunAgain: false) { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
@@ -294,14 +294,15 @@ internal sealed partial class SyncRound(
         }
     }
 
-    private List<SyncProblem> FindProblems(IReadOnlyDictionary<string, LocalEntry> local, IReadOnlyDictionary<string, RemoteEntry> remote, IReadOnlyList<string> unsent) =>
-        local.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key)
-            .Concat(remote.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key))
+    private List<SyncProblem> FindProblems(SyncSnapshot snapshot, IReadOnlyList<string> unsent) =>
+        snapshot.Local.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key)
+            .Concat(snapshot.Remote.Where(entry => entry.Value.Kind == EntryKind.Unavailable).Select(entry => entry.Key))
             .Where(path => !folder.IsKeptOut(path, EntryKind.Unavailable) && !folder.IsSystemLink(path))
             .Select(HighestRefused)
             .Distinct(StringComparer.Ordinal)
             .Select(LeftAlone)
             .Concat(unsent.Select(path => new SyncProblem(path, "It was changed or added here, in a folder shared with you to read only. It stays on this computer.", SyncProblemKind.ReadOnly)))
+            .Concat(SyncPlanner.FindHeldFolders(snapshot).Select(path => new SyncProblem(path, "The server has a file of this name, and this folder holds something left out.", SyncProblemKind.HeldFolder)))
             .ToList();
 
     // Both sides were compared whole, and what the round found was done, but for what failed.
@@ -507,7 +508,7 @@ internal sealed partial class SyncRound(
 
     private async Task<SyncResult> RunPlanAsync(IReadOnlyList<SyncOperation> plan, List<SyncProblem> problems, CancellationToken cancellationToken)
     {
-        var (done, runAgain) = (0, false);
+        var (done, runAgain, isUploadLimit) = (0, false, false);
         foreach (var operation in plan)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -519,6 +520,12 @@ internal sealed partial class SyncRound(
             {
                 Changes.Note(path);
                 _open.Add(path);
+            }
+
+            // The server takes no more uploads for now: the next one would be refused too.
+            if (isUploadLimit && operation.Action == SyncAction.Upload)
+            {
+                continue;
             }
 
             meter.Start(operation);
@@ -541,6 +548,7 @@ internal sealed partial class SyncRound(
                 // A file held open, a refused name, a full disk: the other entries go on, and the next round tries again.
                 LogFailed(exception, operation.Action, operation.Path);
                 problems.Add(new SyncProblem(operation.Path, exception.Message, KindOf(exception)));
+                isUploadLimit |= exception is SyncException { IsUploadLimit: true };
             }
             finally
             {
@@ -582,7 +590,9 @@ internal sealed partial class SyncRound(
             database.ForgetWritten();
         }
 
-        if (clock.GetUtcNow() - database.ListedAt >= settings.FullListingInterval)
+        // In the future, the clock of the computer was ahead at the last one. Waiting for that date could take years.
+        var age = clock.GetUtcNow() - database.ListedAt;
+        if (age >= settings.FullListingInterval || age < TimeSpan.Zero)
         {
             await CompareListingAsync(cancellationToken).ConfigureAwait(false);
         }

@@ -167,8 +167,8 @@ public sealed class FileTransferTests
 
         using (response)
         {
-            response.StatusCode.Should().BeOneOf(HttpStatusCode.Created, HttpStatusCode.Conflict);
-            if (response.StatusCode == HttpStatusCode.Conflict)
+            response.StatusCode.Should().BeOneOf(HttpStatusCode.Created, HttpStatusCode.Locked);
+            if (response.StatusCode == HttpStatusCode.Locked)
             {
                 logs.Entries.Should().Contain(entry => entry.Level == LogLevel.Warning && entry.Message.Contains("could not replace", StringComparison.Ordinal), "a refusal that may hide a permission problem must reach the administrator");
             }

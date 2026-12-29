@@ -76,29 +76,45 @@ internal static class TreeRestorer
     private static async Task BringBackFileAsync(FileInfo file, string inPlace, string aside, Counts counts, CancellationToken cancellationToken)
     {
         var current = new FileInfo(inPlace);
-        if (current.Exists)
+        if (current.Exists && current.Length == file.Length && current.LastWriteTimeUtc == file.LastWriteTimeUtc)
         {
-            if (current.Length == file.Length && current.LastWriteTimeUtc == file.LastWriteTimeUtc)
-            {
-                counts.Unchanged++;
-                return;
-            }
-
-            MoveAside(current, aside, counts);
+            counts.Unchanged++;
+            return;
         }
 
+        // Written whole beside it first: a full disk or a power cut leaves the file that was there, never half of the restored one.
+        var restoring = Path.Combine(Path.GetDirectoryName(inPlace) ?? string.Empty, $".{Guid.NewGuid():N}.restoring");
+        try
+        {
+            await WriteAsync(file, restoring, cancellationToken).ConfigureAwait(false);
+            if (current.Exists)
+            {
+                MoveAside(current, aside, counts);
+            }
+
+            File.Move(restoring, inPlace);
+        }
+        finally
+        {
+            File.Delete(restoring);
+        }
+
+        counts.Restored++;
+    }
+
+    private static async Task WriteAsync(FileInfo file, string restoring, CancellationToken cancellationToken)
+    {
         var reader = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
         await using (reader.ConfigureAwait(false))
         {
-            var writer = OwnerOnlyFiles.CreateNew(inPlace);
+            var writer = OwnerOnlyFiles.CreateNew(restoring);
             await using (writer.ConfigureAwait(false))
             {
                 await reader.CopyToAsync(writer, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        File.SetLastWriteTimeUtc(inPlace, file.LastWriteTimeUtc);
-        counts.Restored++;
+        File.SetLastWriteTimeUtc(restoring, file.LastWriteTimeUtc);
     }
 
     private static void MoveAside(FileSystemInfo entry, string aside, Counts counts)

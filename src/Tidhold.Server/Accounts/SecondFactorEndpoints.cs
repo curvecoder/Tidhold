@@ -54,7 +54,11 @@ internal static class SecondFactorEndpoints
             return AuthenticatorAlreadyOn();
         }
 
-        await users.ResetAuthenticatorKeyAsync(user).ConfigureAwait(false);
+        if (!(await users.ResetAuthenticatorKeyAsync(user).ConfigureAwait(false)).Succeeded)
+        {
+            return ChangedMeanwhile();
+        }
+
         await signIn.RefreshSignInAsync(user).ConfigureAwait(false);
         var sharedKey = await users.GetAuthenticatorKeyAsync(user).ConfigureAwait(false) ?? string.Empty;
         var issuer = Uri.EscapeDataString(options.Value.AuthenticatorIssuer);
@@ -90,6 +94,12 @@ internal static class SecondFactorEndpoints
             return refusal;
         }
 
+        // Asked again: another request may have turned it on while the password was checked.
+        if (user.TwoFactorEnabled)
+        {
+            return AuthenticatorAlreadyOn();
+        }
+
         if (await users.GetAuthenticatorKeyAsync(user).ConfigureAwait(false) is null)
         {
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "Request an authenticator key first.");
@@ -104,8 +114,12 @@ internal static class SecondFactorEndpoints
             });
         }
 
-        await users.SetTwoFactorEnabledAsync(user, enabled: true).ConfigureAwait(false);
-        var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, options.Value.RecoveryCodeCount).ConfigureAwait(false) ?? [];
+        // Of two requests at once, the one that comes second is refused: its codes would replace those just shown.
+        if (!(await users.SetTwoFactorEnabledAsync(user, enabled: true).ConfigureAwait(false)).Succeeded
+            || await users.GenerateNewTwoFactorRecoveryCodesAsync(user, options.Value.RecoveryCodeCount).ConfigureAwait(false) is not { } codes)
+        {
+            return ChangedMeanwhile();
+        }
 
         // The user has just given both factors: this session counts as such, without signing in again.
         await SessionRenewal.SignInAgainAsync(context, signIn, user, secondFactorUsed: true).ConfigureAwait(false);
@@ -131,9 +145,12 @@ internal static class SecondFactorEndpoints
             return refusal;
         }
 
-        await users.SetTwoFactorEnabledAsync(user, enabled: false).ConfigureAwait(false);
-        await users.ResetAuthenticatorKeyAsync(user).ConfigureAwait(false);
-        await users.GenerateNewTwoFactorRecoveryCodesAsync(user, number: 0).ConfigureAwait(false);
+        if (!(await users.SetTwoFactorEnabledAsync(user, enabled: false).ConfigureAwait(false)).Succeeded
+            || !(await users.ResetAuthenticatorKeyAsync(user).ConfigureAwait(false)).Succeeded
+            || await users.GenerateNewTwoFactorRecoveryCodesAsync(user, number: 0).ConfigureAwait(false) is null)
+        {
+            return ChangedMeanwhile();
+        }
 
         // The factor this session may have been opened with is gone: it no longer counts as two factors.
         await SessionRenewal.SignInAgainAsync(context, signIn, user, secondFactorUsed: false).ConfigureAwait(false);
@@ -164,9 +181,13 @@ internal static class SecondFactorEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "Recovery codes only exist while the authenticator app is on.");
         }
 
-        var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, options.Value.RecoveryCodeCount).ConfigureAwait(false) ?? [];
-        return TypedResults.Ok(new RecoveryCodeList([.. codes]));
+        return await users.GenerateNewTwoFactorRecoveryCodesAsync(user, options.Value.RecoveryCodeCount).ConfigureAwait(false) is { } codes
+            ? TypedResults.Ok(new RecoveryCodeList([.. codes]))
+            : ChangedMeanwhile();
     }
+
+    private static ProblemHttpResult ChangedMeanwhile() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "The account was changed meanwhile. Reload the page, then try again.");
 
     private static ProblemHttpResult AuthenticatorAlreadyOn() =>
         TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: "Turn the authenticator app off before setting up a new one.");

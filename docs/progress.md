@@ -521,3 +521,33 @@
 - A comparison of a real folder of 163,000 files went from 8.1 to 3.1 seconds, and the memory kept after it from 246 to 158 MB (measured on one comparison alone, not in the whole application).
 - An independent review found seven defects before the commit, each reproduced by a test and corrected: rounds back to back while files keep coming, an excluded folder sent after a rename on both sides, a move seen halfway sent as new, and four smaller ones.
 - Known limit, older than this lot: a move that happens in the middle of a whole comparison may be taken for a deletion and a new file. The file is kept in the trash, but its versions, shares and links do not follow.
+
+## 2026-12-29: corrections before 0.18.0
+
+- A fresh reviewer, without knowledge of the project, read the synchronisation engine and the `Sync` and `Dav` parts of the server, looking only for simultaneous requests and network failures. Eight findings, all older than T81. Seven were reproduced by a test, then corrected:
+  - a file added at the very moment of an upload to the same name was replaced (its content went to the versions),
+  - a file being read by someone else was taken for a conflict of names, and the parts already sent were thrown away. The server now answers 423,
+  - the limit of uploads at the same time stopped the whole folder. One file waits, the downloads and deletions go on,
+  - a connection reset in the middle of an answer was told as a problem of the disk,
+  - a clock that was ahead put off the complete listing until that date,
+  - a full disk during a pause left the link in use until the program ended,
+  - a change of folder given up at its last step left a link that no longer ran.
+- Known limit: deleting a folder on the server also takes a file added to it at that very moment. It goes to the trash with the folder and can be restored.
+- Blind review of the whole code by Antigravity (Gemini Neon Extra, on a copy without the documentation, no file changed). Fifteen findings, each checked in the code. Corrected, with a test that failed first unless said otherwise:
+  - a folder whose name a file of the server takes was renamed with what the user had left out of it, which was then sent. The folder now stays, and the application tells it,
+  - on a disk without hard links, an upload, a deletion or a restore could take the name of a file being replaced. Every upload now holds the home while it takes its place, which also covers a folder moved at that instant,
+  - a home move cut short by a stop could delete a folder that was already in the new place. Only a copy marked by the move itself is removed,
+  - a sign-in that waited for its second factor survived a change of password for up to five minutes,
+  - the sessions of an account that is disabled, or whose second factors are reset, now end on their next request, chat streams included. The deletion of an account does the same for the chat,
+  - two requests at once could turn on the authenticator app twice, and the first recovery codes shown were already dead,
+  - a drop link did not ask again, once the files had arrived, whether it was still open, its owner active and its folder in place,
+  - signing out of a browser that blocks notifications left it subscribed, and so did a session that had ended by itself when someone else signed in,
+  - a query on an address book could hold thousands of conditions. At most 100 now,
+  - two settings that depend on each other, changed at once, could be stored together and keep the server from starting,
+  - a storage location that is itself a link was left out of the backups without a word. What it leads to is copied,
+  - after a restore stopped half-way, the server started on incomplete files. It stays stopped. The database and the files are put in place in one step each (the database without a test of its own: it needs a power cut),
+  - the purge of the calendar trash could delete a calendar restored at that instant (no test: the moment cannot be provoked).
+- Left as they are, on purpose:
+  - an upload into a share finishes if the share is withdrawn in its last milliseconds, which is the same as finishing just before,
+  - whoever holds a valid invitation can ask for its password to be computed and leave before the end, again and again. The limits on simultaneous computations and on requests bound it.
+- Not read by that review: the migrations, the language files, the styles and views of the desktop application, the tests of the interface.

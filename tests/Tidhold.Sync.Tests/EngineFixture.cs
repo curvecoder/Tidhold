@@ -28,7 +28,7 @@ internal sealed class EngineFixture : IDisposable
         Server = server;
         Root = Path.Combine(_place.FullName, "files");
         Directory.CreateDirectory(Root);
-        Settings = settings ?? new SyncSettings { SettleTime = TimeSpan.Zero };
+        Settings = settings ?? new SyncSettings { SettleTime = TimeSpan.Zero, RestFactor = 0 };
         Names = names ?? LocalNames.Of(Settings);
         Folder = new SyncFolder(Root, Names, TimeProvider.System, mounts ?? (() => Mounts)) { Excluded = excluded ?? [], Files = files ?? [] };
         _database = database ?? Path.Combine(_place.FullName, "state", "sync.db");
@@ -136,7 +136,27 @@ internal sealed class EngineFixture : IDisposable
         Database.Dispose();
         if (!_isCopy)
         {
-            _place.Delete(recursive: true);
+            Delete(_place.FullName);
+        }
+    }
+
+    /// <summary>Deletes the synchronised folder while a runner works, as when its disk is taken away.</summary>
+    public void DeleteRoot() => Delete(Root);
+
+    // The runner reads the mark of the folder from time to time, and Windows does not delete a file being read.
+    private static void Delete(string folder)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+                return;
+            }
+            catch (IOException) when (attempt < 50)
+            {
+                Thread.Sleep(20);
+            }
         }
     }
 }

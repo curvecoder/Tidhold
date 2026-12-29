@@ -42,6 +42,24 @@ public sealed class BackupRestorerTests
     }
 
     [Fact]
+    public async Task Restore_WhenAFileOfTheCopyCannotBeRead_KeepsTheOneInPlaceAndTellsItStoppedHalfWay()
+    {
+        using var fixture = new BackupFixture();
+        var copy = await fixture.BackUpAsync();
+        var inPlace = Path.Combine(fixture.PhotosRoot, "ben", "beach.jpg");
+        await File.WriteAllTextAsync(inPlace, "changed since", Token);
+        var copied = Path.Combine(fixture.CopyFolder(copy), "files", BackupFixture.PhotosLocation.ToString(), "ben", "beach.jpg");
+        await using var locked = new FileStream(copied, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        var restored = await fixture.Restorer.RestoreAsync(copy, force: false, Token);
+
+        restored.Should().BeFalse();
+        fixture.Restorer.StoppedHalfWay.Should().BeTrue();
+        (await File.ReadAllTextAsync(inPlace, Token)).Should().Be("changed since");
+        Directory.EnumerateFiles(fixture.PhotosRoot, "*.restoring", SearchOption.AllDirectories).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Restore_WhenTheBackupDiskIsReadOnly_RestoresFromIt()
     {
         using var fixture = new BackupFixture();

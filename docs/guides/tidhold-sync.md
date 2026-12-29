@@ -224,13 +224,15 @@ The **To check** screen gathers three situations:
 - **Deletions that wait.** Many files went away at once, or a file you synchronise alone. Tidhold Sync stops and asks what
   to do, as explained below.
 - **Not synchronised.** These files are sorted by folder. Open a folder to see the reason under the name of each file. Most
-  often it is open in another program, or the disk is full. Three cases need a word:
+  often it is open in another program, or the disk is full. Four cases need a word:
   - **A link to another place.** Tidhold Sync does not follow symbolic links. The file a link leads to is synchronised if
     it is in the folder as well.
   - **A name with characters that are not allowed.** Some do not show, as when a star or an accent was converted badly.
     Rename the file, and it goes with the next synchronisation.
   - **A file that is too large.** Tidhold refuses files over 10 GiB by default. An administrator can raise
     `Tidhold:Files:MaximumUploadBytes` in the settings.
+  - **A folder whose name a file of the server has.** The folder also holds something you left out, so Tidhold Sync does not
+    rename it by itself: what you left out could then be sent. Rename the folder or the file.
 
 ### Exclude or ignore files that are not synchronised
 

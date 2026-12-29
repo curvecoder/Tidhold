@@ -6,6 +6,7 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Tidhold.Server.Data;
+using Tidhold.Server.Files;
 using Tidhold.Server.Sync;
 using static Tidhold.Server.Tests.DavTestClients;
 
@@ -276,6 +277,102 @@ public sealed class PartialUploadTests
 
     private static string[] Waiting(TidholdServerFactory factory) =>
         [.. Directory.EnumerateFiles(factory.DataDirectory, "*.resume", SearchOption.AllDirectories)];
+
+    // Its parts would be thrown away if the program took this for a refusal of the name.
+    [Fact]
+    public async Task Publish_WhenTheOldFileIsBeingRead_KeepsThePartsForAnotherTry()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to replace a file that is open.");
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        (await ana.UploadAsync("film.mkv")).Dispose();
+        var id = await BeginAsync(client, "film.mkv", 5);
+        await PartAsync(client, id, 0, "hello");
+        HttpStatusCode refused;
+        await using (new FileStream(OnDisk(factory, "film.mkv"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            using var first = await PublishAsync(client, id);
+            refused = first.StatusCode;
+        }
+
+        using var second = await PublishAsync(client, id);
+
+        refused.Should().Be(HttpStatusCode.Locked);
+        second.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    // The share of a former file of this name makes the upload wait after it saw that the name is free.
+    [Fact]
+    public async Task Put_WhenAFileTakesTheFreeNameMeanwhile_LeavesItInPlace()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        (await ana.UploadAsync("new.txt")).Dispose();
+        await ana.ShareAsync("new.txt");
+        var file = OnDisk(factory, "new.txt");
+        File.Delete(file);
+        await using var scope = factory.Services.CreateAsyncScope();
+        Task<HttpResponseMessage> upload;
+        using (await scope.ServiceProvider.GetRequiredService<HomePathFollower>().HoldAsync(ana.UserId, Token))
+        {
+            var request = new HttpRequestMessage(HttpMethod.Put, "/dav/new.txt") { Content = new StringContent("from the computer") };
+            request.Headers.TryAddWithoutValidation("If-None-Match", "*");
+            upload = client.SendAsync(request, Token);
+            await Task.Delay(TimeSpan.FromSeconds(1), Token);
+            await File.WriteAllTextAsync(file, "from the site", Token);
+        }
+
+        using var response = await upload;
+
+        response.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        (await File.ReadAllTextAsync(file, Token)).Should().Be("from the site");
+    }
+
+    // While a replace moves the old content aside, a disk without hard links shows its name free for a moment.
+    [Fact]
+    public async Task Upload_WhenTheFileIsBeingReplaced_WaitsEvenIfItReplacesNothing()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await using var scope = factory.Services.CreateAsyncScope();
+        Task<HttpResponseMessage> upload;
+        bool waited;
+        using (await scope.ServiceProvider.GetRequiredService<FileVersionStore>().HoldAsync(ana.UserId, "new.txt", Token))
+        {
+            upload = ana.UploadAsync("new.txt");
+            waited = await Task.WhenAny(upload, Task.Delay(TimeSpan.FromSeconds(1), Token)) != upload;
+        }
+
+        using var response = await upload;
+
+        waited.Should().BeTrue();
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    // A folder moved or deleted between the last checks and the arrival of the file would receive it under its old name.
+    [Fact]
+    public async Task Upload_WhenTheHomeIsBeingChanged_WaitsForItsEnd()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await using var scope = factory.Services.CreateAsyncScope();
+        Task<HttpResponseMessage> upload;
+        bool waited;
+        using (await scope.ServiceProvider.GetRequiredService<HomePathFollower>().HoldAsync(ana.UserId, Token))
+        {
+            upload = ana.UploadAsync("new.txt");
+            waited = await Task.WhenAny(upload, Task.Delay(TimeSpan.FromSeconds(1), Token)) != upload;
+        }
+
+        using var response = await upload;
+
+        waited.Should().BeTrue();
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    private static string OnDisk(TidholdServerFactory factory, string name) => Directory.EnumerateFiles(factory.DataDirectory, name, SearchOption.AllDirectories).Single();
 
     private static async Task<Guid> BeginAsync(HttpClient client, string path, long size)
     {

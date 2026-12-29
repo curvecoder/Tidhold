@@ -103,7 +103,9 @@ internal sealed class SyncSession : IDisposable
     /// Tries the address and the password, then names the folder. Called once, when the user makes the profile: later, a
     /// folder without its name is another one, and nothing is done. False when a file has the name of the folder in Tidhold.
     /// </summary>
-    public async Task<bool> ConnectAsync(CancellationToken cancellationToken)
+    /// <param name="keep">Keeps the password, once the server took it and before the state is about the new folder.</param>
+    /// <param name="cancellationToken">Gives up the attempt.</param>
+    public async Task<bool> ConnectAsync(Func<CancellationToken, Task> keep, CancellationToken cancellationToken)
     {
         var space = await ReadSpaceAsync(cancellationToken).ConfigureAwait(false);
         for (var end = 0; end < _remoteFolder.Length;)
@@ -122,6 +124,8 @@ internal sealed class SyncSession : IDisposable
         }
 
         Directory.CreateDirectory(_folder.Root);
+
+        await keep(cancellationToken).ConfigureAwait(false);
 
         // Whatever an earlier link left in the state is forgotten: agreed on with another folder, it would look deleted here.
         _database.StartOver(_folder.ReadIdentity() ?? _folder.CreateIdentity(), space);

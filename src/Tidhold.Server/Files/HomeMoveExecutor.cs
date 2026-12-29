@@ -48,12 +48,13 @@ internal sealed partial class HomeMoveExecutor(
             var (source, target) = await LocationsOfAsync(move, cancellationToken).ConfigureAwait(false);
             if (move.State == HomeMoveState.Switched)
             {
+                RemoveSwitchMark(StagingPathOf(move, target));
                 await SetOldCopyAsideAsync(move, source, cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
-            DeleteStaging(StagingPathOf(move, target));
             await RemoveUnrecordedSwitchAsync(move, target, cancellationToken).ConfigureAwait(false);
+            DeleteStaging(StagingPathOf(move, target));
             await database.HomeMoves.Where(entry => entry.Id == move.Id && entry.State == HomeMoveState.Copying)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.State, HomeMoveState.Queued).SetProperty(entry => entry.BytesCopied, 0), cancellationToken)
                 .ConfigureAwait(false);
@@ -113,6 +114,19 @@ internal sealed partial class HomeMoveExecutor(
         Path.Combine([target.RootPath, .. FileAccessPolicy.HomeFolderOf(move.UserId).Split('/')]);
 
     private static string StagingPathOf(HomeMove move, StorageLocation target) => Path.Combine(target.RootPath, StagingFolder, move.Id.ToString("N"));
+
+    // Present from just before the copy takes its final place until the database knows it.
+    private static string SwitchMarkOf(string staging) => staging + ".switching";
+
+    // The folder of the mark is missing when the move left nothing in it, and its disk may be away: the mark only takes a name.
+    private static void RemoveSwitchMark(string staging)
+    {
+        var mark = SwitchMarkOf(staging);
+        if (File.Exists(mark))
+        {
+            File.Delete(mark);
+        }
+    }
 
     /// <summary>Folder where the old home of <paramref name="move"/> is kept.</summary>
     public static string SetAsidePathOf(Guid moveId, StorageLocation source) => Path.Combine(source.RootPath, SetAsideFolder, moveId.ToString("N"));
@@ -211,9 +225,15 @@ internal sealed partial class HomeMoveExecutor(
             throw new HomeMoveException("A folder on the way to the new place of the home became a link. Remove it on the server, then try again.");
         }
 
-        Directory.Move(staging, final);
+        var mark = SwitchMarkOf(staging);
         try
         {
+            using (var written = new FileStream(mark, FileMode.Create, FileAccess.Write))
+            {
+                written.Flush(flushToDisk: true);
+            }
+
+            Directory.Move(staging, final);
             return await RecordSwitchAsync(move, target, staging, final).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is DbException or DbUpdateException)
@@ -221,6 +241,10 @@ internal sealed partial class HomeMoveExecutor(
             // The home still points at the old folder, which is intact. The copy goes back to staging and is removed.
             Directory.Move(final, staging);
             throw new HomeMoveException($"The database could not record the new place of the home ({exception.Message}). Try again.", exception);
+        }
+        finally
+        {
+            File.Delete(mark);
         }
     }
 
@@ -253,12 +277,22 @@ internal sealed partial class HomeMoveExecutor(
     }
 
     // A stop between the rename of the copy and the commit leaves the copy in its final place while the home still points at
-    // the old folder. The copy is removed so that the move can start again.
+    // the old folder. The copy is removed so that the move can start again. Only the mark of this move, without its staging folder,
+    // tells such a copy: a folder found there otherwise was there before, and may hold the only copy of its files.
     private async Task RemoveUnrecordedSwitchAsync(HomeMove move, StorageLocation target, CancellationToken cancellationToken)
     {
         var final = FinalPathOf(move, target);
-        if (!Directory.Exists(final) || FileAccessPolicy.HasLinkBelow(target.RootPath, final))
+        var staging = StagingPathOf(move, target);
+        var mark = SwitchMarkOf(staging);
+        if (!File.Exists(mark))
         {
+            return;
+        }
+
+        var isRenamed = !Directory.Exists(staging);
+        if (!isRenamed || !Directory.Exists(final) || FileAccessPolicy.HasLinkBelow(target.RootPath, final))
+        {
+            File.Delete(mark);
             return;
         }
 
@@ -267,6 +301,8 @@ internal sealed partial class HomeMoveExecutor(
         {
             DeleteStaging(final);
         }
+
+        File.Delete(mark);
     }
 
     private Task SetOldCopyAsideAsync(HomeMove move, StorageLocation source, CancellationToken cancellationToken)

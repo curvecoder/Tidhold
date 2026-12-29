@@ -69,6 +69,21 @@ public sealed class RestoreCoordinatorTests
         control.Service.Actions.Should().Equal(ServiceAction.Stop, ServiceAction.Start);
     }
 
+    // The database is the old one and files are missing: a program that synchronises would take them for deleted.
+    [Fact]
+    public async Task Restore_WhenItStoppedHalfWay_LeavesTheServerStoppedAndSaysWhy()
+    {
+        using var backups = new BackupFixture();
+        using var control = new ControlFixture();
+        var copy = await backups.BackUpAsync();
+
+        var restored = await Coordinator(backups, control, new ScriptedServiceAccount(exitCode: 3)).RestoreAsync(copy, force: false, Token);
+
+        restored.Should().BeFalse();
+        control.Service.Actions.Should().Equal(ServiceAction.Stop);
+        control.Output.ToString().Should().Contain("stays stopped");
+    }
+
     [Fact]
     public async Task Restore_WhenTheStopIsReportedAsFailed_StillStartsTheServerAgain()
     {

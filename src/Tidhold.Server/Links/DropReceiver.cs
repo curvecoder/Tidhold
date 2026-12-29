@@ -22,6 +22,7 @@ internal sealed record DropOutcome(IReadOnlyList<string>? Names, int StatusCode,
 /// </summary>
 internal sealed partial class DropReceiver(
     TidholdDbContext database,
+    PublicLinkReader reader,
     UploadSlots slots,
     IFreeSpaceReader freeSpace,
     StorageQuotaService quotas,
@@ -179,7 +180,14 @@ internal sealed partial class DropReceiver(
     private async Task<DropOutcome> PublishAsync(
         HttpContext context, PublicLink link, FileAccessGrant folder, List<StagedFile> staged, QuotaReservation reservation)
     {
+        // The files may have taken hours to arrive. What allowed them at the start is asked again, and holds until they are placed:
+        // the folder would otherwise receive them under a name it no longer has, or for an owner who is disabled since.
+        using var held = await follower.HoldAsync(link.OwnerId, context.RequestAborted).ConfigureAwait(false);
         var total = staged.Sum(file => new FileInfo(file.StagedPath).Length);
+        if (await RefuseNowAsync(link, folder, reservation, total, context.RequestAborted).ConfigureAwait(false) is { } refusal)
+        {
+            return refusal;
+        }
 
         var count = staged.Count;
         var maximumFiles = links.Value.MaximumDropFilesPerLink;
@@ -230,6 +238,18 @@ internal sealed partial class DropReceiver(
         }
 
         return new DropOutcome(staged.Select(file => file.Name).ToList(), StatusCodes.Status200OK, null);
+    }
+
+    private async Task<DropOutcome?> RefuseNowAsync(PublicLink link, FileAccessGrant folder, QuotaReservation reservation, long bytes, CancellationToken cancellationToken)
+    {
+        if (!await reader.IsStillOpenAsync(link, cancellationToken).ConfigureAwait(false) || !Directory.Exists(folder.FullPath))
+        {
+            return DropOutcome.Refused(StatusCodes.Status404NotFound, "The link is wrong, has expired or was revoked. Ask the person who sent it for a new one.");
+        }
+
+        return await quotas.TryHoldAsync(link.OwnerId, reservation, bytes, cancellationToken).ConfigureAwait(false)
+            ? null
+            : DropOutcome.Refused(StatusCodes.Status507InsufficientStorage, "The space of this folder is full. Tell the person who sent the link.");
     }
 
     // A taken name is never replaced: the visitor does not see the folder and must not overwrite what is in it.

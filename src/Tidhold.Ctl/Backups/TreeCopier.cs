@@ -4,7 +4,8 @@ namespace Tidhold.Ctl.Backups;
 /// Copies a folder, or a single file, into a copy (ADR 0050). A file whose size and date match its copy in the previous
 /// copy is linked to it instead: the new copy is complete and can be browsed as plain files, but only the changed files
 /// take room. The tree is read one folder at a time, so memory does not grow with the number of files. Links found in the
-/// data are counted and never followed.
+/// data are counted and never followed. The folder itself may be one: the server accepts it, and a copy without it would lose
+/// all it holds.
 /// </summary>
 internal sealed class TreeCopier(IFileLinker linker)
 {
@@ -21,9 +22,16 @@ internal sealed class TreeCopier(IFileLinker linker)
         var info = new FileInfo(source);
         if (info.LinkTarget is not null)
         {
-            walk.SkippedLinks++;
+            source = info.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? source;
+            info = new FileInfo(source);
+            if (!info.Exists && !Directory.Exists(source))
+            {
+                problems.Add($"{source} could not be read: a link leads there, and nothing is there.");
+                return walk.Totals;
+            }
         }
-        else if (Directory.Exists(source))
+
+        if (Directory.Exists(source))
         {
             await CopyFolderAsync(new DirectoryInfo(source), target, previous, isRoot: true, walk, cancellationToken).ConfigureAwait(false);
         }

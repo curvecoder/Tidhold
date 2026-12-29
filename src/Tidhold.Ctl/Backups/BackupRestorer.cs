@@ -23,6 +23,9 @@ internal sealed class BackupRestorer(
     // SQLite's write-ahead log and shared memory: left in place, SQLite would replay the newer log onto the restored file.
     private static readonly string[] Companions = ["-wal", "-shm"];
 
+    /// <summary>True when a restore failed after it had begun to put the copy back.</summary>
+    public bool StoppedHalfWay { get; private set; }
+
     public async Task<bool> RestoreAsync(string name, bool force, CancellationToken cancellationToken)
     {
         var destination = backups.Value.Destination;
@@ -85,6 +88,7 @@ internal sealed class BackupRestorer(
         try
         {
             await RestoreDatabaseAsync(database, asideName, cancellationToken).ConfigureAwait(false);
+            StoppedHalfWay = true;
             await output.WriteLineAsync($"Database restored from {copy.Name}.").ConfigureAwait(false);
 
             // From here on nothing stops it: the database would describe files that were not put back.
@@ -108,10 +112,14 @@ internal sealed class BackupRestorer(
                 var result = await TreeRestorer.RestoreAsync(copied, location.RootPath, Path.Combine(location.RootPath, asideName), CancellationToken.None).ConfigureAwait(false);
                 await ReportAsync($"Files of {location.Name}", result).ConfigureAwait(false);
             }
+
+            StoppedHalfWay = false;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return await FailAsync($"The restore stopped half-way: {exception.Message} What was replaced so far is in the {asideName} folders.").ConfigureAwait(false);
+            return await FailAsync(StoppedHalfWay
+                ? $"The restore stopped half-way: {exception.Message} What was replaced so far is in the {asideName} folders."
+                : $"The database could not be put back: {exception.Message} Nothing was changed.").ConfigureAwait(false);
         }
 
         await output.WriteLineAsync($"What the restore replaced is kept in the {asideName} folders of the data folder, the keys folder and each storage location. Remove them once the server works as expected.").ConfigureAwait(false);
@@ -161,19 +169,25 @@ internal sealed class BackupRestorer(
         }
     }
 
-    // The database and its log go aside together, and come back together when the copy cannot take their place.
+    // The database stays in its place until the copy takes it, in one step: started without one after a power cut, the server
+    // would make an empty one. Its log goes aside just before, and comes back when the copy cannot take the place.
     private static void Exchange(string target, string restoring, string aside)
     {
         var moved = new List<string>();
         try
         {
-            foreach (var file in Companions.Select(companion => target + companion).Prepend(target).Where(File.Exists))
+            if (File.Exists(target))
+            {
+                File.Copy(target, Path.Combine(aside, Path.GetFileName(target)));
+            }
+
+            foreach (var file in Companions.Select(companion => target + companion).Where(File.Exists))
             {
                 File.Move(file, Path.Combine(aside, Path.GetFileName(file)));
                 moved.Add(file);
             }
 
-            File.Move(restoring, target);
+            File.Move(restoring, target, overwrite: true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

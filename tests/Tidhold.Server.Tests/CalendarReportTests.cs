@@ -195,6 +195,26 @@ public sealed class CalendarReportTests
         Hrefs(await MultistatusAsync(response)).Should().Equal($"{book}bob.vcf");
     }
 
+    // Each condition reads every property of every contact: thousands of them would keep a processor busy for hours.
+    [Fact]
+    public async Task AddressBookQuery_WhenItHoldsTooManyConditions_IsRefused()
+    {
+        using var account = await PimTestAccount.StartAsync();
+        var client = account.Client;
+        var book = await FirstCollectionAsync(client, "/dav-contacts/");
+        var conditions = string.Concat(Enumerable.Repeat("<c:text-match>x</c:text-match>", 200));
+        var query = $"""
+            <c:addressbook-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav">
+              <d:prop><d:getetag/></d:prop>
+              <c:filter><c:prop-filter name="EMAIL">{conditions}</c:prop-filter></c:filter>
+            </c:addressbook-query>
+            """;
+
+        using var response = await client.SendAsync(Report(book, query), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     [Fact]
     public async Task SyncCollection_WithATokenOfAnotherCollection_IsRefusedAsNotValid()
     {

@@ -287,6 +287,41 @@ public sealed class PublicLinkDropTests
         (await ana.NamesAsync("Party")).Should().BeEmpty();
     }
 
+    // A send of several gigabytes takes hours: what allowed it at its start may be gone at its end.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Drop_WhenTheOwnerIsDisabledOrTheFolderReplacedMeanwhile_KeepsNothingInTheOldPlace(bool isDisabled)
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Party");
+        var token = await DropLinkAsync(ana, "Party");
+        using var visitor = PublicLinkTestClient.Visitor(factory);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<TidholdDbContext>();
+        Task<HttpResponseMessage> send;
+        using (await scope.ServiceProvider.GetRequiredService<HomePathFollower>().HoldAsync(ana.UserId, Token))
+        {
+            send = SendAsync(visitor, token, ("photo.jpg", [1, 2, 3]));
+            await Task.WhenAny(send, Task.Delay(TimeSpan.FromSeconds(1), Token));
+            if (isDisabled)
+            {
+                await factory.DisableAsync(ana.UserId);
+            }
+            else
+            {
+                database.PublicLinks.Single().Path = "Elsewhere";
+                await database.SaveChangesAsync(Token);
+            }
+        }
+
+        using var response = await send;
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        Directory.EnumerateFiles(factory.DataDirectory, "photo.jpg", SearchOption.AllDirectories).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Drop_WhenANameMakesThePathTooLong_RefusesItAndCountsOnlyWhatWasPlaced()
     {

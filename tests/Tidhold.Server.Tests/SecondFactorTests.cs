@@ -1,6 +1,8 @@
 using System.Net;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Tests;
 
@@ -79,6 +81,47 @@ public sealed class SecondFactorTests
         afterPassword.GetProperty("user").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null, "the password alone opens no session");
         code.StatusCode.Should().Be(HttpStatusCode.OK);
         afterCode.GetProperty("user").GetProperty("secondFactorUsed").GetBoolean().Should().BeTrue();
+    }
+
+    // Whoever knew the old password had five more minutes to finish with a code.
+    [Fact]
+    public async Task SecondFactor_WhenEverySessionWasEndedSinceThePassword_Answers401()
+    {
+        using var factory = new TidholdServerFactory();
+        await factory.CreateUserAsync(UserName);
+        using var owner = await SignedInSessionAsync(factory);
+        var (sharedKey, _) = await owner.EnableAuthenticatorAsync(Token);
+        using var other = await ApiSession.StartAsync(factory, Token);
+        (await other.SignInAsync(UserName, AccountSeeder.Password, Token)).Dispose();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<TidholdUser>>();
+            var user = await users.FindByNameAsync(UserName);
+            (await users.UpdateSecurityStampAsync(user ?? throw new InvalidOperationException("The account is missing."))).Succeeded.Should().BeTrue();
+        }
+
+        using var code = await other.PostAsync(
+            "/api/auth/sign-in/second-factor",
+            new { code = TotpCalculator.CodeFor(sharedKey, DateTimeOffset.UtcNow), rememberMe = false },
+            Token);
+
+        code.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Enable_WhenSentTwiceAtOnce_GivesOneSetOfRecoveryCodes()
+    {
+        using var factory = new TidholdServerFactory();
+        await factory.CreateUserAsync(UserName);
+        using var session = await SignedInSessionAsync(factory);
+        using var key = await session.PostAsync("/api/account/authenticator/key", body: null, Token);
+        var sharedKey = (await key.ReadJsonAsync(Token)).GetProperty("sharedKey").GetString() ?? string.Empty;
+        var body = new { currentPassword = AccountSeeder.Password, code = TotpCalculator.CodeFor(sharedKey, DateTimeOffset.UtcNow) };
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => session.PostAsync("/api/account/authenticator/enable", body, Token)));
+
+        answers.Count(answer => answer.StatusCode == HttpStatusCode.OK).Should().Be(1);
+        Array.ForEach(answers, answer => answer.Dispose());
     }
 
     [Fact]

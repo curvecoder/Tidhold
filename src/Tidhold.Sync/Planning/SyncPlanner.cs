@@ -17,8 +17,9 @@ internal static class SyncPlanner
         paths.UnionWith(snapshot.Remote.Keys);
         paths.UnionWith(snapshot.Agreed.Keys);
 
-        var blocked = FindUnavailable(snapshot);
         var clashes = FindClashes(snapshot);
+        var blocked = FindUnavailable(snapshot);
+        blocked.UnionWith(FindHeldFolders(snapshot));
         var planned = paths
             .Where(path => !IsAtOrBelow(path, blocked) && !IsBelow(path, clashes))
             .Select(path => Decide(path, snapshot))
@@ -34,6 +35,16 @@ internal static class SyncPlanner
 
     /// <summary>Whether an operation removes an entry from one side.</summary>
     public static bool IsDeletion(SyncOperation operation) => operation.Action is SyncAction.DeleteLocal or SyncAction.DeleteRemote;
+
+    /// <summary>
+    /// The folders of the computer whose name a file of the server takes, while they hold something left out or that cannot be
+    /// read. Under another name, what the user left out would no longer be recognised, and would be sent.
+    /// </summary>
+    public static IReadOnlyList<string> FindHeldFolders(SyncSnapshot snapshot)
+    {
+        var folders = FindClashes(snapshot).Where(path => snapshot.Local[path].Kind == EntryKind.Folder).ToHashSet(StringComparer.Ordinal);
+        return folders.Count == 0 ? [] : [.. FindUnavailable(snapshot).Concat(snapshot.LeftOut).SelectMany(Parents).Where(folders.Contains).Distinct(StringComparer.Ordinal)];
+    }
 
     // Nothing is known of what is at or below these paths.
     private static HashSet<string> FindUnavailable(SyncSnapshot snapshot)

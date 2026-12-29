@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using AwesomeAssertions;
+using Microsoft.Data.Sqlite;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.State;
 
@@ -24,6 +25,42 @@ public sealed class StatePathTests : IDisposable
     {
         _database.Dispose();
         _folder.Delete(recursive: true);
+    }
+
+    // The clock of the computer was years ahead during the last listing, then was put right.
+    [Fact]
+    public async Task Round_WhenTheLastListingIsInTheFuture_ReadsTheServerWhole()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Server.IsExact = true;
+        await fixture.RunAsync();
+        fixture.Database.ReplaceRemote(fixture.Database.ReadRemote(), fixture.Database.Cursor ?? string.Empty, DateTimeOffset.UtcNow.AddYears(4), []);
+        fixture.Server.Put("untold.txt", "the journal never told of it");
+
+        await fixture.RunAsync();
+
+        fixture.Read().Should().ContainKey("untold.txt");
+    }
+
+    // Nothing else could close it afterwards, and its link would stay in use until the end of the program.
+    [Fact]
+    public void Dispose_WhenTheDiskRefusesTheLastWrite_ClosesTheFile()
+    {
+        var place = Directory.CreateTempSubdirectory("tidhold-state-");
+        var file = Path.Combine(place.FullName, "sync.db");
+        var database = new SyncDatabase(file);
+        using (var other = new SqliteConnection($"Data Source={file};Pooling=False"))
+        {
+            other.Open();
+            using var command = other.CreateCommand();
+            command.CommandText = "DROP TABLE Facts";
+            command.ExecuteNonQuery();
+        }
+
+        var close = database.Dispose;
+
+        close.Should().NotThrow();
+        place.Delete(recursive: true);
     }
 
     [Fact]

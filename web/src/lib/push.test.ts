@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { describeError, type ApiClient } from './api'
-import { bytesOfKey, currentSubscription, deviceNameOf, forgetThisDevice, pushAvailability, subscribeThisDevice, unsubscribeThisDevice, type PushEnvironment } from './push'
+import { bytesOfKey, currentSubscription, deviceNameOf, dropForeignSubscription, forgetThisDevice, pushAvailability, subscribeThisDevice, unsubscribeThisDevice, type PushEnvironment } from './push'
 
 const ready: PushEnvironment = {
   serviceWorker: true,
@@ -53,7 +53,7 @@ describe('deviceNameOf', () => {
 describe('the subscription of this browser', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  function browserWith(subscription: { endpoint: string; unsubscribe: () => Promise<boolean> } | null, registered = true) {
+  function browserWith(subscription: { endpoint: string; unsubscribe: () => Promise<boolean> } | null, registered = true, permission = 'granted') {
     const registration = { pushManager: { getSubscription: () => Promise.resolve(subscription) } }
     vi.stubGlobal('navigator', {
       userAgent: 'Firefox/140 Windows',
@@ -65,7 +65,7 @@ describe('the subscription of this browser', () => {
     })
     const matchMedia = () => ({ matches: false })
     vi.stubGlobal('window', { Notification: {}, PushManager: {}, matchMedia })
-    vi.stubGlobal('Notification', { permission: 'granted' })
+    vi.stubGlobal('Notification', { permission })
   }
 
   it('is none, at once, in a browser without a service worker', async () => {
@@ -95,6 +95,29 @@ describe('the subscription of this browser', () => {
     await expect(forgetThisDevice(api)).rejects.toThrow('unreachable')
 
     expect(unsubscribe).toHaveBeenCalledOnce()
+  })
+
+  it('ends when signing out of a browser that blocks notifications', async () => {
+    const unsubscribe = vi.fn(() => Promise.resolve(true))
+    browserWith({ endpoint: 'https://push.example/1', unsubscribe }, true, 'denied')
+    const api = { get: () => Promise.resolve({ devices: [] }) } as unknown as ApiClient
+
+    await forgetThisDevice(api)
+
+    expect(unsubscribe).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['ends when it belongs to another account', 'https://push.example/other', 1],
+    ['stays when it belongs to the account', 'https://push.example/1', 0],
+  ])('%s', async (_, known, times) => {
+    const unsubscribe = vi.fn(() => Promise.resolve(true))
+    browserWith({ endpoint: 'https://push.example/1', unsubscribe })
+    const api = { get: () => Promise.resolve({ devices: [{ id: 1, endpoint: known }] }) } as unknown as ApiClient
+
+    await dropForeignSubscription(api)
+
+    expect(unsubscribe).toHaveBeenCalledTimes(times)
   })
 
   it('ends when turned off even though the server refuses', async () => {

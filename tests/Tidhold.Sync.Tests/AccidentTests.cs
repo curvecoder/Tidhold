@@ -7,6 +7,28 @@ namespace Tidhold.Sync.Tests;
 /// <summary>Restored backups, absent disks, power cuts and wrong clocks: what looks like a deletion without being one.</summary>
 public sealed class AccidentTests
 {
+    // Moved under the name of a conflict, what the user left out would no longer be recognised, and would be sent.
+    [Fact]
+    public async Task Round_WhenAFileTakesTheNameOfAFolderThatHoldsSomethingLeftOut_LeavesTheFolderAndTellsIt()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Folder.Excluded = ["projects/secret"];
+        fixture.Write("projects/plan.txt", "plan");
+        fixture.Write("projects/secret/key.txt", "private");
+        await fixture.RunAsync();
+        await fixture.RunAsync();
+        fixture.Server.Entries.Remove("projects/plan.txt");
+        fixture.Server.Entries.Remove("projects");
+        fixture.Server.Put("projects", "a file");
+
+        var result = await fixture.RunAsync();
+        await fixture.RunAsync();
+
+        result.Problems.Should().ContainSingle().Which.Path.Should().Be("projects");
+        fixture.Server.Entries.Keys.Should().NotContain(path => path.Contains("key.txt"));
+        File.Exists(fixture.PathOf("projects/secret/key.txt")).Should().BeTrue();
+    }
+
     [Fact]
     public async Task Round_WhenABackupOlderThanItsUploadsWasRestored_SendsThemAgain()
     {

@@ -136,6 +136,10 @@ It also refuses to write to a storage location whose disk is not mounted, which 
 
 Once it has begun to put files back, a restore goes on to its end, even if you press Ctrl+C or lose the connection.
 
+If it has to stop half-way, on a full disk for example, the server stays stopped. Files may be missing at that moment, and
+Tidhold Sync would take them for deleted. Correct the cause shown on the screen, then run the same `restore` command again
+before you restart the machine, since the server starts with it.
+
 Nothing is lost by a restore. What it replaces is moved to a `.tidhold-replaced-<time>` folder:
 
 - in the data folder, for the database (`tidhold.db` with its `-wal` and `-shm` files);

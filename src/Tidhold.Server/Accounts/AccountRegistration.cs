@@ -190,6 +190,8 @@ internal static partial class AccountRegistration
                     if (string.Equals(scheme, IdentityConstants.TwoFactorUserIdScheme, StringComparison.Ordinal))
                     {
                         cookie.ExpireTimeSpan = accounts.Value.SecondFactorTimeout;
+                        cookie.Events.OnSigningIn = PendingSignInStamp.AddAsync;
+                        cookie.Events.OnValidatePrincipal = PendingSignInStamp.CheckAsync;
                     }
                 });
         }

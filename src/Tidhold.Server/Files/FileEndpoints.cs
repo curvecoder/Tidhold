@@ -409,7 +409,9 @@ internal static partial class FileEndpoints
     {
         var (grant, relative, overwrite, versions, preconditions, followers, room) = target;
         var homePath = grant.HomePathOf(relative);
-        using var held = overwrite ? await versions.HoldAsync(grant.OwnerId, homePath, context.RequestAborted).ConfigureAwait(false) : null;
+        // On a disk without hard links, a replace leaves the name free for a moment: nothing may take it then, nor may the folder
+        // move or go between the last checks and the arrival of the file.
+        using var held = await followers.Paths.HoldAsync(grant.OwnerId, homePath, context.RequestAborted).ConfigureAwait(false);
 
         // Another save may have replaced the file while this body arrived. Under the hold, no other replace can come in between.
         if (!preconditions.IsEmpty && !preconditions.Allow(grant.FullPath))
@@ -417,7 +419,6 @@ internal static partial class FileEndpoints
             return WritePreconditions.Refusal();
         }
 
-        using var home = grant.OnlyEntry is null ? null : await followers.Paths.HoldAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
         if (await RefuseNowAsync(context, target, homePath).ConfigureAwait(false) is { } refusal)
         {
             return refusal;
@@ -431,22 +432,21 @@ internal static partial class FileEndpoints
             return QuotaUsedUp();
         }
 
-        KeptVersion? kept;
-        try
+        // Asked again after these waits: another program of the server may have written there. From here on, a name found free is
+        // not replaced either.
+        if (!preconditions.IsEmpty && !preconditions.Allow(grant.FullPath))
         {
-            kept = overwrite && File.Exists(grant.FullPath)
-                ? await versions.KeepAsync(grant, homePath, context.User.Identity?.Name ?? string.Empty, room, size, context.RequestAborted).ConfigureAwait(false)
-                : null;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Windows refuses to move a file another request is reading. A read-only file or a denied permission gives the same
-            // error and would repeat: the log tells them apart. The file is still in place.
-            LogReplaceRefused(logger, exception, relative.Value);
-            return Conflict("The file is being read. Try again in a moment.");
+            return WritePreconditions.Refusal();
         }
 
-        var result = Publish(staged, grant, relative, overwrite, logger);
+        var replaces = overwrite && File.Exists(grant.FullPath);
+        var (kept, isBeingRead) = replaces ? await KeepReplacedAsync(context, target, homePath, size, logger).ConfigureAwait(false) : (null, false);
+        if (isBeingRead)
+        {
+            return BeingRead();
+        }
+
+        var result = Publish(staged, grant, relative, replaces, logger);
         if (result is Created<FileEntry>)
         {
             // Counted at once, in place of what the upload held. A replaced file kept as a version still counts.
@@ -466,6 +466,21 @@ internal static partial class FileEndpoints
 
         await versions.TrimAsync(grant.OwnerId, homePath, CancellationToken.None).ConfigureAwait(false);
         return result;
+    }
+
+    private static async Task<(KeptVersion? Kept, bool IsBeingRead)> KeepReplacedAsync(HttpContext context, UploadTarget target, string homePath, long size, ILogger logger)
+    {
+        try
+        {
+            return (await target.Versions.KeepAsync(target.Grant, homePath, context.User.Identity?.Name ?? string.Empty, target.Room, size, context.RequestAborted).ConfigureAwait(false), false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Windows refuses to move a file another request is reading. A read-only file or a denied permission gives the same
+            // error and would repeat: the log tells them apart. The file is still in place.
+            LogReplaceRefused(logger, exception, target.Relative.Value);
+            return (null, true);
+        }
     }
 
     // The body may have taken long: a share is asked again, or what it no longer gives could still be written. A new file does not
@@ -523,7 +538,7 @@ internal static partial class FileEndpoints
             // Windows refuses to replace a file another request is reading (a download, a thumbnail). Linux allows it. The same
             // error comes from a read-only file or a denied permission, which would then repeat: the log tells them apart.
             LogReplaceRefused(logger, exception, relative.Value);
-            return Conflict("The file is being read. Try again in a moment.");
+            return BeingRead();
         }
 
         return TypedResults.Created($"/api/files/content?path={Uri.EscapeDataString(relative.Value)}", FileEntry.Of(new FileInfo(grant.FullPath)));
@@ -546,6 +561,10 @@ internal static partial class FileEndpoints
 
     private static IResult Conflict(string detail) =>
         TypedResults.Problem(detail, statusCode: StatusCodes.Status409Conflict, title: "The name is taken.");
+
+    // Not a conflict: the name is right, and a program that synchronises only has to try again later.
+    private static IResult BeingRead() =>
+        TypedResults.Problem("Try again in a moment.", statusCode: StatusCodes.Status423Locked, title: "The file is being read.");
 
     private static IResult Interrupted() =>
         TypedResults.Problem("The upload stopped before its end. Send the file again.", statusCode: StatusCodes.Status400BadRequest, title: "The upload was interrupted.");

@@ -63,6 +63,11 @@ internal static class PublicLinkDrop
             return visit.Page(context, StatusCodes.Status200OK, PublicLinkPageRenderer.Received(t, token, names));
         }
 
+        if (outcome.StatusCode == StatusCodes.Status404NotFound)
+        {
+            return visit.NotFound(context);
+        }
+
         var remaining = Math.Max(0, RemainingBytes(link) - outcome.CountedBytes);
         return visit.Page(context, outcome.StatusCode, PublicLinkPageRenderer.DropForm(t, token, PublicLinkPages.LinkName(link), remaining, t.T(outcome.Error ?? string.Empty)));
     }

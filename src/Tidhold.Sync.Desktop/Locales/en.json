@@ -146,6 +146,7 @@
     "inUse": "{0} is open in another program. Close it, then try again."
   },
   "reason": {
+    "heldFolder": "The server has a file of the same name, and this folder holds something you left out. Rename one of the two.",
     "cannotBeHeld": "It cannot be read, or its name is set aside or too close to another one.",
     "link": "It is a link to another place. Tidhold Sync does not follow links.",
     "name": "Its name is not allowed: a character, sometimes invisible, a word Windows keeps for itself, or its length. Rename it.",

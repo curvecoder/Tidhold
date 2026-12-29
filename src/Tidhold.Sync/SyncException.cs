@@ -19,4 +19,7 @@ public sealed class SyncException : Exception
 
     /// <summary>Whether the server refuses the file for its size. Only an administrator can change that.</summary>
     public bool IsTooLarge { get; init; }
+
+    /// <summary>Whether the server takes no more uploads for now, from any computer of the account.</summary>
+    public bool IsUploadLimit { get; init; }
 }

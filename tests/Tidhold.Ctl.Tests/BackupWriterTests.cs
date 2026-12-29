@@ -250,6 +250,28 @@ public sealed class BackupWriterTests
         Directory.EnumerateDirectories(destination).Should().BeEmpty();
     }
 
+    // The server accepts such a location: a copy that leaves it out must not look like a good one.
+    [Fact]
+    public async Task Write_WhenAStorageLocationIsItselfALink_CopiesWhatItLeadsTo()
+    {
+        using var fixture = new BackupFixture();
+        var real = fixture.PhotosRoot + "-disk";
+        Directory.Move(fixture.PhotosRoot, real);
+        try
+        {
+            FolderLink.Create(fixture.PhotosRoot, real);
+        }
+        catch (InvalidOperationException)
+        {
+            // A system that cannot create folder links cannot have one in the data either.
+            return;
+        }
+
+        await fixture.Writer.WriteAsync(Token);
+
+        File.Exists(Path.Combine(fixture.CopyFolder("20261223-033000"), "files", BackupFixture.PhotosLocation.ToString(), "ben", "beach.jpg")).Should().BeTrue();
+    }
+
     [Fact]
     public async Task Write_WhenAStorageLocationHoldsALink_SkipsItWithoutFollowingIt()
     {

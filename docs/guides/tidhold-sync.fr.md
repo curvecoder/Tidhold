@@ -240,13 +240,16 @@ L'écran **À vérifier** réunit trois situations :
 - **Suppressions en attente.** Beaucoup de fichiers ont disparu d'un coup, ou un fichier que vous synchronisez seul.
   Tidhold Sync s'arrête et vous demande quoi faire, comme expliqué plus bas.
 - **Non synchronisés.** Ces fichiers sont rangés par dossier. Ouvrez un dossier pour voir la raison sous le nom de chaque
-  fichier. Le plus souvent, il est ouvert dans un autre programme ou le disque est plein. Trois cas demandent une explication :
+  fichier. Le plus souvent, il est ouvert dans un autre programme ou le disque est plein. Quatre cas demandent une explication :
   - **Un lien vers un autre emplacement.** Tidhold Sync ne suit pas les liens symboliques. Le fichier vers lequel le lien
     pointe est synchronisé s'il se trouve lui aussi dans le dossier.
   - **Un nom avec des caractères non permis.** Certains ne se voient pas, par exemple quand une étoile ou un accent a été
     mal converti. Renommez le fichier et il partira à la synchronisation suivante.
   - **Un fichier trop gros.** Tidhold refuse par défaut les fichiers de plus de 10 Gio. Un administrateur peut relever
     `Tidhold:Files:MaximumUploadBytes` dans les réglages.
+  - **Un dossier qui porte le nom d'un fichier du serveur.** Ce dossier contient aussi des éléments que vous avez exclus.
+    Tidhold Sync ne le renomme pas tout seul, car ces éléments pourraient alors partir vers le serveur. Renommez le dossier
+    ou le fichier.
 
 ### Exclure ou ignorer des fichiers non synchronisés
 

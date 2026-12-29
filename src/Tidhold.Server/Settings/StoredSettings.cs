@@ -19,6 +19,7 @@ internal sealed class StoredSettings(IConfiguration configuration)
 
     private readonly ConcurrentDictionary<string, string> _changedSinceStart = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _tokenLock = new();
+    private readonly SemaphoreSlim _changing = new(1, 1);
     private ConcurrentDictionary<string, string>? _values;
     private CancellationTokenSource _changes = new();
 
@@ -37,6 +38,23 @@ internal sealed class StoredSettings(IConfiguration configuration)
         lock (_tokenLock)
         {
             return new CancellationChangeToken(_changes.Token);
+        }
+    }
+
+    /// <summary>
+    /// Runs one change at a time, from its checks to its end: two settings that depend on each other, each right with the other as
+    /// it was, could be stored together, and the server would not start again.
+    /// </summary>
+    public async Task<T> ChangeAsync<T>(Func<Task<T>> change, CancellationToken cancellationToken)
+    {
+        await _changing.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await change().ConfigureAwait(false);
+        }
+        finally
+        {
+            _changing.Release();
         }
     }
 

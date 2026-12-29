@@ -40,7 +40,7 @@ public sealed class SyncRunnerTests
         var running = runner.RunAsync(stop.Token);
         await UntilAsync(() => last == SyncState.UpToDate);
         var backup = fixture.BackUp();
-        Directory.Delete(fixture.Root, recursive: true);
+        fixture.DeleteRoot();
 
         // Linux does not tell that the watched folder itself went: the next round finds out, within the interval.
         runner.Signal();
@@ -64,7 +64,7 @@ public sealed class SyncRunnerTests
     {
         using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, RetryDelay = TimeSpan.FromMilliseconds(100) });
         var backup = fixture.BackUp();
-        Directory.Delete(fixture.Root, recursive: true);
+        fixture.DeleteRoot();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var last = SyncState.Starting;
         var running = Runner(fixture, status => last = status.State).RunAsync(stop.Token);

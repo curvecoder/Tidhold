@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { forgetThisDevice } from './lib/push'
+  import { dropForeignSubscription, forgetThisDevice } from './lib/push'
   import { LazyPart } from './lib/lazy.svelte'
 
   // The files and sign-in screens come with the first page. The others are fetched the first time they open, each in its
@@ -290,6 +290,7 @@
     endChecked = false
     await refresh()
     go({ name: 'home' })
+    dropForeignSubscription(api).catch((error: unknown) => console.warn('The notifications of this browser could not be checked.', error))
   }
 
   async function signOut() {

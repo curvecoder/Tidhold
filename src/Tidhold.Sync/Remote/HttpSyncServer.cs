@@ -133,7 +133,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         }
 
         await RefuseAsync(response, limit).ConfigureAwait(false);
-        var shares = await limit.RunAsync(token => response.Content.ReadFromJsonAsync<List<ListedShare>>(token)).ConfigureAwait(false) ?? [];
+        var shares = await limit.RunAsync(token => ReadBodyAsync<List<ListedShare>>(response, token)).ConfigureAwait(false) ?? [];
         return [.. shares.Select(share => new RemoteShare(share.Id, PlainText.Of(share.Name), PlainText.Of(share.Owner), Same(share.Right, ReadRight), share.IsFile))];
     }
 
@@ -204,7 +204,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         await RefuseAsync(response, limit).ConfigureAwait(false);
         var length = await limit.RunAsync(async token =>
         {
-            var body = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+            var body = new ReceivedStream(await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false));
             var file = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 0, FileOptions.Asynchronous);
             await using (file.ConfigureAwait(false))
             {
@@ -238,7 +238,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
         return await limit.RunAsync(async token =>
         {
-            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false));
+            using var reader = new StreamReader(new ReceivedStream(await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false)));
             return await ContentComparison.ReadAsync(reader, tag, file, _settings.TransferBufferBytes, limit, token).ConfigureAwait(false);
         }).ConfigureAwait(false);
     }
@@ -345,14 +345,8 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
                 return null;
             }
 
-            // Without a time to wait, it is not the limit of requests: too many files are half sent. The others can go on.
-            if (response.StatusCode == HttpStatusCode.TooManyRequests && response.Headers.RetryAfter is null)
-            {
-                throw new SyncException(await limit.RunAsync(token => ReadReasonAsync(response, token)).ConfigureAwait(false));
-            }
-
-            await RefuseAsync(response, limit).ConfigureAwait(false);
-            state = await limit.RunAsync(token => response.Content.ReadFromJsonAsync<PartState>(token)).ConfigureAwait(false) ?? throw new SyncException("The server began an upload without saying which.");
+            await RefuseUploadAsync(response, limit).ConfigureAwait(false);
+            state = await limit.RunAsync(token => ReadBodyAsync<PartState>(response, token)).ConfigureAwait(false) ?? throw new SyncException("The server began an upload without saying which.");
             _uploads.Remember(path, state.Id, stamp);
         }
 
@@ -394,7 +388,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         }
 
         await RefuseAsync(response, limit).ConfigureAwait(false);
-        return await limit.RunAsync(token => response.Content.ReadFromJsonAsync<PartState>(token)).ConfigureAwait(false);
+        return await limit.RunAsync(token => ReadBodyAsync<PartState>(response, token)).ConfigureAwait(false);
     }
 
     private async Task<PartState> SendPartAsync(FileInfo file, string stamp, PartState state, CancellationToken cancellationToken)
@@ -409,10 +403,10 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         // 409 says where the server stands, when the answer to an earlier part was lost.
         if (response.StatusCode != HttpStatusCode.Conflict)
         {
-            await RefuseAsync(response, limit).ConfigureAwait(false);
+            await RefuseUploadAsync(response, limit).ConfigureAwait(false);
         }
 
-        var next = await limit.RunAsync(token => response.Content.ReadFromJsonAsync<PartState>(token)).ConfigureAwait(false);
+        var next = await limit.RunAsync(token => ReadBodyAsync<PartState>(response, token)).ConfigureAwait(false);
         return next is not null && next.Received != state.Received ? next : throw new SyncException("The server does not go on with the upload.");
 
         HttpRequestMessage MakeRequest()
@@ -503,8 +497,17 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
             return null;
         }
 
-        await RefuseAsync(response, limit).ConfigureAwait(false);
+        await RefuseUploadAsync(response, limit).ConfigureAwait(false);
         return response.Headers.ETag is { IsWeak: false } tag ? tag.Tag : throw new SyncException("The server took the file without giving its tag.");
+    }
+
+    private static async Task<T?> ReadBodyAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = new ReceivedStream(await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false));
+        await using (body.ConfigureAwait(false))
+        {
+            return await JsonSerializer.DeserializeAsync<T>(body, JsonSerializerOptions.Web, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     // Read within the limit, which also turns an answer that makes no sense into an unavailable server.
@@ -513,7 +516,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
         using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, address), limit, mayWait).ConfigureAwait(false);
         await RefuseAsync(response, limit).ConfigureAwait(false);
-        return await limit.RunAsync(async token => read(await response.Content.ReadFromJsonAsync<JsonElement>(token).ConfigureAwait(false))).ConfigureAwait(false);
+        return await limit.RunAsync(async token => read(await ReadBodyAsync<JsonElement>(response, token).ConfigureAwait(false))).ConfigureAwait(false);
     }
 
     // When the server limits the requests, the same one is made again after the time it asks for. Giving the round up would
@@ -548,6 +551,18 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         }
 
         return asked < _settings.RoundInterval ? asked : _settings.RoundInterval;
+    }
+
+    // Without a time to wait, it is not the limit of requests: too many files are half sent, or on their way from other
+    // computers. The downloads and the deletions can go on.
+    private async Task RefuseUploadAsync(HttpResponseMessage response, IdleLimit limit)
+    {
+        if (response.StatusCode == HttpStatusCode.TooManyRequests && response.Headers.RetryAfter is null)
+        {
+            throw new SyncException(await limit.RunAsync(token => ReadReasonAsync(response, token)).ConfigureAwait(false)) { IsUploadLimit = true };
+        }
+
+        await RefuseAsync(response, limit).ConfigureAwait(false);
     }
 
     // Turns a refusal into what it stops: one entry, or the whole round.
@@ -599,7 +614,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
         try
         {
-            var problem = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken).ConfigureAwait(false);
+            var problem = await ReadBodyAsync<JsonElement>(response, cancellationToken).ConfigureAwait(false);
             return problem.TryGetProperty("title", out var title) && title.GetString() is { Length: > 0 } text ? PlainText.Of(text) : fallback;
         }
         catch (JsonException)

@@ -55,6 +55,11 @@ internal sealed partial class SettingsEditor(
             return [$"This duration cannot be longer than {days} days."];
         }
 
+        return await stored.ChangeAsync(() => CheckAndSaveAsync(database, setting, parsed, text, by, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<string>> CheckAndSaveAsync(TidholdDbContext database, SettingDescriptor setting, object? parsed, string text, string by, CancellationToken cancellationToken)
+    {
         var failures = (IReadOnlyList<string>)(ValidateMethod.MakeGenericMethod(setting.OptionsType).Invoke(this, [setting, parsed]) ?? Array.Empty<string>());
         if (failures.Count > 0)
         {
@@ -71,7 +76,10 @@ internal sealed partial class SettingsEditor(
     /// Gives a setting back to the settings file or to its default. Returns the reasons it was refused, empty when done: the
     /// value of the file may not go with another value changed in the administration, and the server would not start again.
     /// </summary>
-    public async Task<IReadOnlyList<string>> ResetAsync(TidholdDbContext database, SettingDescriptor setting, string by, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<string>> ResetAsync(TidholdDbContext database, SettingDescriptor setting, string by, CancellationToken cancellationToken) =>
+        stored.ChangeAsync(() => CheckAndResetAsync(database, setting, by, cancellationToken), cancellationToken);
+
+    private async Task<IReadOnlyList<string>> CheckAndResetAsync(TidholdDbContext database, SettingDescriptor setting, string by, CancellationToken cancellationToken)
     {
         var configured = ConfiguredOfMethod.MakeGenericMethod(setting.OptionsType).Invoke(this, [setting]);
         var failures = (IReadOnlyList<string>)(ValidateMethod.MakeGenericMethod(setting.OptionsType).Invoke(this, [setting, configured]) ?? Array.Empty<string>());

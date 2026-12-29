@@ -84,7 +84,7 @@ public sealed class WatchedRoundTests
     [Fact]
     public async Task Run_WhenTheMissingFilesComeBack_AsksNoMore()
     {
-        using var fixture = await WatchedAsync(new SyncSettings { SettleTime = TimeSpan.Zero, MaximumDeletions = 1 }, "a", "b", "c");
+        using var fixture = await WatchedAsync(new SyncSettings { SettleTime = TimeSpan.Zero, RestFactor = 0, MaximumDeletions = 1 }, "a", "b", "c");
         var away = Directory.CreateDirectory(fixture.Root + "-away").FullName;
         foreach (var name in new[] { "a", "b", "c" })
         {
@@ -169,7 +169,7 @@ public sealed class WatchedRoundTests
     [Fact]
     public async Task Run_WhenDeletionsStillWait_AsksAgainWithoutDoingAnything()
     {
-        using var fixture = await WatchedAsync(new SyncSettings { SettleTime = TimeSpan.Zero, MaximumDeletions = 1 }, "a", "b", "c");
+        using var fixture = await WatchedAsync(new SyncSettings { SettleTime = TimeSpan.Zero, RestFactor = 0, MaximumDeletions = 1 }, "a", "b", "c");
         foreach (var name in new[] { "a", "b", "c" })
         {
             File.Delete(fixture.PathOf(name));

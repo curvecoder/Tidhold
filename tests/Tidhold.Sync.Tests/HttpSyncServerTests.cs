@@ -391,6 +391,62 @@ public sealed class HttpSyncServerTests
         new FileInfo(target).Length.Should().BeLessThan(1_000_000);
     }
 
+    // The connection is reset in the middle: nothing is wrong with the disk of the user.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnyAnswer_WhenTheConnectionIsReset_IsTheNetworkAndNotTheDisk(bool isDownload)
+    {
+        using var fixture = new EngineFixture();
+        using var handler = new AnsweringHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new ResetStream()) { Headers = { ContentType = new("application/json") } } });
+        using var server = Server(handler, fixture);
+        Func<Task> read = isDownload
+            ? async () => _ = await server.DownloadAsync("a.txt", "\"10-a\"", fixture.PathOf("a.part"), Token)
+            : async () => _ = await server.ReadChangesAsync("1", Token);
+
+        (await read.Should().ThrowAsync<ServerUnavailableException>()).Which.Problem.Should().Be(ServerProblem.Unreachable);
+    }
+
+    // Four large files already on their way from other computers must not stop everything else.
+    [Theory]
+    [InlineData(1024)]
+    [InlineData(1)]
+    public async Task Round_WhenTheServerTakesNoMoreUploads_TriesOneAndGoesOnWithTheRest(int partsFrom)
+    {
+        using var fixture = new EngineFixture(settings: new SyncSettings { SettleTime = TimeSpan.Zero, PartsFromBytes = partsFrom });
+        var uploads = 0;
+        fixture.Server.Put("there.txt", "to download");
+        fixture.Server.Uploading = async () =>
+        {
+            uploads++;
+            using var handler = new AnsweringHandler(request => request.Method == HttpMethod.Post
+                ? Answer(HttpStatusCode.OK, "application/json", $$"""{"id":"{{Guid.NewGuid()}}","received":0,"size":3,"maximumPartBytes":100}""")
+                : Answer(HttpStatusCode.TooManyRequests, "application/problem+json", """{"title":"Too many uploads at once."}"""));
+            using var server = Server(handler, fixture);
+            return await server.UploadAsync("a.txt", new FileInfo(fixture.PathOf("a.txt")), string.Empty, Token);
+        };
+        fixture.Write("a.txt", "one");
+        fixture.Write("b.txt", "two");
+        fixture.Write("c.txt", "six");
+
+        var result = await fixture.RunAsync();
+
+        uploads.Should().Be(1);
+        result.Problems.Should().ContainSingle().Which.Path.Should().Be("a.txt");
+        fixture.Read().Should().ContainKey("there.txt");
+        fixture.Server.Uploading = null;
+        await fixture.RunAsync();
+        fixture.Server.Entries.Should().ContainKeys("a.txt", "b.txt", "c.txt");
+    }
+
+    private sealed class ResetStream : MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            throw new IOException("Unable to read data from the transport connection.");
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+    }
+
     private static HttpSyncServer Server(HttpMessageHandler handler, EngineFixture fixture, ITransferMeter? meter = null, Guid? share = null) =>
         new(handler, new Uri("https://cloud.example.org/"), "ana", "password", fixture.Settings, fixture.Database, meter ?? fixture.Meter) { Share = share };
 

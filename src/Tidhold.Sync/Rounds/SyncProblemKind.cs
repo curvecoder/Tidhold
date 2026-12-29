@@ -26,4 +26,7 @@ internal enum SyncProblemKind
 
     /// <summary>It was changed or added here, in a share whose owner lets the user read only.</summary>
     ReadOnly,
+
+    /// <summary>A folder that holds something left out, while the server has a file of its name.</summary>
+    HeldFolder,
 }

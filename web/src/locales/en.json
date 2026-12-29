@@ -1344,6 +1344,8 @@
   "server.too-many-searches": "Too many searches.",
   "server.too-many-searches-at-once": "Too many searches at once.",
   "server.too-many-uploads-at-once": "Too many uploads at once.",
+  "server.the-account-was-changed-meanwhile-reload-the": "The account was changed meanwhile. Reload the page, then try again.",
+  "server.the-file-is-being-read": "The file is being read.",
   "server.turn-the-authenticator-app-off-before-setting": "Turn the authenticator app off before setting up a new one.",
   "server.type-between-and-characters": "Type between {directoryQueryMinimumLength} and {directoryQueryMaximumLength} characters.",
   "server.wait-a-moment-before-searching-again": "Wait a moment before searching again.",

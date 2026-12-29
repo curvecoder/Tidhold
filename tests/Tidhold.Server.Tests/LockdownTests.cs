@@ -245,6 +245,26 @@ public sealed class LockdownTests
         state.GetProperty("user").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
+    [Theory]
+    [InlineData("disable")]
+    [InlineData("second-factors/reset")]
+    [InlineData("")]
+    public async Task Account_WhenDisabledResetOrDeleted_RefusesItsSessionsOnTheirFirstRequest(string action)
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Accounts:SessionValidationInterval"] = "00:05:00" });
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+
+        using var done = action.Length == 0
+            ? await administrator.DeleteAsync($"/api/admin/users/{ana.UserId}", Token)
+            : await administrator.PostAsync($"/api/admin/users/{ana.UserId}/{action}", body: null, Token);
+        var state = await ana.Api.GetStateAsync(Token);
+
+        done.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        state.GetProperty("user").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
     [Fact]
     public async Task StartRequest_WhenTheFileWasNotWrittenByRoot_RefusesItAndChangesNothing()
     {

@@ -3,7 +3,8 @@ namespace Tidhold.Ctl.Backups;
 /// <summary>
 /// The part of a restore that root runs (ADR 0050): it refuses a copy that failed its check before anything stops, stops
 /// the server, has <see cref="BackupRestorer"/> put the copy back as the service account, then starts the server and checks
-/// /health/ready as an update does. The server is started again even when the restore failed.
+/// /health/ready as an update does. The server is started again when the restore failed before it changed anything. Stopped
+/// half-way, it leaves files missing, which the programs that synchronise would take for deleted: the server stays stopped.
 /// </summary>
 internal sealed class RestoreCoordinator(
     ReleaseLayout layout,
@@ -13,6 +14,12 @@ internal sealed class RestoreCoordinator(
     IServiceAccountRunner runner,
     TextWriter output)
 {
+    /// <summary>What <c>restore-files</c> returns when it stopped after it began to put the copy back.</summary>
+    public const int HalfWayExitCode = 3;
+
+    // Done, refused, or called with the wrong options: in each case the files are those of one moment.
+    private static readonly int[] WholeExitCodes = [0, 1, 2];
+
     public async Task<bool> RestoreAsync(string name, bool force, CancellationToken cancellationToken)
     {
         using var held = layout.TryLock();
@@ -21,14 +28,9 @@ internal sealed class RestoreCoordinator(
             return await FailAsync("Another tidholdctl operation is running. Nothing was changed.").ConfigureAwait(false);
         }
 
-        if (catalog.Find(name) is not { } copy)
+        if (WhyNotRestorable(name, force) is { } reason)
         {
-            return await FailAsync($"There is no copy named {name}. Run tidholdctl backup --list to see the copies.").ConfigureAwait(false);
-        }
-
-        if (!copy.Passed && !force)
-        {
-            return await FailAsync($"The copy {name} did not pass its check, or has no manifest. Nothing was changed. Run tidholdctl backup --list to see why, and give --force to restore it anyway.").ConfigureAwait(false);
+            return await FailAsync(reason).ConfigureAwait(false);
         }
 
         // Not interrupted: a stop given up half-way would leave the server down.
@@ -42,20 +44,27 @@ internal sealed class RestoreCoordinator(
         }
 
         string[] arguments = force ? ["restore-files", name, "--force"] : ["restore-files", name];
-        bool restored;
-        bool running;
+        var running = false;
+        int? code = null;
         try
         {
             // Not interrupted either: the server would start on a mix of the files it had and the restored ones.
-            restored = await runner.RunAsync(arguments, CancellationToken.None).ConfigureAwait(false) == 0;
+            code = await runner.RunAsync(arguments, CancellationToken.None).ConfigureAwait(false);
         }
         finally
         {
-            // The server starts again whatever happened.
-            running = await StartAsync(CancellationToken.None).ConfigureAwait(false);
+            if (code is null || WholeExitCodes.Contains(code.Value))
+            {
+                running = await StartAsync(CancellationToken.None).ConfigureAwait(false);
+            }
         }
 
-        if (!restored)
+        if (!WholeExitCodes.Contains(code.Value))
+        {
+            return await FailAsync($"The restore of {name} stopped half-way: the lines above say why. The server stays stopped, because files may be missing. Correct the cause, then run the same command again.").ConfigureAwait(false);
+        }
+
+        if (code != 0)
         {
             var state = running ? "The server was started again." : "The server does not answer: read its journal (journalctl -u tidhold).";
             return await FailAsync($"The restore of {name} failed: the lines above say why. {state}").ConfigureAwait(false);
@@ -69,6 +78,13 @@ internal sealed class RestoreCoordinator(
         await output.WriteLineAsync($"Copy {name} restored. The server is running.").ConfigureAwait(false);
         return true;
     }
+
+    private string? WhyNotRestorable(string name, bool force) => catalog.Find(name) switch
+    {
+        null => $"There is no copy named {name}. Run tidholdctl backup --list to see the copies.",
+        { Passed: false } when !force => $"The copy {name} did not pass its check, or has no manifest. Nothing was changed. Run tidholdctl backup --list to see why, and give --force to restore it anyway.",
+        _ => null,
+    };
 
     private async Task<bool> StartAsync(CancellationToken cancellationToken)
     {

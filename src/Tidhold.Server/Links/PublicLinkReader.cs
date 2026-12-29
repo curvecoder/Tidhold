@@ -18,12 +18,21 @@ internal sealed class PublicLinkReader(TidholdDbContext database, TimeProvider c
             return null;
         }
 
-        var now = clock.GetUtcNow();
-        return await database.PublicLinks.AsNoTracking()
-            .Where(link => link.TokenHash == hash && link.ExpiresAt > now && database.Users.Any(user => user.Id == link.OwnerId && !user.IsDisabled)
-                && !database.Lockdowns.Any())
+        return await OpenLinks()
+            .Where(link => link.TokenHash == hash)
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>Whether a link found earlier would still be found, for the same entry.</summary>
+    public Task<bool> IsStillOpenAsync(PublicLink found, CancellationToken cancellationToken) =>
+        OpenLinks().AnyAsync(link => link.Id == found.Id && link.Path == found.Path, cancellationToken);
+
+    private IQueryable<PublicLink> OpenLinks()
+    {
+        var now = clock.GetUtcNow();
+        return database.PublicLinks.AsNoTracking()
+            .Where(link => link.ExpiresAt > now && database.Users.Any(user => user.Id == link.OwnerId && !user.IsDisabled) && !database.Lockdowns.Any());
     }
 
     /// <summary>Counts one download, and false when the limit is reached. One statement, so that parallel downloads cannot pass it.</summary>

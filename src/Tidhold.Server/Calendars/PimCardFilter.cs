@@ -46,6 +46,16 @@ internal sealed record PimPropertyFilter(string Name, bool MustBeAbsent, bool Al
 /// </summary>
 internal sealed record PimCardFilter(bool AllOf, IReadOnlyList<PimPropertyFilter> Properties)
 {
+    /// <summary>
+    /// Most conditions one query may hold. Each one reads every property of every card, and address books ask for a few: a name,
+    /// an address, a number.
+    /// </summary>
+    private const int MostConditions = 100;
+
+    /// <summary>Whether the filter holds more conditions than the server applies.</summary>
+    public static bool IsTooLong(XElement? filter) =>
+        filter is not null && filter.Elements(CardDav + "prop-filter").Sum(property => 1 + property.Elements(CardDav + "text-match").Count()) > MostConditions;
+
     /// <summary>The filter of the element, or one that keeps every card when the query has none.</summary>
     public static PimCardFilter Read(XElement? filter)
     {

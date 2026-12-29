@@ -140,7 +140,7 @@ try
             await services.GetRequiredService<BackupRestorer>().RestoreAsync(command.Copy ?? string.Empty, command.Force, stop.Token).ConfigureAwait(false),
         _ => await ShowStatusAsync(deployer, stop.Token).ConfigureAwait(false),
     };
-    return succeeded ? 0 : 1;
+    return ExitCodeOf(succeeded, services);
 }
 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 {
@@ -153,6 +153,17 @@ catch (OperationCanceledException) when (stop.IsCancellationRequested)
 {
     await services.GetRequiredService<TextWriter>().WriteLineAsync("Interrupted. Run tidholdctl status to see where it stands.").ConfigureAwait(false);
     return 1;
+}
+
+// Root must know that the files are a mix of two moments: it then leaves the server stopped.
+int ExitCodeOf(bool succeeded, ServiceProvider services)
+{
+    if (command.Verb == ControlVerb.RestoreFiles && services.GetRequiredService<BackupRestorer>().StoppedHalfWay)
+    {
+        return RestoreCoordinator.HalfWayExitCode;
+    }
+
+    return succeeded ? 0 : 1;
 }
 
 async Task<int> OrInterruptedAsync(Func<Task<int>> work)

@@ -141,14 +141,10 @@ export async function subscribeThisDevice(api: ApiClient, publicKey: string): Pr
 
 /**
  * Run before signing out: a shared or lost computer must not keep showing the account's messages. Does nothing in a
- * browser without push or without a subscription.
+ * browser without push or without a subscription. One that blocks notifications may allow them again later.
  */
 export async function forgetThisDevice(api: ApiClient): Promise<void> {
-  if (pushAvailability(currentEnvironment()) !== 'ready') {
-    return
-  }
-
-  const subscription = await currentSubscription()
+  const subscription = await subscriptionWherePossible()
   if (subscription === null) {
     return
   }
@@ -163,6 +159,27 @@ export async function forgetThisDevice(api: ApiClient): Promise<void> {
   } finally {
     await subscription.unsubscribe()
   }
+}
+
+/**
+ * Run after signing in: a session that ended by itself leaves the browser subscribed for its account, which may be of
+ * someone else. The messages of that account must not show to the person who signs in now.
+ */
+export async function dropForeignSubscription(api: ApiClient): Promise<void> {
+  const subscription = await subscriptionWherePossible()
+  if (subscription === null) {
+    return
+  }
+
+  const { devices } = await api.get<PushState>(pushPath)
+  if (!devices.some((device) => device.endpoint === subscription.endpoint)) {
+    await subscription.unsubscribe()
+  }
+}
+
+async function subscriptionWherePossible(): Promise<PushSubscription | null> {
+  const availability = pushAvailability(currentEnvironment())
+  return availability === 'ready' || availability === 'denied' ? currentSubscription() : null
 }
 
 /** Stops notifications on this browser, at the push service and on the server. */

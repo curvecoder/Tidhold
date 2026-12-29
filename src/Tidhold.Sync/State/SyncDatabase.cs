@@ -409,12 +409,22 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
             return;
         }
 
-        if (!WasCutShort)
+        try
         {
-            WriteFact(RunningKey, value: null);
+            if (!WasCutShort)
+            {
+                WriteFact(RunningKey, value: null);
+            }
         }
-
-        _connection.Dispose();
+        catch (SqliteException)
+        {
+            // A disk that is full or gone. The next start takes this stop for a power cut, and deletes nothing at its first
+            // round. The file must be closed all the same, or the link would stay in use until the program ends.
+        }
+        finally
+        {
+            _connection.Dispose();
+        }
     }
 
     // Between which paths everything below one sorts: "0" is the character after "/". Asked this way, the database goes

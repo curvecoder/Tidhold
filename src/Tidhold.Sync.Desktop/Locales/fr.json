@@ -146,6 +146,7 @@
     "inUse": "{0} est ouvert dans un autre programme. Fermez-le, puis recommencez."
   },
   "reason": {
+    "heldFolder": "Le serveur a un fichier du même nom, et ce dossier contient des éléments exclus. Renommez l'un des deux.",
     "cannotBeHeld": "Il est illisible, ou son nom est réservé ou trop proche d'un autre.",
     "link": "C'est un lien vers un autre emplacement. Tidhold Sync ne suit pas les liens.",
     "name": "Son nom n'est pas permis : caractère interdit, parfois invisible, mot réservé par Windows ou nom trop long. Renommez-le.",

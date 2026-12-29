@@ -860,6 +860,41 @@ public sealed class SyncFolderLinksTests : IDisposable
         File.WriteAllText(PathOf(path), content);
     }
 
+    // The keyring refuses, or the user gives up: the state must still be about the folder the profile names.
+    [Fact]
+    public async Task Change_WhenItIsGivenUpAtTheEnd_LeavesTheLinkAsItWas()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        Write("main/a.txt", "one");
+        await RunAsync(linker, "main");
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var stopped = new ProfileLinker(Places, new SyncSettings { SettleTime = TimeSpan.Zero }, _ => new StoppingHandler(factory.Server.CreateHandler(), stop), NullLoggerFactory.Instance, release: null);
+        var change = () => stopped.ChangeAsync("main", new FolderPair(PathOf("elsewhere"), "New", []), stop.Token);
+
+        await change.Should().ThrowAsync<OperationCanceledException>();
+        var status = await RunAsync(linker, "main");
+
+        status.State.Should().Be(SyncState.UpToDate);
+    }
+
+    /// <summary>Gives up once the folder is made in Tidhold, which is the last request of a change.</summary>
+    private sealed class StoppingHandler(HttpMessageHandler inner, CancellationTokenSource stop) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = await base.SendAsync(request, cancellationToken);
+            if (string.Equals(request.Method.Method, "MKCOL", StringComparison.Ordinal))
+            {
+                // Once the answer was read.
+                stop.CancelAfter(TimeSpan.Zero);
+            }
+
+            return response;
+        }
+    }
+
     private async Task<ProfileLinker> ConnectAsync(TidholdServerFactory factory, ShareTestSession ana, string remoteFolder = "", string userName = "ana")
     {
         var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
