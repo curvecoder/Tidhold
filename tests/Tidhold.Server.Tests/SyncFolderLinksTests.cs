@@ -887,11 +887,23 @@ public sealed class SyncFolderLinksTests : IDisposable
             var response = await base.SendAsync(request, cancellationToken);
             if (string.Equals(request.Method.Method, "MKCOL", StringComparison.Ordinal))
             {
-                // Once the answer was read.
-                stop.CancelAfter(TimeSpan.Zero);
+                response.Content = new StoppingContent(stop);
             }
 
             return response;
+        }
+    }
+
+    /// <summary>Gives up as soon as the answer was read and let go, whatever the speed of the computer.</summary>
+    private sealed class StoppingContent(CancellationTokenSource stop) : ByteArrayContent([])
+    {
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing)
+            {
+                stop.Cancel();
+            }
         }
     }
 
