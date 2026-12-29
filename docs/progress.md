@@ -569,4 +569,3 @@
 - Reviewed by Antigravity: no file lost or wrongly deleted. Five states where the new reading decided otherwise than the former one were corrected, each with a test. The most serious sent a folder the user had left out, after a rename among many files alike. The random states were widened, and 84,000 of them gave no difference.
 - Left as it was before this lot: if the program is cut in the instant after an accident was dealt with, and before the choice of a renamed folder is saved, that choice is lost.
 - Lot T85, decided by the maintainer: the processor draws the window, and a setting gives it back to the graphics card (ADR 0075). About 85 MB at rest on the same folder. The pages look the same, moving content is a little less smooth.
-- The 0.18.0 trial data for these measurements are in `%LOCALAPPDATA%/Temp/tidhold-ram`, outside the project.
