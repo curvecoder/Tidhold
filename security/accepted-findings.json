@@ -14,6 +14,12 @@
     {
       "tool": "zap",
       "id": "40018",
+      "where": "/api/files/versions?path=",
+      "reason": "False positive. The route answers 404 when no file has that exact name, and the scan uploads files with such names during the same run, so one of the two boolean probes can name an existing file and the other not. The path reaches the database as a parameter only. Replayed with files named after the payloads: List_WhenTheNameLooksLikeSql_AnswersForTheFileOfThatExactName. Seen once, in the run of 2026-12-29 on 0.19.0."
+    },
+    {
+      "tool": "zap",
+      "id": "40018",
       "where": "/api/files?path=",
       "reason": "False positive. DELETE /api/files removes the file the path names, so the first request of the scan deletes it and every later one answers 404: the two boolean probes compare a deletion with a 404, not two SQL results. The path never reaches SQL, the server has no raw SQL and EF Core parameterises every query."
     },

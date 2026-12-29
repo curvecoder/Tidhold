@@ -36,6 +36,25 @@ public sealed class FileVersionTests
         (await ContentAsync(ana, "notes.txt")).Should().Equal(2, 2);
     }
 
+    [Theory]
+    [InlineData("path AND 1=1")]
+    [InlineData("path' OR '1'='1")]
+    [InlineData("path' UNION SELECT 1 --")]
+    public async Task List_WhenTheNameLooksLikeSql_AnswersForTheFileOfThatExactName(string name)
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("path", [1]);
+        await ReplaceAsync(ana, "path", [2, 2]);
+        var address = $"/api/files/versions?path={Uri.EscapeDataString(name)}";
+
+        using var absent = await ana.Api.Client.GetAsync(address, Token);
+        await ana.UploadFileAsync(name, [3]);
+
+        absent.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await VersionsAsync(ana, name)).GetProperty("versions").EnumerateArray().Should().BeEmpty("only the file named path has one");
+    }
+
     [Fact]
     public async Task KeepAsync_BeforeTheNewContentComes_LeavesTheFileInItsPlace()
     {

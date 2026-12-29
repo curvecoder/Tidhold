@@ -5,20 +5,20 @@
 Cette page présente ce que les tests de sécurité de Tidhold ont trouvé, et ce qu'ils ne permettent pas d'affirmer. Pour
 les relancer vous-même, voir [Lancer les tests de sécurité](security-tests.fr.md).
 
-**Dernière version testée : 0.18.0, le 29 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
+**Dernière version testée : 0.19.0, le 29 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
 ouverte.
 
 ## Le serveur attaqué de l'extérieur
 
 Ces outils attaquent une copie jetable de Tidhold, avec les droits d'un administrateur connecté. Ils ont tous été lancés
-sur la version 0.18.0.
+sur la version 0.19.0.
 
 | Outil | Ce qu'il fait | Résultat |
 |---|---|---|
 | OWASP ZAP | Attaque les routes de l'API, l'interface et la page d'un lien public | Rien de moyen ou plus grave |
 | Nuclei | Cherche des failles et des erreurs de configuration déjà connues | Rien de moyen ou plus grave |
 | Schemathesis | Envoie des requêtes inattendues, valides ou non, à chaque route de l'API | Rien de moyen ou plus grave |
-| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas, aux contacts et aux routes de Tidhold Sync | 36 911 requêtes, aucun défaut |
+| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas, aux contacts et aux routes de Tidhold Sync | 33 757 requêtes, aucun défaut |
 
 Avant la 0.13.0, le scan de Nuclei pouvait s'arrêter en chemin sans le signaler, et ses résultats étaient alors
 incomplets. Il va maintenant jusqu'au bout, et un rapport vide fait échouer le test.
@@ -29,7 +29,9 @@ deux défauts voisins. Tous trois demandent deux requêtes du même compte au m�
 versions antérieures et sont **corrigés dans la 0.12.0**.
 
 Schemathesis donne parfois une fausse alerte sur les jetons d'API d'un compte. Une fois tous les jetons révoqués, Tidhold répond
-par une liste vide, alors que l'outil attendait une erreur. Toutes les alertes écartées figurent, avec leur raison, dans
+par une liste vide, alors que l'outil attendait une erreur. Sur la 0.19.0, ZAP a pris la liste des anciennes versions d'un fichier pour une injection SQL :
+il était tombé sur un fichier qui portait le nom de son attaque, puis sur un nom qu'aucun fichier ne portait. Un test rejoue maintenant
+l'attaque avec de tels noms de fichiers. Toutes les alertes écartées figurent, avec leur raison, dans
 [`security/accepted-findings.json`](../../security/accepted-findings.json).
 
 La configuration HTTPS d'un vrai serveur, placé derrière Nginx Proxy Manager, a obtenu 96 sur 100 avec testssl.sh. Cette
@@ -104,8 +106,12 @@ quand plusieurs requêtes arrivent au même instant. Voici les défauts qui touc
 Les défauts confirmés, ceux-ci comme ceux liés aux pannes, sont **corrigés dans la version 0.18.0**, sauf quelques limites
 gardées volontairement et listées dans la [note de suivi](../progress.md), en anglais.
 
+Pour la 0.19.0, seul ce qui avait changé a été relu. L'essai de la mise à jour avait montré qu'après une restauration arrêtée en
+route, le serveur pouvait redémarrer avec des fichiers manquants, que Tidhold Sync aurait crus supprimés. La relecture a trouvé d'autres
+façons d'en arriver là, comme un redémarrage de la machine. Toutes sont **fermées dans la version 0.19.0**.
+
 Si vos fichiers sont sur un disque de ce type et que votre version de Tidhold Sync est antérieure à la 0.17.0, mettez-la à jour.
-Si vous utilisez une version antérieure à la 0.18.0, [mettez votre serveur à jour](installation.fr.md).
+Si vous utilisez une version antérieure à la 0.19.0, [mettez votre serveur à jour](installation.fr.md).
 
 ## Ce que ces résultats ne disent pas
 

@@ -5,19 +5,19 @@
 This page shows what the security tests of Tidhold found, and what they cannot tell. To run them yourself, see
 [Run the security tests](security-tests.md).
 
-**Last version tested: 0.18.0, on 29 December 2026.** No known flaw of medium severity or above is left open.
+**Last version tested: 0.19.0, on 29 December 2026.** No known flaw of medium severity or above is left open.
 
 ## The server attacked from outside
 
 These tools attack a throwaway copy of Tidhold, with the rights of a signed-in administrator. All of them ran on version
-0.18.0.
+0.19.0.
 
 | Tool | What it does | Result |
 |---|---|---|
 | OWASP ZAP | Attacks the API routes, the interface and the page of a public link | Nothing medium or above |
 | Nuclei | Looks for known flaws and configuration mistakes | Nothing medium or above |
 | Schemathesis | Sends unexpected requests, valid or not, to each API route | Nothing medium or above |
-| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 36,911 requests, no defect |
+| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 33,757 requests, no defect |
 
 Before 0.13.0, the scan of Nuclei could stop halfway without saying so, and its results were then incomplete. It now goes
 to the end, and an empty report makes the test fail.
@@ -27,7 +27,8 @@ folder of that name was then open to the same people. The review of the fix foun
 requests of the same account at the same moment. They are in the versions before it, and are **fixed in 0.12.0**.
 
 Schemathesis sometimes gives a false alert about the API tokens of an account. Once all of them are revoked, Tidhold answers with
-an empty list, where the tool expected an error. Every alert set aside is listed with its reason in
+an empty list, where the tool expected an error. On 0.19.0, ZAP took the list of the earlier versions of a file for an SQL injection:
+it had met a file named like its attack, then a name that no file had. A test now replays the attack with such file names. Every alert set aside is listed with its reason in
 [`security/accepted-findings.json`](../../security/accepted-findings.json).
 
 The HTTPS setup of a real server behind Nginx Proxy Manager scored 96 out of 100 with testssl.sh. This measurement dates
@@ -99,8 +100,12 @@ requests that arrive at the same moment. The defects about access:
 The confirmed defects, these and those about failures, are **fixed in version 0.18.0**, except a few limits kept on purpose
 and listed in the [progress note](../progress.md).
 
+For 0.19.0, only what had changed was read again. The trial of the update had shown that after a restore stopped half-way, the
+server could start again with files missing, which Tidhold Sync would have taken for deleted. The review found more ways to get there,
+such as a restart of the machine. All of them are **closed in version 0.19.0**.
+
 If your files are on such a disk and you run Tidhold Sync older than 0.17.0, update it.
-If you run a version older than 0.18.0, [update your server](installation.md).
+If you run a version older than 0.19.0, [update your server](installation.md).
 
 ## What these results do not tell
 
