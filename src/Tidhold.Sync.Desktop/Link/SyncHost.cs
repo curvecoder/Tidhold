@@ -250,6 +250,8 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
     }, CancellationToken.None, keepsKnown: true);
 
+    public Task UseGraphicsCardAsync(bool isUsed) => KeepAsync(nameof(SyncSettings.UseGraphicsCard), isUsed);
+
     public Task ShowRecentChangesAsync(bool isShown) => KeepAsync(nameof(SyncSettings.ShowRecentChanges), isShown);
 
     public Task<LinkProblem?> DisconnectAsync() => WithChoicesAsync(either => WhileClosedAsync(null, async token =>

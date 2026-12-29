@@ -1,7 +1,9 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AwesomeAssertions;
 using Tidhold.Sync.Desktop.Design;
@@ -485,6 +487,65 @@ public sealed class PageTests
 
         (host.Settings.MaximumDeletions, host.Settings.MaximumDeletedPercent, settings.Notice).Should().Be((kept, keptPercent, notice));
     });
+
+    [Fact]
+    public Task Settings_WhenTheGraphicsCardIsChosen_KeepItForTheNextStart() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost();
+        var settings = new SettingsViewModel(host, host, host);
+        settings.UsesGraphicsCard.Should().BeFalse();
+
+        settings.UsesGraphicsCard = true;
+        Dispatcher.UIThread.RunJobs();
+
+        (host.Settings.UseGraphicsCard, settings.UsesGraphicsCard, settings.Notice).Should().Be((true, true, "Saved. It applies the next time Tidhold Sync starts."));
+    });
+
+    [Fact]
+    public Task Settings_WhenTheGraphicsCardCannotBeKept_ClearTheBoxAgain() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Keeping = Task.FromException(new UnauthorizedAccessException("refused")) };
+        var box = GraphicsCardBoxOf(new SettingsViewModel(host, host, host));
+
+        box.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+
+        box.IsChecked.Should().BeFalse("the box shows what was kept");
+    });
+
+    [Fact]
+    public Task Settings_WhileTheGraphicsCardIsBeingKept_TakeNoOtherClick() => InEnglishAsync(() =>
+    {
+        var kept = new TaskCompletionSource();
+        var host = new SampleHost { Keeping = kept.Task };
+        var box = GraphicsCardBoxOf(new SettingsViewModel(host, host, host));
+
+        box.IsChecked = true;
+        box.IsEnabled.Should().BeFalse("a second click would be lost");
+        kept.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        (box.IsEnabled, box.IsChecked, host.Settings.UseGraphicsCard).Should().Be((true, true, true));
+    });
+
+    [Fact]
+    public Task Settings_WhenTheGraphicsCardWasChosenElsewhere_ShowIt() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost();
+        var settings = new SettingsViewModel(host, host, host);
+        _ = host.UseGraphicsCardAsync(isUsed: true);
+
+        settings.Show();
+
+        settings.UsesGraphicsCard.Should().BeTrue();
+    });
+
+    private static CheckBox GraphicsCardBoxOf(SettingsViewModel settings)
+    {
+        var window = new Window { Content = new SettingsView { DataContext = settings } };
+        window.Show();
+        return window.GetVisualDescendants().OfType<CheckBox>().Single(box => string.Equals(AutomationProperties.GetName(box), "Draw the window with the graphics card", StringComparison.Ordinal));
+    }
 
     [Fact]
     public Task Settings_WhenNoPasswordWasTyped_ChangeNothing() => InEnglishAsync(() =>

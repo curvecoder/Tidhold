@@ -300,6 +300,8 @@ concernés.
 ![Les réglages](../images/sync/settings.fr.png)
 
 - **Démarrer Tidhold Sync à l'ouverture de la session :** l'application démarre alors sans montrer sa fenêtre.
+- **Afficher la fenêtre avec la carte graphique :** à essayer si la fenêtre est lente. L'application occupe alors environ
+  deux fois plus de mémoire. Ce choix est pris en compte au prochain démarrage de Tidhold Sync.
 - **Demander avant de supprimer plus de :** le nombre de fichiers et la part du dossier à partir desquels Tidhold Sync
   attend votre accord. Si vous augmentez ces limites, elles comptent aussi pour les suppressions déjà en attente, qui
   peuvent alors se faire sans autre question.
@@ -401,6 +403,7 @@ lui : `%LOCALAPPDATA%\tidhold-sync` et `%APPDATA%\tidhold-sync` sous Windows, `~
 | **Mot de passe d'application refusé** | Créez-en un nouveau dans Tidhold, pour le même dossier, et donnez-le dans les réglages. |
 | **Dossier introuvable** | Rebranchez le disque, ou remettez le dossier à sa place. Rien n'est supprimé en attendant. |
 | **Dossier absent de Tidhold** | Il y a été renommé ou supprimé. Remettez-le en place, ou choisissez-en un autre avec **Dossiers > Modifier**. Vos fichiers restent sur l'ordinateur. S'il a été renommé, le dossier principal le télécharge aussi, sous son nouveau nom. |
+| La fenêtre est lente ou saccadée | Cochez **Afficher la fenêtre avec la carte graphique** dans les réglages, puis quittez Tidhold Sync et relancez-le. |
 | Un fichier supprimé directement sur le disque du serveur revient | C'est voulu : Tidhold Sync le prend pour un fichier perdu. Supprimez-le dans Tidhold. |
 
 L'application note ses erreurs dans `journal.log`, dans `%LOCALAPPDATA%\tidhold-sync` sous Windows et dans

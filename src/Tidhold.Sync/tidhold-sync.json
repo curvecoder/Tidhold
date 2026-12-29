@@ -23,6 +23,7 @@
     "ProgressInterval": "00:00:30",
     "RefreshInterval": "00:00:00.500",
     "Language": "",
+    "UseGraphicsCard": false,
     "JournalBytes": 1048576,
     "CheckUpdates": true,
     "UpdateAddress": "https://github.com/curvecoder/Tidhold/releases/latest/download/",

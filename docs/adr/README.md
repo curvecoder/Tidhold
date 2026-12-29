@@ -76,3 +76,4 @@
 | [0072](0072-people-to-share-with-in-a-list.md) | People to share with, in a list | accepted | 2026-12-28 |
 | [0073](0073-send-what-changed-at-once.md) | Send and receive what changed at once | accepted | 2026-12-29 |
 | [0074](0074-memory-that-hardly-grows.md) | Memory that hardly grows with the number of files | accepted | 2026-12-29 |
+| [0075](0075-window-drawn-by-the-processor.md) | The window is drawn by the processor | accepted | 2026-12-29 |

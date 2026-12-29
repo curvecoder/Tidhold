@@ -157,6 +157,9 @@
     "readOnly": "Changed or added here, in a share you can only read. It stays on this computer."
   },
   "settings": {
+    "savedForNextStart": "Saved. It applies the next time Tidhold Sync starts.",
+    "graphicsCard": "Draw the window with the graphics card",
+    "graphicsCardDetail": "To try if the window is slow. The application then takes about twice as much memory. Applies at the next start.",
     "computer": "This computer",
     "title": "Settings",
     "link": "Linked account",

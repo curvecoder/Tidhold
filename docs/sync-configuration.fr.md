@@ -52,6 +52,7 @@ cause.
 | `ProgressInterval` | `00:00:30` | Temps entre deux lignes d'avancement affichées par `tidhold-sync` pendant un transfert. Minimum : 5 secondes. |
 | `RefreshInterval` | `00:00:00.500` | Temps entre deux mises à jour de l'avancement dans la fenêtre de l'application. Doit dépasser zéro. |
 | `Language` | vide | Langue de l'application, `en` ou `fr`. Si vous laissez vide, c'est celle du système. Elle se change aussi dans les réglages de l'application. |
+| `UseGraphicsCard` | `false` | Affiche la fenêtre avec la carte graphique. Sans elle, l'application occupe environ deux fois moins de mémoire. À essayer si la fenêtre est lente. Lu au démarrage de l'application, dont les réglages permettent aussi de le changer. |
 | `JournalBytes` | `1048576` | Taille, en octets, à partir de laquelle l'application commence un nouveau journal, `journal.log`. Elle garde le précédent sous le nom `journal.1.log`. Minimum : 65536. |
 | `CheckUpdates` | `true` | L'application cherche elle-même ses mises à jour. Même si vous désactivez ce réglage, le bouton prévu dans l'application fonctionne toujours. |
 | `UpdateAddress` | `https://github.com/curvecoder/Tidhold/releases/latest/download/` | Adresse du dossier où se trouvent les fichiers de la dernière version. Elle doit commencer par `https://`. Même si vous la changez, Tidhold Sync refuse un fichier que la clé de publication de Tidhold n'a pas signé. |

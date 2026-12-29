@@ -94,6 +94,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Whether the graphics card draws the window, from the next start.</summary>
+    [ObservableProperty]
+    public partial bool UsesGraphicsCard { get; set; }
+
     private bool HasPassword => !string.IsNullOrWhiteSpace(Password);
 
     internal void ShowUpdate()
@@ -111,9 +115,22 @@ public sealed partial class SettingsViewModel : ObservableObject
     internal void Show()
     {
         StateFolder = _host.StateFolder;
+        if (!UseGraphicsCardCommand.IsRunning)
+        {
+            UsesGraphicsCard = _host.Settings.UseGraphicsCard;
+        }
+
         if (_host.Profile is { } profile)
         {
             (Server, Account) = (profile.Server.Host, profile.UserName);
+        }
+    }
+
+    partial void OnUsesGraphicsCardChanged(bool value)
+    {
+        if (value != _host.Settings.UseGraphicsCard)
+        {
+            UseGraphicsCardCommand.Execute(value);
         }
     }
 
@@ -132,6 +149,21 @@ public sealed partial class SettingsViewModel : ObservableObject
         _desk.ShowIn(code);
         return null;
     }, "settings.saved");
+
+    [RelayCommand]
+    private async Task UseGraphicsCardAsync(bool isUsed)
+    {
+        // A failure told while the box still gives its new value would leave it as it was clicked.
+        await Task.Yield();
+        await TryAsync(async () =>
+        {
+            await _host.UseGraphicsCardAsync(isUsed).ConfigureAwait(true);
+            return null;
+        }, "settings.savedForNextStart").ConfigureAwait(true);
+
+        // The box shows what was kept, also when the file could not be written.
+        UsesGraphicsCard = _host.Settings.UseGraphicsCard;
+    }
 
     [RelayCommand(CanExecute = nameof(HasPassword))]
     private Task ChangePasswordAsync(CancellationToken cancellationToken) => TryAsync(async () =>

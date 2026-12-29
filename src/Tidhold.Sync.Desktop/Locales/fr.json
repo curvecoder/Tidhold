@@ -157,6 +157,9 @@
     "readOnly": "Modifié ou ajouté ici, dans un partage en lecture seule. Le fichier reste sur cet ordinateur."
   },
   "settings": {
+    "savedForNextStart": "Enregistré. Pris en compte au prochain démarrage de Tidhold Sync.",
+    "graphicsCard": "Afficher la fenêtre avec la carte graphique",
+    "graphicsCardDetail": "À essayer si la fenêtre est lente. L'application occupe alors environ deux fois plus de mémoire. Pris en compte au prochain démarrage.",
     "computer": "Cet ordinateur",
     "title": "Réglages",
     "link": "Compte relié",

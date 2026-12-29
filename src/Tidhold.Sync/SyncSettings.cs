@@ -106,6 +106,11 @@ internal sealed record SyncSettings
     /// <summary>Last changes kept to be shown.</summary>
     public int RecentChanges { get; init; } = 50;
 
+    /// <summary>
+    /// Whether the graphics card draws the window. Without it, the application takes about half the memory. Read at the start.
+    /// </summary>
+    public bool UseGraphicsCard { get; init; }
+
     /// <summary>Whether the first page of the application shows them.</summary>
     public bool ShowRecentChanges { get; init; } = true;
 

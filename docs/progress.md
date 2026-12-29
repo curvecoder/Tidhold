@@ -568,5 +568,5 @@
 - Whole application, 160,000 files in 40,000 folders, at rest: 171 MB instead of 319, peak 174 MB. Without the window: 61 instead of 214. The full listing of the server, once a day: peak 231 MB, then 191.
 - Reviewed by Antigravity: no file lost or wrongly deleted. Five states where the new reading decided otherwise than the former one were corrected, each with a test. The most serious sent a folder the user had left out, after a rename among many files alike. The random states were widened, and 84,000 of them gave no difference.
 - Left as it was before this lot: if the program is cut in the instant after an accident was dealt with, and before the choice of a renamed folder is saved, that choice is lost.
-- Not done, to be decided by the maintainer: drawing the window with the processor instead of the graphics card. On the same folder the application then took 82 MB at rest. Its fluidity and its texts were not looked at.
+- Lot T85, decided by the maintainer: the processor draws the window, and a setting gives it back to the graphics card (ADR 0075). About 85 MB at rest on the same folder. The pages look the same, moving content is a little less smooth.
 - The 0.18.0 trial data for these measurements are in `%LOCALAPPDATA%/Temp/tidhold-ram`, outside the project.

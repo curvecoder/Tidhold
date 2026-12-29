@@ -105,5 +105,8 @@ internal interface ISyncHost
     /// <summary>Keeps whether the first page shows the recent changes.</summary>
     Task ShowRecentChangesAsync(bool isShown);
 
+    /// <summary>Keeps whether the graphics card draws the window, from the next start.</summary>
+    Task UseGraphicsCardAsync(bool isUsed);
+
     Task<LinkProblem?> DisconnectAsync();
 }

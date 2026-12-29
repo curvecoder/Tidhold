@@ -32,6 +32,8 @@ internal static partial class Program
         DesktopApplication? desktop = null;
         var (listening, starting) = (Task.CompletedTask, Task.CompletedTask);
         var builder = AppBuilder.Configure(() => new App { OnReady = Compose }).UsePlatformDetect().LogToTrace();
+        var usesGraphicsCard = UsesGraphicsCard();
+        builder.With(WindowDrawing.OnWindows(usesGraphicsCard)).With(WindowDrawing.OnLinux(usesGraphicsCard));
         var code = builder.StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
         stop.Cancel();
 
@@ -101,6 +103,24 @@ internal static partial class Program
         AppImageFile.Running ?? Environment.ProcessPath ?? string.Empty,
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "autostart"));
 
+    // The file is wrong, or the system refuses it: another program holds it, or its rights changed.
+    private static bool IsAboutSettings(Exception exception) => exception
+        is InvalidDataException or InvalidOperationException or FormatException or IOException or UnauthorizedAccessException;
+
+    // Asked before there is a window, which could not show a problem yet.
+    private static bool UsesGraphicsCard()
+    {
+        try
+        {
+            return SettingsLoader.Load(SyncPlaces.OfThisUser()).UseGraphicsCard;
+        }
+        catch (Exception exception) when (IsAboutSettings(exception))
+        {
+            // Settings that cannot be read are told by the window, which then opens with the usual drawing.
+            return false;
+        }
+    }
+
     private static (SyncHost Host, ILoggerFactory Loggers)? Open(out string problem)
     {
         problem = string.Empty;
@@ -110,7 +130,7 @@ internal static partial class Program
             var loggers = OpenJournal(places);
             return (new SyncHost(places, HttpSyncServer.CreateHandler, action => Dispatcher.UIThread.Post(action), loggers), loggers);
         }
-        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or FormatException)
+        catch (Exception exception) when (IsAboutSettings(exception))
         {
             problem = exception.Message;
             return null;

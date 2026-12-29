@@ -281,6 +281,8 @@ The second choice is not offered for a file synchronised alone, nor when too man
 ![The settings](../images/sync/settings.en.png)
 
 - **Start Tidhold Sync when you sign in to this computer:** the application then starts without showing its window.
+- **Draw the window with the graphics card:** to try if the window is slow. The application then takes about twice as much
+  memory. The choice applies the next time Tidhold Sync starts.
 - **Ask before deleting more than:** the number of files and the share of a folder from which Tidhold Sync waits for your
   answer. Higher limits also apply to the deletions that already wait, which may then go without another question.
 - **Working folder:** Tidhold Sync notes the files it knows there. **Move** puts it on another disk.
@@ -378,6 +380,7 @@ The synchronised folder stays in place, with all its files. You can delete what 
 | **App password refused** | Make a new one in Tidhold, for the same folder, and give it in the settings. |
 | **Folder not found** | Plug the disk back in, or put the folder back in its place. Nothing is deleted meanwhile. |
 | **Folder missing from Tidhold** | It was renamed or deleted there. Put it back, or choose another one with **Folders > Change**. Your files stay on the computer. If it was renamed, the main folder downloads it too, under its new name. |
+| The window is slow or jerky | Select **Draw the window with the graphics card** in the settings, then quit Tidhold Sync and start it again. |
 | A file deleted directly on the disk of the server comes back | This is intended: Tidhold Sync takes it for a lost file. Delete it in Tidhold. |
 
 The application writes its errors to `journal.log`, in `%LOCALAPPDATA%\tidhold-sync` on Windows and in

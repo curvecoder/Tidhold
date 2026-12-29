@@ -39,6 +39,14 @@
                 <StackPanel>
                     <Border Classes="row"><CheckBox IsChecked="{Binding StartsWithSession}" Content="{DynamicResource settings.startWithSession}" /></Border>
                     <Border Classes="row">
+                        <CheckBox IsChecked="{Binding UsesGraphicsCard}" IsEnabled="{Binding !UseGraphicsCardCommand.IsRunning}" AutomationProperties.Name="{DynamicResource settings.graphicsCard}" AutomationProperties.HelpText="{DynamicResource settings.graphicsCardDetail}">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource settings.graphicsCard}" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Classes="muted small" Text="{DynamicResource settings.graphicsCardDetail}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                            </StackPanel>
+                        </CheckBox>
+                    </Border>
+                    <Border Classes="row">
                         <Grid ColumnDefinitions="200,Auto">
                             <TextBlock Classes="secondary" Text="{DynamicResource settings.language}" VerticalAlignment="Center" />
                             <ComboBox Grid.Column="1" MinWidth="200" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name, DataType=settings:LanguageChoice}"

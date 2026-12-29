@@ -232,6 +232,15 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
         return Task.FromResult<LinkProblem?>(null);
     }
 
+    /// <summary>What a setting waits for before it is kept. It is not kept when that fails.</summary>
+    public Task Keeping { get; set; } = Task.CompletedTask;
+
+    public async Task UseGraphicsCardAsync(bool isUsed)
+    {
+        await Keeping.ConfigureAwait(true);
+        Settings = new SyncSettings { UseGraphicsCard = isUsed };
+    }
+
     public Task ShowRecentChangesAsync(bool isShown)
     {
         Settings = new SyncSettings { ShowRecentChanges = isShown };

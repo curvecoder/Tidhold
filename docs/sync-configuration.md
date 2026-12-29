@@ -45,6 +45,7 @@ A wrong value stops the program at its start with a message that names the setti
 | `ProgressInterval` | `00:00:30` | Time between two lines of progress written by `tidhold-sync` while files are sent or received. At least 5 seconds. |
 | `RefreshInterval` | `00:00:00.500` | Time between two updates of the progress in the window of the application. Longer than zero. |
 | `Language` | empty | Language of the application, `en` or `fr`. Empty, it follows the system. The settings of the application change it. |
+| `UseGraphicsCard` | `false` | Whether the graphics card draws the window. Without it, the application takes about half the memory. To try if the window is slow. Read when the application starts. The settings of the application change it. |
 | `JournalBytes` | `1048576` | Size in bytes from which the journal of the application, `journal.log`, starts a new file. The one before is kept as `journal.1.log`. At least 65536. |
 | `CheckUpdates` | `true` | Whether the application looks for its updates by itself. The button in its settings works either way. |
 | `UpdateAddress` | `https://github.com/curvecoder/Tidhold/releases/latest/download/` | Address of the folder that holds the files of the last version. It must start with `https://`. A file that the Tidhold release key did not sign is refused, whatever the address. |
