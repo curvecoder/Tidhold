@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Tidhold.Ctl.Backups;
 
 namespace Tidhold.Ctl;
 
@@ -13,6 +14,9 @@ internal sealed class ReleaseLayout(IOptions<ReleasesOptions> options, TimeProvi
     public const string CurrentFile = "current-release";
     public const string PreviousFile = "previous-release";
     public const string ManifestFile = "release.json";
+
+    /// <summary>There from the start of a restore until one ends well: without it, files may be missing.</summary>
+    public const string RestoreFile = "restore-unfinished";
     private const string LockFile = ".tidholdctl.lock";
 
     public string Root => options.Value.InstallDirectory;
@@ -37,6 +41,11 @@ internal sealed class ReleaseLayout(IOptions<ReleasesOptions> options, TimeProvi
     /// <summary>Why an update to <paramref name="version"/> is refused, or null when it may be installed.</summary>
     public string? FindRefusal(ReleaseVersion version, bool allowDowngrade)
     {
+        if (IsRestoreUnfinished)
+        {
+            return UnfinishedRestore;
+        }
+
         if (version == Current)
         {
             return $"Release {version} is already running.";
@@ -96,6 +105,34 @@ internal sealed class ReleaseLayout(IOptions<ReleasesOptions> options, TimeProvi
     /// <summary>Records the installation time in the manifest's date, which orders releases for prune.</summary>
     public void MarkInstalled(ReleaseVersion version) =>
         File.SetLastWriteTimeUtc(Path.Combine(FolderOf(version), ManifestFile), timeProvider.GetUtcNow().UtcDateTime);
+
+    /// <summary>Whether a restore stopped half-way, and none succeeded since.</summary>
+    public bool IsRestoreUnfinished => File.Exists(PathOf(RestoreFile));
+
+    /// <summary>What an operation that would start the server answers meanwhile. The script that starts it refuses too.</summary>
+    public string UnfinishedRestore =>
+        $"A restore did not end well, so files may be missing, and the server does not start until one succeeds: run tidholdctl restore again. To start it as it is, delete {PathOf(RestoreFile)}, then run systemctl start tidhold.";
+
+    /// <summary>Written to the disk at once: after a power cut, the server must not start on half of a restore.</summary>
+    public void NoteRestore(bool isUnfinished)
+    {
+        if (isUnfinished == IsRestoreUnfinished)
+        {
+            return;
+        }
+
+        if (isUnfinished)
+        {
+            File.WriteAllText(PathOf(RestoreFile), string.Empty);
+            OwnerOnlyFiles.FlushDisks();
+        }
+        else
+        {
+            // The files that were put back first, then the end of the restore.
+            OwnerOnlyFiles.FlushDisks();
+            File.Delete(PathOf(RestoreFile));
+        }
+    }
 
     /// <summary>Takes the lock that keeps two operations from running at once, or returns null when another holds it.</summary>
     public FileStream? TryLock()

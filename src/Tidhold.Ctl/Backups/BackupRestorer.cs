@@ -84,11 +84,10 @@ internal sealed class BackupRestorer(
 
     private async Task<bool> PutBackAsync(BackupCopy copy, string database, IReadOnlyList<BackupLocation> locations, CancellationToken cancellationToken)
     {
-        var asideName = BackupLayout.AsideNameOf(clock.GetUtcNow());
+        var asideName = FreeAsideName([.. locations.Select(location => location.RootPath), backups.Value.KeysDirectory]);
         try
         {
             await RestoreDatabaseAsync(database, asideName, cancellationToken).ConfigureAwait(false);
-            StoppedHalfWay = true;
             await output.WriteLineAsync($"Database restored from {copy.Name}.").ConfigureAwait(false);
 
             // From here on nothing stops it: the database would describe files that were not put back.
@@ -113,6 +112,12 @@ internal sealed class BackupRestorer(
                 await ReportAsync($"Files of {location.Name}", result).ConfigureAwait(false);
             }
 
+            // A backup disk that went away in the middle looks like a copy without the folders that were left.
+            if (!File.Exists(database))
+            {
+                throw new IOException($"The copy {copy.Name} can no longer be read.");
+            }
+
             StoppedHalfWay = false;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -125,6 +130,19 @@ internal sealed class BackupRestorer(
         await output.WriteLineAsync($"What the restore replaced is kept in the {asideName} folders of the data folder, the keys folder and each storage location. Remove them once the server works as expected.").ConfigureAwait(false);
         await output.WriteLineAsync($"Settings were left as they are. The copy holds them in {Path.Combine(copy.Path, BackupLayout.SettingsFolder)} if this server is set up again.").ConfigureAwait(false);
         return true;
+    }
+
+    // A second restore within the same second would find the files of the first one in its way.
+    private string FreeAsideName(IReadOnlyList<string> folders)
+    {
+        var data = Path.GetDirectoryName(releases.Value.DatabaseFile) ?? releases.Value.DatabaseFile;
+        var time = clock.GetUtcNow();
+        while (folders.Append(data).Any(folder => Path.Exists(Path.Combine(folder, BackupLayout.AsideNameOf(time)))))
+        {
+            time = time.AddSeconds(1);
+        }
+
+        return BackupLayout.AsideNameOf(time);
     }
 
     private async Task RestoreDatabaseAsync(string copied, string asideName, CancellationToken cancellationToken)
@@ -171,9 +189,10 @@ internal sealed class BackupRestorer(
 
     // The database stays in its place until the copy takes it, in one step: started without one after a power cut, the server
     // would make an empty one. Its log goes aside just before, and comes back when the copy cannot take the place.
-    private static void Exchange(string target, string restoring, string aside)
+    private void Exchange(string target, string restoring, string aside)
     {
         var moved = new List<string>();
+        StoppedHalfWay = true;
         try
         {
             if (File.Exists(target))
@@ -196,6 +215,7 @@ internal sealed class BackupRestorer(
                 File.Move(Path.Combine(aside, Path.GetFileName(file)), file);
             }
 
+            StoppedHalfWay = false;
             throw;
         }
     }

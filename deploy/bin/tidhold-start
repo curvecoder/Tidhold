@@ -7,6 +7,14 @@ root=$(dirname -- "$(dirname -- "$(readlink -f -- "$0")")")
 version=$(cat -- "$root/current-release")
 server="$root/releases/$version/server"
 
+# Files may be missing after a restore that did not end well (ADR 0050). Whatever starts the service, a restart of the
+# machine included, Tidhold Sync would take them for deleted. The service does not try again after this code.
+if [ -e "$root/restore-unfinished" ]; then
+  echo "A restore did not end well, so files may be missing. Run tidholdctl restore again." >&2
+  echo "To start the server as it is, delete $root/restore-unfinished, then run systemctl start tidhold." >&2
+  exit 78
+fi
+
 # ASP.NET Core finds appsettings.json and wwwroot in the working folder.
 cd -- "$server"
 exec "$server/Tidhold.Server" "$@"

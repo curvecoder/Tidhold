@@ -130,6 +130,8 @@ read its destination.
 - **Cons**: it keeps a catalog of every file and targets Windows folders, with no hard links, owners or modes.
 - **Why not**: the memory and the layout of the copies would not fit this server.
 
+Since 0.19.0, a restore notes itself in `/opt/tidhold/restore-unfinished` before it changes anything, and removes the note when it ends well or refused to begin. While the note is there, `tidhold-start` refuses to start the server, whatever asks for it, and updates and rollbacks are refused. Kept in the restore command alone, the rule was lost at the next restart of the machine.
+
 ## Consequences
 
 ### Positive

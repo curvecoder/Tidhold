@@ -84,6 +84,68 @@ public sealed class RestoreCoordinatorTests
         control.Output.ToString().Should().Contain("stays stopped");
     }
 
+    // The second try changed nothing, but the files the first one left missing still are.
+    [Fact]
+    public async Task Restore_WhenTheTryAfterOneStoppedHalfWayFailsToo_LeavesTheServerStopped()
+    {
+        using var backups = new BackupFixture();
+        using var control = new ControlFixture();
+        var copy = await backups.BackUpAsync();
+        await Coordinator(backups, control, new ScriptedServiceAccount(exitCode: 3)).RestoreAsync(copy, force: false, Token);
+
+        await Coordinator(backups, control, new ScriptedServiceAccount(exitCode: 1)).RestoreAsync(copy, force: false, Token);
+
+        control.Service.Actions.Should().Equal(ServiceAction.Stop, ServiceAction.Stop);
+        control.Output.ToString().Should().Contain("the server does not start until one succeeds");
+    }
+
+    [Fact]
+    public async Task Restore_WhenItsWorkEndsWithoutAnAnswer_LeavesTheServerStopped()
+    {
+        using var backups = new BackupFixture();
+        using var control = new ControlFixture();
+        var copy = await backups.BackUpAsync();
+        var runner = new ScriptedServiceAccount(exitCode: 0) { Meanwhile = () => throw new IOException("the pipe broke") };
+
+        var restore = () => Coordinator(backups, control, runner).RestoreAsync(copy, force: false, Token);
+
+        await restore.Should().ThrowAsync<IOException>();
+        control.Service.Actions.Should().Equal(ServiceAction.Stop);
+        control.Layout.IsRestoreUnfinished.Should().BeTrue("nobody knows how far it went");
+    }
+
+    [Fact]
+    public async Task UpdateRollbackAndStatus_WhileARestoreIsUnfinished_StartNothingAndSayWhy()
+    {
+        using var control = new ControlFixture();
+        await control.Deployer.UpdateAsync(control.Archive("1.0.0"), Token);
+        await control.Deployer.UpdateAsync(control.Archive("1.1.0"), Token);
+        var before = control.Service.Actions.Count;
+        control.Layout.NoteRestore(isUnfinished: true);
+
+        (await control.Deployer.UpdateAsync(control.Archive("1.2.0"), Token)).Should().BeFalse();
+        (await control.Deployer.RollbackAsync(restoreDatabase: false, Token)).Should().BeFalse();
+        await control.Deployer.StatusAsync(Token);
+
+        control.Service.Actions.Should().HaveCount(before);
+        control.Layout.Current.Should().Be(ReleaseVersion.TryParse("1.1.0"));
+        control.Output.ToString().Should().Contain("Restore: unfinished").And.Contain("restore-unfinished");
+    }
+
+    [Fact]
+    public async Task Restore_WhenOneSucceedsAfterOneStoppedHalfWay_ForgetsTheFirst()
+    {
+        using var backups = new BackupFixture();
+        using var control = new ControlFixture();
+        var copy = await backups.BackUpAsync();
+        foreach (var exitCode in new[] { 3, 0, 1 })
+        {
+            await Coordinator(backups, control, new ScriptedServiceAccount(exitCode)).RestoreAsync(copy, force: false, Token);
+        }
+
+        control.Service.Actions.Should().Equal(ServiceAction.Stop, ServiceAction.Stop, ServiceAction.Start, ServiceAction.Stop, ServiceAction.Start);
+    }
+
     [Fact]
     public async Task Restore_WhenTheStopIsReportedAsFailed_StillStartsTheServerAgain()
     {

@@ -569,3 +569,11 @@
 - Reviewed by Antigravity: no file lost or wrongly deleted. Five states where the new reading decided otherwise than the former one were corrected, each with a test. The most serious sent a folder the user had left out, after a rename among many files alike. The random states were widened, and 84,000 of them gave no difference.
 - Left as it was before this lot: if the program is cut in the instant after an accident was dealt with, and before the choice of a renamed folder is saved, that choice is lost.
 - Lot T85, decided by the maintainer: the processor draws the window, and a setting gives it back to the graphics card (ADR 0075). About 85 MB at rest on the same folder. The pages look the same, moving content is a little less smooth.
+
+## Preparation of 0.19.0 (2026-12-29)
+
+- The update trial showed a defect of the restore, in the published versions too. After a restore that stopped half-way, a second one that failed before it changed anything started the server again, on incomplete files that Tidhold Sync would take for deleted. An unfinished restore is now noted in the installation folder, before anything changes. The script that starts the server refuses while the note is there, so a restart of the machine, an update or a rollback cannot start it either.
+- The second restore failed because it ran within the same second as the first, and found the files set aside by the first in its way. Each restore now has its own folder.
+- The first version of this correction was reviewed by Antigravity, which found the ways around it: update, rollback, restart of the machine, `lockdown` and `recover-admin`. It also found that a backup disk that goes away in the middle passed for a copy without those folders. No test of its own for that one, nor for the return of the log of the database.
+- Left as it is: a scheduled backup still runs while a restore is unfinished, and may copy an incomplete state. The older copies stay.
+- Tidhold Sync 0.18.0 and 0.19.0 were timed one after the other on 700 small files: about 8 seconds each way for both. The pause of a minute seen now and then comes from the limit of requests of the server, with both versions.

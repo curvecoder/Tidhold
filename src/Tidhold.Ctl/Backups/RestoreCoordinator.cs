@@ -33,50 +33,56 @@ internal sealed class RestoreCoordinator(
             return await FailAsync(reason).ConfigureAwait(false);
         }
 
+        // Noted before anything changes, so that a power cut in the middle is known too.
+        var wasUnfinished = layout.IsRestoreUnfinished;
+        layout.NoteRestore(isUnfinished: true);
+
         // Not interrupted: a stop given up half-way would leave the server down.
         if (await service.RunAsync(ServiceAction.Stop, CancellationToken.None).ConfigureAwait(false) is { } notStopped)
         {
-            // Ctrl+C also reaches systemctl, while the service manager goes on with the stop: the server is started again.
-            await output.WriteLineAsync($"The server could not be stopped ({notStopped}). Nothing was changed.").ConfigureAwait(false);
-            return await StartAsync(CancellationToken.None).ConfigureAwait(false)
-                ? await FailAsync("The server is running.").ConfigureAwait(false)
-                : await FailAsync("The server does not answer: read its journal (journalctl -u tidhold).").ConfigureAwait(false);
+            return await FailToStopAsync(notStopped, wasUnfinished).ConfigureAwait(false);
         }
 
         string[] arguments = force ? ["restore-files", name, "--force"] : ["restore-files", name];
+        // Not interrupted either: the server would start on a mix of the files it had and the restored ones. Should this throw,
+        // nobody knows how far it went: the server stays stopped.
+        var code = await runner.RunAsync(arguments, CancellationToken.None).ConfigureAwait(false);
         var running = false;
-        int? code = null;
-        try
+        if (code == 0 || (!wasUnfinished && WholeExitCodes.Contains(code)))
         {
-            // Not interrupted either: the server would start on a mix of the files it had and the restored ones.
-            code = await runner.RunAsync(arguments, CancellationToken.None).ConfigureAwait(false);
-        }
-        finally
-        {
-            if (code is null || WholeExitCodes.Contains(code.Value))
-            {
-                running = await StartAsync(CancellationToken.None).ConfigureAwait(false);
-            }
+            layout.NoteRestore(isUnfinished: false);
+            running = await StartAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
-        if (!WholeExitCodes.Contains(code.Value))
+        if (code == 0 && running)
         {
-            return await FailAsync($"The restore of {name} stopped half-way: the lines above say why. The server stays stopped, because files may be missing. Correct the cause, then run the same command again.").ConfigureAwait(false);
+            await output.WriteLineAsync($"Copy {name} restored. The server is running.").ConfigureAwait(false);
+            return true;
         }
 
-        if (code != 0)
+        return await FailAsync(code switch
         {
-            var state = running ? "The server was started again." : "The server does not answer: read its journal (journalctl -u tidhold).";
-            return await FailAsync($"The restore of {name} failed: the lines above say why. {state}").ConfigureAwait(false);
+            0 => "The server does not answer after the restore: read its journal (journalctl -u tidhold).",
+            _ when !WholeExitCodes.Contains(code) => $"The restore of {name} stopped half-way: the lines above say why. The server stays stopped. Correct the cause first. {layout.UnfinishedRestore}",
+            _ when wasUnfinished => $"The restore of {name} failed: the lines above say why. The server stays stopped. {layout.UnfinishedRestore}",
+            _ when running => $"The restore of {name} failed: the lines above say why. The server was started again.",
+            _ => $"The restore of {name} failed: the lines above say why. The server does not answer: read its journal (journalctl -u tidhold).",
+        }).ConfigureAwait(false);
+    }
+
+    private async Task<bool> FailToStopAsync(string problem, bool wasUnfinished)
+    {
+        await output.WriteLineAsync($"The server could not be stopped ({problem}). Nothing was changed.").ConfigureAwait(false);
+        if (wasUnfinished)
+        {
+            return await FailAsync(layout.UnfinishedRestore).ConfigureAwait(false);
         }
 
-        if (!running)
-        {
-            return await FailAsync("The server does not answer after the restore: read its journal (journalctl -u tidhold).").ConfigureAwait(false);
-        }
-
-        await output.WriteLineAsync($"Copy {name} restored. The server is running.").ConfigureAwait(false);
-        return true;
+        // Ctrl+C also reaches systemctl, while the service manager goes on with the stop: the server is started again.
+        layout.NoteRestore(isUnfinished: false);
+        return await StartAsync(CancellationToken.None).ConfigureAwait(false)
+            ? await FailAsync("The server is running.").ConfigureAwait(false)
+            : await FailAsync("The server does not answer: read its journal (journalctl -u tidhold).").ConfigureAwait(false);
     }
 
     private string? WhyNotRestorable(string name, bool force) => catalog.Find(name) switch

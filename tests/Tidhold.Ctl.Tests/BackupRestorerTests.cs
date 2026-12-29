@@ -60,6 +60,34 @@ public sealed class BackupRestorerTests
     }
 
     [Fact]
+    public async Task Restore_WhenRunAgainInTheSameSecond_KeepsWhatEachReplacedApart()
+    {
+        using var fixture = new BackupFixture();
+        var copy = await fixture.BackUpAsync();
+        await fixture.Restorer.RestoreAsync(copy, force: false, Token);
+
+        var restored = await fixture.Restorer.RestoreAsync(copy, force: false, Token);
+
+        restored.Should().BeTrue(fixture.Output.ToString());
+        Directory.EnumerateDirectories(fixture.Data, ".tidhold-replaced-*").Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Restore_WhenAStorageLocationAlreadyHasThatFolder_TakesAnotherName()
+    {
+        using var fixture = new BackupFixture();
+        var copy = await fixture.BackUpAsync();
+        await fixture.Restorer.RestoreAsync(copy, force: false, Token);
+        var first = Directory.EnumerateDirectories(fixture.Data, ".tidhold-replaced-*").Single();
+        Directory.CreateDirectory(Path.Combine(fixture.PhotosRoot, Path.GetFileName(first)));
+        Directory.Delete(first, recursive: true);
+
+        await fixture.Restorer.RestoreAsync(copy, force: false, Token);
+
+        Directory.EnumerateDirectories(fixture.Data, ".tidhold-replaced-*").Should().ContainSingle().Which.Should().NotBe(first);
+    }
+
+    [Fact]
     public async Task Restore_WhenTheBackupDiskIsReadOnly_RestoresFromIt()
     {
         using var fixture = new BackupFixture();

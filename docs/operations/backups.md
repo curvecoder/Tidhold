@@ -137,8 +137,17 @@ It also refuses to write to a storage location whose disk is not mounted, which 
 Once it has begun to put files back, a restore goes on to its end, even if you press Ctrl+C or lose the connection.
 
 If it has to stop half-way, on a full disk for example, the server stays stopped. Files may be missing at that moment, and
-Tidhold Sync would take them for deleted. Correct the cause shown on the screen, then run the same `restore` command again
-before you restart the machine, since the server starts with it.
+Tidhold Sync would take them for deleted. Correct the cause shown on the screen, then run the same `restore` command again.
+Until a restore succeeds, the server does not start, even when the machine restarts, and `tidholdctl update` and
+`tidholdctl rollback` refuse to run. `tidholdctl status` recalls it.
+
+To give up and start the server as it is, delete the note of the unfinished restore. Pause Tidhold Sync on every computer
+first, so that it does not delete the files that are missing on the server:
+
+```bash
+rm /opt/tidhold/restore-unfinished
+systemctl start tidhold
+```
 
 Nothing is lost by a restore. What it replaces is moved to a `.tidhold-replaced-<time>` folder:
 

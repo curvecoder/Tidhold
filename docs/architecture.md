@@ -387,6 +387,7 @@ Releases are installed side by side and the active one is named in a file
 ├── releases/<version>/      server/, ctl/tidholdctl, deploy/, release.json
 ├── current-release          version of the active release
 ├── previous-release         version of the release before it
+├── restore-unfinished       present while a restore has not ended well
 └── bin/                     tidhold-start (run by systemd) and tidholdctl
 ```
 

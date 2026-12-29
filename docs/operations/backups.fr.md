@@ -153,7 +153,16 @@ connexion se coupe.
 
 Si elle doit s'arrêter en route, par exemple parce que le disque est plein, le serveur reste arrêté. Il peut manquer des
 fichiers à ce moment-là, et Tidhold Sync les croirait supprimés. Corrigez la cause affichée à l'écran, puis relancez la même
-commande `restore`. Faites-le avant de redémarrer la machine, car le serveur démarre avec elle.
+commande `restore`. Tant qu'aucune restauration n'a réussi, le serveur ne démarre pas, même si la machine redémarre, et les
+commandes `tidholdctl update` et `tidholdctl rollback` sont refusées. `tidholdctl status` le rappelle.
+
+Si vous préférez renoncer et démarrer le serveur en l'état, supprimez la marque de la restauration inachevée. Mettez
+d'abord Tidhold Sync en pause sur tous les ordinateurs, sinon il y supprimerait les fichiers qui manquent sur le serveur :
+
+```bash
+rm /opt/tidhold/restore-unfinished
+systemctl start tidhold
+```
 
 Rien n'est perdu : ce que la restauration remplace part dans un dossier `.tidhold-replaced-<heure>`. Vous trouvez ce
 dossier :

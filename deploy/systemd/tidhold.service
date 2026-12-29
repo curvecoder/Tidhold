@@ -12,6 +12,8 @@ Environment=TIDHOLD_SETTINGS=/etc/tidhold/tidhold.json
 Environment=DOTNET_gcServer=0
 Restart=on-failure
 RestartSec=5
+# A restore did not end well: see tidhold-start.
+RestartPreventExitStatus=78
 
 # The server writes only to its data folder. Allow every storage location on another disk in a drop-in file, for
 # example /etc/systemd/system/tidhold.service.d/storage.conf holding "[Service]" and "ReadWritePaths=/mnt/disk2/tidhold".

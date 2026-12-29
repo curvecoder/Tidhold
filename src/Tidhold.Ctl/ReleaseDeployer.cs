@@ -100,6 +100,11 @@ internal sealed class ReleaseDeployer(
             return await FailAsync("Another tidholdctl operation is running. Nothing was changed.").ConfigureAwait(false);
         }
 
+        if (layout.IsRestoreUnfinished)
+        {
+            return await FailAsync($"{layout.UnfinishedRestore} Nothing was changed.").ConfigureAwait(false);
+        }
+
         if (layout.Current is not { } current || layout.Previous is not { } previous || !layout.IsInstalled(previous))
         {
             return await FailAsync("There is no previous release to return to. Nothing was changed.").ConfigureAwait(false);
@@ -193,6 +198,10 @@ internal sealed class ReleaseDeployer(
         await output.WriteLineAsync($"Installed: {string.Join(", ", layout.Installed().Select(version => version.Value))}").ConfigureAwait(false);
         var ready = await probe.IsReadyAsync(cancellationToken).ConfigureAwait(false);
         await output.WriteLineAsync($"Server ready: {(ready ? "yes" : "no")}").ConfigureAwait(false);
+        if (layout.IsRestoreUnfinished)
+        {
+            await output.WriteLineAsync($"Restore: unfinished. {layout.UnfinishedRestore}").ConfigureAwait(false);
+        }
     }
 
     private async Task<bool> ReportSwitchAsync(ReleaseVersion version, ServiceAction action, CancellationToken cancellationToken)

@@ -445,6 +445,7 @@ Les versions sont installées côte à côte, et un simple fichier indique laque
 ├── releases/<version>/      server/, ctl/tidholdctl, deploy/, release.json
 ├── current-release          numéro de la version active
 ├── previous-release         numéro de la version d'avant
+├── restore-unfinished       présent tant qu'une restauration ne s'est pas bien terminée
 └── bin/                     tidhold-start (lancé par systemd) et tidholdctl
 ```
 
