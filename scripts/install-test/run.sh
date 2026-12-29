@@ -74,7 +74,9 @@ mv /opt/tidhold/releases/"$version" /opt/tidhold/releases/0.0.1
 echo 0.0.1 >/opt/tidhold/current-release
 echo '# older' >>/opt/tidhold/releases/0.0.1/deploy/get-tidhold.sh
 rm -f /tmp/systemctl.log
+echo '# older' >>/opt/tidhold/bin/tidhold-start
 if ! tidholdctl update >/tmp/update.log 2>&1; then cat /tmp/update.log; echo "FAIL: update"; exit 1; fi
+if grep -q '^# older$' /opt/tidhold/bin/tidhold-start; then echo "FAIL: the update kept the start script of the older release"; exit 1; fi
 cat /tmp/update.log
 [ "$(cat /opt/tidhold/current-release)" = "$version" ]
 [ "$(cat /opt/tidhold/previous-release)" = 0.0.1 ]
