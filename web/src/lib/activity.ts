@@ -23,6 +23,9 @@ export function activitySentence(entry: ActivityEntry, t: Translate, tn: Transla
       return tn('activity.files-added', entry.count, values)
     case 'file-changed':
       return t('activity.file-changed', values)
+    case 'protected-change-refused':
+      // Without a name, a device or a program of the reader's own account tried.
+      return entry.actor === null ? t('activity.protected-change-refused.own', values) : t('activity.protected-change-refused', values)
     case 'drop-received':
       return tn('activity.drop-received', entry.count, values)
     case 'link-expiring':

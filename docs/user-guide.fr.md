@@ -61,6 +61,8 @@ Il vous faut le lien d'invitation envoyé par votre administrateur, et une dizai
   [Téléphone et application installable](screens/15-phone-app.fr.md).
 - **Sauvegarder les photos d'un téléphone sans y penser.** Une application s'en charge dès qu'elle est réglée. Voir
   [Sauvegarder les photos d'un téléphone](guides/photo-backup.fr.md).
+- **Empêcher que des fichiers changent.** Protégez leur dossier : plus rien ne pourra les modifier ni les supprimer. Voir
+  [Protéger un dossier](guides/protected-folders.fr.md).
 - **Écouter de la musique.** Cliquez sur un morceau, ou sur **Écouter le dossier à partir d'ici** pour enchaîner les
   suivants. La musique continue pendant que vous utilisez Tidhold. Voir
   [Lecteur de musique](screens/03-gallery-and-viewer.fr.md#lecteur-de-musique).

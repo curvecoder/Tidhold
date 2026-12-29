@@ -44,7 +44,7 @@
                         <DataTemplate DataType="review:DeletionRow">
                             <Border Classes="row">
                                 <Grid RowDefinitions="Auto,Auto" RowSpacing="12" ColumnDefinitions="Auto,*" ColumnSpacing="16">
-                                    <icons:SiteIcon Kind="Trash" Width="24" Height="24" />
+                                    <icons:SiteIcon Kind="{Binding Icon}" Width="24" Height="24" />
                                     <StackPanel Grid.Column="1" Spacing="2">
                                         <TextBlock Classes="strong" Text="{Binding Text}" />
                                         <TextBlock Classes="secondary small" IsVisible="{Binding HasFolder}" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" />
@@ -59,7 +59,7 @@
                                     <WrapPanel Grid.Row="1" Grid.Column="1" IsVisible="{Binding IsWaiting}" ItemSpacing="8" LineSpacing="8">
                                         <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).PutBackCommand}" CommandParameter="{Binding}" Content="{Binding PutBack}" />
                                         <Button Classes="secondary" IsVisible="{Binding CanLeaveOut}" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).LeaveOutCommand}" CommandParameter="{Binding}" Content="{Binding LeaveOut}" />
-                                        <Button Classes="danger" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).AgreeToDeletionsCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.agree}" />
+                                        <Button Classes="danger" IsVisible="{Binding CanDelete}" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).AgreeToDeletionsCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.agree}" />
                                     </WrapPanel>
                                 </Grid>
                             </Border>
@@ -83,10 +83,11 @@
                                         <StackPanel Grid.Column="1">
                                             <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Classes="muted small" Text="{Binding Copy}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="muted small" IsVisible="{Binding IsLocked}" Text="{DynamicResource review.conflictLocked}" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <WrapPanel Grid.Row="1" Grid.Column="1" ItemSpacing="8" LineSpacing="8">
-                                            <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepOriginalCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepOriginal}" />
-                                            <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepCopyCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepCopy}" />
+                                            <Button IsVisible="{Binding !IsLocked}" Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepOriginalCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepOriginal}" />
+                                            <Button IsVisible="{Binding !IsLocked}" Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepCopyCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepCopy}" />
                                             <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).ShowInFolderCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.show}" />
                                         </WrapPanel>
                                     </Grid>

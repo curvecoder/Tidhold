@@ -17,6 +17,8 @@
   import ListPlus from '@lucide/svelte/icons/list-plus'
   import Link from '@lucide/svelte/icons/link'
   import Pencil from '@lucide/svelte/icons/pencil'
+  import Shield from '@lucide/svelte/icons/shield'
+  import ShieldCheck from '@lucide/svelte/icons/shield-check'
   import Trash from '@lucide/svelte/icons/trash-2'
   import Users from '@lucide/svelte/icons/users'
   import type { Question } from '../lib/questions.svelte'
@@ -29,6 +31,9 @@
     share,
     canWrite,
     deleting = false,
+    kept = false,
+    guarded = false,
+    onProtect,
     onChange,
     onMove,
     onAsk,
@@ -50,6 +55,12 @@
     canWrite: boolean
     /** Whether the entry is on its way to the trash: its actions make room for a word about it. */
     deleting?: boolean
+    /** Whether a protected folder holds the entry: it can be neither renamed, moved nor deleted (ADR 0076). */
+    kept?: boolean
+    /** Whether the entry is itself a protected folder. */
+    guarded?: boolean
+    /** Protects the folder. Given only for one that can be. */
+    onProtect?: () => void
     onChange: (change: Change) => Promise<boolean>
     /** Opens the folder picker of the screen: a row of the table cannot hold a dialog. */
     onMove: () => void
@@ -132,6 +143,9 @@
           <KindIcon kind="folder" />
           <span class="entry-name">{entry.name}</span>
         </a>
+        {#if guarded}
+          <span class="guarded" title={t('entry.protected')}><ShieldCheck {...glyph} /><span class="visually-hidden">{t('entry.protected')}</span></span>
+        {/if}
       {:else}
         <a href={contentUrl(path, share)} download={onOpen === undefined ? entry.name : undefined} onclick={open}>
           {#if hasThumbnail}
@@ -182,9 +196,14 @@
           {#if onLink !== undefined}
             <button type="button" class="icon" onclick={onLink} aria-label={t('entry.link-label', { name: entry.name })} title={t('entry.link')}><Link {...glyph} /></button>
           {/if}
-          <button type="button" class="icon" onclick={startRename} aria-label={t('entry.rename-label', { name: entry.name })} title={t('entry.rename')}><Pencil {...glyph} /></button>
-          <button type="button" class="icon" onclick={onMove} aria-label={t('entry.move-label', { name: entry.name })} title={t('entry.move')}><FolderInput {...glyph} /></button>
-          <button type="button" class="icon danger" onclick={remove} aria-label={t('entry.delete-label', { name: entry.name })} title={t('entry.delete')}><Trash {...glyph} /></button>
+          {#if onProtect !== undefined}
+            <button type="button" class="icon" onclick={onProtect} aria-label={t('entry.protect-label', { name: entry.name })} title={t('entry.protect')}><Shield {...glyph} /></button>
+          {/if}
+          {#if !kept}
+            <button type="button" class="icon" onclick={startRename} aria-label={t('entry.rename-label', { name: entry.name })} title={t('entry.rename')}><Pencil {...glyph} /></button>
+            <button type="button" class="icon" onclick={onMove} aria-label={t('entry.move-label', { name: entry.name })} title={t('entry.move')}><FolderInput {...glyph} /></button>
+            <button type="button" class="icon danger" onclick={remove} aria-label={t('entry.delete-label', { name: entry.name })} title={t('entry.delete')}><Trash {...glyph} /></button>
+          {/if}
         {/if}
       </div>
     {:else if editing}
@@ -241,6 +260,12 @@
   .entry :global(img.tile) {
     object-fit: cover;
     background: var(--sunken);
+  }
+
+  .guarded {
+    display: inline-flex;
+    flex: none;
+    color: var(--accent);
   }
 
   .details {

@@ -316,6 +316,7 @@ internal sealed class MemoryServer : ISyncServer
 
         var content = await File.ReadAllTextAsync(file.FullName, cancellationToken);
         Interrupt();
+        RefuseIfLocked(tag.Length > 0 && Access.Locked.Holds(path));
         if (!Holds(path, tag))
         {
             return null;
@@ -324,6 +325,21 @@ internal sealed class MemoryServer : ISyncServer
         Put(path, content);
         Journal.Add(path);
         return Entries[path].Tag;
+    }
+
+    /// <summary>Files sent to the computer.</summary>
+    public int Downloads { get; set; }
+
+    /// <summary>Whether a request reached a protected folder: the client knows better than to try.</summary>
+    public bool WasRefused { get; private set; }
+
+    private void RefuseIfLocked(bool isLocked)
+    {
+        WasRefused |= isLocked;
+        if (isLocked)
+        {
+            throw new SyncException("This folder is protected.");
+        }
     }
 
     public Task GiveUpUploadsAsync(Func<string, bool> isGone, CancellationToken cancellationToken)
@@ -352,6 +368,7 @@ internal sealed class MemoryServer : ISyncServer
             return null;
         }
 
+        Downloads++;
         await File.WriteAllTextAsync(target, content, cancellationToken);
         Interrupt();
         return Describe(path);
@@ -360,6 +377,7 @@ internal sealed class MemoryServer : ISyncServer
     public Task<bool> DeleteAsync(string path, string tag, CancellationToken cancellationToken)
     {
         Interrupt();
+        RefuseIfLocked(Access.Locked.Keeps(path));
         if (tag.Length > 0 && !Holds(path, tag))
         {
             return Task.FromResult(false);
@@ -378,6 +396,7 @@ internal sealed class MemoryServer : ISyncServer
     public Task<bool> MoveAsync(string from, string to, string tag, CancellationToken cancellationToken)
     {
         Interrupt();
+        RefuseIfLocked(Access.Locked.Keeps(from));
         if (!Entries.ContainsKey(from) || Entries.ContainsKey(to) || (tag.Length > 0 && !Holds(from, tag)))
         {
             return Task.FromResult(false);

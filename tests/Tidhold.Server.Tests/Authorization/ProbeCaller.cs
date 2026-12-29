@@ -1,4 +1,7 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Tidhold.Server.Api;
+using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Tests.Authorization;
 
@@ -42,15 +45,15 @@ internal sealed class ProbeCaller : IAsyncDisposable
             case CallerKind.Session:
                 var bob = await ShareTestSession.SignInAsync(factory, "bob");
                 await OwnerEstate.MirrorAsync(bob, cancellationToken);
-                return new ProbeCaller(kind, bob.Api.Client, bob.Api, bob.UserId) { Mirror = bob };
+                return new ProbeCaller(kind, bob.Api.Client, bob.Api, bob.UserId) { Mirror = bob, Factory = factory };
             case CallerKind.Token:
                 var owner = await ShareTestSession.SignInAsync(factory, "bob");
                 await OwnerEstate.MirrorAsync(owner, cancellationToken);
                 var (_, secret) = await owner.Api.CreateTokenAsync([.. OwnerEstate.UserScopes]);
-                return new ProbeCaller(kind, factory.BearerClient(secret), owner.Api, owner.UserId) { Mirror = owner };
+                return new ProbeCaller(kind, factory.BearerClient(secret), owner.Api, owner.UserId) { Mirror = owner, Factory = factory };
             case CallerKind.Grantee:
                 await OwnerEstate.MirrorAsync(estate.Grantee, cancellationToken);
-                return new ProbeCaller(kind, estate.Grantee.Api.Client, session: null, estate.Grantee.UserId) { GranteeSession = estate.Grantee.Api, Mirror = estate.Grantee };
+                return new ProbeCaller(kind, estate.Grantee.Api.Client, session: null, estate.Grantee.UserId) { GranteeSession = estate.Grantee.Api, Mirror = estate.Grantee, Factory = factory };
             default:
                 var visitor = await ApiSession.StartAsync(factory, cancellationToken);
                 return new ProbeCaller(kind, visitor.Client, visitor, Guid.Empty);
@@ -66,16 +69,32 @@ internal sealed class ProbeCaller : IAsyncDisposable
         var owner = await ShareTestSession.SignInAsync(factory, "bob");
         await OwnerEstate.MirrorAsync(owner, cancellationToken);
         var (_, secret) = await owner.Api.CreateTokenAsync([.. scopes]);
-        return new ProbeCaller(CallerKind.Token, factory.BearerClient(secret), owner.Api, owner.UserId) { Mirror = owner };
+        return new ProbeCaller(CallerKind.Token, factory.BearerClient(secret), owner.Api, owner.UserId) { Mirror = owner, Factory = factory };
     }
 
     private ApiSession? GranteeSession { get; init; }
 
     private ShareTestSession? Mirror { get; init; }
 
+    private TidholdServerFactory? Factory { get; init; }
+
     /// <summary>Puts back the caller's own files at ana's paths, which the probes of the previous route may have moved.</summary>
-    public Task RefreshAsync(CancellationToken cancellationToken) =>
-        Mirror is null ? Task.CompletedTask : OwnerEstate.MirrorAsync(Mirror, cancellationToken);
+    public async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        if (Mirror is null || Factory is null)
+        {
+            return;
+        }
+
+        // A probe may have protected them too, and a protected file cannot be put back.
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            var folders = scope.ServiceProvider.GetRequiredService<TidholdDbContext>().ProtectedFolders;
+            await folders.Where(folder => folder.OwnerId == Mirror.UserId).ExecuteDeleteAsync(cancellationToken);
+        }
+
+        await OwnerEstate.MirrorAsync(Mirror, cancellationToken);
+    }
 
     /// <summary>
     /// The markers this caller may not read in the answer to <paramref name="probe"/>: everything of ana's, except the shared

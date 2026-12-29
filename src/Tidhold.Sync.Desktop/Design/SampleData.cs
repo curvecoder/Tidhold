@@ -86,6 +86,12 @@ public static class SampleData
         Status = new SyncStatus(SyncState.NeedsAgreement, [], 612, SampleHost.Now) { Pending = new PendingDeletions(612, 612, ["Archives/2024", "Archives/2025"], CanLeaveOut: true) },
     });
 
+    /// <summary>When a program changed many files of a protected folder.</summary>
+    public static ShellViewModel ProtectedShell => ShellOf(new SampleHost
+    {
+        Status = new SyncStatus(SyncState.NeedsAgreement, [], 742, SampleHost.Now) { Pending = new PendingDeletions(742, 0, ["Photos/2024", "Photos/2025"], CanLeaveOut: true) { IsProtected = true } },
+    });
+
     /// <summary>When files of a few folders are left alone.</summary>
     public static ShellViewModel ProblemsShell => ShellOf(new SampleHost
     {

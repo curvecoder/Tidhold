@@ -23,6 +23,9 @@ internal sealed record DeletionGuard(int MaximumDeletions, int MaximumDeletedPer
     // A person who deletes the only file there is knows it.
     private static bool IsAll(int deletedFiles, int agreedFiles) => agreedFiles > 1 && deletedFiles >= agreedFiles;
 
-    private bool IsTooMany(int deletions, int agreedCount) =>
+    /// <summary>Whether this is more than a person usually does to the files at once.</summary>
+    /// <param name="deletions">How many entries are gone or changed.</param>
+    /// <param name="agreedCount">Entries both sides hold.</param>
+    public bool IsTooMany(int deletions, int agreedCount) =>
         deletions > MaximumDeletions || (deletions >= MinimumForPercent && (long)deletions * 100 > (long)agreedCount * MaximumDeletedPercent);
 }

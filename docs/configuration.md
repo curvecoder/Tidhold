@@ -187,6 +187,15 @@ The search field of the top bar finds files and folders whose name holds the tex
 | `Tidhold:Search:MaximumScannedEntries` | `1000000` | Most files and folders read for one search, between 1 and 10000000. The answer says when the search stopped early. |
 | `Tidhold:Search:MaximumConcurrentPerUser` | `3` | Searches one user may run at the same time, between 1 and 100. More are refused with 429. |
 
+## Protected folders
+
+The owner of a folder can protect it on the site. What it holds can then be neither changed nor deleted, whatever the way in, and new files are accepted (ADR 0076). Unlocking it asks for the password, and for the second factor when the account has one.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `Tidhold:ProtectedFolders:UnlockDuration` | `00:30:00` | How long a folder stays unlocked, between one minute and one day. |
+| `Tidhold:ProtectedFolders:MaximumPerAccount` | `100` | Most folders an account can protect, between 1 and 1000. |
+
 ## Versions
 
 When a file is replaced, by an upload with **Replace**, by WebDAV or by restoring a version, its previous content is kept as a version in the trash folder of its storage location (ADR 0028). The file panel lists the versions, downloads, restores or deletes them. A restore keeps the current content as a version too. Versions follow a file that is moved or renamed, are deleted with it, count in the storage of the file's owner, and are deleted by the same purge as the trash. A version that would not fit in the owner's quota is not kept: the file is replaced without one.

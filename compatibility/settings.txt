@@ -183,6 +183,8 @@ Tidhold:Previews:MaximumWaiting
 Tidhold:Previews:OutputMaximumBytes
 Tidhold:Previews:PdfExtensions
 Tidhold:Previews:SourceMaximumBytes
+Tidhold:ProtectedFolders:MaximumPerAccount
+Tidhold:ProtectedFolders:UnlockDuration
 Tidhold:PublicLinks:DefaultLifetime
 Tidhold:PublicLinks:ExpiredLinkCleanupBatchSize
 Tidhold:PublicLinks:ExpiredLinkCleanupInterval

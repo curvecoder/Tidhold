@@ -43,6 +43,7 @@ utilisez les flèches pour choisir une ligne et <kbd>Échap</kbd> pour fermer le
 | **Modifier** | Fichiers texte | Ouvre le fichier dans l'éditeur de texte, avec un aperçu pour le Markdown. Voir [Modifier un fichier texte](#modifier-un-fichier-texte). |
 | **Partager avec des personnes** | Fichiers et dossiers | Donne accès au fichier ou au dossier à d'autres comptes. Voir [Partager un fichier ou un dossier](08-share-panel.fr.md). |
 | **Lien public** | Fichiers et dossiers | Crée un lien pour des personnes sans compte. Voir [Liens publics](10-public-links.fr.md). |
+| **Protéger** | Vos propres dossiers | Empêche que le contenu du dossier soit modifié ou supprimé. Les boutons **Renommer**, **Déplacer** et **Supprimer** disparaissent alors. Voir [Protéger un dossier](../guides/protected-folders.fr.md). |
 | **Renommer** | Fichiers et dossiers | Change le nom. |
 | **Déplacer** | Fichiers et dossiers | Ouvre une fenêtre où vous choisissez le dossier d'arrivée. Voir [Déplacer un élément](#déplacer-un-élément). |
 | **Supprimer** | Fichiers et dossiers | Met l'élément à la corbeille, après confirmation. Voir [Corbeille](06-trash.fr.md). |

@@ -34,33 +34,11 @@ internal sealed class ReauthenticationService(
     /// <summary>Returns the answer refusing the re-authentication, or null once the session is marked.</summary>
     public async Task<IResult?> ConfirmAsync(HttpContext context, ReauthenticationRequest request)
     {
-        if (await users.GetUserAsync(context.User).ConfigureAwait(false) is not { UserName: { } userName, IsDisabled: false })
-        {
-            return TypedResults.Unauthorized();
-        }
-
-        var passwordRefusal = CurrentPasswordCheck.Refusal(await passwords.CheckCurrentPasswordAsync(context, userName, request.Password).ConfigureAwait(false));
-        if (passwordRefusal is not null)
-        {
-            return passwordRefusal;
-        }
-
-        // Read again: the password check went through Identity, which may have changed the account since.
-        var user = await users.FindByNameAsync(userName).ConfigureAwait(false);
+        var (user, refusal) = await CheckAsync(context, request, mustHaveSecondFactor: true).ConfigureAwait(false);
         if (user is null)
         {
-            return TypedResults.Unauthorized();
+            return refusal ?? TypedResults.Unauthorized();
         }
-
-        var secondFactorRefusal = request.Credential is { Length: > 0 } credential
-            ? await CheckPasskeyAsync(context, user, credential).ConfigureAwait(false)
-            : await CheckCodeAsync(context, user, request.Code).ConfigureAwait(false);
-        if (secondFactorRefusal is not null)
-        {
-            return secondFactorRefusal;
-        }
-
-        await lockout.ResetAsync(user).ConfigureAwait(false);
 
         // The session is issued again with the time of this check. Administration only answers sessions opened with two
         // factors, so the mark of the second factor is kept.
@@ -70,6 +48,53 @@ internal sealed class ReauthenticationService(
             current.Properties?.IsPersistent ?? false,
             [AccountClaims.SecondFactorUsed(), AccountClaims.Reauthenticated(clock.GetUtcNow())]).ConfigureAwait(false);
         return null;
+    }
+
+    /// <summary>
+    /// Returns the answer refusing the password, or the second factor of an account that has one, or null when both are right.
+    /// It serves one action (ADR 0076) and leaves the session as it is.
+    /// </summary>
+    public async Task<IResult?> VerifyAsync(HttpContext context, ReauthenticationRequest request)
+    {
+        var (user, refusal) = await CheckAsync(context, request, mustHaveSecondFactor: false).ConfigureAwait(false);
+        return user is null ? refusal ?? TypedResults.Unauthorized() : null;
+    }
+
+    private async Task<(TidholdUser? User, IResult? Refusal)> CheckAsync(HttpContext context, ReauthenticationRequest request, bool mustHaveSecondFactor)
+    {
+        if (await users.GetUserAsync(context.User).ConfigureAwait(false) is not { UserName: { } userName, IsDisabled: false })
+        {
+            return (null, TypedResults.Unauthorized());
+        }
+
+        var passwordRefusal = CurrentPasswordCheck.Refusal(await passwords.CheckCurrentPasswordAsync(context, userName, request.Password).ConfigureAwait(false));
+        if (passwordRefusal is not null)
+        {
+            return (null, passwordRefusal);
+        }
+
+        // Read again: the password check went through Identity, which may have changed the account since.
+        var user = await users.FindByNameAsync(userName).ConfigureAwait(false);
+        if (user is null)
+        {
+            return (null, TypedResults.Unauthorized());
+        }
+
+        if (!mustHaveSecondFactor && !user.TwoFactorEnabled && (await users.GetPasskeysAsync(user).ConfigureAwait(false)).Count == 0)
+        {
+            return (user, null);
+        }
+
+        var secondFactorRefusal = request.Credential is { Length: > 0 } credential
+            ? await CheckPasskeyAsync(context, user, credential).ConfigureAwait(false)
+            : await CheckCodeAsync(context, user, request.Code).ConfigureAwait(false);
+        if (secondFactorRefusal is not null)
+        {
+            return (null, secondFactorRefusal);
+        }
+
+        await lockout.ResetAsync(user).ConfigureAwait(false);
+        return (user, null);
     }
 
     private async Task<IResult?> CheckCodeAsync(HttpContext context, TidholdUser user, string? code)

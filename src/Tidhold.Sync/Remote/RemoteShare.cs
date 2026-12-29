@@ -1,3 +1,5 @@
+using Tidhold.Sync.Planning;
+
 namespace Tidhold.Sync.Remote;
 
 /// <summary>A folder or a file that someone shares with the account (ADR 0067).</summary>
@@ -15,4 +17,8 @@ public sealed record RemoteShare(Guid Id, string Name, string Owner, bool IsRead
 /// <summary>What the account may do with the files of a link.</summary>
 /// <param name="IsReadOnly">Whether nothing can be sent.</param>
 /// <param name="OnlyFile">Name of the file, for a share of one file.</param>
-internal sealed record ServerAccess(bool IsReadOnly = false, string? OnlyFile = null);
+internal sealed record ServerAccess(bool IsReadOnly = false, string? OnlyFile = null)
+{
+    /// <summary>Folders whose files the server keeps as they are.</summary>
+    public LockedFolders Locked { get; init; } = LockedFolders.None;
+}

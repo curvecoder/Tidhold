@@ -10,6 +10,8 @@ Toutes les pages existent en français (`page.fr.md`) et en anglais (`page.md`),
 - [Écrans](user-guide.fr.md#écrans) : une page par écran, avec une capture commentée.
 - [Page des liens publics](screens/24-public-links-page.fr.md) : tous vos liens de partage et de dépôt au même endroit,
   pour les prolonger ou les supprimer.
+- [Protéger un dossier](guides/protected-folders.fr.md) : empêcher que des photos ou des archives soient modifiées ou
+  supprimées.
 - [Sauvegarder les photos d'un téléphone](guides/photo-backup.fr.md) : installer Tidhold sur un téléphone, puis laisser
   une application envoyer les photos par WebDAV.
 - [Synchroniser vos dossiers avec Tidhold Sync](guides/tidhold-sync.fr.md) : installer l'application sous Windows ou

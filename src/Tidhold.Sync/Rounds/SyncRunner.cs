@@ -47,6 +47,9 @@ internal sealed record SyncStatus(SyncState State, IReadOnlyList<SyncProblem> Pr
     /// <summary>Files kept twice because both sides changed them.</summary>
     public IReadOnlyList<string> Conflicts { get; init; } = [];
 
+    /// <summary>The folders whose files the server lets no one change for now.</summary>
+    public LockedFolders Locked { get; init; } = LockedFolders.None;
+
     /// <summary>What waits for an answer, or null.</summary>
     public PendingDeletions? Pending { get; init; }
 
@@ -224,13 +227,13 @@ internal sealed partial class SyncRunner(
             var wait = Schedule(result, scope);
             if (result.NeedsAgreement > 0)
             {
-                Tell(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts, Pending = result.Pending, IsReadOnly = result.IsReadOnly });
+                Tell(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts, Pending = result.Pending, IsReadOnly = result.IsReadOnly, Locked = result.Locked });
                 return (wait, false);
             }
 
             _lastSuccess = clock.GetUtcNow();
             Clean(_lastSuccess.Value);
-            Tell(new SyncStatus(result.Problems.Count > 0 ? SyncState.HasProblems : SyncState.UpToDate, result.Problems, LastSuccess: _lastSuccess) { Conflicts = result.Conflicts, IsReadOnly = result.IsReadOnly });
+            Tell(new SyncStatus(result.Problems.Count > 0 ? SyncState.HasProblems : SyncState.UpToDate, result.Problems, LastSuccess: _lastSuccess) { Conflicts = result.Conflicts, IsReadOnly = result.IsReadOnly, Locked = result.Locked });
             return (wait, result.RunAgain);
         }
         catch (ServerUnavailableException exception)

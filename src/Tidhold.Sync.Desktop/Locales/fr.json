@@ -49,7 +49,8 @@
     "received": "Reçu",
     "renamed": "Renommé",
     "trashed": "Mis à la corbeille",
-    "setAside": "Gardé en double"
+    "setAside": "Gardé en double",
+    "restored": "Remis en place"
   },
   "waiting": {
     "title": "Votre changement attend son tour",
@@ -120,8 +121,15 @@
     "lostHere": "Disparus de cet ordinateur, encore dans Tidhold : {0}",
     "lostInTidhold": "Disparus de Tidhold, encore sur cet ordinateur : {0}",
     "agree": "Supprimer aussi",
+    "protected": "{0:N0} fichiers de dossiers protégés ont été modifiés ou supprimés sur cet ordinateur",
+    "protectedDetail": "Un programme les modifie peut-être à votre insu. Cherchez lequel avant de choisir. Tidhold a toujours ses propres versions, et plus rien n'est synchronisé tant que vous n'avez pas répondu.",
+    "protectedAgain": "D'autres fichiers ont changé depuis votre réponse. Un programme les modifie peut-être encore. Cherchez lequel avant de choisir.",
+    "protectedPlaces": "Modifiés ou disparus de cet ordinateur : {0}",
+    "putBackProtected": "Remettre les versions de Tidhold",
+    "leaveOutProtected": "Ne plus les synchroniser",
     "conflicts": "Modifiés des deux côtés",
     "conflictsDetail": "Les deux versions sont gardées. Celle que vous écartez va dans la corbeille.",
+    "conflictLocked": "Son dossier est protégé. Déverrouillez-le sur le site de Tidhold pour ne garder qu'une version.",
     "keepOriginal": "Garder l'original",
     "keepCopy": "Garder la copie",
     "show": "Ouvrir le dossier",

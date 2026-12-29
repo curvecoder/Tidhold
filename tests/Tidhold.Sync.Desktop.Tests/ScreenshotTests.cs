@@ -46,6 +46,12 @@ public sealed class ScreenshotTests
             shell.Select(2);
             return shell;
         },
+        ["protected"] = () =>
+        {
+            var shell = SampleData.ProtectedShell;
+            shell.Select(2);
+            return shell;
+        },
         ["deleting"] = () =>
         {
             var shell = SampleData.DeletingShell;
@@ -105,6 +111,9 @@ public sealed class ScreenshotTests
     [InlineData("sign-in", "fr", false)]
     [InlineData("sign-in", "fr", true)]
     [InlineData("sign-in", "en", false)]
+    [InlineData("protected", "fr", false)]
+    [InlineData("protected", "fr", true)]
+    [InlineData("protected", "en", false)]
     [InlineData("leftover", "fr", false)]
     [InlineData("leftover", "fr", true)]
     [InlineData("leftover", "en", false)]

@@ -64,6 +64,8 @@ Pour aller plus loin :
   sauvegardes.
 - [Diagnostic et notifications](docs/operations/notifications.fr.md) présente la page de diagnostic et les alertes par
   ntfy ou par e-mail.
+- [Protéger un dossier](docs/guides/protected-folders.fr.md) explique comment empêcher que des photos ou des archives soient
+  modifiées ou supprimées.
 - [Sauvegarder les photos d'un téléphone](docs/guides/photo-backup.fr.md) explique comment installer Tidhold sur un
   téléphone et sauvegarder ses photos automatiquement.
 - [Passer de Nextcloud à Tidhold](docs/guides/nextcloud-migration.fr.md) explique comment transférer les comptes, leurs

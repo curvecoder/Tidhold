@@ -118,6 +118,11 @@ internal static partial class FileVersionEndpoints
             return refusal ?? VersionNotFound();
         }
 
+        if (await resolver.RefuseIfProtectedAsync(context, grant, relative).ConfigureAwait(false) is { } isProtected)
+        {
+            return isProtected;
+        }
+
         try
         {
             var failure = await store.RestoreAsync(version, grant, grant.HomePathOf(relative), users.GetUserName(context.User) ?? string.Empty, context.RequestAborted).ConfigureAwait(false);
@@ -143,12 +148,25 @@ internal static partial class FileVersionEndpoints
     }
 
     private static async Task<IResult> DeleteAsync(
-        HttpContext context, Guid id, string? path, FileRequestResolver resolver, FileVersionStore store, ILoggerFactory loggers)
+        HttpContext context, Guid id, string? path, FileRequestResolver resolver, FileVersionStore store, HomePathFollower follower, ILoggerFactory loggers)
     {
-        var (version, _, _, refusal) = await FindAsync(context, id, path, SpaceAccess.Write, resolver, store).ConfigureAwait(false);
-        if (version is null)
+        var (asked, _, failed) = await resolver.ResolveAsync(context, path, SpaceAccess.Write).ConfigureAwait(false);
+        if (asked is null)
+        {
+            return failed ?? TypedResults.NotFound();
+        }
+
+        // Held, so that the file does not enter a protected folder, nor its folder become one, between the check and the deletion.
+        using var held = await follower.HoldAsync(asked.OwnerId, context.RequestAborted).ConfigureAwait(false);
+        var (version, grant, relative, refusal) = await FindAsync(context, id, path, SpaceAccess.Write, resolver, store).ConfigureAwait(false);
+        if (version is null || grant is null)
         {
             return refusal ?? VersionNotFound();
+        }
+
+        if (await resolver.RefuseIfProtectedAsync(context, grant, relative).ConfigureAwait(false) is { } isProtected)
+        {
+            return isProtected;
         }
 
         try

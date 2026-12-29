@@ -44,7 +44,7 @@ cause.
 | `ConnectionLifetime` | `00:05:00` | Temps après lequel Tidhold Sync refait sa connexion au serveur, pour s'apercevoir d'un éventuel changement d'adresse. Minimum : 5 secondes. |
 | `PartsFromBytes` | `16777216` | Taille, en octets, à partir de laquelle un fichier est envoyé en plusieurs parties. Si l'envoi est interrompu, il reprend là où il s'était arrêté. Minimum : 65536. |
 | `TransferBufferBytes` | `131072` | Mémoire utilisée pour lire et écrire les fichiers pendant un transfert, en octets. De 4096 à 16777216. |
-| `MaximumDeletions` | `500` | Nombre de suppressions d'un coup au-delà duquel Tidhold Sync s'arrête et vous demande votre accord. Il se change aussi dans les réglages de l'application. |
+| `MaximumDeletions` | `500` | Nombre de suppressions d'un coup au-delà duquel Tidhold Sync s'arrête et vous demande votre accord. Il vaut aussi pour les fichiers de dossiers protégés à remettre en place. Il se change aussi dans les réglages de l'application. |
 | `MaximumDeletedPercent` | `50` | Même protection, en pourcentage des fichiers synchronisés. Si les suppressions dépassent cette part, Tidhold Sync demande aussi votre accord. Elle se change aussi dans les réglages de l'application. |
 | `MinimumDeletionsForPercent` | `10` | Nombre de suppressions en dessous duquel `MaximumDeletedPercent` ne compte pas. Sans ce minimum, un petit dossier demanderait votre accord sans arrêt. |
 | `MaximumPlacesLeftOut` | `100` | Nombre de fichiers et de dossiers que Tidhold Sync peut décocher d'un coup quand vous choisissez de garder des fichiers sans les synchroniser. Au-delà, ce choix n'est pas proposé. |

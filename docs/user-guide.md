@@ -54,6 +54,8 @@ This short walk-through takes about ten minutes. You need the invitation link an
   [Phone and installable app](screens/15-phone-app.md).
 - **Back up a phone's photos on their own:** use a WebDAV app and an app password, as described in
   [Back up a phone's photos](guides/photo-backup.md).
+- **Keep files from changing:** protect their folder, and nothing can change or delete them any more. See
+  [Protect a folder](guides/protected-folders.md).
 - **Listen to music:** select a music file, or **Play the folder from here** on its row. The music goes on while you open
   other pages. See [Music player](screens/03-gallery-and-viewer.md#music-player).
 - **Download a whole folder:** select **Download this folder** inside it, or **Download as .zip** on its row.

@@ -260,6 +260,7 @@ public sealed partial class OverviewViewModel : ObservableObject
             SyncAction.Upload or SyncAction.CreateRemoteFolder => (IconKind.ArrowUp, "change.sent"),
             SyncAction.Download or SyncAction.CreateLocalFolder => (IconKind.ArrowDown, "change.received"),
             SyncAction.MoveRemote or SyncAction.MoveLocal => (IconKind.Check, "change.renamed"),
+            SyncAction.Restore or SyncAction.MoveBack => (IconKind.ArrowDown, "change.restored"),
             SyncAction.DeleteLocal or SyncAction.DeleteRemote => (IconKind.Trash, "change.trashed"),
             _ => (IconKind.Activity, "change.setAside"),
         };

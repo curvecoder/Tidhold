@@ -226,7 +226,7 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
     {
         (SyncState.UpToDate or SyncState.HasProblems, _) or (_, null) => status,
         (SyncState.NeedsAgreement, { } known) => status with { Problems = known.Problems },
-        (_, { } known) => status with { Problems = known.Problems, Conflicts = known.Conflicts },
+        (_, { } known) => status with { Problems = known.Problems, Conflicts = known.Conflicts, Locked = known.Locked },
     };
 
     // What a closed session still had to say is too late.

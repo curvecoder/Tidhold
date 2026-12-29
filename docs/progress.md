@@ -582,3 +582,11 @@
 - Archives tested: fresh install, update from 0.18.0 and rollback in Docker and in a Proxmox container, a restore that fails twice then succeeds, a synchronisation through an HTTPS proxy with Tidhold Sync replaced on the same state. The Windows application was started from the archive. Not run: the Windows installer. Not checked in the Proxmox container: the Office previews and the Restart button, because the trial account could no longer sign in with enough rights.
 - Scans: one alert, an SQL injection reported by ZAP on `/api/files/versions`. False, replayed in a test and recorded in `security/accepted-findings.json`. CodeQL and Semgrep: no open result.
 - `v0.19.0` published on 2026-12-29. The twelve files were downloaded without signing in: checksums and signature are good.
+
+## 2026-12-29: lot T83 done
+
+- Protected folders (ADR 0076): table `ProtectedFolders`, `FolderProtection` asked by every change of the server, routes `/api/protected-folders` for the site only, settings `Tidhold:ProtectedFolders:UnlockDuration` and `MaximumPerAccount`.
+- Tidhold Sync: actions `Restore` and `MoveBack`, question of its own when many protected files changed, `--protected` on the command line.
+- Blind review by Antigravity: other names of the same folder (`DiskNames`), names changed only by their case (`LockedNames`), answers mixed between two questions, locking during a change. Fixed, each with a test.
+- Left for the maintainer: a session and the password are enough to change the second factors of an account, and deleting an account does not ask an administrator for their password again. Both are older than this lot.
+- A share does not show which of its subfolders are protected: the change is refused with a message.

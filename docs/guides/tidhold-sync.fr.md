@@ -288,6 +288,11 @@ d'autres fichiers disparaissent entre-temps, il vous présente la nouvelle liste
 Le deuxième choix n'est pas proposé pour un fichier synchronisé seul, ni quand trop de dossiers différents sont
 concernés.
 
+### Répondre pour des fichiers protégés
+
+Dans un [dossier protégé](protected-folders.fr.md), les changements faits sur l'ordinateur sont défaits tout seuls. S'il y en a
+beaucoup d'un coup, Tidhold Sync vous demande d'abord votre avis, car un programme est peut-être en cause.
+
 ## Retrouver un fichier supprimé ou remplacé
 
 - **Supprimé ou remplacé par la synchronisation sur cet ordinateur :** il reste 30 jours dans `.tidhold-sync/trash`, un

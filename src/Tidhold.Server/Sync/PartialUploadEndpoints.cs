@@ -53,7 +53,8 @@ internal static class PartialUploadEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The size of the file is not valid.");
         }
 
-        if (FileEndpoints.CheckTarget(grant, relative, overwrite: true, WritePreconditions.Of(context.Request)) is { } refusal)
+        if ((FileEndpoints.CheckTarget(grant, relative, overwrite: true, WritePreconditions.Of(context.Request))
+            ?? await FileEndpoints.RefuseReplaceAsync(context, services.Resolver, grant, relative).ConfigureAwait(false)) is { } refusal)
         {
             return refusal;
         }

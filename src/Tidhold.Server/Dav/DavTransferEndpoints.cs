@@ -258,7 +258,7 @@ internal static class DavTransferEndpoints
     // Why the source may not leave its place, as the move itself will check once the destination is free.
     private static async Task<IResult?> SourceRefusalAsync(HttpContext context, string? path, FileRequestResolver resolver)
     {
-        var (source, _, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);
+        var (source, relative, failure) = await resolver.ResolveAsync(context, path, SpaceAccess.Write, FileLockScope.EntryAndBelow).ConfigureAwait(false);
         if (source is null)
         {
             return failure ?? TypedResults.NotFound();
@@ -269,7 +269,9 @@ internal static class DavTransferEndpoints
             return TypedResults.NotFound();
         }
 
-        return WritePreconditions.Of(context.Request).Allow(source.FullPath) ? null : WritePreconditions.Refusal();
+        return WritePreconditions.Of(context.Request).Allow(source.FullPath)
+            ? await resolver.RefuseIfProtectedAsync(context, source, relative).ConfigureAwait(false)
+            : WritePreconditions.Refusal();
     }
 
     // A long copy may end after the right to write was taken back, a lock was taken, or the folder it goes to was moved.

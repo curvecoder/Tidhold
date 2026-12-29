@@ -43,6 +43,7 @@ through the menu and <kbd>Esc</kbd> closes it.
 | **Edit** | Text files | Opens the file in the text editor, with a preview for Markdown. See [Edit a text file](#edit-a-text-file). |
 | **Share with people** | Files and folders | Gives other accounts access to the file or folder. See [Share a file or a folder](08-share-panel.md). |
 | **Public link** | Files and folders | Makes a link for people without an account. See [Public links](10-public-links.md). |
+| **Protect** | Your own folders | Keeps what the folder holds from being changed or deleted. The **Rename**, **Move** and **Delete** buttons then go away. See [Protect a folder](../guides/protected-folders.md). |
 | **Rename** | Files and folders | Changes the name. |
 | **Move** | Files and folders | Opens a window to choose the folder. See [Move an entry](#move-an-entry). |
 | **Delete** | Files and folders | Moves the entry to the trash, after a confirmation. See [Trash](06-trash.md). |

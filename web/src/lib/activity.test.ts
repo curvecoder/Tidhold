@@ -18,6 +18,8 @@ const texts: Record<string, string> = {
   'activity.lockdown-started': 'The server was put in lockdown. Only administrators can sign in.',
   'activity.lockdown-lifted': '{actor} lifted the lockdown.',
   'activity.administrator-recovered': 'The administrator account {target} was taken back with a recovery link.',
+  'activity.protected-change-refused': '{actor} tried to change the protected folder {target}.',
+  'activity.protected-change-refused.own': 'A device of yours tried to change the protected folder {target}.',
   'activity.other': 'Something happened in {target}.',
 }
 
@@ -37,6 +39,8 @@ describe('activitySentence', () => {
     [entry('files-added'), 'ana added a file to Holidays.'],
     [entry('file-changed', 3), 'ana changed Holidays.'],
     [entry('files-added', 3), 'ana added 3 files to Holidays.'],
+    [entry('protected-change-refused', 3), 'ana tried to change the protected folder Holidays.'],
+    [entry('protected-change-refused', 3, null), 'A device of yours tried to change the protected folder Holidays.'],
     [entry('drop-received', 1, null), 'A file was received through the link to Holidays.'],
     [entry('drop-received', 2, null), '2 files were received through the link to Holidays.'],
     [entry('link-expiring', 1, null), 'The link to Holidays expires soon.'],

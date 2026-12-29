@@ -44,6 +44,15 @@ internal enum SyncAction
     /// and the tag are those of a file, and are empty for a folder.
     /// </summary>
     MoveLocal,
+
+    /// <summary>
+    /// Put the server's version of a protected file back, on condition that the computer still holds
+    /// <see cref="SyncOperation.Stamp"/>, or nothing. What it replaces goes to the trash of the computer.
+    /// </summary>
+    Restore,
+
+    /// <summary>Undo on the computer the move of a protected entry, which stands at <see cref="SyncOperation.From"/> now.</summary>
+    MoveBack,
 }
 
 /// <summary>One step of a round, with what each side held when it was planned. The step is dropped if that is no longer true.</summary>

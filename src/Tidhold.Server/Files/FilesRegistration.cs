@@ -68,7 +68,21 @@ internal static class FilesRegistration
         services.AddHostedService<StorageLocationMarkerStartup>();
         services.AddHostedService<UploadLeftoverStartup>();
         services.AddHostedService<ComposedNamesStartup>();
-        return services.AddTrash(configuration).AddHomeMoves(configuration).AddQuotas(configuration).AddTextEditor(configuration);
+        return services.AddTrash(configuration).AddHomeMoves(configuration).AddQuotas(configuration).AddTextEditor(configuration).AddProtectedFolders(configuration);
+    }
+
+    /// <summary>Folders whose files cannot be changed (ADR 0076).</summary>
+    private static IServiceCollection AddProtectedFolders(this IServiceCollection services, IConfiguration configuration)
+    {
+        const string protectedFolders = ProtectedFoldersOptions.SectionName;
+        services.AddOptions<ProtectedFoldersOptions>()
+            .Bind(configuration.GetSection(protectedFolders))
+            .Validate(
+                options => options.UnlockDuration >= ProtectedFoldersOptions.ShortestUnlock && options.UnlockDuration <= ProtectedFoldersOptions.LongestUnlock,
+                $"The setting {protectedFolders}:UnlockDuration must be between one minute and one day.")
+            .Validate(options => options.MaximumPerAccount is >= 1 and <= 1000, $"The setting {protectedFolders}:MaximumPerAccount must be between 1 and 1000.")
+            .ValidateOnStart();
+        return services.AddScoped<FolderProtection>();
     }
 
     /// <summary>What the interface's text editor may open (ADR 0044).</summary>
@@ -187,6 +201,7 @@ internal static class FilesRegistration
         files.MapDelete(string.Empty, FileOrganizationEndpoints.DeleteAsync).RequireScope(ApiScopes.FilesWrite);
         files.MapPut("/content", FileEndpoints.UploadAsync).WithMetadata(new UploadSizeLimit(endpoints.ServiceProvider)).AddEndpointFilter(ShareUploadActivity.RecordAsync).RequireScope(ApiScopes.FilesWrite);
 
+        endpoints.MapProtectedFolders();
         var bodyLimit = new Accounts.RequestBodyLimit(endpoints.ServiceProvider);
         var shares = endpoints.MapGroup("/api/shares").RequireAuthorization();
         shares.MapGet(string.Empty, ShareEndpoints.OwnedAsync).RequireScope(ApiScopes.SharesRead).Produces<IReadOnlyList<ShareSummary>>();

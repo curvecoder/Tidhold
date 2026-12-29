@@ -10,6 +10,7 @@ Each page exists in English (`page.md`) and in French (`page.fr.md`), with the s
 - [Screens](user-guide.md#screens): one page per screen, with an annotated screenshot.
 - [Public links page](screens/24-public-links-page.md): every share link and drop link of your account, extended or
   deleted from one place.
+- [Protect a folder](guides/protected-folders.md): keeping photos or archives from being changed or deleted.
 - [Back up a phone's photos](guides/photo-backup.md): installing Tidhold on a phone and backing up its photos over
   WebDAV.
 - [Synchronise your folders with Tidhold Sync](guides/tidhold-sync.md): install the application on Windows or Linux, choose the

@@ -25,6 +25,9 @@ internal sealed record SyncResult(int Done, IReadOnlyList<SyncProblem> Problems,
     /// <summary>Whether the user may only receive these files.</summary>
     public bool IsReadOnly { get; init; }
 
+    /// <summary>The folders whose files the server lets no one change for now.</summary>
+    public LockedFolders Locked { get; init; } = LockedFolders.None;
+
     /// <summary>Time taken to read the folder and to compare both sides, without the transfers.</summary>
     public TimeSpan Comparing { get; init; }
 
@@ -120,7 +123,7 @@ internal sealed partial class SyncRound(
 
         try
         {
-            return await RunAsync(answer, access, scope, cancellationToken).ConfigureAwait(false) with { IsReadOnly = access.IsReadOnly };
+            return await RunAsync(answer, access, scope, cancellationToken).ConfigureAwait(false) with { IsReadOnly = access.IsReadOnly, Locked = access.Locked };
         }
         catch
         {
@@ -166,9 +169,16 @@ internal sealed partial class SyncRound(
         await server.GiveUpUploadsAsync(path => _listing.Find(path) is null, cancellationToken).ConfigureAwait(false);
         var sides = await Sides.ReadAsync(_listing.Held, otherDisks, access.IsReadOnly, cancellationToken).ConfigureAwait(false);
         var (snapshot, conflicts) = (sides.Snapshot, sides.Conflicts);
+        snapshot = snapshot with { Locked = access.IsReadOnly ? LockedFolders.None : access.Locked };
+        if (await GiveNamesBackAsync(snapshot, cancellationToken).ConfigureAwait(false) is { } named)
+        {
+            return Settle(named with { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
+        }
+
         var (plan, unsent) = SplitUnsent(SyncPlanner.Plan(snapshot), access);
         _open.Clear();
-        if (await FindPendingAsync(answer, plan, sides, cancellationToken).ConfigureAwait(false) is { } pending)
+        if ((await FindPendingRestoresAsync(answer, plan, sides, cancellationToken).ConfigureAwait(false)
+            ?? await FindPendingAsync(answer, plan, sides, cancellationToken).ConfigureAwait(false)) is { } pending)
         {
             return Settle(pending with { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
         }
@@ -202,10 +212,10 @@ internal sealed partial class SyncRound(
             _last = (last, access);
         }
 
-        var mayAct = access == new ServerAccess() && !database.WasReadOnly && folder.Files.Count == 0;
+        var mayAct = access with { Locked = LockedFolders.None } == new ServerAccess() && !database.WasReadOnly && folder.Files.Count == 0;
         var held = _open.Where(Direct.IsStillFailed).ToList();
         _open.ExceptWith(held);
-        var plan = Direct.Plan(_open, mayAct, _isSomethingGone);
+        var plan = Direct.Plan(_open, mayAct, access.Locked, _isSomethingGone);
         _isSomethingGone |= plan.NeedsComparison;
         _needsComparison |= plan.NeedsComparison;
         foreach (var path in plan.Gone)
@@ -316,18 +326,63 @@ internal sealed partial class SyncRound(
         return (received, [.. plan.Where(operation => operation.Action == SyncAction.Upload).Select(operation => operation.Path)]);
     }
 
+    // Protected names written in another case, before anything else is decided about them. Null when there are none.
+    private async Task<SyncResult?> GiveNamesBackAsync(SyncSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        var renamed = LockedNames.Find(snapshot, names.Comparer);
+        if (renamed.Count == 0)
+        {
+            return null;
+        }
+
+        var result = await RunMarkedAsync(renamed, [], cancellationToken).ConfigureAwait(false);
+        return result with { RunAgain = result.Done > 0 };
+    }
+
+    // Many protected files changed here at once, as when a program encrypts them. Putting them back would fight it for as long
+    // as it runs, and nothing else is done until the user answers.
+    private async Task<SyncResult?> FindPendingRestoresAsync(DeletionAnswer? answer, IReadOnlyList<SyncOperation> plan, ComparedSides sides, CancellationToken cancellationToken)
+    {
+        var restores = plan.Where(SyncPlanner.IsRestoring).ToList();
+        if (!GuardOf(settings).IsTooMany(restores.Count, sides.AgreedEntries))
+        {
+            return null;
+        }
+
+        var pending = PendingDeletions.OfProtected(restores, folder, settings.MaximumPlacesLeftOut);
+        if (answer?.Covers(pending) == true)
+        {
+            if (answer.Choice == DeletionChoice.PutBack)
+            {
+                // Alone, so that a question about deletions does not bring this one back.
+                List<SyncOperation> wanted = [.. plan.Where(operation => SyncPlanner.IsRestoring(operation) || operation.Action == SyncAction.CreateLocalFolder)];
+                return await RunMarkedAsync(wanted, [], cancellationToken).ConfigureAwait(false) with { RunAgain = true };
+            }
+
+            if (answer.Choice == DeletionChoice.LeaveOut && await SettleAsync(answer.Choice, pending, cancellationToken).ConfigureAwait(false))
+            {
+                return new SyncResult(0, [], 0, RunAgain: true);
+            }
+        }
+
+        LogTooManyRestores(restores.Count);
+        return new SyncResult(0, [], restores.Count, RunAgain: false) { Pending = pending };
+    }
+
+    private static DeletionGuard GuardOf(SyncSettings settings) => new(settings.MaximumDeletions, settings.MaximumDeletedPercent, settings.MinimumDeletionsForPercent);
+
     // How the round ends when many files are gone from one side, or null when it may go on.
     private async Task<SyncResult?> FindPendingAsync(DeletionAnswer? answer, IReadOnlyList<SyncOperation> plan, ComparedSides sides, CancellationToken cancellationToken)
     {
         var deletions = plan.Where(SyncPlanner.IsDeletion).ToList();
+        answer = answer is { IsProtected: true } ? null : answer;
         if (deletions.Count == 0)
         {
             return null;
         }
 
         // A file followed by its name is all its link is about: losing it is never usual.
-        var guard = new DeletionGuard(settings.MaximumDeletions, settings.MaximumDeletedPercent, settings.MinimumDeletionsForPercent);
-        var mustAsk = deletions.Exists(operation => folder.IsNamed(operation.Path)) || guard.Stops(plan, sides.AgreedEntries, sides.AgreedFiles);
+        var mustAsk = deletions.Exists(operation => folder.IsNamed(operation.Path)) || GuardOf(settings).Stops(plan, sides.AgreedEntries, sides.AgreedFiles);
         if (answer is null && !mustAsk)
         {
             return null;
@@ -663,4 +718,7 @@ internal sealed partial class SyncRound(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} deletions wait for an agreement. Nothing was changed.")]
     private partial void LogTooManyDeletions(int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} files of protected folders were changed or deleted here. They wait for an answer, and nothing was changed.")]
+    private partial void LogTooManyRestores(int count);
 }

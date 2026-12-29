@@ -113,12 +113,14 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         ReadJsonAsync(ReadRoot + "space", answer => answer.GetProperty("space").GetString() ?? string.Empty, cancellationToken, mayWait: false);
 
     public Task<ServerAccess> ReadAccessAsync(CancellationToken cancellationToken) =>
-        Share is null
-            ? Task.FromResult(new ServerAccess())
-            : ReadJsonAsync(
-                ReadRoot + "space",
-                answer => new ServerAccess(Same(answer.GetProperty("right").GetString(), ReadRight), answer.GetProperty("onlyFile").GetString()),
-                cancellationToken);
+        ReadJsonAsync(
+            ReadRoot + "space",
+            answer => (Share is null ? new ServerAccess() : new ServerAccess(Same(answer.GetProperty("right").GetString(), ReadRight), answer.GetProperty("onlyFile").GetString())) with { Locked = LockedIn(answer) },
+            cancellationToken);
+
+    // A server from before this feature protects nothing, and does not say so.
+    private static LockedFolders LockedIn(JsonElement answer) =>
+        answer.TryGetProperty("protected", out var folders) && folders.ValueKind == JsonValueKind.Array ? new LockedFolders(folders.EnumerateArray().Select(folder => folder.GetString()).OfType<string>()) : LockedFolders.None;
 
     /// <summary>What others share with the account. Nothing on a server that cannot synchronise it, nor for a password of one folder.</summary>
     public async Task<IReadOnlyList<RemoteShare>> ReadSharesAsync(CancellationToken cancellationToken)

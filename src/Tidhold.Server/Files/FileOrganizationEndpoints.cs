@@ -56,7 +56,7 @@ internal static class FileOrganizationEndpoints
             return NotFound("This file or folder does not exist.");
         }
 
-        var refusal = CheckTarget(source.FullPath, target.FullPath, isFolder);
+        var refusal = await resolver.RefuseIfProtectedAsync(context, source, sourcePath).ConfigureAwait(false) ?? CheckTarget(source.FullPath, target.FullPath, isFolder);
         if (refusal is not null)
         {
             return refusal;
@@ -118,6 +118,11 @@ internal static class FileOrganizationEndpoints
         if (!Exists(grant.FullPath))
         {
             return NotFound("This file or folder does not exist.");
+        }
+
+        if (await resolver.RefuseIfProtectedAsync(context, grant, relative).ConfigureAwait(false) is { } isProtected)
+        {
+            return isProtected;
         }
 
         try

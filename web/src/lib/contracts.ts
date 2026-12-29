@@ -189,6 +189,23 @@ export interface FolderListing {
   access: Access
   /** Whether this is a share of one file: nothing can be added, renamed, moved or deleted here. */
   singleFile: boolean
+  /** Whether the folder is protected for now: files can be added, and none can be changed or deleted. */
+  protected: boolean
+}
+
+/** A folder whose files the server does not let anyone change (ADR 0076). */
+export interface ProtectedFolder {
+  id: string
+  path: string
+  createdAt: string
+  /** Until when its files can be changed, or null while it is locked. */
+  unlockedUntil: string | null
+}
+
+export interface ProtectedFolderList {
+  folders: ProtectedFolder[]
+  /** How long an unlock lasts. */
+  unlockSeconds: number
 }
 
 /** A right given on a share, with the name of whom it was given to. */

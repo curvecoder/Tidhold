@@ -273,9 +273,19 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
             $"To delete them on the other side too: {command} --agree-to-deletions {count}",
             $"To send or download them again: {command} --put-back {count}",
         };
+        if (pending is { IsProtected: true })
+        {
+            // Tidhold keeps the files of a protected folder: deleting them there is no answer.
+            lines =
+            [
+                $"{count} files of protected folders were changed or deleted on this computer: {string.Join(", ", named)}{others}. A program may be doing it. Nothing was changed.",
+                $"To put the versions of Tidhold back: {command} --put-back {count} --protected",
+            ];
+        }
+
         if (pending is { CanLeaveOut: true })
         {
-            lines.Add($"To keep them without synchronising them: {command} --keep-unsynchronised {count}");
+            lines.Add($"To leave them as they are, without synchronising them: {command} --keep-unsynchronised {count}{(pending.IsProtected ? " --protected" : string.Empty)}");
         }
 
         return [.. lines];

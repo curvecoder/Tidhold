@@ -27,7 +27,8 @@ internal sealed record SyncChanges(string? Cursor, bool Reset, bool More, IReadO
 /// </param>
 /// <param name="Right"><c>owner</c>, or the right given on the share.</param>
 /// <param name="OnlyFile">Name of the file, for a share of one file.</param>
-internal sealed record SyncSpace(string Space, string Right, string? OnlyFile);
+/// <param name="Protected">Folders whose files cannot be changed for now, or one empty path when the whole space is protected (ADR 0076).</param>
+internal sealed record SyncSpace(string Space, string Right, string? OnlyFile, IReadOnlyList<string> Protected);
 
 /// <summary>Routes a synchronisation client reads (ADR 0059).</summary>
 internal static class SyncEndpoints
@@ -36,7 +37,7 @@ internal static class SyncEndpoints
     /// Tells which files the password opens. Paths are told from there: a client given a password of another folder would
     /// otherwise take the files of that folder for those it already has, and replace or delete them.
     /// </summary>
-    public static async Task<IResult> SpaceAsync(HttpContext context, FileRequestResolver resolver)
+    public static async Task<IResult> SpaceAsync(HttpContext context, FileRequestResolver resolver, FolderProtection protection)
     {
         var (root, _, failure) = await resolver.ResolveListedAsync(context, string.Empty).ConfigureAwait(false);
         if (root is null)
@@ -46,7 +47,11 @@ internal static class SyncEndpoints
 
         // A share stays the same one when its owner renames the folder.
         var named = FileRequestResolver.ShareIdOf(context) is { } share ? $"share/{share:N}" : $"{root.OwnerId:N}/{root.SpaceFolder}";
-        return TypedResults.Ok(new SyncSpace(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(named))), ShareRightText.Of(root.Access), root.OnlyEntry));
+        return TypedResults.Ok(new SyncSpace(
+            Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(named))),
+            ShareRightText.Of(root.Access),
+            root.OnlyEntry,
+            await protection.LockedInAsync(root, context.RequestAborted).ConfigureAwait(false)));
     }
 
     /// <summary>

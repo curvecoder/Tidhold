@@ -46,6 +46,8 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
             SyncAction.MoveRemote => MoveRemoteAsync(operation, cancellationToken),
             SyncAction.MoveLocal => MoveLocalAsync(operation, cancellationToken),
             SyncAction.DeleteRemote => DeleteRemoteAsync(operation, cancellationToken),
+            SyncAction.Restore => RestoreAsync(operation, cancellationToken),
+            SyncAction.MoveBack => MoveBackAsync(operation, cancellationToken),
             _ => Task.FromResult(SetLocalAside(operation.Path)),
         };
 
@@ -125,6 +127,29 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
         {
             Discard(incoming);
         }
+    }
+
+    // A protected file was changed here, or is gone. A program that only gave it another date changed nothing.
+    private async Task<bool> RestoreAsync(SyncOperation operation, CancellationToken cancellationToken)
+    {
+        if (operation.Stamp.Length > 0)
+        {
+            var file = new FileInfo(folder.FullPathOf(operation.Path));
+            if (!Same(folder.CurrentStamp(operation.Path), operation.Stamp) || !IsSettled(file))
+            {
+                return false;
+            }
+
+            if (database.ReadEntry(operation.Path).Agreed is { Hash.Length: > 0 } agreed
+                && Same(await HashOfAsync(file.FullName, cancellationToken).ConfigureAwait(false), agreed.Hash)
+                && SyncFolder.IsUnchanged(file.FullName, operation.Stamp))
+            {
+                database.Agree(operation.Path, agreed with { Stamp = operation.Stamp, Tag = operation.Tag });
+                return true;
+            }
+        }
+
+        return await DownloadAsync(operation, cancellationToken).ConfigureAwait(false);
     }
 
     private static void Discard(string incoming)
@@ -265,6 +290,32 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
 
         database.Move(operation.From, operation.Path);
         return true;
+    }
+
+    // A protected entry has another name here. The server never knew of it, so that both agree again once it is undone.
+    private async Task<bool> MoveBackAsync(SyncOperation operation, CancellationToken cancellationToken)
+    {
+        var isFile = operation.Stamp.Length > 0;
+        var isInPlace = isFile ? Same(folder.CurrentStamp(operation.From), operation.Stamp) : Directory.Exists(folder.FullPathOf(operation.From));
+        if (!isInPlace || folder.Holds(operation.Path))
+        {
+            return false;
+        }
+
+        // The same place under another case: whatever it holds now, it is what the next round has to look at.
+        if (string.Equals(operation.From, operation.Path, StringComparison.OrdinalIgnoreCase) && Path.Exists(folder.FullPathOf(operation.Path)))
+        {
+            return folder.Move(operation.From, operation.Path);
+        }
+
+        if (await IsSameContentAsync(operation with { Path = operation.From, From = operation.Path }, cancellationToken).ConfigureAwait(false))
+        {
+            return folder.Move(operation.From, operation.Path);
+        }
+
+        // Something else with the same length and date, which stays where it is. The next round finds it new, and is asked for.
+        _ = isFile ? await DownloadAsync(operation with { Stamp = string.Empty }, cancellationToken).ConfigureAwait(false) : CreateLocalFolder(operation.Path);
+        return false;
     }
 
     // Renamed on the server. What was changed here since the plan stops it, and the next round decides again.

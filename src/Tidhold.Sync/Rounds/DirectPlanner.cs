@@ -71,11 +71,12 @@ internal sealed class DirectPlanner(SyncFolder folder, LocalNames names, LocalLi
     /// <summary>Plans what the entries at some paths need.</summary>
     /// <param name="paths">Where something may have changed on either side since both agreed.</param>
     /// <param name="mayAct">False when files can only be received: everything that differs is left to the comparison.</param>
+    /// <param name="locked">Folders where what was changed here is undone, which a comparison does.</param>
     /// <param name="isSomethingGone">Whether an entry gone from one side already waits for a comparison.</param>
-    public DirectPlan Plan(IEnumerable<string> paths, bool mayAct, bool isSomethingGone)
+    public DirectPlan Plan(IEnumerable<string> paths, bool mayAct, LockedFolders locked, bool isSomethingGone)
     {
         var found = paths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(Read).Select(entry => (Entry: entry, Verdict: Judge(entry))).Where(entry => entry.Verdict != Verdict.Settled).ToList();
-        var left = found.Where(entry => !mayAct || entry.Verdict == Verdict.Unclear).Select(entry => entry.Entry.Path).ToHashSet(StringComparer.Ordinal);
+        var left = found.Where(entry => !mayAct || entry.Verdict == Verdict.Unclear || (entry.Verdict == Verdict.Changed && locked.Holds(entry.Entry.Path) && IsChangedHere(entry.Entry))).Select(entry => entry.Entry.Path).ToHashSet(StringComparer.Ordinal);
         var needsComparison = left.Count > 0;
         var gone = isSomethingGone || needsComparison ? [] : FindGone(found.Where(entry => entry.Verdict == Verdict.Added).Select(entry => entry.Entry));
 
@@ -137,6 +138,8 @@ internal sealed class DirectPlanner(SyncFolder folder, LocalNames names, LocalLi
             _ => Verdict.Unclear,
         };
     }
+
+    private static bool IsChangedHere(Entry entry) => !string.Equals(entry.Local?.Stamp, entry.Agreed?.Stamp, StringComparison.Ordinal);
 
     private static bool IsAgreedOn(Entry entry) => entry is { Agreed: { Kind: EntryKind.File }, Local.Kind: EntryKind.File, Remote.Kind: EntryKind.File } && JudgeFiles(entry) == Verdict.Settled;
 

@@ -37,7 +37,7 @@ A wrong value stops the program at its start with a message that names the setti
 | `ConnectionLifetime` | `00:05:00` | Time after which a connection is made again, so that a new address of the server is noticed. At least 5 seconds. |
 | `PartsFromBytes` | `16777216` | Size from which a file is sent in parts, which lets an interrupted transfer go on where it stopped. At least 65536. |
 | `TransferBufferBytes` | `131072` | Memory used to read and write files during a transfer, between 4096 and 16777216. |
-| `MaximumDeletions` | `500` | Number of deletions in one go above which the synchronisation stops and asks. The settings of the application change it too. |
+| `MaximumDeletions` | `500` | Number of deletions in one go above which the synchronisation stops and asks. It also holds for the files of protected folders to put back. The settings of the application change it too. |
 | `MaximumDeletedPercent` | `50` | Share of the synchronised files, in percent, above which deletions also need an agreement. The settings of the application change it too. |
 | `MinimumDeletionsForPercent` | `10` | Number of deletions below which `MaximumDeletedPercent` is not looked at, so that a small folder does not ask all the time. |
 | `MaximumPlacesLeftOut` | `100` | Number of files and folders that may be left out at once when you choose to keep files without synchronising them. Above it, that choice is not offered. |

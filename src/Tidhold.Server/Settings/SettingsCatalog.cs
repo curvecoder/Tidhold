@@ -84,6 +84,7 @@ internal sealed class SettingsCatalog
         "Tidhold:Activity:EmailConfirmationLifetime", "Tidhold:Activity:EmailConfirmationMaximumAttempts", "Tidhold:Activity:NtfyTopicMinimumLength",
         "Tidhold:ApiTokens:MaximumPerAccount", "Tidhold:ApiTokens:MaximumLifetimeDays", "Tidhold:ApiTokens:MaximumNetworks",
         "Tidhold:Activity:RetentionDays", "Tidhold:Chat:RetentionDays", "Tidhold:Trash:RetentionDays",
+        "Tidhold:ProtectedFolders:UnlockDuration", "Tidhold:ProtectedFolders:MaximumPerAccount",
         "Tidhold:Versions:Enabled", "Tidhold:Versions:MaximumPerFile", "Tidhold:Versions:RetentionDays",
         "Tidhold:BlockList:MaximumEntries", "Tidhold:BlockList:MaximumDuration", "Tidhold:AllowedNetworks:MaximumEntries",
         "Tidhold:AutoBan:Enabled", "Tidhold:AutoBan:LockoutsBeforeBan", "Tidhold:AutoBan:Window", "Tidhold:AutoBan:Duration",

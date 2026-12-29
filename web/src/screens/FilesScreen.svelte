@@ -12,7 +12,8 @@
 
 <script lang="ts">
   import { ApiError, apiPath, type ApiClient } from '../lib/api'
-  import type { FileEntry, FolderListing, PreviewCapabilities } from '../lib/contracts'
+  import type { FileEntry, FolderListing, PreviewCapabilities, ProtectedFolderList } from '../lib/contracts'
+  import { holdsLocked, isUnlocked, protectionOf, untilNextLock } from '../lib/protection'
   import { canEditText, newTextFileName, type TextEditorCapabilities } from '../lib/texts'
   import type { Uploads } from '../lib/uploads.svelte'
   import { folderTracks, type Player, type TrackSource } from '../lib/player.svelte'
@@ -32,6 +33,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import LayoutGrid from '@lucide/svelte/icons/layout-grid'
   import List from '@lucide/svelte/icons/list'
+  import ShieldCheck from '@lucide/svelte/icons/shield-check'
   import FolderDown from '@lucide/svelte/icons/folder-down'
   import { tick } from 'svelte'
   import DeletionStatus from '../components/DeletionStatus.svelte'
@@ -39,6 +41,7 @@
   import FolderPicker from '../components/FolderPicker.svelte'
   import Icon from '../components/Icon.svelte'
   import PopupMenu from '../components/PopupMenu.svelte'
+  import ProtectionBanner from '../components/ProtectionBanner.svelte'
   import ErrorText from '../components/ErrorText.svelte'
   import KindIcon from '../components/KindIcon.svelte'
   import Thumbnail from '../components/Thumbnail.svelte'
@@ -60,6 +63,11 @@
   const singleFile = $derived(listing?.singleFile === true)
   // The one file of such a share can be replaced, and nothing can come beside it.
   const extensible = $derived(writable && !singleFile)
+  // The files of a protected folder stay as they are, for the owner too. New ones are welcome (ADR 0076).
+  const kept = $derived(listing?.protected === true)
+  let protection = $state<ProtectedFolderList>({ folders: [], unlockSeconds: 0 })
+  const isHome = $derived(listing?.access === 'owner' && share === undefined)
+  const protectedBy = $derived(isHome ? protectionOf(protection.folders, listing?.path ?? path) : undefined)
   let capabilities = $state<PreviewCapabilities>({ thumbnailExtensions: [], previewExtensions: [], mediaTypes: {} })
   let view = $state<FilesView>(readView(localStorage.getItem(viewStorageKey)))
   let viewing = $state<number | null>(null)
@@ -111,8 +119,12 @@
     const reading = ++readings
     await loading.run(async () => {
       try {
-        const read = await api.get<FolderListing>(listUrl(path, share))
+        const [read, folders] = await Promise.all([
+          api.get<FolderListing>(listUrl(path, share)),
+          share === undefined ? api.get<ProtectedFolderList>('/api/protected-folders') : undefined,
+        ])
         if (reading === readings) {
+          protection = folders ?? { folders: [], unlockSeconds: 0 }
           listing = read
         }
       } catch (error) {
@@ -272,6 +284,36 @@
     }
   }
 
+  // The server locks an unlocked folder by itself: the page says so when it happens, wherever the user went meanwhile.
+  $effect(() => {
+    const wait = untilNextLock(protection.folders, Date.now(), protection.unlockSeconds)
+    if (wait === null) {
+      return
+    }
+
+    const timer = setTimeout(() => void load(), wait)
+    return () => clearTimeout(timer)
+  })
+
+  function protect(entry: FileEntry) {
+    questions.ask({
+      title: t('protection.confirm', { name: entry.name }),
+      message: t('protection.confirm-detail'),
+      confirmLabel: t('entry.protect'),
+      danger: false,
+      run: () =>
+        acting.run(async () => {
+          await api.post('/api/protected-folders', { path: joinPath(path, entry.name) })
+          await load()
+        }),
+    })
+  }
+
+  // The protected folder a row stands for, if any.
+  function protectionOfRow(entry: FileEntry) {
+    return isHome && entry.isFolder && protectedBy === undefined ? protectionOf(protection.folders, joinPath(listing?.path ?? path, entry.name)) : undefined
+  }
+
   // The same path in a share and in the user's own files names two entries.
   function deletionKey(entry: FileEntry): string {
     return `${share ?? ''}:${joinPath(path, entry.name)}`
@@ -359,7 +401,7 @@
   </div>
 
   <div class="toolbar">
-    {#if writable && singleFile}
+    {#if writable && singleFile && !kept}
       <button type="button" class="secondary" onclick={() => replacementPicker?.click()}><Icon name="upload" size={16} />{t('files.replace-file')}</button>
       <input bind:this={replacementPicker} class="visually-hidden" type="file" tabindex="-1" aria-label={t('files.replacement')} onchange={chooseReplacement} />
     {/if}
@@ -370,7 +412,7 @@
         {/snippet}
         {#snippet items()}
           <button type="button" role="menuitem" tabindex="-1" onclick={startFolder}><Icon name="folder-plus" />{t('files.new-folder')}</button>
-          {#if editor.extensions.length > 0}
+          {#if editor.extensions.length > 0 && !kept}
             <button type="button" role="menuitem" tabindex="-1" onclick={startTextFile}><Icon name="text" />{t('files.new-text-file')}</button>
           {/if}
           <div role="separator"></div>
@@ -422,6 +464,12 @@
   <p class="muted">{singleFile ? t('files.read-only-file') : t('files.read-only')}</p>
 {/if}
 
+{#if protectedBy !== undefined}
+  <ProtectionBanner {api} folder={protectedBy} minutes={Math.max(1, Math.floor(protection.unlockSeconds / 60))} onChanged={load} />
+{:else if kept && share !== undefined && extensible}
+  <p class="muted">{t('protection.shared-hint')}</p>
+{/if}
+
 {#if sharing !== null}
   {@const target = { path: sharing }}
   {@const name = sharing.slice(sharing.lastIndexOf('/') + 1)}
@@ -441,14 +489,14 @@
 {#if editing !== null}
   {@const edited = editing}
   {#key edited.path}
-    <LazyView part={textEditor}>{#snippet children(TextEditor)}<TextEditor {api} path={edited.path} name={edited.name} {share} canWrite={writable} onSaved={load} onClose={() => (editing = null)} />{/snippet}</LazyView>
+    <LazyView part={textEditor}>{#snippet children(TextEditor)}<TextEditor {api} path={edited.path} name={edited.name} {share} canWrite={writable && !kept} onSaved={load} onClose={() => (editing = null)} />{/snippet}</LazyView>
   {/key}
 {/if}
 
 {#if versioning !== null}
   {@const versioned = versioning}
   {#key versioned.path}
-    <LazyView part={versionsPanel}>{#snippet children(VersionsPanel)}<VersionsPanel {api} path={versioned.path} name={versioned.name} {share} canWrite={writable} onRestored={load} onClose={() => (versioning = null)} />{/snippet}</LazyView>
+    <LazyView part={versionsPanel}>{#snippet children(VersionsPanel)}<VersionsPanel {api} path={versioned.path} name={versioned.name} {share} canWrite={writable && !kept} onRestored={load} onClose={() => (versioning = null)} />{/snippet}</LazyView>
   {/key}
 {/if}
 
@@ -479,7 +527,7 @@
             {#if entry.isFolder}
               <a class="tile" href={hrefOf({ name: 'files', path: entryPath, share })}>
                 <span class="picture"><KindIcon kind="folder" size={56} /></span>
-                <span class="caption">{entry.name}</span>
+                <span class="caption">{entry.name}{#if protectionOfRow(entry) !== undefined}<span class="guarded" title={t('entry.protected')}><ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" /><span class="visually-hidden">{t('entry.protected')}</span></span>{/if}</span>
               </a>
             {:else}
               <a class="tile" href={contentUrl(entryPath, share)} download={open === undefined ? entry.name : undefined} onclick={(event) => { if (open !== undefined) { event.preventDefault(); open() } }}>
@@ -506,11 +554,15 @@
       </thead>
       <tbody>
         {#each listing.entries as entry (entry.name)}
+          {@const guard = protectionOfRow(entry)}
           <EntryRow
             folder={path}
             {entry}
             {share}
             canWrite={extensible}
+            kept={kept || (guard !== undefined && !isUnlocked(guard)) || (isHome && entry.isFolder && holdsLocked(protection.folders, joinPath(listing.path, entry.name)))}
+            guarded={guard !== undefined}
+            onProtect={isHome && entry.isFolder && guard === undefined && protectedBy === undefined ? () => protect(entry) : undefined}
             deleting={fileDeletions.has(deletionKey(entry))}
             onChange={change(entry)}
             onMove={() => (moving = entry)}
@@ -619,6 +671,12 @@
   .tile:hover .picture,
   .tile:focus-visible .picture {
     border-color: var(--accent);
+  }
+
+  .guarded {
+    margin-left: 4px;
+    color: var(--accent);
+    vertical-align: -3px;
   }
 
   .caption {

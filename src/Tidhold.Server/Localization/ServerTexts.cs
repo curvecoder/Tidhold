@@ -33,7 +33,9 @@ internal sealed partial class ServerTexts
             StringComparer.OrdinalIgnoreCase);
         var english = _languages.TryGetValue(Fallback, out var found) ? found : FrozenDictionary<string, string>.Empty;
         _exactKeys = english.Where(text => !Placeholder().IsMatch(text.Value)).ToFrozenDictionary(text => text.Value, text => text.Key, StringComparer.Ordinal);
-        _templates = [.. english.Where(text => Placeholder().IsMatch(text.Value)).Select(text => Compile(text.Key, text.Value))];
+
+        // The most precise first: a value at the start of a sentence would take the words of another one.
+        _templates = [.. english.Where(text => Placeholder().IsMatch(text.Value)).OrderByDescending(text => Placeholder().Replace(text.Value, string.Empty).Length).Select(text => Compile(text.Key, text.Value))];
     }
 
     /// <summary>Languages there is a translation file for.</summary>

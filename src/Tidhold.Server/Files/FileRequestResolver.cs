@@ -5,7 +5,7 @@ using Tidhold.Server.Data;
 namespace Tidhold.Server.Files;
 
 /// <summary>Turns the path of a file request into a grant, or into the answer that explains why it cannot be used.</summary>
-internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAccessPolicy policy, FileNameRules rules, HomeWriteLeases leases, FileLockStore locks)
+internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAccessPolicy policy, FileNameRules rules, HomeWriteLeases leases, FileLockStore locks, FolderProtection protection)
 {
     private const string SpaceItem = "Tidhold.FileSpace";
 
@@ -110,6 +110,13 @@ internal sealed class FileRequestResolver(UserManager<TidholdUser> users, FileAc
 
         return string.Equals(now.FullPath, grant.FullPath, StringComparison.Ordinal) ? null : AnswerTo(FileAccessRefusal.SpaceNotFound);
     }
+
+    /// <summary>
+    /// The answer that refuses to replace, rename, move or delete an entry that exists, when its folder is protected (ADR 0076).
+    /// Ask it once the home is held: the folder may have been protected while the request waited.
+    /// </summary>
+    public Task<IResult?> RefuseIfProtectedAsync(HttpContext context, FileAccessGrant grant, RelativePath path) =>
+        protection.RefuseChangeAsync(context, grant, grant.HomePathOf(path));
 
     private static ProblemHttpResult AnswerTo(FileAccessRefusal? refusal) => refusal switch
     {

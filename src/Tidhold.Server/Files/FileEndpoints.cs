@@ -15,7 +15,7 @@ internal static partial class FileEndpoints
     internal const string UploadsFolder = ".uploads";
     internal const string PartialFileExtension = ".part";
 
-    public static async Task<IResult> ListAsync(HttpContext context, string? path, FileRequestResolver resolver, FileNameRules rules, IOptions<FilesOptions> files)
+    public static async Task<IResult> ListAsync(HttpContext context, string? path, FileRequestResolver resolver, FolderProtection protection, FileNameRules rules, IOptions<FilesOptions> files)
     {
         var (grant, relative, failure) = await resolver.ResolveListedAsync(context, path).ConfigureAwait(false);
         if (grant is null)
@@ -28,8 +28,9 @@ internal static partial class FileEndpoints
             return FolderNotFound();
         }
 
+        var isProtected = await protection.HoldsAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
         var (entries, truncated) = FolderEntryReader.Read(grant, relative, rules, files.Value.MaximumListingEntries);
-        return TypedResults.Ok(new FolderListing(relative.Value, entries, truncated, ShareRightText.Of(grant.Access), grant.OnlyEntry is not null));
+        return TypedResults.Ok(new FolderListing(relative.Value, entries, truncated, ShareRightText.Of(grant.Access), grant.OnlyEntry is not null, isProtected));
     }
 
     public static async Task<IResult> CreateFolderAsync(HttpContext context, FolderRequest request, FileRequestResolver resolver, HomePathFollower follower, FileChangeJournal journal)
@@ -164,7 +165,8 @@ internal static partial class FileEndpoints
         }
 
         var preconditions = WritePreconditions.Of(context.Request);
-        var refusal = CheckTarget(grant, relative, overwrite == true, preconditions);
+        var refusal = CheckTarget(grant, relative, overwrite == true, preconditions)
+            ?? await RefuseReplaceAsync(context, resolver, grant, relative).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;
@@ -285,6 +287,10 @@ internal static partial class FileEndpoints
 
         return !overwrite && File.Exists(grant.FullPath) ? Conflict("A file with this name exists already.") : null;
     }
+
+    /// <summary>The answer that refuses to replace a file of a protected folder. A file that takes a free name is accepted.</summary>
+    internal static async Task<IResult?> RefuseReplaceAsync(HttpContext context, FileRequestResolver resolver, FileAccessGrant grant, RelativePath relative) =>
+        File.Exists(grant.FullPath) ? await resolver.RefuseIfProtectedAsync(context, grant, relative).ConfigureAwait(false) : null;
 
     internal static IResult? CheckSize(long? length, FilesOptions files, UploadSpace space)
     {
@@ -490,6 +496,11 @@ internal static partial class FileEndpoints
         if (await target.Followers.Resolver.RefuseIfTakenBackAsync(context, target.Grant, target.Relative).ConfigureAwait(false) is { } refusal)
         {
             return refusal;
+        }
+
+        if (await RefuseReplaceAsync(context, target.Followers.Resolver, target.Grant, target.Relative).ConfigureAwait(false) is { } isProtected)
+        {
+            return isProtected;
         }
 
         if (!File.Exists(target.Grant.FullPath))

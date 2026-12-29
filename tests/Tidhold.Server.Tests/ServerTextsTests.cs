@@ -35,6 +35,19 @@ public sealed class ServerTextsTests
     }
 
     [Fact]
+    public void Translate_WhenTwoSentencesMatch_TakesTheMorePreciseOne()
+    {
+        var texts = new ServerTexts(new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["en"] = new Dictionary<string, string>(StringComparer.Ordinal) { ["server.any"] = "{actor} changed {name}.", ["server.own"] = "A device changed {name}." },
+            ["fr"] = new Dictionary<string, string>(StringComparer.Ordinal) { ["server.any"] = "{actor} a modifié {name}.", ["server.own"] = "Un appareil a modifié {name}." },
+        });
+
+        texts.Translate("A device changed Photos.", "fr").Should().Be("Un appareil a modifié Photos.");
+        texts.Translate("Ben changed Photos.", "fr").Should().Be("Ben a modifié Photos.");
+    }
+
+    [Fact]
     public void Translate_WhenTheTextHoldsAValue_PutsTheValueInTheTranslation()
     {
         Texts.Translate("A file cannot be larger than 1048576 bytes.", "fr").Should().Be("Un fichier ne peut pas dépasser 1048576 octets.");

@@ -28,6 +28,8 @@ internal sealed class ActivityDigestWriter(ServerTexts texts)
     /// <summary>The English sentence of an entry. Each form matches a <c>server.activity-</c> template of the English file.</summary>
     public static string SentenceOf(ActivityEntry entry) => entry.Kind switch
     {
+        ActivityKind.FilesAdded when entry is { WasRefused: true, Actor: null } => $"A device or program of your account tried to change the protected folder {entry.Target}.",
+        ActivityKind.FilesAdded when entry.WasRefused => $"{entry.Actor} tried to change the protected folder {entry.Target}.",
         ActivityKind.Shared => $"{entry.Actor} shared {entry.Target} with you.",
         ActivityKind.FilesAdded when entry.TargetIsFile => $"{entry.Actor} changed {entry.Target}.",
         ActivityKind.FilesAdded when entry.Count == 1 => $"{entry.Actor} added a file to {entry.Target}.",

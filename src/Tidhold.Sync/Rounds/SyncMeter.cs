@@ -180,7 +180,7 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
         return (speed, isSteady);
     }
 
-    private static bool IsTransfer(SyncOperation operation) => operation.Action is SyncAction.Upload or SyncAction.Download or SyncAction.Reconcile;
+    private static bool IsTransfer(SyncOperation operation) => operation.Action is SyncAction.Upload or SyncAction.Download or SyncAction.Restore or SyncAction.Reconcile;
 
     // What is planned to be sent has its length in its stamp, and what is fetched has it in its tag.
     private static long SizeOf(SyncOperation operation) =>

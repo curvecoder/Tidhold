@@ -25,7 +25,7 @@ internal static class SyncPlanner
             .Select(path => Decide(path, snapshot))
             .OfType<SyncOperation>()
             .ToList();
-        var kept = MoveFinder.Join(KeepFoldersInUse(planned, snapshot, blocked), snapshot);
+        var kept = Keep(MoveFinder.Join(KeepFoldersInUse(planned, snapshot, blocked), snapshot), snapshot.Locked);
         return
         [
             .. kept.Where(operation => !IsDeletion(operation)).OrderBy(operation => operation.Path, StringComparer.Ordinal),
@@ -35,6 +35,21 @@ internal static class SyncPlanner
 
     /// <summary>Whether an operation removes an entry from one side.</summary>
     public static bool IsDeletion(SyncOperation operation) => operation.Action is SyncAction.DeleteLocal or SyncAction.DeleteRemote;
+
+    /// <summary>Whether an operation undoes on the computer what was done to a protected entry.</summary>
+    public static bool IsRestoring(SyncOperation operation) => operation.Action is SyncAction.Restore or SyncAction.MoveBack;
+
+    // The server would refuse to change what a protected folder holds: the change made here is undone instead (ADR 0076). The
+    // moves are known by then, and a folder renamed here gets its name back without a download.
+    private static IReadOnlyList<SyncOperation> Keep(IReadOnlyList<SyncOperation> planned, LockedFolders locked) =>
+        locked.IsEmpty ? planned : [.. planned.Select(operation => operation switch
+        {
+            { Action: SyncAction.Upload, Tag.Length: > 0 } when locked.Holds(operation.Path) => operation with { Action = SyncAction.Restore },
+            { Action: SyncAction.DeleteRemote, Tag.Length: > 0 } when locked.Keeps(operation.Path) => operation with { Action = SyncAction.Restore },
+            { Action: SyncAction.DeleteRemote } when locked.Keeps(operation.Path) => new SyncOperation(SyncAction.CreateLocalFolder, operation.Path),
+            { Action: SyncAction.MoveRemote } when locked.Keeps(operation.From) => operation with { Action = SyncAction.MoveBack, Path = operation.From, From = operation.Path },
+            _ => operation,
+        })];
 
     /// <summary>
     /// The folders of the computer whose name a file of the server takes, while they hold something left out or that cannot be

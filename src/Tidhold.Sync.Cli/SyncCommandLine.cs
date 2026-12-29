@@ -49,6 +49,8 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
     /// <summary>Name or id of the share an added folder goes with, or empty for the user's own files.</summary>
     public string Share { get; init; } = string.Empty;
 
+    private const string Protected = "--protected";
+
     public const string Usage =
         """
         Usage:
@@ -56,10 +58,11 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
               Links a folder to an account, with all its files or only one folder of them. The app password is asked for, or
               read from the standard input.
           tidhold-sync run [--once] [--folder <folder>] [--name <profile>]
-              [--agree-to-deletions <number> | --put-back <number> | --keep-unsynchronised <number>]
+              [--agree-to-deletions <number> | --put-back <number> | --keep-unsynchronised <number>] [--protected]
               Synchronises every linked folder until it is stopped, or once. --folder keeps to one of them. A round that
               would delete many files stops, and announces how many. Give one of the last options with that number to
-              delete them on the other side too, to send or download them again, or to keep them without synchronising.
+              delete them on the other side too, to send or download them again, or to keep them without synchronising. --protected goes with
+              the number of files changed in protected folders.
           tidhold-sync add <folder> <folder in Tidhold> [--file <name>]... [--without <path>]... [--files-like <pattern>]...
               [--folders-like <pattern>]... [--share <share>] [--name <profile>]
               Also synchronises another folder of the computer, or only the files named with --file. --without leaves out a
@@ -89,6 +92,18 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
 
     /// <summary>Reads the arguments, or returns null when they are not a command.</summary>
     public static SyncCommandLine? Parse(IReadOnlyList<string> arguments)
+    {
+        if (!arguments.Contains(Protected, StringComparer.Ordinal))
+        {
+            return ParseOptions(arguments);
+        }
+
+        // It goes with a number, and nothing of a protected folder can be deleted in Tidhold.
+        var command = ParseOptions(arguments.Where(argument => !string.Equals(argument, Protected, StringComparison.Ordinal)));
+        return command?.Answer is { Choice: not DeletionChoice.DeleteToo } answer ? command with { Answer = answer with { IsProtected = true } } : null;
+    }
+
+    private static SyncCommandLine? ParseOptions(IEnumerable<string> arguments)
     {
         var (values, files, without, only, share) = (new List<string>(), new List<string>(), new List<string>(), string.Empty, string.Empty);
         var (filesLike, foldersLike) = (new List<string>(), new List<string>());

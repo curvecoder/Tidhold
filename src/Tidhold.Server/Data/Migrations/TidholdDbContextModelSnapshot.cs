@@ -199,6 +199,9 @@ namespace Tidhold.Server.Data.Migrations
                     b.Property<bool>("TargetIsFile")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("WasRefused")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt");
@@ -793,6 +796,33 @@ namespace Tidhold.Server.Data.Migrations
                         .HasFilter("\"State\" <= 2");
 
                     b.ToTable("HomeMoves");
+                });
+
+            modelBuilder.Entity("Tidhold.Server.Data.ProtectedFolder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("UnlockedUntil")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "Path")
+                        .IsUnique();
+
+                    b.ToTable("ProtectedFolders", (string)null);
                 });
 
             modelBuilder.Entity("Tidhold.Server.Data.PublicLink", b =>
@@ -1723,6 +1753,15 @@ namespace Tidhold.Server.Data.Migrations
                     b.HasOne("Tidhold.Server.Data.TidholdUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tidhold.Server.Data.ProtectedFolder", b =>
+                {
+                    b.HasOne("Tidhold.Server.Data.TidholdUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

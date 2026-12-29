@@ -62,6 +62,12 @@ internal sealed class ActivityEntry
     /// </summary>
     public bool TargetIsFile { get; set; }
 
+    /// <summary>
+    /// Whether the change of <see cref="Target"/> was refused because it is a protected folder (ADR 0076). A mark on
+    /// <see cref="ActivityKind.FilesAdded"/> and not a kind of its own, for the same reason as <see cref="TargetIsFile"/>.
+    /// </summary>
+    public bool WasRefused { get; set; }
+
     /// <summary>Files the entry stands for. Repeated additions within the grouping window raise it instead of adding rows.</summary>
     public int Count { get; set; }
 
@@ -76,7 +82,12 @@ internal sealed class ActivityEntry
 /// <summary>Names of the kinds in the API, which the interface turns into sentences.</summary>
 internal static class ActivityKindName
 {
-    public static string Of(ActivityEntry entry) => entry is { Kind: ActivityKind.FilesAdded, TargetIsFile: true } ? "file-changed" : Of(entry.Kind);
+    public static string Of(ActivityEntry entry) => entry switch
+    {
+        { WasRefused: true } => "protected-change-refused",
+        { Kind: ActivityKind.FilesAdded, TargetIsFile: true } => "file-changed",
+        _ => Of(entry.Kind),
+    };
 
     private static string Of(ActivityKind kind) => kind switch
     {

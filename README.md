@@ -55,6 +55,7 @@ For more:
 - The interface is in English and French. [Add or correct a language](docs/translating.md) explains how to add another.
 - [Harden a Tidhold server](docs/operations/hardening.md) covers the container, the proxy and the backups.
 - [Diagnostics and notifications](docs/operations/notifications.md) describes the diagnostics page and the alerts by ntfy or e-mail.
+- [Protect a folder](docs/guides/protected-folders.md) explains how to keep photos or archives from being changed or deleted.
 - [Back up a phone's photos](docs/guides/photo-backup.md) explains how to install Tidhold on a phone and back up its photos automatically.
 - [Move from Nextcloud](docs/guides/nextcloud-migration.md) explains how to move accounts, their files, calendars and contacts.
 - [Run the security tests](docs/operations/security-tests.md) describes the checks to make before a release.

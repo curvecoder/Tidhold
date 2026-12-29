@@ -269,6 +269,11 @@ files go away meanwhile, it shows the new list and asks again.
 
 The second choice is not offered for a file synchronised alone, nor when too many different folders are concerned.
 
+### Answer for protected files
+
+In a [protected folder](protected-folders.md), what is changed on the computer is undone without a question. When there is a lot
+of it at once, Tidhold Sync asks you first, because a program may be doing it.
+
 ## Get a deleted or replaced file back
 
 - **Deleted or replaced on this computer by the synchronisation:** it stays 30 days in `.tidhold-sync/trash`, a hidden

@@ -8,7 +8,23 @@
   import { Task } from '../lib/task.svelte'
   import ErrorText from './ErrorText.svelte'
 
-  let { api, onConfirmed, onCancel }: { api: ApiClient; onConfirmed: () => void; onCancel: () => void } = $props()
+  let {
+    api,
+    onConfirmed,
+    onCancel,
+    confirmPath = '/api/admin/reauthentication',
+    optionsPath = '/api/admin/reauthentication/passkey-options',
+    reason = t('reauthentication.reason'),
+  }: {
+    api: ApiClient
+    onConfirmed: () => void
+    onCancel: () => void
+    /** Route the password and the second factor are sent to. */
+    confirmPath?: string
+    optionsPath?: string
+    /** Why they are asked for. */
+    reason?: string
+  } = $props()
 
   const id = $props.id()
   let dialog: HTMLDialogElement | undefined = $state()
@@ -17,6 +33,8 @@
   let password = $state('')
   let code = $state('')
   let usePasskey = $state(false)
+  // Outside administration, an account may have the password alone. Nothing more is asked for until this is known.
+  let useCode = $state(false)
   const task = new Task()
 
   const canSwitch = $derived(security !== null && security.twoFactorEnabled && security.passkeys.length > 0)
@@ -26,22 +44,29 @@
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     dialog?.showModal()
     passwordField?.focus()
-    // An account without the authenticator app holds a passkey, since administration asks for two factors.
-    void task.run(async () => {
-      security = await api.get<AccountSecurity>('/api/account/security')
-      usePasskey = !security.twoFactorEnabled
-    })
+    void task.run(readSecurity)
     return () => opener?.focus()
   })
 
+  async function readSecurity() {
+    security = await api.get<AccountSecurity>('/api/account/security')
+    useCode = security.twoFactorEnabled
+    usePasskey = !security.twoFactorEnabled && security.passkeys.length > 0
+  }
+
   async function confirm() {
+    // The first reading failed: the second factor to ask for is not known yet.
+    if (security === null && (!(await task.run(readSecurity)) || useCode || usePasskey)) {
+      return
+    }
+
     const confirmed = await task.run(async () => {
       if (usePasskey) {
-        const options = await api.post<unknown>('/api/admin/reauthentication/passkey-options')
+        const options = await api.post<unknown>(optionsPath)
         const credential = await getPasskeyCredential(options)
-        await api.post('/api/admin/reauthentication', { password, credential })
+        await api.post(confirmPath, { password, credential })
       } else {
-        await api.post('/api/admin/reauthentication', { password, code })
+        await api.post(confirmPath, useCode ? { password, code } : { password })
       }
     })
     if (confirmed) {
@@ -53,13 +78,13 @@
 <!-- Escape closes the native dialog itself, and its close event is the cancellation. -->
 <dialog bind:this={dialog} class="reauthentication" aria-labelledby="{id}-title" aria-describedby="{id}-intro" onclose={onCancel}>
   <h2 id="{id}-title">{t('reauthentication.title')}</h2>
-  <p id="{id}-intro">{usePasskey ? t('reauthentication.intro-passkey') : t('reauthentication.intro-code')}</p>
+  <p id="{id}-intro">{reason} {security === null ? '' : usePasskey ? t('reauthentication.intro-passkey') : useCode ? t('reauthentication.intro-code') : t('reauthentication.intro-password')}</p>
   <form onsubmit={onSubmit(confirm)}>
     <label>
       {t('reauthentication.password')}
       <input bind:this={passwordField} type="password" bind:value={password} required autocomplete="current-password" />
     </label>
-    {#if !usePasskey}
+    {#if !usePasskey && useCode}
       <label>
         {t('reauthentication.code')}
         <input bind:value={code} required inputmode="numeric" autocomplete="one-time-code" />

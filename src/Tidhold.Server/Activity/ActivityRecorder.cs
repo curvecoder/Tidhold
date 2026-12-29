@@ -105,6 +105,27 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
         }
     }
 
+    /// <summary>Tells the owner that a change of a protected folder was refused (ADR 0076).</summary>
+    /// <param name="ownerId">Account that owns the folder.</param>
+    /// <param name="folder">The protected folder, in the owner's home.</param>
+    /// <param name="actorId">Who tried, or null for a device or a program of the owner.</param>
+    /// <param name="cancellationToken">The <see cref="Deadline"/> of the entry.</param>
+    public async Task RecordRefusedChangeAsync(Guid ownerId, string folder, Guid? actorId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var actor = await DisplayNameAsync(actorId, cancellationToken).ConfigureAwait(false);
+            await RecordGroupedAsync(
+                new ActivityEntry { RecipientId = ownerId, Kind = ActivityKind.FilesAdded, WasRefused = true, TargetIsFile = true, Actor = actor, Target = folder, Count = 1 }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is DbException or DbUpdateException
+            || (exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
+        {
+            // The change is refused all the same. Only the entry is lost.
+            LogNotRecorded(exception, ActivityKind.FilesAdded);
+        }
+    }
+
     /// <summary>
     /// Tells every other active administrator that <paramref name="actorId"/> changed a sensitive setting (ADR 0037). The entry
     /// reaches them in the feed and in their digests, so a change made from a stolen session does not go unseen.
@@ -193,7 +214,7 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
         var now = clock.GetUtcNow();
         var since = now - options.Value.GroupingWindow;
         var open = database.ActivityEntries.Where(existing => existing.RecipientId == entry.RecipientId && existing.Kind == entry.Kind
-            && existing.Actor == entry.Actor && existing.Target == entry.Target && existing.TargetIsFile == entry.TargetIsFile && existing.ReadAt == null && existing.DeliveredAt == null);
+            && existing.Actor == entry.Actor && existing.Target == entry.Target && existing.TargetIsFile == entry.TargetIsFile && existing.WasRefused == entry.WasRefused && existing.ReadAt == null && existing.DeliveredAt == null);
         var latest = await open.Where(existing => existing.CreatedAt >= since)
             .OrderByDescending(existing => existing.Id)
             .Select(existing => (long?)existing.Id)

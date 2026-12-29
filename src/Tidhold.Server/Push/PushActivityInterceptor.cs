@@ -51,6 +51,8 @@ internal sealed class PushActivityInterceptor(PushQueue queue) : SaveChangesInte
     {
         PushKinds? kind = entry.Kind switch
         {
+            // A warning about protected files, which goes with no choice the user made about shares.
+            ActivityKind.FilesAdded when entry.WasRefused => PushKinds.None,
             ActivityKind.Shared or ActivityKind.FilesAdded => PushKinds.Shares,
             ActivityKind.DropReceived => PushKinds.Drops,
             _ => null,

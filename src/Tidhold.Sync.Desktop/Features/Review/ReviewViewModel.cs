@@ -17,7 +17,11 @@ namespace Tidhold.Sync.Desktop.Features.Review;
 /// <param name="Name">Name of the file.</param>
 /// <param name="Copy">Name of the version set aside.</param>
 /// <param name="Icon">Icon of its kind.</param>
-public sealed record ConflictRow(string Link, string Path, string Name, string Copy, IconKind Icon);
+public sealed record ConflictRow(string Link, string Path, string Name, string Copy, IconKind Icon)
+{
+    /// <summary>Whether neither version may go for now: Tidhold would put it back.</summary>
+    public bool IsLocked { get; init; }
+}
 
 /// <summary>What becomes of an answer about deletions, from the click to the end of the round that took it.</summary>
 public sealed partial class DeletionWork : ObservableObject
@@ -77,6 +81,11 @@ public sealed record DeletionRow(string Link, int Count, string Text, string Fol
 
     /// <summary>Whether an earlier answer did not cover them all.</summary>
     internal bool IsAgain { get; init; }
+
+    /// <summary>Whether they can be deleted on the other side too. Tidhold keeps the files of a protected folder.</summary>
+    public bool CanDelete => Pending is not { IsProtected: true };
+
+    public IconKind Icon => CanDelete ? IconKind.Trash : IconKind.Folder;
 
     /// <summary>What becomes of the answer, or null as long as there is none.</summary>
     public DeletionWork? Work { get; init; }
@@ -143,7 +152,7 @@ public sealed partial class ReviewViewModel : ObservableObject
         // Nothing waits for a link that is paused. While a round runs, the list of the last one stays.
         var waiting = _host.Links.Where(link => link.Settled is not null).Select(link => (Link: link, Status: link.Settled ?? throw new InvalidOperationException("Only settled links are kept."))).ToList();
         Replace(Deletions, waiting.Where(each => each.Status.Deletions > 0).Select(each => Known(RowOf(each.Link, each.Status))));
-        Replace(Conflicts, waiting.SelectMany(each => each.Status.Conflicts.Where(path => !IsDecided(each.Link, each.Status, path)).Select(path => RowOf(each.Link, path))));
+        Replace(Conflicts, waiting.SelectMany(each => each.Status.Conflicts.Where(path => !IsDecided(each.Link, each.Status, path)).Select(path => RowOf(each.Link, path) with { IsLocked = each.Status.Locked.Holds(path) })));
         ShowProblems(waiting);
         Notice = waiting.Count > 0 ? Notice : string.Empty;
         OnPropertyChanged(string.Empty);
@@ -237,10 +246,21 @@ public sealed partial class ReviewViewModel : ObservableObject
         return new DeletionRow(
             link.Name,
             status.Deletions,
-            UserText.Of(link.Answering is null ? "review.deletions" : "review.deletionsAnswered", status.Deletions),
+            UserText.Of((status.Pending, link.Answering) switch
+            {
+                ({ IsProtected: true }, _) => "review.protected",
+                (_, null) => "review.deletions",
+                _ => "review.deletionsAnswered",
+            }, status.Deletions),
             _host.Links.Count > 1 ? link.Profile.Folder : string.Empty,
             places,
-            UserText.Of(isAgain ? "review.askedAgain" : "review.deletionsDetail"),
+            UserText.Of((status.Pending, isAgain) switch
+            {
+                ({ IsProtected: true }, true) => "review.protectedAgain",
+                ({ IsProtected: true }, _) => "review.protectedDetail",
+                (_, true) => "review.askedAgain",
+                _ => "review.deletionsDetail",
+            }),
             UserText.Of(putBack),
             UserText.Of(leaveOut),
             status.Pending is { CanLeaveOut: true })
@@ -278,6 +298,7 @@ public sealed partial class ReviewViewModel : ObservableObject
     // The texts of the side that lost the files.
     private static (string Lost, string PutBack, string LeaveOut) TextsOf(PendingDeletions? pending) => pending switch
     {
+        { IsProtected: true } => ("review.protectedPlaces", "review.putBackProtected", "review.leaveOutProtected"),
         { LostInTidhold: var lost } when lost == pending.Count => ("review.lostInTidhold", "review.putBackInTidhold", "review.leaveOutInTidhold"),
         { LostInTidhold: 0 } => ("review.lostHere", "review.putBackHere", "review.leaveOutHere"),
         _ => ("review.lostBoth", "review.putBackBoth", "review.leaveOutBoth"),

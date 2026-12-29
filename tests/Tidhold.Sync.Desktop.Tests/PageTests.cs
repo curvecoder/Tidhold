@@ -229,6 +229,40 @@ public sealed class PageTests
         host.Answered.Should().Be(new DeletionAnswer(DeletionChoice.PutBack, 612, pending));
     });
 
+    [Theory]
+    [InlineData("Photos", true)]
+    [InlineData("Work", false)]
+    public void Review_WhenAConflictIsInAProtectedFolder_SaysToUnlockItFirst(string folder, bool isLocked)
+    {
+        var host = new SampleHost
+        {
+            Status = new SyncStatus(SyncState.UpToDate, []) { Conflicts = [$"{folder}/a (conflict PC 2026-12-26 11-05-12).jpg"], Locked = new LockedFolders(["Photos"]) },
+        };
+
+        var page = new ReviewViewModel(host, host);
+
+        page.Conflicts.Should().ContainSingle().Which.IsLocked.Should().Be(isLocked);
+    }
+
+    [Fact]
+    public Task Review_WhenManyProtectedFilesWereChanged_OffersToPutThemBackAndNotToDeleteThem() => InEnglishAsync(() =>
+    {
+        var pending = new PendingDeletions(60, 0, ["Photos/2025"], CanLeaveOut: true) { IsProtected = true };
+        var host = new SampleHost { Status = new SyncStatus(SyncState.NeedsAgreement, [], 60) { Pending = pending } };
+        var review = new ReviewViewModel(host, host);
+
+        review.Deletions.Should().ContainSingle().Which.Should().BeEquivalentTo(new
+        {
+            Text = "60 files of protected folders were changed or deleted on this computer",
+            Places = "Changed or gone from this computer: Photos/2025",
+            PutBack = "Put Tidhold's versions back",
+            LeaveOut = "Stop synchronising them",
+            CanDelete = false,
+        });
+        review.PutBackCommand.Execute(review.Deletions[0]);
+        host.Answered.Should().Be(new DeletionAnswer(DeletionChoice.PutBack, 60, pending));
+    });
+
     [Fact]
     public Task Review_WhileAnAnswerIsAtWork_SaysHowFarItIs() => InEnglishAsync(() =>
     {

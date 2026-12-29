@@ -37,6 +37,8 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
 
     public DbSet<PublicLink> PublicLinks => Set<PublicLink>();
 
+    public DbSet<ProtectedFolder> ProtectedFolders => Set<ProtectedFolder>();
+
     public DbSet<UserGroupMember> GroupMembers => Set<UserGroupMember>();
 
     public DbSet<HomeMove> HomeMoves => Set<HomeMove>();
@@ -113,6 +115,7 @@ internal sealed class TidholdDbContext(DbContextOptions<TidholdDbContext> option
         builder.ApplyConfiguration(new ShareConfiguration());
         builder.ApplyConfiguration(new ShareGrantConfiguration());
         builder.ApplyConfiguration(new PublicLinkConfiguration());
+        builder.ApplyConfiguration(new ProtectedFolderConfiguration());
         builder.ApplyConfiguration(new HomeMoveConfiguration());
         builder.ApplyConfiguration(new TrashItemConfiguration());
         builder.ApplyConfiguration(new FileVersionConfiguration());

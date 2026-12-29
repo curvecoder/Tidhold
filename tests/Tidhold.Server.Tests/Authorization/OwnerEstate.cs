@@ -32,6 +32,9 @@ internal sealed class OwnerEstate : IDisposable
     /// <summary>Every right a token of an account can carry. A monitoring token carries <c>status:read</c> alone.</summary>
     public static IReadOnlyList<string> UserScopes => [.. Tidhold.Server.Api.ApiScopeNames.All.Where(scope => !string.Equals(scope, "status:read", StringComparison.Ordinal))];
 
+    /// <summary>A folder nobody may unlock but ana.</summary>
+    public const string ProtectedFolder = "Kept";
+
     public const string SharedFolder = "Shared";
     public const string SharedFile = "plan.txt";
 
@@ -81,6 +84,8 @@ internal sealed class OwnerEstate : IDisposable
 
     public Guid AppPasswordId { get; private set; }
 
+    public Guid ProtectedFolderId { get; private set; }
+
     public Guid GroupId { get; private set; }
 
     public Guid LocationId { get; private set; }
@@ -90,7 +95,7 @@ internal sealed class OwnerEstate : IDisposable
 
     /// <summary>Every identifier of something ana owns, to put in the place of any identifier a route takes.</summary>
     public IReadOnlyList<Guid> ResourceIds =>
-        [ShareId, FileShareId, LinkId, DropId, TrashId, VersionId, CalendarId, AddressBookId, ConversationId, TokenId, AppPasswordId, GroupId, LocationId, Owner.UserId, Grantee.UserId];
+        [ShareId, FileShareId, LinkId, DropId, TrashId, VersionId, CalendarId, AddressBookId, ConversationId, TokenId, AppPasswordId, GroupId, LocationId, ProtectedFolderId, Owner.UserId, Grantee.UserId];
 
     /// <summary>Markers nobody but ana may read, whatever route they call.</summary>
     public static IReadOnlyList<string> PrivateMarkers => [PrivateMarker, VersionMarker, TrashMarker, EventMarker, ContactMarker, ChatMarker];
@@ -114,6 +119,7 @@ internal sealed class OwnerEstate : IDisposable
             await TextAsync("/api/account/security", cancellationToken),
             await TextAsync("/api/account/api-tokens", cancellationToken),
             await TextAsync("/api/account/app-passwords", cancellationToken),
+            await TextAsync("/api/protected-folders", cancellationToken),
             await TextAsync("/api/shares", cancellationToken),
             await TextAsync($"/api/shares/{ShareId}", cancellationToken),
             await TextAsync($"/api/shares/{FileShareId}", cancellationToken),
@@ -164,6 +170,17 @@ internal sealed class OwnerEstate : IDisposable
         ConversationId = await CreateConversationAsync(cancellationToken);
         TokenId = (await Owner.Api.CreateTokenAsync([.. OwnerEstate.UserScopes])).Id;
         AppPasswordId = (await DavTestClients.CreateAppPasswordAsync(Owner, "laptop")).Id;
+        using (var kept = await Owner.Api.PostAsync("/api/files/folders", new { path = ProtectedFolder }, cancellationToken))
+        {
+            kept.IsSuccessStatusCode.Should().BeTrue(await kept.Content.ReadAsStringAsync(cancellationToken));
+        }
+
+        using (var guarded = await Owner.Api.PostAsync("/api/protected-folders", new { path = ProtectedFolder }, cancellationToken))
+        {
+            guarded.IsSuccessStatusCode.Should().BeTrue(await guarded.Content.ReadAsStringAsync(cancellationToken));
+        }
+
+        ProtectedFolderId = (await Owner.GetJsonAsync("/api/protected-folders")).GetProperty("folders")[0].GetProperty("id").GetGuid();
         GroupId = await Factory.CreateGroupAsync("family", Owner.UserId, Grantee.UserId);
 
         await using var scope = Factory.Services.CreateAsyncScope();

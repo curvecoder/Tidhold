@@ -49,7 +49,8 @@
     "received": "Received",
     "renamed": "Renamed",
     "trashed": "Moved to the trash",
-    "setAside": "Kept twice"
+    "setAside": "Kept twice",
+    "restored": "Put back"
   },
   "waiting": {
     "title": "Your change waits for its turn",
@@ -120,8 +121,15 @@
     "lostHere": "Gone from this computer, still in Tidhold: {0}",
     "lostInTidhold": "Gone from Tidhold, still on this computer: {0}",
     "agree": "Delete them too",
+    "protected": "{0:N0} files of protected folders were changed or deleted on this computer",
+    "protectedDetail": "A program may be changing them without your knowledge. Find out which before you choose. Tidhold still has its own versions, and nothing else is synchronised until you answer.",
+    "protectedAgain": "More files changed since your answer. A program may still be changing them. Find out which before you choose.",
+    "protectedPlaces": "Changed or gone from this computer: {0}",
+    "putBackProtected": "Put Tidhold's versions back",
+    "leaveOutProtected": "Stop synchronising them",
     "conflicts": "Changed on both sides",
     "conflictsDetail": "Both versions are kept. The one you set aside goes to the trash.",
+    "conflictLocked": "Its folder is protected. Unlock it on the Tidhold site to keep only one version.",
     "keepOriginal": "Keep the original",
     "keepCopy": "Keep the copy",
     "show": "Open the folder",

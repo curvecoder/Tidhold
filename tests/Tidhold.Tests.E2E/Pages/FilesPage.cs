@@ -62,6 +62,29 @@ public sealed class FilesPage(IPage page) : BasePage(page)
     public Task AskToDeleteAsync(string name) =>
         Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Delete {name}", Exact = true }).ClickAsync();
 
+    public ILocator DeleteButton(string name) => Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Delete {name}", Exact = true });
+
+    /// <summary>What the page says of the protected folder it shows.</summary>
+    public ILocator Protection => Page.GetByRole(AriaRole.Region, new PageGetByRoleOptions { Name = "Folder protection" });
+
+    /// <summary>Protects a folder of the list and confirms.</summary>
+    public async Task ProtectAsync(string name)
+    {
+        await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = $"Protect {name}", Exact = true }).ClickAsync();
+        var question = Page.GetByRole(AriaRole.Alertdialog);
+        await question.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Protect", Exact = true }).ClickAsync();
+        await Assertions.Expect(question).ToHaveCountAsync(0);
+    }
+
+    /// <summary>Asks to unlock the folder shown and types the password of an account without a second factor.</summary>
+    public async Task UnlockAsync(string password)
+    {
+        await Protection.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Unlock" }).ClickAsync();
+        var dialog = Page.GetByRole(AriaRole.Dialog);
+        await dialog.GetByLabel("Password").FillAsync(password);
+        await dialog.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Confirm" }).ClickAsync();
+    }
+
     public async Task OpenFolderAsync(string name)
     {
         await FolderLink(name).ClickAsync();

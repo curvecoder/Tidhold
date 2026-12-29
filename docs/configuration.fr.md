@@ -225,6 +225,17 @@ Chaque recherche parcourt le disque. Les limites ci-dessous évitent qu'une seul
 | `Tidhold:Search:MaximumScannedEntries` | `1000000` | Nombre maximal de fichiers et de dossiers parcourus pendant une recherche. De 1 à 10000000. Si la recherche s'arrête avant d'avoir tout vu, la réponse le signale. |
 | `Tidhold:Search:MaximumConcurrentPerUser` | `3` | Nombre de recherches qu'un utilisateur peut lancer en même temps. De 1 à 100. Pour une recherche de plus, le serveur répond 429. |
 
+## Dossiers protégés
+
+Un utilisateur peut protéger un de ses dossiers depuis le site. Plus rien ne peut alors modifier ou supprimer ce qui s'y
+trouve, quel que soit l'appareil, mais on peut toujours y ajouter des fichiers (ADR 0076). Pour le déverrouiller, il faut
+saisir de nouveau son mot de passe, et son second facteur si le compte en a un.
+
+| Réglage | Défaut | Description |
+|---------|--------|-------------|
+| `Tidhold:ProtectedFolders:UnlockDuration` | `00:30:00` | Durée pendant laquelle un dossier reste déverrouillé. De une minute à un jour. |
+| `Tidhold:ProtectedFolders:MaximumPerAccount` | `100` | Nombre maximal de dossiers qu'un compte peut protéger. De 1 à 1000. |
+
 ## Versions
 
 Quand un fichier est remplacé, Tidhold garde l'ancien contenu comme version (ADR 0028). Cela vaut pour un envoi avec

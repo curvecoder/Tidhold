@@ -61,6 +61,8 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
             password.Folder = to + password.Folder?[from.Length..];
         }
 
+        await FollowProtectionAsync(ownerId, from, to, cancellationToken).ConfigureAwait(false);
+
         // Versions follow their file, so that a renamed file keeps its history (ADR 0028).
         foreach (var version in await VersionsAtOrBelowAsync(ownerId, from, cancellationToken).ConfigureAwait(false))
         {
@@ -80,6 +82,8 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
         locks.Forget(ownerId, removed);
         database.Shares.RemoveRange(await SharesAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false));
         database.PublicLinks.RemoveRange(await LinksAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false));
+
+        database.ProtectedFolders.RemoveRange(await ProtectedAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false));
 
         // Whatever comes to the same path later, a new folder or one moved over it, was never given to the device (ADR 0044).
         foreach (var password in await AppPasswordsAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false))
@@ -153,6 +157,35 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
         return [.. limited.Where(password => password.Folder is { } limit && IsAtOrBelow(limit, path))];
     }
 
+    // Only an unlocked folder moves, and it stays protected at its new place. Inside another protected folder, that one's
+    // protection takes over: two of them would have to be unlocked for the same files (ADR 0076).
+    private async Task FollowProtectionAsync(Guid ownerId, string from, string to, CancellationToken cancellationToken)
+    {
+        var moved = await ProtectedAtOrBelowAsync(ownerId, from, cancellationToken).ConfigureAwait(false);
+        if (moved.Count == 0)
+        {
+            return;
+        }
+
+        var others = await database.ProtectedFolders.AsNoTracking().Where(folder => folder.OwnerId == ownerId).Select(folder => folder.Path).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (others.Exists(path => !IsAtOrBelow(path, from) && IsAtOrBelow(to, path)))
+        {
+            database.ProtectedFolders.RemoveRange(moved);
+            return;
+        }
+
+        foreach (var folder in moved)
+        {
+            folder.Path = to + folder.Path[from.Length..];
+        }
+    }
+
+    private async Task<List<ProtectedFolder>> ProtectedAtOrBelowAsync(Guid ownerId, string path, CancellationToken cancellationToken)
+    {
+        var owned = await database.ProtectedFolders.Where(folder => folder.OwnerId == ownerId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. owned.Where(folder => IsAtOrBelow(folder.Path, path))];
+    }
+
     private async Task<List<PublicLink>> LinksAtOrBelowAsync(Guid ownerId, string path, CancellationToken cancellationToken)
     {
         var owned = await database.PublicLinks.Where(link => link.OwnerId == ownerId).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -168,6 +201,7 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
         }
     }
 
-    private static bool IsAtOrBelow(string path, string folder) =>
+    /// <summary>Whether a path of a home is <paramref name="folder"/> or something it holds, as the file system compares names.</summary>
+    internal static bool IsAtOrBelow(string path, string folder) =>
         string.Equals(path, folder, NameComparison) || path.StartsWith(folder + "/", NameComparison);
 }

@@ -43,6 +43,9 @@ internal sealed record SyncSnapshot(
     /// <summary>What the user left out. A folder renamed on the computer with some of it inside is still the same folder.</summary>
     public IReadOnlySet<string> LeftOut { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
+    /// <summary>Folders whose files must stay as the server has them. Empty when the files can only be received.</summary>
+    public LockedFolders Locked { get; init; } = LockedFolders.None;
+
     /// <summary>
     /// Folders that also hold entries that are not here, because they are the same on both sides and agreed on. Empty when the
     /// snapshot holds everything.

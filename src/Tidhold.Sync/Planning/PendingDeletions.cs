@@ -21,9 +21,17 @@ internal enum DeletionChoice
 /// <param name="Shown">What the user saw, or null when only the number is known, as on the command line.</param>
 internal sealed record DeletionAnswer(DeletionChoice Choice, int Count, PendingDeletions? Shown = null)
 {
+    /// <summary>Whether the question was about files of protected folders, which is another question than deletions.</summary>
+    public bool IsProtected { get; init; } = Shown is { IsProtected: true };
+
     /// <summary>Whether the answer was given for these deletions.</summary>
     public bool Covers(PendingDeletions pending)
     {
+        if (pending.IsProtected != IsProtected)
+        {
+            return false;
+        }
+
         if (pending.Count > Count || Shown is not { } shown)
         {
             return pending.Count <= Count;
@@ -57,6 +65,9 @@ internal sealed record DeletionAnswer(DeletionChoice Choice, int Count, PendingD
 /// <param name="CanLeaveOut">Whether they may be kept without being synchronised.</param>
 internal sealed record PendingDeletions(int Count, int LostInTidhold, IReadOnlyList<string> Places, bool CanLeaveOut)
 {
+    /// <summary>Whether they are files of protected folders, changed or gone here, that the server's version would take the place of (ADR 0076).</summary>
+    public bool IsProtected { get; init; }
+
     // Enough to recognise what is meant. A longer list would not be read.
     private const int Named = 5;
 
@@ -78,6 +89,44 @@ internal sealed record PendingDeletions(int Count, int LostInTidhold, IReadOnlyL
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
         return new PendingDeletions(deletions.Count, inTidhold.Count, places, places.Count <= maximumPlaces && !places.Exists(folder.IsNamed));
+    }
+
+    /// <summary>
+    /// Tells the changes of protected files a plan would undo. Most of these files are still there, some under another name
+    /// that must be left out with the first one. When there are too many, the folder that holds them stands for them.
+    /// </summary>
+    /// <param name="restores">What the plan would undo.</param>
+    /// <param name="folder">The synchronised folder.</param>
+    /// <param name="maximumPlaces">Most places that may be left out at once.</param>
+    public static PendingDeletions OfProtected(IReadOnlyCollection<SyncOperation> restores, SyncFolder folder, int maximumPlaces)
+    {
+        var places = Highest(restores.SelectMany(operation => new[] { operation.Path, operation.From }).Where(path => path.Length > 0));
+        if (places.Count > maximumPlaces)
+        {
+            places = Highest(places.Select(path => ParentOf(path) is { Length: > 0 } parent ? parent : path));
+        }
+
+        return new PendingDeletions(restores.Count, 0, places, places.Count <= maximumPlaces && !places.Exists(folder.IsNamed)) { IsProtected = true };
+    }
+
+    // Without those another one holds.
+    private static List<string> Highest(IEnumerable<string> paths)
+    {
+        var all = paths.ToHashSet(StringComparer.Ordinal);
+        return [.. all.Where(path => !IsBelow(path, all)).Order(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    private static bool IsBelow(string path, HashSet<string> tops)
+    {
+        for (var above = ParentOf(path); above.Length > 0; above = ParentOf(above))
+        {
+            if (tops.Contains(above))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static HashSet<string> FindPlaces(List<string> lost, Func<string, bool> isHeld, IEnumerable<string> held, SyncSnapshot snapshot, int maximum)
