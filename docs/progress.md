@@ -559,4 +559,4 @@
 - Scans: no finding at or above Medium. CodeQL and Semgrep: no open result.
 - Whole application measured on Windows with 160,000 small files and a local server. The memory is not lower than in 0.17.0: 334 MB private after the first comparison against 341, then 415 against 342 after three new files. The gain measured on one comparison alone (T81, T82) does not show in the whole application.
 - In the same trial a new file reached the server in 26 seconds for the first one, then 2.2 seconds. With 0.17.0 none arrived within 120 seconds, but its first comparison had not been seen to end after 25 minutes, so the two figures are not a fair comparison.
-- Tag `v0.18.0` set locally. Not pushed, not published.
+- `v0.18.0` published on 2026-12-29. The twelve files were downloaded without signing in: checksums and signature are good.
