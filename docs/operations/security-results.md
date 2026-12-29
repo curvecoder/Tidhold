@@ -5,19 +5,19 @@
 This page shows what the security tests of Tidhold found, and what they cannot tell. To run them yourself, see
 [Run the security tests](security-tests.md).
 
-**Last version tested: 0.17.0, on 28 December 2026.** No known flaw of medium severity or above is left open.
+**Last version tested: 0.18.0, on 29 December 2026.** No known flaw of medium severity or above is left open.
 
 ## The server attacked from outside
 
 These tools attack a throwaway copy of Tidhold, with the rights of a signed-in administrator. All of them ran on version
-0.17.0.
+0.18.0.
 
 | Tool | What it does | Result |
 |---|---|---|
 | OWASP ZAP | Attacks the API routes, the interface and the page of a public link | Nothing medium or above |
 | Nuclei | Looks for known flaws and configuration mistakes | Nothing medium or above |
 | Schemathesis | Sends unexpected requests, valid or not, to each API route | Nothing medium or above |
-| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 35,773 requests, no defect |
+| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 36,911 requests, no defect |
 
 Before 0.13.0, the scan of Nuclei could stop halfway without saying so, and its results were then incomplete. It now goes
 to the end, and an empty report makes the test fail.
@@ -88,8 +88,19 @@ flaw: when an external or network disk went away during a synchronisation and lo
 file could replace the newer one on the server. It is **fixed in version 0.17.0**. The rest of the code was not read again
 that way for this version.
 
+Before 0.18.0, the whole code was read again by an AI that knew nothing of the project, and a second reviewer looked at
+requests that arrive at the same moment. The defects about access:
+
+- The sessions of a disabled account could stay open for a while, live discussions included.
+- A sign-in waiting for its second factor stayed valid for up to five minutes after a change of password.
+- A drop link that closed while files were arriving still took them.
+- Tidhold Sync could send files the user had left out, when a file on the server took the name of their folder.
+
+The confirmed defects, these and those about failures, are **fixed in version 0.18.0**, except a few limits kept on purpose
+and listed in the [progress note](../progress.md).
+
 If your files are on such a disk and you run Tidhold Sync older than 0.17.0, update it.
-If you run a version older than 0.15.0, [update your server](installation.md).
+If you run a version older than 0.18.0, [update your server](installation.md).
 
 ## What these results do not tell
 

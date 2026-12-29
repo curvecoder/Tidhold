@@ -551,3 +551,12 @@
   - an upload into a share finishes if the share is withdrawn in its last milliseconds, which is the same as finishing just before,
   - whoever holds a valid invitation can ask for its password to be computed and leave before the end, again and again. The limits on simultaneous computations and on requests bound it.
 - Not read by that review: the migrations, the language files, the styles and views of the desktop application, the tests of the interface.
+
+## 0.18.0 (2026-12-29)
+
+- Full verification passed, Quality Gate included. Server tests also passed on Linux (2,097 passed, 2 skipped).
+- Archives tested: fresh install, update from 0.17.0 and rollback in Docker and in a Proxmox container, one start of the server per update, Office previews with the real LibreOffice, the Restart button with a second factor, a real synchronisation through an HTTPS proxy, a restore stopped half-way. Not run: the Windows installer.
+- Scans: no finding at or above Medium. CodeQL and Semgrep: no open result.
+- Whole application measured on Windows with 160,000 small files and a local server. The memory is not lower than in 0.17.0: 334 MB private after the first comparison against 341, then 415 against 342 after three new files. The gain measured on one comparison alone (T81, T82) does not show in the whole application.
+- In the same trial a new file reached the server in 26 seconds for the first one, then 2.2 seconds. With 0.17.0 none arrived within 120 seconds, but its first comparison had not been seen to end after 25 minutes, so the two figures are not a fair comparison.
+- Tag `v0.18.0` set locally. Not pushed, not published.

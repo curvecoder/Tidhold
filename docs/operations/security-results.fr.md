@@ -5,20 +5,20 @@
 Cette page présente ce que les tests de sécurité de Tidhold ont trouvé, et ce qu'ils ne permettent pas d'affirmer. Pour
 les relancer vous-même, voir [Lancer les tests de sécurité](security-tests.fr.md).
 
-**Dernière version testée : 0.17.0, le 28 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
+**Dernière version testée : 0.18.0, le 29 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
 ouverte.
 
 ## Le serveur attaqué de l'extérieur
 
 Ces outils attaquent une copie jetable de Tidhold, avec les droits d'un administrateur connecté. Ils ont tous été lancés
-sur la version 0.17.0.
+sur la version 0.18.0.
 
 | Outil | Ce qu'il fait | Résultat |
 |---|---|---|
 | OWASP ZAP | Attaque les routes de l'API, l'interface et la page d'un lien public | Rien de moyen ou plus grave |
 | Nuclei | Cherche des failles et des erreurs de configuration déjà connues | Rien de moyen ou plus grave |
 | Schemathesis | Envoie des requêtes inattendues, valides ou non, à chaque route de l'API | Rien de moyen ou plus grave |
-| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas, aux contacts et aux routes de Tidhold Sync | 35 773 requêtes, aucun défaut |
+| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas, aux contacts et aux routes de Tidhold Sync | 36 911 requêtes, aucun défaut |
 
 Avant la 0.13.0, le scan de Nuclei pouvait s'arrêter en chemin sans le signaler, et ses résultats étaient alors
 incomplets. Il va maintenant jusqu'au bout, et un rapport vide fait échouer le test.
@@ -92,8 +92,20 @@ Tidhold Sync. Il a trouvé un défaut sérieux : quand un disque externe ou rés
 perdait ses dernières écritures, une ancienne version d'un fichier pouvait remplacer la plus récente sur le serveur. Ce
 défaut est **corrigé dans la version 0.17.0**. Le reste du code n'a pas été relu de cette façon pour cette version.
 
+Avant la 0.18.0, une IA qui ne savait rien du projet a relu tout le code, et un second relecteur a cherché ce qui se passe
+quand plusieurs requêtes arrivent au même instant. Voici les défauts qui touchaient aux accès :
+
+- Les sessions d'un compte désactivé pouvaient rester ouvertes un moment, discussions en direct comprises.
+- Une connexion en attente du second facteur restait valable jusqu'à cinq minutes après un changement de mot de passe.
+- Un lien de dépôt fermé pendant l'arrivée des fichiers les acceptait quand même.
+- Tidhold Sync pouvait envoyer des fichiers que l'utilisateur avait exclus, quand un fichier du serveur prenait le nom de
+  leur dossier.
+
+Les défauts confirmés, ceux-ci comme ceux liés aux pannes, sont **corrigés dans la version 0.18.0**, sauf quelques limites
+gardées volontairement et listées dans la [note de suivi](../progress.md), en anglais.
+
 Si vos fichiers sont sur un disque de ce type et que votre version de Tidhold Sync est antérieure à la 0.17.0, mettez-la à jour.
-Si vous utilisez une version antérieure à la 0.15.0, [mettez votre serveur à jour](installation.fr.md).
+Si vous utilisez une version antérieure à la 0.18.0, [mettez votre serveur à jour](installation.fr.md).
 
 ## Ce que ces résultats ne disent pas
 
