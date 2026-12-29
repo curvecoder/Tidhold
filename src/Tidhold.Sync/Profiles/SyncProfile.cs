@@ -136,18 +136,27 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
     /// <summary>Every link of this user that has a folder, with its name.</summary>
     public static async Task<IReadOnlyList<(string Name, SyncProfile Profile)>> LoadAllAsync(SyncPlaces places, CancellationToken cancellationToken)
     {
-        var links = new List<(string, SyncProfile)>();
-        foreach (var (name, file) in places.ProfileFiles())
+        // Also while the files are listed: a file being replaced is missing from the list for an instant.
+        await Access.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            // A link that was passed over would go on with files that another one takes.
-            var profile = await LoadAsync(file, cancellationToken).ConfigureAwait(false) ?? throw new IOException($"The link {file} cannot be read. Try again.");
-            if (profile.HasFolder)
+            var links = new List<(string, SyncProfile)>();
+            foreach (var (name, file) in places.ProfileFiles())
             {
-                links.Add((name, profile));
+                // A link that was passed over would go on with files that another one takes.
+                var profile = await ReadAsync(file, cancellationToken).ConfigureAwait(false) ?? throw new IOException($"The link {file} cannot be read. Try again.");
+                if (profile.HasFolder)
+                {
+                    links.Add((name, profile));
+                }
             }
-        }
 
-        return links;
+            return links;
+        }
+        finally
+        {
+            Access.Release();
+        }
     }
 
     public static async Task<SyncProfile?> LoadAsync(string file, CancellationToken cancellationToken)
