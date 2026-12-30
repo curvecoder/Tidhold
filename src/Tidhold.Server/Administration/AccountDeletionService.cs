@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Accounts;
+using Tidhold.Server.Activity;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 
@@ -18,6 +19,7 @@ internal sealed partial class AccountDeletionService(
     HomeWriteLeases leases,
     StorageQuotaService quotas,
     LastAdministratorCheck lastAdministrator,
+    ShareEndRecorder ends,
     SessionRevocations revocations,
     TimeProvider timeProvider,
     ILogger<AccountDeletionService> logger)
@@ -72,11 +74,13 @@ internal sealed partial class AccountDeletionService(
                 DeletedBy = context.User.Identity?.Name ?? string.Empty,
                 DeletedAt = timeProvider.GetUtcNow(),
             };
+            var shares = await ends.ReadOwnedAsync(user.Id).ConfigureAwait(false);
             if (await DeleteRowsAsync(user, account).ConfigureAwait(false) is { } failure)
             {
                 return failure;
             }
 
+            await ends.RecordDeletedAsync(shares, actorId: null, ownerIsGone: true).ConfigureAwait(false);
             quotas.Forget(user.Id);
             LogDeleted(user.UserName, account.Id);
             TrySetAside(account, locations);

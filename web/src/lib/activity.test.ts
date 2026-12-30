@@ -6,6 +6,13 @@ const texts: Record<string, string> = {
   'activity.someone': 'Someone',
   'activity.shared': '{actor} shared {target} with you.',
   'activity.file-changed': '{actor} changed {target}.',
+  'activity.share-ended': '{actor} stopped sharing {target} with you.',
+  'activity.own-share-ended': '{actor} ended the share of {target}.',
+  'activity.share-person-removed': '{actor} removed {person} from the share of {target}.',
+  'activity.shared-entry-deleted': '{actor} deleted {target}, which was shared with you.',
+  'activity.shared-entry-deleted.unknown': '{target}, which was shared with you, no longer exists.',
+  'activity.own-shared-entry-deleted': '{actor} deleted {target}, which you shared.',
+  'activity.own-shared-entry-deleted.unknown': '{target}, which you shared, no longer exists.',
   'activity.files-added.one': '{actor} added a file to {target}.',
   'activity.files-added.other': '{actor} added {count} files to {target}.',
   'activity.drop-received.one': 'A file was received through the link to {target}.',
@@ -30,12 +37,19 @@ const tn = (key: string, count: number, values: Record<string, string | number> 
   fill(`${key}.${count === 1 ? 'one' : 'other'}`, { count, ...values })
 
 function entry(kind: string, count = 1, actor: string | null = 'ana', target = 'Holidays'): ActivityEntry {
-  return { id: 1, kind, actor, target, count, createdAt: '2026-12-21T10:00:00Z', read: false }
+  return { id: 1, kind, actor, target, count, createdAt: '2026-12-21T10:00:00Z', read: false, person: 'bob' }
 }
 
 describe('activitySentence', () => {
   it.each([
     [entry('shared'), 'ana shared Holidays with you.'],
+    [entry('share-ended'), 'ana stopped sharing Holidays with you.'],
+    [entry('own-share-ended'), 'ana ended the share of Holidays.'],
+    [entry('share-person-removed'), 'ana removed bob from the share of Holidays.'],
+    [entry('shared-entry-deleted'), 'ana deleted Holidays, which was shared with you.'],
+    [entry('shared-entry-deleted', 1, null), 'Holidays, which was shared with you, no longer exists.'],
+    [entry('own-shared-entry-deleted'), 'ana deleted Holidays, which you shared.'],
+    [entry('own-shared-entry-deleted', 1, null), 'Holidays, which you shared, no longer exists.'],
     [entry('files-added'), 'ana added a file to Holidays.'],
     [entry('file-changed', 3), 'ana changed Holidays.'],
     [entry('files-added', 3), 'ana added 3 files to Holidays.'],

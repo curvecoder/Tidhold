@@ -599,3 +599,8 @@
 ## 2026-12-30: lot T87 done
 
 - Trash: `TrashScreen.svelte` reads its list again every 15 seconds while the page is visible, except with a filter. The server already emptied everything: what came back afterwards had been deleted meanwhile, by Tidhold Sync for example.
+
+## 2026-12-30: lot T88 done
+
+- The end of a share is written in the activity of its owner and of those who lose access (ADR 0078): `ShareEndRecorder`, marks `ShareEnd` and `Person` on `ActivityEntry`. **Remove** asks first, **Stop sharing** names everyone concerned.
+- Not covered: a member removed from a group, or a group deleted.

@@ -140,7 +140,7 @@ internal static class FileOrganizationEndpoints
         // After the move, so that a refused delete keeps its shares and links. A restore does not bring them back (ADR 0019).
         // The entry is in the trash already: they are forgotten even when the client has left, or the next entry of that name
         // would inherit them.
-        await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), CancellationToken.None).ConfigureAwait(false);
+        await follower.ForgetAsync(grant.OwnerId, grant.HomePathOf(relative), CancellationToken.None, ShareEndpoints.CallerOf(context, users)).ConfigureAwait(false);
         return TypedResults.NoContent();
     }
 

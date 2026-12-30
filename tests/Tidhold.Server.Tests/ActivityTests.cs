@@ -430,7 +430,7 @@ public sealed partial class ActivityTests
     }
 
     [Fact]
-    public async Task Grant_WhenTheSameFolderIsSharedAgainWithinTheWindow_KeepsOneEntry()
+    public async Task Grant_WhenTheSameFolderIsSharedAgainAfterItEnded_TellsTheEndAndTheNewShare()
     {
         using var factory = new TidholdServerFactory();
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
@@ -442,7 +442,8 @@ public sealed partial class ActivityTests
 
         (await ana.GrantAsync(share, "user", bob.UserId, "read")).Dispose();
 
-        (await bob.GetJsonAsync("/api/activity")).GetProperty("entries").GetArrayLength().Should().Be(1);
+        (await bob.GetJsonAsync("/api/activity")).GetProperty("entries").EnumerateArray().Select(entry => entry.GetProperty("kind").GetString())
+            .Should().Equal("shared", "share-ended", "shared");
     }
 
     [Fact]

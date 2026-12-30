@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Tidhold.Server.Activity;
@@ -70,7 +71,7 @@ internal static class ShareGrantEndpoints
     }
 
     public static async Task<IResult> RevokeAsync(
-        HttpContext context, Guid id, string kind, Guid granteeId, UserManager<TidholdUser> users, ShareAccessReader access, TidholdDbContext database, FileLockStore locks)
+        HttpContext context, Guid id, string kind, Guid granteeId, UserManager<TidholdUser> users, ShareAccessReader access, TidholdDbContext database, FileLockStore locks, ShareEndRecorder ends)
     {
         var (opened, refusal) = await ShareEndpoints.OpenAsync(context, id, SpaceAccess.Manage, users, access).ConfigureAwait(false);
         if (opened is null)
@@ -94,9 +95,15 @@ internal static class ShareGrantEndpoints
             return ShareEndpoints.NotAllowed("Only the owner takes back the right of another manager.");
         }
 
+        var revocation = await ends.ReadRevocationAsync(grant).ConfigureAwait(false);
         database.ShareGrants.Remove(grant);
         var saved = await SaveAsync(id, database, context.RequestAborted).ConfigureAwait(false);
         locks.ForgetOthers(opened.Share.OwnerId, opened.Share.Path);
+        if (saved is NoContent && revocation is not null)
+        {
+            await ends.RecordRevokedAsync(revocation, ShareEndpoints.CallerOf(context, users)).ConfigureAwait(false);
+        }
+
         return saved;
     }
 

@@ -99,4 +99,5 @@
 | T85 | Tidhold Sync: window drawn by the processor, with a setting for the graphics card | done |
 | T86 | Second factors: the password and a current factor are asked again before one is added, removed or renewed. A recovery code is accepted | done |
 | T87 | Trash: the list follows what is deleted elsewhere while it is on screen, so that a trash just emptied never looks empty when it is not | done |
+| T88 | Activity: the end of a share, with who ended it and why, for its owner and those who lose access. Removing a person asks first | done |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

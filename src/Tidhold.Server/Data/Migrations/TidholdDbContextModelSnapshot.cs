@@ -186,11 +186,17 @@ namespace Tidhold.Server.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Person")
+                        .HasColumnType("TEXT");
+
                     b.Property<long?>("ReadAt")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid>("RecipientId")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("ShareEnd")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Target")
                         .IsRequired()

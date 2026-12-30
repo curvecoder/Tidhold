@@ -15,10 +15,18 @@ const allowedNetworkLists = ['administration', 'signed-in-area']
 /** The sentence an entry is shown as, in the reader's language. */
 export function activitySentence(entry: ActivityEntry, t: Translate, tn: TranslateCount): string {
   const actor = entry.actor ?? t('activity.someone')
-  const values = { actor, target: entry.target }
+  const values = { actor, target: entry.target, person: entry.person ?? '' }
   switch (entry.kind) {
     case 'shared':
       return t('activity.shared', values)
+    case 'share-ended':
+    case 'own-share-ended':
+    case 'share-person-removed':
+      return t(`activity.${entry.kind}`, values)
+    case 'shared-entry-deleted':
+    case 'own-shared-entry-deleted':
+      // Without a name, the entry was only found missing.
+      return t(entry.actor === null ? `activity.${entry.kind}.unknown` : `activity.${entry.kind}`, values)
     case 'files-added':
       return tn('activity.files-added', entry.count, values)
     case 'file-changed':

@@ -26,6 +26,32 @@ public sealed class ShareFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
     }
 
     [Fact]
+    public async Task Remove_WhenAPersonIsRemoved_AsksFirstAndTellsThemInTheirActivity()
+    {
+        var userName = $"eva{Guid.NewGuid():N}"[..12];
+        var (context, page) = await fixture.SignInNewUserAsync(userName);
+        await using var _ = context;
+        var (folder, owner) = await CreateOwnFolderAsync();
+        await owner.ShareAsync(folder, userName, "Can view");
+        var remove = owner.SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = $"Remove {userName}", Exact = true });
+        await remove.ClickAsync();
+        var question = owner.Page.GetByRole(AriaRole.Alertdialog);
+        await Expect(question).ToContainTextAsync($"Remove {userName} from the share of {folder}?");
+        await question.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Cancel", Exact = true }).ClickAsync();
+        await Expect(remove).ToBeVisibleAsync();
+
+        await owner.SharePanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Stop sharing", Exact = true }).ClickAsync();
+        await Expect(question).ToContainTextAsync($"These people lose access: {userName}.");
+        await question.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Cancel", Exact = true }).ClickAsync();
+        await remove.ClickAsync();
+        await question.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Remove", Exact = true }).ClickAsync();
+        await Expect(owner.SharePanel.GetByText("Nobody else has access yet.")).ToBeVisibleAsync();
+
+        await page.GotoAsync($"{fixture.BaseAddress}#/activity");
+        await Expect(page.GetByText($"stopped sharing {folder} with you.")).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task Share_WhenGivenViewRight_HidesTheChanges()
     {
         // The invitation runs on the administrator's page, so the folder is opened afterwards.

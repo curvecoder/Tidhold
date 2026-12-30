@@ -46,11 +46,23 @@ internal sealed class PushActivityInterceptor(PushQueue queue) : SaveChangesInte
         return Task.CompletedTask;
     }
 
+    // Entity Framework tells a cancelled save apart from a failed one. Its entries were not written either.
+    public override void SaveChangesCanceled(DbContextEventData eventData) => Forget(eventData.Context);
+
+    public override Task SaveChangesCanceledAsync(DbContextEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Forget(eventData.Context);
+        return Task.CompletedTask;
+    }
+
     /// <summary>The notice of an entry, or null for a kind that is not pushed.</summary>
     internal static PushNotice? NoticeOf(ActivityEntry entry)
     {
         PushKinds? kind = entry.Kind switch
         {
+            // Written for the trace alone: its recipient did it.
+            _ when entry.ReadAt is not null => null,
+
             // A warning about protected files, which goes with no choice the user made about shares.
             ActivityKind.FilesAdded when entry.WasRefused => PushKinds.None,
             ActivityKind.Shared or ActivityKind.FilesAdded => PushKinds.Shares,

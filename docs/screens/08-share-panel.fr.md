@@ -11,12 +11,12 @@ avoir un compte ici. Pour les autres, créez un [lien public](10-public-links.fr
 |---|---|---|
 | <kbd>1</kbd> | **Personnes ayant accès** | Les personnes et les groupes avec qui vous partagez. |
 | <kbd>2</kbd> | Droit d'une personne | Change ce que cette personne peut faire. C'est immédiat. |
-| <kbd>3</kbd> | **Retirer** | Cette personne ou ce groupe n'a plus accès. |
+| <kbd>3</kbd> | **Retirer** | Cette personne ou ce groupe n'a plus accès, après confirmation. |
 | <kbd>4</kbd> | **Filtrer par nom** | Réduit la liste aux noms qui contiennent ce que vous saisissez. |
 | <kbd>5</kbd> | **Personnes** et **Groupes** | Cochez une ou plusieurs personnes, un ou plusieurs groupes. |
 | <kbd>6</kbd> | **Droit à accorder** | Choisissez l'un des droits décrits plus bas. |
 | <kbd>7</kbd> | **Donner accès** | Donne ce droit à tous ceux que vous avez cochés. |
-| <kbd>8</kbd> | **Arrêter le partage** | Retire l'accès à toutes ces personnes, après confirmation. Vos fichiers restent en place. |
+| <kbd>8</kbd> | **Arrêter le partage** | Retire l'accès à toutes ces personnes. Tidhold vous montre d'abord leurs noms. Vos fichiers restent en place. |
 
 ## Droits
 
@@ -49,6 +49,8 @@ sur **Rechercher**. La personne trouvée s'ajoute à la liste, et il ne reste qu
 ## Remarques
 
 - La personne trouve ce que vous partagez dans son écran **Partagés**. Son [activité](12-activity.fr.md) le lui signale aussi.
+- Un fichier ou un dossier n'a qu'un seul partage, commun à toutes les personnes. Si vous l'arrêtez, tout le monde perd l'accès, y compris les personnes ajoutées récemment.
+- Quand un partage prend fin, la personne et vous le voyez dans l'[activité](12-activity.fr.md), avec le nom de celui qui l'a arrêté.
 - Si elle supprime un fichier du dossier, il arrive dans votre corbeille, pas dans la sienne.
 - Quand vous partagez avec un groupe, tous ses membres y ont accès, même ceux qui le rejoindront plus tard.
 

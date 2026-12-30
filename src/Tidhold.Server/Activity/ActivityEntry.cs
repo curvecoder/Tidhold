@@ -40,6 +40,28 @@ internal enum ActivityKind
     AdministratorRecovered = 10,
 }
 
+/// <summary>How a share ended, and for whom the line is written (ADR 0078).</summary>
+internal enum ShareEnd
+{
+    /// <summary>The entry is not about the end of a share.</summary>
+    None = 0,
+
+    /// <summary>The recipient can no longer open the share: it was stopped, or their right was taken back.</summary>
+    ForYou = 1,
+
+    /// <summary>The share of the recipient was stopped.</summary>
+    Owned = 2,
+
+    /// <summary>A person or a group was removed from the share of the recipient.</summary>
+    PersonRemoved = 3,
+
+    /// <summary>What was shared with the recipient was deleted.</summary>
+    DeletedForYou = 4,
+
+    /// <summary>What the recipient shared was deleted.</summary>
+    DeletedOwned = 5,
+}
+
 /// <summary>One line of a user's activity feed.</summary>
 internal sealed class ActivityEntry
 {
@@ -68,6 +90,15 @@ internal sealed class ActivityEntry
     /// </summary>
     public bool WasRefused { get; set; }
 
+    /// <summary>
+    /// How the share <see cref="Target"/> names ended. A mark on <see cref="ActivityKind.FilesAdded"/> and not a kind of its own,
+    /// for the same reason as <see cref="TargetIsFile"/>.
+    /// </summary>
+    public ShareEnd ShareEnd { get; set; }
+
+    /// <summary>The person or group removed from a share, as they were named then, or null.</summary>
+    public string? Person { get; set; }
+
     /// <summary>Files the entry stands for. Repeated additions within the grouping window raise it instead of adding rows.</summary>
     public int Count { get; set; }
 
@@ -84,9 +115,20 @@ internal static class ActivityKindName
 {
     public static string Of(ActivityEntry entry) => entry switch
     {
+        { ShareEnd: not ShareEnd.None } => Of(entry.ShareEnd),
         { WasRefused: true } => "protected-change-refused",
         { Kind: ActivityKind.FilesAdded, TargetIsFile: true } => "file-changed",
         _ => Of(entry.Kind),
+    };
+
+    private static string Of(ShareEnd end) => end switch
+    {
+        ShareEnd.ForYou => "share-ended",
+        ShareEnd.Owned => "own-share-ended",
+        ShareEnd.PersonRemoved => "share-person-removed",
+        ShareEnd.DeletedForYou => "shared-entry-deleted",
+        ShareEnd.DeletedOwned => "own-shared-entry-deleted",
+        _ => throw new ArgumentOutOfRangeException(nameof(end), end, "An end of a share without a name in the API."),
     };
 
     private static string Of(ActivityKind kind) => kind switch

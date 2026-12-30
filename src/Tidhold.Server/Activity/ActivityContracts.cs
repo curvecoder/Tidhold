@@ -7,10 +7,11 @@ internal sealed record ActivityFeed(IReadOnlyList<ActivityItem> Entries, int Unr
 /// <param name="Kind"><c>shared</c>, <c>files-added</c>, <c>drop-received</c> or <c>link-expiring</c>.</param>
 /// <param name="Actor">Display name of the account that acted, or null.</param>
 /// <param name="Target">Folder or link the entry is about, named as the caller knows it.</param>
-internal sealed record ActivityItem(long Id, string Kind, string? Actor, string Target, int Count, DateTimeOffset CreatedAt, bool Read)
+/// <param name="Person">The person or group removed from a share, or null.</param>
+internal sealed record ActivityItem(long Id, string Kind, string? Actor, string Target, int Count, DateTimeOffset CreatedAt, bool Read, string? Person)
 {
     public static ActivityItem Of(ActivityEntry entry) =>
-        new(entry.Id, ActivityKindName.Of(entry), entry.Actor, entry.Target, entry.Count, entry.CreatedAt, entry.ReadAt is not null);
+        new(entry.Id, ActivityKindName.Of(entry), entry.Actor, entry.Target, entry.Count, entry.CreatedAt, entry.ReadAt is not null, entry.Person);
 }
 
 /// <summary>Where the caller's digests go, and which channels the server can use.</summary>

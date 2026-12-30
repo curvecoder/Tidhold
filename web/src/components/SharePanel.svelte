@@ -50,17 +50,28 @@
     }
   }
 
-  async function revoke(grant: GrantSummary) {
-    const current = share
-    if (current !== null) {
-      await task.run(async () => {
-        await api.delete(apiPath('shares', current.id, 'grants', grant.kind, grant.id))
-        await load(current.id)
-      })
-    }
-  }
-
   const questions = new PendingQuestion()
+
+  const nameOf = (grant: GrantSummary) => (grant.kind === 'group' ? t('share-panel.group-name', { name: grant.name }) : grant.name)
+
+  function revoke(grant: GrantSummary) {
+    const current = share
+    if (current === null) {
+      return
+    }
+
+    questions.ask({
+      title: t('share-panel.remove-confirm', { person: nameOf(grant), name: current.name }),
+      message: t('share-panel.remove-detail'),
+      confirmLabel: t('share-panel.remove'),
+      danger: true,
+      run: () =>
+        task.run(async () => {
+          await api.delete(apiPath('shares', current.id, 'grants', grant.kind, grant.id))
+          await load(current.id)
+        }),
+    })
+  }
 
   function stopSharing() {
     const current = share
@@ -70,7 +81,8 @@
 
     questions.ask({
       title: t('share-panel.stop-confirm', { name: current.name }),
-      message: t('share-panel.stop-detail'),
+      // Named one by one: an entry has a single share, so an old one cannot be stopped without the newer rights in it.
+      message: current.grants.length === 0 ? t('share-panel.stop-detail-nobody') : t('share-panel.stop-detail', { people: current.grants.map(nameOf).join(', ') }),
       confirmLabel: t('share-panel.stop'),
       danger: true,
       run: async () => {
@@ -96,7 +108,7 @@
         <tbody>
           {#each share.grants as grant (`${grant.kind}:${grant.id}`)}
             <tr>
-              <td>{grant.kind === 'group' ? t('share-panel.group-name', { name: grant.name }) : grant.name}</td>
+              <td>{nameOf(grant)}</td>
               <td>
                 <select aria-label={t('share-panel.right-of', { name: grant.name })} value={grant.right} onchange={(event) => change(grant, event.currentTarget)}>
                   {#each rights as option (option.value)}

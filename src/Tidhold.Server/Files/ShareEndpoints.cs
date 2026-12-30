@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Tidhold.Server.Activity;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Files;
@@ -7,7 +8,7 @@ namespace Tidhold.Server.Files;
 /// <summary>Creating and removing shares, and the lists of shares (ADR 0009).</summary>
 internal static class ShareEndpoints
 {
-    public static async Task<IResult> CreateAsync(HttpContext context, ShareRequest request, FileRequestResolver resolver, HomePathFollower follower, TidholdDbContext database, FileLockStore locks, TimeProvider clock)
+    public static async Task<IResult> CreateAsync(HttpContext context, ShareRequest request, FileRequestResolver resolver, HomePathFollower follower, TidholdDbContext database, FileLockStore locks, TimeProvider clock, ShareEndRecorder ends)
     {
         // What is shared must be in the caller's home: the share query parameter is not honoured here.
         if (context.Request.Query.ContainsKey("share"))
@@ -48,9 +49,7 @@ internal static class ShareEndpoints
 
         if (existing is not null)
         {
-            // It named a folder where a file now is, or the reverse: that entry is gone, and its grants go with it.
-            await database.Shares.Where(share => share.Id == existing.Id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
-            locks.ForgetOthers(grant.OwnerId, relative.Value);
+            await EndReplacedAsync(existing, database, locks, ends, context.RequestAborted).ConfigureAwait(false);
         }
 
         var created = new Share { Id = Guid.NewGuid(), OwnerId = grant.OwnerId, Path = relative.Value, IsFile = isFile, CreatedAt = clock.GetUtcNow() };
@@ -67,6 +66,15 @@ internal static class ShareEndpoints
         }
 
         return TypedResults.Created($"/api/shares/{created.Id}", new ShareCreated(created.Id));
+    }
+
+    // It named a folder where a file now is, or the reverse: that entry is gone, and its grants go with it.
+    private static async Task EndReplacedAsync(Share replaced, TidholdDbContext database, FileLockStore locks, ShareEndRecorder ends, CancellationToken cancellationToken)
+    {
+        var reach = await ends.ReadAsync([replaced.Id]).ConfigureAwait(false);
+        await database.Shares.Where(share => share.Id == replaced.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        locks.ForgetOthers(replaced.OwnerId, replaced.Path);
+        await ends.RecordDeletedAsync(reach, actorId: null).ConfigureAwait(false);
     }
 
     private static Task<Share?> FindAsync(TidholdDbContext database, Guid ownerId, RelativePath path, CancellationToken cancellationToken) =>
@@ -102,7 +110,7 @@ internal static class ShareEndpoints
         return TypedResults.Ok(opened.Access == SpaceAccess.Owner ? summary : summary with { Path = summary.Name });
     }
 
-    public static async Task<IResult> DeleteAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, ShareAccessReader access, TidholdDbContext database, FileLockStore locks)
+    public static async Task<IResult> DeleteAsync(HttpContext context, Guid id, UserManager<TidholdUser> users, ShareAccessReader access, TidholdDbContext database, FileLockStore locks, ShareEndRecorder ends)
     {
         var refusal = await RequireAsync(context, id, SpaceAccess.Owner, users, access).ConfigureAwait(false);
         if (refusal is not null)
@@ -113,10 +121,17 @@ internal static class ShareEndpoints
         // Removing a share removes its grants and leaves the folder and its files where they are. What the accounts it was
         // shared with had locked there no longer blocks the owner.
         var shared = await database.Shares.Where(share => share.Id == id).Select(share => new { share.OwnerId, share.Path }).FirstOrDefaultAsync(context.RequestAborted).ConfigureAwait(false);
-        await database.Shares.Where(share => share.Id == id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
+        var reach = await ends.ReadAsync([id]).ConfigureAwait(false);
+        var removed = await database.Shares.Where(share => share.Id == id).ExecuteDeleteAsync(context.RequestAborted).ConfigureAwait(false);
         if (shared is not null)
         {
             locks.ForgetOthers(shared.OwnerId, shared.Path);
+        }
+
+        // Stopped twice at once, it ended once.
+        if (removed > 0 && reach is [var ended])
+        {
+            await ends.RecordStoppedAsync(ended, CallerOf(context, users)).ConfigureAwait(false);
         }
 
         return TypedResults.NoContent();

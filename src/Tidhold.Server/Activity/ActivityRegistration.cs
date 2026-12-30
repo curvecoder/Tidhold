@@ -27,6 +27,7 @@ internal static class ActivityRegistration
             .Validate(options => options.RecordTimeout > TimeSpan.Zero, $"The setting {section}:RecordTimeout must be greater than zero.")
             .ValidateOnStart();
         services.AddScoped<ActivityRecorder>();
+        services.AddScoped<ShareEndRecorder>();
         services.AddScoped<ActivityScanner>();
         services.AddScoped<ActivityDigestSender>();
         services.AddScoped<UserDigestDelivery>();

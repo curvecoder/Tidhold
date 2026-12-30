@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Tidhold.Server.Activity;
 using Tidhold.Server.Data;
 
 namespace Tidhold.Server.Files;
@@ -8,7 +9,7 @@ namespace Tidhold.Server.Files;
 /// (ADRs 0009, 0010 and 0028), and folder-limited app passwords on their folder when it moves, detached when it goes (ADR 0044). Paths are compared the way the file system compares names, so that an entry Windows sees as the
 /// same one is followed.
 /// </summary>
-internal sealed class HomePathFollower(TidholdDbContext database, FileVersionStore versions, FileLockStore locks, FileReplaceGate gate, Sync.FileChangeJournal journal)
+internal sealed class HomePathFollower(TidholdDbContext database, FileVersionStore versions, FileLockStore locks, FileReplaceGate gate, Sync.FileChangeJournal journal, ShareEndRecorder ends)
 {
     // No path of a home starts with a slash, so this never waits for the replace of a file.
     private const string WholeHome = "/";
@@ -75,12 +76,18 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
 
     /// <summary>
     /// Removes the shares, with their grants, the links and the versions at or below an entry that is deleted or replaced, and
-    /// detaches the app passwords limited to a folder there.
+    /// detaches the app passwords limited to a folder there. The activity tells who lost a share (ADR 0078).
     /// </summary>
-    public async Task ForgetAsync(Guid ownerId, string removed, CancellationToken cancellationToken)
+    /// <param name="ownerId">Account the home belongs to.</param>
+    /// <param name="removed">Path of the entry that is gone.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <param name="actorId">Who deleted the entry, or null when it was only found missing.</param>
+    public async Task ForgetAsync(Guid ownerId, string removed, CancellationToken cancellationToken, Guid? actorId = null)
     {
         locks.Forget(ownerId, removed);
-        database.Shares.RemoveRange(await SharesAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false));
+        var shares = await SharesAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false);
+        var reach = await ends.ReadAsync([.. shares.Select(share => share.Id)]).ConfigureAwait(false);
+        database.Shares.RemoveRange(shares);
         database.PublicLinks.RemoveRange(await LinksAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false));
 
         database.ProtectedFolders.RemoveRange(await ProtectedAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false));
@@ -92,6 +99,7 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
         }
 
         await database.SaveIgnoringGoneRowsAsync(cancellationToken).ConfigureAwait(false);
+        await ends.RecordDeletedAsync(reach, actorId).ConfigureAwait(false);
 
         // The versions of a file that is gone must not show on a new file of the same name, which another user may read (ADR 0028).
         var gone = await VersionsAtOrBelowAsync(ownerId, removed, cancellationToken).ConfigureAwait(false);
@@ -114,7 +122,11 @@ internal sealed class HomePathFollower(TidholdDbContext database, FileVersionSto
         if (gone.Count > 0)
         {
             locks.ForgetOthers(ownerId, path);
-            await database.Shares.Where(share => gone.Contains(share.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            var reach = await ends.ReadAsync(gone).ConfigureAwait(false);
+            if (await database.Shares.Where(share => gone.Contains(share.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) > 0)
+            {
+                await ends.RecordDeletedAsync(reach, actorId: null).ConfigureAwait(false);
+            }
         }
     }
 

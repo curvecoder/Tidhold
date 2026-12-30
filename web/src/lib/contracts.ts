@@ -625,13 +625,15 @@ export interface CreatedApiToken {
 /** One entry of the activity feed (ADR 0034). */
 export interface ActivityEntry {
   id: number
-  /** shared, files-added, drop-received, link-expiring, setting-changed, allowed-networks-changed, address-banned, lockdown-started, lockdown-lifted or administrator-recovered. A kind the interface does not know yet is shown in general terms. */
+  /** shared, files-added, drop-received, link-expiring, setting-changed, allowed-networks-changed, address-banned, lockdown-started, lockdown-lifted, administrator-recovered, or an end of a share: share-ended, own-share-ended, share-person-removed, shared-entry-deleted or own-shared-entry-deleted. A kind the interface does not know yet is shown in general terms. */
   kind: string
   actor: string | null
   target: string
   count: number
   createdAt: string
   read: boolean
+  /** The person or group removed from a share, or null. */
+  person: string | null
 }
 
 /** The newest entries and the number of unread ones. */

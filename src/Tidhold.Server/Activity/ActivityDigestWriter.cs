@@ -26,7 +26,21 @@ internal sealed class ActivityDigestWriter(ServerTexts texts)
     }
 
     /// <summary>The English sentence of an entry. Each form matches a <c>server.activity-</c> template of the English file.</summary>
-    public static string SentenceOf(ActivityEntry entry) => entry.Kind switch
+    public static string SentenceOf(ActivityEntry entry) => entry.ShareEnd is ShareEnd.None ? SentenceOfKind(entry) : SentenceOfEnd(entry);
+
+    private static string SentenceOfEnd(ActivityEntry entry) => entry.ShareEnd switch
+    {
+        ShareEnd.ForYou => $"{entry.Actor} stopped sharing {entry.Target} with you.",
+        ShareEnd.Owned => $"{entry.Actor} ended the share of {entry.Target}.",
+        ShareEnd.PersonRemoved => $"{entry.Actor} removed {entry.Person} from the share of {entry.Target}.",
+        ShareEnd.DeletedForYou when entry.Actor is null => $"{entry.Target}, which was shared with you, no longer exists.",
+        ShareEnd.DeletedForYou => $"{entry.Actor} deleted {entry.Target}, which was shared with you.",
+        ShareEnd.DeletedOwned when entry.Actor is null => $"{entry.Target}, which you shared, no longer exists.",
+        ShareEnd.DeletedOwned => $"{entry.Actor} deleted {entry.Target}, which you shared.",
+        _ => throw new ArgumentOutOfRangeException(nameof(entry), entry.ShareEnd, "An end of a share without a sentence."),
+    };
+
+    private static string SentenceOfKind(ActivityEntry entry) => entry.Kind switch
     {
         ActivityKind.FilesAdded when entry is { WasRefused: true, Actor: null } => $"A device or program of your account tried to change the protected folder {entry.Target}.",
         ActivityKind.FilesAdded when entry.WasRefused => $"{entry.Actor} tried to change the protected folder {entry.Target}.",

@@ -13,6 +13,7 @@
 ## Ce que vous y trouvez
 
 - Quelqu'un partage un fichier ou un dossier avec vous.
+- Un partage prend fin, parce que quelqu'un l'a arrêté, vous a retiré l'accès ou a supprimé le dossier. Vous voyez aussi la fin de vos propres partages.
 - Quelqu'un ajoute des fichiers dans un dossier que vous partagez, ou modifie un fichier que vous partagez.
 - L'un de vos liens de dépôt reçoit des fichiers.
 - Un de vos liens expire dans moins d'un jour.

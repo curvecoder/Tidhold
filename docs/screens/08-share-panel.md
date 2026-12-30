@@ -11,12 +11,12 @@ something to anyone else, make a [public link](10-public-links.md).
 |---|---|---|
 | <kbd>1</kbd> | **People with access** | The accounts and groups that have access. |
 | <kbd>2</kbd> | Right of a person | Changes what this person can do. The change applies at once. |
-| <kbd>3</kbd> | **Remove** | Takes the access away from this person or group. |
+| <kbd>3</kbd> | **Remove** | Takes the access away from this person or group, after a confirmation. |
 | <kbd>4</kbd> | **Filter by name** | Keeps the names that contain what you type. |
 | <kbd>5</kbd> | **People** and **Groups** | Tick one or more people or groups. |
 | <kbd>6</kbd> | **Right to give** | Choose the right, described below. |
 | <kbd>7</kbd> | **Give access** | Gives this right to everyone you ticked. |
-| <kbd>8</kbd> | **Stop sharing** | Takes the access away from everyone, after a confirmation. The files stay in your home. |
+| <kbd>8</kbd> | **Stop sharing** | Takes the access away from everyone. Tidhold first shows you their names. The files stay in your home. |
 
 ## Rights
 
@@ -48,6 +48,9 @@ joins the list, ready to be ticked. Type at least 2 characters.
 ## Notes
 
 - The person sees what you share on their **Shared** screen and gets an entry in their [activity](12-activity.md).
+- A file or a folder has a single share, common to everyone. Stopping it takes the access away from all of them, including
+  the people you added recently.
+- When a share ends, the person and you see it in the [activity](12-activity.md), with the name of whoever ended it.
 - Files deleted by the people you share with go to your trash, not theirs.
 - A group gives access to all its members, including the members added later.
 

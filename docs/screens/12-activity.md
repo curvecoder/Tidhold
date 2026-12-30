@@ -13,6 +13,8 @@
 ## What appears here
 
 - A file or a folder shared with you.
+- A share that ends, because someone stopped it, removed your access or deleted the folder. You also see the end of
+  your own shares.
 - Files someone else added to a folder you share, and changes someone else made to a file you share.
 - Files received through one of your drop links.
 - A link that expires within a day.

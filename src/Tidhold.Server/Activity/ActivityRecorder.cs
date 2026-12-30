@@ -43,11 +43,14 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
         // Named as the grantees see the share: its folder's or file's name, never where it sits in the owner's home.
         var name = share.Path[(share.Path.LastIndexOf('/') + 1)..];
 
-        // A folder shared, taken back and shared again within the grouping window is still the one piece of news.
+        // The same folder shared twice within the grouping window is one piece of news, unless its recipient was told in between
+        // that it ended: the feed must not finish on an end that no longer holds (ADR 0078).
         var since = now - options.Value.GroupingWindow;
         var told = await database.ActivityEntries
             .Where(entry => recipients.Contains(entry.RecipientId) && entry.Kind == ActivityKind.Shared && entry.Actor == actor && entry.Target == name
-                && entry.ReadAt == null && entry.DeliveredAt == null && entry.CreatedAt >= since)
+                && entry.ReadAt == null && entry.DeliveredAt == null && entry.CreatedAt >= since
+                && !database.ActivityEntries.Any(end => end.RecipientId == entry.RecipientId && end.Target == name && end.Id > entry.Id
+                    && (end.ShareEnd == ShareEnd.ForYou || end.ShareEnd == ShareEnd.DeletedForYou)))
             .Select(entry => entry.RecipientId)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -214,7 +217,7 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
         var now = clock.GetUtcNow();
         var since = now - options.Value.GroupingWindow;
         var open = database.ActivityEntries.Where(existing => existing.RecipientId == entry.RecipientId && existing.Kind == entry.Kind
-            && existing.Actor == entry.Actor && existing.Target == entry.Target && existing.TargetIsFile == entry.TargetIsFile && existing.WasRefused == entry.WasRefused && existing.ReadAt == null && existing.DeliveredAt == null);
+            && existing.Actor == entry.Actor && existing.Target == entry.Target && existing.TargetIsFile == entry.TargetIsFile && existing.WasRefused == entry.WasRefused && existing.ShareEnd == entry.ShareEnd && existing.ReadAt == null && existing.DeliveredAt == null);
         var latest = await open.Where(existing => existing.CreatedAt >= since)
             .OrderByDescending(existing => existing.Id)
             .Select(existing => (long?)existing.Id)
@@ -235,7 +238,8 @@ internal sealed partial class ActivityRecorder(TidholdDbContext database, IOptio
         await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<string?> DisplayNameAsync(Guid? userId, CancellationToken cancellationToken) =>
+    /// <summary>The display name of an account as it is now, or null without one.</summary>
+    public async Task<string?> DisplayNameAsync(Guid? userId, CancellationToken cancellationToken) =>
         userId is { } id
             ? await database.Users.AsNoTracking().Where(user => user.Id == id).Select(user => user.DisplayName).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
