@@ -60,6 +60,27 @@ public sealed class TrashFlowTests(TidholdE2EFixture fixture) : IClassFixture<Ti
     }
 
     [Fact]
+    public async Task Empty_WhenMoreIsDeletedElsewhereAfterwards_ShowsItWithoutLeavingThePage()
+    {
+        var (files, _) = await OpenOwnFolderAsync();
+        var (first, later) = (UniqueName(), UniqueName());
+        await files.UploadAsync(first, [5]);
+        await files.UploadAsync(later, [6]);
+        await DeleteAsync(files, first);
+        var page = await files.Page.Context.NewPageAsync();
+        await page.Clock.InstallAsync();
+        var trash = await TrashPage.OpenAsync(page, fixture.BaseAddress);
+        await trash.EmptyAsync();
+        await Expect(page.GetByText("The trash is empty.")).ToBeVisibleAsync();
+
+        await DeleteAsync(files, later);
+        await page.Clock.FastForwardAsync("01:00");
+
+        await Expect(trash.Row(later)).ToHaveCountAsync(1);
+        await Expect(trash.EmptyButton).ToBeEnabledAsync();
+    }
+
+    [Fact]
     public async Task Filter_WhenANameIsTyped_ShowsItAloneAndHidesTheButtonThatEmptiesEverything()
     {
         var (files, _) = await OpenOwnFolderAsync();

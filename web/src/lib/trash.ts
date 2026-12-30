@@ -2,6 +2,12 @@ import type { TrashEntry } from './contracts'
 import { parentOf } from './files'
 import { t, tn } from './i18n.svelte'
 
+/**
+ * How often the trash on screen is read again. It is not a server setting: it only decides how soon this page shows what was
+ * deleted elsewhere, by Tidhold Sync for example.
+ */
+export const trashRefreshMilliseconds = 15 * 1000
+
 const day = 24 * 60 * 60 * 1000
 
 /** When a trash entry is deleted for good, in words. Days are rounded, so 23 hours read as one day. */

@@ -6,8 +6,9 @@
   import { formatDateTime } from '../lib/forms'
   import { kindOf } from '../lib/kinds'
   import { t, tn } from '../lib/i18n.svelte'
+  import { documentVisibility } from '../lib/presence'
   import { hrefOf } from '../lib/router'
-  import { deletedWhat, expiryText, isCollection, placeText } from '../lib/trash'
+  import { deletedWhat, expiryText, isCollection, placeText, trashRefreshMilliseconds } from '../lib/trash'
   import { trashDeletions, wholeTrash } from '../lib/deletions.svelte'
   import { Task } from '../lib/task.svelte'
   import DeletionStatus from '../components/DeletionStatus.svelte'
@@ -45,6 +46,41 @@
       }
     })
   }
+
+  // Deletions made elsewhere, by Tidhold Sync above all, reach the trash while it is on screen. Without this, a trash just
+  // emptied looks empty until the user leaves the page. Not with a filter: the server then reads the whole trash.
+  let isRefreshing = false
+
+  async function refresh() {
+    if (isRefreshing || loading.busy || filter.trim() !== '' || !documentVisibility.isVisible()) {
+      return
+    }
+
+    isRefreshing = true
+    const reading = ++readings
+    try {
+      const read = await api.get<TrashListing>('/api/trash')
+      if (reading === readings) {
+        listing = read
+        applied = ''
+        loading.error = ''
+      }
+    } catch (error) {
+      // The list only stays as it was. The next refresh reads it again.
+      console.warn('The trash could not be read again.', error)
+    } finally {
+      isRefreshing = false
+    }
+  }
+
+  $effect(() => {
+    const timer = window.setInterval(() => void refresh(), trashRefreshMilliseconds)
+    const forget = documentVisibility.onChange(() => void refresh())
+    return () => {
+      window.clearInterval(timer)
+      forget()
+    }
+  })
 
   // Typing fast asks once more when the answer comes, not once per letter: the server reads the whole trash each time.
   let isFiltering = false

@@ -246,6 +246,24 @@ public sealed class TrashTests : IDisposable
     }
 
     [Fact]
+    public async Task Empty_WhenTheTrashHoldsMoreThanItLists_RemovesThemAll()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Trash:MaximumListedItems"] = "2" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        foreach (var name in new[] { "a.txt", "b.txt", "c.txt", "d.txt", "e.txt" })
+        {
+            await ana.UploadFileAsync(name, [1]);
+            (await ana.DeleteAsync(name)).Dispose();
+        }
+
+        using var empty = await ana.Api.DeleteAsync("/api/trash", Token);
+
+        empty.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await TrashAsync(ana)).GetProperty("items").GetArrayLength().Should().Be(0);
+        Directory.EnumerateFileSystemEntries(TrashFolder(factory.DataDirectory, ana.UserId)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Empty_WhenTheTrashHoldsSeveralItems_RemovesThemAll()
     {
         using var factory = new TidholdServerFactory();

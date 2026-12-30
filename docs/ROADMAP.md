@@ -98,4 +98,5 @@
 | T84 | Tidhold Sync: memory that hardly grows with the number of files. A comparison holds only the differences | done |
 | T85 | Tidhold Sync: window drawn by the processor, with a setting for the graphics card | done |
 | T86 | Second factors: the password and a current factor are asked again before one is added, removed or renewed. A recovery code is accepted | done |
+| T87 | Trash: the list follows what is deleted elsewhere while it is on screen, so that a trash just emptied never looks empty when it is not | done |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

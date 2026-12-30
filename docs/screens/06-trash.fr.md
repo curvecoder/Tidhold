@@ -21,6 +21,7 @@
   d'origine : `photos/` trouve ce qui se trouvait dans le dossier `Photos`. Un dossier supprimé en une fois compte pour un
   seul élément. Le filtre ne regarde pas les fichiers qu'il contient, cherchez donc le nom du dossier.
 - Quand la corbeille contient plus de 1 000 éléments, seuls les plus récents s'affichent. Le filtre trouve aussi les autres.
+- La liste se met à jour toute seule. Si Tidhold Sync ou un autre appareil supprime encore des fichiers, ils apparaissent ici après quelques secondes, même si vous venez de vider la corbeille.
 - Pendant que vous filtrez, **Vider la corbeille** disparaît, car ce bouton supprime tout, même ce que le filtre cache.
 - Quand vous partagez un dossier, ce que les autres y suppriment arrive dans votre corbeille, car le dossier est à vous.
   La colonne **Supprimé** indique qui l'a fait.

@@ -21,6 +21,8 @@
   `Photos` folder. A folder deleted in one go is a single entry. The filter does not look at the files inside it, so
   search for the name of the folder.
 - When the trash holds more than 1,000 entries, only the newest are shown. The filter finds the others too.
+- The list keeps itself up to date. If Tidhold Sync or another device goes on deleting files, they show up here after a few
+  seconds, even when you have just emptied the trash.
 - While you filter, **Empty trash** is hidden, because it deletes everything, including what the filter hides.
 - An entry deleted by someone you share a folder with comes to your trash, since you own the folder. The **Deleted**
   column says who deleted it.

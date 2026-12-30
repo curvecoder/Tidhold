@@ -595,3 +595,7 @@
 
 - Second factors (ADR 0077): `SecondFactorChangeGuard.AuthorizeFactorChangeAsync` asks for a recent confirmation, given at `/api/account/reauthentication`, which also takes a recovery code.
 - Left for the maintainer: deleting an account does not ask an administrator for their password again.
+
+## 2026-12-30: lot T87 done
+
+- Trash: `TrashScreen.svelte` reads its list again every 15 seconds while the page is visible, except with a filter. The server already emptied everything: what came back afterwards had been deleted meanwhile, by Tidhold Sync for example.
