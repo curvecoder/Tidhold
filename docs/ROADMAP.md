@@ -101,5 +101,5 @@
 | T87 | Trash: the list follows what is deleted elsewhere while it is on screen, so that a trash just emptied never looks empty when it is not | done |
 | T88 | Activity: the end of a share, with who ended it and why, for its owner and those who lose access. Removing a person asks first | done |
 | T89 | Defects found by the complete blind review before 0.20.0: a crash of the server, homes left read-only, backups made after half a restore, guesses of link passwords sent at once | done |
-| T90 | Memory and limits of the server: the whole listing of a home read by Tidhold Sync in small pieces, unfinished uploads counted in the quota | |
+| T90 | Memory and limits of the server: the whole listing of a home read by Tidhold Sync in small pieces, unfinished uploads counted in the quota, the password asked again before an account or its files are deleted | done |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

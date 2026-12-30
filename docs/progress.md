@@ -628,3 +628,11 @@
 - Scans: nothing at or above medium. CodeQL and Semgrep: no open result.
 - Complete reviews by Antigravity use up its weekly allowance. From now on: the changes only before a minor version, the whole code before a major one or on request.
 - `v0.20.0` published on 2026-12-30. The twelve files were downloaded without signing in: checksums and signature are good.
+
+## 2026-12-30: lot T90 done, memory and limits of the server
+
+- The full listing for Tidhold Sync reads the original dates for 1000 entries at a time (`Tidhold:Sync:EntriesReadAtOnce`). Measured on 100,000 files: what stays in memory goes from 22 to 34 MB down to 1 MB at most, the whole process under Linux grows by 5 to 16 MB instead of 24 to 39 MB, and the first line comes in less than 0.1 s instead of 0.2 to 0.5 s. The total time hardly changes.
+- The received parts of unfinished uploads count in the quota, and each part is checked again. An upload that replaces a file may use its size on top of the limit until it ends.
+- Deleting an account, and deleting its kept files, ask for the password and the second factor again.
+- One review by Antigravity, of the change only: the size of a replaced file counted once for each upload that waits. Fixed, with a test. Set aside: a file sent in parts counts twice for a few milliseconds when it is published.
+- Not changed: the free space kept on the disk can still be passed by a few parts that arrive together.

@@ -383,6 +383,7 @@ public sealed class LockdownTests
         using var factory = CreateFactory();
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         var issued = DateTimeOffset.UtcNow.AddMinutes(-1);
         (await administrator.DeleteAsync($"/api/admin/users/{ana.UserId}", Token)).EnsureSuccessStatusCode();
         using var scope = factory.Services.CreateScope();

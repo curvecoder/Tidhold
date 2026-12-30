@@ -447,6 +447,7 @@ A synchronisation client keeps a folder of a computer the same as the account's 
 |---------|---------|-------------|
 | `Tidhold:Sync:Enabled` | `true` | Whether `/dav-sync/` answers. The journal is written either way, so that clients miss nothing while it is off. A change applies after a restart. |
 | `Tidhold:Sync:JournalRetentionDays` | `90` | Days the journal is kept, between 1 and 3650. A computer switched off for longer lists every file again at its next visit. No file is lost or deleted for it. |
+| `Tidhold:Sync:EntriesReadAtOnce` | `1000` | Files and folders a full listing describes before it sends them, between 1 and 100000. More make it a little faster and take more memory. |
 | `Tidhold:Sync:MaximumChangesPerAnswer` | `1000` | Most changes one answer holds, between 1 and 100000. The client asks again for the rest. |
 | `Tidhold:Sync:KeepAliveInterval` | `00:00:30` | Time between two empty events that keep an idle stream open through the proxies. At least one second. |
 | `Tidhold:Sync:MaximumConcurrentListings` | `2` | Full lists of files one account may ask for at once, between 1 and 100. Each one reads every folder. As many comparisons of the content of a file may run besides. More are refused with 429. |

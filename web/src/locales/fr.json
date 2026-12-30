@@ -537,6 +537,7 @@
   "settings.description.Tidhold:Sync:Enabled": "Autorise les clients de synchronisation à lire les fichiers. Le changement s'applique après un redémarrage.",
   "settings.description.Tidhold:Sync:JournalRetentionDays": "Nombre de jours de conservation du journal des changements. Un ordinateur absent plus longtemps relit la liste complète.",
   "settings.description.Tidhold:Sync:KeepAliveInterval": "Intervalle entre deux événements vides, qui gardent ouvert un flux sans activité à travers les proxys.",
+  "settings.description.Tidhold:Sync:EntriesReadAtOnce": "Fichiers et dossiers préparés avant chaque envoi d'une liste complète. Un nombre plus grand prend plus de mémoire.",
   "settings.description.Tidhold:Sync:MaximumChangesPerAnswer": "Nombre maximal de changements par réponse à un client de synchronisation.",
   "settings.description.Tidhold:Sync:MaximumConcurrentListings": "Nombre de listes complètes de fichiers qu'un compte peut demander en même temps.",
   "settings.description.Tidhold:Sync:MaximumJournalLines": "Nombre maximal de changements que le journal conserve par compte.",

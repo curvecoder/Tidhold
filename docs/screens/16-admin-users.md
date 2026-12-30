@@ -15,7 +15,7 @@ factor: sign in with a passkey or your authenticator app.
 | <kbd>4</kbd> | **New service account** | Creates the account of a program, such as Home Assistant. See [Service accounts](#service-accounts). |
 | <kbd>5</kbd> | **Users** | Every account, with its status, its storage and its second factors. |
 | <kbd>6</kbd> | A user | Opens the details panel of the account. See [User details](17-user-details.md). |
-| <kbd>7</kbd> | **Deleted accounts** | Deleted accounts whose files are still kept. **Remove files** deletes them for good, after a confirmation. |
+| <kbd>7</kbd> | **Deleted accounts** | Deleted accounts whose files are still kept. **Remove files** deletes them for good, after a confirmation. Tidhold then asks for your password and your second factor. |
 
 ## Statuses
 

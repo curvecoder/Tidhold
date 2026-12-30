@@ -24,6 +24,12 @@ while it arrives against what was left when it started. A replaced file counts o
 counts against the owner of the share. Limits go up to 2^53 bytes, the largest whole number the interface reads exactly.
 The account page and the administration show the usage.
 
+Added on 2026-12-30: the parts an unfinished upload has already brought (ADR 0059) count in the usage, and each new part is checked
+against what is left. Before, they counted only against other uploads in parts, so an account could hold up to about twice its
+limit for the lifetime of these uploads. A part that no longer fits is refused with 507, and those already received stay for another
+try. An upload that replaces a file may still use the size of that file on top of the limit until it ends.
+While its last step runs, a few milliseconds, a file sent in parts counts twice: another upload that would just fit is refused and tried again.
+
 ## Alternatives Considered
 
 ### A usage column updated on every change

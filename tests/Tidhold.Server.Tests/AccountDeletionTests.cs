@@ -30,6 +30,7 @@ public sealed class AccountDeletionTests : IDisposable
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         (await bob.UploadAsync("notes.txt")).Dispose();
 
@@ -52,6 +53,7 @@ public sealed class AccountDeletionTests : IDisposable
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         (await bob.UploadAsync("old.txt")).Dispose();
         (await bob.DeleteAsync("old.txt")).Dispose();
@@ -68,6 +70,7 @@ public sealed class AccountDeletionTests : IDisposable
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         await ana.CreateFolderAsync("Photos");
@@ -79,11 +82,30 @@ public sealed class AccountDeletionTests : IDisposable
         (await bob.GetJsonAsync("/api/shares/incoming")).GetRawText().Should().NotContain(share.ToString());
     }
 
+    // A stolen session of an administrator must not be enough to remove someone and their files.
+    [Theory]
+    [InlineData("users")]
+    [InlineData("deleted-accounts")]
+    public async Task Delete_WhenThePasswordWasNotTypedAgain_Answers403AndDeletesNothing(string list)
+    {
+        using var factory = new TidholdServerFactory();
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        using var bob = await ShareTestSession.SignInAsync(factory, "bob");
+
+        using var response = await administrator.DeleteAsync($"/api/admin/{list}/{bob.UserId}", Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await response.ReadJsonAsync(Token)).GetProperty("type").GetString().Should().Be("reauthentication-required");
+        (await DeletedAccountsAsync(administrator)).EnumerateArray().Should().BeEmpty();
+        (await bob.NamesAsync(string.Empty)).Should().BeEmpty("the account still works");
+    }
+
     [Fact]
     public async Task Delete_OnTheAdministratorsOwnAccount_Answers409()
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         var self = (await administrator.Client.GetFromJsonAsync<JsonElement>("/api/admin/users", Token)).EnumerateArray()
             .Single(user => string.Equals(user.GetProperty("userName").GetString(), AdministratorSession.UserName, StringComparison.Ordinal))
             .GetProperty("id").GetGuid();
@@ -98,6 +120,7 @@ public sealed class AccountDeletionTests : IDisposable
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
 
         using var response = await administrator.DeleteAsync($"/api/admin/users/{Guid.NewGuid()}", Token);
 
@@ -109,6 +132,7 @@ public sealed class AccountDeletionTests : IDisposable
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         (await bob.UploadAsync("notes.txt")).Dispose();
         (await bob.DeleteAsync("notes.txt")).Dispose();
@@ -128,6 +152,7 @@ public sealed class AccountDeletionTests : IDisposable
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         (await bob.UploadAsync("notes.txt")).Dispose();
         await InsertTrashItemAsync(factory, bob.UserId, await AddLocationAsync(administrator));
@@ -147,6 +172,7 @@ public sealed class AccountDeletionTests : IDisposable
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         await AddLocationAsync(administrator);
         (await administrator.DeleteAsync($"/api/admin/users/{bob.UserId}", Token)).Dispose();
@@ -164,6 +190,7 @@ public sealed class AccountDeletionTests : IDisposable
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         var location = await AddLocationAsync(administrator);
         (await administrator.DeleteAsync($"/api/admin/users/{bob.UserId}", Token)).Dispose();
@@ -180,6 +207,7 @@ public sealed class AccountDeletionTests : IDisposable
     {
         using var factory = new TidholdServerFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         (await bob.UploadAsync("notes.txt")).Dispose();
         var record = await InsertDeletedAccountAsync(factory, bob.UserId);

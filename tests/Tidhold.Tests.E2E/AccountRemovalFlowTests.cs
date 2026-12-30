@@ -14,7 +14,7 @@ public sealed class AccountRemovalFlowTests(TidholdE2EFixture fixture) : IClassF
         var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Users");
         await administration.InviteAsync("dora", "Dora");
 
-        await administration.DeleteUserAsync("dora");
+        await administration.DeleteUserAsync("dora", fixture.AdministratorPassword);
 
         await Expect(administration.User("dora")).ToHaveCountAsync(0);
         await Expect(administration.DeletedAccounts).ToContainTextAsync("dora");
@@ -30,7 +30,7 @@ public sealed class AccountRemovalFlowTests(TidholdE2EFixture fixture) : IClassF
         var page = await fixture.GetAdministratorPageAsync();
         var administration = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Users");
         await administration.InviteAsync("hugo", "Hugo");
-        await administration.DeleteUserAsync("hugo");
+        await administration.DeleteUserAsync("hugo", fixture.AdministratorPassword);
 
         await administration.ClickInRowAsync(administration.DeletedAccount("hugo"), "Remove files");
         await administration.AnswerConfirmationAsync("Cancel");

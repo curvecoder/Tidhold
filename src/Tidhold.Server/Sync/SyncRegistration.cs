@@ -14,6 +14,7 @@ internal static class SyncRegistration
         services.AddOptions<SyncOptions>()
             .Bind(configuration.GetSection(section))
             .Validate(options => options.JournalRetentionDays is >= 1 and <= 3650, $"The setting {section}:JournalRetentionDays must be between 1 and 3650.")
+            .Validate(options => options.EntriesReadAtOnce is >= 1 and <= 100000, $"The setting {section}:EntriesReadAtOnce must be between 1 and 100000.")
             .Validate(options => options.MaximumChangesPerAnswer is >= 1 and <= 100000, $"The setting {section}:MaximumChangesPerAnswer must be between 1 and 100000.")
             .Validate(options => options.MaximumJournalLines is >= 100 and <= 10000000, $"The setting {section}:MaximumJournalLines must be between 100 and 10000000.")
             .Validate(options => options.MaximumConcurrentListings is >= 1 and <= 100, $"The setting {section}:MaximumConcurrentListings must be between 1 and 100.")

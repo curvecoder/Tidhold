@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
@@ -178,6 +179,31 @@ public sealed class SyncTests
         listed.GetProperty("modifiedAt").GetDateTimeOffset().Should().Be(date);
     }
 
+    // The dates of a whole home would fill the memory of a small server.
+    [Fact]
+    public async Task Tree_WhenManyFilesHaveAnOriginalDate_ReadsFewDatesAtOnceAndGivesThemAll()
+    {
+        var rows = new RowCountInterceptor("FileOrigins");
+        using var factory = new TidholdServerFactory(
+            settings: new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Sync:EntriesReadAtOnce"] = "3" },
+            configureServices: services => services.AddSingleton<IInterceptor>(rows));
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Docs");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var date = new DateTimeOffset(2019, 5, 4, 3, 2, 1, TimeSpan.Zero);
+        var paths = Enumerable.Range(0, 5).SelectMany(number => new[] { $"{number}.txt", $"Docs/{number}_%.txt" }).ToList();
+        foreach (var (path, number) in paths.Select((path, number) => (path, number)))
+        {
+            await PutAsync(client, "/dav/" + Uri.EscapeDataString(path).Replace("%2F", "/", StringComparison.Ordinal), "one", date.AddDays(number));
+        }
+
+        var files = (await TreeAsync(client, string.Empty)).Where(line => line.TryGetProperty("tag", out _)).ToList();
+
+        rows.Most.Should().BeInRange(1, 3);
+        files.Where(line => line.GetProperty("modifiedAt").ValueKind == JsonValueKind.String).ToDictionary(PathOf, line => line.GetProperty("modifiedAt").GetDateTimeOffset(), StringComparer.Ordinal)
+            .Should().BeEquivalentTo(paths.Select((path, number) => (path, number)).ToDictionary(pair => pair.path, pair => date.AddDays(pair.number), StringComparer.Ordinal));
+    }
+
     [Fact]
     public async Task Upload_WhenAnotherClientReplacesTheFileWithoutADate_ForgetsTheOriginalDate()
     {
@@ -278,7 +304,13 @@ public sealed class SyncTests
         {
             await File.WriteAllTextAsync(Path.Combine(folder.FullName, "a.txt"), "one", Token);
             var grant = new FileAccessGrant(Guid.Empty, Guid.Empty, string.Empty, SpaceAccess.Owner, Guid.Empty, folder.FullName, folder.FullName, folder.FullName);
-            var tree = new SyncTree(folder, RelativePath.Root, grant, new Dictionary<(string Path, string Tag), DateTimeOffset>(), new FileNameRules(PortableNames: false, MaximumPathLength: 4096, OperatingSystem.IsWindows()));
+            var tree = new SyncTree(
+                folder,
+                RelativePath.Root,
+                grant,
+                _ => Task.FromResult<IReadOnlyDictionary<(string Path, string Tag), DateTimeOffset>>(new Dictionary<(string Path, string Tag), DateTimeOffset>()),
+                new FileNameRules(PortableNames: false, MaximumPathLength: 4096, OperatingSystem.IsWindows()),
+                EntriesReadAtOnce: 1000);
             using var output = new MemoryStream();
 
             await SyncTreeWriter.WriteAsync(output, tree, new SyncCursor(1, 1), () => Task.FromResult(isStillThere), Token);

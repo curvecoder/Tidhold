@@ -5,14 +5,17 @@
   import { formatSize } from '../lib/files'
   import { formatDateTime } from '../lib/forms'
   import { t } from '../lib/i18n.svelte'
+  import { Reauthentication } from '../lib/reauthentication.svelte'
   import { Task } from '../lib/task.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import ErrorText from './ErrorText.svelte'
+  import ReauthenticationDialog from './ReauthenticationDialog.svelte'
 
   let { api }: { api: ApiClient } = $props()
 
   let accounts = $state<DeletedAccountSummary[]>([])
   const acting = new Task()
+  const sensitive = new Reauthentication(acting)
   let removing = $state<DeletedAccountSummary | null>(null)
 
   async function load() {
@@ -22,7 +25,7 @@
   async function remove() {
     const account = removing
     if (account !== null) {
-      await acting.run(async () => {
+      await sensitive.run(async () => {
         await api.delete(apiPath('admin', 'deleted-accounts', account.id))
         await load()
       })
@@ -68,6 +71,10 @@
     onConfirm={remove}
     onCancel={() => (removing = null)}
   />
+{/if}
+
+{#if sensitive.waiting}
+  <ReauthenticationDialog {api} onConfirmed={() => sensitive.confirmed()} onCancel={() => sensitive.cancel()} />
 {/if}
 
 <style>

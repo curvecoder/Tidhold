@@ -564,6 +564,7 @@ complète.
 |---------|--------|-------------|
 | `Tidhold:Sync:Enabled` | `true` | Active les adresses `/dav-sync/`. Même quand elles sont désactivées, le serveur continue de tenir le journal, pour que les clients ne manquent rien. Une modification s'applique après un redémarrage. |
 | `Tidhold:Sync:JournalRetentionDays` | `90` | Nombre de jours pendant lesquels le journal est gardé. De 1 à 3650. Un ordinateur resté éteint plus longtemps relit la liste complète quand il revient. Aucun fichier n'est perdu ni supprimé. |
+| `Tidhold:Sync:EntriesReadAtOnce` | `1000` | Nombre de fichiers et dossiers que le serveur prépare avant de les envoyer, quand Tidhold Sync demande la liste complète. De 1 à 100000. Un nombre plus grand va un peu plus vite et prend plus de mémoire. |
 | `Tidhold:Sync:MaximumChangesPerAnswer` | `1000` | Nombre maximal de changements dans une réponse. De 1 à 100000. S'il y en a d'autres, le client demande la suite. |
 | `Tidhold:Sync:KeepAliveInterval` | `00:00:30` | Temps après lequel le serveur envoie un événement vide sur un flux inactif, pour que les proxys ne le coupent pas. Minimum : une seconde. |
 | `Tidhold:Sync:MaximumConcurrentListings` | `2` | Nombre de listes complètes qu'un compte peut demander en même temps. De 1 à 100. Pour chacune, le serveur lit tous les dossiers. Le compte peut en plus comparer le contenu d'autant de fichiers à la fois. Au-delà, le serveur répond 429. |

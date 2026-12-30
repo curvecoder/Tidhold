@@ -30,11 +30,13 @@ Tidhold gets its own client, in this repository, in .NET 10 for Windows and Linu
 - **A proven absence.** The server says an entry is `missing` only when the disk says so. What it cannot read or open is
   `unavailable`. On Linux the folder of an unmounted disk still exists, empty, so each storage location now holds a marker
   file. Without it the location is unavailable to every part of Tidhold, not only to synchronisation.
+- **A full listing** is described and sent a few entries at a time (`Tidhold:Sync:EntriesReadAtOnce`). The original dates of a
+  whole home, read at once until 2026-12-30, took 22 to 34 MB for 100,000 files on the test computer. The listing now keeps about 1 MB.
 - **Moves** keep the tag, the versions, the shares and the links of an entry.
 - **Signal.** An event stream tells the client that its account changed, without saying what. The client then reads the
   journal, and also reads it at regular intervals in case the stream is cut.
 - **Large uploads** are sent in parts to `.uploads`, each checked by its SHA-256 and flushed to the disk before it counts,
-  resumed after an interruption, and published in one step under the
+  resumed after an interruption, counted in the quota as they arrive, and published in one step under the
   same `If-Match` check, quota and replacement gate as any other upload.
 - **Sign-in** uses an app password for files, limited to a folder when the user wants it, and revoked from the account page.
 - **Space.** Paths are told from the folder a password opens. The server gives that folder a text without meaning, kept with

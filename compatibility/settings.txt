@@ -277,6 +277,7 @@ Tidhold:SignInProtection:TrackedAddresses
 Tidhold:Storage:DataDirectory
 Tidhold:Storage:MinimumFreeSpaceMegabytes
 Tidhold:Sync:Enabled
+Tidhold:Sync:EntriesReadAtOnce
 Tidhold:Sync:JournalRetentionDays
 Tidhold:Sync:KeepAliveInterval
 Tidhold:Sync:MaximumChangesPerAnswer

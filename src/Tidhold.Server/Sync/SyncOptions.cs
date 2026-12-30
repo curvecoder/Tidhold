@@ -32,6 +32,11 @@ internal sealed class SyncOptions
     /// </summary>
     public int MaximumConcurrentListings { get; init; } = 2;
 
+    /// <summary>
+    /// Entries a full listing describes before it sends them. More make it a little faster and take more memory.
+    /// </summary>
+    public int EntriesReadAtOnce { get; init; } = 1000;
+
     /// <summary>Open streams of changes one account may hold at once. More are refused with 429.</summary>
     public int MaximumStreamsPerAccount { get; init; } = 20;
 

@@ -21,7 +21,8 @@ location to `<that location>/deleted/<record>/trash`. The database goes first be
 rows cannot: a stop or a refused rename leaves the entry with the files in their place, and removing the entry finishes
 the renames before deleting. It is refused on the administrator's own account, while a move of the home is queued or
 running (checked again once writes are blocked), when the home's location cannot be reached, and when part of the trash is
-on a location that cannot be reached. The administration lists deleted accounts. Removing one is refused while any
+on a location that cannot be reached. The administration lists deleted accounts. Both the deletion and
+the removal ask for the password again (ADR 0068). Removing one is refused while any
 location cannot be reached, then deletes `deleted/<record>` on every location, links inside not followed, then the row. A
 location cannot be removed while it holds the home or files of a deleted account, or while it cannot be reached and
 deleted accounts remain.

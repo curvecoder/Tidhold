@@ -20,7 +20,8 @@ corrected with a test. A few corrections change a rule another record had set. T
 - **The probe of `tidholdctl` may come from the server's own address** (ADR 0039), so that an update works when the server
   listens on the local network and the signed-in area is restricted.
 - **What gives a way in asks for the password again** (ADR 0037): the administrator role, the reset of second factors, and the
-  link to choose a new password.
+  link to choose a new password. Since 2026-12-30, deleting an account and deleting its kept files ask for it too: a stolen
+  session must not be enough to remove someone's files.
 - **A rename made on the server is followed as a rename** (ADR 0059). A folder is recognised by all it held, a file by its
   name and its tag. What is not certain stays a deletion and a download, which the limit on deletions covers.
 - **Two files are compared by their digests before a download** (ADR 0059). `GET /dav-sync/digests` gives the SHA-256 of each

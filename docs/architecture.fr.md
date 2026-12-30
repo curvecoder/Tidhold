@@ -210,7 +210,7 @@ Tous les emplacements de stockage sont organisés de la même façon, et chaque 
 - **Un compte supprimé** laisse son dossier personnel et sa corbeille sous `deleted/`, jusqu'à ce qu'un administrateur
   les retire ([ADR 0020](adr/0020-account-deletion.md)).
 
-Le quota d'un compte porte sur son dossier personnel et sa corbeille ([ADR 0021](adr/0021-storage-quotas.md)).
+Le quota d'un compte porte sur son dossier personnel, sa corbeille et ses envois inachevés ([ADR 0021](adr/0021-storage-quotas.md)).
 
 Le fichier `.tidhold-location-<id>` prouve que le bon disque est monté. Sous Linux, quand un disque est absent, le
 dossier où il est monté d'habitude existe toujours, mais il est vide. Si ce fichier manque, Tidhold considère

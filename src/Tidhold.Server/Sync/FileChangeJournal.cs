@@ -104,9 +104,10 @@ internal sealed class FileChangeJournal(TidholdDbContext database, SyncSignals s
     public Task<IReadOnlyDictionary<(string Path, string Tag), DateTimeOffset>> OriginalDateAsync(Guid ownerId, string path, CancellationToken cancellationToken) =>
         ReadDatesAsync(database.FileOrigins.Where(origin => origin.OwnerId == ownerId && origin.Path == path), cancellationToken);
 
-    /// <summary>The original dates of the files below a folder, by path and tag.</summary>
-    public Task<IReadOnlyDictionary<(string Path, string Tag), DateTimeOffset>> OriginalDatesBelowAsync(Guid ownerId, string path, CancellationToken cancellationToken) =>
-        ReadDatesAsync(database.FileOrigins.Where(origin => origin.OwnerId == ownerId && origin.Path.StartsWith(path.Length == 0 ? string.Empty : path + "/")), cancellationToken);
+    /// <summary>The original dates of the files at these paths, by path and tag.</summary>
+    // One parameter for all the paths: with one for each, every new number of paths would be another statement to prepare.
+    public Task<IReadOnlyDictionary<(string Path, string Tag), DateTimeOffset>> OriginalDatesAsync(Guid ownerId, string[] paths, CancellationToken cancellationToken) =>
+        ReadDatesAsync(database.FileOrigins.Where(origin => origin.OwnerId == ownerId && EF.Parameter(paths).Contains(origin.Path)), cancellationToken);
 
     private static async Task<IReadOnlyDictionary<(string Path, string Tag), DateTimeOffset>> ReadDatesAsync(IQueryable<FileOrigin> origins, CancellationToken cancellationToken)
     {

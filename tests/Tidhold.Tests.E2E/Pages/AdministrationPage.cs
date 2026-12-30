@@ -55,12 +55,21 @@ public sealed class AdministrationPage(IPage page) : BasePage(page)
     public Task ClickInPanelAsync(string button) =>
         UserPanel.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = button, Exact = true }).ClickAsync();
 
-    /// <summary>Opens the panel of <paramref name="userName"/>, deletes the account and confirms.</summary>
-    public async Task DeleteUserAsync(string userName)
+    /// <summary>
+    /// Opens the panel of <paramref name="userName"/>, deletes the account and confirms, with the password when the session did
+    /// not give it in the last minutes.
+    /// </summary>
+    public async Task DeleteUserAsync(string userName, string password)
     {
         await OpenUserAsync(userName);
         await ClickInPanelAsync("Delete the account");
         await AnswerConfirmationAsync("Delete the account");
+        await Assertions.Expect(Reauthentication.Or(DeletedAccount(userName)).First).ToBeVisibleAsync();
+        if (await Reauthentication.IsVisibleAsync())
+        {
+            await ConfirmWithPasskeyAsync(password);
+        }
+
         await Assertions.Expect(UserPanel).ToHaveCountAsync(0);
     }
 

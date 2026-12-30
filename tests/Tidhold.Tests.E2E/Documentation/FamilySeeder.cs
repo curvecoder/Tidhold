@@ -98,7 +98,7 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
         var users = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Users");
         await users.InviteAsync("lea", "Léa Martin");
         await users.InviteAsync("marc", "Marc Durand");
-        await users.DeleteUserAsync("marc");
+        await users.DeleteUserAsync("marc", fixture.AdministratorPassword);
         await users.OpenUserAsync("claire");
         await users.SetLimitsAsync("50", "GB", string.Empty);
         await Expect(users.UserPanel.GetByRole(AriaRole.Status)).ToHaveTextAsync("Limits saved");
@@ -127,8 +127,8 @@ internal sealed class FamilySeeder(TidholdE2EFixture fixture)
 
         var allowed = await AdministrationPage.OpenAsync(page, fixture.BaseAddress, "Allowed networks");
         await allowed.AllowMyAddressAsync("signed-in-area");
-        await allowed.ConfirmWithPasskeyAsync(fixture.AdministratorPassword);
-        // The list is drawn again once the address is saved, which empties its field. Typing before that loses the text
+
+        // The password was given a moment ago, to delete an account. The list is drawn again once the address is saved, which empties its field. Typing before that loses the text
         // on a busy machine.
         await Expect(allowed.AllowedNetwork("signed-in-area", "127.0.0.1/32")).ToBeVisibleAsync();
         await allowed.AllowNetworkAsync("signed-in-area", HomeNetwork);

@@ -34,17 +34,17 @@ internal static class UserAdministrationEndpoints
             }
 
             return result;
-        });
+        }).AddEndpointFilter(AskPasswordAgainAsync);
 
         var deleted = administration.MapGroup("/deleted-accounts");
         deleted.MapGet(string.Empty, (HttpContext context, AccountDeletionService deletion) => deletion.ListAsync(context.RequestAborted));
-        deleted.MapDelete("/{id:guid}", (HttpContext context, Guid id, AccountDeletionService deletion) => deletion.RemoveFilesAsync(id, context.RequestAborted));
+        deleted.MapDelete("/{id:guid}", (HttpContext context, Guid id, AccountDeletionService deletion) => deletion.RemoveFilesAsync(id, context.RequestAborted)).AddEndpointFilter(AskPasswordAgainAsync);
 
         return administration;
     }
 
-    // Each of these gives the rights of an administrator, or a way into an account that exists: a stolen session must not turn
-    // into either (ADR 0037, ADR 0068).
+    // Each of these gives the rights of an administrator, a way into an account that exists, or removes someone's files: a stolen
+    // session must not be enough (ADR 0037, ADR 0068).
     private static ValueTask<object?> AskPasswordAgainAsync(EndpointFilterInvocationContext invocation, EndpointFilterDelegate next)
     {
         var context = invocation.HttpContext;

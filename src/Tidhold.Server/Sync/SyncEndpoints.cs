@@ -83,10 +83,11 @@ internal static class SyncEndpoints
         // Given back with the response, which is written after this method returns.
         context.Response.RegisterForDispose(slot);
         var cursor = await journal.LatestAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
-        var dates = await journal.OriginalDatesBelowAsync(grant.OwnerId, grant.HomePathOf(relative), context.RequestAborted).ConfigureAwait(false);
+        var tree = new SyncTree(
+            folder, relative, grant, paths => journal.OriginalDatesAsync(grant.OwnerId, paths, context.RequestAborted), rules, options.Value.EntriesReadAtOnce);
         return TypedResults.Stream(
             output => SyncTreeWriter.WriteAsync(
-                output, new SyncTree(folder, relative, grant, dates, rules), cursor, () => IsStillThereAsync(context, resolver, grant), context.RequestAborted),
+                output, tree, cursor, () => IsStillThereAsync(context, resolver, grant), context.RequestAborted),
             "application/x-ndjson");
     }
 

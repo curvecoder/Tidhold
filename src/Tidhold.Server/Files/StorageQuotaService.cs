@@ -6,7 +6,7 @@ namespace Tidhold.Server.Files;
 
 /// <summary>
 /// Storage limit of each account and what it uses: the home, the trash, the versions of files and the events, tasks and cards
-/// of its calendars and address books together (ADRs 0021, 0028, 0045).
+/// of its calendars and address books together (ADRs 0021, 0028, 0045). The parts of unfinished uploads count too (ADR 0059).
 /// </summary>
 internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsageCache cache, TimeProvider timeProvider, IOptions<QuotaOptions> options)
 {
@@ -25,22 +25,28 @@ internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsag
         return LimitFrom(own);
     }
 
+    /// <summary>Bytes of the account, with those of its unfinished uploads in parts.</summary>
     public async Task<long> UsageOfAsync(Guid userId, CancellationToken cancellationToken) =>
-        cache.TryGet(userId) ?? await MeasureAsync(userId, cancellationToken).ConfigureAwait(false);
+        await StoredAsync(userId, cancellationToken).ConfigureAwait(false) + await WaitingAsync(userId, cancellationToken).ConfigureAwait(false);
 
     /// <summary>
     /// Holds <paramref name="neededBytes"/> of what the account <paramref name="userId"/> has left for one upload, so that uploads
     /// running at once cannot each use the same room. Dispose the reservation when the upload ends.
+    /// <paramref name="ownWaitingBytes"/> are bytes of this same upload that arrived in parts: they do not count against it.
+    /// <paramref name="freedBytes"/> are those of the file it replaces, less what other uploads will still bring.
     /// </summary>
-    public async Task<QuotaReservation> ReserveAsync(Guid userId, long neededBytes, CancellationToken cancellationToken)
+    public async Task<QuotaReservation> ReserveAsync(Guid userId, long neededBytes, CancellationToken cancellationToken, long ownWaitingBytes = 0, long freedBytes = 0)
     {
         if (await LimitOfAsync(userId, cancellationToken).ConfigureAwait(false) is not { } limit)
         {
             return QuotaReservation.Unlimited;
         }
 
-        var used = await UsageOfAsync(userId, cancellationToken).ConfigureAwait(false);
-        return cache.Reserve(userId, limit - used, neededBytes);
+        var waiting = await WaitingAsync(userId, cancellationToken).ConfigureAwait(false) - ownWaitingBytes;
+        var stored = await StoredAsync(userId, cancellationToken).ConfigureAwait(false);
+
+        // An account over its limit has nothing left, rather than less than nothing: it may still replace a file by a smaller one.
+        return cache.Reserve(userId, Math.Max(0, limit - stored) - waiting + freedBytes, neededBytes, ownWaitingBytes);
     }
 
     /// <summary>
@@ -55,8 +61,9 @@ internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsag
             return true;
         }
 
-        var used = await UsageOfAsync(userId, cancellationToken).ConfigureAwait(false);
-        return reservation.TryHold(limit, used, Math.Max(0, neededBytes));
+        var waiting = await WaitingAsync(userId, cancellationToken).ConfigureAwait(false) - reservation.OwnWaitingBytes;
+        var stored = await StoredAsync(userId, cancellationToken).ConfigureAwait(false);
+        return reservation.TryHold(limit - waiting, stored, Math.Max(0, neededBytes));
     }
 
     /// <summary>
@@ -73,6 +80,13 @@ internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsag
 
     /// <summary>Drops the cached usage after files left the account for good, so the next check measures it again.</summary>
     public void Forget(Guid userId) => cache.Forget(userId);
+
+    private async Task<long> StoredAsync(Guid userId, CancellationToken cancellationToken) =>
+        cache.TryGet(userId) ?? await MeasureAsync(userId, cancellationToken).ConfigureAwait(false);
+
+    // Read each time rather than cached: these uploads last for days, and each part changes the sum.
+    private Task<long> WaitingAsync(Guid userId, CancellationToken cancellationToken) =>
+        database.PartialUploads.Where(upload => upload.OwnerId == userId).SumAsync(upload => upload.Received, cancellationToken);
 
     private async Task<long> MeasureAsync(Guid userId, CancellationToken cancellationToken)
     {

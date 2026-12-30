@@ -15,7 +15,7 @@ latérale. Pour l'ouvrir, connectez-vous avec une clé d'accès, ou avec le code
 | <kbd>4</kbd> | **Nouveau compte de service** | Crée un compte pour un programme, par exemple Home Assistant. Voir [Comptes de service](#comptes-de-service). |
 | <kbd>5</kbd> | **Utilisateurs** | Tous les comptes, avec leur état, la place qu'ils occupent et leurs seconds facteurs. |
 | <kbd>6</kbd> | Un utilisateur | Cliquez dessus pour gérer son compte. Voir [Détails d'un utilisateur](17-user-details.fr.md). |
-| <kbd>7</kbd> | **Comptes supprimés** | Les comptes que vous avez supprimés, mais dont les fichiers sont encore là. **Supprimer les fichiers** les efface définitivement, après confirmation. |
+| <kbd>7</kbd> | **Comptes supprimés** | Les comptes que vous avez supprimés, mais dont les fichiers sont encore là. **Supprimer les fichiers** les efface définitivement, après confirmation. Tidhold vous demande alors votre mot de passe et votre second facteur. |
 
 ## États
 

@@ -195,7 +195,7 @@ location of the home they come from, so a delete is a rename on the same disk
 ([ADR 0019](adr/0019-trash.md), [ADR 0028](adr/0028-file-versions.md)). An upload is written to `.uploads` first and
 moved into place once fully received, so a cut-off transfer never leaves half a file in a home. A deleted account's home and
 trash are set aside under `deleted/` until an administrator removes them
-([ADR 0020](adr/0020-account-deletion.md)). The quota of an account counts its home and its trash
+([ADR 0020](adr/0020-account-deletion.md)). The quota of an account counts its home, its trash and its unfinished uploads
 ([ADR 0021](adr/0021-storage-quotas.md)).
 
 On Linux, the folder a disk is mounted on still exists, empty, when the disk is absent. The `.tidhold-location-<id>` file

@@ -66,7 +66,7 @@ internal static class PartialUploadEndpoints
             return Busy();
         }
 
-        var (count, pending) = await services.Store.PendingAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
+        var (count, pending, received) = await services.Store.PendingAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
         if (count >= services.Sync.Value.MaximumPendingUploads)
         {
             return TypedResults.Problem(
@@ -74,8 +74,8 @@ internal static class PartialUploadEndpoints
         }
 
         // The uploads that wait will need their room too, or the last one would arrive whole only to be refused.
-        using var reservation = await services.Quotas.ReserveAsync(grant.OwnerId, size, context.RequestAborted).ConfigureAwait(false);
-        if (FileEndpoints.CheckSize(size, services.Files.Value, SpaceOf(services, grant, reservation, ReplacedBytes(grant) - pending)) is { } tooLarge)
+        using var reservation = await services.Quotas.ReserveAsync(grant.OwnerId, size, context.RequestAborted, received, ReplacedBytes(grant) - pending).ConfigureAwait(false);
+        if (FileEndpoints.CheckSize(size, services.Files.Value, SpaceOf(services, grant, reservation)) is { } tooLarge)
         {
             return tooLarge;
         }
@@ -123,7 +123,15 @@ internal static class PartialUploadEndpoints
             return FileEndpoints.TooManyUploads(services.Files.Value.MaximumConcurrentUploadsPerUser);
         }
 
-        if (!SpaceOf(services, grant, QuotaReservation.Unlimited, 0).Allows(length))
+        // Other files may have used the room since the upload began. The parts already here stay for another try.
+        using var reservation = await services.Quotas.ReserveAsync(grant.OwnerId, length, context.RequestAborted, upload.Received, ReplacedBytes(grant)).ConfigureAwait(false);
+        var space = SpaceOf(services, grant, reservation);
+        if (upload.Received + length > space.QuotaBytes)
+        {
+            return FileEndpoints.QuotaUsedUp();
+        }
+
+        if (!space.Allows(length))
         {
             return FileEndpoints.DiskFull();
         }
@@ -176,7 +184,7 @@ internal static class PartialUploadEndpoints
         }
 
         // Holds nothing yet: the publish checks the room the file needs, since other files may have used it meanwhile.
-        using var reservation = await services.Quotas.ReserveAsync(grant.OwnerId, 0, context.RequestAborted).ConfigureAwait(false);
+        using var reservation = await services.Quotas.ReserveAsync(grant.OwnerId, 0, context.RequestAborted, upload.Received).ConfigureAwait(false);
         var target = new UploadTarget(grant, relative, Overwrite: true, services.Versions, preconditions, new UploadFollowers(services.Follower, services.Journal, services.Resolver), reservation);
         var result = await FileEndpoints.PublishAsync(context, staged, target, originalDate, services.Quotas, services.Loggers).ConfigureAwait(false);
         if (result is not Created<FileEntry>)
@@ -279,11 +287,11 @@ internal static class PartialUploadEndpoints
 
     private static long ReplacedBytes(FileAccessGrant grant) => new FileInfo(grant.FullPath) is { Exists: true } file ? file.Length : 0;
 
-    private static UploadSpace SpaceOf(PartialUploadServices services, FileAccessGrant grant, QuotaReservation reservation, long freedBytes) =>
+    private static UploadSpace SpaceOf(PartialUploadServices services, FileAccessGrant grant, QuotaReservation reservation) =>
         new(services.FreeSpace,
             grant.LocationRootPath,
             services.Storage.Value.MinimumFreeSpaceMegabytes * BytesPerMegabyte,
-            reservation.RemainingBytes == long.MaxValue ? long.MaxValue : reservation.RemainingBytes + freedBytes);
+            reservation.RemainingBytes);
 
     private static PartialUploadState StateOf(PartialUpload upload, PartialUploadServices services) =>
         new(upload.Id, upload.Received, upload.Size, services.Sync.Value.MaximumPartBytes);

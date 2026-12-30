@@ -537,6 +537,7 @@
   "settings.description.Tidhold:Sync:Enabled": "Whether synchronisation clients can read the files. Applies after a restart.",
   "settings.description.Tidhold:Sync:JournalRetentionDays": "Days the journal of changes is kept. A computer away for longer lists every file again.",
   "settings.description.Tidhold:Sync:KeepAliveInterval": "Time between two empty events that keep an idle stream open through the proxies.",
+  "settings.description.Tidhold:Sync:EntriesReadAtOnce": "Files and folders a full listing describes before it sends them. More take more memory.",
   "settings.description.Tidhold:Sync:MaximumChangesPerAnswer": "Most changes one answer to a synchronisation client holds.",
   "settings.description.Tidhold:Sync:MaximumConcurrentListings": "Full lists of files one account may ask for at once.",
   "settings.description.Tidhold:Sync:MaximumJournalLines": "Most changes the journal keeps for one account.",

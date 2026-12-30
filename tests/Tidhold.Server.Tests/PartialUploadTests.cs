@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -182,6 +183,114 @@ public sealed class PartialUploadTests
 
         response.StatusCode.Should().Be(HttpStatusCode.InsufficientStorage);
     }
+
+    // What waits takes room on the disk as any other file does.
+    [Fact]
+    public async Task Upload_WhenAnUnfinishedOneFillsTheQuota_IsRefusedUntilItIsGivenUp()
+    {
+        using var factory = WithQuota(10);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var id = await BeginAsync(client, "film.mkv", 8);
+        await PartAsync(client, id, 0, "12345678");
+
+        using var refused = await PutAsync(client, "other", "abc");
+        using var usage = await ana.Api.Client.GetAsync("/api/account/storage", Token);
+        using var givenUp = await client.DeleteAsync($"/dav-sync/uploads/{id}", Token);
+        using var accepted = await PutAsync(client, "other", "abc");
+
+        refused.StatusCode.Should().Be(HttpStatusCode.InsufficientStorage);
+        (await usage.ReadJsonAsync(Token)).GetProperty("usedBytes").GetInt64().Should().Be(8);
+        givenUp.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        accepted.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task Part_WhenOtherFilesUsedTheQuotaMeanwhile_IsRefusedAndKeepsTheOthers()
+    {
+        using var factory = WithQuota(10);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var id = await BeginAsync(client, "film.mkv", 8);
+        await PartAsync(client, id, 0, "1234");
+        (await PutAsync(client, "other", "abcde")).Dispose();
+
+        var refused = await PartAsync(client, id, 4, "5678");
+        var state = await StateAsync(client, id);
+        (await client.DeleteAsync("/dav/other", Token)).Dispose();
+        (await ana.Api.DeleteAsync("/api/trash", Token)).Dispose();
+        var accepted = await PartAsync(client, id, 4, "5678");
+        using var published = await PublishAsync(client, id);
+
+        refused.Status.Should().Be(HttpStatusCode.InsufficientStorage);
+        state.Should().Be((HttpStatusCode.OK, 4));
+        accepted.Should().Be((HttpStatusCode.OK, 8));
+        published.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    // Its own parts are counted once, and the file it replaces makes room for it.
+    [Fact]
+    public async Task Publish_WhenTheFileJustFitsInTheQuota_IsAccepted()
+    {
+        using var factory = WithQuota(10);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var first = await BeginAsync(client, "film.mkv", 10);
+        await PartAsync(client, first, 0, "1234567890");
+
+        using var published = await PublishAsync(client, first);
+        var second = await BeginAsync(client, "film.mkv", 10);
+        var part = await PartAsync(client, second, 0, "0987654321");
+
+        published.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        part.Should().Be((HttpStatusCode.OK, 10));
+    }
+
+    // Each upload may use the size of the file it replaces, but not once more for every other one that waits.
+    [Fact]
+    public async Task Part_WhenSeveralUploadsReplaceTheSameFile_CountsItsSizeOnce()
+    {
+        using var factory = WithQuota(10);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        (await PutAsync(client, "film.mkv", "12345")).Dispose();
+        var first = await BeginAsync(client, "film.mkv", 5);
+        var second = await BeginAsync(client, "film.mkv", 5);
+        (await PutAsync(client, "other", "abcde")).Dispose();
+
+        var accepted = await PartAsync(client, first, 0, "54321");
+        var refused = await PartAsync(client, second, 0, "11111");
+
+        accepted.Status.Should().Be(HttpStatusCode.OK);
+        refused.Status.Should().Be(HttpStatusCode.InsufficientStorage);
+    }
+
+    [Fact]
+    public async Task Upload_WhenTheAccountIsOverItsLimit_MayStillReplaceAFileByASmallerOne()
+    {
+        using var factory = WithQuota(10);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        (await PutAsync(client, "film.mkv", "12345678")).Dispose();
+        using (var scope = factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<TidholdDbContext>().Users.Where(user => user.Id == ana.UserId)
+                .ExecuteUpdateAsync(update => update.SetProperty(user => user.QuotaBytes, 4), Token);
+        }
+
+        var id = await BeginAsync(client, "film.mkv", 6);
+        var part = await PartAsync(client, id, 0, "654321");
+        using var published = await PublishAsync(client, id);
+
+        part.Should().Be((HttpStatusCode.OK, 6));
+        published.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    private static TidholdServerFactory WithQuota(int bytes) =>
+        new(settings: new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Quotas:DefaultBytes"] = bytes.ToString(CultureInfo.InvariantCulture) });
+
+    private static Task<HttpResponseMessage> PutAsync(HttpClient client, string name, string text) =>
+        client.PutAsync("/dav/" + name, new StringContent(text), Token);
 
     [Fact]
     public async Task Begin_WhenTooManyUploadsWait_IsRefusedUntilOneIsGivenUp()

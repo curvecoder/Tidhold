@@ -287,3 +287,4 @@ sont accessibles.
 Pour qu'une seule personne ne remplisse pas le disque de tout le monde, limitez l'espace de chaque compte.
 `Tidhold:Quotas:DefaultBytes` fixe la limite par défaut. Vous pouvez ensuite, dans l'administration, donner à un compte
 une autre limite, ou aucune. Les fichiers de la corbeille comptent jusqu'à leur suppression définitive.
+Les gros fichiers que Tidhold Sync n'a pas fini d'envoyer comptent aussi, jusqu'à leur arrivée ou leur expiration.

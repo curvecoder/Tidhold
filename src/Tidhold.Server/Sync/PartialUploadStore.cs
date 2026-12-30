@@ -28,11 +28,11 @@ internal sealed partial class PartialUploadStore(
     public Task<PartialUpload?> FindAsync(Guid ownerId, Guid id, CancellationToken cancellationToken) =>
         database.PartialUploads.FirstOrDefaultAsync(upload => upload.Id == id && upload.OwnerId == ownerId, cancellationToken);
 
-    /// <summary>How many uploads of an account wait, and the bytes they will take once whole.</summary>
-    public async Task<(int Count, long Bytes)> PendingAsync(Guid ownerId, CancellationToken cancellationToken)
+    /// <summary>How many uploads of an account wait, the bytes they will take once whole, and those that arrived.</summary>
+    public async Task<(int Count, long Bytes, long Received)> PendingAsync(Guid ownerId, CancellationToken cancellationToken)
     {
-        var sizes = await database.PartialUploads.Where(upload => upload.OwnerId == ownerId).Select(upload => upload.Size).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return (sizes.Count, sizes.Sum());
+        var sizes = await database.PartialUploads.Where(upload => upload.OwnerId == ownerId).Select(upload => new { upload.Size, upload.Received }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return (sizes.Count, sizes.Sum(upload => upload.Size), sizes.Sum(upload => upload.Received));
     }
 
     public async Task<PartialUpload> CreateAsync(FileAccessGrant grant, string homePath, long size)

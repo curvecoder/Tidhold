@@ -52,14 +52,14 @@ internal sealed class StorageUsageCache(TimeProvider timeProvider, IOptions<Quot
     /// Holds up to <paramref name="bytes"/> of the <paramref name="availableBytes"/> the account has left, for one upload. The
     /// reservation tells how much that upload may write: what is left once the other running uploads hold theirs.
     /// </summary>
-    public QuotaReservation Reserve(Guid userId, long availableBytes, long bytes)
+    public QuotaReservation Reserve(Guid userId, long availableBytes, long bytes, long ownWaitingBytes = 0)
     {
         lock (_reservationGate)
         {
             var remaining = Math.Max(0, availableBytes - _reserved.GetValueOrDefault(userId));
             var held = Math.Clamp(bytes, 0, remaining);
             _reserved[userId] = _reserved.GetValueOrDefault(userId) + held;
-            return new QuotaReservation(this, userId, remaining, held);
+            return new QuotaReservation(this, userId, remaining, held, ownWaitingBytes);
         }
     }
 
@@ -117,16 +117,19 @@ internal sealed class StorageUsageCache(TimeProvider timeProvider, IOptions<Quot
 }
 
 /// <summary>Bytes an upload holds against its owner's quota until it ends.</summary>
-internal sealed class QuotaReservation(StorageUsageCache? cache, Guid userId, long remainingBytes, long heldBytes) : IDisposable
+internal sealed class QuotaReservation(StorageUsageCache? cache, Guid userId, long remainingBytes, long heldBytes, long ownWaitingBytes) : IDisposable
 {
     private long _held = heldBytes;
     private int _released;
 
     /// <summary>A reservation for an account without limit.</summary>
-    public static QuotaReservation Unlimited { get; } = new(null, Guid.Empty, long.MaxValue, 0);
+    public static QuotaReservation Unlimited { get; } = new(null, Guid.Empty, long.MaxValue, 0, 0);
 
     /// <summary>Bytes the upload may write.</summary>
     public long RemainingBytes { get; } = remainingBytes;
+
+    /// <summary>Bytes of this upload that arrived in parts, already counted with those that wait.</summary>
+    public long OwnWaitingBytes { get; } = ownWaitingBytes;
 
     /// <summary>
     /// Holds <paramref name="bytes"/> from now on, when they fit under <paramref name="limit"/>, or leaves the reservation as it

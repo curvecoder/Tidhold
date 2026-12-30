@@ -121,6 +121,7 @@ public sealed class ShareEndActivityTests
         using var ana = await ShareTestSession.SignInAsync(factory, "ana");
         using var bob = await ShareTestSession.SignInAsync(factory, "bob");
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        await administrator.ReauthenticateAsync(Token);
         await ShareWithBobAsync(ana, bob);
 
         (await administrator.DeleteAsync($"/api/admin/users/{ana.UserId}", Token)).EnsureSuccessStatusCode();
