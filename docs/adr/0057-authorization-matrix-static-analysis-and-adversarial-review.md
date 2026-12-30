@@ -36,6 +36,8 @@ Four layers are added.
   data loss, requests at the same moment, failures of the disk or the network. Reviews of one change or one area had
   missed defects that sit between two parts, and shared the assumptions of the author. Such a review also reports false
   defects, so each one is checked in the code before anything changes, and set aside in writing when it does not hold.
+  Changed on 2026-12-30: the whole code is read before a major release or on request, and only the changes before a minor
+  one. A complete review takes most of the weekly allowance of the reviewer.
 
 ## Alternatives Considered
 

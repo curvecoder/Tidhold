@@ -356,8 +356,8 @@ publics, WebDAV, installation et mises à jour. Ces relectures sont indépendant
 consigne : trouver un moyen d'entrer. Pour chaque faille trouvée, on écrit d'abord un test qui échoue, puis la
 correction.
 
-**Relecture à l'aveugle.** Avant chaque version mineure ou majeure, un autre modèle d'IA que celui qui écrit le code le
-relit en entier, sans la documentation. L'angle change à chaque fois : sécurité, perte de données, requêtes simultanées,
+**Relecture à l'aveugle.** Avant chaque version majeure, un autre modèle d'IA que celui qui écrit le code le relit en
+entier, sans la documentation. Avant une version mineure, il relit ce qui a changé. L'angle change à chaque fois : sécurité, perte de données, requêtes simultanées,
 pannes de disque ou de réseau. Chaque constat est vérifié dans le code avant toute correction.
 
 ## Tester le WebDAV avec un vrai client

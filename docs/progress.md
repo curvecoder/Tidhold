@@ -619,3 +619,12 @@
   - Backups: a busy destination on a full disk was taken for a read-only one (no failing test: it needs a full disk).
 - Set aside: `tidholdctl lockdown` against a server process already taken over, which can write to the database anyway. A recovery code for administrator actions: it already opens the session and changes the second factors (ADR 0077). A WebDAV overwrite that fails after the old file went to the trash: the file stays there.
 - Moved to T90: the listing of a whole home holds every original date in memory, and an account can hold about twice its quota with unfinished uploads.
+
+## Preparation of 0.20.0 (2026-12-30)
+
+- Full verification passed on the tagged commit, Quality Gate included. Under Linux, `Run_WhenTheRestIsLong_StillSendsAndReceivesWhatIsNew` ran out of time once on a loaded machine, then passed six times out of six alone.
+- Archives tested: fresh install, update from 0.19.0 and rollback in Docker, update from 0.18.0 in a Proxmox container with the Office previews and the restart button, a restore that fails twice then succeeds, Tidhold Sync replaced on the same state through an HTTPS proxy, a file of a protected folder changed on the computer and put back.
+- Not run: the Windows window of 0.20.0. Only one copy runs per user, and the maintainer's was open. Its tests without a screen pass. The arm64 archives were not run either.
+- Scans: nothing at or above medium. CodeQL and Semgrep: no open result.
+- Complete reviews by Antigravity use up its weekly allowance. From now on: the changes only before a minor version, the whole code before a major one or on request.
+- `v0.20.0` is a local tag. Nothing is pushed or published.

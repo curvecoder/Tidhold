@@ -5,19 +5,19 @@
 This page shows what the security tests of Tidhold found, and what they cannot tell. To run them yourself, see
 [Run the security tests](security-tests.md).
 
-**Last version tested: 0.19.0, on 29 December 2026.** No known flaw of medium severity or above is left open.
+**Last version tested: 0.20.0, on 30 December 2026.** No known flaw of medium severity or above is left open.
 
 ## The server attacked from outside
 
 These tools attack a throwaway copy of Tidhold, with the rights of a signed-in administrator. All of them ran on version
-0.19.0.
+0.20.0.
 
 | Tool | What it does | Result |
 |---|---|---|
 | OWASP ZAP | Attacks the API routes, the interface and the page of a public link | Nothing medium or above |
 | Nuclei | Looks for known flaws and configuration mistakes | Nothing medium or above |
 | Schemathesis | Sends unexpected requests, valid or not, to each API route | Nothing medium or above |
-| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 33,757 requests, no defect |
+| WebDAV fuzzer | Sends malformed requests to files, calendars, contacts and the routes of Tidhold Sync | 31,089 requests, no defect |
 
 Before 0.13.0, the scan of Nuclei could stop halfway without saying so, and its results were then incomplete. It now goes
 to the end, and an empty report makes the test fail.
@@ -104,8 +104,20 @@ For 0.19.0, only what had changed was read again. The trial of the update had sh
 server could start again with files missing, which Tidhold Sync would have taken for deleted. The review found more ways to get there,
 such as a restart of the machine. All of them are **closed in version 0.19.0**.
 
+Before 0.20.0, the whole code was read again by an AI that knew nothing of the project. It looked at requests that arrive at the same
+moment and at operations that stop halfway. The defects about access and availability:
+
+- An account deleted while its session was still open could stop the server by turning notifications on. The server then
+  restarted by itself.
+- An administrator whose role was taken back during an emergency lockdown kept their open session and app passwords.
+- Many passwords sent at once to a public link could pass the limit of tries.
+
+The others could make files unavailable or spoil a backup, for example after a restore that stopped halfway. The confirmed defects
+are **fixed in version 0.20.0**, except the limits listed in the [progress note](../progress.md). One of these limits is about
+space: an account can hold up to about twice its quota with unfinished uploads.
+
 If your files are on such a disk and you run Tidhold Sync older than 0.17.0, update it.
-If you run a version older than 0.19.0, [update your server](installation.md).
+If you run a version older than 0.20.0, [update your server](installation.md).
 
 ## What these results do not tell
 

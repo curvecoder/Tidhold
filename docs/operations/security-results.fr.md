@@ -5,20 +5,20 @@
 Cette page présente ce que les tests de sécurité de Tidhold ont trouvé, et ce qu'ils ne permettent pas d'affirmer. Pour
 les relancer vous-même, voir [Lancer les tests de sécurité](security-tests.fr.md).
 
-**Dernière version testée : 0.19.0, le 29 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
+**Dernière version testée : 0.20.0, le 30 décembre 2026.** Aucune faille connue de gravité moyenne ou plus ne reste
 ouverte.
 
 ## Le serveur attaqué de l'extérieur
 
 Ces outils attaquent une copie jetable de Tidhold, avec les droits d'un administrateur connecté. Ils ont tous été lancés
-sur la version 0.19.0.
+sur la version 0.20.0.
 
 | Outil | Ce qu'il fait | Résultat |
 |---|---|---|
 | OWASP ZAP | Attaque les routes de l'API, l'interface et la page d'un lien public | Rien de moyen ou plus grave |
 | Nuclei | Cherche des failles et des erreurs de configuration déjà connues | Rien de moyen ou plus grave |
 | Schemathesis | Envoie des requêtes inattendues, valides ou non, à chaque route de l'API | Rien de moyen ou plus grave |
-| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas, aux contacts et aux routes de Tidhold Sync | 33 757 requêtes, aucun défaut |
+| Fuzzer WebDAV | Envoie des requêtes déformées aux fichiers, aux agendas, aux contacts et aux routes de Tidhold Sync | 31 089 requêtes, aucun défaut |
 
 Avant la 0.13.0, le scan de Nuclei pouvait s'arrêter en chemin sans le signaler, et ses résultats étaient alors
 incomplets. Il va maintenant jusqu'au bout, et un rapport vide fait échouer le test.
@@ -110,8 +110,23 @@ Pour la 0.19.0, seul ce qui avait changé a été relu. L'essai de la mise à jo
 route, le serveur pouvait redémarrer avec des fichiers manquants, que Tidhold Sync aurait crus supprimés. La relecture a trouvé d'autres
 façons d'en arriver là, comme un redémarrage de la machine. Toutes sont **fermées dans la version 0.19.0**.
 
+Avant la 0.20.0, une IA qui ne savait rien du projet a relu tout le code. Elle a cherché ce qui se passe quand plusieurs requêtes
+arrivent au même instant, ou quand une opération s'arrête en route. Voici les défauts qui touchaient aux accès ou au bon
+fonctionnement du serveur :
+
+- Un compte supprimé dont la session était encore ouverte pouvait arrêter le serveur en activant les notifications. Le
+  serveur redémarrait ensuite tout seul.
+- Pendant un verrouillage d'urgence, un administrateur à qui on retirait son rôle gardait sa session ouverte et ses mots de
+  passe d'application.
+- En envoyant beaucoup de mots de passe d'un coup à un lien public, on pouvait dépasser la limite d'essais.
+
+Les autres pouvaient rendre des fichiers indisponibles ou abîmer une sauvegarde, par exemple après une restauration arrêtée en
+route. Les défauts confirmés sont **corrigés dans la version 0.20.0**, sauf les limites listées dans la
+[note de suivi](../progress.md), en anglais. L'une d'elles concerne la place : avec des envois inachevés, un compte peut occuper
+jusqu'au double de son quota environ.
+
 Si vos fichiers sont sur un disque de ce type et que votre version de Tidhold Sync est antérieure à la 0.17.0, mettez-la à jour.
-Si vous utilisez une version antérieure à la 0.19.0, [mettez votre serveur à jour](installation.fr.md).
+Si vous utilisez une version antérieure à la 0.20.0, [mettez votre serveur à jour](installation.fr.md).
 
 ## Ce que ces résultats ne disent pas
 
