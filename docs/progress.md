@@ -627,4 +627,4 @@
 - Not run: the Windows window of 0.20.0. Only one copy runs per user, and the maintainer's was open. Its tests without a screen pass. The arm64 archives were not run either.
 - Scans: nothing at or above medium. CodeQL and Semgrep: no open result.
 - Complete reviews by Antigravity use up its weekly allowance. From now on: the changes only before a minor version, the whole code before a major one or on request.
-- `v0.20.0` is a local tag. Nothing is pushed or published.
+- `v0.20.0` published on 2026-12-30. The twelve files were downloaded without signing in: checksums and signature are good.
