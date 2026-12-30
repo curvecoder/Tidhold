@@ -85,7 +85,7 @@ internal sealed partial class SyncRound(
     private DirectPlanner? _planner;
     private SidesReader? _sides;
 
-    private SidesReader Sides => _sides ??= new SidesReader(folder, names, database, Mark) { OnLeftOut = (choices, token) => OnLeftOut?.Invoke(choices, token) ?? Task.CompletedTask };
+    private SidesReader Sides => _sides ??= new SidesReader(folder, names, database, () => Mark()) { OnLeftOut = (choices, token) => OnLeftOut?.Invoke(choices, token) ?? Task.CompletedTask };
 
     private DirectPlanner Direct => _planner ??= new DirectPlanner(folder, names, _listing, database, _uploads, settings, clock);
 
@@ -257,7 +257,7 @@ internal sealed partial class SyncRound(
     private async Task<SyncResult> RunMarkedAsync(IReadOnlyList<SyncOperation> plan, List<SyncProblem> problems, CancellationToken cancellationToken)
     {
         // Before and after: a backup made in the middle of the round is told from one made at its end.
-        Mark();
+        var isMarked = Mark();
         meter.Begin(plan);
         SyncResult result;
         try
@@ -267,7 +267,7 @@ internal sealed partial class SyncRound(
         finally
         {
             meter.End();
-            MarkEnd();
+            MarkEnd(isMarked);
         }
 
         executor.CheckFolder();
@@ -277,12 +277,17 @@ internal sealed partial class SyncRound(
     // Also after a round that failed. A disk that goes away loses its last writes, while the database on another disk keeps
     // that they were made: files would look deleted here, or older versions look like the work of the user. Such a disk comes
     // back without this mark, unless it was already gone.
-    private void MarkEnd()
+    private void MarkEnd(bool wasMarked)
     {
         try
         {
             executor.CheckFolder();
-            Mark();
+            if (!Mark() && wasMarked)
+            {
+                // It took the first mark and refuses this one: it may have refused the last files too, and come back without them.
+                database.NoteCut();
+            }
+
             executor.CheckFolder();
         }
         catch (FolderUnavailableException exception)
@@ -429,7 +434,8 @@ internal sealed partial class SyncRound(
         return true;
     }
 
-    private void Mark()
+    /// <summary>Marks the folder and the database, and returns false when the disk refused for another reason than being full.</summary>
+    private bool Mark()
     {
         var mark = Guid.NewGuid().ToString("N");
         database.BeginMark(folder.ReadMark(), mark);
@@ -441,11 +447,16 @@ internal sealed partial class SyncRound(
         {
             // A full disk above all: the deletions that would free it must go on. The folder keeps its mark, still known.
             LogNotMarked(exception);
-            return;
+            return IsFull(exception);
         }
 
         database.EndMark(mark);
+        return true;
     }
+
+    // ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL on Windows, ENOSPC on Linux.
+    private static bool IsFull(Exception exception) =>
+        OperatingSystem.IsWindows() ? exception.HResult is unchecked((int)0x80070070) or unchecked((int)0x80070027) : exception.HResult == 28;
 
     // The folder whose name is refused, rather than each file below it, whose own name may be good.
     private string HighestRefused(string path)

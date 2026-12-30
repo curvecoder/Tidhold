@@ -353,4 +353,42 @@ public sealed class LockdownTests
             .Select(entry => entry.Actor)
             .ToListAsync(Token);
     }
+
+    // As an administrator whose role is taken back while the lockdown runs.
+    [Fact]
+    public async Task Access_WhenLockedDownAndNoLongerAnAdministrator_ClosesTheAppPasswordAndTheSession()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:Accounts:SessionValidationInterval"] = "00:00:00" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var (_, appPassword) = await DavTestClients.CreateAppPasswordAsync(ana, "Laptop");
+        using (var scope = factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<TidholdDbContext>();
+            database.Lockdowns.Add(new ServerLockdown { StartedAt = DateTimeOffset.UtcNow, StartedBy = "test" });
+            await database.SaveChangesAsync(Token);
+        }
+
+        using var dav = DavTestClients.Client(factory, "ana", appPassword);
+        using var propfind = new HttpRequestMessage(new HttpMethod("PROPFIND"), new Uri("/dav/", UriKind.Relative));
+        using var response = await dav.SendAsync(propfind, Token);
+        var state = await ana.Api.GetStateAsync(Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        state.GetProperty("user").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task MayPredate_AfterARestart_ChecksTheSessionsOfADeletedAccount()
+    {
+        using var factory = CreateFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var administrator = await AdministratorSession.StartAsync(factory, Token);
+        var issued = DateTimeOffset.UtcNow.AddMinutes(-1);
+        (await administrator.DeleteAsync($"/api/admin/users/{ana.UserId}", Token)).EnsureSuccessStatusCode();
+        using var scope = factory.Services.CreateScope();
+
+        var mayPredate = await new Accounts.SessionRevocations().MayPredateAsync(scope.ServiceProvider.GetRequiredService<TidholdDbContext>(), ana.UserId, issued, Token);
+
+        mayPredate.Should().BeTrue();
+    }
 }

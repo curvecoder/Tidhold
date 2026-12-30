@@ -285,4 +285,23 @@ public sealed class CalendarLimitsTests
         using var response = await client.SendAsync(Put(path, text, create: true), Token);
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Token));
     }
+
+    [Fact]
+    public async Task Delete_WhenEventsComeAndGoWithoutEnd_KeepsABoundedMemoryOfThem()
+    {
+        using var test = await PimTestAccount.StartAsync(("Tidhold:Calendars:MaximumObjectsPerCollection", "3"));
+        var client = test.Client;
+        var calendar = await FirstCollectionAsync(client, "/dav-calendars/");
+        for (var index = 0; index < 8; index++)
+        {
+            await PutAsync(client, $"{calendar}{index}.ics", Event($"event-{index}"));
+            using var deleted = await client.DeleteAsync(new Uri($"{calendar}{index}.ics", UriKind.Relative), Token);
+            deleted.EnsureSuccessStatusCode();
+        }
+
+        using var scope = test.Factory.Services.CreateScope();
+        var known = await scope.ServiceProvider.GetRequiredService<TidholdDbContext>().PimRemovals.CountAsync(Token);
+
+        known.Should().BeLessThanOrEqualTo(4);
+    }
 }

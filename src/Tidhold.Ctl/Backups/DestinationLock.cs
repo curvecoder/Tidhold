@@ -35,17 +35,27 @@ internal sealed class DestinationLock : IDisposable
         {
             return new DestinationLock(null, null, UnwritableReason(destination, exception.Message));
         }
+        catch (IOException exception) when (IsHeldByAnother(exception))
+        {
+            return new DestinationLock(null, BusyReason(destination), null);
+        }
         catch (IOException)
         {
-            // A lock held by another run and a read-only disk both end here. Creating a new file tells them apart: only the
+            // Some file systems do not say why. A lock held by another run and a read-only disk both end here. Creating a new file tells them apart: only the
             // read-only disk refuses it.
             return ProbeWrite(destination) is { } refusal
                 ? new DestinationLock(null, null, UnwritableReason(destination, refusal))
-                : new DestinationLock(null, $"Another backup or restore is using {destination}.", null);
+                : new DestinationLock(null, BusyReason(destination), null);
         }
     }
 
     public void Dispose() => _file?.Dispose();
+
+    // ERROR_SHARING_VIOLATION on Windows, EWOULDBLOCK on Linux. Asked first: on a full disk, the new file of the probe is refused
+    // too, and a restore would take the lock of a running backup for a read-only disk.
+    private static bool IsHeldByAnother(IOException exception) => exception.HResult == (OperatingSystem.IsWindows() ? unchecked((int)0x80070020) : 11);
+
+    private static string BusyReason(string destination) => $"Another backup or restore is using {destination}.";
 
     private static string UnwritableReason(string destination, string reason) =>
         $"Tidhold cannot write in {destination}: {reason} Is its disk mounted read-only, or may the tidhold account not write there?";

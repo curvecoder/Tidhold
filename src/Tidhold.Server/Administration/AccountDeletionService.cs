@@ -50,10 +50,12 @@ internal sealed partial class AccountDeletionService(
             return Conflict(reason);
         }
 
-        // An upload authorised before the deletion would otherwise publish its file into the folder being set aside.
-        await leases.BlockAsync(id, cancellationToken).ConfigureAwait(false);
         try
         {
+            // An upload authorised before the deletion would otherwise publish its file into the folder being set aside. A
+            // request given up during this wait still has its block to end.
+            await leases.BlockAsync(id, cancellationToken).ConfigureAwait(false);
+
             // Read and checked again under the block: a move that ran meanwhile put the home in another location, and one queued
             // meanwhile would copy a home that is being set aside.
             locations = await database.StorageLocations.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -63,17 +65,8 @@ internal sealed partial class AccountDeletionService(
                 return Conflict(change);
             }
 
-            var account = new DeletedAccount
-            {
-                Id = Guid.NewGuid(),
-                UserId = user.Id,
-                UserName = user.UserName ?? string.Empty,
-                DisplayName = user.DisplayName,
-                LocationId = home?.LocationId,
-                SizeBytes = locations.Where(StorageLocationCatalog.IsAvailable).Sum(location => SizeInPlace(location, home, id, cancellationToken)),
-                DeletedBy = context.User.Identity?.Name ?? string.Empty,
-                DeletedAt = timeProvider.GetUtcNow(),
-            };
+            var size = locations.Where(StorageLocationCatalog.IsAvailable).Sum(location => SizeInPlace(location, home, id, cancellationToken));
+            var account = RecordOf(user, home, size, context.User.Identity?.Name ?? string.Empty);
             var shares = await ends.ReadOwnedAsync(user.Id).ConfigureAwait(false);
             if (await DeleteRowsAsync(user, account).ConfigureAwait(false) is { } failure)
             {
@@ -91,6 +84,18 @@ internal sealed partial class AccountDeletionService(
             leases.Unblock(id);
         }
     }
+
+    private DeletedAccount RecordOf(TidholdUser user, UserHome? home, long size, string deletedBy) => new()
+    {
+        Id = Guid.NewGuid(),
+        UserId = user.Id,
+        UserName = user.UserName ?? string.Empty,
+        DisplayName = user.DisplayName,
+        LocationId = home?.LocationId,
+        SizeBytes = size,
+        DeletedBy = deletedBy,
+        DeletedAt = timeProvider.GetUtcNow(),
+    };
 
     public async Task<IResult> ListAsync(CancellationToken cancellationToken)
     {

@@ -515,4 +515,19 @@ public sealed class PushTests
             return new HttpResponseMessage(answer);
         }
     }
+
+    [Fact]
+    public async Task Save_WhenTheAccountWasDeletedMeanwhile_SavesNothing()
+    {
+        using var push = new PushRecorder(HttpStatusCode.Created);
+        using var factory = PushFactory(push);
+        using var device = new TestDevice(Endpoint);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var registry = scope.ServiceProvider.GetRequiredService<PushDeviceRegistry>();
+
+        var saved = await registry.SaveAsync(Guid.NewGuid(), new PushDeviceRequest(Endpoint, device.PublicKeyText, device.AuthenticationText, "Phone"), Token);
+
+        saved.Should().BeNull();
+        (await DevicesAsync(factory)).Should().BeEmpty();
+    }
 }

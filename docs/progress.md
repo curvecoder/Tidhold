@@ -604,3 +604,18 @@
 
 - The end of a share is written in the activity of its owner and of those who lose access (ADR 0078): `ShareEndRecorder`, marks `ShareEnd` and `Person` on `ActivityEntry`. **Remove** asks first, **Stop sharing** names everyone concerned.
 - Not covered: a member removed from a group, or a group deleted.
+
+## 2026-12-30: lot T89 done, complete blind review before 0.20.0
+
+- Angle: requests at the same moment, and operations that stop half-way. Fifteen findings by Antigravity, each checked in the code. Fixed, each with a test that failed first unless said otherwise:
+  - A deleted account whose session was still open could end the server by turning notifications on (`PushDeviceRegistry`). The time a deleted account lost its sessions also survives a restart now.
+  - A deletion of an account given up while an upload ran left its files read-only until the next restart.
+  - The scheduled backup ran after a restore stopped half-way, passed its check and pushed good copies out.
+  - The copy of the database made before a migration kept its final name when it was cut short, and a rollback would have taken it.
+  - Tidhold Sync: a disk that fails while it is read, or refuses the last mark of a round, now makes the next round compare without deleting. A full disk is no such case.
+  - Lockdown: app passwords and open sessions of an administrator whose role was taken back meanwhile.
+  - Public links: wrong passwords sent at once all passed before the first was counted.
+  - Chat: the members are read under the write lock. Calendars: the memory of deletions is bounded. WebDAV on Windows: a destination that holds the source under another case.
+  - Backups: a busy destination on a full disk was taken for a read-only one (no failing test: it needs a full disk).
+- Set aside: `tidholdctl lockdown` against a server process already taken over, which can write to the database anyway. A recovery code for administrator actions: it already opens the session and changes the second factors (ADR 0077). A WebDAV overwrite that fails after the old file went to the trash: the file stays there.
+- Moved to T90: the listing of a whole home holds every original date in memory, and an account can hold about twice its quota with unfinished uploads.

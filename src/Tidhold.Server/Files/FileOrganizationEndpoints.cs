@@ -188,7 +188,7 @@ internal static class FileOrganizationEndpoints
     }
 
     // Windows file systems ignore case: there "Photos" and "PHOTOS" are one folder, and "report.txt" to "Report.txt" is a rename.
-    private static StringComparison PathComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    internal static StringComparison PathComparison => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private static bool IsSameEntry(string source, string target) =>
         OperatingSystem.IsWindows() && string.Equals(source, target, StringComparison.OrdinalIgnoreCase);

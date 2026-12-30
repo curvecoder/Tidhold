@@ -12,25 +12,6 @@ namespace Tidhold.Server.Chat;
 internal sealed class ChatMessageWriter(TidholdDbContext database, ChatEvents events, ChatPresence presence, PushQueue pushes, IOptions<PushOptions> pushOptions, TimeProvider time)
 {
     /// <summary>
-    /// Saves the message in one transaction with the pending changes of <paramref name="conversation"/>, which must be
-    /// tracked with its members, then hands it to the open streams.
-    /// </summary>
-    /// <param name="subjectId">The account a notice is about, which receives it even when it is no longer a member.</param>
-    public async Task<ChatMessageView> PostAsync(
-        Conversation conversation, Guid authorId, ChatMessageKind kind, string text, Guid? subjectId, CancellationToken cancellationToken)
-    {
-        var transaction = await database.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        await using (transaction.ConfigureAwait(false))
-        {
-            var message = await SaveAsync(conversation, authorId, kind, text, subjectId, cancellationToken).ConfigureAwait(false);
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-
-            // The message is stored: a sender who goes away now must not keep it from the others.
-            return await PublishAsync(conversation, message, authorId, CancellationToken.None).ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>
     /// Saves the message with the pending changes of <paramref name="conversation"/>, inside the transaction the caller
     /// opened. Nothing is published until <see cref="PublishAsync"/>, after the caller commits.
     /// </summary>

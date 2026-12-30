@@ -44,9 +44,10 @@ internal sealed class BackupFixture : IDisposable
         Write(Path.Combine(Data, "keys", "key-1.xml"), "<key />");
         Write(Path.Combine(Data, "cache", "thumbnail.webp"), "not copied");
         Write(Path.Combine(Settings, "tidhold.json"), "{}");
+        Layout = new ReleaseLayout(Releases, Clock);
         Status = new BackupStatusRecorder(Releases, Output);
         Catalog = new BackupCatalog(Backups, Output);
-        Writer = new BackupWriter(Backups, Releases, Catalog, new TreeCopier(Linker), Status, Output, Clock);
+        Writer = new BackupWriter(Backups, Releases, Catalog, Layout, new TreeCopier(Linker), Status, Output, Clock);
         Restorer = new BackupRestorer(Backups, Releases, Catalog, Output, Clock);
     }
 
@@ -67,6 +68,8 @@ internal sealed class BackupFixture : IDisposable
     public string StatusFile => Path.Combine(Data, BackupStatus.FileName);
 
     public FakeTimeProvider Clock { get; } = new();
+
+    public ReleaseLayout Layout { get; }
 
     public RecordingFileLinker Linker { get; } = new();
 

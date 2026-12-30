@@ -478,7 +478,7 @@ module maps no route and the interface hides calendars and contacts.
 |---------|---------|-------------|
 | `Tidhold:Calendars:Enabled` | `true` | Whether calendars and contacts run. They also need `Tidhold:Dav:Enabled`. A change applies after a restart. |
 | `Tidhold:Calendars:MaximumCollectionsPerAccount` | `50` | Calendars and address books one account may own, the two made at first use included. At least 2. |
-| `Tidhold:Calendars:MaximumObjectsPerCollection` | `10000` | Events, tasks or cards one calendar or address book may hold. Past it, a new one is refused with 507. At least 1. |
+| `Tidhold:Calendars:MaximumObjectsPerCollection` | `10000` | Events, tasks or cards one calendar or address book may hold. Past it, a new one is refused with 507. The deletions of as many past changes are kept for the devices that synchronise. At least 1. |
 | `Tidhold:Calendars:MaximumObjectBytes` | `262144` | Largest event, task or card an app may store, in bytes. A larger one is refused with 413. At least 1024. Sensitive. |
 | `Tidhold:Calendars:MaximumRequestBytes` | `1048576` | Largest XML request (PROPFIND, PROPPATCH, REPORT) an app may send, in bytes. A larger one is refused with 413. At least 1024. Sensitive. |
 | `Tidhold:Calendars:MaximumMultigetHrefs` | `1000` | Most events or cards one multiget report may ask for. Past it, the report is refused with 403. At least 1. Sensitive. |

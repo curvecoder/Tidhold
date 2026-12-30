@@ -38,6 +38,9 @@ internal sealed class PublicLinkVisit(
         return (link, null);
     }
 
+    /// <summary>What names the address of the visitor in the locks and counts of failed passwords.</summary>
+    public string AddressKeyOf(HttpContext context) => failures.KeyOf(context);
+
     /// <summary>A page that asks to wait, or nothing when the address may try a password.</summary>
     public IResult? AddressLocked(HttpContext context) =>
         failures.RetryAfter(context) is { } wait ? TooManyAttempts(context, wait) : null;

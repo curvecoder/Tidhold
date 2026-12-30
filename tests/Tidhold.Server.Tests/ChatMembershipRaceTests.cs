@@ -128,4 +128,35 @@ public sealed class ChatMembershipRaceTests
             .Select(member => member.State)
             .SingleAsync(Token);
     }
+
+    [Fact]
+    public async Task Send_WhenTheAuthorIsRemovedAtTheSameMoment_SavesNothing()
+    {
+        using var factory = new TidholdServerFactory();
+        var (_, bob, conversation) = await GroupAsync(factory);
+        int sent;
+        using (var holder = factory.Services.CreateScope())
+        {
+            var database = holder.ServiceProvider.GetRequiredService<TidholdDbContext>();
+            var transaction = await database.Database.BeginTransactionAsync(Token);
+            await using (transaction)
+            {
+                await database.ConversationMembers.Where(member => member.ConversationId == conversation && member.UserId == bob)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(member => member.State, ConversationMemberState.Removed), Token);
+                var sending = Task.Run(() => SendAsync(factory, bob, conversation), Token);
+                await Task.Delay(HeldFor, Token);
+                await transaction.CommitAsync(Token);
+                sent = await sending;
+            }
+        }
+
+        sent.Should().Be(StatusCodes.Status404NotFound);
+    }
+
+    private static async Task<int> SendAsync(TidholdServerFactory factory, Guid author, Guid conversation)
+    {
+        using var scope = factory.Services.CreateScope();
+        var result = await scope.ServiceProvider.GetRequiredService<ChatService>().SendAsync(author, conversation, new SendMessageRequest("hello"), Token);
+        return ((IStatusCodeHttpResult)result).StatusCode ?? StatusCodes.Status200OK;
+    }
 }

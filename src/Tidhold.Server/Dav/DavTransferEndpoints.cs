@@ -206,13 +206,13 @@ internal static class DavTransferEndpoints
             return (null, TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "The source and the destination must be two entries below the top folder."));
         }
 
-        if (sourcePath.Value.StartsWith(targetPath.Value + "/", StringComparison.Ordinal))
+        if (sourcePath.Value.StartsWith(targetPath.Value + "/", FileOrganizationEndpoints.PathComparison))
         {
             // Replacing a folder that holds the source would trash the source with it.
             return (null, TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "The destination holds the source."));
         }
 
-        if (isFolder && targetPath.Value.StartsWith(sourcePath.Value + "/", StringComparison.Ordinal))
+        if (isFolder && targetPath.Value.StartsWith(sourcePath.Value + "/", FileOrganizationEndpoints.PathComparison))
         {
             return (null, TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "A folder cannot be copied or moved into itself."));
         }

@@ -271,4 +271,22 @@ public sealed class AppPasswordFolderTests
 
     private static bool? DetachedOf(System.Text.Json.JsonElement password) =>
         password.TryGetProperty("folderDetached", out var detached) ? detached.GetBoolean() : null;
+
+    // Windows ignores the case of names: there the destination holds the source under another spelling.
+    [Fact]
+    public async Task Move_WhenTheDestinationHoldsTheSourceUnderAnotherCase_LosesNothing()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("docs");
+        await ana.UploadFileAsync("docs/file.txt", [1]);
+        var (_, password) = await DavTestClients.CreateAppPasswordAsync(ana, "Laptop");
+        using var client = DavTestClients.Client(factory, "ana", password);
+
+        using var moved = await client.SendAsync(Transfer("MOVE", "/dav/Docs/file.txt", "/dav/docs", overwrite: true), Token);
+        using var kept = await client.GetAsync(new Uri("/dav/docs/file.txt", UriKind.Relative), Token);
+
+        moved.IsSuccessStatusCode.Should().BeFalse();
+        kept.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
 }

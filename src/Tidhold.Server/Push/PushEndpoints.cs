@@ -57,9 +57,13 @@ internal static class PushEndpoints
             });
         }
 
-        var userId = Guid.TryParse(users.GetUserId(context.User), out var id) ? id : Guid.Empty;
+        if (await users.GetUserAsync(context.User).ConfigureAwait(false) is not { } user)
+        {
+            return TypedResults.Unauthorized();
+        }
+
         var device = new PushDeviceRequest(request.Endpoint, request.PublicKey, request.Authentication, DeviceNameOf(request.DeviceName, settings.DeviceNameMaximumLength));
-        var saved = await registry.SaveAsync(userId, device, context.RequestAborted).ConfigureAwait(false);
+        var saved = await registry.SaveAsync(user.Id, device, context.RequestAborted).ConfigureAwait(false);
         return saved is null
             ? TypedResults.Problem("This device receives the notifications of another account.", statusCode: StatusCodes.Status409Conflict)
             : TypedResults.Ok(new PushDeviceView(saved.Id, saved.DeviceName, saved.CreatedAt, saved.Endpoint));

@@ -2,11 +2,12 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
+using Tidhold.Server.Emergency;
 
 namespace Tidhold.Server.Accounts;
 
 /// <summary>
-/// The periodic session check of Identity, which also ends the sessions of a disabled account. Checking the security stamp
+/// The periodic session check of Identity, which also ends the sessions of a disabled account, or of one a lockdown keeps out. Checking the security stamp
 /// alone is not enough: a disabled user could renew their stamp through an account action before the next check. A session
 /// issued before the lockdown or the recovery of its account is checked at once, whatever the interval (ADR 0040).
 /// </summary>
@@ -15,6 +16,7 @@ internal sealed class AccountSessionValidator(
     SignInManager<TidholdUser> signIn,
     ILoggerFactory logger,
     SessionRevocations revocations,
+    LockdownState lockdown,
     TidholdDbContext database) : SecurityStampValidator<TidholdUser>(options, signIn, logger)
 {
     public override async Task ValidateAsync(CookieValidatePrincipalContext context)
@@ -37,6 +39,8 @@ internal sealed class AccountSessionValidator(
     protected override async Task<TidholdUser?> VerifySecurityStamp(System.Security.Claims.ClaimsPrincipal? principal)
     {
         var user = await base.VerifySecurityStamp(principal).ConfigureAwait(false);
-        return user is { IsDisabled: true } ? null : user;
+
+        // An administrator whose role was taken back during a lockdown is kept out like everyone else.
+        return user is null or { IsDisabled: true } || await lockdown.IsClosedToAsync(user, CancellationToken.None).ConfigureAwait(false) ? null : user;
     }
 }

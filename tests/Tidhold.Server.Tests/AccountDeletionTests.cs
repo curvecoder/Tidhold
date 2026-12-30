@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Tidhold.Server.Administration;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 
@@ -239,4 +241,25 @@ public sealed class AccountDeletionTests : IDisposable
 
     private static async Task<JsonElement> DeletedAccountsAsync(ApiSession administrator) =>
         (await administrator.Client.GetFromJsonAsync<JsonElement>("/api/admin/deleted-accounts", Token)).GetProperty("accounts");
+
+    [Fact]
+    public async Task Delete_WhenTheRequestIsGivenUpWhileAWriteRuns_LeavesTheAccountWritable()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var leases = factory.Services.GetRequiredService<HomeWriteLeases>();
+        using var scope = factory.Services.CreateScope();
+        using var givenUp = new CancellationTokenSource();
+        var running = leases.TryEnter(ana.UserId);
+
+        var deletion = scope.ServiceProvider.GetRequiredService<AccountDeletionService>()
+            .DeleteAsync(new DefaultHttpContext { RequestAborted = givenUp.Token }, ana.UserId);
+        await givenUp.CancelAsync();
+        var waiting = async () => await deletion;
+        await waiting.Should().ThrowAsync<OperationCanceledException>();
+        running?.Dispose();
+
+        using var next = leases.TryEnter(ana.UserId);
+        next.Should().NotBeNull();
+    }
 }

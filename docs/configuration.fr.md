@@ -612,7 +612,7 @@ Si vous désactivez ce module, ses routes n'existent plus et l'interface masque 
 |---------|--------|-------------|
 | `Tidhold:Calendars:Enabled` | `true` | Active les agendas et les contacts. `Tidhold:Dav:Enabled` doit l'être aussi. Une modification s'applique après un redémarrage. |
 | `Tidhold:Calendars:MaximumCollectionsPerAccount` | `50` | Nombre d'agendas et de carnets d'adresses qu'un compte peut avoir, y compris les deux créés à la première utilisation. Minimum : 2. |
-| `Tidhold:Calendars:MaximumObjectsPerCollection` | `10000` | Nombre d'événements, de tâches ou de fiches qu'un agenda ou un carnet d'adresses peut contenir. Un élément de plus est refusé avec 507. Minimum : 1. |
+| `Tidhold:Calendars:MaximumObjectsPerCollection` | `10000` | Nombre d'événements, de tâches ou de fiches qu'un agenda ou un carnet d'adresses peut contenir. Un élément de plus est refusé avec 507. Tidhold garde aussi la trace des suppressions sur ce même nombre de changements, pour les appareils qui synchronisent. Minimum : 1. |
 | `Tidhold:Calendars:MaximumObjectBytes` | `262144` | Taille maximale, en octets, d'un événement, d'une tâche ou d'une fiche. Un élément plus gros est refusé avec 413. Minimum : 1024. Réglage sensible. |
 | `Tidhold:Calendars:MaximumRequestBytes` | `1048576` | Taille maximale, en octets, d'une requête XML (PROPFIND, PROPPATCH, REPORT) envoyée par une application. Une requête plus grosse est refusée avec 413. Minimum : 1024. Réglage sensible. |
 | `Tidhold:Calendars:MaximumMultigetHrefs` | `1000` | Nombre maximal d'événements ou de fiches qu'une application peut demander dans un seul rapport multiget. Si elle en demande plus, le rapport est refusé avec 403. Minimum : 1. Réglage sensible. |

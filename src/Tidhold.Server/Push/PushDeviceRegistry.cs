@@ -9,7 +9,7 @@ internal sealed class PushDeviceRegistry(TidholdDbContext database, IOptions<Pus
 {
     /// <summary>
     /// Saves the device of a checked <paramref name="request"/> for <paramref name="userId"/>, or returns null when the
-    /// address belongs to another account and the keys do not prove it is the same browser.
+    /// address belongs to another account and the keys do not prove it is the same browser, or when the account is gone.
     /// </summary>
     public async Task<PushSubscription?> SaveAsync(Guid userId, PushDeviceRequest request, CancellationToken cancellationToken)
     {
@@ -26,7 +26,14 @@ internal sealed class PushDeviceRegistry(TidholdDbContext database, IOptions<Pus
             return null;
         }
 
-        var stamp = await database.Users.Where(account => account.Id == userId).Select(account => account.SecurityStamp).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false) ?? string.Empty;
+        // An account deleted while its session was still open has no device: the database would refuse the row each time.
+        var account = await database.Users.Where(user => user.Id == userId).Select(user => new { user.SecurityStamp }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (account is null)
+        {
+            return null;
+        }
+
+        var stamp = account.SecurityStamp ?? string.Empty;
         var saved = known is not null;
         if (known is null)
         {
@@ -63,14 +70,15 @@ internal sealed class PushDeviceRegistry(TidholdDbContext database, IOptions<Pus
             return await SaveAsync(userId, request, cancellationToken).ConfigureAwait(false);
         }
 
-        // Past the most devices allowed, the oldest are forgotten: a person who changes phones does not have to clean up. The
-        // device just turned on always stays, even one moved from another account that keeps its older number.
-        var kept = known.Id;
-        await database.PushSubscriptions.Where(device => device.UserId == userId && device.Id != kept)
-            .OrderByDescending(device => device.Id)
-            .Skip(options.Value.MaximumDevicesPerUser - 1)
-            .ExecuteDeleteAsync(cancellationToken)
-            .ConfigureAwait(false);
+        await ForgetOldestAsync(userId, known.Id, cancellationToken).ConfigureAwait(false);
         return known;
     }
+
+    // Past the most devices allowed, the oldest are forgotten: a person who changes phones does not have to clean up. The
+    // device just turned on always stays, even one moved from another account that keeps its older number.
+    private Task<int> ForgetOldestAsync(Guid userId, long kept, CancellationToken cancellationToken) =>
+        database.PushSubscriptions.Where(device => device.UserId == userId && device.Id != kept)
+            .OrderByDescending(device => device.Id)
+            .Skip(options.Value.MaximumDevicesPerUser - 1)
+            .ExecuteDeleteAsync(cancellationToken);
 }

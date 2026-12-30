@@ -14,6 +14,7 @@ internal sealed class BackupWriter(
     IOptions<BackupsOptions> backups,
     IOptions<ReleasesOptions> releases,
     BackupCatalog catalog,
+    ReleaseLayout layout,
     TreeCopier copier,
     BackupStatusRecorder status,
     TextWriter output,
@@ -25,6 +26,12 @@ internal sealed class BackupWriter(
         if (destination.Length == 0)
         {
             return await FailAsync(destination, $"No destination is set: set {BackupsOptions.SectionName}:Destination in /etc/tidhold/tidholdctl.json, then run tidholdctl backup --enable.", cancellationToken).ConfigureAwait(false);
+        }
+
+        if (layout.IsRestoreUnfinished)
+        {
+            // The files are half those of a copy: this one would pass its check and push a good copy out.
+            return await FailAsync(destination, $"{layout.UnfinishedRestore} Nothing is copied meanwhile.", cancellationToken).ConfigureAwait(false);
         }
 
         if (!Directory.Exists(destination))

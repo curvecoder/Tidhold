@@ -580,4 +580,67 @@ public sealed class AccidentTests
         found.Should().Be(Path.Combine(place, "outer"));
         other.Should().BeNull();
     }
+
+    // The mark written at the end tells that the disk kept the work of the round. When it is refused, the disk may have lost it.
+    [Fact]
+    public async Task Round_WhenTheDiskRefusesItsLastMark_KeepsWhatTheServerHasAfterwards()
+    {
+        using var fixture = new EngineFixture();
+        await fixture.RunAsync();
+        fixture.Server.Put("a.txt", "one");
+        fixture.Server.Put("b.txt", "two");
+        var file = Path.Combine(fixture.Root, SyncFolder.OwnFolderName, "mark");
+        var (first, begun) = (fixture.Folder.ReadMark(), string.Empty);
+        fixture.Server.Meanwhile = Interrupt;
+
+        await fixture.RunAsync();
+        fixture.Server.Meanwhile = null;
+        File.SetAttributes(file, FileAttributes.Normal);
+        fixture.Folder.WriteMark(begun);
+        File.Delete(fixture.PathOf("b.txt"));
+        await fixture.RunAsync();
+
+        begun.Should().NotBeEmpty();
+        fixture.Server.Entries.Should().ContainKeys("a.txt", "b.txt");
+
+        void Interrupt()
+        {
+            if (fixture.Folder.ReadMark() is not { } mark || string.Equals(mark, first, StringComparison.Ordinal))
+            {
+                fixture.Server.Meanwhile = Interrupt;
+                return;
+            }
+
+            // Windows does not replace a read-only file. Linux does, and has nothing to show here.
+            begun = mark;
+            File.SetAttributes(file, FileAttributes.ReadOnly);
+        }
+    }
+
+    [Fact]
+    public async Task CheckFolder_WhenTheDiskFailsToReadItsIdentity_SaysTheFolderIsUnavailable()
+    {
+        using var fixture = new EngineFixture();
+        await fixture.RunAsync();
+        fixture.Server.Put("a.txt", "one");
+        FileStream? held = null;
+        fixture.Server.Meanwhile = Hold;
+        var round = () => fixture.RunAsync();
+
+        await round.Should().ThrowAsync<FolderUnavailableException>();
+
+        if (held is not null)
+        {
+            await held.DisposeAsync();
+        }
+
+        fixture.Database.WasCutShort.Should().BeTrue();
+
+        void Hold()
+        {
+            // Read once the round began, so that it is the end of the round that meets the failure.
+            fixture.Server.Meanwhile = Hold;
+            held ??= new FileStream(Path.Combine(fixture.Root, SyncFolder.OwnFolderName, "folder-id"), FileMode.Open, FileAccess.Read, FileShare.None);
+        }
+    }
 }

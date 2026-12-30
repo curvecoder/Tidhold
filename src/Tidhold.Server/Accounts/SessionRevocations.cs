@@ -67,7 +67,10 @@ internal sealed class SessionRevocations
             .Select(user => user.SessionsRevokedAt)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-        foreach (var at in stored.OfType<DateTimeOffset>())
+
+        // A deleted account has no row left to say when its sessions ended, while its cookies may still be around.
+        var deleted = await database.DeletedAccounts.AsNoTracking().Select(account => account.DeletedAt).ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var at in stored.OfType<DateTimeOffset>().Concat(deleted))
         {
             Record(at);
         }

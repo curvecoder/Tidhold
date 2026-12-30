@@ -238,6 +238,7 @@ public sealed class BackupWriterTests
             Microsoft.Extensions.Options.Options.Create(new BackupsOptions { Destination = destination, CopiesToKeep = 3, CheckSampleSize = 5, KeysDirectory = fixture.Backups.Value.KeysDirectory }),
             fixture.Releases,
             new BackupCatalog(Microsoft.Extensions.Options.Options.Create(new BackupsOptions { Destination = destination }), fixture.Output),
+            fixture.Layout,
             new TreeCopier(fixture.Linker),
             fixture.Status,
             fixture.Output,
@@ -411,5 +412,21 @@ public sealed class BackupWriterTests
         }
 
         return notes;
+    }
+
+    [Fact]
+    public async Task Write_WhenARestoreStoppedHalfWay_CopiesNothingAndKeepsEveryCopy()
+    {
+        using var fixture = new BackupFixture(copiesToKeep: 1);
+        var good = await fixture.BackUpAsync();
+        fixture.Clock.Advance(TimeSpan.FromDays(1));
+        Directory.CreateDirectory(fixture.Layout.Root);
+        fixture.Layout.NoteRestore(isUnfinished: true);
+
+        var written = await fixture.Writer.WriteAsync(Token);
+
+        written.Should().BeFalse();
+        Directory.EnumerateDirectories(fixture.Destination).Select(Path.GetFileName).Should().Equal(good);
+        Status(fixture).GetProperty("problem").GetString().Should().Contain("restore");
     }
 }

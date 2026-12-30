@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
+using Tidhold.Server.Accounts;
 using Tidhold.Server.Data;
 using Tidhold.Server.Files;
 using Tidhold.Server.Passwords;
@@ -142,6 +143,7 @@ internal static class PublicLinkPages
         IPasswordHasher<PublicLink> hasher,
         IOptions<PublicLinksOptions> options,
         PasswordHashingGate hashing,
+        CredentialCheckGate gate,
         TidholdDbContext database)
     {
         var t = visit.TextOf(context);
@@ -166,19 +168,28 @@ internal static class PublicLinkPages
             return Back(token);
         }
 
-        if (guard.RetryAfter(link.Id) is { } locked)
-        {
-            return visit.TooManyAttempts(context, locked);
-        }
-
         var password = await ReadPasswordAsync(context, options.Value).ConfigureAwait(false);
-        var verified = PasswordVerificationResult.Failed;
         try
         {
-            if (password is not null)
+            // One password at a time per address and per link, as at sign-in, and the locks are read once inside: a burst of
+            // guesses would otherwise pass them all before the first failure is counted.
+            var allowance = hashing.StartWait();
+            using var slot = await gate.EnterAsync(visit.AddressKeyOf(context), link.Id.ToString(), allowance, context.RequestAborted).ConfigureAwait(false);
+            if (Locked(context, visit, guard, link) is { } locked)
             {
-                verified = await hashing.RunAsync(() => VerifyAndRehashAsync(link, password, hasher, database, context.RequestAborted), context.RequestAborted).ConfigureAwait(false);
+                return locked;
             }
+
+            if (password is not null
+                && await hashing.RunAsync(() => VerifyAndRehashAsync(link, password, hasher, database, context.RequestAborted), allowance, context.RequestAborted).ConfigureAwait(false) != PasswordVerificationResult.Failed)
+            {
+                unlock.Open(context, link);
+                return Back(token);
+            }
+
+            guard.RecordFailure(link.Id);
+            visit.RecordPasswordFailure(context, token);
+            return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.PasswordForm(t, token, t.T("This password is not right.")));
         }
         catch (PasswordHashingBusyException busy)
         {
@@ -186,17 +197,10 @@ internal static class PublicLinkPages
             context.Response.Headers.RetryAfter = ((long)busy.RetryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
             return visit.Page(context, StatusCodes.Status503ServiceUnavailable, PublicLinkPageRenderer.Message(t, t.T("The server is busy"), t.T("Try again in a moment.")));
         }
-
-        if (verified != PasswordVerificationResult.Failed)
-        {
-            unlock.Open(context, link);
-            return Back(token);
-        }
-
-        guard.RecordFailure(link.Id);
-        visit.RecordPasswordFailure(context, token);
-        return visit.Page(context, StatusCodes.Status403Forbidden, PublicLinkPageRenderer.PasswordForm(t, token, t.T("This password is not right.")));
     }
+
+    private static IResult? Locked(HttpContext context, PublicLinkVisit visit, PublicLinkPasswordGuard guard, PublicLink link) =>
+        visit.AddressLocked(context) ?? (guard.RetryAfter(link.Id) is { } wait ? visit.TooManyAttempts(context, wait) : null);
 
     // A hash made before Argon2id, or with a lower cost than the settings, is replaced once the right password is known. The
     // update only applies if nobody changed the hash in the meantime.

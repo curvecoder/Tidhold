@@ -272,4 +272,21 @@ public sealed class PublicLinkFolderAndPasswordTests
         response.StatusCode.Should().Be(expected);
     }
 
+    [Fact]
+    public async Task Unlock_WhenManyWrongPasswordsArriveAtOnce_ChecksNoMoreThanTheLinkAllows()
+    {
+        using var factory = new TidholdServerFactory(new Dictionary<string, string>(StringComparer.Ordinal) { ["Tidhold:PublicLinks:UnlockMaxFailures"] = "2" });
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.UploadFileAsync("report.pdf", [1]);
+        var token = await ana.LinkAsync("report.pdf", password: Password);
+        using var attacker = PublicLinkTestClient.Visitor(factory, "198.51.100.1");
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 10).Select(async index =>
+        {
+            using var response = await attacker.UnlockAsync(token, $"wrong {index}");
+            return response.StatusCode;
+        }));
+
+        answers.Count(status => status == HttpStatusCode.Forbidden).Should().Be(2);
+    }
 }

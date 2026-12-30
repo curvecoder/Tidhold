@@ -54,9 +54,22 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
     /// <summary>Stops the round unless the folder is the one that was synchronised.</summary>
     public void CheckFolder()
     {
-        if (!Directory.Exists(folder.Root) || database.FolderIdentity is not { } identity || !Same(folder.ReadIdentity(), identity))
+        if (!Directory.Exists(folder.Root) || database.FolderIdentity is not { } identity || !Same(ReadIdentity(), identity))
         {
             throw new FolderUnavailableException($"The folder {folder.Root} is not the one that was synchronised: its disk is absent, or it was emptied or replaced.");
+        }
+    }
+
+    // A disk that has just gone may still show its files and fail to read them.
+    private string? ReadIdentity()
+    {
+        try
+        {
+            return folder.ReadIdentity();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new FolderUnavailableException($"The folder {folder.Root} cannot be read: its disk may have gone away.", exception);
         }
     }
 

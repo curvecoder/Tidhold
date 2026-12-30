@@ -204,7 +204,7 @@ internal sealed class PimObjectStore(TidholdDbContext database, IOptions<Calenda
             }
 
             var now = time.GetUtcNow();
-            await ForgetOldRemovalsAsync(collectionId, now, cancellationToken).ConfigureAwait(false);
+            await ForgetOldRemovalsAsync(collectionId, now, revision, cancellationToken).ConfigureAwait(false);
             database.PimObjects.Remove(stored);
             database.PimRemovals.Add(new PimRemoval { Id = Guid.NewGuid(), CollectionId = collectionId, Name = name, Revision = revision, RemovedAt = now });
             await database.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -245,11 +245,13 @@ internal sealed class PimObjectStore(TidholdDbContext database, IOptions<Calenda
         return full ? PimWriteOutcome.CollectionFull : null;
     }
 
-    // Removals older than the retention are forgotten. The newest one forgotten bounds the sync tokens still answered.
-    private async Task ForgetOldRemovalsAsync(Guid collectionId, DateTimeOffset now, CancellationToken cancellationToken)
+    // Removals older than the retention are forgotten, and those further back than as many changes as a collection may hold
+    // objects: events created and deleted without end would otherwise fill the database outside any quota. The newest one forgotten bounds the sync tokens still answered.
+    private async Task ForgetOldRemovalsAsync(Guid collectionId, DateTimeOffset now, long revision, CancellationToken cancellationToken)
     {
         var cutoff = now - options.Value.ChangeRetention();
-        var old = database.PimRemovals.Where(removal => removal.CollectionId == collectionId && removal.RemovedAt < cutoff);
+        var furthest = revision - options.Value.MaximumObjectsPerCollection;
+        var old = database.PimRemovals.Where(removal => removal.CollectionId == collectionId && (removal.RemovedAt < cutoff || removal.Revision <= furthest));
         var newest = await old.MaxAsync(removal => (long?)removal.Revision, cancellationToken).ConfigureAwait(false);
         if (newest is not { } pruned)
         {

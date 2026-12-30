@@ -3,11 +3,12 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Tidhold.Server.Data;
+using Tidhold.Server.Emergency;
 
 namespace Tidhold.Server.Dav;
 
 /// <summary>The app passwords of the accounts: created, listed, revoked and checked.</summary>
-internal sealed class AppPasswordStore(TidholdDbContext database, UserManager<TidholdUser> users, IOptions<DavOptions> options, TimeProvider time)
+internal sealed class AppPasswordStore(TidholdDbContext database, UserManager<TidholdUser> users, LockdownState lockdown, IOptions<DavOptions> options, TimeProvider time)
 {
     public async Task<List<AppPasswordView>> ListAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -77,7 +78,7 @@ internal sealed class AppPasswordStore(TidholdDbContext database, UserManager<Ti
             (found, candidate) => CryptographicOperations.FixedTimeEquals(candidate.SecretHash, hash)
                 ? (candidate.Id, candidate.LastUsedAt, candidate.Folder, candidate.FolderDetached, candidate.Scope)
                 : found);
-        if (user is null || match.Matched is not { } id)
+        if (user is null || match.Matched is not { } id || await lockdown.IsClosedToAsync(user, cancellationToken).ConfigureAwait(false))
         {
             return null;
         }

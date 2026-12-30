@@ -94,16 +94,26 @@ internal sealed class ChatService(
             return ChatDirectory.Invalid("text", $"A message has between 1 and {limits.MessageMaximumLength} characters.");
         }
 
-        var conversation = await database.Conversations.Include(entity => entity.Members)
-            .FirstOrDefaultAsync(entity => entity.Id == conversationId && entity.Members.Any(member => member.UserId == caller && member.State == ConversationMemberState.Active), cancellationToken)
-            .ConfigureAwait(false);
-        if (conversation is null)
+        // The members are read under the write lock, as for a change of members: someone removed a moment earlier neither
+        // writes nor receives anything more.
+        var transaction = await database.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (transaction.ConfigureAwait(false))
         {
-            return TypedResults.NotFound();
-        }
+            var conversation = await database.Conversations.Include(entity => entity.Members)
+                .FirstOrDefaultAsync(entity => entity.Id == conversationId && entity.Members.Any(member => member.UserId == caller && member.State == ConversationMemberState.Active), cancellationToken)
+                .ConfigureAwait(false);
+            if (conversation is null)
+            {
+                return TypedResults.NotFound();
+            }
 
-        var view = await writer.PostAsync(conversation, caller, ChatMessageKind.Text, text, subjectId: null, cancellationToken).ConfigureAwait(false);
-        return TypedResults.Created($"/api/chat/conversations/{conversationId}/messages/{view.Id}", view);
+            var message = await writer.SaveAsync(conversation, caller, ChatMessageKind.Text, text, subjectId: null, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+            // The message is stored: a sender who goes away now must not keep it from the others.
+            var view = await writer.PublishAsync(conversation, message, caller, CancellationToken.None).ConfigureAwait(false);
+            return TypedResults.Created($"/api/chat/conversations/{conversationId}/messages/{view.Id}", view);
+        }
     }
 
     public async Task<Results<NoContent, NotFound>> MarkReadAsync(Guid caller, Guid conversationId, CancellationToken cancellationToken)
