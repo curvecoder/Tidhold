@@ -97,4 +97,5 @@
 | T83 | Protected folders, for photos, scans and archives. The server refuses to change, rename or delete what they hold, whatever the way in (site, WebDAV, Tidhold Sync, links and shares), and still takes new files. Unlocked on the site only, with the password and the second factor, for a time that is a setting. An attempt is alerted. Tidhold Sync puts the version of the server back and keeps the changed one aside, and stops when many files change at once. It does not replace backups | done |
 | T84 | Tidhold Sync: memory that hardly grows with the number of files. A comparison holds only the differences | done |
 | T85 | Tidhold Sync: window drawn by the processor, with a setting for the graphics card | done |
+| T86 | Second factors: the password and a current factor are asked again before one is added, removed or renewed. A recovery code is accepted | done |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

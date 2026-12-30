@@ -590,3 +590,8 @@
 - Blind review by Antigravity: other names of the same folder (`DiskNames`), names changed only by their case (`LockedNames`), answers mixed between two questions, locking during a change. Fixed, each with a test.
 - Left for the maintainer: a session and the password are enough to change the second factors of an account, and deleting an account does not ask an administrator for their password again. Both are older than this lot.
 - A share does not show which of its subfolders are protected: the change is refused with a message.
+
+## 2026-12-30: lot T86 done
+
+- Second factors (ADR 0077): `SecondFactorChangeGuard.AuthorizeFactorChangeAsync` asks for a recent confirmation, given at `/api/account/reauthentication`, which also takes a recovery code.
+- Left for the maintainer: deleting an account does not ask an administrator for their password again.

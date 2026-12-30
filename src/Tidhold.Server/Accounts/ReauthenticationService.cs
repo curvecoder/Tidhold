@@ -32,16 +32,16 @@ internal sealed class ReauthenticationService(
     }
 
     /// <summary>Returns the answer refusing the re-authentication, or null once the session is marked.</summary>
-    public async Task<IResult?> ConfirmAsync(HttpContext context, ReauthenticationRequest request)
+    /// <param name="acceptsRecoveryCode">Whether a recovery code stands in for the authenticator app, for someone who lost it.</param>
+    public async Task<IResult?> ConfirmAsync(HttpContext context, ReauthenticationRequest request, bool acceptsRecoveryCode = false)
     {
-        var (user, refusal) = await CheckAsync(context, request, mustHaveSecondFactor: true).ConfigureAwait(false);
+        var (user, refusal) = await CheckAsync(context, request, mustHaveSecondFactor: true, acceptsRecoveryCode).ConfigureAwait(false);
         if (user is null)
         {
             return refusal ?? TypedResults.Unauthorized();
         }
 
-        // The session is issued again with the time of this check. Administration only answers sessions opened with two
-        // factors, so the mark of the second factor is kept.
+        // The session is issued again with the time of this check, which proved both factors.
         var current = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme).ConfigureAwait(false);
         await signIn.SignInWithClaimsAsync(
             user,
@@ -56,11 +56,11 @@ internal sealed class ReauthenticationService(
     /// </summary>
     public async Task<IResult?> VerifyAsync(HttpContext context, ReauthenticationRequest request)
     {
-        var (user, refusal) = await CheckAsync(context, request, mustHaveSecondFactor: false).ConfigureAwait(false);
+        var (user, refusal) = await CheckAsync(context, request, mustHaveSecondFactor: false, acceptsRecoveryCode: false).ConfigureAwait(false);
         return user is null ? refusal ?? TypedResults.Unauthorized() : null;
     }
 
-    private async Task<(TidholdUser? User, IResult? Refusal)> CheckAsync(HttpContext context, ReauthenticationRequest request, bool mustHaveSecondFactor)
+    private async Task<(TidholdUser? User, IResult? Refusal)> CheckAsync(HttpContext context, ReauthenticationRequest request, bool mustHaveSecondFactor, bool acceptsRecoveryCode)
     {
         if (await users.GetUserAsync(context.User).ConfigureAwait(false) is not { UserName: { } userName, IsDisabled: false })
         {
@@ -85,14 +85,19 @@ internal sealed class ReauthenticationService(
             return (user, null);
         }
 
-        var secondFactorRefusal = request.Credential is { Length: > 0 } credential
-            ? await CheckPasskeyAsync(context, user, credential).ConfigureAwait(false)
-            : await CheckCodeAsync(context, user, request.Code).ConfigureAwait(false);
+        var secondFactorRefusal = request switch
+        {
+            { Credential: { Length: > 0 } credential } => await CheckPasskeyAsync(context, user, credential).ConfigureAwait(false),
+            { RecoveryCode: { Length: > 0 } recoveryCode } when acceptsRecoveryCode => await CheckRecoveryCodeAsync(context, user, recoveryCode).ConfigureAwait(false),
+            _ => await CheckCodeAsync(context, user, request.Code).ConfigureAwait(false),
+        };
         if (secondFactorRefusal is not null)
         {
             return (null, secondFactorRefusal);
         }
 
+        // Both factors were proved: the wrong codes typed before them no longer count towards a lockout.
+        await users.ResetAccessFailedCountAsync(user).ConfigureAwait(false);
         await lockout.ResetAsync(user).ConfigureAwait(false);
         return (user, null);
     }
@@ -140,6 +145,29 @@ internal sealed class ReauthenticationService(
         return FieldProblem(new(StringComparer.Ordinal) { ["code"] = ["The code does not match. Check the time on the phone and try the next code."] });
     }
 
+    // As at sign-in, a recovery code is random enough that only the address guard bounds the guesses.
+    private async Task<IResult?> CheckRecoveryCodeAsync(HttpContext context, TidholdUser user, string recoveryCode)
+    {
+        using var slot = await gate.EnterAsync(failures.KeyOf(context), user.UserName ?? string.Empty, context.RequestAborted).ConfigureAwait(false);
+        if (failures.RetryAfter(context) is { } retryAfter)
+        {
+            failures.RecordBlocked(context);
+            return Locked(context, retryAfter);
+        }
+
+        await lockout.ReadAgainAsync(user, context.RequestAborted).ConfigureAwait(false);
+
+        // Identity throws on an empty code rather than refusing it.
+        if (!user.IsDisabled && user.TwoFactorEnabled && recoveryCode.Trim() is { Length: > 0 } code
+            && (await users.RedeemTwoFactorRecoveryCodeAsync(user, code).ConfigureAwait(false)).Succeeded)
+        {
+            return null;
+        }
+
+        failures.RecordFailure(context, SecurityEventKind.SecondFactorFailed);
+        return FieldProblem(new(StringComparer.Ordinal) { ["recoveryCode"] = ["This recovery code does not match, or was used already."] });
+    }
+
     private async Task<IResult?> CheckPasskeyAsync(HttpContext context, TidholdUser user, string credential)
     {
         using var slot = await gate.EnterAsync(failures.KeyOf(context), user.UserName ?? string.Empty, context.RequestAborted).ConfigureAwait(false);
@@ -161,15 +189,16 @@ internal sealed class ReauthenticationService(
             assertion = null;
         }
 
-        // The options were made for this account, and a passkey of another account must not stand in for its own.
-        if (assertion is not { Succeeded: true } || assertion.User.Id != user.Id)
+        // The options were made for this account, and a passkey of another account must not stand in for its own. The stored
+        // passkey keeps the authenticator's signature counter, which reveals a cloned authenticator: without it, no success.
+        await lockout.ReadAgainAsync(user, context.RequestAborted).ConfigureAwait(false);
+        if (assertion is not { Succeeded: true } || assertion.User.Id != user.Id || user.IsDisabled
+            || !(await users.AddOrUpdatePasskeyAsync(user, assertion.Passkey).ConfigureAwait(false)).Succeeded)
         {
             failures.RecordFailure(context, SecurityEventKind.PasskeyFailed);
             return FieldProblem(new(StringComparer.Ordinal) { ["credential"] = ["The passkey could not be verified. Try again."] });
         }
 
-        // The stored passkey keeps the authenticator's signature counter, which reveals a cloned authenticator.
-        await users.AddOrUpdatePasskeyAsync(user, assertion.Passkey).ConfigureAwait(false);
         return null;
     }
 

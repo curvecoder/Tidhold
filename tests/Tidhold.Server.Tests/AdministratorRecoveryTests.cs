@@ -48,6 +48,7 @@ public sealed class AdministratorRecoveryTests
         using var factory = CreateFactory();
         using var administrator = await AdministratorSession.StartAsync(factory, Token);
         using var authenticator = new SoftwareAuthenticator();
+        await administrator.ConfirmWithCodeAsync(Token);
         (await RegisterPasskeyAsync(administrator, authenticator)).StatusCode.Should().Be(HttpStatusCode.Created);
 
         await ApplyAsync(factory, AdministratorSession.UserName);

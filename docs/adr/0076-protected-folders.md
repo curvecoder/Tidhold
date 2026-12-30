@@ -75,7 +75,6 @@ only place a program on a computer cannot reach, so the refusal has to come from
 - While a folder is unlocked, it is protected from nothing. The time is short and the site shows it.
 - An administrator of the machine can change the files on its disk. One of Tidhold can reset the password and the second
   factor of an account, or delete it. This does not replace a backup.
-- Whoever holds an open session and the password of the account can change its second factors, and then unlock its folders.
-  That rule is older than this record (see `SecondFactorChangeGuard`).
+- The unlock is worth what the second factor is worth. Changing a factor asks for a current one (ADR 0077).
 - What is changed while the folder is unlocked, and not sent before it locks again, is undone.
 - A release older than this one ignores the protection: after a rollback, the folders can be changed.

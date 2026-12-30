@@ -19,7 +19,7 @@ internal sealed class SettingsOptions
 
     /// <summary>
     /// Time during which an administrator who typed their password and second factor again may change sensitive settings
-    /// without typing them once more (ADR 0037).
+    /// without typing them once more (ADR 0037), and any user their second factors (ADR 0077).
     /// </summary>
     public TimeSpan ReauthenticationLifetime { get; init; } = TimeSpan.FromMinutes(5);
 }

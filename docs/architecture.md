@@ -232,7 +232,8 @@ are `Secure`, `HttpOnly` and `SameSite=Strict`, and their names carry the `__Hos
 out everywhere" or a disabled account ends the other sessions.
 
 Second factors are an authenticator app (TOTP) with recovery codes, and passkeys. A passkey sign-in counts as two
-factors.
+factors. Once an account has a second factor, changing any of them asks for the password and a current factor again
+(ADR 0077).
 
 ### Protection against guessing
 

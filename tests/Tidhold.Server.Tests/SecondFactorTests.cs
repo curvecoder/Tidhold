@@ -228,29 +228,33 @@ public sealed class SecondFactorTests
     }
 
     [Fact]
-    public async Task Disable_WhenCurrentPasswordIsWrong_Answers400AndKeepsTwoFactorOn()
+    public async Task Disable_WhenThePasswordGivenAgainIsWrong_IsRefusedAndKeepsTwoFactorOn()
     {
         using var factory = new TidholdServerFactory();
         await factory.CreateUserAsync(UserName);
         using var session = await SignedInSessionAsync(factory);
-        await session.EnableAuthenticatorAsync(Token);
+        var (sharedKey, _) = await session.EnableAuthenticatorAsync(Token);
 
+        using var confirmation = await session.PostAsync(
+            "/api/account/reauthentication", new { password = "wrong password here", code = TotpCalculator.CodeFor(sharedKey, DateTimeOffset.UtcNow) }, Token);
         using var response = await session.PostAsync("/api/account/authenticator/disable", new { currentPassword = "wrong password here" }, Token);
         var user = await factory.FindUserAsync(UserName);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        confirmation.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         user.TwoFactorEnabled.Should().BeTrue();
     }
 
     [Fact]
-    public async Task Disable_WhenCurrentPasswordIsRight_TurnsTwoFactorOff()
+    public async Task Disable_WhenBothFactorsWereGivenAgain_TurnsTwoFactorOff()
     {
         using var factory = new TidholdServerFactory();
         await factory.CreateUserAsync(UserName);
         using var session = await SignedInSessionAsync(factory);
         await session.EnableAuthenticatorAsync(Token);
+        await session.ConfirmWithCodeAsync(Token);
 
-        using var response = await session.PostAsync("/api/account/authenticator/disable", new { currentPassword = AccountSeeder.Password }, Token);
+        using var response = await session.PostAsync("/api/account/authenticator/disable", new { currentPassword = "" }, Token);
         var user = await factory.FindUserAsync(UserName);
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
@@ -266,7 +270,8 @@ public sealed class SecondFactorTests
         using (var setup = await SignedInSessionAsync(factory))
         {
             oldCode = (await setup.EnableAuthenticatorAsync(Token)).RecoveryCodes[0];
-            (await setup.PostAsync("/api/account/recovery-codes", new { currentPassword = AccountSeeder.Password }, Token)).Dispose();
+            await setup.ConfirmWithCodeAsync(Token);
+            (await setup.PostAsync("/api/account/recovery-codes", new { currentPassword = "" }, Token)).EnsureSuccessStatusCode();
         }
 
         using var session = await ApiSession.StartAsync(factory, Token);
@@ -361,8 +366,9 @@ public sealed class SecondFactorTests
         await factory.CreateUserAsync(UserName);
         using var session = await SignedInSessionAsync(factory);
         await session.EnableAuthenticatorAsync(Token);
+        await session.ConfirmWithCodeAsync(Token);
 
-        (await session.PostAsync("/api/account/authenticator/disable", new { currentPassword = AccountSeeder.Password }, Token)).Dispose();
+        (await session.PostAsync("/api/account/authenticator/disable", new { currentPassword = "" }, Token)).EnsureSuccessStatusCode();
         var state = await session.GetStateAsync(Token);
 
         state.GetProperty("user").GetProperty("secondFactorUsed").GetBoolean().Should().BeFalse();

@@ -18,17 +18,19 @@ internal static class PasskeyEndpoints
         return api;
     }
 
-    private static async Task<IResult> CreationOptionsAsync(HttpContext context, UserManager<TidholdUser> users, SignInManager<TidholdUser> signIn)
+    private static async Task<IResult> CreationOptionsAsync(HttpContext context, SignInManager<TidholdUser> signIn, SecondFactorChangeGuard guard)
     {
-        if (await users.GetUserAsync(context.User).ConfigureAwait(false) is not { UserName: { } userName } user)
+        // Asked before the browser makes the passkey: a refusal afterwards would leave one on the device that opens nothing.
+        var (user, refusal) = await guard.AuthorizeFactorChangeAsync(context, currentPassword: null).ConfigureAwait(false);
+        if (refusal is not null)
         {
-            return TypedResults.Unauthorized();
+            return refusal;
         }
 
         var entity = new PasskeyUserEntity
         {
             Id = user.Id.ToString("D", CultureInfo.InvariantCulture),
-            Name = userName,
+            Name = user.UserName ?? string.Empty,
             DisplayName = user.DisplayName,
         };
         return TypedResults.Content(await signIn.MakePasskeyCreationOptionsAsync(entity).ConfigureAwait(false), "application/json");
@@ -48,7 +50,7 @@ internal static class PasskeyEndpoints
             return TypedResults.ValidationProblem(invalid);
         }
 
-        var (user, refusal) = await guard.AuthorizeAsync(context, request.CurrentPassword).ConfigureAwait(false);
+        var (user, refusal) = await guard.AuthorizeFactorChangeAsync(context, request.CurrentPassword).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;
@@ -92,7 +94,7 @@ internal static class PasskeyEndpoints
         return TypedResults.Created($"/api/account/passkeys/{PasskeyIds.Format(attestation.Passkey.CredentialId)}");
     }
 
-    // Asks for the password like every other change of a second factor: a session left open must not remove the owner's passkeys.
+    // Asks for the owner again like every other change of a second factor: a session left open must not remove the owner's passkeys.
     private static async Task<IResult> RemoveAsync(
         HttpContext context,
         string id,
@@ -107,7 +109,7 @@ internal static class PasskeyEndpoints
             return TypedResults.ValidationProblem(tooLong);
         }
 
-        var (user, refusal) = await guard.AuthorizeAsync(context, request.CurrentPassword).ConfigureAwait(false);
+        var (user, refusal) = await guard.AuthorizeFactorChangeAsync(context, request.CurrentPassword).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;

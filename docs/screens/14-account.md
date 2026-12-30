@@ -30,6 +30,10 @@ administration.
   add the key in the app, then type the code it shows. Keep the 10 recovery codes shown at that moment somewhere safe:
   each one signs you in once if you lose your phone. They are shown only once.
 
+Once you have a second factor, Tidhold asks for your password and that factor again before you add, remove or renew one.
+Someone who finds your computer open and knows your password cannot replace it. If you lost your phone, choose **Use a
+recovery code instead**. If you only had a passkey and lost it, an administrator can reset your second factors.
+
 ## Notifications
 
 Type an e-mail address or an ntfy topic, then select **Save**. An e-mail address receives a code first. Type it to

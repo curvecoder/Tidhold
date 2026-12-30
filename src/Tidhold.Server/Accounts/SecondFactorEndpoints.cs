@@ -16,6 +16,8 @@ internal static class SecondFactorEndpoints
         account.MapPost("/authenticator/enable", EnableAuthenticatorAsync);
         account.MapPost("/authenticator/disable", DisableAuthenticatorAsync);
         account.MapPost("/recovery-codes", RenewRecoveryCodesAsync);
+        account.MapPost("/reauthentication", ReauthenticateAsync);
+        account.MapPost("/reauthentication/passkey-options", (HttpContext context, ReauthenticationService reauthentication) => reauthentication.PasskeyOptionsAsync(context));
 
         return api;
     }
@@ -35,6 +37,17 @@ internal static class SecondFactorEndpoints
         return TypedResults.Ok(new AccountSecurity(user.TwoFactorEnabled, recoveryCodesLeft, passkeys));
     }
 
+    private static async Task<IResult> ReauthenticateAsync(
+        HttpContext context, ReauthenticationRequest request, AccountInputLimits limits, ReauthenticationService reauthentication)
+    {
+        if (limits.Check(request) is { } tooLong)
+        {
+            return TypedResults.ValidationProblem(tooLong);
+        }
+
+        return await reauthentication.ConfirmAsync(context, request, acceptsRecoveryCode: true).ConfigureAwait(false) ?? TypedResults.NoContent();
+    }
+
     private static async Task<IResult> CreateAuthenticatorKeyAsync(
         HttpContext context,
         UserManager<TidholdUser> users,
@@ -42,7 +55,7 @@ internal static class SecondFactorEndpoints
         SecondFactorChangeGuard guard,
         IOptions<AccountOptions> options)
     {
-        var (user, refusal) = await guard.AuthorizeAsync(context, currentPassword: null).ConfigureAwait(false);
+        var (user, refusal) = await guard.AuthorizeFactorChangeAsync(context, currentPassword: null).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;
@@ -59,7 +72,8 @@ internal static class SecondFactorEndpoints
             return ChangedMeanwhile();
         }
 
-        await signIn.RefreshSignInAsync(user).ConfigureAwait(false);
+        // Keeps the time of the confirmation: the code of the app that follows needs it.
+        await SessionRenewal.RefreshAsync(context, signIn, user).ConfigureAwait(false);
         var sharedKey = await users.GetAuthenticatorKeyAsync(user).ConfigureAwait(false) ?? string.Empty;
         var issuer = Uri.EscapeDataString(options.Value.AuthenticatorIssuer);
         var uri = $"otpauth://totp/{issuer}:{Uri.EscapeDataString(user.UserName ?? string.Empty)}?secret={sharedKey}&issuer={issuer}&digits=6";
@@ -88,7 +102,7 @@ internal static class SecondFactorEndpoints
         }
 
         // The current password is required: someone using a stolen session must not lock the owner out with their own phone.
-        var (user, refusal) = await guard.AuthorizeAsync(context, request.CurrentPassword).ConfigureAwait(false);
+        var (user, refusal) = await guard.AuthorizeFactorChangeAsync(context, request.CurrentPassword).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;
@@ -139,7 +153,7 @@ internal static class SecondFactorEndpoints
             return TypedResults.ValidationProblem(tooLong);
         }
 
-        var (user, refusal) = await guard.AuthorizeAsync(context, request.CurrentPassword).ConfigureAwait(false);
+        var (user, refusal) = await guard.AuthorizeFactorChangeAsync(context, request.CurrentPassword).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;
@@ -152,8 +166,10 @@ internal static class SecondFactorEndpoints
             return ChangedMeanwhile();
         }
 
-        // The factor this session may have been opened with is gone: it no longer counts as two factors.
-        await SessionRenewal.SignInAgainAsync(context, signIn, user, secondFactorUsed: false).ConfigureAwait(false);
+        // Without any factor left, the session no longer counts as two factors. With a passkey left, its owner has just proved
+        // a factor, and goes on as after removing a passkey.
+        var hasPasskey = (await users.GetPasskeysAsync(user).ConfigureAwait(false)).Count > 0;
+        await SessionRenewal.SignInAgainAsync(context, signIn, user, secondFactorUsed: hasPasskey).ConfigureAwait(false);
         return TypedResults.NoContent();
     }
 
@@ -170,7 +186,7 @@ internal static class SecondFactorEndpoints
             return TypedResults.ValidationProblem(tooLong);
         }
 
-        var (user, refusal) = await guard.AuthorizeAsync(context, request.CurrentPassword).ConfigureAwait(false);
+        var (user, refusal) = await guard.AuthorizeFactorChangeAsync(context, request.CurrentPassword).ConfigureAwait(false);
         if (refusal is not null)
         {
             return refusal;

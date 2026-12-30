@@ -32,6 +32,11 @@ Pour accéder à l'administration, les administrateurs doivent en avoir un.
   qu'elle affiche. Tidhold vous donne alors 10 codes de récupération. Notez-les tout de suite, car vous ne les reverrez
   pas, et gardez-les en lieu sûr. Si vous perdez votre téléphone, chaque code vous connecte une fois.
 
+Dès que vous avez un second facteur, Tidhold vous le redemande, avec votre mot de passe, avant tout changement : nouvelle
+clé d'accès, suppression, nouveaux codes. Même si quelqu'un trouve votre ordinateur ouvert et connaît votre mot de passe,
+il ne peut pas le remplacer. Vous avez perdu votre téléphone ? Cliquez sur **Utiliser plutôt un code de récupération**. Si
+vous n'aviez qu'une clé d'accès et que vous l'avez perdue, un administrateur peut réinitialiser vos seconds facteurs.
+
 ## Notifications
 
 Saisissez une adresse e-mail ou un sujet ntfy, puis cliquez sur **Enregistrer**. Pour une adresse e-mail, Tidhold envoie

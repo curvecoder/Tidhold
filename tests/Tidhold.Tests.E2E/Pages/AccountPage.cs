@@ -31,6 +31,25 @@ public sealed class AccountPage(IPage page) : BasePage(page)
         await Assertions.Expect(section.GetByRole(AriaRole.Cell, new LocatorGetByRoleOptions { Name = name })).ToBeVisibleAsync();
     }
 
+    public ILocator Authenticator => Section("Authenticator app");
+
+    public ILocator Passkeys => Section("Passkeys");
+
+    /// <summary>The window that asks for the password and the second factor before one of the factors changes (ADR 0077).</summary>
+    public ILocator IdentityCheck => Page.GetByRole(AriaRole.Dialog, new PageGetByRoleOptions { Name = "Confirm it is you" });
+
+    /// <summary>Types the password, and a code when one is asked for, in the window that is open.</summary>
+    public async Task ConfirmIdentityAsync(string password, string? field = null, string code = "")
+    {
+        await IdentityCheck.GetByLabel("Password").FillAsync(password);
+        if (field is not null)
+        {
+            await IdentityCheck.GetByLabel(field).FillAsync(code);
+        }
+
+        await IdentityCheck.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Confirm" }).ClickAsync();
+    }
+
     public async Task<string> StartAuthenticatorSetupAsync()
     {
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Set up an authenticator app" }).ClickAsync();

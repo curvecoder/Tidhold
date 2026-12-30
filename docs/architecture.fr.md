@@ -252,7 +252,8 @@ compte. C'est ainsi que les autres sessions se ferment après un changement de m
 partout » ou la désactivation du compte.
 
 Le second facteur est au choix une application d'authentification (TOTP), avec des codes de secours, ou une clé d'accès.
-Se connecter avec une clé d'accès compte pour les deux facteurs.
+Se connecter avec une clé d'accès compte pour les deux facteurs. Dès qu'un compte a un second facteur, il faut redonner
+son mot de passe et l'un des facteurs en place pour en ajouter, en remplacer ou en retirer un (ADR 0077).
 
 ### Protection contre les essais de mots de passe
 

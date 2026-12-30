@@ -776,7 +776,7 @@ de même que `Trash:PurgeInterval`, `Notifications:CheckInterval`, `Activity:Sca
 |---------|--------|-------------|
 | `Tidhold:Settings:IgnoreStored` | `false` | Avec `true`, le serveur ignore toutes les valeurs modifiées dans l'administration. C'est utile s'il ne démarre plus après une modification. Les valeurs restent dans la base, et s'appliquent de nouveau quand vous remettez `false`. |
 | `Tidhold:Settings:RestartExitCode` | `75` | Code de sortie du serveur quand vous cliquez sur **Redémarrer le serveur** dans l'administration. De 1 à 255. Il doit être différent de 0, car c'est à cela que systemd reconnaît qu'il faut relancer le service (`Restart=on-failure`). Si vous redémarrez trop de fois de suite, systemd peut refuser de relancer le service (`StartLimitBurst`). Lancez alors `systemctl restart tidhold`. |
-| `Tidhold:Settings:ReauthenticationLifetime` | `00:05:00` | Temps pendant lequel vous pouvez changer des réglages sensibles, dans la même session, après avoir ressaisi votre mot de passe et votre second facteur. Doit dépasser zéro. |
+| `Tidhold:Settings:ReauthenticationLifetime` | `00:05:00` | Temps pendant lequel, après avoir ressaisi votre mot de passe et votre second facteur, vous pouvez changer des réglages sensibles dans la même session. Il vaut aussi pour tout utilisateur qui change ses seconds facteurs. Doit dépasser zéro. |
 
 ## Kestrel
 

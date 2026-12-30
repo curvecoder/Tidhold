@@ -118,8 +118,9 @@ public sealed class PasskeyTests
         (await RegisterAsync(session, authenticator, "Phone")).Dispose();
         using var lost = await ApiSession.StartAsync(factory, Token);
         (await PasskeySignInAsync(lost, authenticator)).EnsureSuccessStatusCode();
+        await session.ConfirmWithPasskeyAsync(authenticator, Token);
 
-        (await session.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = AccountSeeder.Password }, Token)).EnsureSuccessStatusCode();
+        (await session.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = "" }, Token)).EnsureSuccessStatusCode();
         using var fromLost = await lost.Client.GetAsync(new Uri("/api/files/list?path=", UriKind.Relative), Token);
         using var fromHere = await session.Client.GetAsync(new Uri("/api/files/list?path=", UriKind.Relative), Token);
 
@@ -162,7 +163,8 @@ public sealed class PasskeyTests
         using (var setup = await SignedInSessionAsync(factory))
         {
             (await RegisterAsync(setup, authenticator, "Phone")).Dispose();
-            using var removed = await setup.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = AccountSeeder.Password }, Token);
+            await setup.ConfirmWithPasskeyAsync(authenticator, Token);
+            using var removed = await setup.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = "" }, Token);
             removed.StatusCode.Should().Be(HttpStatusCode.NoContent);
         }
 
@@ -228,15 +230,17 @@ public sealed class PasskeyTests
         }
 
         using var passwordOnly = await SignedInSessionAsync(factory);
-        using var second = new SoftwareAuthenticator();
-        using var response = await RegisterAsync(passwordOnly, second, "Thief's key");
+        using var response = await passwordOnly.PostAsync("/api/account/passkeys/options", body: null, Token);
+        using var registration = await passwordOnly.PostAsync(
+            "/api/account/passkeys", new { credential = "{\"id\":\"x\"}", name = "Thief's key", currentPassword = AccountSeeder.Password }, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        registration.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await PasskeyCountAsync(factory)).Should().Be(1);
     }
 
     [Fact]
-    public async Task Remove_WhenCurrentPasswordIsWrong_Answers400AndKeepsThePasskey()
+    public async Task Remove_WhenThePasskeyWasNotGivenAgain_Answers403AndKeepsIt()
     {
         using var factory = new TidholdServerFactory();
         await factory.CreateUserAsync(UserName);
@@ -244,9 +248,9 @@ public sealed class PasskeyTests
         using var session = await SignedInSessionAsync(factory);
         (await RegisterAsync(session, authenticator, "Phone")).Dispose();
 
-        using var response = await session.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = "wrong password here" }, Token);
+        using var response = await session.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = AccountSeeder.Password }, Token);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await PasskeyCountAsync(factory)).Should().Be(1);
     }
 
@@ -258,8 +262,9 @@ public sealed class PasskeyTests
         using var authenticator = new SoftwareAuthenticator();
         using var session = await SignedInSessionAsync(factory);
         (await RegisterAsync(session, authenticator, "Phone")).Dispose();
+        await session.ConfirmWithPasskeyAsync(authenticator, Token);
 
-        (await session.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = AccountSeeder.Password }, Token)).EnsureSuccessStatusCode();
+        (await session.PostAsync($"/api/account/passkeys/{authenticator.CredentialId}/remove", new { currentPassword = "" }, Token)).EnsureSuccessStatusCode();
         var state = await session.GetStateAsync(Token);
 
         state.GetProperty("user").GetProperty("secondFactorUsed").GetBoolean().Should().BeFalse();

@@ -617,7 +617,7 @@ after a restart.
 |---------|---------|-------------|
 | `Tidhold:Settings:IgnoreStored` | `false` | `true` ignores every value changed in the administration, for a server that no longer starts after a change. The values stay in the database and apply again once this is back to `false`. |
 | `Tidhold:Settings:RestartExitCode` | `75` | Exit code of **Restart the server** in the administration. systemd starts the service again on any code but 0 (`Restart=on-failure`). Between 1 and 255. Many restarts in a row can reach the systemd start limit (`StartLimitBurst`), after which `systemctl restart tidhold` is needed. |
-| `Tidhold:Settings:ReauthenticationLifetime` | `00:05:00` | Time during which an administrator who typed their password and second factor again may change sensitive settings in the same session. Greater than zero. |
+| `Tidhold:Settings:ReauthenticationLifetime` | `00:05:00` | Time during which an administrator who typed their password and second factor again may change sensitive settings in the same session, and any user their second factors. Greater than zero. |
 
 ## Kestrel
 

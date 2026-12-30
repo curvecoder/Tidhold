@@ -78,3 +78,4 @@
 | [0074](0074-memory-that-hardly-grows.md) | Memory that hardly grows with the number of files | accepted | 2026-12-29 |
 | [0075](0075-window-drawn-by-the-processor.md) | The window is drawn by the processor | accepted | 2026-12-29 |
 | [0076](0076-protected-folders.md) | Protected folders | accepted | 2026-12-29 |
+| [0077](0077-second-factor-asked-before-it-changes.md) | The second factor is asked before it changes | accepted | 2026-12-30 |

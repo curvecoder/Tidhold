@@ -21,6 +21,7 @@ public sealed class AuthorizationMatrixTests
     [
         "POST /api/account/authenticator/enable",
         "POST /api/account/passkeys/",
+        "POST /api/account/reauthentication",
         "POST /api/activity/delivery/confirm",
 
         // Called last, once sign-out has ended the caller's session. It only ever acts on the caller's own sessions.

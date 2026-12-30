@@ -37,9 +37,9 @@ internal sealed record PasskeySignInRequest(string Credential, bool RememberMe);
 
 /// <summary>
 /// The password typed again, with the code of the authenticator app or a passkey assertion, before a sensitive change
-/// (ADR 0037).
+/// (ADR 0037). A recovery code is read by the account screen only (ADR 0077).
 /// </summary>
-internal sealed record ReauthenticationRequest(string Password, string? Code = null, string? Credential = null);
+internal sealed record ReauthenticationRequest(string Password, string? Code = null, string? Credential = null, string? RecoveryCode = null);
 
 internal sealed record PasskeySummary(string Id, string? Name, DateTimeOffset CreatedAt);
 
