@@ -47,11 +47,15 @@ public sealed partial class ReviewViewModel
     // What the question is about. A conflict that comes before the answer was not in its number.
     private (ConflictChoice Choice, HashSet<(string Link, string Path)> Rows) _asked = (ConflictChoice.Both, []);
 
+    // The files as they were then: one that arrives before the answer is not what the user decided about.
+    private Dictionary<string, IReadOnlyDictionary<string, string>?> _seen = new(StringComparer.Ordinal);
+
     [RelayCommand]
     private void AskAboutConflicts(ConflictChoice choice)
     {
         (Done, Notice) = (string.Empty, string.Empty);
         _asked = (choice, ReadChosen().Select(row => (row.Link, row.Path)).ToHashSet());
+        _seen = _asked.Rows.Select(row => row.Link).Distinct(StringComparer.Ordinal).ToDictionary(link => link, link => Find(link)?.Settled?.ConflictStamps, StringComparer.Ordinal);
         ConflictQuestion = UserText.Of(choice switch
         {
             ConflictChoice.Original => "review.endAllOriginal",
@@ -75,7 +79,7 @@ public sealed partial class ReviewViewModel
             foreach (var held in chosen.GroupBy(row => row.Link, StringComparer.Ordinal))
             {
                 List<string> paths = [.. held.Select(row => row.Path)];
-                var kept = await _host.EndConflictsAsync(held.Key, paths, _asked.Choice).ConfigureAwait(true);
+                var kept = await _host.EndConflictsAsync(held.Key, paths, _asked.Choice, _seen.GetValueOrDefault(held.Key)).ConfigureAwait(true);
                 left += kept.Count;
                 Decide(held.Key, paths.Except(kept, StringComparer.Ordinal));
             }

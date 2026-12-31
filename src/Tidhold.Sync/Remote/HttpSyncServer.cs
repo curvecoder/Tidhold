@@ -165,7 +165,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         using var response = await SendAsync(
             () => new HttpRequestMessage(HttpMethod.Put, $"{ReadRoot}choices/{profile.ChoicesId}?folder={Uri.EscapeDataString(folder)}")
             {
-                Content = JsonContent.Create(new { profile.Computer, IsCommon = profile.HasSameChoices, Excluded = profile.ExcludedFolders, profile.Filters, ChangedAt = profile.Shared is { } shared && shared.IsOf(profile) ? shared.ChangedAt : (DateTimeOffset?)null }),
+                Content = JsonContent.Create(new { profile.Computer, IsCommon = profile.HasSameChoices, Excluded = profile.ExcludedFolders, profile.Filters, ChangedAt = profile.Shared is { } shared && shared.IsCommon == profile.HasSameChoices && shared.IsOf(profile) ? shared.ChangedAt : (DateTimeOffset?)null }),
             },
             limit,
             mayWait: false).ConfigureAwait(false);

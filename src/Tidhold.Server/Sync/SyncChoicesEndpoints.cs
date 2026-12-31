@@ -80,7 +80,9 @@ internal static class SyncChoicesEndpoints
             database.SyncChoices.Add(known);
         }
 
-        if (!string.Equals(known.Content, content, StringComparison.Ordinal) || !string.Equals(known.Place, place, StringComparison.Ordinal))
+        // A computer that joins the common list brings its own to it: that is a change for the others.
+        var isJoining = request.IsCommon && !known.IsCommon;
+        if (isJoining || !string.Equals(known.Content, content, StringComparison.Ordinal) || !string.Equals(known.Place, place, StringComparison.Ordinal))
         {
             (known.Content, known.Place, known.ChangedAt) = (content, place, request.ChangedAt is { } since && since < now ? since : now);
         }

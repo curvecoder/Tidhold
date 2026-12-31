@@ -68,7 +68,8 @@ internal interface ISyncHost
     /// <param name="link">Name of the link.</param>
     /// <param name="paths">Paths of the versions set aside.</param>
     /// <param name="choice">Which version stays.</param>
-    Task<IReadOnlyList<string>> EndConflictsAsync(string link, IReadOnlyList<string> paths, ConflictChoice choice);
+    /// <param name="seen">What the files were when the user was asked, or null for the last round.</param>
+    Task<IReadOnlyList<string>> EndConflictsAsync(string link, IReadOnlyList<string> paths, ConflictChoice choice, IReadOnlyDictionary<string, string>? seen = null);
 
     /// <summary>What a folder of Tidhold holds, as a link knows it.</summary>
     Task<IReadOnlyList<KnownEntry>> ListAsync(string link, string folder);
@@ -96,8 +97,9 @@ internal interface ISyncHost
     /// <param name="leftOut">Paths to leave out.</param>
     /// <param name="takenBack">Paths to synchronise again.</param>
     /// <param name="filters">Patterns to add or to remove.</param>
+    /// <param name="decision">What the user decided about the other computers at the same time, or null.</param>
     /// <returns>What is wrong, or what Tidhold still holds of what was just left out.</returns>
-    Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null);
+    Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null, ChoicesDecision? decision = null);
 
     /// <summary>Tells the user no more of some files left alone. They stay as they are.</summary>
     Task IgnoreAsync(string link, IReadOnlyList<IgnoredProblem> problems);

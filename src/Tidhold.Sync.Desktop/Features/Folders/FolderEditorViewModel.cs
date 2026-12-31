@@ -442,16 +442,15 @@ public sealed partial class FolderEditorViewModel : ObservableObject
             return await _host.ChangeAsync(_link.Name, pair, cancellationToken).ConfigureAwait(true);
         }
 
+        // Kept with the exclusions: between the two, the others could be told of what is only for this computer.
+        var decision = pair.HasSameChoices is not null || pair.ChoicesSeenAt > before.ChoicesSeenAt ? new ChoicesDecision(pair.ChoicesSeenAt, pair.HasSameChoices) : null;
         if (!pair.Filters.IsNone || pair.Excluded.Count + pair.TakenBack.Count > 0)
         {
-            (var problem, _found) = await _host.ExcludeAsync(_link.Name, pair.Excluded, pair.TakenBack, pair.Filters).ConfigureAwait(true);
-            if (problem is not null)
-            {
-                return problem;
-            }
+            (var problem, _found) = await _host.ExcludeAsync(_link.Name, pair.Excluded, pair.TakenBack, pair.Filters, decision).ConfigureAwait(true);
+            return problem;
         }
 
-        if (pair.HasSameChoices is not null || pair.ChoicesSeenAt > before.ChoicesSeenAt)
+        if (decision is not null)
         {
             await _host.KeepChoicesAsync(_link.Name, pair.ChoicesSeenAt, pair.HasSameChoices).ConfigureAwait(true);
         }

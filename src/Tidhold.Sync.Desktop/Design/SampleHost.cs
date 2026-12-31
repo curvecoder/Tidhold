@@ -164,12 +164,15 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     /// <summary>The conflicts that were ended at once.</summary>
     public (string Link, IReadOnlyList<string> Paths, ConflictChoice Choice)? Ended { get; private set; }
 
+    /// <summary>What their files were when the user was asked.</summary>
+    public IReadOnlyDictionary<string, string>? Seen { get; private set; }
+
     /// <summary>Conflicts that cannot be ended, as when a program holds the file open.</summary>
     public IReadOnlyList<string> Busy { get; init; } = [];
 
-    public Task<IReadOnlyList<string>> EndConflictsAsync(string link, IReadOnlyList<string> paths, ConflictChoice choice)
+    public Task<IReadOnlyList<string>> EndConflictsAsync(string link, IReadOnlyList<string> paths, ConflictChoice choice, IReadOnlyDictionary<string, string>? seen = null)
     {
-        Ended = (link, paths, choice);
+        (Ended, Seen) = ((link, paths, choice), seen);
         Ignored = choice == ConflictChoice.Both ? [.. Ignored, .. paths.Select(IgnoredProblem.OfConflict)] : Ignored;
         return Task.FromResult<IReadOnlyList<string>>([.. paths.Intersect(Busy, StringComparer.Ordinal)]);
     }
@@ -231,11 +234,15 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     /// <summary>The filters the last change gave, or null.</summary>
     public FilterChange? Filters { get; private set; }
 
+    /// <summary>What the last change decided about the other computers, or null.</summary>
+    public ChoicesDecision? Decision { get; private set; }
+
     /// <summary>What an exclusion waits for.</summary>
     public Task Excluding { get; init; } = Task.CompletedTask;
 
-    public async Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null)
+    public async Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null, ChoicesDecision? decision = null)
     {
+        Decision = decision;
         (LeftOut, Filters) = (leftOut, filters);
         await Excluding.ConfigureAwait(true);
         return (null, StillThere);

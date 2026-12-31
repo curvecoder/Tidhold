@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
@@ -91,17 +90,17 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
     }
 
     /// <summary>Ends several conflicts by keeping the same version of each. Returns those that were left.</summary>
-    public async Task<IReadOnlyList<string>> EndConflictsAsync(IReadOnlyList<string> paths, bool keepCopy)
+    /// <param name="paths">Paths of the versions set aside.</param>
+    /// <param name="keepCopy">Whether the version set aside stays.</param>
+    /// <param name="seen">What the files were when the user was asked, or null for the last round.</param>
+    public async Task<IReadOnlyList<string>> EndConflictsAsync(IReadOnlyList<string> paths, bool keepCopy, IReadOnlyDictionary<string, string>? seen)
     {
-        if (_session is not { } session)
+        if (_session is not { } session || (seen ?? Settled?.ConflictStamps) is not { } stamps)
         {
             return paths;
         }
 
-        // Several copies of one file: the name tells when each was set aside, and the last one stays.
-        var seen = Settled?.LastSuccess;
-        var ordered = paths.OrderBy(ConflictName.MomentOf).ToList();
-        var left = await Task.Run(() => ordered.FindAll(path => !TryEndConflict(session, path, keepCopy, seen)), CancellationToken.None).ConfigureAwait(true);
+        var left = await Task.Run(() => session.EndConflicts(paths, keepCopy, stamps), CancellationToken.None).ConfigureAwait(true);
         session.Runner.Signal();
         if (Settled is { } settled)
         {
@@ -109,20 +108,6 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
         }
 
         return left;
-    }
-
-    private bool TryEndConflict(SyncSession session, string path, bool keepCopy, DateTimeOffset? seen)
-    {
-        try
-        {
-            return !(seen is { } moment && session.IsWrittenSince(path, moment)) && session.EndConflict(path, keepCopy);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SyncException)
-        {
-            // Open in a program, for instance. The others go on, and the page says how many are left.
-            LogConflictLeft(logger, exception, path);
-            return false;
-        }
     }
 
     /// <summary>Gives the folder back the name this link knows, and compares everything again.</summary>
@@ -322,9 +307,6 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
             Tell(session, () => (Failure, Answering) = (exception.Message, null));
         }
     }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "The conflict of {Path} could not be ended.")]
-    private static partial void LogConflictLeft(ILogger logger, Exception exception, string path);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The files no longer to ignore in {Folder} could not be saved.")]
     private static partial void LogIgnoredKept(ILogger logger, Exception exception, string folder);

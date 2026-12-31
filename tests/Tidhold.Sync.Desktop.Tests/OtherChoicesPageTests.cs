@@ -58,7 +58,8 @@ public sealed class OtherChoicesPageTests
         editor.HasOthers.Should().BeFalse();
         editor.Filters.Rows.Should().Contain(filter => filter.Pattern == "*.tmp");
         host.LeftOut.Should().Equal("Cache");
-        host.KeptChoices.Should().Be((host.Links[0].Name, SampleHost.Now, (bool?)true));
+        host.Decision.Should().Be(new ChoicesDecision(SampleHost.Now, HasSame: true), "both are saved at once");
+        host.KeptChoices.Should().BeNull();
     });
 
     [Fact]

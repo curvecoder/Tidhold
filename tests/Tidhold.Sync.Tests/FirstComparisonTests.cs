@@ -112,6 +112,25 @@ public sealed class FirstComparisonTests
         fixture.Read().Values.Should().Equal("mine");
     }
 
+    // Held by a program for days, it must not decide of the conflicts to come, nor stop every new file with a question.
+    [Fact]
+    public async Task Round_WhenAFolderCannotBeSetAside_KeepsBothVersionsOfALaterConflict()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to rename a folder whose file is open.");
+        using var fixture = Create();
+        fixture.Write("Notes/a.txt", "mine");
+        fixture.Server.Put("Notes", "theirs");
+        await using var open = File.OpenRead(fixture.PathOf("Notes/a.txt"));
+        await fixture.RunAsync();
+        fixture.Write("new.txt", "mine too");
+        fixture.Server.Put("new.txt", "theirs too");
+
+        var result = await fixture.RunAsync();
+
+        result.Pending.Should().BeNull();
+        fixture.Read().Values.Should().Contain(["mine too", "theirs too"]);
+    }
+
     [Fact]
     public async Task Round_WhenTheFirstPlanRanToItsEnd_KeepsBothVersionsOfALaterConflict()
     {

@@ -33,9 +33,25 @@ internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsag
     /// Holds <paramref name="neededBytes"/> of what the account <paramref name="userId"/> has left for one upload, so that uploads
     /// running at once cannot each use the same room. Dispose the reservation when the upload ends.
     /// <paramref name="ownWaitingBytes"/> are bytes of this same upload that arrived in parts: they do not count against it.
-    /// <paramref name="freedBytes"/> are those of the file it replaces, less what other uploads will still bring.
     /// </summary>
-    public async Task<QuotaReservation> ReserveAsync(Guid userId, long neededBytes, CancellationToken cancellationToken, long ownWaitingBytes = 0, long freedBytes = 0)
+    public async Task<QuotaReservation> ReserveAsync(Guid userId, long neededBytes, CancellationToken cancellationToken, long ownWaitingBytes = 0)
+    {
+        if (await LimitOfAsync(userId, cancellationToken).ConfigureAwait(false) is not { } limit)
+        {
+            return QuotaReservation.Unlimited;
+        }
+
+        var waiting = await WaitingAsync(userId, cancellationToken).ConfigureAwait(false) - ownWaitingBytes;
+        var stored = await StoredAsync(userId, cancellationToken).ConfigureAwait(false);
+
+        return cache.Reserve(userId, Math.Max(0, limit - stored) - waiting, neededBytes, ownWaitingBytes);
+    }
+
+    /// <summary>
+    /// The same for one part of an upload, of which <paramref name="ownWaitingBytes"/> arrived already.
+    /// <paramref name="replacedBytes"/> are those of the file it replaces.
+    /// </summary>
+    public async Task<QuotaReservation> ReservePartAsync(Guid userId, long neededBytes, long ownWaitingBytes, long replacedBytes, CancellationToken cancellationToken)
     {
         if (await LimitOfAsync(userId, cancellationToken).ConfigureAwait(false) is not { } limit)
         {
@@ -46,7 +62,22 @@ internal sealed class StorageQuotaService(TidholdDbContext database, StorageUsag
         var stored = await StoredAsync(userId, cancellationToken).ConfigureAwait(false);
 
         // An account over its limit has nothing left, rather than less than nothing: it may still replace a file by a smaller one.
-        return cache.Reserve(userId, Math.Max(0, limit - stored) - waiting + freedBytes, neededBytes, ownWaitingBytes);
+        return cache.ReservePart(userId, Math.Max(0, limit - stored) - waiting + replacedBytes, neededBytes, ownWaitingBytes);
+    }
+
+    /// <summary>
+    /// The same for an upload that begins and will arrive in parts. Those that wait will need <paramref name="pendingBytes"/> once
+    /// whole: without them, the last one would arrive only to be refused.
+    /// </summary>
+    public async Task<QuotaReservation> ReserveWholeAsync(Guid userId, long neededBytes, long pendingBytes, long replacedBytes, CancellationToken cancellationToken)
+    {
+        if (await LimitOfAsync(userId, cancellationToken).ConfigureAwait(false) is not { } limit)
+        {
+            return QuotaReservation.Unlimited;
+        }
+
+        var stored = await StoredAsync(userId, cancellationToken).ConfigureAwait(false);
+        return cache.ReserveWhole(userId, Math.Max(0, limit - stored) - pendingBytes + replacedBytes, neededBytes);
     }
 
     /// <summary>

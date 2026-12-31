@@ -28,11 +28,11 @@ internal sealed partial class PartialUploadStore(
     public Task<PartialUpload?> FindAsync(Guid ownerId, Guid id, CancellationToken cancellationToken) =>
         database.PartialUploads.FirstOrDefaultAsync(upload => upload.Id == id && upload.OwnerId == ownerId, cancellationToken);
 
-    /// <summary>How many uploads of an account wait, the bytes they will take once whole, and those that arrived.</summary>
-    public async Task<(int Count, long Bytes, long Received)> PendingAsync(Guid ownerId, CancellationToken cancellationToken)
+    /// <summary>How many uploads of an account wait, and the bytes they will take once whole.</summary>
+    public async Task<(int Count, long Bytes)> PendingAsync(Guid ownerId, CancellationToken cancellationToken)
     {
-        var sizes = await database.PartialUploads.Where(upload => upload.OwnerId == ownerId).Select(upload => new { upload.Size, upload.Received }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return (sizes.Count, sizes.Sum(upload => upload.Size), sizes.Sum(upload => upload.Received));
+        var sizes = await database.PartialUploads.Where(upload => upload.OwnerId == ownerId).Select(upload => upload.Size).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return (sizes.Count, sizes.Sum());
     }
 
     public async Task<PartialUpload> CreateAsync(FileAccessGrant grant, string homePath, long size)
@@ -85,6 +85,7 @@ internal sealed partial class PartialUploadStore(
             .SelectMany(folder => Directory.EnumerateFiles(folder, "*" + PartialUpload.FileExtension))
             .ToList();
         await RemoveExpiredRowsAsync(cancellationToken).ConfigureAwait(false);
+        await RemoveEmptyRowsAsync(locations, cancellationToken).ConfigureAwait(false);
         var kept = await database.PartialUploads.Select(upload => upload.Id).ToHashSetAsync(cancellationToken).ConfigureAwait(false);
         foreach (var file in files.Where(file => !Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "N", out var id) || !kept.Contains(id)))
         {
@@ -102,6 +103,20 @@ internal sealed partial class PartialUploadStore(
             if (hold is not null)
             {
                 await database.PartialUploads.Where(upload => upload.Id == id && upload.UpdatedAt < expiry).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    // The server stopped once the file was in its place: the row would go on using the quota until it expires.
+    private async Task RemoveEmptyRowsAsync(IReadOnlyList<StorageLocation> locations, CancellationToken cancellationToken)
+    {
+        foreach (var upload in await database.PartialUploads.AsNoTracking().Where(upload => upload.Received > 0).ToListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            // On a disk that is away, the file may well be there. Held, the upload is being written or published.
+            using var hold = gate.TryTake(upload.Id);
+            if (hold is not null && locations.FirstOrDefault(location => location.Id == upload.LocationId) is { } location && !File.Exists(upload.FileIn(location.RootPath)) && StorageLocationCatalog.IsAvailable(location))
+            {
+                await database.PartialUploads.Where(entry => entry.Id == upload.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             }
         }
     }

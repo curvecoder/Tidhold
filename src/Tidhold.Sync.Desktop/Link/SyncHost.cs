@@ -107,11 +107,10 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
 
     public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "", FirstComparison first = FirstComparison.KeepsBoth, IReadOnlyList<ComputerChoices>? taken = null) => WithChoicesAsync(either => AloneAsync(async token =>
     {
-        var (link, problem) = await Linker.ConnectAsync(MainLink, server, userName, folder, () => password, token, remoteFolder, first).ConfigureAwait(true);
+        var (link, problem) = await Linker.ConnectAsync(MainLink, server, userName, folder, () => password, token, remoteFolder, first, taken).ConfigureAwait(true);
         if (link is not null)
         {
             Failure = null;
-            problem = await TakeChoicesAsync(taken ?? [], token).ConfigureAwait(true);
             await LoadAsync(token).ConfigureAwait(true);
             await OpenAsync().ConfigureAwait(true);
             _ = ExchangeChoicesAsync();
@@ -157,9 +156,9 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
 
     public Task TakeFolderBackAsync(string link) => AloneAsync(_ => Find(link)?.TakeFolderBackAsync() ?? Task.FromResult(false), CancellationToken.None);
 
-    public Task<IReadOnlyList<string>> EndConflictsAsync(string link, IReadOnlyList<string> paths, ConflictChoice choice) => choice == ConflictChoice.Both
+    public Task<IReadOnlyList<string>> EndConflictsAsync(string link, IReadOnlyList<string> paths, ConflictChoice choice, IReadOnlyDictionary<string, string>? seen = null) => choice == ConflictChoice.Both
         ? KeepBothAsync(link, paths)
-        : AloneAsync(_ => Find(link)?.EndConflictsAsync(paths, choice == ConflictChoice.Copy) ?? Task.FromResult(paths), CancellationToken.None);
+        : AloneAsync(_ => Find(link)?.EndConflictsAsync(paths, choice == ConflictChoice.Copy, seen) ?? Task.FromResult(paths), CancellationToken.None);
 
     private async Task<IReadOnlyList<string>> KeepBothAsync(string link, IReadOnlyList<string> paths)
     {
@@ -190,12 +189,12 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         return Tell(isCleared, problem);
     }, either), CancellationToken.None);
 
-    public Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null)
+    public Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(string link, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters = null, ChoicesDecision? decision = null)
     {
         return takenBack.Count > 0 || filters is { Removed.Count: > 0 } ? WithChoicesAsync(ExcludeAsync, CancellationToken.None) : ExcludeAsync(CancellationToken.None);
 
         Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAsync(CancellationToken cancellationToken) =>
-            WhileClosedAsync([link], token => Linker.ExcludeAndFindAsync(link, leftOut, takenBack, filters, token), cancellationToken, keepsKnown: true);
+            WhileClosedAsync([link], token => Linker.ExcludeAndFindAsync(link, leftOut, takenBack, filters, token, decision), cancellationToken, keepsKnown: true);
     }
 
     public Task IgnoreAsync(string link, IReadOnlyList<IgnoredProblem> problems) =>
@@ -386,8 +385,9 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
     }
 
     // Closes the named links, or all of them when names is null, for the time of a change. Those closed meanwhile open again too.
+    // The other computers are told of the change, but by an exchange that makes it: failing each time, it would start itself again.
     // The places of a link stay the same with keepsKnown: what its last round told still holds, even when the change fails.
-    private Task<T> WhileClosedAsync<T>(string[]? names, Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken, bool keepsKnown = false) => AloneAsync(async token =>
+    private Task<T> WhileClosedAsync<T>(string[]? names, Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken, bool keepsKnown = false, bool exchanges = true) => AloneAsync(async token =>
     {
         var known = _links.Where(link => keepsKnown && link.Settled is not null).ToDictionary(link => link.Name, link => link.Settled, StringComparer.Ordinal);
         foreach (var link in _links.Where(link => names is null || names.Contains(link.Name, StringComparer.Ordinal)))
@@ -412,7 +412,7 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
                 }
             }
 
-            _ = ExchangeChoicesAsync();
+            _ = exchanges ? ExchangeChoicesAsync() : Task.CompletedTask;
         }
     }, cancellationToken);
 

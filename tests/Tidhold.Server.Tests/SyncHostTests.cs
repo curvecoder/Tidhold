@@ -3,7 +3,10 @@ extern alias desktop;
 using System.Collections.Concurrent;
 using AwesomeAssertions;
 using desktop::Tidhold.Sync.Desktop.Link;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Tidhold.Server.Data;
 using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
@@ -225,6 +228,36 @@ public sealed class SyncHostTests : IDisposable
         left.Should().Equal(copies[2]);
         (await File.ReadAllTextAsync(FileOf("a.txt"), Token)).Should().Be("newest");
         (await File.ReadAllTextAsync(FileOf("b.txt"), Token)).Should().StartWith("written");
+    }
+
+    // The latest copy was written since the list was made. An older one must not take the place meanwhile.
+    [Fact]
+    public async Task Host_WhenTheLatestCopyWasWrittenSince_LeavesTheFileAndAllItsCopies()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        string[] copies = ["a (conflict PC 2026-12-26 11-05-12).txt", "a (conflict PC 2026-12-27 11-05-12).txt", "b (conflict PC 2026-12-27 11-05-12).txt"];
+        Directory.CreateDirectory(Folder);
+        foreach (var name in copies.Concat(["a.txt", "b.txt"]))
+        {
+            await File.WriteAllTextAsync(FileOf(name), "the version of " + name, Token);
+        }
+
+        await using var host = Host(factory);
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await UntilAsync(() => MainOf(host)?.Settled is { State: SyncState.UpToDate, Conflicts.Count: 3 });
+        await File.WriteAllTextAsync(FileOf(copies[1]), "still being written", Token);
+
+        // Received from another computer, a file keeps the date it had there.
+        await File.WriteAllTextAsync(FileOf("b.txt"), "just received", Token);
+        File.SetLastWriteTimeUtc(FileOf("b.txt"), DateTime.UtcNow.AddYears(-1));
+
+        var left = await host.EndConflictsAsync(SyncProfile.DefaultName, copies, ConflictChoice.Copy);
+
+        left.Should().BeEquivalentTo(copies);
+        (await File.ReadAllTextAsync(FileOf("a.txt"), Token)).Should().Be("the version of a.txt");
+        (await File.ReadAllTextAsync(FileOf("b.txt"), Token)).Should().Be("just received");
     }
 
     // What the copy left out did not leave because the user deleted it: it comes back.
@@ -777,6 +810,122 @@ public sealed class SyncHostTests : IDisposable
         (MainOf(laptop)?.Profile.Filters ?? []).Should().ContainSingle();
         File.Exists(FileOf("../laptop/files/cache/a.txt")).Should().BeTrue("leaving out more deletes nothing");
         (await ana.NamesAsync(string.Empty)).Should().Equal("cache");
+    }
+
+    [Fact]
+    public async Task Host_WhenTheUserStopsFollowingDuringAnExchange_KeepsItsOwnList()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var held = new HeldRequests();
+        await using var desktop = Host(factory);
+        await using var laptop = HostWith(() => held.On(factory.Server.CreateHandler()), "../laptop");
+        await desktop.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await laptop.ConnectAsync("https://localhost", "ana", FileOf("../laptop/files"), password, Token);
+        await desktop.ExcludeAsync(SyncProfile.DefaultName, ["cache"], []);
+        await desktop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);
+        await UntilAsync(async () => (await desktop.ReadChoicesAsync(string.Empty, share: null, Token)).Any(choices => choices.IsCommon));
+        await UntilAsync(() => MainOf(laptop)?.Profile.Shared is not null);
+        held.Hold(request => request.Method == HttpMethod.Get && IsAboutChoices(request));
+
+        await laptop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);
+        await held.Arrived.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        await laptop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: false);
+        held.Release();
+        await UntilAsync(() => MainOf(laptop) is { Offers.Count: 1 });
+
+        (MainOf(laptop)?.Profile.ExcludedFolders ?? []).Should().BeEmpty();
+        (MainOf(laptop)?.Profile.HasSameChoices).Should().BeFalse();
+    }
+
+    // Told after the link was removed, its list would be offered to the other computers for a year.
+    [Fact]
+    public async Task Host_WhenTheLinkIsRemovedWhileItTellsItsExclusions_TakesThemBack()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var held = new HeldRequests();
+        await using var host = HostWith(() => held.On(factory.Server.CreateHandler()), "..");
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await UntilAsync(() => MainOf(host)?.Profile.Shared is not null);
+        held.Hold(request => request.Method == HttpMethod.Put && IsAboutChoices(request));
+        await host.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);
+        await held.Arrived.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        await host.DisconnectAsync();
+        held.Release();
+        await UntilAsync(() => Task.FromResult(held.Done(request => request.Method == HttpMethod.Delete && IsAboutChoices(request)) == 2));
+
+        using var scope = factory.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<TidholdDbContext>().SyncChoices.CountAsync(Token)).Should().Be(0);
+    }
+
+    // What it had in common with the others was about the other folder.
+    [Fact]
+    public async Task Host_WhenTheLinkGoesToAnotherFolderOfTidhold_TakesTheListOfThatOne()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Work");
+        await ana.CreateFolderAsync("Home");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        await using var desktop = Host(factory);
+        await using var laptop = HostWith(factory.Server.CreateHandler, "../laptop");
+        await desktop.ConnectAsync("https://localhost", "ana", Folder, password, Token, "Home");
+        await desktop.ExcludeAsync(SyncProfile.DefaultName, ["films"], []);
+        await desktop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);
+        await UntilAsync(async () => (await desktop.ReadChoicesAsync("Home", share: null, Token)).Any(choices => choices.IsCommon));
+        await laptop.ConnectAsync("https://localhost", "ana", FileOf("../laptop/files"), password, Token, "Work");
+        await laptop.ExcludeAsync(SyncProfile.DefaultName, ["private"], []);
+        await laptop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);
+        await UntilAsync(() => MainOf(laptop)?.Profile.Shared is { IsCommon: true });
+
+        await laptop.ChangeAsync(SyncProfile.DefaultName, new FolderPair(FileOf("../laptop/files"), "Home", []), Token);
+
+        await UntilAsync(() => MainOf(laptop)?.Profile.ExcludedFolders.Contains("films", StringComparer.Ordinal) == true);
+        (MainOf(desktop)?.Profile.ExcludedFolders ?? []).Should().Contain("films");
+    }
+
+    private static bool IsAboutChoices(HttpRequestMessage request) => request.RequestUri?.AbsolutePath.Contains("/choices", StringComparison.Ordinal) == true;
+
+    private SyncHost HostWith(Func<HttpMessageHandler> createHandler, string place) => new(
+        new SyncPlaces(FileOf(place + "/config"), FileOf(place + "/data")), (_, _) => createHandler(), action => action(), NullLoggerFactory.Instance);
+
+    /// <summary>Keeps some requests of a client from leaving, until they are released.</summary>
+    private sealed class HeldRequests
+    {
+        private readonly ConcurrentQueue<HttpRequestMessage> _done = [];
+        private readonly TaskCompletionSource _arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _goOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private volatile Func<HttpRequestMessage, bool> _isHeld = _ => false;
+
+        public Task Arrived => _arrived.Task;
+
+        public void Hold(Func<HttpRequestMessage, bool> isHeld) => _isHeld = isHeld;
+
+        public void Release() => _goOn.TrySetResult();
+
+        public int Done(Func<HttpRequestMessage, bool> isCounted) => _done.Count(isCounted);
+
+        public HttpMessageHandler On(HttpMessageHandler inner) => new Handler(this, inner);
+
+        private sealed class Handler(HeldRequests held, HttpMessageHandler inner) : DelegatingHandler(inner)
+        {
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                if (held._isHeld(request))
+                {
+                    held._arrived.TrySetResult();
+                    await held._goOn.Task.WaitAsync(cancellationToken);
+                }
+
+                var response = await base.SendAsync(request, cancellationToken);
+                held._done.Enqueue(request);
+                return response;
+            }
+        }
     }
 
     [Fact]

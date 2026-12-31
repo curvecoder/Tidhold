@@ -48,5 +48,9 @@ When another tool copied `.tidhold-sync` from one computer to the other, the pag
 
 ### Risks
 - The trash needs room for what is replaced until it is cleaned.
+- Many conflicts at once: the files are compared with what they were when the user was asked. One that changed stays, with all
+  its copies, or an older copy could take the place of the original. Copies are put in order by the time in their name, which
+  is the local one of the computer: two computers in different time zones may be put in the wrong order. The others are in the
+  trash.
 - A file that cannot be read during the first comparison, because a program holds it, is not in the question. It is sent, or
   kept twice, once it can be read. Waiting for it would leave the folder in its first comparison for as long as it is held.

@@ -646,3 +646,16 @@
 - One review by Antigravity, of the change only: seven findings, all confirmed and fixed. Two could lose a choice or a version: a computer cut off during an exchange could undo a later exclusion, and "keep the copies" could keep the older of two copies.
 - Found by a test: an exchange that ended while the user removed a folder wrote its profile again, and the folder came back. The profile is now written under the lock of the other changes.
 - Not tried with the real window on two computers.
+
+## Preparation of 0.21.0 (2026-12-31)
+
+- Static analysis (Semgrep, CodeQL): no open result.
+- Review by Antigravity of what changed since 0.20.0: twelve findings, checked in the code. Fixed, with tests that failed first for most:
+  - Ticking "keep the same exclusions" could empty the list of the computer, when another one had ticked it with nothing left out. The lists are now added together.
+  - A decision saved with an exclusion was told in two steps, and a list read before a change of the user was applied after it.
+  - Many conflicts: an older copy could take the place of the original when the latest one had just changed, and a file received since the question kept an old date that hid it.
+  - "Tidhold is right" stayed in force as long as a folder could not be renamed, and decided of later conflicts.
+  - The exclusions taken at the first link are in place from the start. A link that goes to another folder forgets what it had in common.
+  - A link removed during an exchange left its list on the server for a year.
+  - Quota: a part under way was counted twice when another upload began, and an upload published just before a stop of the server used its place for three days.
+- Set aside: copies made by computers in different time zones may be put in the wrong order. An upload counts twice for a few milliseconds when it is published.

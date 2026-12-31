@@ -20,7 +20,7 @@ internal sealed partial class SyncHost
     {
         await AloneAsync(async token =>
         {
-            if (Find(link) is { } chosen && await Linker.KeepChoicesAsync(link, seenAt, hasSame, token).ConfigureAwait(true) is { } kept)
+            if (Find(link) is { } chosen && await Linker.KeepChoicesAsync(link, new ChoicesDecision(seenAt, hasSame), token).ConfigureAwait(true) is { } kept)
             {
                 chosen.Profile = WithChoicesOf(chosen.Profile, kept);
                 chosen.Offers = [.. chosen.Offers.Where(offer => offer.ChangedAt > kept.ChoicesSeenAt && !kept.HasSameChoices)];
@@ -29,19 +29,6 @@ internal sealed partial class SyncHost
             return true;
         }, CancellationToken.None).ConfigureAwait(true);
         _ = ExchangeChoicesAsync();
-    }
-
-    // Before the link opens for the first time: nothing of it was compared yet.
-    private async Task<LinkProblem?> TakeChoicesAsync(IReadOnlyList<ComputerChoices> taken, CancellationToken cancellationToken)
-    {
-        if (taken.Count == 0)
-        {
-            return null;
-        }
-
-        await Linker.KeepChoicesAsync(MainLink, taken.Max(choices => choices.ChangedAt), hasSame: null, cancellationToken).ConfigureAwait(true);
-        var filters = new FilterChange([.. taken.SelectMany(choices => choices.Filters).Distinct()], []);
-        return await Linker.ExcludeAsync(MainLink, [.. taken.SelectMany(choices => choices.Excluded).Distinct(StringComparer.OrdinalIgnoreCase)], [], cancellationToken, filters).ConfigureAwait(true);
     }
 
     private async Task RepeatExchangesAsync()
@@ -83,24 +70,15 @@ internal sealed partial class SyncHost
         try
         {
             // The profile is only read and written alone: written while the user removes the link, it would come back.
-            if (await AloneAsync(token => Linker.ReadForChoicesAsync(name, token), _life.Token).ConfigureAwait(true) is not { } own)
+            if (await AloneAsync(token => IsRunning(name) ? Linker.ReadForChoicesAsync(name, token) : Task.FromResult<SyncProfile?>(null), _life.Token).ConfigureAwait(true) is not { } own)
             {
                 return;
             }
 
-            var (step, shared) = await Linker.ExchangeChoicesAsync(name, own, _life.Token).ConfigureAwait(true);
+            var step = await Linker.ExchangeChoicesAsync(name, own, (found, shared) => NoteSharedAsync(name, own, found, shared), _life.Token).ConfigureAwait(true);
             if (step.Follow is { } follow)
             {
-                // The change asks for another exchange, which tells the others that this computer has the same.
-                await FollowAsync(own, name, follow).ConfigureAwait(true);
-                return;
-            }
-
-            if (shared is not null && await AloneAsync(token => Linker.NoteSharedAsync(name, own, shared, token), _life.Token).ConfigureAwait(true) && Find(name) is { } link)
-            {
-                link.Profile = link.Profile with { ChoicesId = own.ChoicesId, Shared = shared };
-                link.Offers = step.Offers;
-                Updated?.Invoke(this, EventArgs.Empty);
+                await FollowAsync(name, own, step, follow.Computer).ConfigureAwait(true);
             }
         }
         catch (OperationCanceledException) when (_life.IsCancellationRequested)
@@ -114,20 +92,46 @@ internal sealed partial class SyncHost
         }
     }
 
-    private async Task FollowAsync(SyncProfile own, string name, ComputerChoices follow)
-    {
-        var filters = new FilterChange([.. follow.Filters.Except(own.Filters)], [.. own.Filters.Except(follow.Filters)]);
-        var (problem, _) = await ExcludeAsync(
-            name,
-            [.. follow.Excluded.Except(own.ExcludedFolders, StringComparer.OrdinalIgnoreCase)],
-            [.. own.ExcludedFolders.Except(follow.Excluded, StringComparer.OrdinalIgnoreCase)],
-            filters).ConfigureAwait(true);
-        if (problem is null)
-        {
-            await AloneAsync(token => Linker.NoteFollowedAsync(name, follow, token), _life.Token).ConfigureAwait(true);
-        }
+    // Paused by the user, a link does nothing at all.
+    private bool IsRunning(string name) => Find(name) is { IsPaused: false };
 
-        LogFollowed(follow.Computer, problem is null);
+    private Task<bool> NoteSharedAsync(string name, SyncProfile own, ChoicesStep step, SharedChoices shared)
+    {
+        // The exchange goes on in the background, and the links belong to the thread of the window.
+        var noting = new TaskCompletionSource<Task<bool>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        toWindow(() => noting.SetResult(AloneAsync(NoteAsync, _life.Token)));
+        return noting.Task.Unwrap();
+
+        async Task<bool> NoteAsync(CancellationToken cancellationToken)
+        {
+            if (await Linker.NoteSharedAsync(name, own, shared, cancellationToken).ConfigureAwait(true) is not { } kept)
+            {
+                return false;
+            }
+
+            if (Find(name) is { } link)
+            {
+                // The user may have looked at them, or changed the folder, while the server answered.
+                var isAboutIt = !kept.HasSameChoices && string.Equals(kept.RemoteFolder, own.RemoteFolder, StringComparison.Ordinal);
+                link.Profile = WithChoicesOf(link.Profile, kept);
+                link.Offers = isAboutIt ? [.. step.Offers.Where(offer => offer.ChangedAt > kept.ChoicesSeenAt)] : [];
+            }
+
+            return true;
+        }
+    }
+
+    private async Task FollowAsync(string name, SyncProfile own, ChoicesStep step, string computer)
+    {
+        var isDone = await WithChoicesAsync(
+            either => WhileClosedAsync([name], async token => IsRunning(name) && await Linker.FollowAsync(name, own, step, token).ConfigureAwait(true), either, keepsKnown: true, exchanges: false),
+            _life.Token).ConfigureAwait(true);
+        LogFollowed(computer, isDone);
+        if (isDone)
+        {
+            // The others learn that this computer has the same.
+            _ = ExchangeChoicesAsync();
+        }
     }
 
     // A round may have left out more in the profile the window holds.

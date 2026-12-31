@@ -18,6 +18,7 @@ internal sealed class SyncSession : IDisposable
     private readonly string _remoteFolder;
     private readonly LocalNames _names;
     private readonly SyncRound _round;
+    private readonly ConflictEnding _conflicts;
 
     private SyncSession(FileStream alone, SyncProfile profile, string password, string stateFolder, SyncSettings settings, HttpMessageHandler handler, Action<SyncStatus> onStatus, ILoggerFactory loggers)
     {
@@ -25,6 +26,7 @@ internal sealed class SyncSession : IDisposable
         _handler = handler;
         var names = _names = LocalNames.Of(settings);
         _folder = new SyncFolder(profile.Folder, names, TimeProvider.System) { Excluded = profile.ExcludedFolders, Filters = profile.Filters, Files = profile.Files };
+        _conflicts = new ConflictEnding(_folder, loggers.CreateLogger<ConflictEnding>());
         _remoteFolder = profile.RemoteFolder;
         _database = new SyncDatabase(Path.Combine(stateFolder, StateFiles.Database));
         RecentChanges = _database.ReadChanges();
@@ -186,8 +188,8 @@ internal sealed class SyncSession : IDisposable
         return _remoteFolder.Length > 0 ? $"{space}/{_remoteFolder}" : space;
     }
 
-    /// <summary>Whether one of the two files of a conflict was written after the user could see the list.</summary>
-    public bool IsWrittenSince(string path, DateTimeOffset seen) => _folder.IsConflictWrittenSince(path, seen);
+    /// <summary>Ends several conflicts in the same way, and returns those that were left.</summary>
+    public IReadOnlyList<string> EndConflicts(IReadOnlyList<string> paths, bool keepCopy, IReadOnlyDictionary<string, string> seen) => _conflicts.End(paths, keepCopy, seen);
 
     /// <summary>Ends a conflict as the user chose. False when a file changed meanwhile.</summary>
     public bool EndConflict(string path, bool keepCopy) => _folder.EndConflict(path, keepCopy);

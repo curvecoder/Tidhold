@@ -14,6 +14,9 @@ internal sealed class StorageUsageCache(TimeProvider timeProvider, IOptions<Quot
     private readonly Lock _reservationGate = new();
     private readonly Dictionary<Guid, long> _reserved = [];
 
+    // Those of the parts that arrive now, which are in the others too.
+    private readonly Dictionary<Guid, long> _reservedParts = [];
+
     /// <summary>The cached usage of <paramref name="userId"/>, or null when there is none or it expired.</summary>
     public long? TryGet(Guid userId) =>
         _usages.TryGetValue(userId, out var usage) && timeProvider.GetUtcNow() - usage.MeasuredAt < options.Value.UsageCacheDuration
@@ -57,10 +60,40 @@ internal sealed class StorageUsageCache(TimeProvider timeProvider, IOptions<Quot
         lock (_reservationGate)
         {
             var remaining = Math.Max(0, availableBytes - _reserved.GetValueOrDefault(userId));
-            var held = Math.Clamp(bytes, 0, remaining);
-            _reserved[userId] = _reserved.GetValueOrDefault(userId) + held;
-            return new QuotaReservation(this, userId, remaining, held, ownWaitingBytes);
+            return new QuotaReservation(this, userId, remaining, Hold(userId, bytes, remaining), ownWaitingBytes);
         }
+    }
+
+    /// <summary>The same for one part of an upload.</summary>
+    public QuotaReservation ReservePart(Guid userId, long availableBytes, long bytes, long ownWaitingBytes)
+    {
+        lock (_reservationGate)
+        {
+            var remaining = Math.Max(0, availableBytes - _reserved.GetValueOrDefault(userId));
+            var held = Hold(userId, bytes, remaining);
+            _reservedParts[userId] = _reservedParts.GetValueOrDefault(userId) + held;
+            return new QuotaReservation(this, userId, remaining, held, ownWaitingBytes, isPart: true);
+        }
+    }
+
+    /// <summary>
+    /// The same for an upload that will arrive in parts. <paramref name="availableBytes"/> is without the whole size of those that
+    /// wait: the parts of them that arrive now are in it, and are not taken off a second time.
+    /// </summary>
+    public QuotaReservation ReserveWhole(Guid userId, long availableBytes, long bytes)
+    {
+        lock (_reservationGate)
+        {
+            var remaining = Math.Max(0, availableBytes - _reserved.GetValueOrDefault(userId) + _reservedParts.GetValueOrDefault(userId));
+            return new QuotaReservation(this, userId, remaining, Hold(userId, bytes, remaining), 0);
+        }
+    }
+
+    private long Hold(Guid userId, long bytes, long remaining)
+    {
+        var held = Math.Clamp(bytes, 0, remaining);
+        _reserved[userId] = _reserved.GetValueOrDefault(userId) + held;
+        return held;
     }
 
     /// <summary>
@@ -97,19 +130,28 @@ internal sealed class StorageUsageCache(TimeProvider timeProvider, IOptions<Quot
         }
     }
 
-    internal void Release(Guid userId, long bytes)
+    internal void Release(Guid userId, long bytes, bool isPart = false)
     {
         lock (_reservationGate)
         {
-            var left = _reserved.GetValueOrDefault(userId) - bytes;
-            if (left > 0)
+            Release(_reserved, userId, bytes);
+            if (isPart)
             {
-                _reserved[userId] = left;
+                Release(_reservedParts, userId, bytes);
             }
-            else
-            {
-                _reserved.Remove(userId);
-            }
+        }
+    }
+
+    private static void Release(Dictionary<Guid, long> held, Guid userId, long bytes)
+    {
+        var left = held.GetValueOrDefault(userId) - bytes;
+        if (left > 0)
+        {
+            held[userId] = left;
+        }
+        else
+        {
+            held.Remove(userId);
         }
     }
 
@@ -117,7 +159,7 @@ internal sealed class StorageUsageCache(TimeProvider timeProvider, IOptions<Quot
 }
 
 /// <summary>Bytes an upload holds against its owner's quota until it ends.</summary>
-internal sealed class QuotaReservation(StorageUsageCache? cache, Guid userId, long remainingBytes, long heldBytes, long ownWaitingBytes) : IDisposable
+internal sealed class QuotaReservation(StorageUsageCache? cache, Guid userId, long remainingBytes, long heldBytes, long ownWaitingBytes, bool isPart = false) : IDisposable
 {
     private long _held = heldBytes;
     private int _released;
@@ -168,7 +210,7 @@ internal sealed class QuotaReservation(StorageUsageCache? cache, Guid userId, lo
     {
         if (Interlocked.Exchange(ref _released, 1) == 0)
         {
-            cache?.Release(userId, _held);
+            cache?.Release(userId, _held, isPart);
         }
     }
 }

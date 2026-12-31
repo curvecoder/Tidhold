@@ -469,16 +469,11 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
         return Path.Exists(FullPathOf(original)) && MoveToTrash(path, stamp);
     }
 
-    /// <summary>Whether the copy of a conflict or its original was written after a moment. A date to come tells nothing.</summary>
-    public bool IsConflictWrittenSince(string path, DateTimeOffset seen)
-    {
-        var now = clock.GetUtcNow();
-        return new[] { path, FindOriginal(path) }.OfType<string>().Any(file => new FileInfo(FullPathOf(file)) is { Exists: true } found && found.LastWriteTimeUtc > seen.UtcDateTime && found.LastWriteTimeUtc <= now.UtcDateTime);
-    }
-
-    // The name before the conflict, found beside the copy when it had to be shortened. Null when several files may be the
-    // original: replacing the wrong one would lose it.
-    private string? FindOriginal(string path)
+    /// <summary>
+    /// The name before the conflict, found beside the copy when it had to be shortened. Null when several files may be the
+    /// original: replacing the wrong one would lose it.
+    /// </summary>
+    public string? FindOriginal(string path)
     {
         if (ConflictName.OriginalOf(path) is not { } original || Path.Exists(FullPathOf(original)))
         {

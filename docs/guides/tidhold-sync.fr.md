@@ -200,7 +200,7 @@ dossier est partagé. Rien n'est repris d'un autre ordinateur sans votre accord 
   regarder de quoi il s'agit. **Ignorer** masque le message jusqu'au prochain changement.
 
 Pour ne plus avoir à choisir, cochez **Garder les mêmes exclusions sur mes ordinateurs** dans **Dossiers > Modifier**, sur
-chacun des ordinateurs concernés. Le premier donne sa liste, et les suivants remplacent la leur par celle-ci. Ensuite, un
+chacun des ordinateurs concernés. La liste de chaque ordinateur s'ajoute à celle des autres, et tous ont alors la même. Ensuite, un
 changement fait sur l'un arrive sur les autres en un quart d'heure au plus. Un ordinateur où la case n'est pas cochée garde
 sa propre liste. Un portable au petit disque peut donc exclure plus de choses que les autres.
 

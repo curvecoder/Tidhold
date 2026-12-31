@@ -69,8 +69,11 @@ internal sealed partial class ProfileLinker(
     /// <param name="askPassword">Gives the app password, once the rest is right.</param>
     /// <param name="cancellationToken">Gives up the attempt.</param>
     /// <param name="remoteFolder">The only folder of Tidhold to follow, or empty for everything.</param>
+    /// <param name="first">What the first comparison does with the files that differ.</param>
+    /// <param name="taken">Exclusions of other computers the user takes, in place from the start.</param>
     public async Task<(ProfileLink? Link, LinkProblem? Problem)> ConnectAsync(
-        string name, string server, string userName, string folder, Func<string> askPassword, CancellationToken cancellationToken, string remoteFolder = "", FirstComparison first = FirstComparison.KeepsBoth)
+        string name, string server, string userName, string folder, Func<string> askPassword, CancellationToken cancellationToken, string remoteFolder = "", FirstComparison first = FirstComparison.KeepsBoth,
+        IReadOnlyList<ComputerChoices>? taken = null)
     {
         var (address, serverProblem) = SyncProfile.ReadServer(server);
         var (root, folderProblem) = SyncProfile.ReadFolder(folder, places);
@@ -84,9 +87,9 @@ internal sealed partial class ProfileLinker(
             return (null, new LinkProblem(LinkProblemKind.RemoteFolderNotValid, remoteFolder));
         }
 
-        if (await FindTakenAsync(root, except: string.Empty, cancellationToken).ConfigureAwait(false) is { } taken)
+        if (await FindTakenAsync(root, except: string.Empty, cancellationToken).ConfigureAwait(false) is { } used)
         {
-            return (null, taken);
+            return (null, used);
         }
 
         if (File.Exists(places.ProfileFile(name)) && !await IsLeftoverAsync(name, cancellationToken).ConfigureAwait(false))
@@ -97,6 +100,16 @@ internal sealed partial class ProfileLinker(
         var password = askPassword();
         var profile = new SyncProfile(address, userName, root, Environment.MachineName);
         var wanted = profile with { RemoteFolder = await FindKnownAsync(profile, password, remote, cancellationToken).ConfigureAwait(false) };
+        if (taken is { Count: > 0 })
+        {
+            wanted = wanted with
+            {
+                ExcludedFolders = FolderPair.Merge([], [.. taken.SelectMany(choices => choices.Excluded)], []),
+                Filters = [.. taken.SelectMany(choices => choices.Filters).Distinct()],
+                ChoicesSeenAt = taken.Max(choices => choices.ChangedAt),
+            };
+        }
+
         if (await SetAsideAsync([name], null, wanted, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return (null, refused);
@@ -462,17 +475,17 @@ internal sealed partial class ProfileLinker(
     /// <param name="cancellationToken">Gives up the change.</param>
     /// <param name="filters">Patterns to add or to remove.</param>
     public async Task<LinkProblem?> ExcludeAsync(string name, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, CancellationToken cancellationToken, FilterChange? filters = null) =>
-        (await SaveChoicesAsync(name, leftOut, takenBack, filters, cancellationToken).ConfigureAwait(false)).Problem;
+        (await SaveChoicesAsync(name, leftOut, takenBack, filters, after => after, cancellationToken).ConfigureAwait(false)).Problem;
 
     /// <summary>
     /// The same, and tells what Tidhold still holds of what was just left out. Nothing for a share: its files are for its owner
     /// to sort.
     /// </summary>
     public async Task<(LinkProblem? Problem, LeftOutEntries Found)> ExcludeAndFindAsync(
-        string name, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters, CancellationToken cancellationToken)
+        string name, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters, CancellationToken cancellationToken, ChoicesDecision? decision = null)
     {
         // The link as it was read for the change: a round may have left out more since the user saw it.
-        var (problem, before, after) = await SaveChoicesAsync(name, leftOut, takenBack, filters, cancellationToken).ConfigureAwait(false);
+        var (problem, before, after) = await SaveChoicesAsync(name, leftOut, takenBack, filters, saved => decision?.Apply(saved) ?? saved, cancellationToken).ConfigureAwait(false);
         if (before is null || after is not { Share: null } || leftOut.Count + (filters?.Added.Count ?? 0) == 0)
         {
             return (problem, LeftOutEntries.None);
@@ -488,14 +501,14 @@ internal sealed partial class ProfileLinker(
     }
 
     private async Task<(LinkProblem? Problem, SyncProfile? Before, SyncProfile? After)> SaveChoicesAsync(
-        string name, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters, CancellationToken cancellationToken)
+        string name, IReadOnlyList<string> leftOut, IReadOnlyList<string> takenBack, FilterChange? filters, Func<SyncProfile, SyncProfile> complete, CancellationToken cancellationToken)
     {
         if (await LoadAsync(name, cancellationToken).ConfigureAwait(false) is not { HasFolder: true } profile)
         {
             return (new LinkProblem(LinkProblemKind.NotLinked, name), null, null);
         }
 
-        var wanted = profile with { ExcludedFolders = FolderPair.Merge(profile.ExcludedFolders, leftOut, takenBack), Filters = (filters ?? FilterChange.None).Apply(profile.Filters) };
+        var wanted = complete(profile with { ExcludedFolders = FolderPair.Merge(profile.ExcludedFolders, leftOut, takenBack), Filters = (filters ?? FilterChange.None).Apply(profile.Filters) });
         var problem = await KeepLeftOutAsync(name, wanted, profile.ExcludedFolders, profile.Filters, cancellationToken).ConfigureAwait(false);
         return problem is null ? (null, profile, wanted) : (problem, null, null);
     }
@@ -599,10 +612,10 @@ internal sealed partial class ProfileLinker(
             return (false, new LinkProblem(LinkProblemKind.InUse));
         }
 
-        await ForgetChoicesAsync(name, profile, cancellationToken).ConfigureAwait(false);
         bool isCleared;
         await using (alone.ConfigureAwait(false))
         {
+            await ForgetChoicesAsync(name, profile, cancellationToken).ConfigureAwait(false);
             isCleared = await PasswordStore.ClearAsync(state, name, cancellationToken).ConfigureAwait(false);
             File.Delete(places.ProfileFile(name));
             Forget(state, StateFiles.Delete);
@@ -653,6 +666,12 @@ internal sealed partial class ProfileLinker(
 
         var links = await SyncProfile.LoadAllAsync(places, cancellationToken).ConfigureAwait(false);
         var wanted = profile with { Folder = root, RemoteFolder = remote, Files = pair.Files, Filters = isForFiles ? [] : pair.Filters.Apply(profile.Filters) };
+        if (!string.Equals(remote, profile.RemoteFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            // What the other computers told, and what this one had in common with them, was about the other folder.
+            wanted = wanted with { Shared = null, ChoicesSeenAt = default };
+        }
+
         wanted = wanted with { HasSameChoices = pair.HasSameChoices ?? wanted.HasSameChoices, ChoicesSeenAt = pair.ChoicesSeenAt > wanted.ChoicesSeenAt ? pair.ChoicesSeenAt : wanted.ChoicesSeenAt };
         var met = links.FirstOrDefault(other => !string.Equals(other.Name, name, StringComparison.Ordinal) && ShareRemote(name, wanted, other.Name, other.Profile)).Profile;
         if (met is not null)

@@ -14,7 +14,7 @@ one left out, and the user had to type the same filters again.
 Each computer writes the exclusions and filters of a link on the server, for its account and that folder. A computer that
 links the same folder is offered those of the others before its first comparison, and the user takes all, some or none. A
 later change made elsewhere is told with a button. It is only applied alone when the user ticked "Keep the same exclusions
-on my computers", which is off at first: then the latest change wins, among the computers where it is ticked. The
+on my computers", which is off at first: then the latest change wins, among the computers where it is ticked. A computer that joins them adds its own list to theirs. The
 others go on with their own list, so a laptop with a small disk imposes nothing on a desktop.
 
 - One line for each link, under a random identifier and the name of the computer. It holds names of files, and only the
@@ -26,6 +26,10 @@ others go on with their own list, so a laptop with a small disk imposes nothing 
 - Leaving out more deletes nothing on either side, whoever decided it.
 - A computer that takes the list of another one tells it with the date of that change, not its own. Told late, after a lost
   connection, it cannot pass for newer than a change made meanwhile and undo it.
+- Joining keeps both lists. Replaced by the common one, the list of the computer would let files come back without a
+  question, all of them when the others leave nothing out.
+- The list of another computer is only taken if the link is still what it was when the list was read, and is written with its
+  origin in one step. A link that goes to another folder of Tidhold forgets what it had in common there.
 - The answers of the server are written in the profile under the same lock as the changes of the user. A link removed during
   an exchange would otherwise come back.
 

@@ -19,6 +19,9 @@ internal sealed record SyncResult(int Done, IReadOnlyList<SyncProblem> Problems,
     /// <summary>Files kept twice because both sides changed them. The user chooses.</summary>
     public IReadOnlyList<string> Conflicts { get; init; } = [];
 
+    /// <summary>Whether a folder or a file took another name because the server has something else under it.</summary>
+    public bool IsSetAside { get; init; }
+
     /// <summary>What waits for an answer, or null.</summary>
     public PendingDeletions? Pending { get; init; }
 
@@ -193,7 +196,7 @@ internal sealed partial class SyncRound(
 
         var comparing = clock.GetElapsedTime(started);
         var result = await RunMarkedAsync(plan, problems, cancellationToken).ConfigureAwait(false) with { Conflicts = conflicts, Comparing = comparing };
-        if (!plan.Any(operation => operation.Action == SyncAction.SetLocalAside))
+        if (!result.IsSetAside)
         {
             // What a folder set aside holds is seen under its new name by the next round, and was not asked about yet.
             EndFirst();
@@ -534,7 +537,7 @@ internal sealed partial class SyncRound(
 
     private async Task<SyncResult> RunPlanAsync(IReadOnlyList<SyncOperation> plan, List<SyncProblem> problems, CancellationToken cancellationToken)
     {
-        var (done, runAgain, isUploadLimit) = (0, false, false);
+        var (done, runAgain, isUploadLimit, isSetAside) = (0, false, false, false);
         foreach (var operation in plan)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -566,6 +569,7 @@ internal sealed partial class SyncRound(
                 }
 
                 // A conflict leaves a new file to send, and what moved meanwhile must be looked at again.
+                isSetAside |= succeeded && operation.Action == SyncAction.SetLocalAside;
                 runAgain |= !succeeded || operation.Action is SyncAction.Reconcile or SyncAction.SetLocalAside;
                 LogOperation(operation.Action, operation.Path, succeeded);
             }
@@ -582,7 +586,7 @@ internal sealed partial class SyncRound(
             }
         }
 
-        return new SyncResult(done, problems, 0, runAgain);
+        return new SyncResult(done, problems, 0, runAgain) { IsSetAside = isSetAside };
     }
 
     // Brings what is known of the server up to date: by its journal, or by a full listing at regular intervals and whenever

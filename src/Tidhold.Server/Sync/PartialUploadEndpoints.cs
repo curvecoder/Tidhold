@@ -66,15 +66,14 @@ internal static class PartialUploadEndpoints
             return Busy();
         }
 
-        var (count, pending, received) = await services.Store.PendingAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
+        var (count, pending) = await services.Store.PendingAsync(grant.OwnerId, context.RequestAborted).ConfigureAwait(false);
         if (count >= services.Sync.Value.MaximumPendingUploads)
         {
             return TypedResults.Problem(
                 "Finish or give up the uploads that wait before you begin another one.", statusCode: StatusCodes.Status429TooManyRequests, title: "Too many unfinished uploads.");
         }
 
-        // The uploads that wait will need their room too, or the last one would arrive whole only to be refused.
-        using var reservation = await services.Quotas.ReserveAsync(grant.OwnerId, size, context.RequestAborted, received, ReplacedBytes(grant) - pending).ConfigureAwait(false);
+        using var reservation = await services.Quotas.ReserveWholeAsync(grant.OwnerId, size, pending, ReplacedBytes(grant), context.RequestAborted).ConfigureAwait(false);
         if (FileEndpoints.CheckSize(size, services.Files.Value, SpaceOf(services, grant, reservation)) is { } tooLarge)
         {
             return tooLarge;
@@ -124,7 +123,7 @@ internal static class PartialUploadEndpoints
         }
 
         // Other files may have used the room since the upload began. The parts already here stay for another try.
-        using var reservation = await services.Quotas.ReserveAsync(grant.OwnerId, length, context.RequestAborted, upload.Received, ReplacedBytes(grant)).ConfigureAwait(false);
+        using var reservation = await services.Quotas.ReservePartAsync(grant.OwnerId, length, upload.Received, ReplacedBytes(grant), context.RequestAborted).ConfigureAwait(false);
         var space = SpaceOf(services, grant, reservation);
         if (upload.Received + length > space.QuotaBytes)
         {

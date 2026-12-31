@@ -288,7 +288,7 @@
     "otherFilters": "{0} filters",
     "takeOthers": "Use here too",
     "same": "Keep the same exclusions on my computers",
-    "sameDetail": "Applies to the computers where this box is ticked. If one already has it, its exclusions replace those of this folder. Then each change is made everywhere.",
+    "sameDetail": "For the computers where this box is ticked. Their exclusions and those of this folder are added together. After that, each change is made on all of them.",
     "offer": "{0}: {1}",
     "offerDetail": "Nothing changes on this computer unless you ask for it.",
     "offerSee": "View",

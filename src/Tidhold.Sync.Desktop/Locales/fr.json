@@ -288,7 +288,7 @@
     "otherFilters": "{0} filtres",
     "takeOthers": "Reprendre ici",
     "same": "Garder les mêmes exclusions sur mes ordinateurs",
-    "sameDetail": "Concerne les ordinateurs où cette case est cochée. Si elle l'est déjà sur l'un d'eux, ses exclusions remplacent celles de ce dossier. Ensuite, chaque changement est repris partout.",
+    "sameDetail": "Concerne les ordinateurs où cette case est cochée. Leurs exclusions et celles de ce dossier sont réunies. Ensuite, chaque changement est repris partout.",
     "offer": "{0} : {1}",
     "offerDetail": "Rien ne change sur cet ordinateur sans votre accord.",
     "offerSee": "Voir",

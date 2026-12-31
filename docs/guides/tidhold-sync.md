@@ -188,7 +188,7 @@ Nothing is taken from another computer without your agreement:
   it, and **Ignore** puts the message away until the next change.
 
 To stop choosing each time, tick **Keep the same exclusions on my computers** in **Folders > Change**, on each computer
-concerned. The first one gives its list, and the next ones replace theirs with it. After that, the last change made on one of
+concerned. Each computer adds its list to that of the others, and they all have the same one from then on. After that, the last change made on one of
 them is made on the others within a quarter of an hour. A computer where the box is not ticked keeps its own list. A laptop
 with a small disk can therefore leave out more than the others.
 

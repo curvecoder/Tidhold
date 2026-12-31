@@ -71,14 +71,19 @@ public sealed class ChoicesStepTests
         step.Offers.Should().BeEmpty();
     }
 
-    // The box was just ticked here: the common list is there already, and this computer joins it rather than replacing it.
+    // The box was just ticked here: the common list is there already. What this computer leaves out joins it, or its files
+    // would come back without a question.
     [Fact]
     public void Of_WhenTheBoxWasJustTicked_JoinsTheOthersEvenIfTheirChangeIsOlder()
     {
         var step = ChoicesStep.Of(Link with { HasSameChoices = true }, [Choices(Own, 2, "old"), Choices(Other, 1, "cache") with { IsCommon = true }]);
 
-        (step.Follow?.Excluded ?? []).Should().Equal("cache");
+        (step.Follow?.Excluded ?? []).Should().Equal("old", "cache");
     }
+
+    [Fact]
+    public void Of_WhenTheOthersLeaveNothingOut_KeepsItsOwnListWhenItJoins() =>
+        ChoicesStep.Of(Link with { HasSameChoices = true }, [Choices(Own, 0, "old"), Choices(Other, 1) with { IsCommon = true }]).Follow.Should().BeNull();
 
     [Fact]
     public void Of_WhenTheLinkIsOfFiles_DoesNothing() =>

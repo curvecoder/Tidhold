@@ -30,7 +30,8 @@ internal sealed record ComputerChoices(Guid Id, string Computer, bool IsCommon, 
 /// <summary>What a link does with the choices of the other computers.</summary>
 /// <param name="Follow">Choices to take instead of its own, or null.</param>
 /// <param name="Offers">Choices to tell the user of, without what the link has already.</param>
-internal sealed record ChoicesStep(ComputerChoices? Follow, IReadOnlyList<ComputerChoices> Offers)
+/// <param name="IsJoining">Whether the choices to take hold those of the link too, which the others do not have yet.</param>
+internal sealed record ChoicesStep(ComputerChoices? Follow, IReadOnlyList<ComputerChoices> Offers, bool IsJoining = false)
 {
     public static readonly ChoicesStep None = new(null, []);
 
@@ -48,23 +49,38 @@ internal sealed record ChoicesStep(ComputerChoices? Follow, IReadOnlyList<Comput
         var others = known.Where(choices => choices.Id != own.ChoicesId).ToList();
         if (own.HasSameChoices)
         {
-            return new ChoicesStep(FindToFollow(own, others), []);
+            return FindToFollow(own, others);
         }
 
         return new ChoicesStep(null, [.. others.Where(choices => choices.ChangedAt > own.ChoicesSeenAt).Select(choices => choices.Beyond(own.ExcludedFolders, own.Filters)).Where(choices => !choices.IsEmpty)]);
     }
 
-    private static ComputerChoices? FindToFollow(SyncProfile own, List<ComputerChoices> others)
+    private static ChoicesStep FindToFollow(SyncProfile own, List<ComputerChoices> others)
     {
-        var latest = others.Where(choices => choices.IsCommon).MaxBy(choices => choices.ChangedAt);
-        if (latest is null || latest.IsSameAs(own))
+        if (others.Where(choices => choices.IsCommon).MaxBy(choices => choices.ChangedAt) is not { } latest || latest.IsSameAs(own))
         {
-            return null;
+            return None;
         }
 
-        // Before it was one of them, what this computer left out was its own affair. Since then, its last change counts too.
-        return own.Shared is not { IsCommon: true } shared || (shared.IsOf(own) && latest.ChangedAt > shared.ChangedAt) ? latest : null;
+        if (own.Shared is { IsCommon: true } shared)
+        {
+            // What the user changed here since is told first.
+            return shared.IsOf(own) && latest.ChangedAt > shared.ChangedAt ? new ChoicesStep(latest, []) : None;
+        }
+
+        // It was not one of them until now. Without its own list, files it left out would come back without a question.
+        var both = latest with { Excluded = FolderPair.Merge(own.ExcludedFolders, latest.Excluded, []), Filters = [.. own.Filters.Union(latest.Filters)] };
+        return both.IsSameAs(own) ? None : new ChoicesStep(both, [], IsJoining: true);
     }
+}
+
+/// <summary>What the user decided about the exclusions of the other computers.</summary>
+/// <param name="SeenAt">The last change the user looked at.</param>
+/// <param name="HasSame">Whether the link leaves out the same as they do, or null to leave that as it is.</param>
+internal sealed record ChoicesDecision(DateTimeOffset SeenAt, bool? HasSame)
+{
+    public SyncProfile Apply(SyncProfile profile) =>
+        profile with { ChoicesSeenAt = SeenAt > profile.ChoicesSeenAt ? SeenAt : profile.ChoicesSeenAt, HasSameChoices = HasSame ?? profile.HasSameChoices };
 }
 
 /// <summary>
@@ -77,6 +93,11 @@ internal sealed record ChoicesStep(ComputerChoices? Follow, IReadOnlyList<Comput
 internal sealed record SharedChoices(string Digest, DateTimeOffset ChangedAt, bool IsCommon)
 {
     public static SharedChoices Of(SyncProfile profile, DateTimeOffset changedAt) => new(DigestOf(profile), changedAt, profile.HasSameChoices);
+
+    /// <summary>Whether a link is still as it was: about the same folder, with the same exclusions and the same decision.</summary>
+    public static bool IsUnchanged(SyncProfile before, SyncProfile now) =>
+        now.HasFolder && now.ChoicesId == before.ChoicesId && now.Share == before.Share && now.HasSameChoices == before.HasSameChoices
+        && string.Equals(now.RemoteFolder, before.RemoteFolder, StringComparison.Ordinal) && string.Equals(DigestOf(now), DigestOf(before), StringComparison.Ordinal);
 
     public bool IsOf(SyncProfile profile) => string.Equals(Digest, DigestOf(profile), StringComparison.Ordinal);
 

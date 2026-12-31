@@ -184,6 +184,48 @@ public sealed class PartialUploadTests
         response.StatusCode.Should().Be(HttpStatusCode.InsufficientStorage);
     }
 
+    // The part under way is already in what the first upload will take.
+    [Fact]
+    public async Task Begin_WhenAPartOfAnotherUploadIsArriving_CountsItOnce()
+    {
+        using var factory = WithQuota(100);
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        var id = await BeginAsync(client, "a", 60);
+        var goOn = new TaskCompletionSource();
+
+        // A client that follows redirections reads the whole body before it sends anything.
+        using var direct = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = false, AllowAutoRedirect = false });
+        direct.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+        var part = SendHeldAsync(direct, id, new HeldContent(new byte[32], goOn.Task));
+        await UntilHeldAsync(factory, 32);
+
+        using var response = await client.PostAsync("/dav-sync/uploads?path=b&size=20", content: null, Token);
+        using var tooLarge = await client.PostAsync("/dav-sync/uploads?path=c&size=30", content: null, Token);
+        goOn.SetResult();
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        tooLarge.StatusCode.Should().Be(HttpStatusCode.InsufficientStorage);
+        (await part).Should().Be(HttpStatusCode.OK);
+    }
+
+    // The server stopped once the file was in its place, and before the upload was forgotten.
+    [Fact]
+    public async Task PurgeExpired_WhenTheFileOfAnUploadIsGone_FreesItsPlaceAtOnce()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        using var client = await DeviceAsync(factory, ana, "ana", "PC");
+        await PartAsync(client, await BeginAsync(client, "published", 5), 0, "hello");
+        File.Delete(Waiting(factory).Single());
+        var begun = await BeginAsync(client, "begun", 5);
+        using var scope = factory.Services.CreateScope();
+
+        await scope.ServiceProvider.GetRequiredService<PartialUploadStore>().PurgeExpiredAsync(Token);
+
+        (await scope.ServiceProvider.GetRequiredService<TidholdDbContext>().PartialUploads.Select(upload => upload.Id).ToListAsync(Token)).Should().Equal(begun);
+    }
+
     // What waits takes room on the disk as any other file does.
     [Fact]
     public async Task Upload_WhenAnUnfinishedOneFillsTheQuota_IsRefusedUntilItIsGivenUp()
@@ -479,6 +521,55 @@ public sealed class PartialUploadTests
 
         waited.Should().BeTrue();
         response.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    // Held bytes are only seen from what another upload would have left.
+    private static async Task UntilHeldAsync(TidholdServerFactory factory, long bytes)
+    {
+        using var scope = factory.Services.CreateScope();
+        var owner = await scope.ServiceProvider.GetRequiredService<TidholdDbContext>().Users.Where(user => user.UserName == "ana").Select(user => user.Id).SingleAsync(Token);
+        var cache = factory.Services.GetRequiredService<StorageUsageCache>();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            using (var probe = cache.Reserve(owner, 1000, 0))
+            {
+                if (probe.RemainingBytes == 1000 - bytes)
+                {
+                    return;
+                }
+            }
+
+            await Task.Delay(20, limit.Token);
+        }
+    }
+
+    private static async Task<HttpStatusCode> SendHeldAsync(HttpClient client, Guid id, HeldContent content)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/dav-sync/uploads/{id}?offset=0") { Content = content };
+        request.Headers.Add("Tidhold-Sha256", Convert.ToBase64String(SHA256.HashData(content.Bytes)));
+        using var response = await client.SendAsync(request, Token);
+        return response.StatusCode;
+    }
+
+    /// <summary>A body that only leaves once it is told to.</summary>
+    private sealed class HeldContent(byte[] bytes, Task goOn) : HttpContent
+    {
+        public byte[] Bytes => bytes;
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            await stream.FlushAsync();
+            await goOn;
+            await stream.WriteAsync(bytes);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = bytes.Length;
+            return true;
+        }
     }
 
     private static string OnDisk(TidholdServerFactory factory, string name) => Directory.EnumerateFiles(factory.DataDirectory, name, SearchOption.AllDirectories).Single();
