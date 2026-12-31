@@ -659,3 +659,9 @@
   - A link removed during an exchange left its list on the server for a year.
   - Quota: a part under way was counted twice when another upload began, and an upload published just before a stop of the server used its place for three days.
 - Set aside: copies made by computers in different time zones may be put in the wrong order. An upload counts twice for a few milliseconds when it is published.
+- Checks: `verify.ps1` green with the Quality Gate PASSED (4199 tests and 149 in a browser), synchronisation tests green under Linux.
+- Trials of the archives: fresh install, update from 0.20.0 and rollback in Debian and in an unprivileged Proxmox container, Office previews and restart button included.
+- The real window on two simulated computers under Linux: seven conflicts settled at once, except the one changed after the question, and the exclusions of both added together. "Tidhold is right" was tried with the command.
+- Security scans: ZAP, Nuclei, Schemathesis and 36,970 WebDAV requests, nothing medium or above. Semgrep and CodeQL again after the fixes: no open result.
+- Not run: the Windows window of 0.21.0 and the arm64 archives.
+- To correct: the texts of Tidhold Sync use the plural for a single conflict or file.
