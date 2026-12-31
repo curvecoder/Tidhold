@@ -169,7 +169,7 @@ internal sealed partial class SyncRound(
         await server.GiveUpUploadsAsync(path => _listing.Find(path) is null, cancellationToken).ConfigureAwait(false);
         var sides = await Sides.ReadAsync(_listing.Held, otherDisks, access.IsReadOnly, cancellationToken).ConfigureAwait(false);
         var (snapshot, conflicts) = (sides.Snapshot, sides.Conflicts);
-        snapshot = snapshot with { Locked = access.IsReadOnly ? LockedFolders.None : access.Locked };
+        snapshot = snapshot with { Locked = access.IsReadOnly ? LockedFolders.None : access.Locked, IsServerRight = database.First != FirstComparison.KeepsBoth };
         if (await GiveNamesBackAsync(snapshot, cancellationToken).ConfigureAwait(false) is { } named)
         {
             return Settle(named with { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
@@ -177,7 +177,8 @@ internal sealed partial class SyncRound(
 
         var (plan, unsent) = SplitUnsent(SyncPlanner.Plan(snapshot), access);
         _open.Clear();
-        if ((await FindPendingRestoresAsync(answer, plan, sides, cancellationToken).ConfigureAwait(false)
+        if ((await FindOnlyHereAsync(answer, plan, snapshot, cancellationToken).ConfigureAwait(false)
+            ?? await FindPendingRestoresAsync(answer, plan, sides, cancellationToken).ConfigureAwait(false)
             ?? await FindPendingAsync(answer, plan, sides, cancellationToken).ConfigureAwait(false)) is { } pending)
         {
             return Settle(pending with { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
@@ -186,11 +187,18 @@ internal sealed partial class SyncRound(
         var problems = FindProblems(snapshot, unsent);
         if (plan.Count == 0)
         {
+            EndFirst();
             return Settle(new SyncResult(0, problems, 0, RunAgain: false) { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
         }
 
         var comparing = clock.GetElapsedTime(started);
         var result = await RunMarkedAsync(plan, problems, cancellationToken).ConfigureAwait(false) with { Conflicts = conflicts, Comparing = comparing };
+        if (!plan.Any(operation => operation.Action == SyncAction.SetLocalAside))
+        {
+            // What a folder set aside holds is seen under its new name by the next round, and was not asked about yet.
+            EndFirst();
+        }
+
         return Settle(result, access, isUnfinished: result.Done < plan.Count);
     }
 
@@ -331,6 +339,43 @@ internal sealed partial class SyncRound(
         return (received, [.. plan.Where(operation => operation.Action == SyncAction.Upload).Select(operation => operation.Path)]);
     }
 
+    // A plan ran to its end. What failed is an ordinary file from now on: a lasting failure must not decide of later conflicts.
+    private void EndFirst()
+    {
+        if (database.First != FirstComparison.KeepsBoth)
+        {
+            database.First = FirstComparison.KeepsBoth;
+        }
+    }
+
+    // The files only this computer had when the folder was linked, and Tidhold is right (ADR 0079). Null when nothing is asked.
+    private async Task<SyncResult?> FindOnlyHereAsync(DeletionAnswer? answer, IReadOnlyList<SyncOperation> plan, SyncSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        if (database.First != FirstComparison.ServerIsRight || PendingDeletions.OfOnlyHere(plan, snapshot, folder, settings.MaximumPlacesLeftOut) is not { } pending)
+        {
+            return null;
+        }
+
+        if (answer?.Covers(pending) == true)
+        {
+            switch (answer.Choice)
+            {
+                case DeletionChoice.DeleteToo:
+                    // Alone: what could not go is asked about again, rather than sent by the rest of the plan.
+                    List<SyncOperation> trashed = [.. SyncPlanner.Plan(snapshot with { IsOnlyHereDeleted = true }).Where(operation => SyncPlanner.IsDeletion(operation) && !snapshot.Agreed.ContainsKey(operation.Path))];
+                    return await RunMarkedAsync(trashed, [], cancellationToken).ConfigureAwait(false) with { RunAgain = true };
+                case DeletionChoice.PutBack:
+                    database.First = FirstComparison.ServerIsRightAndRestIsSent;
+                    return null;
+                case DeletionChoice.LeaveOut when await SettleAsync(answer.Choice, pending, cancellationToken).ConfigureAwait(false):
+                    return new SyncResult(0, [], 0, RunAgain: true);
+            }
+        }
+
+        LogOnlyHere(pending.Count);
+        return new SyncResult(0, [], pending.Count, RunAgain: false) { Pending = pending };
+    }
+
     // Protected names written in another case, before anything else is decided about them. Null when there are none.
     private async Task<SyncResult?> GiveNamesBackAsync(SyncSnapshot snapshot, CancellationToken cancellationToken)
     {
@@ -380,7 +425,7 @@ internal sealed partial class SyncRound(
     private async Task<SyncResult?> FindPendingAsync(DeletionAnswer? answer, IReadOnlyList<SyncOperation> plan, ComparedSides sides, CancellationToken cancellationToken)
     {
         var deletions = plan.Where(SyncPlanner.IsDeletion).ToList();
-        answer = answer is { IsProtected: true } ? null : answer;
+        answer = answer is { Kind: not PendingKind.Deletions } ? null : answer;
         if (deletions.Count == 0)
         {
             return null;
@@ -729,6 +774,9 @@ internal sealed partial class SyncRound(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} deletions wait for an agreement. Nothing was changed.")]
     private partial void LogTooManyDeletions(int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} files are only on this computer. They wait for an answer, and nothing was changed.")]
+    private partial void LogOnlyHere(int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} files of protected folders were changed or deleted here. They wait for an answer, and nothing was changed.")]
     private partial void LogTooManyRestores(int count);

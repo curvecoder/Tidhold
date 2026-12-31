@@ -95,7 +95,7 @@ public sealed class DavAuthorizationTests
             $"/dav-shares/{estate.ShareId}/{OwnerEstate.SharedFile}",
             $"/dav-shares/{estate.FileShareId}/",
             "/dav-sync/shares",
-            .. new[] { "space", "tree", "changes?since=0", "entry?path=" + OwnerEstate.SharedFile, "digests?path=" + OwnerEstate.SharedFile, "events" }.SelectMany(route => new[] { $"/dav-sync/shares/{estate.ShareId}/{route}", $"/dav-sync/shares/{estate.FileShareId}/{route}" }),
+            .. new[] { "space", "tree", "changes?since=0", "entry?path=" + OwnerEstate.SharedFile, "digests?path=" + OwnerEstate.SharedFile, "events", "choices" }.SelectMany(route => new[] { $"/dav-sync/shares/{estate.ShareId}/{route}", $"/dav-sync/shares/{estate.FileShareId}/{route}" }),
             $"/dav-shares/%2e%2e/dav/%2e%2e/{home}/{OwnerEstate.PrivateFile}",
             estate.CalendarHref,
             estate.AddressBookHref,

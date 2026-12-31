@@ -4,6 +4,7 @@ using Tidhold.Sync.Desktop.Icons;
 using Tidhold.Sync.Desktop.Link;
 using Tidhold.Sync.Desktop.Texts;
 using Tidhold.Sync.Profiles;
+using Tidhold.Sync.Rounds;
 
 namespace Tidhold.Sync.Desktop.Features.Folders;
 
@@ -62,6 +63,25 @@ public sealed partial class FoldersViewModel : ObservableObject
 
     public bool HasLeftover => Leftover is not null;
 
+    /// <summary>The folder that has the name of another computer, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTaken), nameof(TakenText))]
+    public partial FolderRow? Taken { get; private set; }
+
+    public bool HasTaken => Taken is not null;
+
+    public string TakenText => UserText.Of("folders.taken", Taken?.Folder ?? string.Empty);
+
+    /// <summary>The folder of which another computer leaves out something else since the user last looked, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOffer))]
+    public partial FolderRow? Offered { get; private set; }
+
+    public bool HasOffer => Offered is not null;
+
+    [ObservableProperty]
+    public partial string OfferText { get; private set; } = string.Empty;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNotice))]
     public partial string Notice { get; private set; } = string.Empty;
@@ -82,7 +102,16 @@ public sealed partial class FoldersViewModel : ObservableObject
             Rows = rows;
         }
 
+        Taken = Rows.FirstOrDefault(row => _host.Links.Any(link => link.Status?.State == SyncState.FolderOfAnother && string.Equals(link.Name, row.Link, StringComparison.Ordinal)));
+        ShowOffer();
         ShowProgress();
+    }
+
+    private void ShowOffer()
+    {
+        var link = _host.Links.FirstOrDefault(link => link.Offers.Count > 0);
+        Offered = link is null ? null : Rows.FirstOrDefault(row => string.Equals(row.Link, link.Name, StringComparison.Ordinal));
+        OfferText = link is null ? string.Empty : UserText.Of("folders.offer", Offered?.Name ?? string.Empty, string.Join(" ", link.Offers.Select(offer => new OtherChoicesRow(offer).Text)));
     }
 
     internal void ShowProgress()
@@ -129,6 +158,16 @@ public sealed partial class FoldersViewModel : ObservableObject
 
     [RelayCommand]
     private Task OpenAsync(FolderRow row) => _desk.OpenFolderAsync(row.Folder);
+
+    [RelayCommand]
+    private Task TakeBackAsync() => Taken is { } row ? _host.TakeFolderBackAsync(row.Link) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task SeeOfferAsync() => Offered is { } row ? ChangeAsync(row) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task IgnoreOfferAsync() =>
+        Offered is { } row && Find(row) is { Offers: { Count: > 0 } offers } ? _host.KeepChoicesAsync(row.Link, offers.Max(offer => offer.ChangedAt), hasSame: null) : Task.CompletedTask;
 
     [RelayCommand]
     private void AskToRemove(FolderRow row) => (Removing, Notice) = (row, string.Empty);

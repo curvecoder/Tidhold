@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Remote;
 using Tidhold.Sync.Rounds;
@@ -163,6 +164,32 @@ public sealed class SyncRunnerTests
         await stop.CancelAsync();
         await Task.WhenAny(running);
         fixture.Server.Entries.Keys.Should().BeEquivalentTo("a", "b");
+    }
+
+    // Another synchronisation program copied the whole folder, with the name another computer had given to its own.
+    [Theory]
+    [InlineData("0123456789abcdef0123456789abcdef", nameof(SyncState.FolderOfAnother))]
+    [InlineData(null, nameof(SyncState.FolderUnavailable))]
+    public async Task RunOnce_WhenTheFolderHasAnotherName_TellsWhetherAnotherComputerGaveIt(string? identity, string expected)
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a", "one");
+        await fixture.RunAsync();
+        var file = Path.Combine(fixture.Root, SyncFolder.OwnFolderName, "folder-id");
+        if (identity is null)
+        {
+            File.Delete(file);
+        }
+        else
+        {
+            await File.WriteAllTextAsync(file, identity, Token);
+        }
+
+        SyncStatus? last = null;
+        await Runner(fixture, status => last = status).RunOnceAsync(Token);
+
+        (last?.State.ToString()).Should().Be(expected);
+        fixture.Server.Entries.Should().ContainKey("a");
     }
 
     // A comparison that takes long is not started again at each change, unless the user asks for it.

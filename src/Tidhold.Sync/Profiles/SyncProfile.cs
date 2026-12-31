@@ -49,6 +49,18 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
     /// <summary>Patterns of the files and folders the user leaves out, wherever they are (ADR 0069).</summary>
     public IReadOnlyList<ExclusionFilter> Filters { get; init; } = [];
 
+    /// <summary>Under which number the other computers of the account find what this link leaves out (ADR 0080). Empty until it is told.</summary>
+    public Guid ChoicesId { get; init; }
+
+    /// <summary>What it last had in common with the server, or null before the first exchange.</summary>
+    public SharedChoices? Shared { get; init; }
+
+    /// <summary>Whether the link leaves out the same as those of the other computers that say so too.</summary>
+    public bool HasSameChoices { get; init; }
+
+    /// <summary>The last change made on another computer that the user looked at, by the clock of the server.</summary>
+    public DateTimeOffset ChoicesSeenAt { get; init; }
+
     /// <summary>Files left alone that the user no longer wants to be told of (ADR 0070).</summary>
     public IReadOnlyList<IgnoredProblem> Ignored { get; init; } = [];
 

@@ -236,6 +236,13 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
         return identity;
     }
 
+    /// <summary>Gives the folder back a name it had.</summary>
+    public void WriteIdentity(string identity)
+    {
+        RefuseLink(OwnFolder);
+        File.WriteAllText(Path.Combine(OwnFolder, IdentityFile), identity);
+    }
+
     public string FullPathOf(string path) =>
         names.CanHold(path) ? Path.Combine([Root, .. path.Split('/')]) : throw new SyncException($"The name {path} cannot be used on this computer.");
 
@@ -460,6 +467,13 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
         }
 
         return Path.Exists(FullPathOf(original)) && MoveToTrash(path, stamp);
+    }
+
+    /// <summary>Whether the copy of a conflict or its original was written after a moment. A date to come tells nothing.</summary>
+    public bool IsConflictWrittenSince(string path, DateTimeOffset seen)
+    {
+        var now = clock.GetUtcNow();
+        return new[] { path, FindOriginal(path) }.OfType<string>().Any(file => new FileInfo(FullPathOf(file)) is { Exists: true } found && found.LastWriteTimeUtc > seen.UtcDateTime && found.LastWriteTimeUtc <= now.UtcDateTime);
     }
 
     // The name before the conflict, found beside the copy when it had to be shortened. Null when several files may be the

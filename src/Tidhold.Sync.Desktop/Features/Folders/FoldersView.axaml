@@ -34,6 +34,29 @@
 
                 <ContentControl IsVisible="{Binding HasLeftover}" Content="{Binding Leftover}" />
 
+                <Border Classes="card" IsVisible="{Binding HasTaken}" Padding="16,12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Classes="strong" Text="{Binding TakenText}" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted small" Text="{DynamicResource folders.takenDetail}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center" Command="{Binding TakeBackCommand}" Content="{DynamicResource folders.takeBack}" />
+                    </Grid>
+                </Border>
+
+                <Border Classes="card" IsVisible="{Binding HasOffer}" Padding="16,12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Classes="strong" Text="{Binding OfferText}" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted small" Text="{DynamicResource folders.offerDetail}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Classes="secondary" Command="{Binding IgnoreOfferCommand}" Content="{DynamicResource folders.offerIgnore}" />
+                            <Button Classes="primary" Command="{Binding SeeOfferCommand}" Content="{DynamicResource folders.offerSee}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
                 <Border Classes="card" IsVisible="{Binding IsConfirming}" Padding="16,12">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <StackPanel VerticalAlignment="Center">

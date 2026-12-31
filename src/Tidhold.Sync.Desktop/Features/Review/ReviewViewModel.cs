@@ -85,6 +85,9 @@ public sealed record DeletionRow(string Link, int Count, string Text, string Fol
     /// <summary>Whether they can be deleted on the other side too. Tidhold keeps the files of a protected folder.</summary>
     public bool CanDelete => Pending is not { IsProtected: true };
 
+    /// <summary>Text of the button that deletes them on the other side.</summary>
+    public string Agree { get; init; } = string.Empty;
+
     public IconKind Icon => CanDelete ? IconKind.Trash : IconKind.Folder;
 
     /// <summary>What becomes of the answer, or null as long as there is none.</summary>
@@ -152,8 +155,9 @@ public sealed partial class ReviewViewModel : ObservableObject
         // Nothing waits for a link that is paused. While a round runs, the list of the last one stays.
         var waiting = _host.Links.Where(link => link.Settled is not null).Select(link => (Link: link, Status: link.Settled ?? throw new InvalidOperationException("Only settled links are kept."))).ToList();
         Replace(Deletions, waiting.Where(each => each.Status.Deletions > 0).Select(each => Known(RowOf(each.Link, each.Status))));
-        Replace(Conflicts, waiting.SelectMany(each => each.Status.Conflicts.Where(path => !IsDecided(each.Link, each.Status, path)).Select(path => RowOf(each.Link, path) with { IsLocked = each.Status.Locked.Holds(path) })));
+        Replace(Conflicts, waiting.SelectMany(each => ConflictsOf(each.Link, each.Status).Where(path => !IsDecided(each.Link, each.Status, path)).Select(path => RowOf(each.Link, path) with { IsLocked = each.Status.Locked.Holds(path) })));
         ShowProblems(waiting);
+        ShowScopes();
         Notice = waiting.Count > 0 ? Notice : string.Empty;
         OnPropertyChanged(string.Empty);
     }
@@ -175,6 +179,9 @@ public sealed partial class ReviewViewModel : ObservableObject
 
     [RelayCommand]
     private Task KeepOriginalAsync(ConflictRow row) => EndAsync(row, keepCopy: false);
+
+    [RelayCommand]
+    private Task KeepBothAsync(ConflictRow row) => TellFailureAsync(() => _host.IgnoreAsync(row.Link, [IgnoredProblem.OfConflict(row.Path)]));
 
     [RelayCommand]
     private Task ShowInFolderAsync(ConflictRow row) => Find(row.Link) is { Profile: var profile }
@@ -201,12 +208,12 @@ public sealed partial class ReviewViewModel : ObservableObject
     private bool IsDecided(ISyncLink link, SyncStatus status, string path) =>
         _decided.TryGetValue(link.Name, out var decided) && ReferenceEquals(decided.Status, status) && decided.Paths.Contains(path);
 
-    private void Decide(string name, string path)
+    private void Decide(string name, params IEnumerable<string> ended)
     {
         if (Find(name)?.Settled is { } status)
         {
             var paths = _decided.TryGetValue(name, out var decided) && ReferenceEquals(decided.Status, status) ? decided.Paths : new HashSet<string>(StringComparer.Ordinal);
-            paths.Add(path);
+            paths.UnionWith(ended);
             _decided[name] = (status, paths);
         }
 
@@ -249,15 +256,18 @@ public sealed partial class ReviewViewModel : ObservableObject
             UserText.Of((status.Pending, link.Answering) switch
             {
                 ({ IsProtected: true }, _) => "review.protected",
+                ({ Kind: PendingKind.OnlyHere }, _) => "review.onlyHere",
                 (_, null) => "review.deletions",
                 _ => "review.deletionsAnswered",
-            }, status.Deletions),
+            }, status.Deletions, UserText.OfSize(status.Pending?.Bytes ?? 0)),
             _host.Links.Count > 1 ? link.Profile.Folder : string.Empty,
             places,
             UserText.Of((status.Pending, isAgain) switch
             {
                 ({ IsProtected: true }, true) => "review.protectedAgain",
                 ({ IsProtected: true }, _) => "review.protectedDetail",
+                ({ Kind: PendingKind.OnlyHere }, true) => "review.onlyHereAgain",
+                ({ Kind: PendingKind.OnlyHere }, _) => "review.onlyHereDetail",
                 (_, true) => "review.askedAgain",
                 _ => "review.deletionsDetail",
             }),
@@ -266,6 +276,7 @@ public sealed partial class ReviewViewModel : ObservableObject
             status.Pending is { CanLeaveOut: true })
         {
             Pending = status.Pending,
+            Agree = UserText.Of(status.Pending is { Kind: PendingKind.OnlyHere } ? "review.agreeOnlyHere" : "review.agree"),
             IsAgain = isAgain,
             Work = WorkOf(link),
         };
@@ -299,6 +310,7 @@ public sealed partial class ReviewViewModel : ObservableObject
     private static (string Lost, string PutBack, string LeaveOut) TextsOf(PendingDeletions? pending) => pending switch
     {
         { IsProtected: true } => ("review.protectedPlaces", "review.putBackProtected", "review.leaveOutProtected"),
+        { Kind: PendingKind.OnlyHere } => ("review.onlyHerePlaces", "review.putBackOnlyHere", "review.leaveOutOnlyHere"),
         { LostInTidhold: var lost } when lost == pending.Count => ("review.lostInTidhold", "review.putBackInTidhold", "review.leaveOutInTidhold"),
         { LostInTidhold: 0 } => ("review.lostHere", "review.putBackHere", "review.leaveOutHere"),
         _ => ("review.lostBoth", "review.putBackBoth", "review.leaveOutBoth"),

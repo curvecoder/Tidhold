@@ -22,6 +22,9 @@ public sealed partial class ProgressViewModel : ObservableObject
     [ObservableProperty]
     public partial string Pace { get; private set; } = string.Empty;
 
+    /// <summary>Whether files are sent or received, and not only compared.</summary>
+    internal bool IsCopying { get; private set; }
+
     /// <summary>A line for each folder that moves files.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<ProgressLine> Lines { get; private set; } = [];
@@ -33,8 +36,9 @@ public sealed partial class ProgressViewModel : ObservableObject
     {
         var total = AllLinks.Total([.. moving.Select(pair => pair.Progress)]);
         Percent = PercentOf(total);
+        IsCopying = total.FilesTotal > 0;
         Files = FilesOf(total);
-        Volume = UserText.Of("progress.volume", UserText.OfSize(total.BytesDone), UserText.OfSize(total.BytesTotal));
+        Volume = VolumeOf(total);
         var speed = total.BytesPerSecond > 0 ? UserText.Of("progress.speed", UserText.OfSize(total.BytesPerSecond)) : string.Empty;
         Pace = total.Remaining is { } remaining ? $"{speed}, {UserText.OfRemaining(remaining)}" : speed;
 
@@ -51,11 +55,30 @@ public sealed partial class ProgressViewModel : ObservableObject
         }
     }
 
-    // Many small files weigh little: with the bytes alone, the bar would stand still while they go.
-    internal static double PercentOf(SyncProgress progress) =>
-        progress.BytesTotal > 0 ? Share(progress.BytesDone, progress.BytesTotal) : Share(progress.FilesDone, progress.FilesTotal);
+    private static string VolumeOf(SyncProgress progress)
+    {
+        if (progress.FilesTotal == 0)
+        {
+            return string.Empty;
+        }
 
-    internal static string FilesOf(SyncProgress progress) => UserText.Of("progress.files", progress.FilesDone, progress.FilesTotal);
+        var volume = UserText.Of("progress.volume", UserText.OfSize(progress.BytesDone), UserText.OfSize(progress.BytesTotal));
+        var left = progress.ComparedTotal - progress.ComparedDone;
+        return left > 0 ? $"{volume}, {UserText.Of("progress.toCompare", left)}" : volume;
+    }
+
+    // Many small files weigh little: with the bytes alone, the bar would stand still while they go.
+    // What is compared has no bytes to count.
+    internal static double PercentOf(SyncProgress progress) => progress switch
+    {
+        { ComparedTotal: > 0 } => Share(progress.FilesDone + progress.ComparedDone, progress.FilesTotal + progress.ComparedTotal),
+        { BytesTotal: > 0 } => Share(progress.BytesDone, progress.BytesTotal),
+        _ => Share(progress.FilesDone, progress.FilesTotal),
+    };
+
+    internal static string FilesOf(SyncProgress progress) => progress.FilesTotal == 0
+        ? UserText.Of("progress.compared", progress.ComparedDone, progress.ComparedTotal)
+        : UserText.Of("progress.files", progress.FilesDone, progress.FilesTotal);
 
     internal static double Share(long done, long total) => total > 0 ? 100.0 * done / total : 0;
 }

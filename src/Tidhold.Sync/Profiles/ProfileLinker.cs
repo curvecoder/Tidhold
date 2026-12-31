@@ -27,8 +27,17 @@ internal sealed record FolderPair(string Folder, string RemoteFolder, IReadOnlyL
     /// <summary>Patterns of what to leave out, beside those the link has, or no longer.</summary>
     public FilterChange Filters { get; init; } = FilterChange.None;
 
+    /// <summary>The last change of the other computers the user looked at.</summary>
+    public DateTimeOffset ChoicesSeenAt { get; init; }
+
+    /// <summary>Whether to leave out the same as the other computers that say so, or null for no change.</summary>
+    public bool? HasSameChoices { get; init; }
+
     /// <summary>What someone shares with the account, or null for its own files. Only told when the link is made.</summary>
     public RemoteShare? Share { get; init; }
+
+    /// <summary>Who is right about the files the folder already holds. Only told when both sides are compared for the first time.</summary>
+    public FirstComparison First { get; init; }
 
     /// <summary>
     /// The choices of a link once the user changed some. A round may have left out more since they were shown, which a whole
@@ -61,7 +70,7 @@ internal sealed partial class ProfileLinker(
     /// <param name="cancellationToken">Gives up the attempt.</param>
     /// <param name="remoteFolder">The only folder of Tidhold to follow, or empty for everything.</param>
     public async Task<(ProfileLink? Link, LinkProblem? Problem)> ConnectAsync(
-        string name, string server, string userName, string folder, Func<string> askPassword, CancellationToken cancellationToken, string remoteFolder = "")
+        string name, string server, string userName, string folder, Func<string> askPassword, CancellationToken cancellationToken, string remoteFolder = "", FirstComparison first = FirstComparison.KeepsBoth)
     {
         var (address, serverProblem) = SyncProfile.ReadServer(server);
         var (root, folderProblem) = SyncProfile.ReadFolder(folder, places);
@@ -93,7 +102,7 @@ internal sealed partial class ProfileLinker(
             return (null, refused);
         }
 
-        return await JoinAsync(name, wanted, password, cancellationToken).ConfigureAwait(false);
+        return await JoinAsync(name, wanted, password, first, cancellationToken).ConfigureAwait(false);
     }
 
     // An account whose folders are all gone, as after a disconnection that was cut short.
@@ -141,7 +150,7 @@ internal sealed partial class ProfileLinker(
             // The main folder keeps all it has, and goes on.
             return await SetAsideAsync([name, main], null, wanted, cancellationToken).ConfigureAwait(false) is { } refusal
                 ? (null, refusal)
-                : await JoinAddedAsync(name, wanted, password, cancellationToken).ConfigureAwait(false);
+                : await JoinAddedAsync(name, wanted, password, pair.First, cancellationToken).ConfigureAwait(false);
         }
 
         await ReleaseAsync(main).ConfigureAwait(false);
@@ -160,13 +169,13 @@ internal sealed partial class ProfileLinker(
 
             // The user may delete the copy the main folder has before its next round. That is not a deletion in Tidhold.
             ForgetLeftOut(places.StateFolder(main), taken, []);
-            return await JoinAddedAsync(name, wanted, password, cancellationToken).ConfigureAwait(false);
+            return await JoinAddedAsync(name, wanted, password, pair.First, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private async Task<(string? Name, LinkProblem? Problem)> JoinAddedAsync(string name, SyncProfile wanted, string password, CancellationToken cancellationToken)
+    private async Task<(string? Name, LinkProblem? Problem)> JoinAddedAsync(string name, SyncProfile wanted, string password, FirstComparison first, CancellationToken cancellationToken)
     {
-        var (link, refused) = await JoinAsync(name, wanted, password, cancellationToken).ConfigureAwait(false);
+        var (link, refused) = await JoinAsync(name, wanted, password, first, cancellationToken).ConfigureAwait(false);
         return (link is null ? null : name, refused);
     }
 
@@ -186,7 +195,7 @@ internal sealed partial class ProfileLinker(
         }
 
         return await SetAsideAsync([name], null, wanted, cancellationToken).ConfigureAwait(false)
-            ?? (await JoinAsync(name, wanted, password, cancellationToken).ConfigureAwait(false)).Problem;
+            ?? (await JoinAsync(name, wanted, password, pair.First, cancellationToken).ConfigureAwait(false)).Problem;
     }
 
     /// <summary>
@@ -245,7 +254,7 @@ internal sealed partial class ProfileLinker(
             }
         }
 
-        var (link, notJoined) = await JoinAsync(name, wanted, password, cancellationToken).ConfigureAwait(false);
+        var (link, notJoined) = await JoinAsync(name, wanted, password, pair.First, cancellationToken).ConfigureAwait(false);
         if (link is not null && isElsewhere)
         {
             Forget(profile.Folder, SyncFolder.Release);
@@ -330,6 +339,7 @@ internal sealed partial class ProfileLinker(
                 database.ForgetAgreed(_ => true);
             }
 
+            await ForgetChoicesAsync(name, profile, cancellationToken).ConfigureAwait(false);
             var account = new SyncProfile(profile.Server, profile.UserName, string.Empty, profile.Computer);
             await account.SaveAsync(places.ProfileFile(name), cancellationToken).ConfigureAwait(false);
         }
@@ -589,6 +599,7 @@ internal sealed partial class ProfileLinker(
             return (false, new LinkProblem(LinkProblemKind.InUse));
         }
 
+        await ForgetChoicesAsync(name, profile, cancellationToken).ConfigureAwait(false);
         bool isCleared;
         await using (alone.ConfigureAwait(false))
         {
@@ -642,6 +653,7 @@ internal sealed partial class ProfileLinker(
 
         var links = await SyncProfile.LoadAllAsync(places, cancellationToken).ConfigureAwait(false);
         var wanted = profile with { Folder = root, RemoteFolder = remote, Files = pair.Files, Filters = isForFiles ? [] : pair.Filters.Apply(profile.Filters) };
+        wanted = wanted with { HasSameChoices = pair.HasSameChoices ?? wanted.HasSameChoices, ChoicesSeenAt = pair.ChoicesSeenAt > wanted.ChoicesSeenAt ? pair.ChoicesSeenAt : wanted.ChoicesSeenAt };
         var met = links.FirstOrDefault(other => !string.Equals(other.Name, name, StringComparison.Ordinal) && ShareRemote(name, wanted, other.Name, other.Profile)).Profile;
         if (met is not null)
         {
@@ -704,7 +716,7 @@ internal sealed partial class ProfileLinker(
     }
 
     // Tries the link on the server, then keeps it. Both sides are compared as for a new one.
-    private async Task<(ProfileLink? Link, LinkProblem? Problem)> JoinAsync(string name, SyncProfile profile, string password, CancellationToken cancellationToken)
+    private async Task<(ProfileLink? Link, LinkProblem? Problem)> JoinAsync(string name, SyncProfile profile, string password, FirstComparison first, CancellationToken cancellationToken)
     {
         var isProtected = false;
         using (var session = Open(name, profile, password, _ => { }))
@@ -714,7 +726,7 @@ internal sealed partial class ProfileLinker(
                 return (null, new LinkProblem(LinkProblemKind.InUse));
             }
 
-            if (!await session.ConnectAsync(async token => isProtected = await KeepPasswordAsync(name, password, token).ConfigureAwait(false), cancellationToken).ConfigureAwait(false))
+            if (!await session.ConnectAsync(async token => isProtected = await KeepPasswordAsync(name, password, token).ConfigureAwait(false), first, cancellationToken).ConfigureAwait(false))
             {
                 return (null, new LinkProblem(LinkProblemKind.RemoteFolderIsFile, profile.RemoteFolder));
             }

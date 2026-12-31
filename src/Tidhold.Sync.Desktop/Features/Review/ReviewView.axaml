@@ -5,6 +5,7 @@
              xmlns:review="using:Tidhold.Sync.Desktop.Features.Review"
              xmlns:icons="using:Tidhold.Sync.Desktop.Icons"
              xmlns:design="using:Tidhold.Sync.Desktop.Design"
+             xmlns:local="using:Tidhold.Sync.Local"
              mc:Ignorable="d" d:DesignWidth="792" d:DesignHeight="680"
              x:Class="Tidhold.Sync.Desktop.Features.Review.ReviewView"
              x:DataType="review:ReviewViewModel">
@@ -59,7 +60,7 @@
                                     <WrapPanel Grid.Row="1" Grid.Column="1" IsVisible="{Binding IsWaiting}" ItemSpacing="8" LineSpacing="8">
                                         <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).PutBackCommand}" CommandParameter="{Binding}" Content="{Binding PutBack}" />
                                         <Button Classes="secondary" IsVisible="{Binding CanLeaveOut}" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).LeaveOutCommand}" CommandParameter="{Binding}" Content="{Binding LeaveOut}" />
-                                        <Button Classes="danger" IsVisible="{Binding CanDelete}" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).AgreeToDeletionsCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.agree}" />
+                                        <Button Classes="danger" IsVisible="{Binding CanDelete}" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).AgreeToDeletionsCommand}" CommandParameter="{Binding}" Content="{Binding Agree}" />
                                     </WrapPanel>
                                 </Grid>
                             </Border>
@@ -73,6 +74,35 @@
                     <TextBlock Classes="heading" Text="{DynamicResource review.conflicts}" />
                     <TextBlock Classes="muted small" Text="{DynamicResource review.conflictsDetail}" />
                 </StackPanel>
+                <Border Classes="card" IsVisible="{Binding HasManyConflicts}" Padding="16,12">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="strong" Text="{DynamicResource review.endAll}" />
+                        <ComboBox IsVisible="{Binding HasScopes}" HorizontalAlignment="Stretch" ItemsSource="{Binding Scopes}" SelectedItem="{Binding ChosenScope}" AutomationProperties.Name="{DynamicResource review.endAllScope}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate DataType="review:ConflictScope"><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <WrapPanel IsVisible="{Binding !IsConfirmingConflicts}" IsEnabled="{Binding !IsEnding}" ItemSpacing="8" LineSpacing="8">
+                            <Button Classes="secondary" Command="{Binding AskAboutConflictsCommand}" CommandParameter="{x:Static local:ConflictChoice.Original}" Content="{DynamicResource review.keepOriginals}" />
+                            <Button Classes="secondary" Command="{Binding AskAboutConflictsCommand}" CommandParameter="{x:Static local:ConflictChoice.Copy}" Content="{DynamicResource review.keepCopies}" />
+                            <Button Classes="secondary" Command="{Binding AskAboutConflictsCommand}" CommandParameter="{x:Static local:ConflictChoice.Both}" Content="{DynamicResource review.keepBothAll}" />
+                        </WrapPanel>
+                        <StackPanel IsVisible="{Binding IsConfirmingConflicts}" Spacing="12">
+                            <StackPanel>
+                                <TextBlock Classes="strong" Text="{Binding ConflictQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock Classes="muted small" Text="{Binding ConflictDetail}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="secondary" Command="{Binding CancelConflictsCommand}" Content="{DynamicResource folders.cancel}" />
+                                <Button Classes="primary" Command="{Binding ConfirmConflictsCommand}" Content="{DynamicResource review.endAllConfirm}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding IsEnding}" Spacing="8">
+                            <TextBlock Classes="strong small" Text="{DynamicResource review.ending}" AutomationProperties.LiveSetting="Polite" />
+                            <ProgressBar IsIndeterminate="True" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
                 <Border Classes="card">
                     <ItemsControl ItemsSource="{Binding Conflicts}">
                         <ItemsControl.ItemTemplate>
@@ -88,6 +118,7 @@
                                         <WrapPanel Grid.Row="1" Grid.Column="1" ItemSpacing="8" LineSpacing="8">
                                             <Button IsVisible="{Binding !IsLocked}" Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepOriginalCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepOriginal}" />
                                             <Button IsVisible="{Binding !IsLocked}" Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepCopyCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepCopy}" />
+                                            <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepBothCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepBoth}" />
                                             <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).ShowInFolderCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.show}" />
                                         </WrapPanel>
                                     </Grid>

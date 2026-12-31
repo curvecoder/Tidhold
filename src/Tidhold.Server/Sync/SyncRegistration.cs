@@ -23,6 +23,9 @@ internal static class SyncRegistration
             .Validate(options => options.StreamLifetime >= options.KeepAliveInterval, $"The setting {section}:StreamLifetime cannot be shorter than {section}:KeepAliveInterval.")
             .Validate(options => options.MaximumPartBytes is >= 65536 and <= 1073741824, $"The setting {section}:MaximumPartBytes must be between 65536 and 1073741824.")
             .Validate(options => options.MaximumPendingUploads is >= 1 and <= 10000, $"The setting {section}:MaximumPendingUploads must be between 1 and 10000.")
+            .Validate(options => options.MaximumChoicesPerAccount is >= 1 and <= 10000, $"The setting {section}:MaximumChoicesPerAccount must be between 1 and 10000.")
+            .Validate(options => options.MaximumChoicesBytes is >= 1024 and <= 16777216, $"The setting {section}:MaximumChoicesBytes must be between 1024 and 16777216.")
+            .Validate(options => options.ChoicesRetentionDays is >= 1 and <= 3650, $"The setting {section}:ChoicesRetentionDays must be between 1 and 3650.")
             .Validate(options => options.PendingUploadLifetime >= SyncOptions.MinimumPendingUploadLifetime, $"The setting {section}:PendingUploadLifetime must be at least one hour.")
             .ValidateOnStart();
         services.AddSingleton<SyncSignals>();
@@ -46,11 +49,11 @@ internal static class SyncRegistration
 
         group.AddEndpointFilter(OpenOwnFilesAsync);
         group.AddEndpointFilter(MarkDisksAsync);
-        MapReading(group);
+        MapReading(group, services);
 
         // An app password limited to one folder sees no share, as on a network drive (ADR 0044).
         group.MapGet("/shares", SyncShareEndpoints.ListAsync).AddEndpointFilter(DavFolderLimit.RefuseSharesAsync);
-        MapReading(group.MapGroup(SyncShareEndpoints.Route).AddEndpointFilter(DavFolderLimit.RefuseSharesAsync).AddEndpointFilter(SyncShareEndpoints.OpenAsync));
+        MapReading(group.MapGroup(SyncShareEndpoints.Route).AddEndpointFilter(DavFolderLimit.RefuseSharesAsync).AddEndpointFilter(SyncShareEndpoints.OpenAsync), services);
 
         // For the account's own files only: unfinished uploads count against the owner, whose places a guest could use up.
         group.MapPost("/uploads", PartialUploadEndpoints.BeginAsync);
@@ -60,7 +63,7 @@ internal static class SyncRegistration
         group.MapDelete("/uploads/{id:guid}", PartialUploadEndpoints.GiveUpAsync);
     }
 
-    private static void MapReading(RouteGroupBuilder group)
+    private static void MapReading(RouteGroupBuilder group, IServiceProvider services)
     {
         group.MapGet("/space", SyncEndpoints.SpaceAsync);
         group.MapGet("/tree", SyncEndpoints.TreeAsync);
@@ -68,6 +71,11 @@ internal static class SyncRegistration
         group.MapGet("/entry", SyncEndpoints.EntryAsync);
         group.MapGet("/digests", SyncEndpoints.DigestsAsync);
         group.MapGet("/events", SyncEventEndpoints.StreamAsync);
+
+        // Also for who may only read a share: it writes what this account leaves out of it, and changes none of its files.
+        group.MapGet("/choices", SyncChoicesEndpoints.ListAsync);
+        group.MapPut("/choices/{id:guid}", SyncChoicesEndpoints.WriteAsync).WithMetadata(new ChoicesSizeLimit(services));
+        group.MapDelete("/choices/{id:guid}", SyncChoicesEndpoints.ForgetAsync);
     }
 
     // The files of others have their own routes: a share named in the query is not opened.
@@ -93,5 +101,13 @@ internal static class SyncRegistration
     private sealed class PartSizeLimit(IServiceProvider services) : IRequestSizeLimitMetadata
     {
         public long? MaxRequestBodySize => services.GetRequiredService<IOptions<SyncOptions>>().Value.MaximumPartBytes;
+    }
+
+    /// <summary>Refuses exclusions that are far too long before they are read. JSON may write a letter with six.</summary>
+    private sealed class ChoicesSizeLimit(IServiceProvider services) : IRequestSizeLimitMetadata
+    {
+        private const int LongestEscape = 6;
+
+        public long? MaxRequestBodySize => (long)services.GetRequiredService<IOptions<SyncOptions>>().Value.MaximumChoicesBytes * LongestEscape;
     }
 }

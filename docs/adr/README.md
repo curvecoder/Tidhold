@@ -80,3 +80,5 @@
 | [0076](0076-protected-folders.md) | Protected folders | accepted | 2026-12-29 |
 | [0077](0077-second-factor-asked-before-it-changes.md) | The second factor is asked before it changes | accepted | 2026-12-30 |
 | [0078](0078-the-end-of-a-share-leaves-a-trace.md) | The end of a share leaves a trace | accepted | 2026-12-30 |
+| [0079](0079-first-synchronisation-and-many-conflicts.md) | The first synchronisation of a folder that holds files, and many conflicts | accepted | 2026-12-31 |
+| [0080](0080-exclusions-known-to-the-other-computers.md) | Exclusions known to the other computers | accepted | 2026-12-31 |

@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:signIn="using:Tidhold.Sync.Desktop.Features.SignIn"
+             xmlns:folders="using:Tidhold.Sync.Desktop.Features.Folders"
              xmlns:icons="using:Tidhold.Sync.Desktop.Icons"
              xmlns:design="using:Tidhold.Sync.Desktop.Design"
              mc:Ignorable="d" d:DesignWidth="792" d:DesignHeight="680"
@@ -43,6 +44,31 @@
                 <Label Content="{DynamicResource folders.remote}" Target="RemoteFolder" />
                 <TextBox Name="RemoteFolder" Text="{Binding RemoteFolder}" PlaceholderText="{DynamicResource signIn.remoteHint}" />
                 <TextBlock Classes="muted small" Text="{DynamicResource signIn.remoteDetail}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Classes="field">
+                <TextBlock Classes="strong" Text="{DynamicResource folders.first}" />
+                <RadioButton GroupName="First" IsChecked="{Binding !IsTidholdRight}" Content="{DynamicResource folders.firstBoth}" />
+                <TextBlock Classes="muted small" Margin="28,0,0,4" Text="{DynamicResource folders.firstBothDetail}" TextWrapping="Wrap" />
+                <RadioButton GroupName="First" IsChecked="{Binding IsTidholdRight}" Content="{DynamicResource folders.firstTidhold}" />
+                <TextBlock Classes="muted small" Margin="28,0,0,0" Text="{DynamicResource folders.firstTidholdDetail}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Classes="field" IsVisible="{Binding HasOthers}" AutomationProperties.LiveSetting="Polite">
+                <TextBlock Classes="strong" Text="{DynamicResource signIn.others}" />
+                <TextBlock Classes="muted small" Text="{DynamicResource signIn.othersDetail}" TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding Others}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="folders:OtherChoicesRow">
+                            <CheckBox IsChecked="{Binding IsTaken}" AutomationProperties.Name="{Binding Text}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="muted small" Text="{Binding Names}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
 
             <TextBlock Classes="error" IsVisible="{Binding HasProblem}" Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />

@@ -247,7 +247,7 @@ public sealed class PageTests
     [Fact]
     public Task Review_WhenManyProtectedFilesWereChanged_OffersToPutThemBackAndNotToDeleteThem() => InEnglishAsync(() =>
     {
-        var pending = new PendingDeletions(60, 0, ["Photos/2025"], CanLeaveOut: true) { IsProtected = true };
+        var pending = new PendingDeletions(60, 0, ["Photos/2025"], CanLeaveOut: true) { Kind = PendingKind.Protected };
         var host = new SampleHost { Status = new SyncStatus(SyncState.NeedsAgreement, [], 60) { Pending = pending } };
         var review = new ReviewViewModel(host, host);
 

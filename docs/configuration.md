@@ -454,6 +454,9 @@ A synchronisation client keeps a folder of a computer the same as the account's 
 | `Tidhold:Sync:MaximumJournalLines` | `100000` | Most changes the journal keeps for one account, between 100 and 10000000. The oldest go first, and a computer that missed them lists every file again. |
 | `Tidhold:Sync:MaximumPartBytes` | `33554432` | Largest part of a large file sent in several parts, in bytes, between 65536 and 1073741824. An interruption loses at most one part. |
 | `Tidhold:Sync:MaximumPendingUploads` | `20` | Files one account may have half sent at once, between 1 and 10000. Their full size counts against the storage quota from the start. |
+| `Tidhold:Sync:MaximumChoicesPerAccount` | `50` | Computers of one account whose exclusions are kept for its other computers, between 1 and 10000. Beyond it, the one silent for longest is forgotten. |
+| `Tidhold:Sync:MaximumChoicesBytes` | `262144` | Most bytes the exclusions of one computer may take for one folder, between 1024 and 16777216. Longer ones are refused, and the other computers are not offered them. |
+| `Tidhold:Sync:ChoicesRetentionDays` | `365` | Days the exclusions of a computer are kept after its last word, between 1 and 3650. |
 | `Tidhold:Sync:MaximumStreamsPerAccount` | `20` | Computers of one account that may wait for changes at once, between 1 and 1000. More are refused with 429. |
 | `Tidhold:Sync:PendingUploadLifetime` | `3.00:00:00` | Time after its last part when an unfinished upload is deleted. At least one hour. |
 | `Tidhold:Sync:StreamLifetime` | `01:00:00` | Time after which the server ends a stream of changes. The client opens another one at once. Not shorter than `KeepAliveInterval`. |

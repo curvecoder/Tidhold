@@ -43,6 +43,13 @@ internal static partial class ConflictName
     /// </summary>
     public static string? OriginalOf(string path) => MayHaveMark(path) && Mark().Match(path) is { Success: true } mark ? path.Remove(mark.Index, mark.Length) : null;
 
+    /// <summary>When a copy was set aside, to put several of one file in order. The name of the computer comes first in theirs.</summary>
+    public static (string Day, int Number) MomentOf(string path)
+    {
+        var mark = MayHaveMark(path) ? Mark().Match(path) : Match.Empty;
+        return (mark.Groups["day"].Value, int.TryParse(mark.Groups["number"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 1);
+    }
+
     // Asked of every file of a comparison, for a name that almost none has.
     private static bool MayHaveMark(string path) => path.Contains(" (conflict ", StringComparison.Ordinal);
 
@@ -65,6 +72,6 @@ internal static partial class ConflictName
         return stem[..kept] + mark + extension;
     }
 
-    [GeneratedRegex(@" \(conflict [^/]+ \d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}( \d+)?\)(?=(\.[^./]*)?$)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@" \(conflict [^/]+ (?<day>\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})( (?<number>\d+))?\)(?=(\.[^./]*)?$)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Mark();
 }

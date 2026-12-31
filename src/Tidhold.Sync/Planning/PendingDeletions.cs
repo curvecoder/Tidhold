@@ -15,19 +15,32 @@ internal enum DeletionChoice
     PutBack,
 }
 
+/// <summary>What a question to the user is about. An answer to one is never taken for another.</summary>
+internal enum PendingKind
+{
+    /// <summary>Many files gone from one side.</summary>
+    Deletions,
+
+    /// <summary>Files of protected folders, changed or gone here, that the server's version would take the place of (ADR 0076).</summary>
+    Protected,
+
+    /// <summary>Files only the computer had when its folder was linked (ADR 0079). To delete them puts them in its trash.</summary>
+    OnlyHere,
+}
+
 /// <summary>An answer of the user. It is good for the deletions that were announced, and others are asked about again.</summary>
 /// <param name="Choice">What the user wants.</param>
 /// <param name="Count">How many deletions were announced.</param>
 /// <param name="Shown">What the user saw, or null when only the number is known, as on the command line.</param>
 internal sealed record DeletionAnswer(DeletionChoice Choice, int Count, PendingDeletions? Shown = null)
 {
-    /// <summary>Whether the question was about files of protected folders, which is another question than deletions.</summary>
-    public bool IsProtected { get; init; } = Shown is { IsProtected: true };
+    /// <summary>The question it answers.</summary>
+    public PendingKind Kind { get; init; } = Shown?.Kind ?? PendingKind.Deletions;
 
     /// <summary>Whether the answer was given for these deletions.</summary>
     public bool Covers(PendingDeletions pending)
     {
-        if (pending.IsProtected != IsProtected)
+        if (pending.Kind != Kind)
         {
             return false;
         }
@@ -65,8 +78,13 @@ internal sealed record DeletionAnswer(DeletionChoice Choice, int Count, PendingD
 /// <param name="CanLeaveOut">Whether they may be kept without being synchronised.</param>
 internal sealed record PendingDeletions(int Count, int LostInTidhold, IReadOnlyList<string> Places, bool CanLeaveOut)
 {
-    /// <summary>Whether they are files of protected folders, changed or gone here, that the server's version would take the place of (ADR 0076).</summary>
-    public bool IsProtected { get; init; }
+    /// <summary>What the question is about.</summary>
+    public PendingKind Kind { get; init; }
+
+    public bool IsProtected => Kind == PendingKind.Protected;
+
+    /// <summary>Size of the files, when they are only on the computer.</summary>
+    public long Bytes { get; init; }
 
     // Enough to recognise what is meant. A longer list would not be read.
     private const int Named = 5;
@@ -106,7 +124,29 @@ internal sealed record PendingDeletions(int Count, int LostInTidhold, IReadOnlyL
             places = Highest(places.Select(path => ParentOf(path) is { Length: > 0 } parent ? parent : path));
         }
 
-        return new PendingDeletions(restores.Count, 0, places, places.Count <= maximumPlaces && !places.Exists(folder.IsNamed)) { IsProtected = true };
+        return new PendingDeletions(restores.Count, 0, places, places.Count <= maximumPlaces && !places.Exists(folder.IsNamed)) { Kind = PendingKind.Protected };
+    }
+
+    /// <summary>Tells the files only the computer had when its folder was linked, or null when there are none (ADR 0079).</summary>
+    /// <param name="plan">The plan, which would send them.</param>
+    /// <param name="snapshot">What the plan was made from.</param>
+    /// <param name="folder">The synchronised folder.</param>
+    /// <param name="maximumPlaces">Most places that may be left out at once.</param>
+    public static PendingDeletions? OfOnlyHere(IReadOnlyCollection<SyncOperation> plan, SyncSnapshot snapshot, SyncFolder folder, int maximumPlaces)
+    {
+        var added = plan.Where(operation => operation.Action is SyncAction.Upload or SyncAction.CreateRemoteFolder && !snapshot.Agreed.ContainsKey(operation.Path)).ToList();
+        var files = added.Where(operation => operation.Action == SyncAction.Upload).ToList();
+        if (files.Count == 0)
+        {
+            return null;
+        }
+
+        var places = Highest(added.Select(operation => operation.Path));
+        return new PendingDeletions(files.Count, 0, places, places.Count <= maximumPlaces && !places.Exists(folder.IsNamed))
+        {
+            Kind = PendingKind.OnlyHere,
+            Bytes = files.Sum(operation => SyncFolder.LengthOf(operation.Stamp)),
+        };
     }
 
     // Without those another one holds.

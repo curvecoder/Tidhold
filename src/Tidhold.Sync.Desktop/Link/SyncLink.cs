@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Rounds;
@@ -44,6 +45,8 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
     // it would have no time left to answer the user.
     public IReadOnlyList<SyncChange> Changes => Volatile.Read(ref _changes);
 
+    public IReadOnlyList<ComputerChoices> Offers { get; set; } = [];
+
     public DateTimeOffset? WaitsUntil => _session?.Meter.WaitsUntil;
 
     public DeletionAnswer? Answering { get; private set; }
@@ -85,6 +88,64 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
         }
 
         return isEnded;
+    }
+
+    /// <summary>Ends several conflicts by keeping the same version of each. Returns those that were left.</summary>
+    public async Task<IReadOnlyList<string>> EndConflictsAsync(IReadOnlyList<string> paths, bool keepCopy)
+    {
+        if (_session is not { } session)
+        {
+            return paths;
+        }
+
+        // Several copies of one file: the name tells when each was set aside, and the last one stays.
+        var seen = Settled?.LastSuccess;
+        var ordered = paths.OrderBy(ConflictName.MomentOf).ToList();
+        var left = await Task.Run(() => ordered.FindAll(path => !TryEndConflict(session, path, keepCopy, seen)), CancellationToken.None).ConfigureAwait(true);
+        session.Runner.Signal();
+        if (Settled is { } settled)
+        {
+            Settled = settled with { Conflicts = [.. settled.Conflicts.Except(paths.Except(left, StringComparer.Ordinal), StringComparer.Ordinal)] };
+        }
+
+        return left;
+    }
+
+    private bool TryEndConflict(SyncSession session, string path, bool keepCopy, DateTimeOffset? seen)
+    {
+        try
+        {
+            return !(seen is { } moment && session.IsWrittenSince(path, moment)) && session.EndConflict(path, keepCopy);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SyncException)
+        {
+            // Open in a program, for instance. The others go on, and the page says how many are left.
+            LogConflictLeft(logger, exception, path);
+            return false;
+        }
+    }
+
+    /// <summary>Gives the folder back the name this link knows, and compares everything again.</summary>
+    public async Task<bool> TakeFolderBackAsync()
+    {
+        if (_session is not { } session || _stop is not { } stop)
+        {
+            return false;
+        }
+
+        // The rounds go on asking for the folder meanwhile, and the state is for one at a time.
+        await stop.CancelAsync().ConfigureAwait(true);
+        await _rounds.ConfigureAwait(true);
+        stop.Dispose();
+        try
+        {
+            return await Task.Run(session.TakeFolderBack, CancellationToken.None).ConfigureAwait(true);
+        }
+        finally
+        {
+            _stop = new CancellationTokenSource();
+            _rounds = RunAsync(session, _stop.Token);
+        }
     }
 
     /// <summary>Opens the link. What prevents it is shown by the first page, whatever the user was doing.</summary>
@@ -147,6 +208,9 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
         });
     }
 
+    // Neither is told again once the user kept both versions, and none is remembered once it is gone.
+    private static IEnumerable<IgnoredProblem> ToldBy(SyncStatus status) => status.Problems.Select(IgnoredProblem.Of).Concat(status.Conflicts.Select(IgnoredProblem.OfConflict));
+
     // A file ignored while another program held it open has gone since. The next time it is left alone, the user must know.
     private void ForgetSolved(ProfileLinker linker, SyncStatus status)
     {
@@ -155,7 +219,7 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
             return;
         }
 
-        var current = status.Problems.Select(IgnoredProblem.Of).ToHashSet();
+        var current = ToldBy(status).ToHashSet();
         IgnoredProblem[] still = [.. Profile.Ignored.Where(current.Contains)];
         if (still.Length < Profile.Ignored.Count)
         {
@@ -258,6 +322,9 @@ internal sealed partial class SyncLink(string name, SyncProfile profile, Action<
             Tell(session, () => (Failure, Answering) = (exception.Message, null));
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The conflict of {Path} could not be ended.")]
+    private static partial void LogConflictLeft(ILogger logger, Exception exception, string path);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The files no longer to ignore in {Folder} could not be saved.")]
     private static partial void LogIgnoredKept(ILogger logger, Exception exception, string folder);

@@ -162,7 +162,7 @@ public sealed partial class OverviewViewModel : ObservableObject
             return (UserText.Of("state.limited"), UserText.Of("state.limitedDetail", Moment(until)));
         }
 
-        return (Progress is null ? _told.State : UserText.Of("state.working"), _told.Detail);
+        return (Progress is not { IsCopying: true } ? _told.State : UserText.Of("state.working"), _told.Detail);
     }
 
     // Only the new rows are made: making all of them for each small file froze the window.

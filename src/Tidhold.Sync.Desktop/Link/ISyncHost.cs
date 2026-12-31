@@ -33,12 +33,27 @@ internal interface ISyncHost
     string StateFolder { get; }
 
     /// <summary>Links the main folder, to one folder of Tidhold or to all the files when <paramref name="remoteFolder"/> is empty.</summary>
-    Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "");
+    Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "", FirstComparison first = FirstComparison.KeepsBoth, IReadOnlyList<ComputerChoices>? taken = null);
+
+    /// <summary>What the other computers of an account leave out of a folder, before it is linked here (ADR 0080).</summary>
+    Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string server, string userName, string password, string remoteFolder, CancellationToken cancellationToken);
+
+    /// <summary>The same for another folder of the account that is linked.</summary>
+    Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string remoteFolder, Guid? share, CancellationToken cancellationToken);
+
+    /// <summary>Keeps what the user decided about the other computers.</summary>
+    /// <param name="link">Name of the link.</param>
+    /// <param name="seenAt">The last change the user looked at.</param>
+    /// <param name="hasSame">Whether the link leaves out the same as they do, or null for no change.</param>
+    Task KeepChoicesAsync(string link, DateTimeOffset seenAt, bool? hasSame);
 
     /// <summary>Pauses a link, or all of them when it is null.</summary>
     Task PauseAsync(string? link = null);
 
     Task ResumeAsync(string? link = null);
+
+    /// <summary>Takes back the folder of a link whose name another computer changed.</summary>
+    Task TakeFolderBackAsync(string link);
 
     /// <summary>Starts a round of every link soon.</summary>
     void Synchronise();
@@ -48,6 +63,12 @@ internal interface ISyncHost
 
     /// <summary>Ends a conflict. False when a file changed meanwhile.</summary>
     Task<bool> EndConflictAsync(string link, string path, bool keepCopy);
+
+    /// <summary>Ends several conflicts in the same way. Returns those that were left, because a file changed meanwhile or is open.</summary>
+    /// <param name="link">Name of the link.</param>
+    /// <param name="paths">Paths of the versions set aside.</param>
+    /// <param name="choice">Which version stays.</param>
+    Task<IReadOnlyList<string>> EndConflictsAsync(string link, IReadOnlyList<string> paths, ConflictChoice choice);
 
     /// <summary>What a folder of Tidhold holds, as a link knows it.</summary>
     Task<IReadOnlyList<KnownEntry>> ListAsync(string link, string folder);

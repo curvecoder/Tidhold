@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Tidhold.Sync.Desktop.Link;
 using Tidhold.Sync.Desktop.Texts;
 using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.State;
 
@@ -47,6 +48,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         _mayTakeFile = link is null && files.Count == 0;
         IsChoosingRemote = link is null;
         Filters = new FilterListViewModel(link?.Profile.Filters ?? [], LocalNames.Of(host.Settings), RefreshContent, link is null ? ProposeFilters(host) : []);
+        HasSameChoices = link is { Profile.HasSameChoices: true };
         ChosenSource = RemoteSource.Own;
         Folder = folder;
         RemoteFolder = link?.Profile.RemoteFolder ?? (files.Count > 0 ? string.Empty : Path.GetFileName(folder));
@@ -120,6 +122,10 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     /// <summary>What was clicked in the tree of Tidhold: a folder, or a file to synchronise alone.</summary>
     [ObservableProperty]
     public partial RemoteNode? ChosenRemote { get; set; }
+
+    /// <summary>Whether the files of Tidhold replace those that differ in a new folder, instead of keeping both.</summary>
+    [ObservableProperty]
+    public partial bool IsTidholdRight { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNotice))]
@@ -210,6 +216,14 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         {
             Fill(Content, read);
             OnPropertyChanged(nameof(HasContent));
+            try
+            {
+                await ReadOthersAsync(tree, RemoteFolder.Trim().Trim('/')).ConfigureAwait(true);
+            }
+            catch (Exception exception) when (ExpectedFailure.Is(exception))
+            {
+                Tell(exception);
+            }
         }
     }
 
@@ -409,7 +423,10 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         {
             Excluded = IsOfFiles ? [] : [.. _leftOut.Except(_before, StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal)],
             Filters = IsOfFiles ? FilterChange.None : Filters.ReadChange() ?? FilterChange.None,
+            HasSameChoices = IsOfFiles || HasSameChoices == (_link is { Profile.HasSameChoices: true }) ? null : HasSameChoices,
+            ChoicesSeenAt = ChoicesSeenAt,
             Share = _link is null ? ChosenSource?.Share : null,
+            First = IsNew && IsTidholdRight ? FirstComparison.ServerIsRight : FirstComparison.KeepsBoth,
             TakenBack = IsOfFiles ? [] : [.. _before.Except(_leftOut, StringComparer.OrdinalIgnoreCase)],
         };
         if (_link is null)
@@ -425,13 +442,21 @@ public sealed partial class FolderEditorViewModel : ObservableObject
             return await _host.ChangeAsync(_link.Name, pair, cancellationToken).ConfigureAwait(true);
         }
 
-        if (pair.Filters.IsNone && pair.Excluded.Count + pair.TakenBack.Count == 0)
+        if (!pair.Filters.IsNone || pair.Excluded.Count + pair.TakenBack.Count > 0)
         {
-            return null;
+            (var problem, _found) = await _host.ExcludeAsync(_link.Name, pair.Excluded, pair.TakenBack, pair.Filters).ConfigureAwait(true);
+            if (problem is not null)
+            {
+                return problem;
+            }
         }
 
-        (var problem, _found) = await _host.ExcludeAsync(_link.Name, pair.Excluded, pair.TakenBack, pair.Filters).ConfigureAwait(true);
-        return problem;
+        if (pair.HasSameChoices is not null || pair.ChoicesSeenAt > before.ChoicesSeenAt)
+        {
+            await _host.KeepChoicesAsync(_link.Name, pair.ChoicesSeenAt, pair.HasSameChoices).ConfigureAwait(true);
+        }
+
+        return null;
     }
 
     // A folder taken out of the main one would otherwise send all that the main one leaves out.

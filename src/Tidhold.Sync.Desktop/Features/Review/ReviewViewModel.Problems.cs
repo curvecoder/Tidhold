@@ -58,7 +58,7 @@ public sealed partial class ReviewViewModel
         {
             var known = link.Profile.Ignored.ToHashSet();
             List<SyncProblem> told = known.Count == 0 ? [.. status.Problems] : [.. status.Problems.Where(problem => !known.Contains(IgnoredProblem.Of(problem)))];
-            ignored += status.Problems.Count - told.Count;
+            ignored += status.Problems.Count - told.Count + status.Conflicts.Count - ConflictsOf(link, status).Count();
             shown.Add((link, told));
         }
 

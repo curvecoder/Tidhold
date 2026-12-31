@@ -99,7 +99,9 @@ internal static class SyncPlanner
         {
             (EntryKind.Missing, EntryKind.Missing) => new SyncOperation(SyncAction.Forget, path),
             (EntryKind.Folder, EntryKind.Folder) => agreed?.Kind == EntryKind.Folder ? null : new SyncOperation(SyncAction.Agree, path),
+            (EntryKind.File, EntryKind.File) when agreed is null && snapshot.IsServerRight => new SyncOperation(SyncAction.Reconcile, path, local.Stamp, remote.Tag) { IsServerRight = true },
             (EntryKind.File, EntryKind.File) => DecideFiles(path, local, remote, agreed),
+            (not EntryKind.Missing, EntryKind.Missing) when agreed is null && snapshot.IsOnlyHereDeleted => new SyncOperation(SyncAction.DeleteLocal, path, local.Stamp),
             (EntryKind.Missing, _) => DecideLocalAbsence(path, remote, agreed, snapshot.MayDeleteRemote),
             (_, EntryKind.Missing) => DecideRemoteAbsence(path, local, agreed, snapshot.MayDeleteLocal),
             _ => new SyncOperation(SyncAction.SetLocalAside, path, local.Stamp, remote.Tag),

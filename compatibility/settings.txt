@@ -276,11 +276,14 @@ Tidhold:SignInProtection:MaximumLockoutDuration
 Tidhold:SignInProtection:TrackedAddresses
 Tidhold:Storage:DataDirectory
 Tidhold:Storage:MinimumFreeSpaceMegabytes
+Tidhold:Sync:ChoicesRetentionDays
 Tidhold:Sync:Enabled
 Tidhold:Sync:EntriesReadAtOnce
 Tidhold:Sync:JournalRetentionDays
 Tidhold:Sync:KeepAliveInterval
 Tidhold:Sync:MaximumChangesPerAnswer
+Tidhold:Sync:MaximumChoicesBytes
+Tidhold:Sync:MaximumChoicesPerAccount
 Tidhold:Sync:MaximumConcurrentListings
 Tidhold:Sync:MaximumJournalLines
 Tidhold:Sync:MaximumPartBytes

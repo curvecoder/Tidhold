@@ -99,6 +99,7 @@ internal sealed class FolderCommands(ProfileLinker linker, LocalNames names, Tex
             Excluded = [.. command.Without.Select(path => RemotePaths.Read(path, names)).OfType<string>()],
             Filters = new FilterChange([.. filters.Union(same)], []),
             Share = share,
+            First = command.First,
         };
         var (_, refused) = await linker.AddAsync(command.Profile, pair, cancellationToken).ConfigureAwait(false);
         var remote = command.RemoteFolder is null or "/" ? "all the files" : command.RemoteFolder;

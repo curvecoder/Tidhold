@@ -36,6 +36,7 @@ internal sealed record LinkState(string Text, string Detail, IconKind Icon, bool
             SyncState.Offline => new LinkState(UserText.Of("state.offline"), UserText.Of("state.offlineDetail"), IconKind.RefreshCw, IsTrouble: true),
             SyncState.SignInRefused => new LinkState(UserText.Of("state.signInRefused"), UserText.Of("state.signInRefusedDetail"), IconKind.Close, IsTrouble: true),
             SyncState.FolderUnavailable => new LinkState(UserText.Of("state.folderUnavailable"), UserText.Of("state.folderUnavailableDetail"), IconKind.Close, IsTrouble: true),
+            SyncState.FolderOfAnother => new LinkState(UserText.Of("state.folderOfAnother"), UserText.Of("state.folderOfAnotherDetail"), IconKind.Close, IsTrouble: true),
             SyncState.FolderGone => new LinkState(UserText.Of("state.folderGone"), UserText.Of("state.folderGoneDetail"), IconKind.Close, IsTrouble: true),
             SyncState.ShareGone => new LinkState(UserText.Of("state.shareGone"), UserText.Of("state.shareGoneDetail"), IconKind.Close, IsTrouble: true),
             _ => new LinkState(UserText.Of("state.comparing"), string.Empty, IconKind.RefreshCw, IsTrouble: false),

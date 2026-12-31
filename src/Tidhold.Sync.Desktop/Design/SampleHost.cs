@@ -104,7 +104,17 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public bool IsReachable { get; init; } = true;
 
-    public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "") => Task.FromResult<LinkProblem?>(null);
+    public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "", FirstComparison first = FirstComparison.KeepsBoth, IReadOnlyList<ComputerChoices>? taken = null)
+    {
+        (First, Taken) = (first, taken);
+        return Task.FromResult<LinkProblem?>(null);
+    }
+
+    /// <summary>The exclusions of other computers taken with the last folder that was linked, or null when nothing was connected.</summary>
+    public IReadOnlyList<ComputerChoices>? Taken { get; private set; }
+
+    /// <summary>Who is right in the last folder that was linked.</summary>
+    public FirstComparison First { get; private set; }
 
     public Task PauseAsync(string? link = null) => Task.CompletedTask;
 
@@ -121,6 +131,48 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     public void Answer(string link, DeletionAnswer answer) => Answered = answer;
 
     public Task<bool> EndConflictAsync(string link, string path, bool keepCopy) => Task.FromResult(true);
+
+    /// <summary>The link whose folder was taken back.</summary>
+    public string? TakenBack { get; private set; }
+
+    public Task TakeFolderBackAsync(string link)
+    {
+        TakenBack = link;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>What the other computers of the account leave out.</summary>
+    public IReadOnlyList<ComputerChoices> Choices { get; init; } = [];
+
+    /// <summary>Another computer of the family.</summary>
+    public static ComputerChoices OtherChoices { get; } = new(
+        new Guid(1, 0, 0, new byte[8]), "PC-BUREAU", IsCommon: false, Now, ["Archives", "Films", "Vacances/Vidéos"], [new ExclusionFilter(IsFolder: false, "*.tmp"), new ExclusionFilter(IsFolder: true, "node_modules")]);
+
+    /// <summary>What the user decided about them.</summary>
+    public (string Link, DateTimeOffset SeenAt, bool? HasSame)? KeptChoices { get; private set; }
+
+    public Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string server, string userName, string password, string remoteFolder, CancellationToken cancellationToken) => Task.FromResult(Choices);
+
+    public Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string remoteFolder, Guid? share, CancellationToken cancellationToken) => Task.FromResult(Choices);
+
+    public Task KeepChoicesAsync(string link, DateTimeOffset seenAt, bool? hasSame)
+    {
+        KeptChoices = (link, seenAt, hasSame);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The conflicts that were ended at once.</summary>
+    public (string Link, IReadOnlyList<string> Paths, ConflictChoice Choice)? Ended { get; private set; }
+
+    /// <summary>Conflicts that cannot be ended, as when a program holds the file open.</summary>
+    public IReadOnlyList<string> Busy { get; init; } = [];
+
+    public Task<IReadOnlyList<string>> EndConflictsAsync(string link, IReadOnlyList<string> paths, ConflictChoice choice)
+    {
+        Ended = (link, paths, choice);
+        Ignored = choice == ConflictChoice.Both ? [.. Ignored, .. paths.Select(IgnoredProblem.OfConflict)] : Ignored;
+        return Task.FromResult<IReadOnlyList<string>>([.. paths.Intersect(Busy, StringComparer.Ordinal)]);
+    }
 
     /// <summary>What Tidhold holds, instead of the sample folders.</summary>
     public IReadOnlyList<KnownEntry>? InTidhold { get; init; }
@@ -299,7 +351,7 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     private IReadOnlyList<ISyncLink> ReadLinks() => Profile is null || !HasMainFolder
         ? Added
-        : [new SampleLink(SyncProfile.DefaultName, Profile with { Ignored = Ignored }, Status) { IsPaused = IsPaused, Changes = Changes, Progress = Progress, WaitsUntil = WaitsUntil, Settled = Settled, Deletions = Deletions, Answering = Answered }, .. Added];
+        : [new SampleLink(SyncProfile.DefaultName, Profile with { Ignored = Ignored }, Status) { IsPaused = IsPaused, Changes = Changes, Progress = Progress, WaitsUntil = WaitsUntil, Settled = Settled, Offers = Choices, Deletions = Deletions, Answering = Answered }, .. Added];
 
     private static SyncProfile ProfileOf(string folder) => new(new UriBuilder(Uri.UriSchemeHttps, "cloud.example.org").Uri, "camille", folder, "PC") { Main = SyncProfile.DefaultName };
 

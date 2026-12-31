@@ -40,6 +40,7 @@ cause.
 | `FullListingInterval` | `1.00:00:00` | Temps entre deux lectures complètes du serveur. Elles servent à trouver ce qui a été modifié directement sur son disque. Ne peut pas être inférieur à `RoundInterval`. |
 | `MaximumFolderListings` | `20` | Nombre maximal de dossiers modifiés que Tidhold Sync lit un par un. S'il y en a plus, il demande tout le contenu du serveur en une seule requête, car le serveur pourrait refuser des requêtes trop nombreuses. Minimum : 1. |
 | `RetryDelay` | `00:00:30` | Temps d'attente avant de réessayer quand le serveur ou le dossier ne répond pas. Minimum : 5 secondes. |
+| `ChoicesInterval` | `00:15:00` | Intervalle entre deux lectures des exclusions de vos autres ordinateurs pour les mêmes dossiers. Minimum : 5 secondes. Seule l'application les lit, pas la commande. |
 | `RequestTimeout` | `00:02:00` | Temps pendant lequel le serveur peut rester silencieux avant que Tidhold Sync abandonne la requête. Un transfert qui avance n'est jamais coupé. Minimum : 5 secondes. |
 | `ConnectionLifetime` | `00:05:00` | Temps après lequel Tidhold Sync refait sa connexion au serveur, pour s'apercevoir d'un éventuel changement d'adresse. Minimum : 5 secondes. |
 | `PartsFromBytes` | `16777216` | Taille, en octets, à partir de laquelle un fichier est envoyé en plusieurs parties. Si l'envoi est interrompu, il reprend là où il s'était arrêté. Minimum : 65536. |

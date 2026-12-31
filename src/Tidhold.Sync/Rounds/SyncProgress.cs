@@ -2,7 +2,7 @@ using Tidhold.Sync.Planning;
 
 namespace Tidhold.Sync.Rounds;
 
-/// <summary>How far a round is.</summary>
+/// <summary>How far a round is. What is only compared is counted apart: it moves no content (ADR 0079).</summary>
 /// <param name="FilesDone">Files sent, received or given up.</param>
 /// <param name="FilesTotal">Files the round has to send or receive.</param>
 /// <param name="BytesDone">Bytes of these files, with those of the file under way.</param>
@@ -14,7 +14,14 @@ namespace Tidhold.Sync.Rounds;
 /// <param name="BytesPerSecond">Speed over the last moments.</param>
 /// <param name="Remaining">Time left, or null while the speed changes too much to tell.</param>
 internal sealed record SyncProgress(
-    int FilesDone, int FilesTotal, long BytesDone, long BytesTotal, string Path, bool IsUpload, long FileDone, long FileSize, long BytesPerSecond, TimeSpan? Remaining);
+    int FilesDone, int FilesTotal, long BytesDone, long BytesTotal, string Path, bool IsUpload, long FileDone, long FileSize, long BytesPerSecond, TimeSpan? Remaining)
+{
+    /// <summary>Files both sides hold that were compared. Those that differ then count with the files to send or receive.</summary>
+    public int ComparedDone { get; init; }
+
+    /// <summary>Files both sides hold that the round has to compare.</summary>
+    public int ComparedTotal { get; init; }
+}
 
 /// <summary>How far the deletions of a round are.</summary>
 /// <param name="Done">Entries deleted or given up.</param>

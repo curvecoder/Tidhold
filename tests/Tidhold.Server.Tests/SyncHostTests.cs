@@ -172,6 +172,85 @@ public sealed class SyncHostTests : IDisposable
         (MainOf(host)?.Settled?.Conflicts ?? []).Should().BeEmpty("the user ended it");
     }
 
+    [Theory]
+    [InlineData(ConflictChoice.Original, "one", 1)]
+    [InlineData(ConflictChoice.Copy, "newest", 1)]
+    [InlineData(ConflictChoice.Both, "one", 3)]
+    public async Task Host_WhenConflictsAreEndedAtOnce_KeepsTheVersionChosenAndTellsOfThemNoMore(ConflictChoice choice, string expected, int files)
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        string[] copies = ["a (conflict PC 2026-12-26 11-05-12).txt", "a (conflict PC 2026-12-27 11-05-12).txt"];
+        Directory.CreateDirectory(Folder);
+        await File.WriteAllTextAsync(FileOf("a.txt"), "one", Token);
+        await File.WriteAllTextAsync(FileOf(copies[0]), "older", Token);
+        await File.WriteAllTextAsync(FileOf(copies[1]), "newest", Token);
+        await using var host = Host(factory);
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await UntilAsync(() => MainOf(host)?.Settled is { State: SyncState.UpToDate, Conflicts.Count: 2 });
+
+        var left = await host.EndConflictsAsync(SyncProfile.DefaultName, [copies[1], copies[0], "gone (conflict PC 2026-12-26 11-05-12).txt"], choice);
+        host.Synchronise();
+        await UntilAsync(() => MainOf(host)?.Settled is { State: SyncState.UpToDate });
+
+        string.Join(", ", left).Should().Be(choice == ConflictChoice.Both ? string.Empty : "gone (conflict PC 2026-12-26 11-05-12).txt");
+        (await File.ReadAllTextAsync(FileOf("a.txt"), Token)).Should().Be(expected);
+        Directory.EnumerateFiles(Folder).Should().HaveCount(files);
+        var told = (MainOf(host)?.Settled?.Conflicts ?? []).Where(path => MainOf(host)?.Profile.Ignored.Contains(IgnoredProblem.OfConflict(path)) != true);
+        told.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Host_WhenTwoComputersSetCopiesAside_KeepsTheLatestAndLeavesAFileWrittenSince()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        string[] copies = ["a (conflict Zeta 2026-01-01 11-05-12).txt", "a (conflict Alpha 2026-12-27 11-05-12).txt", "b (conflict PC 2026-12-27 11-05-12).txt"];
+        Directory.CreateDirectory(Folder);
+        foreach (var (name, content) in new[] { ("a.txt", "one"), (copies[0], "older"), (copies[1], "newest"), ("b.txt", "one"), (copies[2], "two") })
+        {
+            await File.WriteAllTextAsync(FileOf(name), content, Token);
+        }
+
+        await using var host = Host(factory);
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await UntilAsync(() => MainOf(host)?.Settled is { State: SyncState.UpToDate, Conflicts.Count: 3 });
+        await File.WriteAllTextAsync(FileOf("b.txt"), "written while the list was on the screen", Token);
+
+        // At once: the next round tells of the change, some seconds later.
+        var left = await host.EndConflictsAsync(SyncProfile.DefaultName, copies, ConflictChoice.Copy);
+
+        left.Should().Equal(copies[2]);
+        (await File.ReadAllTextAsync(FileOf("a.txt"), Token)).Should().Be("newest");
+        (await File.ReadAllTextAsync(FileOf("b.txt"), Token)).Should().StartWith("written");
+    }
+
+    // What the copy left out did not leave because the user deleted it: it comes back.
+    [Fact]
+    public async Task Host_WhenAnotherComputerNamedTheFolder_TakesItBackAndDeletesNothing()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        Directory.CreateDirectory(Folder);
+        await File.WriteAllTextAsync(FileOf("a.txt"), "one", Token);
+        await File.WriteAllTextAsync(FileOf("b.txt"), "two", Token);
+        await using var host = Host(factory);
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await UntilAsync(async () => (await ana.NamesAsync(string.Empty)).Count() == 2 && MainOf(host)?.Status is { State: SyncState.UpToDate });
+        await File.WriteAllTextAsync(Path.Combine(Folder, SyncFolder.OwnFolderName, "folder-id"), "0123456789abcdef0123456789abcdef", Token);
+        File.Delete(FileOf("b.txt"));
+        host.Synchronise();
+        await UntilAsync(() => MainOf(host)?.Status is { State: SyncState.FolderOfAnother });
+
+        await host.TakeFolderBackAsync(SyncProfile.DefaultName);
+        await UntilAsync(() => MainOf(host)?.Status is { State: SyncState.UpToDate } && File.Exists(FileOf("b.txt")));
+
+        (await ana.NamesAsync(string.Empty)).Should().BeEquivalentTo("a.txt", "b.txt");
+    }
+
     // The next round compares everything, which may take an hour: the page must not empty meanwhile.
     [Fact]
     public async Task Host_WhenAFileLeftAloneIsExcluded_ShowsTheOthersAtOnce()
@@ -363,7 +442,7 @@ public sealed class SyncHostTests : IDisposable
         (await host.ChangeAsync(added, new FolderPair(other, "Songs", []) { Excluded = ["live"] }, Token)).Should().BeNull();
         (await host.RemoveAsync(added)).Should().BeNull();
 
-        stopped.Should().NotContain(name => !string.Equals(name, added, StringComparison.Ordinal), "their comparison would start again from the beginning");
+        stopped.Keys.Should().NotContain(name => !string.Equals(name, added, StringComparison.Ordinal), "their comparison would start again from the beginning");
     }
 
     [Fact]
@@ -376,7 +455,7 @@ public sealed class SyncHostTests : IDisposable
 
         ((await host.AddAsync(new FolderPair(Path.Combine(_place.FullName, "music"), "Pictures", []), Token))?.Kind).Should().Be(LinkProblemKind.RemoteFolderShared);
 
-        stopped.Should().BeEmpty();
+        stopped.Keys.Should().BeEmpty();
     }
 
     [Fact]
@@ -391,7 +470,7 @@ public sealed class SyncHostTests : IDisposable
 
         ((await host.AddAsync(new FolderPair(music, "Music", []), Token))?.Kind).Should().Be(LinkProblemKind.RemoteFolderIsFile);
 
-        stopped.Should().Equal(SyncProfile.DefaultName);
+        stopped.Keys.Should().Equal(SyncProfile.DefaultName);
         await UntilAsync(() => host.Links.Count == 2 && host.Links.All(link => link.Settled is not null));
     }
 
@@ -427,7 +506,7 @@ public sealed class SyncHostTests : IDisposable
 
         (await host.AddAsync(new FolderPair(FileOf("music"), "Songs", []), Token)).Should().BeNull();
 
-        stopped.Should().Equal(SyncProfile.DefaultName);
+        stopped.Keys.Should().Equal(SyncProfile.DefaultName);
         await UntilAsync(async () => (await ana.NamesAsync("Songs")).Contains("a.mp3", StringComparer.Ordinal));
         await UntilAsync(() => host.Links.All(link => link.Status?.State == SyncState.UpToDate));
         (await ana.NamesAsync("music")).Should().Equal(["a.mp3"], "what the main folder no longer follows is not deleted");
@@ -618,11 +697,12 @@ public sealed class SyncHostTests : IDisposable
     }
 
     // What a link knew is forgotten when it stops, and told again only at the end of its next round.
-    private static HashSet<string> StoppedLinksOf(SyncHost host)
+    private static ConcurrentDictionary<string, bool> StoppedLinksOf(SyncHost host)
     {
-        var stopped = new HashSet<string>(StringComparer.Ordinal);
+        // Without a window, two tasks may tell a change at the same time.
+        var stopped = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
         var known = host.Links.Select(link => link.Name).ToHashSet(StringComparer.Ordinal);
-        host.Updated += (_, _) => stopped.UnionWith(host.Links.Where(link => known.Contains(link.Name) && link.Settled is null).Select(link => link.Name));
+        host.Updated += (_, _) => host.Links.Where(link => known.Contains(link.Name) && link.Settled is null).ToList().ForEach(link => stopped[link.Name] = true);
         return stopped;
     }
 
@@ -664,6 +744,57 @@ public sealed class SyncHostTests : IDisposable
                 action();
             }
         }
+    }
+
+    [Fact]
+    public async Task Host_WhenAnotherComputerLeavesOutMore_OffersItThenFollowsItOnceAsked()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("cache");
+        (await ana.UploadAsync("cache/a.txt")).Dispose();
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        await using var desktop = Host(factory);
+        await using var laptop = new SyncHost(new SyncPlaces(FileOf("../laptop/config"), FileOf("../laptop/data")), (_, _) => factory.Server.CreateHandler(), action => action(), NullLoggerFactory.Instance);
+        await desktop.ConnectAsync("https://localhost", "ana", Folder, password, Token);
+        await laptop.ConnectAsync("https://localhost", "ana", FileOf("../laptop/files"), password, Token);
+        await UntilAsync(() => new[] { desktop, laptop }.All(host => MainOf(host) is { Status.State: SyncState.UpToDate } link && link.Profile.ChoicesId != Guid.Empty));
+
+        await desktop.ExcludeAsync(SyncProfile.DefaultName, ["cache"], [], new FilterChange([new ExclusionFilter(IsFolder: false, "*.tmp")], []));
+        await UntilAsync(async () => (await laptop.ReadChoicesAsync(string.Empty, share: null, Token)).Count == 1);
+        await laptop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: false);
+        await UntilAsync(() => MainOf(laptop) is { Offers.Count: 1 });
+        var offer = MainOf(laptop)?.Offers[0];
+        var before = MainOf(laptop)?.Profile.ExcludedFolders.Count;
+        await desktop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);
+        await UntilAsync(async () => (await laptop.ReadChoicesAsync(string.Empty, share: null, Token)).Any(choices => choices.IsCommon));
+        await laptop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);
+        await UntilAsync(() => MainOf(laptop) is { Status.State: SyncState.UpToDate, Offers.Count: 0, Profile.ExcludedFolders.Count: 1 });
+
+        (offer?.Excluded ?? []).Should().Equal("cache");
+        (offer?.Filters ?? []).Should().ContainSingle().Which.Pattern.Should().Be("*.tmp");
+        before.Should().Be(0, "nothing is applied before the user says so");
+        (MainOf(laptop)?.Profile.Filters ?? []).Should().ContainSingle();
+        File.Exists(FileOf("../laptop/files/cache/a.txt")).Should().BeTrue("leaving out more deletes nothing");
+        (await ana.NamesAsync(string.Empty)).Should().Equal("cache");
+    }
+
+    [Fact]
+    public async Task Host_WhenTheUserTakesTheExclusionsOfAnotherComputer_NeverDownloadsWhatTheyLeaveOut()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("cache");
+        (await ana.UploadAsync("a.txt")).Dispose();
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        await using var host = Host(factory);
+        var taken = new ComputerChoices(Guid.NewGuid(), "DESKTOP", IsCommon: false, DateTimeOffset.UtcNow.AddMinutes(1), ["cache"], []);
+
+        await host.ConnectAsync("https://localhost", "ana", Folder, password, Token, taken: [taken]);
+        await UntilAsync(() => MainOf(host) is { Status.State: SyncState.UpToDate } && File.Exists(FileOf("a.txt")));
+
+        Directory.Exists(FileOf("cache")).Should().BeFalse();
+        (MainOf(host)?.Profile.ChoicesSeenAt).Should().Be(taken.ChangedAt);
     }
 
     private static ISyncLink? MainOf(SyncHost host) => host.Links.Count > 0 ? host.Links[0] : null;

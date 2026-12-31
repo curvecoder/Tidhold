@@ -177,7 +177,7 @@ public sealed class ProtectedFolderRoundTests
 
         var asked = await engine.RunAsync();
 
-        asked.Pending.Should().BeEquivalentTo(new { IsProtected = true, Count = Many, LostInTidhold = 0, CanLeaveOut = true });
+        asked.Pending.Should().BeEquivalentTo(new { Kind = PendingKind.Protected, Count = Many, LostInTidhold = 0, CanLeaveOut = true });
         asked.NeedsAgreement.Should().Be(Many);
         engine.Read()["Photos/many/0.jpg"].Should().Be("encrypted");
         ShouldBeUntouched(engine);
@@ -305,7 +305,7 @@ public sealed class ProtectedFolderRoundTests
         using var engine = await ManyChangedAsync();
         Directory.Delete(engine.PathOf("Bin"), recursive: true);
 
-        var result = await engine.Round.RunAsync(new DeletionAnswer(DeletionChoice.LeaveOut, 500) { IsProtected = isProtected }, Token);
+        var result = await engine.Round.RunAsync(new DeletionAnswer(DeletionChoice.LeaveOut, 500) { Kind = isProtected ? PendingKind.Protected : PendingKind.Deletions }, Token);
 
         engine.Folder.Excluded.Should().NotContain(path => path.StartsWith("Bin", StringComparison.Ordinal));
         (result.NeedsAgreement > 0).Should().Be(!isProtected);
@@ -317,7 +317,7 @@ public sealed class ProtectedFolderRoundTests
         using var engine = await SynchronisedAsync();
         File.Delete(engine.PathOf("Work/a.txt"));
 
-        await engine.Round.RunAsync(new DeletionAnswer(DeletionChoice.LeaveOut, 500) { IsProtected = true }, Token);
+        await engine.Round.RunAsync(new DeletionAnswer(DeletionChoice.LeaveOut, 500) { Kind = PendingKind.Protected }, Token);
 
         engine.Folder.Excluded.Should().BeEmpty();
         engine.Server.Entries.Should().NotContainKey("Work/a.txt");

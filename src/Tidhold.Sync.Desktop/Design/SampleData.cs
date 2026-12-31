@@ -89,7 +89,7 @@ public static class SampleData
     /// <summary>When a program changed many files of a protected folder.</summary>
     public static ShellViewModel ProtectedShell => ShellOf(new SampleHost
     {
-        Status = new SyncStatus(SyncState.NeedsAgreement, [], 742, SampleHost.Now) { Pending = new PendingDeletions(742, 0, ["Photos/2024", "Photos/2025"], CanLeaveOut: true) { IsProtected = true } },
+        Status = new SyncStatus(SyncState.NeedsAgreement, [], 742, SampleHost.Now) { Pending = new PendingDeletions(742, 0, ["Photos/2024", "Photos/2025"], CanLeaveOut: true) { Kind = PendingKind.Protected } },
     });
 
     /// <summary>When files of a few folders are left alone.</summary>
@@ -121,7 +121,6 @@ public static class SampleData
         }
     }
 
-    /// <summary>While a folder is added, whose files are only on the computer so far.</summary>
     /// <summary>The question about files that were just left out and that Tidhold still holds.</summary>
     public static ShellViewModel LeftoverShell
     {
@@ -137,6 +136,7 @@ public static class SampleData
         }
     }
 
+    /// <summary>While a folder is added, whose files are only on the computer so far.</summary>
     public static ShellViewModel NewFolderShell
     {
         get
@@ -171,6 +171,54 @@ public static class SampleData
                 editor.ChosenSource = editor.Sources[1];
             }
 
+            return shell;
+        }
+    }
+
+    /// <summary>While the folder of a second computer is linked: the first one has exclusions already.</summary>
+    public static ShellViewModel OtherChoicesShell
+    {
+        get
+        {
+            var shell = ShellOf(new SampleHost { Profile = null, Choices = [SampleHost.OtherChoices] });
+            if (shell.Page is SignInViewModel page)
+            {
+                (page.Server, page.UserName, page.Password, page.Folder) = ("cloud.example.org", "camille", "sample", SampleHost.Home("Tidhold"));
+                page.ConnectCommand.Execute(null);
+            }
+
+            return shell;
+        }
+    }
+
+    /// <summary>While another computer leaves out more.</summary>
+    public static ShellViewModel OfferShell
+    {
+        get
+        {
+            var shell = ShellOf(new SampleHost { Added = SampleHost.SeveralFolders, Choices = [SampleHost.OtherChoices] });
+            shell.Select(1);
+            return shell;
+        }
+    }
+
+    /// <summary>After two computers were linked with folders that differ.</summary>
+    public static ShellViewModel ConflictsShell
+    {
+        get
+        {
+            var shell = ShellOf(new SampleHost
+            {
+                Status = new SyncStatus(SyncState.HasProblems, [], LastSuccess: SampleHost.Now)
+                {
+                    Conflicts =
+                    [
+                        "Budget familial (conflict PC 2026-12-26 11-05-12).ods", "Papiers/Assurance (conflict PC 2026-12-26 11-05-14).pdf",
+                        "Papiers/Lettre (conflict PC 2026-12-26 11-05-14).docx", "Recettes/Galette (conflict PC 2026-12-26 11-05-15).txt",
+                    ],
+                },
+            });
+            shell.Select(2);
             return shell;
         }
     }

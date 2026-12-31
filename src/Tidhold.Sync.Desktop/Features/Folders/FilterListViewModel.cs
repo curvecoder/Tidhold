@@ -55,6 +55,17 @@ public sealed partial class FilterListViewModel : ObservableObject
 
     internal IReadOnlyList<ExclusionFilter> Read() => [.. Rows.Select(row => row.Filter)];
 
+    /// <summary>Adds the filters of another computer to the list.</summary>
+    internal void Add(IReadOnlyList<ExclusionFilter> filters)
+    {
+        foreach (var filter in filters.Except(Read()).ToList())
+        {
+            Rows.Add(new FilterRow(filter));
+        }
+
+        TellChange();
+    }
+
     /// <summary>What to save, or null when the user changed nothing.</summary>
     internal FilterChange? ReadChange() => Read().SequenceEqual(_before) ? null : new FilterChange([.. Read().Except(_before)], [.. _before.Except(Read())]);
 

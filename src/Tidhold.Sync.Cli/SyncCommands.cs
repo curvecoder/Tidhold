@@ -40,7 +40,7 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
 
     private async Task<int> ConnectAsync(SyncCommandLine command, CancellationToken cancellationToken)
     {
-        var (link, problem) = await _linker.ConnectAsync(command.Profile, command.Server, command.UserName, command.Folder, askPassword, cancellationToken, command.RemoteFolder ?? string.Empty).ConfigureAwait(false);
+        var (link, problem) = await _linker.ConnectAsync(command.Profile, command.Server, command.UserName, command.Folder, askPassword, cancellationToken, command.RemoteFolder ?? string.Empty, command.First).ConfigureAwait(false);
         if (link is null)
         {
             return await FailAsync(problem).ConfigureAwait(false);
@@ -237,9 +237,10 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
     {
         const double Megabyte = 1024 * 1024;
         var left = progress.Remaining is { } remaining ? string.Create(CultureInfo.InvariantCulture, $", {Math.Ceiling(remaining.TotalMinutes)} min left") : string.Empty;
+        var compared = progress.ComparedTotal > 0 ? string.Create(CultureInfo.InvariantCulture, $"{progress.ComparedDone} of {progress.ComparedTotal} files compared, ") : string.Empty;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{clock.GetLocalNow():yyyy-MM-dd HH:mm:ss} {progress.FilesDone} of {progress.FilesTotal} files, {progress.BytesDone / Megabyte:F1} of {progress.BytesTotal / Megabyte:F1} MB{left}. {PlainText.Of(progress.Path)}");
+            $"{clock.GetLocalNow():yyyy-MM-dd HH:mm:ss} {compared}{progress.FilesDone} of {progress.FilesTotal} files copied, {progress.BytesDone / Megabyte:F1} of {progress.BytesTotal / Megabyte:F1} MB{left}. {PlainText.Of(progress.Path)}");
     }
 
     private string Describe(SyncStatus status, FollowedLink link)
@@ -283,13 +284,30 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
             ];
         }
 
+        if (pending is { Kind: PendingKind.OnlyHere })
+        {
+            lines =
+            [
+                $"{count} files are only on this computer: {string.Join(", ", named)}{others}. Nothing was copied.",
+                $"To put them in the trash of this computer: {command} --agree-to-deletions {count} --only-here",
+                $"To send them to Tidhold: {command} --put-back {count} --only-here",
+            ];
+        }
+
         if (pending is { CanLeaveOut: true })
         {
-            lines.Add($"To leave them as they are, without synchronising them: {command} --keep-unsynchronised {count}{(pending.IsProtected ? " --protected" : string.Empty)}");
+            lines.Add($"To leave them as they are, without synchronising them: {command} --keep-unsynchronised {count}{MarkOf(pending.Kind)}");
         }
 
         return [.. lines];
     }
+
+    private static string MarkOf(PendingKind kind) => kind switch
+    {
+        PendingKind.Protected => " --protected",
+        PendingKind.OnlyHere => " --only-here",
+        _ => string.Empty,
+    };
 
     private async Task<int> FailAsync(LinkProblem? problem)
     {

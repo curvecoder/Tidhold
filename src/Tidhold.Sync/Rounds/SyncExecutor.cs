@@ -54,9 +54,15 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
     /// <summary>Stops the round unless the folder is the one that was synchronised.</summary>
     public void CheckFolder()
     {
-        if (!Directory.Exists(folder.Root) || database.FolderIdentity is not { } identity || !Same(ReadIdentity(), identity))
+        if (!Directory.Exists(folder.Root) || database.FolderIdentity is not { } identity || ReadIdentity() is not { } held)
         {
             throw new FolderUnavailableException($"The folder {folder.Root} is not the one that was synchronised: its disk is absent, or it was emptied or replaced.");
+        }
+
+        if (!Same(held, identity))
+        {
+            // Another synchronisation program copied the whole folder, with what this one keeps in it.
+            throw new FolderUnavailableException($"The folder {folder.Root} has the mark of another computer. Link it again, or take it back in the application.") { IsOfAnother = true };
         }
     }
 
@@ -222,6 +228,12 @@ internal sealed class SyncExecutor(SyncFolder folder, ISyncServer server, SyncDa
             }
 
             folder.CopyRights(operation.Path, incoming);
+            if (operation.IsServerRight)
+            {
+                // The older version goes to the trash, unless it was written meanwhile.
+                return await PlaceAsync(operation, incoming, operation.Stamp, cancellationToken).ConfigureAwait(false);
+            }
+
             folder.SetAside(operation.Path, computer);
             return await PlaceAsync(operation, incoming, expected: string.Empty, cancellationToken).ConfigureAwait(false);
         }

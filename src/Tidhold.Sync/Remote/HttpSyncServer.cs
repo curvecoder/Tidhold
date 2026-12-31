@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
+using Tidhold.Sync.Profiles;
 using Tidhold.Sync.State;
 
 namespace Tidhold.Sync.Remote;
@@ -137,6 +138,47 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
         await RefuseAsync(response, limit).ConfigureAwait(false);
         var shares = await limit.RunAsync(token => ReadBodyAsync<List<ListedShare>>(response, token)).ConfigureAwait(false) ?? [];
         return [.. shares.Select(share => new RemoteShare(share.Id, PlainText.Of(share.Name), PlainText.Of(share.Owner), Same(share.Right, ReadRight), share.IsFile))];
+    }
+
+    /// <summary>What each computer of the account leaves out of a folder, or null on a server that does not know it (ADR 0080).</summary>
+    public async Task<IReadOnlyList<ComputerChoices>?> ReadChoicesAsync(string folder, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, $"{ReadRoot}choices?folder={Uri.EscapeDataString(folder)}"), limit, mayWait: false).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound || Same(response.Content.Headers.ContentType?.MediaType, "text/html"))
+        {
+            return null;
+        }
+
+        await RefuseAsync(response, limit).ConfigureAwait(false);
+        var known = await limit.RunAsync(token => ReadBodyAsync<List<ListedChoices>>(response, token)).ConfigureAwait(false) ?? [];
+        return [.. known.Select(choices => new ComputerChoices(choices.Id, PlainText.Of(choices.Computer), choices.IsCommon, choices.ChangedAt, choices.Excluded ?? [], [.. (choices.Filters ?? []).Where(filter => filter.Pattern is { Length: > 0 })]))];
+    }
+
+    /// <summary>
+    /// Tells the other computers of the account what this one leaves out of a folder, and returns when that was last changed.
+    /// Exclusions taken from another computer keep the date of their change: they must not seem newer than a later one.
+    /// </summary>
+    public async Task<DateTimeOffset> WriteChoicesAsync(string folder, SyncProfile profile, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        using var response = await SendAsync(
+            () => new HttpRequestMessage(HttpMethod.Put, $"{ReadRoot}choices/{profile.ChoicesId}?folder={Uri.EscapeDataString(folder)}")
+            {
+                Content = JsonContent.Create(new { profile.Computer, IsCommon = profile.HasSameChoices, Excluded = profile.ExcludedFolders, profile.Filters, ChangedAt = profile.Shared is { } shared && shared.IsOf(profile) ? shared.ChangedAt : (DateTimeOffset?)null }),
+            },
+            limit,
+            mayWait: false).ConfigureAwait(false);
+        await RefuseAsync(response, limit).ConfigureAwait(false);
+        var written = await limit.RunAsync(token => ReadBodyAsync<ListedChoices>(response, token)).ConfigureAwait(false);
+        return written?.ChangedAt ?? throw new ServerUnavailableException(ServerProblem.NotSupported, "The server did not say when the exclusions were changed.");
+    }
+
+    /// <summary>Takes back what this computer told.</summary>
+    public async Task ForgetChoicesAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
+        (await SendAsync(() => new HttpRequestMessage(HttpMethod.Delete, $"{ReadRoot}choices/{id}"), limit, mayWait: false).ConfigureAwait(false)).Dispose();
     }
 
     /// <summary>
@@ -697,6 +739,8 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
 
     private sealed record ListedShare(Guid Id, string Name, string Owner, string Right, bool IsFile);
+
+    private sealed record ListedChoices(Guid Id, string Computer, bool IsCommon, DateTimeOffset ChangedAt, IReadOnlyList<string>? Excluded, IReadOnlyList<ExclusionFilter>? Filters);
 
     private sealed record PartState(Guid Id, long Received, long Size, long MaximumPartBytes);
 }

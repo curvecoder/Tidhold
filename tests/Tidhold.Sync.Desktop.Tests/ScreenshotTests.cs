@@ -67,6 +67,9 @@ public sealed class ScreenshotTests
             return shell;
         },
         ["new-share"] = () => SampleData.NewShareShell,
+        ["other-choices"] = () => SampleData.OtherChoicesShell,
+        ["offer"] = () => SampleData.OfferShell,
+        ["conflicts"] = () => SampleData.ConflictsShell,
         ["settings"] = () => PageOf(3),
         ["update"] = () => SampleData.UpdateShell,
     };
@@ -143,6 +146,15 @@ public sealed class ScreenshotTests
     [InlineData("new-share", "fr", false)]
     [InlineData("new-share", "fr", true)]
     [InlineData("new-share", "en", false)]
+    [InlineData("other-choices", "fr", false)]
+    [InlineData("other-choices", "fr", true)]
+    [InlineData("other-choices", "en", false)]
+    [InlineData("offer", "fr", false)]
+    [InlineData("offer", "fr", true)]
+    [InlineData("offer", "en", false)]
+    [InlineData("conflicts", "fr", false)]
+    [InlineData("conflicts", "fr", true)]
+    [InlineData("conflicts", "en", false)]
     [InlineData("settings", "fr", false)]
     [InlineData("settings", "fr", true)]
     [InlineData("settings", "en", false)]
@@ -157,10 +169,10 @@ public sealed class ScreenshotTests
         application.RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
         var window = new MainWindow { DataContext = Screens[screen]() };
         window.Show();
-        if (screen is "settings" or "folder" or "new-folder" or "new-share")
+        if (screen is "settings" or "other-choices" or "sign-in" or "folder" or "new-folder" or "new-share")
         {
             // Tall enough to show the whole page.
-            window.Height = 1080;
+            window.Height = screen.StartsWith("new-", StringComparison.Ordinal) ? 1320 : 1080;
         }
 
         var frame = window.CaptureRenderedFrame();

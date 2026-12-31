@@ -28,6 +28,9 @@ internal interface ISyncLink
     /// <summary>The last changes, the newest first.</summary>
     IReadOnlyList<SyncChange> Changes { get; }
 
+    /// <summary>What other computers leave out of the same folder, and this one does not (ADR 0080).</summary>
+    IReadOnlyList<ComputerChoices> Offers { get; }
+
     /// <summary>When the synchronisation goes on, if the server asked it to wait. Null otherwise.</summary>
     DateTimeOffset? WaitsUntil { get; }
 

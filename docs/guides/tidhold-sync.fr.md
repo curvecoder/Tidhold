@@ -61,8 +61,24 @@ liste.
 4. Laissez **Dossier dans Tidhold** vide pour suivre tous vos fichiers, ou indiquez le seul dossier à suivre.
 5. Cliquez sur **Relier**.
 
-Si le dossier contient déjà des fichiers, rien n'est supprimé. Tidhold Sync compare les deux côtés, envoie ce qui manque
-au serveur et reçoit ce qui manque à l'ordinateur. Un fichier différent des deux côtés est gardé en double. Un fichier
+Si un autre de vos ordinateurs a déjà des exclusions, elles s'affichent. Laissez-les cochées pour les reprendre ici, puis
+cliquez de nouveau sur **Relier**. Voir
+[Avoir les mêmes exclusions sur plusieurs ordinateurs](#avoir-les-mêmes-exclusions-sur-plusieurs-ordinateurs).
+
+### Si le dossier contient déjà des fichiers
+
+Tidhold Sync compare les deux côtés et télécharge ce qui manque à l'ordinateur. Pour le reste, à vous de choisir sous
+**Fichiers déjà présents dans le dossier** :
+
+- **Garder les deux versions d'un fichier différent :** les fichiers présents seulement sur l'ordinateur partent vers
+  Tidhold, et un fichier différent des deux côtés est gardé en double. Choisissez cette option quand les deux dossiers se
+  complètent.
+- **Donner raison à Tidhold :** la version de Tidhold remplace celle de l'ordinateur, qui va dans la corbeille de
+  l'ordinateur. Les fichiers présents seulement sur l'ordinateur ne bougent pas. À la fin de la comparaison, la page
+  **À vérifier** indique combien il y en a. Vous pouvez alors les envoyer, les garder sans les synchroniser ou les mettre à
+  la corbeille. Choisissez cette option pour une ancienne copie de vos fichiers ou un ordinateur que vous reliez de nouveau.
+
+Un fichier
 identique n'est pas téléchargé : le serveur donne l'empreinte de son contenu, et l'ordinateur la compare à la sienne. Si vos
 deux disques étaient déjà la copie l'un de l'autre, les relier ne fait donc rien circuler de nouveau.
 
@@ -173,6 +189,24 @@ que vous pouvez reprendre ensuite.
 La question vaut aussi pour ce que vous décochez dans la liste. Elle n'est jamais posée pour les fichiers que d'autres
 partagent avec vous, ni pour ce que vous aviez déjà exclu.
 
+### Avoir les mêmes exclusions sur plusieurs ordinateurs
+
+Chaque ordinateur indique à Tidhold ce qu'il exclut d'un dossier. Seul votre compte peut lire cette liste, même si le
+dossier est partagé. Rien n'est repris d'un autre ordinateur sans votre accord :
+
+- Quand vous reliez ou ajoutez un dossier, les exclusions de vos autres ordinateurs s'affichent. Cliquez sur **Reprendre
+  ici** : elles s'ajoutent aux listes de la page, où vous pouvez en retirer avant d'enregistrer.
+- Si un autre ordinateur exclut autre chose plus tard, la page **Dossiers** vous le signale. **Voir** ouvre le dossier pour
+  regarder de quoi il s'agit. **Ignorer** masque le message jusqu'au prochain changement.
+
+Pour ne plus avoir à choisir, cochez **Garder les mêmes exclusions sur mes ordinateurs** dans **Dossiers > Modifier**, sur
+chacun des ordinateurs concernés. Le premier donne sa liste, et les suivants remplacent la leur par celle-ci. Ensuite, un
+changement fait sur l'un arrive sur les autres en un quart d'heure au plus. Un ordinateur où la case n'est pas cochée garde
+sa propre liste. Un portable au petit disque peut donc exclure plus de choses que les autres.
+
+Exclure davantage ne supprime jamais de fichier. Si vous retirez une exclusion, les fichiers reviennent sur les ordinateurs
+qui la suivent. La commande sans fenêtre ne participe pas à cet échange.
+
 ## Entre Linux et Windows
 
 Linux accepte des noms que Windows ne peut pas enregistrer. Rien n'est perdu ni écrasé : ces fichiers restent où ils
@@ -236,7 +270,7 @@ L'écran **À vérifier** réunit trois situations :
 
 - **Modifiés des deux côtés.** Le même fichier a changé sur deux appareils avant qu'ils ne se synchronisent. Les deux
   versions sont là, et le nom de la seconde contient `conflict`, l'ordinateur et la date. Ouvrez-les, puis choisissez
-  celle à garder. L'autre va dans la corbeille.
+  celle à garder, ou **Garder les deux**. La version que vous écartez va dans la corbeille.
 - **Suppressions en attente.** Beaucoup de fichiers ont disparu d'un coup, ou un fichier que vous synchronisez seul.
   Tidhold Sync s'arrête et vous demande quoi faire, comme expliqué plus bas.
 - **Non synchronisés.** Ces fichiers sont rangés par dossier. Ouvrez un dossier pour voir la raison sous le nom de chaque
@@ -250,6 +284,16 @@ L'écran **À vérifier** réunit trois situations :
   - **Un dossier qui porte le nom d'un fichier du serveur.** Ce dossier contient aussi des éléments que vous avez exclus.
     Tidhold Sync ne le renomme pas tout seul, car ces éléments pourraient alors partir vers le serveur. Renommez le dossier
     ou le fichier.
+
+### Régler beaucoup de conflits d'un coup
+
+![De nombreux fichiers modifiés des deux côtés](../images/sync/conflicts.fr.png)
+
+Dès qu'il y a plusieurs conflits, **Régler tous les conflits d'un coup** apparaît au-dessus de la liste. Si vous
+synchronisez plusieurs dossiers, choisissez-en un ou tous. Choisissez ensuite ce que vous gardez : les originaux, les copies ou les deux versions. L'application annonce le nombre
+de fichiers concernés et vous demande de confirmer. Les versions écartées vont dans la corbeille de l'ordinateur.
+
+Un fichier ouvert dans un autre programme, ou qui vient de changer, reste dans la liste. Il n'est pas touché.
 
 ### Exclure ou ignorer des fichiers non synchronisés
 
@@ -407,6 +451,7 @@ lui : `%LOCALAPPDATA%\tidhold-sync` et `%APPDATA%\tidhold-sync` sous Windows, `~
 | **Le serveur limite les envois** | Rien à faire. Le serveur fait patienter de temps en temps les très grosses synchronisations, et l'envoi reprend à l'heure affichée. Si cela arrive souvent, un administrateur peut relever `Tidhold:RateLimiting:SyncPermitLimit` dans les réglages de Tidhold. |
 | **Mot de passe d'application refusé** | Créez-en un nouveau dans Tidhold, pour le même dossier, et donnez-le dans les réglages. |
 | **Dossier introuvable** | Rebranchez le disque, ou remettez le dossier à sa place. Rien n'est supprimé en attendant. |
+| **Dossier d'un autre ordinateur** | Un autre logiciel de synchronisation a sans doute copié tout le dossier, avec la marque que Tidhold Sync y laisse. Si le dossier est bien le vôtre, cliquez sur **Reprendre ce dossier** dans **Dossiers** : les fichiers sont comparés de nouveau et rien n'est supprimé. Excluez ensuite `.tidhold-sync` dans l'autre logiciel. |
 | **Dossier absent de Tidhold** | Il y a été renommé ou supprimé. Remettez-le en place, ou choisissez-en un autre avec **Dossiers > Modifier**. Vos fichiers restent sur l'ordinateur. S'il a été renommé, le dossier principal le télécharge aussi, sous son nouveau nom. |
 | La fenêtre est lente ou saccadée | Cochez **Afficher la fenêtre avec la carte graphique** dans les réglages, puis quittez Tidhold Sync et relancez-le. |
 | Un fichier supprimé directement sur le disque du serveur revient | C'est voulu : Tidhold Sync le prend pour un fichier perdu. Supprimez-le dans Tidhold. |

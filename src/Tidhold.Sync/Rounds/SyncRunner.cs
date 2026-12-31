@@ -26,6 +26,9 @@ internal enum SyncState
     /// <summary>The folder is not there or is another one. Nothing is done until it is back.</summary>
     FolderUnavailable,
 
+    /// <summary>The folder has the name another computer gave it, as after a copy of the whole folder. Only the user can go on.</summary>
+    FolderOfAnother,
+
     /// <summary>Many deletions wait for the user's answer.</summary>
     NeedsAgreement,
 
@@ -271,7 +274,8 @@ internal sealed partial class SyncRunner(
             // Noted here rather than looked up afterwards: the folder may be back by then, and Linux says nothing when the
             // watched folder itself goes.
             _isWatchLost |= exception is FolderUnavailableException or DirectoryNotFoundException;
-            Tell(new SyncStatus(SyncState.FolderUnavailable, [], LastSuccess: _lastSuccess, Reason: exception.Message));
+            var state = exception is FolderUnavailableException { IsOfAnother: true } ? SyncState.FolderOfAnother : SyncState.FolderUnavailable;
+            Tell(new SyncStatus(state, [], LastSuccess: _lastSuccess, Reason: exception.Message));
             return (settings.RetryDelay, false);
         }
     }

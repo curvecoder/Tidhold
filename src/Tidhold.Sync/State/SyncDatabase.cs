@@ -21,6 +21,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     private const string RunningKey = "running";
     private const string MarkKey = "mark";
     private const string NextMarkKey = "next-mark";
+    private const string FirstKey = "first";
 
     private readonly SqliteConnection _connection;
 
@@ -66,6 +67,13 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     }
 
     public string? FolderIdentity => ReadFact(IdentityKey);
+
+    /// <summary>Who is right about the files that were there before the link. Forgotten with <see cref="StartOver"/>.</summary>
+    public FirstComparison First
+    {
+        get => Enum.TryParse<FirstComparison>(ReadFact(FirstKey), out var first) ? first : FirstComparison.KeepsBoth;
+        set => WriteFact(FirstKey, value == FirstComparison.KeepsBoth ? null : value.ToString());
+    }
 
     /// <summary>
     /// Whether a mark read in the folder is the one it should have. The next one counts too: a full disk or a stop between
@@ -192,7 +200,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     /// <summary>
     /// Begins with a folder. Whatever was agreed on with another one is forgotten: every file of it would look deleted here.
     /// </summary>
-    public void StartOver(string identity, string space)
+    public void StartOver(string identity, string space, FirstComparison first = FirstComparison.KeepsBoth)
     {
         using var transaction = _connection.BeginTransaction();
         Execute("DELETE FROM Agreed");
@@ -203,6 +211,7 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         Execute("DELETE FROM Facts WHERE Name <> $running", ("$running", RunningKey));
         WriteFact(IdentityKey, identity);
         WriteFact(SpaceKey, space);
+        First = first;
         transaction.Commit();
     }
 

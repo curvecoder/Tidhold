@@ -55,6 +55,34 @@ public sealed class SyncMeterTests
         _meter.ReadDeletions().Should().BeNull();
     }
 
+    // 1300 files to compare on a second computer were told as so many files to copy, with all their bytes.
+    [Fact]
+    public void Read_WhenFilesAreOnlyCompared_CountsThemApartUntilOneDiffers()
+    {
+        var same = new SyncOperation(SyncAction.Reconcile, "same.txt", Stamp: "500-1", Tag: "\"1-1f4\"");
+        var other = same with { Path = "other.txt" };
+        _meter.Begin([Upload, same, other]);
+        var before = _meter.Read();
+        _meter.Start(same);
+        _meter.Finish(same, succeeded: true);
+        _meter.Start(other);
+        _meter.Add(100);
+        var during = _meter.Read();
+        _meter.Finish(other, succeeded: true);
+
+        before.Should().BeEquivalentTo(new { FilesDone = 0, FilesTotal = 1, BytesTotal = 1000L, ComparedDone = 0, ComparedTotal = 2 });
+        during.Should().BeEquivalentTo(new { FilesDone = 0, FilesTotal = 2, BytesDone = 100L, BytesTotal = 1500L, ComparedDone = 1, ComparedTotal = 2, FileSize = 500L, Remaining = (TimeSpan?)null });
+        _meter.Read().Should().BeEquivalentTo(new { FilesDone = 1, FilesTotal = 2, BytesDone = 500L, ComparedDone = 2 });
+    }
+
+    [Fact]
+    public void Read_WhenThereIsNothingButFilesToCompare_TellsSo()
+    {
+        _meter.Begin([new SyncOperation(SyncAction.Reconcile, "same.txt", Tag: "\"1-1f4\"")]);
+
+        _meter.Read().Should().BeEquivalentTo(new { FilesTotal = 0, BytesTotal = 0L, ComparedTotal = 1 });
+    }
+
     [Fact]
     public void Read_WhenAFileIsSentTwice_NeverGoesPastItsLength()
     {

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -84,9 +85,25 @@ public sealed class TidholdServerFactory(
 
         foreach (var directory in _keepLogUntilRead ? [DataDirectory] : new[] { DataDirectory, _logDirectory })
         {
-            if (Directory.Exists(directory))
+            DeleteOnceFree(directory);
+        }
+    }
+
+    // A client that ends gives up its request, which the server may still be finishing.
+    private static void DeleteOnceFree(string directory)
+    {
+        var waited = Stopwatch.StartNew();
+        while (Directory.Exists(directory))
+        {
+            try
             {
                 Directory.Delete(directory, recursive: true);
+            }
+            catch (IOException) when (waited.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                // Tried again until the limit, after which the failure is told.
+                Thread.Sleep(50);
+                SqliteConnection.ClearAllPools();
             }
         }
     }

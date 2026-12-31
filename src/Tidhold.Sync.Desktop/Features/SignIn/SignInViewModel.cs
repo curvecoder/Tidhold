@@ -1,7 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Tidhold.Sync.Desktop.Features.Folders;
 using Tidhold.Sync.Desktop.Link;
 using Tidhold.Sync.Desktop.Texts;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 
 namespace Tidhold.Sync.Desktop.Features.SignIn;
@@ -11,6 +13,9 @@ public sealed partial class SignInViewModel : ObservableObject
 {
     private readonly ISyncHost _host;
     private readonly IDesk _desk;
+
+    // The account and the folder whose exclusions were shown: they are asked for once.
+    private (string Server, string UserName, string RemoteFolder) _shown;
 
     internal SignInViewModel(ISyncHost host, IDesk desk)
     {
@@ -39,6 +44,17 @@ public sealed partial class SignInViewModel : ObservableObject
     [ObservableProperty]
     public partial string RemoteFolder { get; set; } = string.Empty;
 
+    /// <summary>Whether the files of Tidhold replace those that differ in the folder, instead of keeping both.</summary>
+    [ObservableProperty]
+    public partial bool IsTidholdRight { get; set; }
+
+    /// <summary>What the other computers of the account leave out, once the account answered.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOthers))]
+    public partial IReadOnlyList<OtherChoicesRow> Others { get; private set; } = [];
+
+    public bool HasOthers => Others.Count > 0;
+
     /// <summary>Why the last try failed, or empty.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProblem))]
@@ -54,7 +70,14 @@ public sealed partial class SignInViewModel : ObservableObject
         Problem = string.Empty;
         try
         {
-            var problem = await _host.ConnectAsync(Server.Trim(), UserName.Trim(), Folder.Trim(), Password.Trim(), cancellationToken, RemoteFolder.Trim()).ConfigureAwait(true);
+            if (await AskAboutOthersAsync(cancellationToken).ConfigureAwait(true))
+            {
+                return;
+            }
+
+            var first = IsTidholdRight ? FirstComparison.ServerIsRight : FirstComparison.KeepsBoth;
+            var taken = Others.Where(row => row.IsTaken).Select(row => row.Choices).ToList();
+            var problem = await _host.ConnectAsync(Server.Trim(), UserName.Trim(), Folder.Trim(), Password.Trim(), cancellationToken, RemoteFolder.Trim(), first, taken).ConfigureAwait(true);
             Problem = problem is null ? string.Empty : ProblemText.Of(problem);
             Password = problem is null ? string.Empty : Password;
         }
@@ -62,6 +85,22 @@ public sealed partial class SignInViewModel : ObservableObject
         {
             Problem = ProblemText.Of(exception);
         }
+    }
+
+    // Before the first comparison, or the files the user leaves out elsewhere would already be on their way.
+    private async Task<bool> AskAboutOthersAsync(CancellationToken cancellationToken)
+    {
+        var asked = (Server.Trim(), UserName.Trim(), RemoteFolder.Trim());
+        if (asked == _shown)
+        {
+            return false;
+        }
+
+        Others = [];
+        var known = await _host.ReadChoicesAsync(asked.Item1, asked.Item2, Password.Trim(), asked.Item3, cancellationToken).ConfigureAwait(true);
+        _shown = asked;
+        Others = [.. known.Select(choices => new OtherChoicesRow(choices))];
+        return HasOthers;
     }
 
     [RelayCommand]

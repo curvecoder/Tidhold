@@ -22,6 +22,9 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
     private (int Files, long Bytes) _total;
     private (int Files, long Bytes) _done;
     private (int Done, int Total) _deletions;
+    private (int Done, int Total) _compared;
+    // What is compared now, until its first bytes come.
+    private SyncOperation? _comparing;
     private (string Path, bool IsUpload, long Done, long Size) _current = (string.Empty, false, 0, 0);
     private long _moved;
     private DateTimeOffset _waitsUntil;
@@ -57,6 +60,7 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
             _total = (transfers.Count, transfers.Sum(SizeOf));
             _done = default;
             _deletions = (0, plan.Count(SyncPlanner.IsDeletion));
+            _compared = (0, plan.Count(IsComparison));
             _current = (string.Empty, false, 0, 0);
             _moved = 0;
             _samples.Clear();
@@ -69,6 +73,7 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
         lock (_lock)
         {
             _current = IsTransfer(operation) ? (operation.Path, operation.Action == SyncAction.Upload, 0, SizeOf(operation)) : (string.Empty, false, 0, 0);
+            _comparing = IsComparison(operation) ? operation : null;
         }
     }
 
@@ -77,7 +82,8 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
     {
         lock (_lock)
         {
-            if (IsTransfer(operation))
+            _compared.Done += IsComparison(operation) ? 1 : 0;
+            if (IsTransfer(operation) || (IsComparison(operation) && _comparing is null))
             {
                 _done = (_done.Files + 1, _done.Bytes + SizeOf(operation));
             }
@@ -85,6 +91,7 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
             _deletions.Done += SyncPlanner.IsDeletion(operation) ? 1 : 0;
 
             _current = (string.Empty, false, 0, 0);
+            _comparing = null;
         }
 
         if (succeeded && operation.Action is not (SyncAction.Agree or SyncAction.Forget or SyncAction.Reconcile))
@@ -105,6 +112,7 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
     {
         lock (_lock)
         {
+            CountAsReceived();
             _moved += bytes;
             _samples.Enqueue((clock.GetUtcNow(), _moved));
             DropOldSamples();
@@ -125,7 +133,7 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
     {
         lock (_lock)
         {
-            if (!_isRunning || _total.Files == 0)
+            if (!_isRunning || _total.Files + _compared.Total == 0)
             {
                 return null;
             }
@@ -133,8 +141,9 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
             DropOldSamples();
             var bytes = _done.Bytes + _current.Done;
             var (speed, isSteady) = ReadSpeed();
-            TimeSpan? remaining = isSteady && speed >= 1 ? new TimeSpan((long)((_total.Bytes - bytes) / speed * TimeSpan.TicksPerSecond)) : null;
-            return new SyncProgress(_done.Files, _total.Files, bytes, _total.Bytes, _current.Path, _current.IsUpload, _current.Done, _current.Size, (long)speed, remaining);
+            var isKnown = isSteady && speed >= 1 && _compared.Done == _compared.Total;
+            TimeSpan? remaining = isKnown ? new TimeSpan((long)((_total.Bytes - bytes) / speed * TimeSpan.TicksPerSecond)) : null;
+            return new SyncProgress(_done.Files, _total.Files, bytes, _total.Bytes, _current.Path, _current.IsUpload, _current.Done, _current.Size, (long)speed, remaining) { ComparedDone = _compared.Done, ComparedTotal = _compared.Total };
         }
     }
 
@@ -144,6 +153,17 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
         lock (_lock)
         {
             return _isRunning && _deletions.Total > 0 ? new DeletionProgress(_deletions.Done, _deletions.Total) : null;
+        }
+    }
+
+    // The file proves different, or cannot be compared from afar: it is received like any other.
+    private void CountAsReceived()
+    {
+        if (_comparing is { } operation)
+        {
+            _total = (_total.Files + 1, _total.Bytes + SizeOf(operation));
+            _current = (operation.Path, false, 0, SizeOf(operation));
+            _comparing = null;
         }
     }
 
@@ -180,7 +200,9 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
         return (speed, isSteady);
     }
 
-    private static bool IsTransfer(SyncOperation operation) => operation.Action is SyncAction.Upload or SyncAction.Download or SyncAction.Restore or SyncAction.Reconcile;
+    private static bool IsTransfer(SyncOperation operation) => operation.Action is SyncAction.Upload or SyncAction.Download or SyncAction.Restore;
+
+    private static bool IsComparison(SyncOperation operation) => operation.Action == SyncAction.Reconcile;
 
     // What is planned to be sent has its length in its stamp, and what is fetched has it in its tag.
     private static long SizeOf(SyncOperation operation) =>

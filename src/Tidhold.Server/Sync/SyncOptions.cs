@@ -52,6 +52,15 @@ internal sealed class SyncOptions
     /// <summary>Files one account may have half sent at once. More are refused with 429.</summary>
     public int MaximumPendingUploads { get; init; } = 20;
 
+    /// <summary>Computers of one account whose exclusions are kept for its other computers. The one silent for longest goes first.</summary>
+    public int MaximumChoicesPerAccount { get; init; } = 50;
+
+    /// <summary>Most bytes the exclusions of one computer may take for one folder. More are refused.</summary>
+    public int MaximumChoicesBytes { get; init; } = 256 * 1024;
+
+    /// <summary>Days the exclusions of a computer are kept after its last word.</summary>
+    public int ChoicesRetentionDays { get; init; } = 365;
+
     /// <summary>Time after its last part when an upload left unfinished is deleted.</summary>
     public TimeSpan PendingUploadLifetime { get; init; } = TimeSpan.FromDays(3);
 }

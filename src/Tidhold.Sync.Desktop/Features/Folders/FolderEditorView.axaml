@@ -72,8 +72,41 @@
                                 </TreeView.ItemTemplate>
                             </TreeView>
                         </StackPanel>
+                        <StackPanel Classes="field" IsVisible="{Binding IsNew}">
+                            <TextBlock Classes="strong" Text="{DynamicResource folders.first}" />
+                            <RadioButton GroupName="First" IsChecked="{Binding !IsTidholdRight}" Content="{DynamicResource folders.firstBoth}" />
+                            <TextBlock Classes="muted small" Margin="28,0,0,4" Text="{DynamicResource folders.firstBothDetail}" TextWrapping="Wrap" />
+                            <RadioButton GroupName="First" IsChecked="{Binding IsTidholdRight}" Content="{DynamicResource folders.firstTidhold}" />
+                            <TextBlock Classes="muted small" Margin="28,0,0,0" Text="{DynamicResource folders.firstTidholdDetail}" TextWrapping="Wrap" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
+
+                <StackPanel IsVisible="{Binding !IsOfFiles}" Spacing="12">
+                    <TextBlock Classes="heading" Margin="0,8,0,0" Text="{DynamicResource folders.others}" />
+                    <Border Classes="card" Padding="16">
+                        <StackPanel Spacing="12">
+                            <ItemsControl IsVisible="{Binding HasOthers}" ItemsSource="{Binding Others}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="folders:OtherChoicesRow">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,4">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                                <TextBlock Classes="muted small" Text="{Binding Names}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Classes="secondary" VerticalAlignment="Center" Content="{DynamicResource folders.takeOthers}"
+                                                    Command="{Binding $parent[ItemsControl].((folders:FolderEditorViewModel)DataContext).TakeOthersCommand}" CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel>
+                                <CheckBox IsChecked="{Binding HasSameChoices}" Content="{DynamicResource folders.same}" />
+                                <TextBlock Classes="muted small" Margin="28,0,0,0" Text="{DynamicResource folders.sameDetail}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
 
                 <Panel IsVisible="{Binding !IsOfFiles}">
                     <StackPanel DataContext="{Binding Filters}" x:DataType="folders:FilterListViewModel" Spacing="12">

@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tidhold.Sync;
 using Tidhold.Sync.Local;
+using Tidhold.Sync.Planning;
 using Tidhold.Sync.Profiles;
 using Tidhold.Sync.Remote;
 using Tidhold.Sync.Rounds;
@@ -37,6 +38,26 @@ public sealed class SyncFolderLinksTests : IDisposable
         (await ana.NamesAsync(string.Empty)).Should().BeEquivalentTo("a.txt", "Family");
         (await ana.NamesAsync("Family/Pictures")).Should().Equal("b.txt");
         File.Exists(PathOf("main/Family/Pictures/b.txt")).Should().BeFalse("it has a place of its own");
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    public async Task Add_WhenTheFolderHoldsAnotherVersion_KeepsWhatTheUserChose(bool isTidholdRight, int versions)
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var linker = await ConnectAsync(factory, ana);
+        await ana.CreateFolderAsync("Notes");
+        (await ana.UploadAsync("Notes/a.txt")).Dispose();
+        Write("notes/a.txt", "an older version");
+
+        var pair = new FolderPair(PathOf("notes"), "Notes", []) { First = isTidholdRight ? FirstComparison.ServerIsRight : FirstComparison.KeepsBoth };
+        var (name, _) = await linker.AddAsync("main", pair, Token);
+        await RunAsync(linker, name ?? string.Empty);
+
+        Directory.EnumerateFiles(PathOf("notes")).Should().HaveCount(versions);
+        (await File.ReadAllTextAsync(PathOf("notes/a.txt"), Token)).Should().NotBe("an older version");
     }
 
     [Fact]

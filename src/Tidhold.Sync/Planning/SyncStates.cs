@@ -46,6 +46,12 @@ internal sealed record SyncSnapshot(
     /// <summary>Folders whose files must stay as the server has them. Empty when the files can only be received.</summary>
     public LockedFolders Locked { get; init; } = LockedFolders.None;
 
+    /// <summary>Whether the server is right about the files nothing was ever agreed on (ADR 0079).</summary>
+    public bool IsServerRight { get; init; }
+
+    /// <summary>Whether what only the computer ever had goes to its trash. It is planned as a deletion the server made.</summary>
+    public bool IsOnlyHereDeleted { get; init; }
+
     /// <summary>
     /// Folders that also hold entries that are not here, because they are the same on both sides and agreed on. Empty when the
     /// snapshot holds everything.

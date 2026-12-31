@@ -58,8 +58,22 @@ you get from `Get-FileHash` on Windows or `sha256sum` on Linux. The
 4. Leave **Folder in Tidhold** empty to follow all your files, or name the only folder to follow.
 5. Select **Link**.
 
-If the folder already holds files, nothing is deleted. Tidhold Sync compares both sides, sends what the server lacks and
-receives what the computer lacks. A file that differs between the two sides is kept twice. A file that is the same on both
+If another of your computers already leaves something out, its exclusions are shown. Leave them ticked to use them here
+too, then select **Link** again. See [Use the same exclusions on several computers](#use-the-same-exclusions-on-several-computers).
+
+### When the folder already holds files
+
+Tidhold Sync compares both sides and receives what the computer lacks. For the rest, choose under **Files already in the
+folder**:
+
+- **Keep both versions of a file that differs:** the files that are only on the computer are sent to Tidhold. A file that
+  differs between the two sides is kept twice. This is the choice for two folders that complete each other.
+- **Tidhold is right:** the version of Tidhold replaces the one of the computer, which goes to the trash of the computer.
+  Files that are only on the computer do not move. Once the comparison is done, the **To check** page tells how many they
+  are, and you send them, keep them without synchronising, or put them in the trash. This is the choice for an old copy of
+  your files, or for a computer that you link again.
+
+A file that is the same on both
 sides is only compared: the server gives a digest of its content, and nothing is downloaded. Two disks that were already
 copies of each other are therefore linked without moving their content again.
 
@@ -163,6 +177,24 @@ wait for their turn, and a message says so. **Stop** interrupts the move to the 
 The question also comes for what you clear in the list. It never comes for files that others share with you, nor for what
 you had already left out.
 
+### Use the same exclusions on several computers
+
+Each computer tells Tidhold what it leaves out of a folder. Only your account can read it, even in a folder that is shared.
+Nothing is taken from another computer without your agreement:
+
+- When you link or add a folder, the exclusions of your other computers are shown. Select **Use here too**: they join the
+  lists of the page, where you can remove some before you save.
+- When another computer leaves out something more later, the **Folders** page says so. **View** opens the folder to look at
+  it, and **Ignore** puts the message away until the next change.
+
+To stop choosing each time, tick **Keep the same exclusions on my computers** in **Folders > Change**, on each computer
+concerned. The first one gives its list, and the next ones replace theirs with it. After that, the last change made on one of
+them is made on the others within a quarter of an hour. A computer where the box is not ticked keeps its own list. A laptop
+with a small disk can therefore leave out more than the others.
+
+Leaving out more never deletes a file. If you remove an exclusion, the files come back on the computers that follow it.
+The command without a window does not take part in this.
+
 ## Between Linux and Windows
 
 Linux accepts names that Windows cannot store. Nothing is lost or overwritten: those files stay where they are, and the
@@ -219,8 +251,8 @@ Closing the window stops nothing. Tidhold Sync goes on behind its icon near the 
 The **To check** screen gathers three situations:
 
 - **Changed on both sides.** The same file changed on two devices before they synchronised. Both versions are there, and
-  the name of the second one holds `conflict`, the computer and the date. Open them, then choose the one to keep. The
-  other goes to the trash.
+  the name of the second one holds `conflict`, the computer and the date. Open them, then choose the one to keep, or
+  **Keep both**. The version you set aside goes to the trash.
 - **Deletions that wait.** Many files went away at once, or a file you synchronise alone. Tidhold Sync stops and asks what
   to do, as explained below.
 - **Not synchronised.** These files are sorted by folder. Open a folder to see the reason under the name of each file. Most
@@ -233,6 +265,16 @@ The **To check** screen gathers three situations:
     `Tidhold:Files:MaximumUploadBytes` in the settings.
   - **A folder whose name a file of the server has.** The folder also holds something you left out, so Tidhold Sync does not
     rename it by itself: what you left out could then be sent. Rename the folder or the file.
+
+### Settle many conflicts at once
+
+![Many files changed on both sides](../images/sync/conflicts.en.png)
+
+As soon as there are several conflicts, **Settle all the conflicts at once** appears above the list. If you synchronise several
+folders, choose one or all of them. Then choose what to keep: the originals, the copies, or both versions. The application tells how many files are concerned
+and asks you to confirm. The versions you set aside go to the trash of the computer.
+
+A file that is open in another program, or that has just changed, stays in the list. Nothing is done to it.
 
 ### Exclude or ignore files that are not synchronised
 
@@ -384,6 +426,7 @@ The synchronised folder stays in place, with all its files. You can delete what 
 | **The server limits the requests** | Nothing. The server makes very large synchronisations wait now and then, and the files go on at the time shown. If it happens often, an administrator can raise `Tidhold:RateLimiting:SyncPermitLimit` in the settings of Tidhold. |
 | **App password refused** | Make a new one in Tidhold, for the same folder, and give it in the settings. |
 | **Folder not found** | Plug the disk back in, or put the folder back in its place. Nothing is deleted meanwhile. |
+| **Folder of another computer** | Another synchronisation program probably copied the whole folder, with the mark Tidhold Sync leaves in it. If the folder is yours, select **Take this folder back** in **Folders**: the files are compared again and nothing is deleted. Then exclude `.tidhold-sync` in the other program. |
 | **Folder missing from Tidhold** | It was renamed or deleted there. Put it back, or choose another one with **Folders > Change**. Your files stay on the computer. If it was renamed, the main folder downloads it too, under its new name. |
 | The window is slow or jerky | Select **Draw the window with the graphics card** in the settings, then quit Tidhold Sync and start it again. |
 | A file deleted directly on the disk of the server comes back | This is intended: Tidhold Sync takes it for a lost file. Delete it in Tidhold. |

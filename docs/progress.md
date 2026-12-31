@@ -636,3 +636,13 @@
 - Deleting an account, and deleting its kept files, ask for the password and the second factor again.
 - One review by Antigravity, of the change only: the size of a replaced file counted once for each upload that waits. Fixed, with a test. Set aside: a file sent in parts counts twice for a few milliseconds when it is published.
 - Not changed: the free space kept on the disk can still be passed by a few parts that arrive together.
+
+## 2026-12-31: lot T91 done, Tidhold Sync with a second computer
+
+- First synchronisation: "Tidhold is right" replaces what differs (old versions in the trash) and asks before anything about the files that are only on the computer (ADR 0079). Also `--tidhold-is-right` and `--only-here` in the command.
+- Many conflicts are settled at once, for all folders or one, after a confirmation. A file written since the last round stays in the list.
+- Exclusions known to the other computers of the account (ADR 0080): offered when a folder is linked, told when they change, and kept the same only between computers where the box is ticked. New table `SyncChoices`, new settings `Tidhold:Sync:MaximumChoicesPerAccount`, `MaximumChoicesBytes`, `ChoicesRetentionDays`, and `ChoicesInterval` in Tidhold Sync.
+- Files to compare are counted apart from those to copy. A folder that has the mark of another computer is told as such, with a button to take it back.
+- One review by Antigravity, of the change only: seven findings, all confirmed and fixed. Two could lose a choice or a version: a computer cut off during an exchange could undo a later exclusion, and "keep the copies" could keep the older of two copies.
+- Found by a test: an exchange that ended while the user removed a folder wrote its profile again, and the folder came back. The profile is now written under the lock of the other changes.
+- Not tried with the real window on two computers.

@@ -33,6 +33,7 @@ A wrong value stops the program at its start with a message that names the setti
 | `FullListingInterval` | `1.00:00:00` | Time between two full readings of the server, which find what was changed directly on its disk. Not shorter than `RoundInterval`. |
 | `MaximumFolderListings` | `20` | Number of changed folders read one by one. Above it, everything on the server is listed in a single request, so that the server does not refuse too many requests. At least 1. |
 | `RetryDelay` | `00:00:30` | Wait before trying again when the server or the folder does not answer. At least 5 seconds. |
+| `ChoicesInterval` | `00:15:00` | Time between two looks at what the other computers of your account leave out of the same folders. At least 5 seconds. Only the application looks, not the command. |
 | `RequestTimeout` | `00:02:00` | Longest silence of the server during a request. A transfer that advances is never cut. At least 5 seconds. |
 | `ConnectionLifetime` | `00:05:00` | Time after which a connection is made again, so that a new address of the server is noticed. At least 5 seconds. |
 | `PartsFromBytes` | `16777216` | Size from which a file is sent in parts, which lets an interrupted transfer go on where it stopped. At least 65536. |

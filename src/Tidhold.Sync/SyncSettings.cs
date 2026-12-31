@@ -58,6 +58,9 @@ internal sealed record SyncSettings
     /// <summary>Time to wait after a failure of the network or of the server.</summary>
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>Time between two looks at what the other computers of the account leave out of the same folders.</summary>
+    public TimeSpan ChoicesInterval { get; init; } = TimeSpan.FromMinutes(15);
+
     /// <summary>Time without a byte after which a request to the server is given up.</summary>
     public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromMinutes(2);
 
@@ -133,6 +136,7 @@ internal sealed record SyncSettings
             (FullListingInterval >= RoundInterval, $"{nameof(FullListingInterval)} cannot be shorter than {nameof(RoundInterval)}"),
             (MaximumFolderListings >= 1, $"{nameof(MaximumFolderListings)} must be at least 1"),
             (RetryDelay >= MinimumInterval, $"{nameof(RetryDelay)} must be at least {MinimumInterval}"),
+            (ChoicesInterval >= MinimumInterval && ChoicesInterval <= MaximumTimer, $"{nameof(ChoicesInterval)} must be between {MinimumInterval} and {MaximumTimer}"),
             (RequestTimeout >= MinimumInterval, $"{nameof(RequestTimeout)} must be at least {MinimumInterval}"),
             (ConnectionLifetime >= MinimumInterval, $"{nameof(ConnectionLifetime)} must be at least {MinimumInterval}"),
             (PartsFromBytes >= MinimumPartBytes, $"{nameof(PartsFromBytes)} must be at least {MinimumPartBytes}"),

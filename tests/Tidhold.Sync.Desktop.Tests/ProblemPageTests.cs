@@ -145,7 +145,7 @@ public sealed class ProblemPageTests
         review.IgnoreCommand.Execute(null);
 
         review.Count.Should().Be(1);
-        review.Ignored.Should().Be("2 files that are not synchronised are ignored.");
+        review.Ignored.Should().Be("2 files are ignored on this page.");
         host.Ignored.Should().Equal(new IgnoredProblem("docs/a.txt", "Link"), new IgnoredProblem("docs/b.txt", "Link"));
         review.IgnoreAllCommand.Execute(null);
         (review.Count, review.HasProblems, review.IsEmpty).Should().Be((0, false, false));

@@ -104,8 +104,9 @@ internal sealed class SyncSession : IDisposable
     /// folder without its name is another one, and nothing is done. False when a file has the name of the folder in Tidhold.
     /// </summary>
     /// <param name="keep">Keeps the password, once the server took it and before the state is about the new folder.</param>
+    /// <param name="first">Who is right about the files the folder already holds.</param>
     /// <param name="cancellationToken">Gives up the attempt.</param>
-    public async Task<bool> ConnectAsync(Func<CancellationToken, Task> keep, CancellationToken cancellationToken)
+    public async Task<bool> ConnectAsync(Func<CancellationToken, Task> keep, FirstComparison first, CancellationToken cancellationToken)
     {
         var space = await ReadSpaceAsync(cancellationToken).ConfigureAwait(false);
         for (var end = 0; end < _remoteFolder.Length;)
@@ -128,7 +129,7 @@ internal sealed class SyncSession : IDisposable
         await keep(cancellationToken).ConfigureAwait(false);
 
         // Whatever an earlier link left in the state is forgotten: agreed on with another folder, it would look deleted here.
-        _database.StartOver(_folder.ReadIdentity() ?? _folder.CreateIdentity(), space);
+        _database.StartOver(_folder.ReadIdentity() ?? _folder.CreateIdentity(), space, first);
         return true;
     }
 
@@ -161,12 +162,32 @@ internal sealed class SyncSession : IDisposable
     public static void ForgetLeftOut(SyncDatabase database, IReadOnlyList<string> leftOut, IReadOnlyList<ExclusionFilter> filters) =>
         database.ForgetAgreed((path, entry) => SyncFolder.IsLeftOut(leftOut, path) || ExclusionFilter.Any(filters, path, entry.Kind));
 
+    /// <summary>
+    /// Gives the folder back the name this link knows, after a copy put that of another computer in its place. What the copy
+    /// changed or left out is compared again, and nothing is deleted for it. False when the folder needs none of this.
+    /// </summary>
+    public bool TakeFolderBack()
+    {
+        if (_database.FolderIdentity is not { } identity || _folder.ReadIdentity() is null || IsSameFolder())
+        {
+            return false;
+        }
+
+        // Noted first: a stop between the two leaves a doubt about a folder that is still refused.
+        _database.NoteCut();
+        _folder.WriteIdentity(identity);
+        return true;
+    }
+
     // The folder of Tidhold counts too: the same files seen from another one have other paths.
     private async Task<string> ReadSpaceAsync(CancellationToken cancellationToken)
     {
         var space = await _server.ReadSpaceAsync(cancellationToken).ConfigureAwait(false);
         return _remoteFolder.Length > 0 ? $"{space}/{_remoteFolder}" : space;
     }
+
+    /// <summary>Whether one of the two files of a conflict was written after the user could see the list.</summary>
+    public bool IsWrittenSince(string path, DateTimeOffset seen) => _folder.IsConflictWrittenSince(path, seen);
 
     /// <summary>Ends a conflict as the user chose. False when a file changed meanwhile.</summary>
     public bool EndConflict(string path, bool keepCopy) => _folder.EndConflict(path, keepCopy);

@@ -11,6 +11,7 @@
     "FullListingInterval": "1.00:00:00",
     "MaximumFolderListings": 20,
     "RetryDelay": "00:00:30",
+    "ChoicesInterval": "00:15:00",
     "RequestTimeout": "00:02:00",
     "ConnectionLifetime": "00:05:00",
     "PartsFromBytes": 16777216,

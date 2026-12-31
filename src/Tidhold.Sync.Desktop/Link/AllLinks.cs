@@ -21,7 +21,11 @@ internal static class AllLinks
         var isKnown = speed > 0 && moving.All(progress => progress.Remaining is not null);
         TimeSpan? remaining = isKnown ? new TimeSpan((long)((double)(total - done) / speed * TimeSpan.TicksPerSecond)) : null;
         return new SyncProgress(
-            moving.Sum(progress => progress.FilesDone), moving.Sum(progress => progress.FilesTotal), done, total, string.Empty, IsUpload: false, 0, 0, speed, remaining);
+            moving.Sum(progress => progress.FilesDone), moving.Sum(progress => progress.FilesTotal), done, total, string.Empty, IsUpload: false, 0, 0, speed, remaining)
+        {
+            ComparedDone = moving.Sum(progress => progress.ComparedDone),
+            ComparedTotal = moving.Sum(progress => progress.ComparedTotal),
+        };
     }
 
     /// <summary>The last changes of every link, the newest first. Those of an added folder begin with its name.</summary>
@@ -44,7 +48,7 @@ internal static class AllLinks
         _ => link.Status?.State switch
         {
             SyncState.SignInRefused => 1,
-            SyncState.FolderUnavailable or SyncState.FolderGone or SyncState.ShareGone => 2,
+            SyncState.FolderUnavailable or SyncState.FolderOfAnother or SyncState.FolderGone or SyncState.ShareGone => 2,
             SyncState.NeedsAgreement when link.Answering is null => 3,
             SyncState.Offline => 4,
             SyncState.UpToDate or SyncState.HasProblems => 6,

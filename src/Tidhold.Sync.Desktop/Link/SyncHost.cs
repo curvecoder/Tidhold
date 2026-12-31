@@ -29,6 +29,7 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
     private int _waitingForTrash;
     private readonly CancellationTokenSource _life = new();
     private Task? _retries;
+    private Task? _exchanges;
     private IReadOnlyList<SyncLink> _links = [];
 
     // The main link, which keeps the account once its folder is removed.
@@ -67,6 +68,7 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
 
         await OpenAsync().ConfigureAwait(true);
         _retries ??= RetryAsync();
+        _exchanges ??= RepeatExchangesAsync();
         return true;
     }, cancellationToken);
 
@@ -103,14 +105,16 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
     }
 
-    public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "") => WithChoicesAsync(either => AloneAsync(async token =>
+    public Task<LinkProblem?> ConnectAsync(string server, string userName, string folder, string password, CancellationToken cancellationToken, string remoteFolder = "", FirstComparison first = FirstComparison.KeepsBoth, IReadOnlyList<ComputerChoices>? taken = null) => WithChoicesAsync(either => AloneAsync(async token =>
     {
-        var (link, problem) = await Linker.ConnectAsync(MainLink, server, userName, folder, () => password, token, remoteFolder).ConfigureAwait(true);
+        var (link, problem) = await Linker.ConnectAsync(MainLink, server, userName, folder, () => password, token, remoteFolder, first).ConfigureAwait(true);
         if (link is not null)
         {
             Failure = null;
+            problem = await TakeChoicesAsync(taken ?? [], token).ConfigureAwait(true);
             await LoadAsync(token).ConfigureAwait(true);
             await OpenAsync().ConfigureAwait(true);
+            _ = ExchangeChoicesAsync();
         }
 
         return problem;
@@ -150,6 +154,18 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
 
     public Task<bool> EndConflictAsync(string link, string path, bool keepCopy) =>
         AloneAsync(_ => Find(link)?.EndConflictAsync(path, keepCopy) ?? Task.FromResult(false), CancellationToken.None);
+
+    public Task TakeFolderBackAsync(string link) => AloneAsync(_ => Find(link)?.TakeFolderBackAsync() ?? Task.FromResult(false), CancellationToken.None);
+
+    public Task<IReadOnlyList<string>> EndConflictsAsync(string link, IReadOnlyList<string> paths, ConflictChoice choice) => choice == ConflictChoice.Both
+        ? KeepBothAsync(link, paths)
+        : AloneAsync(_ => Find(link)?.EndConflictsAsync(paths, choice == ConflictChoice.Copy) ?? Task.FromResult(paths), CancellationToken.None);
+
+    private async Task<IReadOnlyList<string>> KeepBothAsync(string link, IReadOnlyList<string> paths)
+    {
+        await IgnoreAsync(link, [.. paths.Select(IgnoredProblem.OfConflict)]).ConfigureAwait(true);
+        return [];
+    }
 
     public Task<IReadOnlyList<KnownEntry>> ListAsync(string link, string folder)
     {
@@ -279,11 +295,13 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         }
 
         await _life.CancelAsync().ConfigureAwait(false);
+        await _exchange.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         await _choices.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         await Task.WhenAll(_links.Select(link => link.CloseAsync())).ConfigureAwait(false);
         _gate.Dispose();
         _choices.Dispose();
+        _exchange.Dispose();
         _life.Dispose();
     }
 
@@ -393,6 +411,8 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
                     link.Recall(told);
                 }
             }
+
+            _ = ExchangeChoicesAsync();
         }
     }, cancellationToken);
 

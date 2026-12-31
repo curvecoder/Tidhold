@@ -49,22 +49,30 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
     /// <summary>Name or id of the share an added folder goes with, or empty for the user's own files.</summary>
     public string Share { get; init; } = string.Empty;
 
+    /// <summary>Whether the files of Tidhold replace those that differ in the folder, instead of keeping both.</summary>
+    public bool IsTidholdRight { get; init; }
+
+    public FirstComparison First => IsTidholdRight ? FirstComparison.ServerIsRight : FirstComparison.KeepsBoth;
+
     private const string Protected = "--protected";
+    private const string OnlyHere = "--only-here";
+    private const string TidholdIsRight = "--tidhold-is-right";
 
     public const string Usage =
         """
         Usage:
-          tidhold-sync connect <server> <user name> <folder> [<folder in Tidhold>] [--name <profile>]
+          tidhold-sync connect <server> <user name> <folder> [<folder in Tidhold>] [--tidhold-is-right] [--name <profile>]
               Links a folder to an account, with all its files or only one folder of them. The app password is asked for, or
-              read from the standard input.
+              read from the standard input. A file that differs on both sides is kept twice. With --tidhold-is-right, the one
+              of Tidhold replaces it, and the next round asks what to do with the files only this computer has.
           tidhold-sync run [--once] [--folder <folder>] [--name <profile>]
-              [--agree-to-deletions <number> | --put-back <number> | --keep-unsynchronised <number>] [--protected]
+              [--agree-to-deletions <number> | --put-back <number> | --keep-unsynchronised <number>] [--protected | --only-here]
               Synchronises every linked folder until it is stopped, or once. --folder keeps to one of them. A round that
               would delete many files stops, and announces how many. Give one of the last options with that number to
               delete them on the other side too, to send or download them again, or to keep them without synchronising. --protected goes with
-              the number of files changed in protected folders.
+              the number of files changed in protected folders, and --only-here with that of the files only this computer has.
           tidhold-sync add <folder> <folder in Tidhold> [--file <name>]... [--without <path>]... [--files-like <pattern>]...
-              [--folders-like <pattern>]... [--share <share>] [--name <profile>]
+              [--folders-like <pattern>]... [--share <share>] [--tidhold-is-right] [--name <profile>]
               Also synchronises another folder of the computer, or only the files named with --file. --without leaves out a
               file or a folder of it, and the two patterns every file or every folder like them. "/" stands for all the files of Tidhold, once the main folder was removed.
               --share takes the folder from what someone shares with you, where "/" stands for all of it.
@@ -93,14 +101,21 @@ internal sealed record SyncCommandLine(SyncVerb Verb, string Profile, bool Once 
     /// <summary>Reads the arguments, or returns null when they are not a command.</summary>
     public static SyncCommandLine? Parse(IReadOnlyList<string> arguments)
     {
-        if (!arguments.Contains(Protected, StringComparer.Ordinal))
+        var marks = arguments.Where(argument => argument is Protected or OnlyHere or TidholdIsRight).ToHashSet(StringComparer.Ordinal);
+        var command = ParseOptions(arguments.Where(argument => !marks.Contains(argument)));
+        if (command is null || marks.Count == 0)
         {
-            return ParseOptions(arguments);
+            return command;
         }
 
-        // It goes with a number, and nothing of a protected folder can be deleted in Tidhold.
-        var command = ParseOptions(arguments.Where(argument => !string.Equals(argument, Protected, StringComparison.Ordinal)));
-        return command?.Answer is { Choice: not DeletionChoice.DeleteToo } answer ? command with { Answer = answer with { IsProtected = true } } : null;
+        // The first two go with a number, and nothing of a protected folder can be deleted in Tidhold.
+        return marks.Count > 1 ? null : (marks.Single(), command) switch
+        {
+            (TidholdIsRight, { Verb: SyncVerb.Connect or SyncVerb.Add }) => command with { IsTidholdRight = true },
+            (Protected, { Answer: { Choice: not DeletionChoice.DeleteToo } answer }) => command with { Answer = answer with { Kind = PendingKind.Protected } },
+            (OnlyHere, { Answer: { } answer }) => command with { Answer = answer with { Kind = PendingKind.OnlyHere } },
+            _ => null,
+        };
     }
 
     private static SyncCommandLine? ParseOptions(IEnumerable<string> arguments)

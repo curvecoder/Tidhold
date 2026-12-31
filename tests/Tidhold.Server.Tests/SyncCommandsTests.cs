@@ -213,6 +213,34 @@ public sealed class SyncCommandsTests : IDisposable
         asked.Output.Should().Contain("Album").And.NotContain("??");
     }
 
+    [Fact]
+    public async Task Connect_WhenTidholdIsRight_AsksAboutWhatIsOnlyHereAndTakesTheAnswer()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        (await ana.UploadAsync("notes.txt")).Dispose();
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        Directory.CreateDirectory(Folder);
+        await File.WriteAllTextAsync(Path.Combine(Folder, "notes.txt"), "an older version", Token);
+        await File.WriteAllTextAsync(Path.Combine(Folder, "mine.txt"), "mine", Token);
+
+        await RunAsync(factory, password, "connect", "https://localhost", "ana", Folder, "--tidhold-is-right");
+        var asked = await RunAsync(factory, password, "run", "--once");
+        await RunAsync(factory, password, "run", "--once", "--agree-to-deletions", "1", "--only-here");
+
+        asked.Output.Should().Contain("1 files are only on this computer: mine.txt")
+            .And.Contain("--agree-to-deletions 1 --only-here").And.Contain("--put-back 1 --only-here").And.Contain("--keep-unsynchronised 1 --only-here");
+        Directory.EnumerateFiles(Folder).Select(Path.GetFileName).Should().Equal("notes.txt");
+        (await File.ReadAllTextAsync(Path.Combine(Folder, "notes.txt"), Token)).Should().NotBe("an older version");
+        (await ana.NamesAsync(string.Empty)).Should().Equal("notes.txt");
+    }
+
+    [Theory]
+    [InlineData("run", "--once", "--only-here")]
+    [InlineData("run", "--once", "--tidhold-is-right")]
+    [InlineData("list", "--only-here")]
+    public void Parse_WhenAMarkGoesWithNothing_RefusesTheCommand(params string[] arguments) => SyncCommandLine.Parse(arguments).Should().BeNull();
+
     private async Task<(int Code, string Output)> RunAsync(TidholdServerFactory factory, string password, params string[] arguments)
     {
         var output = new StringWriter();

@@ -60,4 +60,8 @@ internal enum SyncAction
 /// <param name="Stamp">Stamp the computer's file must still have, or empty when nothing may stand there.</param>
 /// <param name="Tag">Entity tag the server's file must still have, or empty when nothing may stand there.</param>
 /// <param name="From">Path a move starts from, or empty.</param>
-internal sealed record SyncOperation(SyncAction Action, string Path, string Stamp = "", string Tag = "", string From = "");
+internal sealed record SyncOperation(SyncAction Action, string Path, string Stamp = "", string Tag = "", string From = "")
+{
+    /// <summary>Whether the server's version takes the place of the computer's one when they differ, instead of keeping both (ADR 0079).</summary>
+    public bool IsServerRight { get; init; }
+}

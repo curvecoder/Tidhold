@@ -571,6 +571,9 @@ complète.
 | `Tidhold:Sync:MaximumJournalLines` | `100000` | Nombre maximal de changements gardés par compte. De 100 à 10000000. Les plus anciens disparaissent en premier. Un ordinateur qui les a manqués relit la liste complète. |
 | `Tidhold:Sync:MaximumPartBytes` | `33554432` | Taille maximale, en octets, de chaque partie d'un gros fichier envoyé en plusieurs fois. De 65536 à 1073741824. Après une coupure, il n'y a au plus qu'une partie à renvoyer. |
 | `Tidhold:Sync:MaximumPendingUploads` | `20` | Nombre de fichiers qu'un compte peut avoir en cours d'envoi. De 1 à 10000. Dès le début d'un envoi, la taille complète du fichier est réservée dans le quota. |
+| `Tidhold:Sync:MaximumChoicesPerAccount` | `50` | Nombre d'ordinateurs d'un même compte dont les exclusions sont gardées pour les autres. De 1 à 10000. Au-delà, l'ordinateur silencieux depuis le plus longtemps est oublié. |
+| `Tidhold:Sync:MaximumChoicesBytes` | `262144` | Taille maximale, en octets, des exclusions d'un ordinateur pour un dossier. De 1024 à 16777216. Une liste plus longue est refusée et n'est pas proposée aux autres ordinateurs. |
+| `Tidhold:Sync:ChoicesRetentionDays` | `365` | Nombre de jours pendant lesquels les exclusions d'un ordinateur sont gardées après son dernier signe de vie. De 1 à 3650. |
 | `Tidhold:Sync:MaximumStreamsPerAccount` | `20` | Nombre d'ordinateurs d'un même compte qui peuvent attendre les changements en même temps. De 1 à 1000. Au-delà, le serveur répond 429. |
 | `Tidhold:Sync:PendingUploadLifetime` | `3.00:00:00` | Temps après lequel un envoi inachevé est supprimé, à partir de la dernière partie reçue. Minimum : une heure. |
 | `Tidhold:Sync:StreamLifetime` | `01:00:00` | Temps après lequel le serveur ferme un flux de changements. Le client en rouvre un aussitôt. Ne peut pas être inférieur à `KeepAliveInterval`. |

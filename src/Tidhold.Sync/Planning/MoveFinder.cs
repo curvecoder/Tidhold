@@ -92,7 +92,7 @@ internal static class MoveFinder
     // without a download: the file must have kept its name too.
     private static IEnumerable<SyncOperation> FindFilesMovedThere(IReadOnlyList<SyncOperation> planned, SyncSnapshot snapshot)
     {
-        var gone = planned.Where(operation => operation.Action == SyncAction.DeleteLocal && operation.Stamp.Length > 0)
+        var gone = planned.Where(operation => operation.Action == SyncAction.DeleteLocal && operation.Stamp.Length > 0 && snapshot.Agreed.ContainsKey(operation.Path))
             .ToLookup(operation => $"{snapshot.Agreed[operation.Path].Tag}/{NameOf(operation.Path)}", StringComparer.Ordinal);
         var added = planned.Where(operation => operation is { Action: SyncAction.Download, Stamp.Length: 0 } && !snapshot.Agreed.ContainsKey(operation.Path))
             .ToLookup(operation => $"{operation.Tag}/{NameOf(operation.Path)}", StringComparer.Ordinal);
