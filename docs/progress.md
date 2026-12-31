@@ -665,3 +665,4 @@
 - Security scans: ZAP, Nuclei, Schemathesis and 36,970 WebDAV requests, nothing medium or above. Semgrep and CodeQL again after the fixes: no open result.
 - Not run: the Windows window of 0.21.0 and the arm64 archives.
 - To correct: the texts of Tidhold Sync use the plural for a single conflict or file.
+- `v0.21.0` published on 2026-12-31. The twelve files were downloaded without signing in: checksums and signature are good.
