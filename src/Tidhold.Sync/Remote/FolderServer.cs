@@ -17,17 +17,26 @@ internal sealed class FolderServer(ISyncServer inner, string folder) : ISyncServ
         return access with { Locked = access.Locked.SeenFrom(folder) };
     }
 
-    public async Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken)
+    public async Task<ServerListing> ReadTreeAsync(string path, Action<ServerEntry> take, CancellationToken cancellationToken)
     {
-        var tree = await inner.ReadTreeAsync(In(path), cancellationToken).ConfigureAwait(false);
-        if (path.Length == 0 && tree is { IsComplete: false, Cursor.Length: 0 })
-        {
-            throw Gone();
-        }
+        var listing = await inner.ReadTreeAsync(In(path), Take, cancellationToken).ConfigureAwait(false);
+        return path.Length == 0 && listing is { IsComplete: false, Cursor.Length: 0 } ? throw Gone() : listing;
 
-        // Gone or unreadable while it was listed: what it holds is unknown, not deleted.
-        var entries = tree.Entries.Select(Seen).OfType<ServerEntry>().ToList();
-        return entries.Exists(entry => entry.Path.Length == 0 && entry.Kind != EntryKind.Folder) ? throw Gone() : tree with { Entries = entries };
+        void Take(ServerEntry entry)
+        {
+            if (Seen(entry) is not { } seen)
+            {
+                return;
+            }
+
+            // Gone or unreadable while it was listed: what it holds is unknown, not deleted.
+            if (seen.Path.Length == 0 && seen.Kind != EntryKind.Folder)
+            {
+                throw Gone();
+            }
+
+            take(seen);
+        }
     }
 
     public async Task<ServerChanges> ReadChangesAsync(string cursor, CancellationToken cancellationToken)

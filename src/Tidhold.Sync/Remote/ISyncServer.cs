@@ -9,6 +9,11 @@ internal sealed record ServerEntry(string Path, EntryKind Kind, string Tag = "",
 /// <param name="IsComplete">False when it was cut: an absent entry then proves nothing.</param>
 internal sealed record ServerTree(string Cursor, IReadOnlyList<ServerEntry> Entries, bool IsComplete);
 
+/// <summary>The end of a listing whose entries were given one after the other.</summary>
+/// <param name="Cursor">Place in the journal it stands for.</param>
+/// <param name="IsComplete">False when it was cut: an absent entry then proves nothing.</param>
+internal sealed record ServerListing(string Cursor, bool IsComplete);
+
 /// <summary>What changed since a cursor, or <paramref name="Reset"/> when the server does not know it.</summary>
 internal sealed record ServerChanges(string Cursor, bool Reset, bool More, IReadOnlyList<ServerEntry> Entries);
 
@@ -24,7 +29,11 @@ internal interface ISyncServer
     /// <summary>What may be done with the files now. The owner of a share may change it at any time.</summary>
     Task<ServerAccess> ReadAccessAsync(CancellationToken cancellationToken);
 
-    Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken);
+    /// <summary>
+    /// Lists all that a folder holds. The entries are given one after the other and not held here: there may be hundreds of
+    /// thousands of them.
+    /// </summary>
+    Task<ServerListing> ReadTreeAsync(string path, Action<ServerEntry> take, CancellationToken cancellationToken);
 
     Task<ServerChanges> ReadChangesAsync(string cursor, CancellationToken cancellationToken);
 
@@ -81,4 +90,16 @@ internal interface IPendingUploads
     void Remember(string path, Guid id, string stamp);
 
     void Forget(string path);
+}
+
+/// <summary>Shorter forms of the requests.</summary>
+internal static class SyncServerListings
+{
+    /// <summary>Lists a folder and holds all its entries. Only for one that is small, or whose entries all matter.</summary>
+    public static async Task<ServerTree> ReadTreeAsync(this ISyncServer server, string path, CancellationToken cancellationToken)
+    {
+        var entries = new List<ServerEntry>();
+        var listing = await server.ReadTreeAsync(path, entries.Add, cancellationToken).ConfigureAwait(false);
+        return new ServerTree(listing.Cursor, entries, listing.IsComplete);
+    }
 }

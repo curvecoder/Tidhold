@@ -179,24 +179,6 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
     public Dictionary<string, RemoteEntry> ReadRemote() =>
         Read("SELECT Path, Kind, Tag FROM Remote", reader => new RemoteEntry((EntryKind)reader.GetInt32(1), reader.GetString(2)));
 
-    /// <summary>The paths of the server for which something is true, without holding the others.</summary>
-    public IReadOnlyList<string> FindRemote(Func<string, RemoteEntry, bool> isWanted)
-    {
-        using var command = Command("SELECT Path, Kind, Tag FROM Remote");
-        using var reader = command.ExecuteReader();
-        var found = new List<string>();
-        while (reader.Read())
-        {
-            var path = reader.GetString(0);
-            if (isWanted(path, new RemoteEntry((EntryKind)reader.GetInt32(1), reader.GetString(2))))
-            {
-                found.Add(path);
-            }
-        }
-
-        return found;
-    }
-
     /// <summary>
     /// Begins with a folder. Whatever was agreed on with another one is forgotten: every file of it would look deleted here.
     /// </summary>
@@ -366,19 +348,22 @@ internal sealed class SyncDatabase : IPendingUploads, IDisposable
         transaction.Commit();
     }
 
+    /// <summary>Begins to read a full listing of the server. One at a time.</summary>
+    public RemoteListing BeginListing() => new(_connection);
+
     /// <summary>Replaces all that is known of the server by a full listing.</summary>
-    /// <param name="entries">Everything the server holds.</param>
+    /// <param name="listing">Everything the server holds.</param>
     /// <param name="cursor">Place in the journal the listing stands for.</param>
     /// <param name="listedAt">When it was read.</param>
     /// <param name="doubtful">
     /// Entries whose state on the server may be older than what was agreed on, as after a restored backup. The agreement is
     /// dropped, so that both versions are kept and nothing is deleted.
     /// </param>
-    public void ReplaceRemote(IEnumerable<KeyValuePair<string, RemoteEntry>> entries, string cursor, DateTimeOffset listedAt, IEnumerable<string> doubtful)
+    public void ReplaceRemote(RemoteListing listing, string cursor, DateTimeOffset listedAt, IReadOnlyCollection<string> doubtful)
     {
+        listing.Complete();
         using var transaction = _connection.BeginTransaction();
-        Execute("DELETE FROM Remote");
-        WriteRemote(entries);
+        listing.Apply();
         foreach (var path in doubtful)
         {
             Execute("DELETE FROM Agreed WHERE Path = $path", ("$path", path));

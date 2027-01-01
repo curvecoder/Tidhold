@@ -54,18 +54,18 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
     /// </summary>
     public static HttpMessageHandler CreateHandler(SyncSettings settings, Uri server) => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = !server.IsLoopback, PooledConnectionLifetime = settings.ConnectionLifetime };
 
-    public async Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken)
+    public async Task<ServerListing> ReadTreeAsync(string path, Action<ServerEntry> take, CancellationToken cancellationToken)
     {
         using var limit = new IdleLimit(_settings.RequestTimeout, cancellationToken);
         using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, ReadRoot + "tree?path=" + Uri.EscapeDataString(path)), limit).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound && path.Length > 0)
         {
             // Deleted or renamed since it was named. The journal tells what became of it.
-            return new ServerTree(string.Empty, [], IsComplete: false);
+            return new ServerListing(string.Empty, IsComplete: false);
         }
 
         await RefuseAsync(response, limit).ConfigureAwait(false);
-        var (cursor, complete, entries) = (string.Empty, -1, new List<ServerEntry>());
+        var (cursor, complete, count) = (string.Empty, -1, 0);
         await limit.RunAsync(async token =>
         {
             using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false));
@@ -83,13 +83,14 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
                 }
                 else
                 {
-                    entries.Add(ReadEntry(json.RootElement));
+                    take(ReadEntry(json.RootElement));
+                    count++;
                 }
             }
 
             return true;
         }).ConfigureAwait(false);
-        return new ServerTree(cursor, entries, complete == entries.Count);
+        return new ServerListing(cursor, complete == count);
     }
 
     public Task<ServerChanges> ReadChangesAsync(string cursor, CancellationToken cancellationToken) =>

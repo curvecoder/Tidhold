@@ -125,6 +125,23 @@ public sealed class UserChoiceTests
         after.Conflicts.Should().BeEmpty("the round found none any more");
     }
 
+    // A second click, or a copy deleted by hand: nothing changed in the file that is kept.
+    [Fact]
+    public async Task EndConflict_WhenTheCopyIsAlreadyGone_IsEndedForTheOriginalOnly()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.txt", "computer");
+        fixture.Server.Put("a.txt", "server");
+        await fixture.RunAsync();
+        var conflict = (await fixture.RunAsync()).Conflicts.Should().ContainSingle().Subject;
+        fixture.Folder.EndConflict(conflict, keepCopy: false);
+
+        fixture.Folder.EndConflict(conflict, keepCopy: false).Should().BeTrue();
+        fixture.Folder.EndConflict(conflict, keepCopy: true).Should().BeFalse("the version to keep is no longer there");
+
+        fixture.Read().Keys.Should().Equal("a.txt");
+    }
+
     [Fact]
     public async Task EndConflict_WhenTheCopyIsOpenElsewhere_LeavesTheOriginalInItsPlace()
     {

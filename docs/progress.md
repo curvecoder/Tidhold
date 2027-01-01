@@ -666,3 +666,15 @@
 - Not run: the Windows window of 0.21.0 and the arm64 archives.
 - To correct: the texts of Tidhold Sync use the plural for a single conflict or file.
 - `v0.21.0` published on 2026-12-31. The twelve files were downloaded without signing in: checksums and signature are good.
+
+## T92: after a first use on Linux (2027-01-01)
+
+Reported with 0.21.0 on Pop!_OS and Windows: more than 200 MB, a settled conflict still on the page, 1,800 files gone from one side without saying which.
+
+- Memory: the daily listing of the server was held whole, and .NET kept its memory. It now goes to a temporary table as it arrives (ADR 0081).
+- Conflicts: a round that began before the answer told of them again. What is no longer there is left out of its result, and the buttons wait while an answer is applied.
+- Deletions: the page and the command tell the number and the places for each side.
+- One review by Antigravity of the change: three findings, checked and fixed. A full temporary disk could leave a transaction open, and a notice could hide another one.
+- Measured on Linux with 140,000 files and no window: 168 MB after a full listing, 238 before, 165 at rest. A first link takes 285 MB, 307 before. Not measured on Windows.
+- Checks: `verify.ps1` green with the Quality Gate PASSED (4215 tests and 149 in a browser), synchronisation tests green under Linux.
+- Seen on the way: a first comparison of files already on both sides is slow, each file asks for a request and a write on the disk.

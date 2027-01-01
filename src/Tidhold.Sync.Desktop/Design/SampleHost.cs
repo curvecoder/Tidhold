@@ -130,7 +130,17 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public void Answer(string link, DeletionAnswer answer) => Answered = answer;
 
-    public Task<bool> EndConflictAsync(string link, string path, bool keepCopy) => Task.FromResult(true);
+    /// <summary>What becomes of a conflict ended alone.</summary>
+    public Task<bool> Ending { get; set; } = Task.FromResult(true);
+
+    /// <summary>The conflicts ended alone, with the version that stays.</summary>
+    public IList<(string Path, bool KeepCopy)> EndedAlone { get; } = [];
+
+    public Task<bool> EndConflictAsync(string link, string path, bool keepCopy)
+    {
+        EndedAlone.Add((path, keepCopy));
+        return Ending;
+    }
 
     /// <summary>The link whose folder was taken back.</summary>
     public string? TakenBack { get; private set; }

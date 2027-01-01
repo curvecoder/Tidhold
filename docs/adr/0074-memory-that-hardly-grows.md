@@ -48,7 +48,7 @@ On 160,000 files in 40,000 folders, Tidhold Sync used 319 MB at rest. The list o
 
 ### Negative
 - A first synchronisation still holds a plan of all the files, as all of them are to be sent.
-- The full listing of the server, once a day, is still held whole: 236 MB at the peak and about 200 MB afterwards on the same folder.
+- The full listing of the server, once a day, is still held whole: 236 MB at the peak and about 200 MB afterwards on the same folder. No longer true since ADR-0081.
 - About 120 MB belong to the application itself, mostly to its display. They are not the subject of this record.
 
 ### Risks

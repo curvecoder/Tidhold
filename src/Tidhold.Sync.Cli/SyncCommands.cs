@@ -261,6 +261,14 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
         return $"{time} {PlainText.Of(folder)}{string.Join(Environment.NewLine, lines.Select(PlainText.Of))}";
     }
 
+    private static string Describe(LostSide side)
+    {
+        var left = side.Places - side.First.Count;
+        var others = left > 0 ? string.Create(CultureInfo.InvariantCulture, $" and {left} more") : string.Empty;
+        var place = side.IsTidhold ? "gone from Tidhold and still on this computer" : "gone from this computer and still in Tidhold";
+        return string.Create(CultureInfo.InvariantCulture, $"{side.Count} files or folders are {place}: {string.Join(", ", side.First)}{others}.");
+    }
+
     // The three answers of the window, each with its command.
     private static string[] Describe(SyncStatus status, PendingDeletions? pending, string command)
     {
@@ -268,12 +276,13 @@ internal sealed class SyncCommands(SyncPlaces places, SyncSettings settings, Fun
         var named = pending?.TakeFirstPlaces() ?? [];
         var left = (pending?.Places.Count ?? 0) - named.Count;
         var others = left > 0 ? string.Create(CultureInfo.InvariantCulture, $" and {left} more") : string.Empty;
-        var lines = new List<string>
-        {
-            $"{count} files or folders are gone from one side: {string.Join(", ", named)}{others}. Nothing was changed.",
+        List<string> lines =
+        [
+            .. (pending?.ReadSides() ?? []).Select(Describe),
+            $"{count} files or folders wait for your answer. Nothing was changed.",
             $"To delete them on the other side too: {command} --agree-to-deletions {count}",
             $"To send or download them again: {command} --put-back {count}",
-        };
+        ];
         if (pending is { IsProtected: true })
         {
             // Tidhold keeps the files of a protected folder: deleting them there is no answer.

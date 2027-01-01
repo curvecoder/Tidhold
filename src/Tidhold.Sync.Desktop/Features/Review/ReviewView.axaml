@@ -115,7 +115,7 @@
                                             <TextBlock Classes="muted small" Text="{Binding Copy}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Classes="muted small" IsVisible="{Binding IsLocked}" Text="{DynamicResource review.conflictLocked}" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <WrapPanel Grid.Row="1" Grid.Column="1" ItemSpacing="8" LineSpacing="8">
+                                        <WrapPanel Grid.Row="1" Grid.Column="1" IsEnabled="{Binding IsReady}" ItemSpacing="8" LineSpacing="8">
                                             <Button IsVisible="{Binding !IsLocked}" Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepOriginalCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepOriginal}" />
                                             <Button IsVisible="{Binding !IsLocked}" Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepCopyCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepCopy}" />
                                             <Button Classes="secondary" Command="{Binding $parent[review:ReviewView].((review:ReviewViewModel)DataContext).KeepBothCommand}" CommandParameter="{Binding}" Content="{DynamicResource review.keepBoth}" />

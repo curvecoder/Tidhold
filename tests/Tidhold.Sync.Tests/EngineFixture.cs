@@ -253,7 +253,10 @@ internal sealed class MemoryServer : ISyncServer
 
     public Task<ServerAccess> ReadAccessAsync(CancellationToken cancellationToken) => Task.FromResult(Access);
 
-    public Task<ServerTree> ReadTreeAsync(string path, CancellationToken cancellationToken)
+    /// <summary>The paths given by the listings, to know whether someone still holds them.</summary>
+    public List<WeakReference> Listed { get; } = [];
+
+    public Task<ServerListing> ReadTreeAsync(string path, Action<ServerEntry> take, CancellationToken cancellationToken)
     {
         if (Failure is { } problem)
         {
@@ -263,11 +266,23 @@ internal sealed class MemoryServer : ISyncServer
         Count();
         if (path.Length > 0 && !(Entries.TryGetValue(path, out var top) && top.Content is null))
         {
-            return Task.FromResult(new ServerTree(string.Empty, [], IsComplete: false));
+            return Task.FromResult(new ServerListing(string.Empty, IsComplete: false));
         }
 
-        return Task.FromResult(new ServerTree(Cursor, [.. Entries.Keys.Where(key => !Unlisted.Contains(key)).Where(key => path.Length == 0 || key.StartsWith(path + "/", StringComparison.Ordinal)).Select(Describe)], !IsListingCut));
+        foreach (var key in Entries.Keys.Where(key => !Unlisted.Contains(key)).Where(key => path.Length == 0 || key.StartsWith(path + "/", StringComparison.Ordinal)))
+        {
+            // Read from the network, each path is a text of its own.
+            var entry = Describe(key) with { Path = new string(key.AsSpan()) };
+            Listed.Add(new WeakReference(entry.Path));
+            take(entry);
+        }
+
+        AfterListing?.Invoke();
+        return Task.FromResult(new ServerListing(Cursor, !IsListingCut));
     }
+
+    /// <summary>What happens once the last entry of a listing was given.</summary>
+    public Action? AfterListing { get; set; }
 
     // The tests change entries directly: the journal always tells that anything may have changed, then of each write.
     public Task<ServerChanges> ReadChangesAsync(string cursor, CancellationToken cancellationToken)

@@ -21,6 +21,9 @@ public sealed record ConflictRow(string Link, string Path, string Name, string C
 {
     /// <summary>Whether neither version may go for now: Tidhold would put it back.</summary>
     public bool IsLocked { get; init; }
+
+    /// <summary>Whether the user may choose: not while a first choice is being applied.</summary>
+    public bool IsReady { get; init; } = true;
 }
 
 /// <summary>What becomes of an answer about deletions, from the click to the end of the round that took it.</summary>
@@ -110,6 +113,12 @@ public sealed partial class ReviewViewModel : ObservableObject
     // What the user decided since the last round of a link. The next one tells what is left.
     private readonly Dictionary<string, (SyncStatus Status, HashSet<string> Paths)> _decided = new(StringComparer.Ordinal);
 
+    // Conflicts whose answer is being applied. It may wait for another work of the folder.
+    private readonly HashSet<(string Link, string Path)> _ending = [];
+
+    // The conflict the notice is about. Once it is settled, the notice has nothing to say.
+    private (string Link, string Path)? _noticed;
+
     private readonly Dictionary<string, DeletionWork> _works = new(StringComparer.Ordinal);
 
     private readonly ProblemTree _problems;
@@ -155,10 +164,11 @@ public sealed partial class ReviewViewModel : ObservableObject
         // Nothing waits for a link that is paused. While a round runs, the list of the last one stays.
         var waiting = _host.Links.Where(link => link.Settled is not null).Select(link => (Link: link, Status: link.Settled ?? throw new InvalidOperationException("Only settled links are kept."))).ToList();
         Replace(Deletions, waiting.Where(each => each.Status.Deletions > 0).Select(each => Known(RowOf(each.Link, each.Status))));
-        Replace(Conflicts, waiting.SelectMany(each => ConflictsOf(each.Link, each.Status).Where(path => !IsDecided(each.Link, each.Status, path)).Select(path => RowOf(each.Link, path) with { IsLocked = each.Status.Locked.Holds(path) })));
+        Replace(Conflicts, waiting.SelectMany(each => ConflictsOf(each.Link, each.Status).Where(path => !IsDecided(each.Link, each.Status, path)).Select(path => RowOf(each.Link, path) with { IsLocked = each.Status.Locked.Holds(path), IsReady = !IsEnding && !_ending.Contains((each.Link.Name, path)) })));
         ShowProblems(waiting);
         ShowScopes();
-        Notice = waiting.Count > 0 ? Notice : string.Empty;
+        var isPassed = _noticed is { } noticed && !Conflicts.Any(row => (row.Link, row.Path) == noticed);
+        Notice = waiting.Count > 0 && !isPassed ? Notice : string.Empty;
         OnPropertyChanged(string.Empty);
     }
 
@@ -181,7 +191,7 @@ public sealed partial class ReviewViewModel : ObservableObject
     private Task KeepOriginalAsync(ConflictRow row) => EndAsync(row, keepCopy: false);
 
     [RelayCommand]
-    private Task KeepBothAsync(ConflictRow row) => TellFailureAsync(() => _host.IgnoreAsync(row.Link, [IgnoredProblem.OfConflict(row.Path)]));
+    private Task KeepBothAsync(ConflictRow row) => IsEnding || _ending.Contains((row.Link, row.Path)) ? Task.CompletedTask : TellFailureAsync(() => _host.IgnoreAsync(row.Link, [IgnoredProblem.OfConflict(row.Path)]));
 
     [RelayCommand]
     private Task ShowInFolderAsync(ConflictRow row) => Find(row.Link) is { Profile: var profile }
@@ -222,34 +232,59 @@ public sealed partial class ReviewViewModel : ObservableObject
 
     private async Task EndAsync(ConflictRow row, bool keepCopy)
     {
+        if (IsEnding || !_ending.Add((row.Link, row.Path)))
+        {
+            return;
+        }
+
+        Show();
         try
         {
             var isEnded = await _host.EndConflictAsync(row.Link, row.Path, keepCopy).ConfigureAwait(true);
-            Notice = isEnded ? string.Empty : UserText.Of("review.changedMeanwhile", row.Name);
             if (isEnded)
             {
+                // What is said of another conflict stays true.
+                Notice = _noticed is { } noticed && noticed != (row.Link, row.Path) ? Notice : string.Empty;
                 Decide(row.Link, row.Path);
+            }
+            else
+            {
+                Tell(row, "review.changedMeanwhile");
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Notice = UserText.Of("review.inUse", row.Name);
+            Tell(row, "review.inUse");
         }
         catch (Exception exception) when (ExpectedFailure.Is(exception))
         {
             // The place of the original is now a folder, for instance.
-            Notice = UserText.Of("review.changedMeanwhile", row.Name);
+            Tell(row, "review.changedMeanwhile");
         }
+        finally
+        {
+            _ending.Remove((row.Link, row.Path));
+        }
+
+        Show();
     }
+
+    private void Tell(ConflictRow row, string key)
+    {
+        Notice = UserText.Of(key, row.Name);
+        _noticed = (row.Link, row.Path);
+    }
+
+    // A new notice is about something else, until it is told which conflict it is about.
+    partial void OnNoticeChanged(string value) => _noticed = null;
 
     private DeletionRow RowOf(ISyncLink link, SyncStatus status)
     {
-        var (lost, putBack, leaveOut) = TextsOf(status.Pending);
+        var (putBack, leaveOut) = TextsOf(status.Pending);
 
         // It is said for as long as the question stays the same, not only until the next round.
         var isAgain = status.Answered is not null
             || Deletions.Any(shown => shown.IsAgain && string.Equals(shown.Link, link.Name, StringComparison.Ordinal) && shown.Count == status.Deletions && AreSame(shown.Pending, status.Pending));
-        var places = status.Pending is { Places.Count: > 0 } pending ? UserText.Of(lost, NamesOf(pending)) : string.Empty;
         return new DeletionRow(
             link.Name,
             status.Deletions,
@@ -261,7 +296,7 @@ public sealed partial class ReviewViewModel : ObservableObject
                 _ => "review.deletionsAnswered",
             }, status.Deletions, UserText.OfSize(status.Pending?.Bytes ?? 0)),
             _host.Links.Count > 1 ? link.Profile.Folder : string.Empty,
-            places,
+            PlacesOf(status.Pending),
             UserText.Of((status.Pending, isAgain) switch
             {
                 ({ IsProtected: true }, true) => "review.protectedAgain",
@@ -304,24 +339,44 @@ public sealed partial class ReviewViewModel : ObservableObject
         Deletions.FirstOrDefault(shown => shown with { Pending = row.Pending } == row && AreSame(shown.Pending, row.Pending)) ?? row;
 
     private static bool AreSame(PendingDeletions? one, PendingDeletions? other) =>
-        ReferenceEquals(one, other) || (one is not null && other is not null && one with { Places = other.Places } == other && one.Places.SequenceEqual(other.Places, StringComparer.Ordinal));
+        ReferenceEquals(one, other) || (one is not null && other is not null && one with { Places = other.Places, PlacesInTidhold = other.PlacesInTidhold } == other && one.Places.SequenceEqual(other.Places, StringComparer.Ordinal) && one.PlacesInTidhold.SequenceEqual(other.PlacesInTidhold, StringComparer.Ordinal));
 
     // The texts of the side that lost the files.
-    private static (string Lost, string PutBack, string LeaveOut) TextsOf(PendingDeletions? pending) => pending switch
+    private static (string PutBack, string LeaveOut) TextsOf(PendingDeletions? pending) => pending switch
     {
-        { IsProtected: true } => ("review.protectedPlaces", "review.putBackProtected", "review.leaveOutProtected"),
-        { Kind: PendingKind.OnlyHere } => ("review.onlyHerePlaces", "review.putBackOnlyHere", "review.leaveOutOnlyHere"),
-        { LostInTidhold: var lost } when lost == pending.Count => ("review.lostInTidhold", "review.putBackInTidhold", "review.leaveOutInTidhold"),
-        { LostInTidhold: 0 } => ("review.lostHere", "review.putBackHere", "review.leaveOutHere"),
-        _ => ("review.lostBoth", "review.putBackBoth", "review.leaveOutBoth"),
+        { IsProtected: true } => ("review.putBackProtected", "review.leaveOutProtected"),
+        { Kind: PendingKind.OnlyHere } => ("review.putBackOnlyHere", "review.leaveOutOnlyHere"),
+        { LostInTidhold: var lost } when lost == pending.Count => ("review.putBackInTidhold", "review.leaveOutInTidhold"),
+        { LostInTidhold: 0 } => ("review.putBackHere", "review.leaveOutHere"),
+        _ => ("review.putBackBoth", "review.leaveOutBoth"),
     };
 
-    private static string NamesOf(PendingDeletions pending)
+    // Which files are gone, and from which side. Both sides may have lost some: each then has its line and its number.
+    private static string PlacesOf(PendingDeletions? pending)
     {
-        var first = pending.TakeFirstPlaces();
+        if (pending is not { Places.Count: > 0 })
+        {
+            return string.Empty;
+        }
+
+        if (pending.Kind != PendingKind.Deletions)
+        {
+            return UserText.Of(pending.IsProtected ? "review.protectedPlaces" : "review.onlyHerePlaces", NamesOf(pending.TakeFirstPlaces(), pending.Places.Count));
+        }
+
+        return string.Join(Environment.NewLine, pending.ReadSides().Select(side => UserText.Of(side.IsTidhold ? "review.lostInTidhold" : "review.lostHere", side.Count, NamesOf(side.First, side.Places))));
+    }
+
+    private static string NamesOf(IReadOnlyList<string> first, int all)
+    {
         var names = string.Join(", ", first);
-        var others = pending.Places.Count - first.Count;
-        return others > 0 ? UserText.Of("review.andOthers", names, others) : names;
+        var others = all - first.Count;
+        return others switch
+        {
+            <= 0 => names,
+            1 => UserText.Of("review.andOther", names),
+            _ => UserText.Of("review.andOthers", names, others),
+        };
     }
 
     private static ConflictRow RowOf(ISyncLink link, string path)

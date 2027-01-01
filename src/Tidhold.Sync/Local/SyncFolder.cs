@@ -456,9 +456,15 @@ internal sealed class SyncFolder(string root, LocalNames names, TimeProvider clo
     /// </summary>
     public bool EndConflict(string path, bool keepCopy)
     {
-        if (FindOriginal(path) is not { } original || CurrentStamp(path) is not { Length: > 0 } stamp)
+        if (FindOriginal(path) is not { } original)
         {
             return false;
+        }
+
+        if (CurrentStamp(path) is not { Length: > 0 } stamp)
+        {
+            // Already in the trash, or deleted by hand: only the original is left, as wanted.
+            return !keepCopy && Path.Exists(FullPathOf(original));
         }
 
         if (keepCopy)

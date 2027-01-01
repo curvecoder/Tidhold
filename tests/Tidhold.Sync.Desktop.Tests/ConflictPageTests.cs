@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Threading;
 using AwesomeAssertions;
 using Tidhold.Sync.Desktop.Design;
 using Tidhold.Sync.Desktop.Features.Review;
@@ -59,7 +60,7 @@ public sealed class ConflictPageTests
         review.ConfirmConflictsCommand.Execute(null);
 
         review.Conflicts.Select(row => row.Path).Should().Equal(Second);
-        review.Notice.Should().Be("1 of 2 conflicts could not be settled. A file is open in another program, or was just changed.");
+        review.Notice.Should().Be("One of 2 conflicts could not be settled. The file is open in another program, or was just changed.");
     });
 
     [Fact]
@@ -85,6 +86,89 @@ public sealed class ConflictPageTests
         review.Conflicts.Select(row => row.Path).Should().Equal(Second);
         review.HasIgnored.Should().BeTrue("the user may see it again");
         review.HasManyConflicts.Should().BeFalse();
+    });
+
+    // The work may have to wait for another one of the folder. A second click asked for what was already being done.
+    [Fact]
+    public Task Review_WhileAConflictIsBeingEnded_TakesNoSecondAnswer() => InEnglishAsync(() =>
+    {
+        var done = new TaskCompletionSource<bool>();
+        var host = new SampleHost { Status = StatusOf(First), Ending = done.Task };
+        var review = new ReviewViewModel(host, host);
+
+        review.KeepOriginalCommand.Execute(review.Conflicts[0]);
+        var row = review.Conflicts[0];
+        review.KeepCopyCommand.Execute(row);
+        done.SetResult(true);
+        Dispatcher.UIThread.RunJobs();
+
+        row.IsReady.Should().BeFalse();
+        host.EndedAlone.Should().Equal((First, false));
+        review.HasConflicts.Should().BeFalse();
+        review.HasNotice.Should().BeFalse();
+    });
+
+    [Fact]
+    public Task Review_WhenAnotherConflictIsSettled_KeepsTheNotice() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Status = StatusOf(First, Second), Ending = Task.FromResult(false) };
+        var review = new ReviewViewModel(host, host);
+        review.KeepOriginalCommand.Execute(review.Conflicts[0]);
+        host.Ending = Task.FromResult(true);
+
+        review.KeepOriginalCommand.Execute(review.Conflicts[1]);
+
+        review.Conflicts.Select(row => row.Path).Should().Equal(First);
+        review.Notice.Should().Contain("a.txt", "that one is not settled");
+    });
+
+    [Fact]
+    public Task Review_WhenSomethingElseFailsAfterASettledConflict_KeepsItsNotice() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Status = StatusOf(First, Second), Busy = [Second] };
+        var review = new ReviewViewModel(host, host);
+        review.KeepOriginalCommand.Execute(review.Conflicts[0]);
+        review.AskAboutConflictsCommand.Execute(ConflictChoice.Original);
+        review.ConfirmConflictsCommand.Execute(null);
+        var told = review.Notice;
+
+        review.Show();
+
+        told.Should().NotBeEmpty();
+        review.Notice.Should().Be(told, "the next round says nothing of it");
+    });
+
+    // Both would wait for the same folder, and the second would find the version of the first already gone.
+    [Fact]
+    public Task Review_WhileAConflictIsBeingEnded_LeavesItOutOfTheOthers() => InEnglishAsync(() =>
+    {
+        var done = new TaskCompletionSource<bool>();
+        var host = new SampleHost { Status = StatusOf(First, Second), Ending = done.Task };
+        var review = new ReviewViewModel(host, host);
+        review.KeepCopyCommand.Execute(review.Conflicts[0]);
+
+        review.AskAboutConflictsCommand.Execute(ConflictChoice.Original);
+        review.ConfirmConflictsCommand.Execute(null);
+        done.SetResult(true);
+        Dispatcher.UIThread.RunJobs();
+
+        (host.Ended?.Paths ?? []).Should().Equal(Second);
+        review.HasConflicts.Should().BeFalse();
+    });
+
+    [Fact]
+    public Task Review_WhenTheConflictOfANoticeIsSettled_DropsTheNotice() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Status = StatusOf(First, Second), Ending = Task.FromResult(false) };
+        var review = new ReviewViewModel(host, host);
+        review.KeepOriginalCommand.Execute(review.Conflicts[0]);
+        var before = review.HasNotice;
+
+        host.Status = StatusOf(Second);
+        review.Show();
+
+        before.Should().BeTrue("the file changed meanwhile");
+        review.HasNotice.Should().BeFalse();
     });
 
     private static SampleHost HostOf(params string[] conflicts) => new() { Status = StatusOf(conflicts) };

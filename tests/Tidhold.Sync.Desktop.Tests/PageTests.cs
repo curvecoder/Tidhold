@@ -217,7 +217,7 @@ public sealed class PageTests
         var row = review.Deletions.Should().ContainSingle().Subject;
         row.Should().BeEquivalentTo(new
         {
-            Places = "Gone from Tidhold, still on this computer: Album, Notes, a, b, c and 2 others",
+            Places = "Gone from Tidhold, still on this computer (612): Album, Notes, a, b, c and 2 others",
             PutBack = "Put back in Tidhold",
             LeaveOut = "Keep here without synchronising",
             CanLeaveOut = true,
@@ -348,13 +348,29 @@ public sealed class PageTests
     });
 
     [Theory]
-    [InlineData(0, "Gone from this computer, still in Tidhold: Album", "Put back on this computer", "Keep in Tidhold only")]
-    [InlineData(5, "Gone from one side only: Album", "Put back on both sides", "Keep without synchronising")]
+    [InlineData(0, "Gone from this computer, still in Tidhold (12): Album", "Put back on this computer", "Keep in Tidhold only")]
+    [InlineData(12, "Gone from Tidhold, still on this computer (12): Album", "Put back in Tidhold", "Keep here without synchronising")]
     public Task Review_WhenTheComputerLostFiles_SaysWhichSide(int lostInTidhold, string places, string putBack, string leaveOut) => InEnglishAsync(() =>
     {
         var host = new SampleHost { Status = new SyncStatus(SyncState.NeedsAgreement, [], 12) { Pending = new PendingDeletions(12, lostInTidhold, ["Album"], CanLeaveOut: false) } };
 
         new ReviewViewModel(host, host).Deletions[0].Should().BeEquivalentTo(new { Places = places, PutBack = putBack, LeaveOut = leaveOut, CanLeaveOut = false });
+    });
+
+    // "Gone from one side only" did not say which, and the user had to guess before choosing for 1,800 files.
+    [Fact]
+    public Task Review_WhenBothSidesLostFiles_TellsWhatEachLost() => InEnglishAsync(() =>
+    {
+        string[] inTidhold = ["Archive", "Music", "Notes", "Old", "Papers", "Recipes"];
+        var pending = new PendingDeletions(1842, 1500, [.. inTidhold, "Album"], CanLeaveOut: true) { PlacesInTidhold = inTidhold };
+        var host = new SampleHost { Status = new SyncStatus(SyncState.NeedsAgreement, [], 1842) { Pending = pending } };
+
+        var row = new ReviewViewModel(host, host).Deletions[0];
+
+        row.Places.Split(Environment.NewLine).Should().Equal(
+            "Gone from Tidhold, still on this computer (1,500): Archive, Music, Notes, Old, Papers and one more",
+            "Gone from this computer, still in Tidhold (342): Album");
+        row.PutBack.Should().Be("Put back on both sides");
     });
 
     [Fact]

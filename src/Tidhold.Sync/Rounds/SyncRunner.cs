@@ -220,7 +220,13 @@ internal sealed partial class SyncRunner(
     /// <summary>One whole round with its status. Returns how long to wait for the next one, and whether it should follow at once.</summary>
     public Task<(TimeSpan Wait, bool Again)> RunOnceAsync(CancellationToken cancellationToken) => RunOnceAsync(RoundScope.Complete, cancellationToken);
 
-    private IReadOnlyDictionary<string, string> ReadStamps(SyncResult result) => new ConflictEnding(folder, logger).ReadStamps(result.Conflicts);
+    // The user may have settled some since the round read the folder: what is no longer there is not told again.
+    private SyncStatus WithConflicts(SyncStatus status, SyncResult result)
+    {
+        var ending = new ConflictEnding(folder, logger);
+        IReadOnlyList<string> conflicts = [.. result.Conflicts.Where(path => !ending.IsGone(path))];
+        return status with { Conflicts = conflicts, ConflictStamps = ending.ReadStamps(conflicts), IsReadOnly = result.IsReadOnly, Locked = result.Locked };
+    }
 
     private async Task<(TimeSpan Wait, bool Again)> RunOnceAsync(RoundScope scope, CancellationToken cancellationToken)
     {
@@ -235,13 +241,13 @@ internal sealed partial class SyncRunner(
             var wait = Schedule(result, scope);
             if (result.NeedsAgreement > 0)
             {
-                Tell(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Conflicts = result.Conflicts, ConflictStamps = ReadStamps(result), Pending = result.Pending, IsReadOnly = result.IsReadOnly, Locked = result.Locked });
+                Tell(WithConflicts(new SyncStatus(SyncState.NeedsAgreement, [], result.NeedsAgreement, _lastSuccess) { Pending = result.Pending }, result));
                 return (wait, false);
             }
 
             _lastSuccess = clock.GetUtcNow();
             Clean(_lastSuccess.Value);
-            Tell(new SyncStatus(result.Problems.Count > 0 ? SyncState.HasProblems : SyncState.UpToDate, result.Problems, LastSuccess: _lastSuccess) { Conflicts = result.Conflicts, ConflictStamps = ReadStamps(result), IsReadOnly = result.IsReadOnly, Locked = result.Locked });
+            Tell(WithConflicts(new SyncStatus(result.Problems.Count > 0 ? SyncState.HasProblems : SyncState.UpToDate, result.Problems, LastSuccess: _lastSuccess), result));
             return (wait, result.RunAgain);
         }
         catch (ServerUnavailableException exception)

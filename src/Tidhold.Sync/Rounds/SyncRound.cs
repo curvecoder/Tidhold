@@ -169,13 +169,34 @@ internal sealed partial class SyncRound(
 
         OnWork?.Invoke();
         _last = null;
+        var compared = await CompareAsync(answer, access, otherDisks, cancellationToken).ConfigureAwait(false);
+        var comparing = clock.GetElapsedTime(started);
+        if (compared.Ended is { } ended)
+        {
+            return Settle(ended with { Conflicts = compared.Conflicts, Comparing = comparing }, access);
+        }
+
+        var result = await RunMarkedAsync(compared.Plan, compared.Problems, cancellationToken).ConfigureAwait(false) with { Conflicts = compared.Conflicts, Comparing = comparing };
+        if (!result.IsSetAside)
+        {
+            // What a folder set aside holds is seen under its new name by the next round, and was not asked about yet.
+            EndFirst();
+        }
+
+        return Settle(result, access, isUnfinished: result.Done < compared.Plan.Count);
+    }
+
+    // Apart from what follows, for the memory: the lists of both sides end with it. At a first synchronisation they hold every
+    // file, and carrying out the plan takes hours.
+    private async Task<Comparison> CompareAsync(DeletionAnswer? answer, ServerAccess access, IReadOnlySet<string> otherDisks, CancellationToken cancellationToken)
+    {
         await server.GiveUpUploadsAsync(path => _listing.Find(path) is null, cancellationToken).ConfigureAwait(false);
         var sides = await Sides.ReadAsync(_listing.Held, otherDisks, access.IsReadOnly, cancellationToken).ConfigureAwait(false);
         var (snapshot, conflicts) = (sides.Snapshot, sides.Conflicts);
         snapshot = snapshot with { Locked = access.IsReadOnly ? LockedFolders.None : access.Locked, IsServerRight = database.First != FirstComparison.KeepsBoth };
         if (await GiveNamesBackAsync(snapshot, cancellationToken).ConfigureAwait(false) is { } named)
         {
-            return Settle(named with { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
+            return new Comparison([], [], conflicts, named);
         }
 
         var (plan, unsent) = SplitUnsent(SyncPlanner.Plan(snapshot), access);
@@ -184,25 +205,17 @@ internal sealed partial class SyncRound(
             ?? await FindPendingRestoresAsync(answer, plan, sides, cancellationToken).ConfigureAwait(false)
             ?? await FindPendingAsync(answer, plan, sides, cancellationToken).ConfigureAwait(false)) is { } pending)
         {
-            return Settle(pending with { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
+            return new Comparison([], [], conflicts, pending);
         }
 
         var problems = FindProblems(snapshot, unsent);
         if (plan.Count == 0)
         {
             EndFirst();
-            return Settle(new SyncResult(0, problems, 0, RunAgain: false) { Conflicts = conflicts, Comparing = clock.GetElapsedTime(started) }, access);
+            return new Comparison([], problems, conflicts, new SyncResult(0, problems, 0, RunAgain: false));
         }
 
-        var comparing = clock.GetElapsedTime(started);
-        var result = await RunMarkedAsync(plan, problems, cancellationToken).ConfigureAwait(false) with { Conflicts = conflicts, Comparing = comparing };
-        if (!result.IsSetAside)
-        {
-            // What a folder set aside holds is seen under its new name by the next round, and was not asked about yet.
-            EndFirst();
-        }
-
-        return Settle(result, access, isUnfinished: result.Done < plan.Count);
+        return new Comparison(plan, problems, conflicts);
     }
 
     // What can be sent or received without comparing both sides whole, or null when they must be.
@@ -606,13 +619,12 @@ internal sealed partial class SyncRound(
         var untold = database.ReadWritten();
         if (!isKnown || untold.Count > 0)
         {
-            var tree = await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false);
-            var held = EntriesOf(tree);
-            var agreed = database.ReadAgreed();
-            if (!isKnown || untold.Any(path => !IsSame(held.GetValueOrDefault(path), agreed.GetValueOrDefault(path))))
+            using var listing = database.BeginListing();
+            var place = await ListAsync(string.Empty, listing.Add, cancellationToken).ConfigureAwait(false);
+            if (!isKnown || untold.Any(path => !IsSame(listing.Find(path), database.ReadEntry(path).Agreed)))
             {
                 LogServerForgot();
-                Replace(tree, held, agreed.Where(entry => !IsSame(held.GetValueOrDefault(entry.Key), entry.Value)).Select(entry => entry.Key));
+                Replace(listing, place, listing.FindNotAsAgreed());
                 return;
             }
 
@@ -652,8 +664,9 @@ internal sealed partial class SyncRound(
 
     private async Task ReadAllAsync(CancellationToken cancellationToken)
     {
-        var tree = await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false);
-        Replace(tree, EntriesOf(tree), []);
+        using var listing = database.BeginListing();
+        var place = await ListAsync(string.Empty, listing.Add, cancellationToken).ConfigureAwait(false);
+        Replace(listing, place, []);
     }
 
     // The full listing finds what was changed on the disk of the server without Tidhold. A file that is gone or older there,
@@ -661,8 +674,8 @@ internal sealed partial class SyncRound(
     private async Task CompareListingAsync(CancellationToken cancellationToken)
     {
         var before = database.Cursor ?? string.Empty;
-        var tree = await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false);
-        var held = EntriesOf(tree);
+        using var listing = database.BeginListing();
+        var place = await ListAsync(string.Empty, listing.Add, cancellationToken).ConfigureAwait(false);
         var (told, isKnown) = await FollowAsync(before, cancellationToken).ConfigureAwait(false);
         if (!isKnown)
         {
@@ -671,25 +684,14 @@ internal sealed partial class SyncRound(
         }
 
         // What the journal just changed is among the paths it told of, and is left aside.
-        var doubtful = database.FindRemote((path, entry) => !IsTold(path, told) && (!held.TryGetValue(path, out var now) || ServerTag.IsOlder(now.Tag, entry.Tag)));
-        Replace(tree, held, doubtful);
+        var doubtful = listing.ReadChanges().Where(change => !IsTold(change.Path, told) && (change.Listed is not { } now || ServerTag.IsOlder(now.Tag, change.Known.Tag))).Select(change => change.Path).ToList();
+        Replace(listing, place, doubtful);
     }
 
-    private void Replace(ServerTree tree, Dictionary<string, RemoteEntry> held, IEnumerable<string> doubtful)
+    private void Replace(RemoteListing listing, string cursor, IReadOnlyCollection<string> doubtful)
     {
         _isOpenEverywhere = true;
-        database.ReplaceRemote(held, tree.Cursor, clock.GetUtcNow(), [.. doubtful]);
-    }
-
-    private static Dictionary<string, RemoteEntry> EntriesOf(ServerTree tree)
-    {
-        var held = new Dictionary<string, RemoteEntry>(StringComparer.Ordinal);
-        foreach (var (path, entry) in tree.Entries.Select(Describe).Where(entry => entry.Value.Kind != EntryKind.Missing))
-        {
-            held[path] = entry;
-        }
-
-        return held;
+        database.ReplaceRemote(listing, cursor, clock.GetUtcNow(), doubtful);
     }
 
     private static bool IsSame(RemoteEntry? now, AgreedEntry? agreed) => now?.Kind == agreed?.Kind && string.Equals(now?.Tag, agreed?.Tag, StringComparison.Ordinal);
@@ -739,24 +741,34 @@ internal sealed partial class SyncRound(
     {
         var folders = changes.Entries.Where(entry => entry.Kind == EntryKind.Folder).Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal);
         var highest = folders.Where(path => path.Length == 0 || !IsTold(SyncFolder.ParentOf(path), folders)).ToList();
+        var below = new List<ServerEntry>();
         if (highest.Count > settings.MaximumFolderListings)
         {
-            return [.. (await ReadWholeAsync(string.Empty, cancellationToken).ConfigureAwait(false)).Entries.Where(entry => IsTold(entry.Path, folders))];
+            await ListAsync(string.Empty, TakeTold, cancellationToken).ConfigureAwait(false);
+            return below;
         }
 
-        var below = new List<ServerEntry>();
         foreach (var path in highest)
         {
-            below.AddRange((await ReadWholeAsync(path, cancellationToken).ConfigureAwait(false)).Entries);
+            await ListAsync(path, below.Add, cancellationToken).ConfigureAwait(false);
         }
 
         return below;
+
+        void TakeTold(ServerEntry entry)
+        {
+            if (IsTold(entry.Path, folders))
+            {
+                below.Add(entry);
+            }
+        }
     }
 
-    private async Task<ServerTree> ReadWholeAsync(string path, CancellationToken cancellationToken)
+    // Lists a folder to its end, and returns the place in the journal the listing stands for.
+    private async Task<string> ListAsync(string path, Action<ServerEntry> take, CancellationToken cancellationToken)
     {
-        var tree = await server.ReadTreeAsync(path, cancellationToken).ConfigureAwait(false);
-        return tree.IsComplete ? tree : throw new ServerUnavailableException(ServerProblem.FilesUnavailable, "The server did not list all the files.");
+        var listing = await server.ReadTreeAsync(path, take, cancellationToken).ConfigureAwait(false);
+        return listing.IsComplete ? listing.Cursor : throw new ServerUnavailableException(ServerProblem.FilesUnavailable, "The server did not list all the files.");
     }
 
     private static KeyValuePair<string, RemoteEntry> Describe(ServerEntry entry) => new(entry.Path, new RemoteEntry(entry.Kind, entry.Tag));

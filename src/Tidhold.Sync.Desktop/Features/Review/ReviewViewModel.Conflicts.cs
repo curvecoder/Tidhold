@@ -74,6 +74,7 @@ public sealed partial class ReviewViewModel
         var chosen = ReadChosen().Where(row => _asked.Rows.Contains((row.Link, row.Path))).ToList();
         var left = 0;
         (ConflictQuestion, IsEnding) = (string.Empty, true);
+        Show();
         try
         {
             foreach (var held in chosen.GroupBy(row => row.Link, StringComparer.Ordinal))
@@ -85,7 +86,12 @@ public sealed partial class ReviewViewModel
             }
 
             Done = left == 0 ? UserText.Of("review.endedAll", chosen.Count) : string.Empty;
-            Notice = left == 0 ? string.Empty : UserText.Of("review.endedSome", left, chosen.Count);
+            Notice = left switch
+            {
+                0 => string.Empty,
+                1 => UserText.Of("review.endedOne", chosen.Count),
+                _ => UserText.Of("review.endedSome", left, chosen.Count),
+            };
         }
         catch (Exception exception) when (ExpectedFailure.Is(exception))
         {
@@ -93,10 +99,12 @@ public sealed partial class ReviewViewModel
         }
 
         IsEnding = false;
+        Show();
     }
 
+    // Without one that is being ended alone: its answer was already given.
     private List<ConflictRow> ReadChosen() =>
-        [.. Conflicts.Where(row => !row.IsLocked && (ChosenScope?.Link is not { } link || string.Equals(row.Link, link, StringComparison.Ordinal)))];
+        [.. Conflicts.Where(row => !row.IsLocked && !_ending.Contains((row.Link, row.Path)) && (ChosenScope?.Link is not { } link || string.Equals(row.Link, link, StringComparison.Ordinal)))];
 
     // The number in the question is that of the folder that was chosen.
     partial void OnChosenScopeChanged(ConflictScope? value) => ConflictQuestion = string.Empty;

@@ -20,6 +20,20 @@ internal sealed partial class ConflictEnding(SyncFolder folder, ILogger logger)
         return stamps;
     }
 
+    /// <summary>Whether the version set aside is no longer there. One that cannot be read may still be.</summary>
+    public bool IsGone(string path)
+    {
+        try
+        {
+            return folder.CurrentStamp(path).Length == 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SyncException)
+        {
+            LogLeft(exception, path);
+            return false;
+        }
+    }
+
     /// <summary>Keeps the same version of each conflict. Returns those that were left.</summary>
     /// <param name="paths">Paths of the versions set aside.</param>
     /// <param name="keepCopy">Whether the version set aside stays, rather than the original.</param>

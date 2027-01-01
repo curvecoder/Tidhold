@@ -210,7 +210,7 @@ public sealed class SyncCommandsTests : IDisposable
         var asked = await RunAsync(factory, password, "run", "--once", "--name", "work", "--folder", Folder);
 
         asked.Output.Split(Environment.NewLine).Should().Contain($"To send or download them again: tidhold-sync run --once --name \"work\" --folder \"{Folder}\" --put-back 13");
-        asked.Output.Should().Contain("Album").And.NotContain("??");
+        asked.Output.Should().Contain("13 files or folders are gone from this computer and still in Tidhold: Album.").And.NotContain("??");
     }
 
     [Fact]

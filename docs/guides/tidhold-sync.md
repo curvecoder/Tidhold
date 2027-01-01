@@ -297,7 +297,8 @@ exclude one of them, because the other would be excluded too.
 
 ![Deletions that wait](../images/sync/deletions.en.png)
 
-Tidhold Sync names the folders concerned and the side they are gone from. Nothing changes until you choose, not even
+Tidhold Sync tells which side the files are gone from, how many there are and in which folders. When both sides lost some,
+each has its own line. Nothing changes until you choose, not even
 the other files of that folder. Your other synchronised folders go on.
 
 - **Put back:** the files are sent to Tidhold again, or downloaded to the computer. This is the right choice after a

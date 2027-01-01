@@ -34,7 +34,7 @@ public sealed class StatePathTests : IDisposable
         using var fixture = new EngineFixture();
         fixture.Server.IsExact = true;
         await fixture.RunAsync();
-        fixture.Database.ReplaceRemote(fixture.Database.ReadRemote(), fixture.Database.Cursor ?? string.Empty, DateTimeOffset.UtcNow.AddYears(4), []);
+        fixture.Database.Replace(fixture.Database.ReadRemote(), fixture.Database.Cursor ?? string.Empty, DateTimeOffset.UtcNow.AddYears(4));
         fixture.Server.Put("untold.txt", "the journal never told of it");
 
         await fixture.RunAsync();
@@ -109,7 +109,7 @@ public sealed class StatePathTests : IDisposable
     public void ApplyRemote_WhenThousandsOfFilesChanged_DoesNotReadTheWholeStateForEach()
     {
         var entries = Enumerable.Range(0, 20000).ToDictionary(number => string.Create(CultureInfo.InvariantCulture, $"obj/{number % 50}/file{number}.txt"), _ => new RemoteEntry(EntryKind.File, "\"1\""), StringComparer.Ordinal);
-        _database.ReplaceRemote(entries, "1", DateTimeOffset.UnixEpoch, []);
+        _database.Replace(entries, "1", DateTimeOffset.UnixEpoch);
         var watch = Stopwatch.StartNew();
 
         _database.ApplyRemote(entries.Keys, entries, "2");

@@ -71,6 +71,13 @@ internal sealed record DeletionAnswer(DeletionChoice Choice, int Count, PendingD
     }
 }
 
+/// <summary>What one side lost.</summary>
+/// <param name="IsTidhold">Whether it is Tidhold, and not the computer.</param>
+/// <param name="Count">How many entries.</param>
+/// <param name="Places">How many places stand for them.</param>
+/// <param name="First">The first of these places, to name them.</param>
+internal sealed record LostSide(bool IsTidhold, int Count, int Places, IReadOnlyList<string> First);
+
 /// <summary>Deletions that wait for the user.</summary>
 /// <param name="Count">How many entries.</param>
 /// <param name="LostInTidhold">How many of them are gone from Tidhold. The others are gone from the computer.</param>
@@ -78,6 +85,9 @@ internal sealed record DeletionAnswer(DeletionChoice Choice, int Count, PendingD
 /// <param name="CanLeaveOut">Whether they may be kept without being synchronised.</param>
 internal sealed record PendingDeletions(int Count, int LostInTidhold, IReadOnlyList<string> Places, bool CanLeaveOut)
 {
+    /// <summary>Those of the places that are gone from Tidhold. The others are gone from the computer.</summary>
+    public IReadOnlyList<string> PlacesInTidhold { get; init; } = [];
+
     /// <summary>What the question is about.</summary>
     public PendingKind Kind { get; init; }
 
@@ -92,6 +102,29 @@ internal sealed record PendingDeletions(int Count, int LostInTidhold, IReadOnlyL
     /// <summary>Tells the places to name to the user.</summary>
     public IReadOnlyList<string> TakeFirstPlaces() => [.. Places.Take(Named)];
 
+    /// <summary>
+    /// Tells each side that lost something, or nothing when the question is not about that. Both may have, and the user must
+    /// know which files are where before choosing.
+    /// </summary>
+    public IReadOnlyList<LostSide> ReadSides()
+    {
+        if (Kind != PendingKind.Deletions)
+        {
+            return [];
+        }
+
+        // One side only: all the places are of it.
+        var inTidhold = LostInTidhold == Count ? Places : PlacesInTidhold;
+        LostSide[] sides =
+        [
+            new LostSide(IsTidhold: true, LostInTidhold, inTidhold.Count, [.. inTidhold.Take(Named)]),
+            SideOfComputer(LostInTidhold == 0 ? Places : [.. Places.Except(PlacesInTidhold, StringComparer.Ordinal)]),
+        ];
+        return [.. sides.Where(side => side.Count > 0)];
+    }
+
+    private LostSide SideOfComputer(IReadOnlyList<string> places) => new(IsTidhold: false, Count - LostInTidhold, places.Count, [.. places.Take(Named)]);
+
     /// <summary>Tells the deletions of a plan.</summary>
     /// <param name="deletions">The deletions.</param>
     /// <param name="snapshot">What the plan was made from.</param>
@@ -101,12 +134,16 @@ internal sealed record PendingDeletions(int Count, int LostInTidhold, IReadOnlyL
     {
         var inTidhold = deletions.Where(operation => operation.Action == SyncAction.DeleteLocal).Select(operation => operation.Path).ToList();
         var onComputer = deletions.Where(operation => operation.Action != SyncAction.DeleteLocal).Select(operation => operation.Path).ToList();
-        var places = FindPlaces(inTidhold, snapshot.Remote.ContainsKey, snapshot.Remote.Keys, snapshot, maximumPlaces)
+        var placesInTidhold = FindPlaces(inTidhold, snapshot.Remote.ContainsKey, snapshot.Remote.Keys, snapshot, maximumPlaces);
+        var places = placesInTidhold
             .Concat(FindPlaces(onComputer, snapshot.Local.ContainsKey, snapshot.Local.Keys, snapshot, maximumPlaces))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
-        return new PendingDeletions(deletions.Count, inTidhold.Count, places, places.Count <= maximumPlaces && !places.Exists(folder.IsNamed));
+        return new PendingDeletions(deletions.Count, inTidhold.Count, places, places.Count <= maximumPlaces && !places.Exists(folder.IsNamed))
+        {
+            PlacesInTidhold = [.. placesInTidhold.Order(StringComparer.OrdinalIgnoreCase)],
+        };
     }
 
     /// <summary>

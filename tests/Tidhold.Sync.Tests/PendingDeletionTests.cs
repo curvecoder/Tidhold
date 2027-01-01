@@ -19,7 +19,7 @@ public sealed class PendingDeletionTests
 
         var asked = await engine.RunAsync();
 
-        asked.Pending.Should().BeEquivalentTo(new PendingDeletions(asked.NeedsAgreement, asked.NeedsAgreement, ["Work"], CanLeaveOut: true));
+        asked.Pending.Should().BeEquivalentTo(new PendingDeletions(asked.NeedsAgreement, asked.NeedsAgreement, ["Work"], CanLeaveOut: true) { PlacesInTidhold = ["Work"] });
         asked.NeedsAgreement.Should().Be(Files + 2, "the folder and the one below it count too");
     }
 
@@ -32,6 +32,29 @@ public sealed class PendingDeletionTests
         var asked = await engine.RunAsync();
 
         asked.Pending.Should().BeEquivalentTo(new { LostInTidhold = 0, Places = new[] { "Work" }, CanLeaveOut = true });
+    }
+
+    // The user had to guess which files were where.
+    [Fact]
+    public async Task Round_WhenBothSidesLostFiles_TellsTheNumberAndThePlacesOfEach()
+    {
+        using var engine = await SynchronisedAsync(new SyncSettings { SettleTime = TimeSpan.Zero, MaximumDeletions = Files });
+        for (var number = 0; number < Files; number++)
+        {
+            engine.Write($"Photos/{number}.jpg", "photo");
+        }
+
+        await engine.RunAsync();
+        Directory.Delete(engine.PathOf("Work"), recursive: true);
+        foreach (var path in engine.Server.Entries.Keys.Where(path => path.StartsWith("Photos", StringComparison.Ordinal)).ToList())
+        {
+            engine.Server.Entries.Remove(path);
+            engine.Server.Journal.Add(path);
+        }
+
+        var asked = await engine.RunAsync();
+
+        (asked.Pending?.ReadSides() ?? []).Should().BeEquivalentTo([new LostSide(IsTidhold: true, Files + 1, 1, ["Photos"]), new LostSide(IsTidhold: false, Files + 2, 1, ["Work"])]);
     }
 
     [Fact]
@@ -221,9 +244,9 @@ public sealed class PendingDeletionTests
         engine.Read().Should().ContainKey("base.kdbx");
     }
 
-    private static async Task<EngineFixture> SynchronisedAsync()
+    private static async Task<EngineFixture> SynchronisedAsync(SyncSettings? settings = null)
     {
-        var engine = new EngineFixture();
+        var engine = new EngineFixture(settings: settings);
         engine.Write("other.txt", "stays");
         foreach (var number in Enumerable.Range(0, Files))
         {

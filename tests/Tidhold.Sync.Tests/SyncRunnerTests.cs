@@ -31,6 +31,28 @@ public sealed class SyncRunnerTests
         running.IsCompleted.Should().BeTrue();
     }
 
+    // The user settled it while the files were sent: told again, it asked about a version that was already in the trash.
+    [Fact]
+    public async Task RunOnce_WhenAConflictIsEndedDuringTheRound_DoesNotTellOfItAgain()
+    {
+        using var fixture = new EngineFixture();
+        fixture.Write("a.txt", "computer");
+        fixture.Server.Put("a.txt", "server");
+        await fixture.RunAsync();
+        var conflict = (await fixture.RunAsync()).Conflicts.Should().ContainSingle().Subject;
+        var told = new List<SyncStatus>();
+        fixture.Write("later.txt", "sent by this round");
+        var isEnded = false;
+        fixture.Server.Meanwhile = () => isEnded = fixture.Folder.EndConflict(conflict, keepCopy: false);
+
+        await Runner(fixture, told.Add).RunOnceAsync(Token);
+
+        isEnded.Should().BeTrue();
+        fixture.Server.Entries.Should().ContainKey("later.txt");
+        told[^1].Conflicts.Should().BeEmpty();
+        told[^1].ConflictStamps.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Run_WhenTheFolderWentAwayAndCameBack_StillSeesItsChangesAtOnce()
     {

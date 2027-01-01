@@ -317,7 +317,8 @@ refuse d'exclure l'un des deux, car l'autre serait exclu aussi.
 
 ![Des suppressions en attente](../images/sync/deletions.fr.png)
 
-Tidhold Sync indique les dossiers concernés et le côté où ils ont disparu. Rien ne change tant que vous n'avez pas choisi, pas
+Tidhold Sync indique de quel côté les fichiers ont disparu, combien il y en a et dans quels dossiers. S'il en manque des deux
+côtés, chaque côté a sa ligne. Rien ne change tant que vous n'avez pas choisi, pas
 même les autres fichiers de ce dossier. Vos autres dossiers synchronisés continuent.
 
 - **Remettre :** les fichiers sont de nouveau envoyés dans Tidhold, ou téléchargés sur l'ordinateur. C'est le bon choix
