@@ -153,7 +153,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
         await RefuseAsync(response, limit).ConfigureAwait(false);
         var known = await limit.RunAsync(token => ReadBodyAsync<List<ListedChoices>>(response, token)).ConfigureAwait(false) ?? [];
-        return [.. known.Select(choices => new ComputerChoices(choices.Id, PlainText.Of(choices.Computer), choices.IsCommon, choices.ChangedAt, choices.Excluded ?? [], [.. (choices.Filters ?? []).Where(filter => filter.Pattern is { Length: > 0 })]))];
+        return [.. known.Select(choices => new ComputerChoices(choices.Id, PlainText.Of(choices.Computer), choices.IsCommon, choices.ChangedAt, choices.Excluded ?? [], [.. (choices.Filters ?? []).Where(filter => filter.Pattern is { Length: > 0 })]) { SeenAt = choices.SeenAt })];
     }
 
     /// <summary>
@@ -741,7 +741,7 @@ internal sealed class HttpSyncServer : ISyncServer, IDisposable
 
     private sealed record ListedShare(Guid Id, string Name, string Owner, string Right, bool IsFile);
 
-    private sealed record ListedChoices(Guid Id, string Computer, bool IsCommon, DateTimeOffset ChangedAt, IReadOnlyList<string>? Excluded, IReadOnlyList<ExclusionFilter>? Filters);
+    private sealed record ListedChoices(Guid Id, string Computer, bool IsCommon, DateTimeOffset ChangedAt, IReadOnlyList<string>? Excluded, IReadOnlyList<ExclusionFilter>? Filters, DateTimeOffset? SeenAt = null);
 
     private sealed record PartState(Guid Id, long Received, long Size, long MaximumPartBytes);
 }

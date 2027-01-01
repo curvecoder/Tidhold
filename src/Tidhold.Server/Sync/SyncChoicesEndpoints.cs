@@ -33,7 +33,8 @@ internal sealed record SyncChoicesRequest(string? Computer, bool IsCommon, IRead
 /// <param name="ChangedAt">When it last left out something else.</param>
 /// <param name="Excluded">Paths from the folder.</param>
 /// <param name="Filters">Patterns.</param>
-internal sealed record SyncChoicesSummary(Guid Id, string Computer, bool IsCommon, DateTimeOffset ChangedAt, IReadOnlyList<string> Excluded, IReadOnlyList<SyncChoiceFilter> Filters);
+/// <param name="SeenAt">When it last told them, the same or others.</param>
+internal sealed record SyncChoicesSummary(Guid Id, string Computer, bool IsCommon, DateTimeOffset ChangedAt, IReadOnlyList<string> Excluded, IReadOnlyList<SyncChoiceFilter> Filters, DateTimeOffset SeenAt);
 
 /// <summary>What the computers of an account leave out of a folder they synchronise (ADR 0080).</summary>
 internal static class SyncChoicesEndpoints
@@ -138,6 +139,6 @@ internal static class SyncChoicesEndpoints
     private static SyncChoicesSummary Describe(SyncChoices choices)
     {
         var content = JsonSerializer.Deserialize<SyncChoicesContent>(choices.Content);
-        return new SyncChoicesSummary(choices.Id, choices.Computer, choices.IsCommon, choices.ChangedAt, content?.Excluded ?? [], content?.Filters ?? []);
+        return new SyncChoicesSummary(choices.Id, choices.Computer, choices.IsCommon, choices.ChangedAt, content?.Excluded ?? [], content?.Filters ?? [], choices.SeenAt);
     }
 }

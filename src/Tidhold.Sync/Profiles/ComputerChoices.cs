@@ -13,6 +13,9 @@ namespace Tidhold.Sync.Profiles;
 /// <param name="Filters">Patterns.</param>
 internal sealed record ComputerChoices(Guid Id, string Computer, bool IsCommon, DateTimeOffset ChangedAt, IReadOnlyList<string> Excluded, IReadOnlyList<ExclusionFilter> Filters)
 {
+    /// <summary>When the computer last told them, or null when the server does not say.</summary>
+    public DateTimeOffset? SeenAt { get; init; }
+
     public bool IsEmpty => Excluded.Count + Filters.Count == 0;
 
     /// <summary>Whether a link leaves out the same, in any order.</summary>

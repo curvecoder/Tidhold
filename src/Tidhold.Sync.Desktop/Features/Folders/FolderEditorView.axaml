@@ -88,18 +88,36 @@
                         <StackPanel Spacing="12">
                             <ItemsControl IsVisible="{Binding HasOthers}" ItemsSource="{Binding Others}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="folders:OtherChoicesRow">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,4">
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
-                                                <TextBlock Classes="muted small" Text="{Binding Names}" TextTrimming="CharacterEllipsis" />
+                                    <DataTemplate DataType="folders:ComputerRow">
+                                        <StackPanel Margin="0,4,0,12" Spacing="8">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <icons:SiteIcon Kind="Check" Width="20" Height="20" Margin="0,0,8,0" IsVisible="{Binding IsSame}" />
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Classes="strong" Text="{Binding Text}" TextWrapping="Wrap" />
+                                                    <TextBlock Classes="muted small" IsVisible="{Binding HasSeen}" Text="{Binding Seen}" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <Button Grid.Column="2" Classes="secondary" Margin="16,0,0,0" VerticalAlignment="Center" IsVisible="{Binding CanOpen}" Command="{Binding OpenCommand}" Content="{Binding OpenLabel}" />
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding HasThere}">
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding OnlyThere}" TextWrapping="Wrap" />
+                                                    <ScrollViewer MaxHeight="240"><TextBlock Classes="muted small" Text="{Binding NamesThere}" TextWrapping="Wrap" /></ScrollViewer>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Classes="secondary" VerticalAlignment="Top" Content="{DynamicResource folders.takeOthers}"
+                                                        Command="{Binding $parent[ItemsControl].((folders:FolderEditorViewModel)DataContext).TakeOthersCommand}" CommandParameter="{Binding}" />
+                                            </Grid>
+                                            <StackPanel IsVisible="{Binding HasHere}">
+                                                <TextBlock Text="{Binding OnlyHere}" TextWrapping="Wrap" />
+                                                <ScrollViewer MaxHeight="240"><TextBlock Classes="muted small" Text="{Binding NamesHere}" TextWrapping="Wrap" /></ScrollViewer>
                                             </StackPanel>
-                                            <Button Grid.Column="1" Classes="secondary" VerticalAlignment="Center" Content="{DynamicResource folders.takeOthers}"
-                                                    Command="{Binding $parent[ItemsControl].((folders:FolderEditorViewModel)DataContext).TakeOthersCommand}" CommandParameter="{Binding}" />
-                                        </Grid>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <StackPanel>
+                                <TextBlock Classes="muted small" IsVisible="{Binding HasOthersNotice}" Text="{Binding OthersNotice}" TextWrapping="Wrap" />
+                                <TextBlock Classes="muted small" IsVisible="{Binding HasOwnList}" Text="{Binding OwnList}" TextWrapping="Wrap" />
+                            </StackPanel>
                             <StackPanel>
                                 <CheckBox IsChecked="{Binding HasSameChoices}" Content="{DynamicResource folders.same}" />
                                 <TextBlock Classes="muted small" Margin="28,0,0,0" Text="{DynamicResource folders.sameDetail}" TextWrapping="Wrap" />
@@ -113,6 +131,7 @@
                         <StackPanel Margin="0,8,0,0">
                             <TextBlock Classes="heading" Text="{DynamicResource folders.filters}" />
                             <TextBlock Classes="muted small" Text="{DynamicResource folders.filtersDetail}" TextWrapping="Wrap" />
+                            <TextBlock Classes="small strong" Margin="0,4,0,0" IsVisible="{Binding IsProposed}" Text="{DynamicResource folders.filtersProposed}" TextWrapping="Wrap" />
                         </StackPanel>
                         <Border Classes="card" Padding="16">
                             <StackPanel Spacing="12">

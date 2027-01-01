@@ -12,9 +12,7 @@ public sealed partial class OtherChoicesRow : ObservableObject
     internal OtherChoicesRow(ComputerChoices choices)
     {
         Choices = choices;
-        var (items, filters) = (choices.Excluded.Count, choices.Filters.Count);
-        var (files, patterns) = (Count(items, "folders.otherItem", "folders.otherItems"), Count(filters, "folders.otherFilter", "folders.otherFilters"));
-        Text = UserText.Of("folders.other", choices.Computer, items > 0 && filters > 0 ? UserText.Of("folders.otherBoth", files, patterns) : files + patterns);
+        Text = UserText.Of("folders.other", choices.Computer, CountOf(choices));
         var names = choices.Filters.Select(filter => filter.Pattern).Concat(choices.Excluded).ToList();
         Names = string.Join(", ", names.Take(ShownNames)) + (names.Count > ShownNames ? ", …" : string.Empty);
     }
@@ -29,6 +27,14 @@ public sealed partial class OtherChoicesRow : ObservableObject
     /// <summary>Whether the user takes them, where several are taken at once.</summary>
     [ObservableProperty]
     public partial bool IsTaken { get; set; } = true;
+
+    /// <summary>How many files, folders and filters there are.</summary>
+    internal static string CountOf(ComputerChoices choices)
+    {
+        var (items, filters) = (choices.Excluded.Count, choices.Filters.Count);
+        var (files, patterns) = (Count(items, "folders.otherItem", "folders.otherItems"), Count(filters, "folders.otherFilter", "folders.otherFilters"));
+        return items > 0 && filters > 0 ? UserText.Of("folders.otherBoth", files, patterns) : files + patterns;
+    }
 
     private static string Count(int count, string one, string many) => count switch
     {

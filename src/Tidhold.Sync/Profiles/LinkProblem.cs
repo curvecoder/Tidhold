@@ -7,6 +7,9 @@ internal enum LinkProblemKind
     ServerNotProtected,
     FolderMissing,
     FolderTooWide,
+
+    /// <summary>The application keeps its own settings or state there.</summary>
+    FolderIsOwn,
     FolderIsLink,
     FolderInsideAnother,
     FolderShared,
@@ -48,6 +51,7 @@ internal sealed record LinkProblem(LinkProblemKind Kind, string Subject = "", st
         LinkProblemKind.ServerNotProtected => "The address must begin with https://, so that nobody on the way can read the password and the files.",
         LinkProblemKind.FolderMissing => "Choose a folder.",
         LinkProblemKind.FolderTooWide => $"{Subject} is too wide. Choose a folder made for the synchronised files.",
+        LinkProblemKind.FolderIsOwn => $"{Subject} holds the settings of Tidhold Sync, which change all the time. Copy them to another folder to keep them.",
         LinkProblemKind.FolderIsLink => $"{Subject} is a link. Choose the folder it leads to.",
         LinkProblemKind.FolderInsideAnother => $"{Subject} is inside {Other}, which is already synchronised.",
         LinkProblemKind.FolderShared => $"{Subject} shares files with {Other}, which is already synchronised.",

@@ -216,14 +216,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         {
             Fill(Content, read);
             OnPropertyChanged(nameof(HasContent));
-            try
-            {
-                await ReadOthersAsync(tree, RemoteFolder.Trim().Trim('/')).ConfigureAwait(true);
-            }
-            catch (Exception exception) when (ExpectedFailure.Is(exception))
-            {
-                Tell(exception);
-            }
+            await ReadOthersAsync(tree, RemoteFolder.Trim().Trim('/')).ConfigureAwait(true);
         }
     }
 
@@ -233,7 +226,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         var profile = _link?.Profile ?? _host.Profile;
         var wanted = profile is null ? null : profile with { Folder = folder, RemoteFolder = remote, Files = [], Share = Share };
         var taken = wanted is null || !Path.IsPathFullyQualified(folder) ? [] : FindTaken(wanted);
-        return new RemoteTree(path => ReadBothAsync(folder, remote, path), _leftOut, Tell) { Taken = taken, Filters = Filters.Read };
+        return new RemoteTree(path => ReadBothAsync(folder, remote, path), _leftOut, Tell) { Taken = taken, Filters = Filters.Read, OnChoice = ShowOthers };
     }
 
     private void TellRemoteFolders()
@@ -248,6 +241,8 @@ public sealed partial class FolderEditorViewModel : ObservableObject
         {
             node.Refresh();
         }
+
+        ShowOthers();
     }
 
     // What the other links have, and what they had: the change leaves it out, or its old copies would be sent.
@@ -364,7 +359,11 @@ public sealed partial class FolderEditorViewModel : ObservableObject
     }
 
     // They tell their own failure, and nobody waits for them.
-    partial void OnRemoteFolderChanged(string value) => _ = ReadContentAsync();
+    partial void OnRemoteFolderChanged(string value)
+    {
+        ForgetTaken();
+        _ = ReadContentAsync();
+    }
 
     partial void OnFolderChanged(string value)
     {

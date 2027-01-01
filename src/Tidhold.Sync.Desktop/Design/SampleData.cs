@@ -175,6 +175,26 @@ public static class SampleData
         }
     }
 
+    /// <summary>Two other computers with the same folder: one with other exclusions, one with the same.</summary>
+    public static ShellViewModel ComparedShell
+    {
+        get
+        {
+            var own = new Guid(3, 0, 0, new byte[8]);
+            var host = new SampleHost();
+            var profile = host.Profile is { } known ? known with { ChoicesId = own, ExcludedFolders = ["Archives", "Brouillons"] } : null;
+            IReadOnlyList<ComputerChoices> choices =
+            [
+                SampleHost.OtherChoices,
+                new(new Guid(2, 0, 0, new byte[8]), "PORTABLE", IsCommon: false, SampleHost.Now, ["Archives", "Brouillons"], []) { SeenAt = SampleHost.Now },
+                new(own, "PC", IsCommon: false, SampleHost.Now, ["Archives", "Brouillons"], []) { SeenAt = SampleHost.Now },
+            ];
+            var shell = ShellOf(new SampleHost { Profile = profile, Choices = choices });
+            shell.Select(1);
+            return shell;
+        }
+    }
+
     /// <summary>While the folder of a second computer is linked: the first one has exclusions already.</summary>
     public static ShellViewModel OtherChoicesShell
     {

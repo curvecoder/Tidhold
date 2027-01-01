@@ -794,13 +794,13 @@ public sealed class SyncHostTests : IDisposable
         await UntilAsync(() => new[] { desktop, laptop }.All(host => MainOf(host) is { Status.State: SyncState.UpToDate } link && link.Profile.ChoicesId != Guid.Empty));
 
         await desktop.ExcludeAsync(SyncProfile.DefaultName, ["cache"], [], new FilterChange([new ExclusionFilter(IsFolder: false, "*.tmp")], []));
-        await UntilAsync(async () => (await laptop.ReadChoicesAsync(string.Empty, share: null, Token)).Count == 1);
+        await UntilAsync(async () => (await laptop.ReadChoicesAsync(string.Empty, share: null, Token))?.Count(choices => !choices.IsEmpty) == 1);
         await laptop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: false);
         await UntilAsync(() => MainOf(laptop) is { Offers.Count: 1 });
         var offer = MainOf(laptop)?.Offers[0];
         var before = MainOf(laptop)?.Profile.ExcludedFolders.Count;
         await desktop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);
-        await UntilAsync(async () => (await laptop.ReadChoicesAsync(string.Empty, share: null, Token)).Any(choices => choices.IsCommon));
+        await UntilAsync(async () => (await laptop.ReadChoicesAsync(string.Empty, share: null, Token))?.Any(choices => choices.IsCommon) == true);
         await laptop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);
         await UntilAsync(() => MainOf(laptop) is { Status.State: SyncState.UpToDate, Offers.Count: 0, Profile.ExcludedFolders.Count: 1 });
 
@@ -825,7 +825,7 @@ public sealed class SyncHostTests : IDisposable
         await laptop.ConnectAsync("https://localhost", "ana", FileOf("../laptop/files"), password, Token);
         await desktop.ExcludeAsync(SyncProfile.DefaultName, ["cache"], []);
         await desktop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);
-        await UntilAsync(async () => (await desktop.ReadChoicesAsync(string.Empty, share: null, Token)).Any(choices => choices.IsCommon));
+        await UntilAsync(async () => (await desktop.ReadChoicesAsync(string.Empty, share: null, Token))?.Any(choices => choices.IsCommon) == true);
         await UntilAsync(() => MainOf(laptop)?.Profile.Shared is not null);
         held.Hold(request => request.Method == HttpMethod.Get && IsAboutChoices(request));
 
@@ -876,7 +876,7 @@ public sealed class SyncHostTests : IDisposable
         await desktop.ConnectAsync("https://localhost", "ana", Folder, password, Token, "Home");
         await desktop.ExcludeAsync(SyncProfile.DefaultName, ["films"], []);
         await desktop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);
-        await UntilAsync(async () => (await desktop.ReadChoicesAsync("Home", share: null, Token)).Any(choices => choices.IsCommon));
+        await UntilAsync(async () => (await desktop.ReadChoicesAsync("Home", share: null, Token))?.Any(choices => choices.IsCommon) == true);
         await laptop.ConnectAsync("https://localhost", "ana", FileOf("../laptop/files"), password, Token, "Work");
         await laptop.ExcludeAsync(SyncProfile.DefaultName, ["private"], []);
         await laptop.KeepChoicesAsync(SyncProfile.DefaultName, default, hasSame: true);

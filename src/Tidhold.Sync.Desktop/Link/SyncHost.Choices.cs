@@ -13,7 +13,7 @@ internal sealed partial class SyncHost
     public Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string server, string userName, string password, string remoteFolder, CancellationToken cancellationToken) =>
         Linker.ReadChoicesAsync(server, userName, password, remoteFolder, cancellationToken);
 
-    public Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string remoteFolder, Guid? share, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<ComputerChoices>?> ReadChoicesAsync(string remoteFolder, Guid? share, CancellationToken cancellationToken) =>
         Linker.ReadChoicesAsync(MainLink, remoteFolder, share, cancellationToken);
 
     public async Task KeepChoicesAsync(string link, DateTimeOffset seenAt, bool? hasSame)

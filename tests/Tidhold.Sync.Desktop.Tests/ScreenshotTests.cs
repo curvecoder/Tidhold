@@ -36,6 +36,13 @@ public sealed class ScreenshotTests
             folders.ChangeCommand.Execute(folders.Rows[1]);
             return shell;
         },
+        ["compared"] = () =>
+        {
+            var shell = SampleData.ComparedShell;
+            var folders = (FoldersViewModel)shell.Pages[1].Page;
+            folders.ChangeCommand.Execute(folders.Rows[0]);
+            return shell;
+        },
         ["leftover"] = () => SampleData.LeftoverShell,
         ["review"] = () => PageOf(2),
         ["problems"] = () => ProblemsOf(isConfirming: false),
@@ -146,6 +153,9 @@ public sealed class ScreenshotTests
     [InlineData("new-share", "fr", false)]
     [InlineData("new-share", "fr", true)]
     [InlineData("new-share", "en", false)]
+    [InlineData("compared", "fr", false)]
+    [InlineData("compared", "fr", true)]
+    [InlineData("compared", "en", false)]
     [InlineData("other-choices", "fr", false)]
     [InlineData("other-choices", "fr", true)]
     [InlineData("other-choices", "en", false)]
@@ -169,7 +179,7 @@ public sealed class ScreenshotTests
         application.RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
         var window = new MainWindow { DataContext = Screens[screen]() };
         window.Show();
-        if (screen is "settings" or "other-choices" or "sign-in" or "folder" or "new-folder" or "new-share")
+        if (screen is "settings" or "compared" or "other-choices" or "sign-in" or "folder" or "new-folder" or "new-share")
         {
             // Tall enough to show the whole page.
             window.Height = screen.StartsWith("new-", StringComparison.Ordinal) ? 1320 : 1080;

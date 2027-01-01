@@ -31,6 +31,9 @@ internal sealed class RemoteTree
     /// <summary>Patterns of what is left out, which the user may change while the tree is shown.</summary>
     public Func<IReadOnlyList<ExclusionFilter>> Filters { get; init; } = () => [];
 
+    /// <summary>Told after the user ticked or cleared something.</summary>
+    public Action OnChoice { get; init; } = () => { };
+
     public bool IsLeftOut(string path) => _leftOut.Contains(path);
 
     /// <summary>Whether the choice was made elsewhere: by a folder left out above, by another link or by a filter.</summary>
@@ -41,12 +44,14 @@ internal sealed class RemoteTree
         if (isSynchronised)
         {
             _leftOut.Remove(path);
+            OnChoice();
             return;
         }
 
         // What is below follows it from now on.
         _leftOut.RemoveWhere(other => IsBelow(other, path));
         _leftOut.Add(path);
+        OnChoice();
     }
 
     public async Task<IReadOnlyList<RemoteNode>> ReadAsync(string folder)

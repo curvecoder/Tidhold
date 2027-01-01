@@ -38,8 +38,11 @@ internal interface ISyncHost
     /// <summary>What the other computers of an account leave out of a folder, before it is linked here (ADR 0080).</summary>
     Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string server, string userName, string password, string remoteFolder, CancellationToken cancellationToken);
 
-    /// <summary>The same for another folder of the account that is linked.</summary>
-    Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string remoteFolder, Guid? share, CancellationToken cancellationToken);
+    /// <summary>
+    /// What all the computers of the linked account leave out of a folder, this one included, even nothing. Null when the
+    /// server cannot tell.
+    /// </summary>
+    Task<IReadOnlyList<ComputerChoices>?> ReadChoicesAsync(string remoteFolder, Guid? share, CancellationToken cancellationToken);
 
     /// <summary>Keeps what the user decided about the other computers.</summary>
     /// <param name="link">Name of the link.</param>

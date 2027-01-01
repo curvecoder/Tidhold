@@ -156,14 +156,18 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     /// <summary>Another computer of the family.</summary>
     public static ComputerChoices OtherChoices { get; } = new(
-        new Guid(1, 0, 0, new byte[8]), "PC-BUREAU", IsCommon: false, Now, ["Archives", "Films", "Vacances/Vidéos"], [new ExclusionFilter(IsFolder: false, "*.tmp"), new ExclusionFilter(IsFolder: true, "node_modules")]);
+        new Guid(1, 0, 0, new byte[8]), "PC-BUREAU", IsCommon: false, Now, ["Archives", "Films", "Vacances/Vidéos"], [new ExclusionFilter(IsFolder: false, "*.tmp"), new ExclusionFilter(IsFolder: true, "node_modules")])
+    { SeenAt = Now };
 
     /// <summary>What the user decided about them.</summary>
     public (string Link, DateTimeOffset SeenAt, bool? HasSame)? KeptChoices { get; private set; }
 
     public Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string server, string userName, string password, string remoteFolder, CancellationToken cancellationToken) => Task.FromResult(Choices);
 
-    public Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string remoteFolder, Guid? share, CancellationToken cancellationToken) => Task.FromResult(Choices);
+    public Task<IReadOnlyList<ComputerChoices>?> ReadChoicesAsync(string remoteFolder, Guid? share, CancellationToken cancellationToken) => Task.FromResult(HasNoChoices ? null : Choices);
+
+    /// <summary>Whether the server cannot tell what the computers leave out.</summary>
+    public bool HasNoChoices { get; init; }
 
     public Task KeepChoicesAsync(string link, DateTimeOffset seenAt, bool? hasSame)
     {

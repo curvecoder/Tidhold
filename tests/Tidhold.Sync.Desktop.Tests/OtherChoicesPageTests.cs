@@ -54,12 +54,115 @@ public sealed class OtherChoicesPageTests
         editor.HasSameChoices = true;
         editor.SaveCommand.Execute(null);
 
-        row.Text.Should().Be("LAPTOP also leaves out 1 file or folder and 1 filter.", "Archives is left out here already");
-        editor.HasOthers.Should().BeFalse();
+        (row.Text, row.OnlyThere, row.HasHere).Should().Be(("Exclusions differ from LAPTOP", "Only on LAPTOP: 1 file or folder and 1 filter", false), "Archives is left out here already");
+        editor.Others.Should().ContainSingle().Which.Text.Should().Be("Same exclusions as LAPTOP");
         editor.Filters.Rows.Should().Contain(filter => filter.Pattern == "*.tmp");
         host.LeftOut.Should().Equal("Cache");
         host.Decision.Should().Be(new ChoicesDecision(SampleHost.Now, HasSame: true), "both are saved at once");
         host.KeptChoices.Should().BeNull();
+    });
+
+    [Fact]
+    public Task Editor_WhenBothLeaveOutTheSame_SaysSoWithTheDateOfTheOtherList() => InEnglishAsync(() =>
+    {
+        var editor = EditorOf(new SampleHost { Choices = [Laptop with { Excluded = ["archives"], Filters = [], SeenAt = SampleHost.Now }] });
+
+        var row = editor.Others.Should().ContainSingle().Subject;
+
+        (row.Text, row.IsSame, row.HasThere, row.HasHere).Should().Be(("Same exclusions as LAPTOP", true, false, false));
+        row.Seen.Should().StartWith("LAPTOP confirmed its list on ").And.Contain("2026");
+    });
+
+    // Told one way only, the user took the lists for the same.
+    [Fact]
+    public Task Editor_WhenOnlyThisComputerLeavesSomethingOut_TellsItToo() => InEnglishAsync(() =>
+    {
+        var editor = EditorOf(new SampleHost { Choices = [Laptop with { Excluded = [], Filters = [] }] });
+
+        var row = editor.Others.Should().ContainSingle().Subject;
+
+        (row.IsSame, row.HasThere, row.OnlyHere, row.NamesHere).Should().Be((false, false, "Only on this computer: 1 file or folder", "Archives"));
+    });
+
+    [Fact]
+    public Task Editor_WhenTheUserChangesTheLists_ComparesThemAgain() => InEnglishAsync(() =>
+    {
+        var editor = EditorOf(new SampleHost { Choices = [Laptop with { Excluded = ["Archives"], Filters = [] }] });
+        var before = editor.Others.Select(row => row.IsSame).ToList();
+
+        editor.Filters.Text = "*.bak";
+        editor.Filters.AddCommand.Execute(null);
+
+        before.Should().Equal(true);
+        editor.Others.Should().ContainSingle().Which.NamesHere.Should().Be("*.bak (file filter)");
+    });
+
+    [Fact]
+    public Task Editor_WhenThereAreManyNames_ShowsThemAllOnDemand() => InEnglishAsync(() =>
+    {
+        var editor = EditorOf(new SampleHost { Choices = [Laptop with { Excluded = ["a", "b", "c", "d", "e", "last"] }] });
+        var row = editor.Others.Should().ContainSingle().Subject;
+        var closed = row.NamesThere;
+
+        row.OpenCommand.Execute(null);
+
+        row.CanOpen.Should().BeTrue();
+        closed.Should().Be("*.tmp (file filter), a, b, c, d, …");
+        row.NamesThere.Should().EndWith("last");
+    });
+
+    [Fact]
+    public Task Editor_WhenTheServerCannotTell_DoesNotLookLikeTheSame() => InEnglishAsync(() =>
+    {
+        var editor = EditorOf(new SampleHost { HasNoChoices = true });
+
+        editor.HasOthers.Should().BeFalse();
+        editor.OthersNotice.Should().StartWith("The lists cannot be compared now");
+        editor.HasOwnList.Should().BeFalse();
+    });
+
+    [Theory]
+    [InlineData("Archives", "Tidhold has the list of this computer, confirmed on ")]
+    [InlineData("Older", "Tidhold does not have the list of this computer yet.")]
+    public Task Editor_WhenTheServerHasAListOfThisComputer_TellsWhetherItIsTheSavedOne(string excluded, string expected) => InEnglishAsync(() =>
+    {
+        var own = Guid.NewGuid();
+        var host = new SampleHost { Choices = [Laptop with { Id = own, Excluded = [excluded], Filters = [], SeenAt = SampleHost.Now }] };
+        host = new SampleHost { Choices = host.Choices, Profile = host.Profile is { } profile ? profile with { ChoicesId = own } : null };
+
+        var editor = EditorOf(host);
+
+        editor.OwnList.Should().StartWith(expected);
+        editor.OthersNotice.Should().Be("No other computer has given its list for this folder.");
+    });
+
+    // Otherwise the exclusions of one folder go with another one, which has nothing of them.
+    [Fact]
+    public Task Editor_WhenAnotherFolderOfTidholdIsChosenAfterTakingAList_ForgetsThatList() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Choices = [Laptop] };
+        var editor = new FolderEditorViewModel(host, host, null, SampleHost.Home("Music"), [], () => { });
+        editor.ReadAsync().IsCompletedSuccessfully.Should().BeTrue();
+        editor.RemoteFolder = "Photos";
+        editor.Filters.Text = "*.bak";
+        editor.Filters.AddCommand.Execute(null);
+        editor.TakeOthersCommand.Execute(editor.Others.Should().ContainSingle().Subject);
+
+        editor.RemoteFolder = "Music";
+
+        editor.Filters.Rows.Select(row => row.Pattern).Should().Equal(["*.bak"], "only what was typed stays");
+        editor.SaveCommand.Execute(null);
+        (host.Linked?.Excluded ?? ["nothing was added"]).Should().BeEmpty();
+    });
+
+    [Fact]
+    public Task Editor_WhenTheMainFolderHasFilters_SaysWhereThoseOfANewFolderComeFrom() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost();
+        host = new SampleHost { Profile = host.Profile is { } profile ? profile with { Filters = [new ExclusionFilter(IsFolder: true, "bin*")] } : null };
+
+        new FolderEditorViewModel(host, host, null, SampleHost.Home("Music"), [], () => { }).Filters.IsProposed.Should().BeTrue();
+        new FolderEditorViewModel(host, host, host.Links[0], host.Links[0].Profile.Folder, [], () => { }).Filters.IsProposed.Should().BeFalse();
     });
 
     [Fact]
@@ -76,6 +179,13 @@ public sealed class OtherChoicesPageTests
         page.SeeOfferCommand.Execute(null);
         page.Editor.Should().NotBeNull();
     });
+
+    private static FolderEditorViewModel EditorOf(SampleHost host)
+    {
+        var editor = new FolderEditorViewModel(host, host, host.Links[0], host.Links[0].Profile.Folder, [], () => { });
+        editor.ReadAsync().IsCompletedSuccessfully.Should().BeTrue();
+        return editor;
+    }
 
     private static Task InEnglishAsync(Action action) => WithoutScreen.RunAsync(() =>
     {

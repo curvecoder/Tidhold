@@ -89,6 +89,19 @@ public sealed class SettingsAndProfileTests
     }
 
     [Fact]
+    public void ReadFolder_WhenItIsWhereTheApplicationKeepsItsOwn_SaysSo()
+    {
+        var places = new SyncPlaces(Path.Combine(Path.GetTempPath(), "own-configuration"), Path.Combine(Path.GetTempPath(), "own-data"));
+
+        KindOf(places.Configuration, places).Should().Be(LinkProblemKind.FolderIsOwn);
+        KindOf(places.Profiles, places).Should().Be(LinkProblemKind.FolderIsOwn);
+        KindOf(places.Data, places, isForFiles: true).Should().Be(LinkProblemKind.FolderIsOwn, "its files change all the time");
+        KindOf(Path.GetTempPath(), places).Should().Be(LinkProblemKind.FolderTooWide);
+
+        static LinkProblemKind? KindOf(string folder, SyncPlaces at, bool isForFiles = false) => SyncProfile.ReadFolder(folder, at, isForFiles).Problem?.Kind;
+    }
+
+    [Fact]
     public void ReadFolder_WhenTheFolderIsTooWide_RefusesIt()
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

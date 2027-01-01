@@ -113,6 +113,11 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
 
         // Kept without any link on the way: a disk mounted inside is recognised by its real path.
         var folder = LinkResolver.Resolve(given);
+        if (new[] { places.Configuration, places.Data }.Where(place => place.Length > 0).Any(place => Holds(LinkResolver.Resolve(place), folder)))
+        {
+            return (null, new LinkProblem(LinkProblemKind.FolderIsOwn, folder));
+        }
+
         string[] refused = [Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetFolderPath(Environment.SpecialFolder.Windows), places.Configuration, places.Data];
         if (isForFiles)
         {

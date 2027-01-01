@@ -87,15 +87,15 @@ internal sealed partial class ProfileLinker
         return problem is null;
     }
 
-    /// <summary>What the computers of the account leave out of a folder no link of this one has yet.</summary>
+    /// <summary>What the computers of the account leave out of a folder, even nothing. Null when the server cannot tell.</summary>
     /// <param name="main">Name of the main link.</param>
     /// <param name="remoteFolder">Folder of Tidhold, or empty for all the files.</param>
     /// <param name="share">The share it is in, or null.</param>
     /// <param name="cancellationToken">Gives up the request.</param>
-    public Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string main, string remoteFolder, Guid? share, CancellationToken cancellationToken) =>
-        AskAsync(main, share, server => ReadChoicesAsync(server, remoteFolder, cancellationToken), cancellationToken);
+    public Task<IReadOnlyList<ComputerChoices>?> ReadChoicesAsync(string main, string remoteFolder, Guid? share, CancellationToken cancellationToken) =>
+        AskAsync(main, share, server => server.ReadChoicesAsync(remoteFolder, cancellationToken), null, cancellationToken);
 
-    /// <summary>The same, before the account is linked. Nothing when the address is not valid: the link says why.</summary>
+    /// <summary>The computers that leave something out, before the account is linked. Nothing when the address is not valid: the link says why.</summary>
     public async Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string server, string userName, string password, string remoteFolder, CancellationToken cancellationToken)
     {
         if (SyncProfile.ReadServer(server).Server is not { } address || RemotePaths.Read(remoteFolder, LocalNames.Of(settings)) is not { } remote)
@@ -105,15 +105,12 @@ internal sealed partial class ProfileLinker
 
         using var handler = createHandler(address);
         using var asked = AskOnly(new SyncProfile(address, userName, string.Empty, string.Empty), password, handler);
-        return await ReadChoicesAsync(asked, remote, cancellationToken).ConfigureAwait(false);
+        return [.. (await asked.ReadChoicesAsync(remote, cancellationToken).ConfigureAwait(false) ?? []).Where(choices => !choices.IsEmpty)];
     }
 
     /// <summary>Keeps what the user decided about the other computers.</summary>
     public Task<SyncProfile?> KeepChoicesAsync(string name, ChoicesDecision decision, CancellationToken cancellationToken) =>
         SyncProfile.UpdateAsync(places.ProfileFile(name), decision.Apply, cancellationToken);
-
-    private static async Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(HttpSyncServer server, string remoteFolder, CancellationToken cancellationToken) =>
-        [.. (await server.ReadChoicesAsync(remoteFolder, cancellationToken).ConfigureAwait(false) ?? []).Where(choices => !choices.IsEmpty)];
 
     // Without the server, the link is removed all the same: what it told is deleted there after a time.
     private async Task ForgetChoicesAsync(string name, SyncProfile? profile, CancellationToken cancellationToken)

@@ -46,6 +46,7 @@ public sealed class SyncChoicesTests
         await WriteAsync(client, Laptop, "LAPTOP", "Perso", "older", "*.tmp");
         var after = DatesOf(await ListAsync(client, "Perso"));
 
+        (await ListAsync(client, "Perso")).Should().OnlyContain(choices => choices.GetProperty("seenAt").GetDateTimeOffset() >= before[Laptop], "both said again that they have them");
         after[Desktop].Should().Be(before[Desktop]);
         after[Laptop].Should().BeAfter(before[Laptop]);
     }

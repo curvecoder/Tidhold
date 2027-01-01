@@ -104,4 +104,5 @@
 | T90 | Memory and limits of the server: the whole listing of a home read by Tidhold Sync in small pieces, unfinished uploads counted in the quota, the password asked again before an account or its files are deleted | done |
 | T91 | Tidhold Sync with a second computer: Tidhold may be right at the first synchronisation, many conflicts settled at once, exclusions known to the other computers, files to compare counted apart, a folder of another computer told as such | done |
 | T92 | Tidhold Sync after a first use on Linux: the daily listing of the server no longer held in memory, a settled conflict never asked about again, the side and the number of the files that are gone | done |
+| T93 | Tidhold Sync: the exclusions of the computers compared both ways, with the date of each list, and the folder of the settings refused with its real reason | done |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

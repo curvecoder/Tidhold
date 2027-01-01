@@ -367,17 +367,17 @@ internal sealed partial class ProfileLinker(
     /// <param name="share">The share it is in, or null for the account's own files.</param>
     /// <param name="cancellationToken">Gives up the request.</param>
     public Task<IReadOnlyList<KnownEntry>> BrowseAsync(string main, string folder, Guid? share, CancellationToken cancellationToken) =>
-        AskAsync(main, share, server => server.ReadFolderAsync(folder, cancellationToken), cancellationToken);
+        AskAsync(main, share, server => server.ReadFolderAsync(folder, cancellationToken), [], cancellationToken);
 
     /// <summary>What others share with the account.</summary>
     public Task<IReadOnlyList<RemoteShare>> ReadSharesAsync(string main, CancellationToken cancellationToken) =>
-        AskAsync(main, share: null, server => server.ReadSharesAsync(cancellationToken), cancellationToken);
+        AskAsync(main, share: null, server => server.ReadSharesAsync(cancellationToken), [], cancellationToken);
 
-    private async Task<IReadOnlyList<T>> AskAsync<T>(string main, Guid? share, Func<HttpSyncServer, Task<IReadOnlyList<T>>> ask, CancellationToken cancellationToken)
+    private async Task<T> AskAsync<T>(string main, Guid? share, Func<HttpSyncServer, Task<T>> ask, T withoutAccount, CancellationToken cancellationToken)
     {
         if (await LoadAsync(main, cancellationToken).ConfigureAwait(false) is not { } profile || await ReadPasswordAsync(main, cancellationToken).ConfigureAwait(false) is not { } password)
         {
-            return [];
+            return withoutAccount;
         }
 
         using var handler = createHandler(profile.Server);

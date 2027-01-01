@@ -688,3 +688,11 @@ Only Tidhold Sync changes, the code of the server is the one of 0.21.0. The tag 
 - Security scans: ZAP, Nuclei, Schemathesis and 37,316 WebDAV requests, nothing medium or above. The first run stopped on an internal error of ZAP, so all the scans were run again. CodeQL: no result. Semgrep: one false alert, recorded in `security/accepted-sast.json`.
 - Not run: the Windows window of 0.21.1 and the arm64 archives.
 - `v0.21.1` published on 2027-01-01. The twelve files were downloaded without signing in: checksums and signature are good.
+
+## T93: exclusions compared both ways (2027-01-01)
+
+- The page of a folder said only what another computer left out in addition. It now compares both ways and says when the lists are the same, with the date of each.
+- A list taken for one folder of Tidhold stayed when another one was chosen before linking. Corrected. It may explain exclusions of one folder found on another, which was reported and is not confirmed.
+- The filters of the main folder, proposed to a new one, are now told as such.
+- The folder of the settings is refused with its real reason, and so are the folders inside it.
+- Checks: `verify.ps1` green with the Quality Gate PASSED, synchronisation tests green under Linux.

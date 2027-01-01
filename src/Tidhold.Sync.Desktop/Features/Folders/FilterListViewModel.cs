@@ -21,7 +21,7 @@ public sealed partial class FilterListViewModel : ObservableObject
     /// <param name="proposed">Those proposed to a link that has none yet.</param>
     internal FilterListViewModel(IReadOnlyList<ExclusionFilter> before, LocalNames names, Action onChange, IReadOnlyList<ExclusionFilter> proposed)
     {
-        (_before, _names, _onChange) = (before, names, onChange);
+        (_before, _names, _onChange, IsProposed) = (before, names, onChange, proposed.Count > 0);
         foreach (var filter in before.Concat(proposed))
         {
             Rows.Add(new FilterRow(filter));
@@ -31,6 +31,9 @@ public sealed partial class FilterListViewModel : ObservableObject
     public ObservableCollection<FilterRow> Rows { get; } = [];
 
     public bool HasRows => Rows.Count > 0;
+
+    /// <summary>Whether the list began with the filters of the main folder, which the user did not type for this one.</summary>
+    public bool IsProposed { get; }
 
     /// <summary>Files, then folders.</summary>
     public IReadOnlyList<string> Kinds { get; } = [UserText.Of("folders.filterFiles"), UserText.Of("folders.filterFolders")];
@@ -61,6 +64,16 @@ public sealed partial class FilterListViewModel : ObservableObject
         foreach (var filter in filters.Except(Read()).ToList())
         {
             Rows.Add(new FilterRow(filter));
+        }
+
+        TellChange();
+    }
+
+    internal void Remove(IReadOnlyList<ExclusionFilter> filters)
+    {
+        foreach (var row in Rows.Where(row => filters.Contains(row.Filter)).ToList())
+        {
+            Rows.Remove(row);
         }
 
         TellChange();

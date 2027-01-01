@@ -187,6 +187,18 @@ Nothing is taken from another computer without your agreement:
 - When another computer leaves out something more later, the **Folders** page says so. **View** opens the folder to look at
   it, and **Ignore** puts the message away until the next change.
 
+To know whether your computers have the same exclusions, open **Folders > Change**:
+
+![Exclusions of a folder compared with those of two other computers](../images/sync/compared.en.png)
+
+- **Same exclusions as…**: both lists are identical.
+- **Exclusions differ from…**: the page shows what is only left out there, then what is only left out here. Select **Show
+  all** when the list is long.
+- The date tells when each computer last confirmed its list. A computer that has been off for a long time may have an old
+  one.
+
+The comparison takes your changes into account before you save them.
+
 To stop choosing each time, tick **Keep the same exclusions on my computers** in **Folders > Change**, on each computer
 concerned. Each computer adds its list to that of the others, and they all have the same one from then on. After that, the last change made on one of
 them is made on the others within a quarter of an hour. A computer where the box is not ticked keeps its own list. A laptop
@@ -407,6 +419,15 @@ When the app password was revoked, make another one in Tidhold, then give it wit
 
 Do not use the application and `tidhold-sync` at the same time for the same account: the second one to start stops and
 says so.
+
+## Keep a copy of the settings
+
+Your linked folders, exclusions and settings are in `%APPDATA%\tidhold-sync` on Windows and `~/.config/tidhold-sync` on
+Linux. Copy that folder elsewhere to keep a record of them. Tidhold Sync refuses to synchronise it directly, because an old
+version could replace the settings in use.
+
+This copy is not enough to bring back a computer that was reinstalled: link your folders again. Your exclusions are then
+offered to you for as long as Tidhold keeps them, one year by default.
 
 ## Uninstall
 

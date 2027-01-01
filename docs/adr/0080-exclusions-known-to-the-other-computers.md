@@ -33,6 +33,12 @@ others go on with their own list, so a laptop with a small disk imposes nothing 
 - The answers of the server are written in the profile under the same lock as the changes of the user. A link removed during
   an exchange would otherwise come back.
 
+- **Added on 2027-01-01.** The page of a folder compares the lists both ways, and says when they are the same. Told only what
+  another computer leaves out in addition, the user took a difference for a repeated message. It also gives the date each
+  list was last confirmed, and says so when the server cannot tell: silence looked like equality.
+- A list taken from another computer goes away when another folder of Tidhold is chosen before the link is made. It would
+  otherwise go with a folder it is not about.
+
 ## Alternatives Considered
 
 ### A hidden file in the synchronised folder

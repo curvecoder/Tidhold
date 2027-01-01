@@ -199,6 +199,18 @@ dossier est partagé. Rien n'est repris d'un autre ordinateur sans votre accord 
 - Si un autre ordinateur exclut autre chose plus tard, la page **Dossiers** vous le signale. **Voir** ouvre le dossier pour
   regarder de quoi il s'agit. **Ignorer** masque le message jusqu'au prochain changement.
 
+Pour savoir si vos ordinateurs ont les mêmes exclusions, ouvrez **Dossiers > Modifier** :
+
+![Exclusions d'un dossier comparées à celles de deux autres ordinateurs](../images/sync/compared.fr.png)
+
+- **Mêmes exclusions que…** : les deux listes sont identiques.
+- **Exclusions différentes de…** : la page montre ce qui n'est exclu que là-bas, puis ce qui ne l'est qu'ici. Cliquez sur
+  **Tout afficher** si la liste est longue.
+- La date indique quand chaque ordinateur a confirmé sa liste pour la dernière fois. Un ordinateur éteint depuis longtemps
+  a peut-être une vieille liste.
+
+La comparaison tient compte de vos changements avant même que vous les enregistriez.
+
 Pour ne plus avoir à choisir, cochez **Garder les mêmes exclusions sur mes ordinateurs** dans **Dossiers > Modifier**, sur
 chacun des ordinateurs concernés. La liste de chaque ordinateur s'ajoute à celle des autres, et tous ont alors la même. Ensuite, un
 changement fait sur l'un arrive sur les autres en un quart d'heure au plus. Un ordinateur où la case n'est pas cochée garde
@@ -432,6 +444,15 @@ Si le mot de passe d'application a été révoqué, créez-en un autre dans Tidh
 
 N'utilisez pas l'application et `tidhold-sync` en même temps sur le même compte : le second qui démarre s'arrête et le
 signale.
+
+## Conserver une copie des réglages
+
+Vos dossiers reliés, vos exclusions et vos réglages sont dans `%APPDATA%\tidhold-sync` sous Windows et dans
+`~/.config/tidhold-sync` sous Linux. Copiez ce dossier ailleurs pour en garder une trace. Tidhold Sync refuse de le
+synchroniser directement, car une ancienne version pourrait remplacer les réglages en cours.
+
+Cette copie ne suffit pas pour remettre en route un ordinateur réinstallé : reliez de nouveau vos dossiers. Vos exclusions
+vous sont alors proposées, tant que Tidhold les garde, un an par défaut.
 
 ## Désinstaller
 
