@@ -678,3 +678,12 @@ Reported with 0.21.0 on Pop!_OS and Windows: more than 200 MB, a settled conflic
 - Measured on Linux with 140,000 files and no window: 168 MB after a full listing, 238 before, 165 at rest. A first link takes 285 MB, 307 before. Not measured on Windows.
 - Checks: `verify.ps1` green with the Quality Gate PASSED (4215 tests and 149 in a browser), synchronisation tests green under Linux.
 - Seen on the way: a first comparison of files already on both sides is slow, each file asks for a request and a write on the disk.
+
+## Preparation of 0.21.1 (2027-01-01)
+
+Only Tidhold Sync changes, the code of the server is the one of 0.21.0. The tag is local and the archives are signed.
+
+- Trials of the archives: fresh install, update from 0.21.0 with Tidhold Sync on the same state, and update from 0.20.0 with rollback in an unprivileged Proxmox container.
+- The real window under Linux: a conflict settled with two quick clicks does not come back, and files gone from both sides are told side by side.
+- Security scans: ZAP, Nuclei, Schemathesis and 37,316 WebDAV requests, nothing medium or above. The first run stopped on an internal error of ZAP, so all the scans were run again. CodeQL: no result. Semgrep: one false alert, recorded in `security/accepted-sast.json`.
+- Not run: the Windows window of 0.21.1 and the arm64 archives.
