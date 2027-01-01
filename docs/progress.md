@@ -687,3 +687,4 @@ Only Tidhold Sync changes, the code of the server is the one of 0.21.0. The tag 
 - The real window under Linux: a conflict settled with two quick clicks does not come back, and files gone from both sides are told side by side.
 - Security scans: ZAP, Nuclei, Schemathesis and 37,316 WebDAV requests, nothing medium or above. The first run stopped on an internal error of ZAP, so all the scans were run again. CodeQL: no result. Semgrep: one false alert, recorded in `security/accepted-sast.json`.
 - Not run: the Windows window of 0.21.1 and the arm64 archives.
+- `v0.21.1` published on 2027-01-01. The twelve files were downloaded without signing in: checksums and signature are good.
