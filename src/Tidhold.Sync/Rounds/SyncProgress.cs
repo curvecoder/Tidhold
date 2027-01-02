@@ -21,6 +21,15 @@ internal sealed record SyncProgress(
 
     /// <summary>Files both sides hold that the round has to compare.</summary>
     public int ComparedTotal { get; init; }
+
+    /// <summary>Entries deleted or given up. The deletions come after all the rest.</summary>
+    public int DeletedDone { get; init; }
+
+    /// <summary>Entries the round has to delete.</summary>
+    public int DeletedTotal { get; init; }
+
+    /// <summary>Whether only deletions are left.</summary>
+    public bool IsDeleting => DeletedTotal > 0 && FilesDone >= FilesTotal && ComparedDone >= ComparedTotal;
 }
 
 /// <summary>How far the deletions of a round are.</summary>

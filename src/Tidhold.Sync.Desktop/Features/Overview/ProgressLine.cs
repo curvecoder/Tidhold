@@ -48,6 +48,12 @@ public sealed partial class ProgressLine(string link) : ObservableObject
     {
         Folder = folder;
         Files = ProgressViewModel.FilesOf(progress);
+        if (progress.IsDeleting)
+        {
+            FileName = string.Empty;
+            return;
+        }
+
         if (progress.Path.Length == 0)
         {
             // Between two files the last one stays: hidden for a moment, it would make the page below go up and down.

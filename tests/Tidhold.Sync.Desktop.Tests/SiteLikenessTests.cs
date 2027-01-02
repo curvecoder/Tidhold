@@ -61,6 +61,22 @@ public sealed partial class SiteLikenessTests
         }
     }
 
+    // Installed from the browser, Tidhold stands beside Tidhold Sync on the same computer: people opened the wrong one.
+    [Fact]
+    public void Icon_WhenComparedWithTheSite_HasItsFolderAndAMarkOfItsOwn()
+    {
+        var site = File.ReadAllText(Path.Combine(Solution, "web", "public", "favicon.svg"));
+        var icons = Path.Combine(Solution, "src", "Tidhold.Sync.Desktop", "Icons");
+        var folder = site[site.IndexOf("<path", StringComparison.Ordinal)..(site.IndexOf("/>", StringComparison.Ordinal) + 2)];
+
+        foreach (var drawing in new[] { "app.svg", "app-small.svg" }.Select(name => File.ReadAllText(Path.Combine(icons, name))))
+        {
+            drawing.Should().Contain(folder).And.Contain("<circle");
+        }
+
+        File.ReadAllBytes(Path.Combine(icons, "app.png")).Should().NotEqual(File.ReadAllBytes(Path.Combine(Solution, "web", "public", "icons", "icon-512.png")));
+    }
+
     private static string Solution
     {
         get

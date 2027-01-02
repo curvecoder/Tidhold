@@ -85,6 +85,8 @@ password is kept in the system's own store: DPAPI on Windows, the Secret Service
 
 **Desktop application.**
 
+- Its icon is the folder of Tidhold with a round orange mark. The same icon as Tidhold installed from the browser made
+  people open the wrong one.
 - It has the look of the web interface: the same side bar, colours, icons and words. A test compares its colours with those
   of `web/src/app.css`, and its texts in both languages.
 - Each screen is an `.axaml` view with sample data, so that the Visual Studio previewer shows it filled.

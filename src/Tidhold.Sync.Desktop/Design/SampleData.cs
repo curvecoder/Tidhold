@@ -117,6 +117,7 @@ public static class SampleData
                 Settled = new SyncStatus(SyncState.NeedsAgreement, [], 612, SampleHost.Now) { Pending = new PendingDeletions(612, 612, ["Archives/2024", "Archives/2025"], CanLeaveOut: true) },
                 Answered = answer,
                 Deletions = new DeletionProgress(245, 612),
+                Progress = new SyncProgress(0, 0, 0, 0, string.Empty, IsUpload: false, 0, 0, 0, Remaining: null) { DeletedDone = 245, DeletedTotal = 612 },
             });
         }
     }

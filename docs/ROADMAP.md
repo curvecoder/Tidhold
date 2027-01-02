@@ -106,4 +106,5 @@
 | T92 | Tidhold Sync after a first use on Linux: the daily listing of the server no longer held in memory, a settled conflict never asked about again, the side and the number of the files that are gone | done |
 | T93 | Tidhold Sync: the exclusions of the computers compared both ways, with the date of each list, and the folder of the settings refused with its real reason | done |
 | T94 | Tidhold Sync: the linked folders, exclusions and settings of each computer kept in Tidhold, and found again after a new installation | done |
+| T95 | Tidhold Sync: the first page and the list of folders tell how far the deletions are, once the copies are over, and an icon of its own tells it from Tidhold installed from the browser | done |
 | Optional | Online editing (WOPI with Collabora or OnlyOffice): needs a second server of 1 to 2 GB of memory | |

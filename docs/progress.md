@@ -706,3 +706,9 @@ Only Tidhold Sync changes, the code of the server is the one of 0.21.0. The tag 
 - `Run_WhenTheRestIsLong_StillSendsAndReceivesWhatIsNew` failed once under Linux while the verification was running. Replayed with busy processors: the test gave up after 20 seconds, then closed the database under the runner. The application is not at fault. The limit of the test is now two minutes.
 - Linux tests, alone on the machine: D 242, S 568, E 12, H 133, no failure.
 - Full verification green: 4264 tests, 149 in a browser, Quality Gate PASSED. A path in one test was renamed afterwards, and its class run again.
+
+## T95: deletions shown, and an icon of its own
+
+- Seen with 14,032 deletions after a large move: the page still told "16 of 16 files", as if it were stuck. About 16 deletions per second, one request each.
+- Memory of 0.21.1 on Windows, at rest, with about 100,000 followed entries: 118 MB of its own (private), 228 MB with the shared libraries of the system. Peak of 469 MB since the start, which included 33,000 deletions. The peak is still to be looked at.
+- Full verification green: 4267 tests, 149 in a browser, Quality Gate PASSED. Not seen yet: the icon in the real window, on Windows and on Linux.

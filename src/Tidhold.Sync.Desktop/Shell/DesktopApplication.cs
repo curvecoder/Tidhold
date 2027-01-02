@@ -48,8 +48,7 @@ internal sealed class DesktopApplication
             }
         };
 
-        var hue = application.TryGetResource("Accent", application.ActualThemeVariant, out var accent) && accent is IBrush brush ? brush : Brushes.Teal;
-        _window.Icon = _tray.Icon = AppIcon.Create(hue);
+        _window.Icon = _tray.Icon = AppIcon.Create();
         _tray.Clicked += (_, _) => Show();
         TrayIcon.SetIcons(application, [_tray]);
         _shell = Build();

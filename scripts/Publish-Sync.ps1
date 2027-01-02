@@ -94,7 +94,7 @@ foreach ($rid in $DesktopRuntimes) {
         dotnet vpk "[win]" --skip-updates pack @pack --mainExe "Tidhold.Sync.Desktop.exe" --icon "src/Tidhold.Sync.Desktop/Icons/app.ico" --shortcuts StartMenuRoot
     }
     else {
-        dotnet vpk "[linux]" --skip-updates pack @pack --mainExe "Tidhold.Sync.Desktop" --icon "web/public/icons/icon-512.png" --categories "Network"
+        dotnet vpk "[linux]" --skip-updates pack @pack --mainExe "Tidhold.Sync.Desktop" --icon "src/Tidhold.Sync.Desktop/Icons/app.png" --categories "Network"
     }
     Assert-LastExitCode "Packing Tidhold Sync for $rid failed"
 

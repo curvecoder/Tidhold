@@ -236,6 +236,9 @@ Adding, changing or removing a folder does not stop those it has nothing in comm
 folder or gives some back, that other folder stops for a moment, then compares its files again. Files already sent are not
 sent again. This is always the case for a main folder that follows all your files.
 
+Copies come first. The deletions follow, and the page counts them apart: "3,508 of 14,032 deletions". Thousands of them
+take several minutes.
+
 Below, **Recent changes** lists the last files sent, received or deleted. **Hide** removes the list and stops updating it,
 which keeps the page short during a large synchronisation. **Show** brings it back up to date.
 

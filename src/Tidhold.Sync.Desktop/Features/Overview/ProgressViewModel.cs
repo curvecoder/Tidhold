@@ -22,7 +22,7 @@ public sealed partial class ProgressViewModel : ObservableObject
     [ObservableProperty]
     public partial string Pace { get; private set; } = string.Empty;
 
-    /// <summary>Whether files are sent or received, and not only compared.</summary>
+    /// <summary>Whether files are sent, received or deleted, and not only compared.</summary>
     internal bool IsCopying { get; private set; }
 
     /// <summary>A line for each folder that moves files.</summary>
@@ -36,7 +36,7 @@ public sealed partial class ProgressViewModel : ObservableObject
     {
         var total = AllLinks.Total([.. moving.Select(pair => pair.Progress)]);
         Percent = PercentOf(total);
-        IsCopying = total.FilesTotal > 0;
+        IsCopying = total.FilesTotal > 0 || total.IsDeleting;
         Files = FilesOf(total);
         Volume = VolumeOf(total);
         var speed = total.BytesPerSecond > 0 ? UserText.Of("progress.speed", UserText.OfSize(total.BytesPerSecond)) : string.Empty;
@@ -57,7 +57,7 @@ public sealed partial class ProgressViewModel : ObservableObject
 
     private static string VolumeOf(SyncProgress progress)
     {
-        if (progress.FilesTotal == 0)
+        if (progress.FilesTotal == 0 || progress.IsDeleting)
         {
             return string.Empty;
         }
@@ -71,14 +71,18 @@ public sealed partial class ProgressViewModel : ObservableObject
     // What is compared has no bytes to count.
     internal static double PercentOf(SyncProgress progress) => progress switch
     {
+        { IsDeleting: true } => Share(progress.DeletedDone, progress.DeletedTotal),
         { ComparedTotal: > 0 } => Share(progress.FilesDone + progress.ComparedDone, progress.FilesTotal + progress.ComparedTotal),
         { BytesTotal: > 0 } => Share(progress.BytesDone, progress.BytesTotal),
         _ => Share(progress.FilesDone, progress.FilesTotal),
     };
 
-    internal static string FilesOf(SyncProgress progress) => progress.FilesTotal == 0
-        ? UserText.Of("progress.compared", progress.ComparedDone, progress.ComparedTotal)
-        : UserText.Of("progress.files", progress.FilesDone, progress.FilesTotal);
+    internal static string FilesOf(SyncProgress progress) => progress switch
+    {
+        { IsDeleting: true } => UserText.Of("progress.deleted", progress.DeletedDone, progress.DeletedTotal),
+        { FilesTotal: 0 } => UserText.Of("progress.compared", progress.ComparedDone, progress.ComparedTotal),
+        _ => UserText.Of("progress.files", progress.FilesDone, progress.FilesTotal),
+    };
 
     internal static double Share(long done, long total) => total > 0 ? 100.0 * done / total : 0;
 }

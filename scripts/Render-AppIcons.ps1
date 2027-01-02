@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-Draws the icons of the installable app (ADR 0035) and the one of Tidhold Sync from web/public/favicon.svg, with a local
-Chrome or Edge in headless mode.
+Draws the icons of the installable app (ADR 0035) from web/public/favicon.svg, and those of Tidhold Sync from the two
+drawings of src/Tidhold.Sync.Desktop/Icons, with a local Chrome or Edge in headless mode.
 
 .DESCRIPTION
 Run again only when the logo changes, then commit the PNG files. The build does not draw them, so building the interface
@@ -31,6 +31,12 @@ $logo = Get-Content (Join-Path $public "favicon.svg") -Raw
 # Set back so that the mark stays inside the central 80% circle that every maskable shape keeps.
 $fullBleed = $logo -replace 'viewBox="[^"]*">', 'viewBox="-4 -4 32 32"><rect x="-4" y="-4" width="32" height="32" fill="#f6f6f4"/>'
 
+# Tidhold Sync has a mark of its own: both may be installed on one computer, and the same icon made people open the wrong one.
+$syncIcons = Join-Path $root "src\Tidhold.Sync.Desktop\Icons"
+$sync = Get-Content (Join-Path $syncIcons "app.svg") -Raw
+# Up to 24 pixels the mark is larger, or it would be a dot.
+$syncSmall = Get-Content (Join-Path $syncIcons "app-small.svg") -Raw
+
 $work = Join-Path ([System.IO.Path]::GetTempPath()) "tidhold-icons-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory $work | Out-Null
 try {
@@ -38,10 +44,11 @@ try {
         @{ Name = "icon-192.png"; Size = 192; Svg = $logo },
         @{ Name = "icon-512.png"; Size = 512; Svg = $logo },
         @{ Name = "maskable-512.png"; Size = 512; Svg = $fullBleed },
-        @{ Name = "apple-touch-icon.png"; Size = 180; Svg = $fullBleed }
+        @{ Name = "apple-touch-icon.png"; Size = 180; Svg = $fullBleed },
+        @{ Name = "app.png"; Size = 512; Svg = $sync; Folder = $syncIcons }
     )
     $icoSizes = 16, 24, 32, 48, 64, 128, 256
-    $targets += $icoSizes | ForEach-Object { @{ Name = "ico-$_.png"; Size = $_; Svg = $logo; Folder = $work } }
+    $targets += $icoSizes | ForEach-Object { @{ Name = "ico-$_.png"; Size = $_; Svg = $(if ($_ -le 24) { $syncSmall } else { $sync }); Folder = $work } }
     foreach ($target in $targets) {
         $size = $target.Size
         $page = Join-Path $work "$($target.Name).html"
@@ -63,7 +70,7 @@ try {
 
     # An .ico file is a list of places followed by the images, which may be PNG files.
     $images = $icoSizes | ForEach-Object { , [System.IO.File]::ReadAllBytes((Join-Path $work "ico-$_.png")) }
-    $ico = Join-Path $root "src\Tidhold.Sync.Desktop\Icons\app.ico"
+    $ico = Join-Path $syncIcons "app.ico"
     $writer = New-Object System.IO.BinaryWriter ([System.IO.File]::Create($ico))
     try {
         $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]$icoSizes.Count)

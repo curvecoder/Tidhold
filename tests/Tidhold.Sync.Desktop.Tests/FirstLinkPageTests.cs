@@ -82,6 +82,25 @@ public sealed class FirstLinkPageTests
         (page.Files, page.Volume).Should().Be(("2 of 5 files", "1.0 KB of 2.0 KB, 900 files left to compare"));
     });
 
+    // The copies end first. Still told as « 16 of 16 files » while thousands of deletions ran, the application looked stuck.
+    [Fact]
+    public Task Progress_WhenOnlyDeletionsAreLeft_TellsHowFarTheyAre() => InEnglishAsync(() =>
+    {
+        var copying = new SyncProgress(15, 16, 512, 1024, "docs/a.txt", IsUpload: true, 0, 512, 0, Remaining: null) { DeletedTotal = 14032 };
+        var deleting = copying with { FilesDone = 16, BytesDone = 1024, Path = string.Empty, FileSize = 0, DeletedDone = 3508 };
+        var link = new SampleHost { Status = new SyncStatus(SyncState.Working, []), Progress = deleting }.Links[0];
+        var (page, row) = (new ProgressViewModel(), new FolderActivity());
+
+        page.Show([(link, copying)], isNamed: false);
+        var before = (page.Files, page.Percent, page.Lines[0].HasFile);
+        page.Show([(link, deleting)], isNamed: false);
+        row.Show(link);
+
+        before.Should().Be(("15 of 16 files", 50, true));
+        (page.Files, page.Volume, page.Percent, page.Lines[0].HasFile).Should().Be(("3,508 of 14,032 deletions", string.Empty, 25, false));
+        (row.State, row.Detail, row.Percent).Should().Be(("Synchronising", "3,508 of 14,032 deletions", 25));
+    });
+
     private static Task InEnglishAsync(Action action) => WithoutScreen.RunAsync(() =>
     {
         ((App)(Application.Current ?? throw new InvalidOperationException("The session starts the application."))).ShowIn(CultureInfo.GetCultureInfo("en"));

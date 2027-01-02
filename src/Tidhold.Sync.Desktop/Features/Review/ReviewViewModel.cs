@@ -61,7 +61,7 @@ public sealed partial class DeletionWork : ObservableObject
         {
             { Done: > 0 } counted => UserText.Of("review.workDeleted", counted.Done, counted.Total),
             _ when !isTaken => UserText.Of("review.workWaits"),
-            { } when link.ReadProgress() is not null => UserText.Of("review.workTransfers"),
+            { } when link.ReadProgress() is { IsDeleting: false } => UserText.Of("review.workTransfers"),
             _ => UserText.Of("review.workStarts"),
         };
     }

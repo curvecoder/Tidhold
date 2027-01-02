@@ -18,6 +18,20 @@ public sealed class SyncMeterTests
     public SyncMeterTests() => _meter = new SyncMeter(new SyncSettings { SpeedWindow = TimeSpan.FromSeconds(10) }, _clock, _changes.Add);
 
     [Fact]
+    public void Read_WhenTheRoundOnlyDeletes_TellsHowFarItIs()
+    {
+        var meter = new SyncMeter(new SyncSettings(), TimeProvider.System);
+        var deletions = new[] { new SyncOperation(SyncAction.DeleteRemote, "a", Tag: "1"), new SyncOperation(SyncAction.DeleteLocal, "b", "1") };
+
+        meter.Begin(deletions);
+        meter.Start(deletions[0]);
+        meter.Finish(deletions[0], succeeded: true);
+
+        var progress = meter.Read();
+        (progress?.FilesTotal, progress?.DeletedDone, progress?.DeletedTotal).Should().Be((0, 1, 2));
+    }
+
+    [Fact]
     public void Read_WhenNoFileMoves_TellsNothing()
     {
         _meter.Read().Should().BeNull("no round runs");

@@ -250,6 +250,9 @@ Ajouter, modifier ou retirer un dossier n'arrête pas ceux qui n'ont rien en com
 autre dossier ou lui en rend, cet autre dossier s'arrête un instant, puis compare de nouveau ses fichiers. Ceux qui sont
 déjà envoyés ne repartent pas. C'est toujours le cas d'un dossier principal qui suit tous vos fichiers.
 
+Les copies passent en premier. Viennent ensuite les suppressions, que la page compte à part : « 3 508 suppressions sur
+14 032 ». S'il y en a des milliers, comptez plusieurs minutes.
+
 En dessous, **Changements récents** liste les derniers fichiers envoyés, reçus ou supprimés. Pendant une grosse
 synchronisation, vous pouvez cliquer sur **Masquer** : la liste disparaît et n'est plus mise à jour. **Afficher** la fait
 revenir avec les derniers changements.

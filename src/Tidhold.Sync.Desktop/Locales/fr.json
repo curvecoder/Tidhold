@@ -69,6 +69,7 @@
   "progress": {
     "files": "{0:N0} fichiers sur {1:N0}",
     "compared": "{0:N0} fichiers comparés sur {1:N0}",
+    "deleted": "{0:N0} suppressions sur {1:N0}",
     "toCompare": "encore {0:N0} fichiers à comparer",
     "volume": "{0} sur {1}",
     "speed": "{0}/s",

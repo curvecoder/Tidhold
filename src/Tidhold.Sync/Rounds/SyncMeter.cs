@@ -128,12 +128,12 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
         }
     }
 
-    /// <summary>Where the round is, or null when no file goes one way or the other.</summary>
+    /// <summary>Where the round is, or null when nothing is copied, compared or deleted.</summary>
     public SyncProgress? Read()
     {
         lock (_lock)
         {
-            if (!_isRunning || _total.Files + _compared.Total == 0)
+            if (!_isRunning || _total.Files + _compared.Total + _deletions.Total == 0)
             {
                 return null;
             }
@@ -143,7 +143,13 @@ internal sealed class SyncMeter(SyncSettings settings, TimeProvider clock, Actio
             var (speed, isSteady) = ReadSpeed();
             var isKnown = isSteady && speed >= 1 && _compared.Done == _compared.Total;
             TimeSpan? remaining = isKnown ? new TimeSpan((long)((_total.Bytes - bytes) / speed * TimeSpan.TicksPerSecond)) : null;
-            return new SyncProgress(_done.Files, _total.Files, bytes, _total.Bytes, _current.Path, _current.IsUpload, _current.Done, _current.Size, (long)speed, remaining) { ComparedDone = _compared.Done, ComparedTotal = _compared.Total };
+            return new SyncProgress(_done.Files, _total.Files, bytes, _total.Bytes, _current.Path, _current.IsUpload, _current.Done, _current.Size, (long)speed, remaining)
+            {
+                ComparedDone = _compared.Done,
+                ComparedTotal = _compared.Total,
+                DeletedDone = _deletions.Done,
+                DeletedTotal = _deletions.Total,
+            };
         }
     }
 

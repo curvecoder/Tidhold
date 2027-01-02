@@ -33,7 +33,7 @@ public sealed partial class FolderActivity : ObservableObject
         var state = LinkState.Of(link);
         var isWorking = !state.IsTrouble && link.Status?.State == SyncState.Working;
         var progress = isWorking ? link.ReadProgress() : null;
-        var text = progress is { FilesTotal: > 0 } ? UserText.Of("state.working") : state.Text;
+        var text = progress is { FilesTotal: > 0 } or { IsDeleting: true } ? UserText.Of("state.working") : state.Text;
         State = isWorking && link.WaitsUntil is not null ? UserText.Of("state.limited") : text;
         Detail = progress is null ? string.Empty : ProgressViewModel.FilesOf(progress);
         Percent = progress is null ? 0 : ProgressViewModel.PercentOf(progress);

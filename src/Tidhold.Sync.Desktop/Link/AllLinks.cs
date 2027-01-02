@@ -25,6 +25,8 @@ internal static class AllLinks
         {
             ComparedDone = moving.Sum(progress => progress.ComparedDone),
             ComparedTotal = moving.Sum(progress => progress.ComparedTotal),
+            DeletedDone = moving.Sum(progress => progress.DeletedDone),
+            DeletedTotal = moving.Sum(progress => progress.DeletedTotal),
         };
     }
 

@@ -32,6 +32,9 @@
   <ItemGroup>
     <!-- Written from the icons of the site by web/src/lib/desktopIcons.ts. Embedded, so the previewer finds it too. -->
     <EmbeddedResource Include="Icons\icons.json" LogicalName="icons.json" />
+    <!-- Drawn by scripts/Render-AppIcons.ps1. Windows picks a size in the first, the other systems read the second. -->
+    <EmbeddedResource Include="Icons\app.ico" LogicalName="app.ico" />
+    <EmbeddedResource Include="Icons\app.png" LogicalName="app.png" />
     <!-- Checks the updates (ADR 0060). Embedded, so that no file beside the program can replace it. -->
     <EmbeddedResource Include="$(TidholdPublicKey)" LogicalName="release-signing.pub" />
     <Content Include="Locales\*.json" Link="Locales\sync\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
