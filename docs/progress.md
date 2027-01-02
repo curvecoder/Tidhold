@@ -722,3 +722,9 @@ Only Tidhold Sync changes, the code of the server is the one of 0.21.0. The tag 
 - Whole application under Linux, 140,000 entries, a third moved away: 146 MB more than at rest with 0.21.1, 67 MB now. Not measured on Windows.
 - Left as it is: this memory is held while the deletions run, and each deletion is one request.
 - Found by the full verification, apart from memory: a conversation hidden right after a message was sent could come back, because the message reached the server after the choice. Hiding now waits for it.
+
+## Review before 0.22.0 (2027-01-02)
+
+- Antigravity read what changed since 0.21.1 and gave twelve findings. Eleven were real and are corrected, with tests. The one about patterns does not happen, and its test stays.
+- The serious one: a folder left aside or refused while a computer was found again would have been downloaded, or sent, with the main folder.
+- The others: settings taken in one write and told when they fail, the account read by the search kept until the end, a list taken from another computer forgotten with its folder, a backup on its way when the user disconnects, and a limit of 256 KB for the backup of one computer.

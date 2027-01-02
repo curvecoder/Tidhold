@@ -156,6 +156,61 @@ public sealed class OtherChoicesPageTests
     });
 
     [Fact]
+    public Task Editor_WhenALinkedFolderGetsAnotherFolderOfTidhold_ForgetsTheListTakenForTheFormer() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Choices = [Laptop] };
+        var editor = new FolderEditorViewModel(host, host, host.Links[0], host.Links[0].Profile.Folder, [], () => { });
+        editor.ReadAsync().IsCompletedSuccessfully.Should().BeTrue();
+        editor.TakeOthersCommand.Execute(editor.Others.Should().ContainSingle().Subject);
+
+        editor.RemoteFolder = "Music";
+
+        editor.Filters.Rows.Should().NotContain(row => row.Pattern == "*.tmp");
+    });
+
+    [Fact]
+    public Task Editor_WhenAnotherSourceIsChosenAfterTakingAList_ForgetsThatList() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Choices = [Laptop] };
+        var editor = new FolderEditorViewModel(host, host, null, SampleHost.Home("Music"), [], () => { });
+        editor.ReadAsync().IsCompletedSuccessfully.Should().BeTrue();
+        editor.ChosenSource = editor.Sources[1];
+        editor.TakeOthersCommand.Execute(editor.Others.Should().ContainSingle().Subject);
+
+        editor.ChosenSource = editor.Sources[2];
+
+        editor.Filters.Rows.Should().NotContain(row => row.Pattern == "*.tmp");
+    });
+
+    // They are about the folder of Tidhold: where it goes on the computer changes nothing.
+    [Fact]
+    public Task Editor_WhenTheFolderOfTheComputerIsChosenAfterTakingAList_KeepsThatList() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Choices = [Laptop] };
+        var editor = new FolderEditorViewModel(host, host, null, SampleHost.Home("Music"), [], () => { });
+        editor.ReadAsync().IsCompletedSuccessfully.Should().BeTrue();
+        editor.RemoteFolder = "Photos";
+        editor.TakeOthersCommand.Execute(editor.Others.Should().ContainSingle().Subject);
+
+        editor.Folder = SampleHost.Home("Pictures");
+        editor.SaveCommand.Execute(null);
+
+        (host.Linked?.Excluded).Should().BeEquivalentTo("Archives", "Cache");
+    });
+
+    [Fact]
+    public Task Editor_WhenTheNameIsTypedInAnotherCase_AsksForTheFolderTidholdHas() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost { Choices = [Laptop] };
+        var editor = new FolderEditorViewModel(host, host, null, SampleHost.Home("Music"), [], () => { });
+        editor.ReadAsync().IsCompletedSuccessfully.Should().BeTrue();
+
+        editor.RemoteFolder = "photos";
+
+        host.AskedChoices.Should().Be("Photos");
+    });
+
+    [Fact]
     public Task Editor_WhenTheMainFolderHasFilters_SaysWhereThoseOfANewFolderComeFrom() => InEnglishAsync(() =>
     {
         var host = new SampleHost();

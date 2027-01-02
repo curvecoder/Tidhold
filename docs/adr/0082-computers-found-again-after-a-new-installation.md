@@ -30,6 +30,9 @@ and at each exchange of the exclusions. The sign-in page offers them. Each folde
 - The account, its password and what to keep are read together. Read again for the request, they could be those of another
   account the user had just signed in to.
 - The main link is restored as the main one, and first. Added like the others, it would refuse a folder below it.
+- A folder that is not linked, by choice or by failure, is left out of the folders that hold its place. On the former
+  computer it had its own link, and nothing in the saved exclusions tells it.
+- The settings are written at once, before a linked folder runs, also when the user gives up half way.
 - A folder that cannot be linked does not stop the others, and the page stays until the user has read why.
 
 ## Alternatives Considered

@@ -62,7 +62,7 @@ internal sealed class SyncOptions
     public int MaximumComputersPerAccount { get; init; } = 20;
 
     /// <summary>Most bytes the folders and settings of one computer may take. More are refused.</summary>
-    public int MaximumComputerBytes { get; init; } = 1024 * 1024;
+    public int MaximumComputerBytes { get; init; } = 256 * 1024;
 
     /// <summary>Days the exclusions, the folders and the settings of a computer are kept after its last word.</summary>
     public int ChoicesRetentionDays { get; init; } = 365;

@@ -167,6 +167,20 @@ public sealed class SidesReaderTests
         ShouldDecideTheSame(state);
     }
 
+    // Nothing has the name of the choice yet: a file made there tomorrow must be left out all the same.
+    [Fact]
+    public void ReadDifferences_WhenAFolderMovesToTheTopUnderAPatternOfFiles_FollowsItBeforeAnyMatches()
+    {
+        var state = State.Of(MakeAgreed(["Top", "Top/Sub"], ["Top/keep1.txt", "Top/keep2.txt", "Top/keep3.txt", "Top/Sub/doc.txt"]), []) with { Filters = [new ExclusionFilter(IsFolder: false, "*/Sub/*.tmp")] };
+        state.Local.Remove("Top/Sub");
+        state.Local.Remove("Top/Sub/doc.txt");
+        state.Local["Sub"] = new LocalEntry(EntryKind.Folder);
+        state.Local["Sub/doc.txt"] = new LocalEntry(EntryKind.File, "4");
+        state.Agreed["Top/Sub/doc.txt"] = new AgreedEntry(EntryKind.File, "4", "t1");
+
+        ShouldDecideTheSame(state);
+    }
+
     // To read only, a file of the computer takes the case the server gives its name.
     [Fact]
     public void ReadDifferences_WhenAFileMovedIntoAFolderLeftOutInAnotherCase_DecidesTheSame()

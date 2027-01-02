@@ -207,6 +207,25 @@ describe('Chat', () => {
     expect(chat.conversations).toEqual([])
   })
 
+  it('hide_WhenTheFirstOfTwoMessagesIsStillBeingSent_WaitsForBoth', async () => {
+    const { api, posted } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => new FakeStream())
+    await chat.start()
+    await chat.open(ana)
+    let answer: (message: ChatMessage) => void = () => undefined
+    vi.mocked(api.post).mockImplementationOnce(() => new Promise<ChatMessage>((done) => (answer = done)))
+    const first = chat.send('first')
+    await chat.send('second')
+
+    const hidden = chat.hide(ana)
+    await new Promise((done) => setTimeout(done))
+    expect(posted).not.toContain(`/api/chat/conversations/${ana}/hide`)
+    answer(message(98, ana, 'first', true))
+    await Promise.all([first, hidden])
+
+    expect(posted).toContain(`/api/chat/conversations/${ana}/hide`)
+  })
+
   it('hide_WhenTheMessageBeingSentIsRefused_HidesAllTheSame', async () => {
     const { api, posted } = scriptedApi([summary(ana, 0)])
     const chat = new Chat(api, () => new FakeStream())

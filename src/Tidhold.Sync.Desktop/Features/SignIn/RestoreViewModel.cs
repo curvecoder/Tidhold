@@ -15,6 +15,9 @@ public sealed partial class RestoreViewModel : ObservableObject
     private readonly Action _onContinued;
     private SavedSettings? _taken;
 
+    // The one whose computers are shown: the fields may say something else by now.
+    private (string Server, string UserName, string Password) _account;
+
     internal RestoreViewModel(ISyncHost host, IDesk desk, Func<(string Server, string UserName, string Password)> readAccount, Action onContinued)
     {
         (_host, _desk, _readAccount, _onContinued) = (host, desk, readAccount, onContinued);
@@ -67,9 +70,16 @@ public sealed partial class RestoreViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsTelling { get; private set; }
 
+    /// <summary>Whether Tidhold is forgetting a computer, which may close the list.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(CloseCommand))]
+    public partial bool IsForgetting { get; private set; }
+
+    private bool CanClose => !IsForgetting;
+
     private bool CanSearch => _readAccount() is { Server.Length: > 0, UserName.Length: > 0, Password.Length: > 0 };
 
-    private bool CanRestore => HasSelected && Folders.Any(row => row.IsTaken) && Folders.All(row => !row.IsTaken || !string.IsNullOrWhiteSpace(row.Folder));
+    private bool CanRestore => HasSelected && !IsForgetting && Folders.Any(row => row.IsTaken) && Folders.All(row => !row.IsTaken || !string.IsNullOrWhiteSpace(row.Folder));
 
     internal void ShowAccount() => SearchCommand.NotifyCanExecuteChanged();
 
@@ -78,7 +88,7 @@ public sealed partial class RestoreViewModel : ObservableObject
         (IsConfirming, Left, Problem) = (false, [], string.Empty);
         Folders = value is null ? [] : [.. value.Computer.Folders.Select(folder => new RestoredFolderRow(folder, value.Name, _desk, RestoreCommand.NotifyCanExecuteChanged))];
         var settings = value?.Computer.Settings ?? new SavedSettings();
-        SettingsDetail = UserText.Of("restore.settingsDetail", settings.MaximumDeletions ?? _host.Settings.MaximumDeletions, settings.MaximumDeletedPercent ?? _host.Settings.MaximumDeletedPercent);
+        SettingsDetail = UserText.Of("restore.settingsDetail", settings.ReadMaximumDeletions() ?? _host.Settings.MaximumDeletions, settings.ReadMaximumDeletedPercent() ?? _host.Settings.MaximumDeletedPercent);
     }
 
     [RelayCommand(CanExecute = nameof(CanSearch))]
@@ -87,8 +97,10 @@ public sealed partial class RestoreViewModel : ObservableObject
         Problem = string.Empty;
         try
         {
-            var (server, userName, password) = _readAccount();
+            var account = _readAccount();
+            var (server, userName, password) = account;
             var (computers, problem) = await _host.ReadComputersAsync(server, userName, password, cancellationToken).ConfigureAwait(true);
+            _account = account;
             Computers = [.. (computers ?? []).Select(computer => new SavedComputerRow(computer))];
             Selected = Computers.Count > 0 ? Computers[0] : null;
             IsOpen = Computers.Count > 0;
@@ -116,17 +128,18 @@ public sealed partial class RestoreViewModel : ObservableObject
 
         (Problem, Left) = (string.Empty, []);
         var folders = Folders.Where(row => row.IsTaken).Select(row => row.Saved with { Folder = row.Folder.Trim() }).ToList();
+        var leftAside = Folders.Where(row => !row.IsTaken).Select(row => row.Saved).ToList();
         _taken = TakesSettings ? selected.Computer.Settings : null;
 
         // Set before the links appear: the window would leave this page as soon as there is one.
         IsTelling = true;
         try
         {
-            var (server, userName, password) = _readAccount();
-            var (problem, left) = await _host.RestoreAsync(server, userName, password, folders, _taken, cancellationToken).ConfigureAwait(true);
+            var (server, userName, password) = _account;
+            var (problem, left) = await _host.RestoreAsync(server, userName, password, folders, _taken, cancellationToken, leftAside).ConfigureAwait(true);
             Problem = problem is null ? string.Empty : ProblemText.Of(problem);
             Left = [.. left.Select(Describe)];
-            IsTelling = problem is null && left.Count > 0 && left.Count < folders.Count;
+            IsTelling = problem is null && left.Count > 0 && _host.Profile is not null;
             if (problem is null && left.Count == 0)
             {
                 Continue();
@@ -162,8 +175,8 @@ public sealed partial class RestoreViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    private void Close() => (IsOpen, Selected, Computers) = (false, null, []);
+    [RelayCommand(CanExecute = nameof(CanClose))]
+    private void Close() => (IsOpen, Selected, Computers, _account) = (false, null, [], default);
 
     [RelayCommand]
     private void AskToForget() => IsConfirming = true;
@@ -180,9 +193,10 @@ public sealed partial class RestoreViewModel : ObservableObject
             return;
         }
 
+        IsForgetting = true;
         try
         {
-            var (server, userName, password) = _readAccount();
+            var (server, userName, password) = _account;
             await _host.ForgetComputerAsync(server, userName, password, selected.Computer.Id, cancellationToken).ConfigureAwait(true);
             Computers = [.. Computers.Where(row => row != selected)];
             Selected = Computers.Count > 0 ? Computers[0] : null;
@@ -191,6 +205,10 @@ public sealed partial class RestoreViewModel : ObservableObject
         catch (Exception exception) when (ExpectedFailure.Is(exception))
         {
             Problem = ProblemText.Of(exception);
+        }
+        finally
+        {
+            IsForgetting = false;
         }
     }
 

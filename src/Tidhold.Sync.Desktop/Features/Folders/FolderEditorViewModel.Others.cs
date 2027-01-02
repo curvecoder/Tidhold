@@ -54,8 +54,9 @@ public sealed partial class FolderEditorViewModel
         var (isAsked, choices) = (false, (IReadOnlyList<ComputerChoices>?)[]);
         try
         {
-            isAsked = content is not null && await IsInTidholdAsync(remote).ConfigureAwait(true);
-            choices = isAsked ? await FindChoicesAsync((Share, remote)).ConfigureAwait(true) : [];
+            var known = content is null ? null : await FindInTidholdAsync(remote).ConfigureAwait(true);
+            isAsked = known is not null;
+            choices = known is null ? [] : await FindChoicesAsync((Share, known)).ConfigureAwait(true);
         }
         catch (Exception exception) when (ExpectedFailure.Is(exception))
         {
@@ -81,11 +82,18 @@ public sealed partial class FolderEditorViewModel
         return known;
     }
 
-    // Half a name being typed is no folder, and the server is not asked about it.
-    private async Task<bool> IsInTidholdAsync(string remote) =>
-        remote.Length == 0
-            ? MayFollowAll || Share is not null
-            : (await ReadSpaceAsync(RemoteTree.ParentOf(remote)).ConfigureAwait(true)).Any(entry => entry.IsFolder && string.Equals(entry.Path, remote, StringComparison.OrdinalIgnoreCase));
+    // The name Tidhold gives the folder, whatever the case it was typed in. Half a name being typed is no folder, and the
+    // server is not asked about it.
+    private async Task<string?> FindInTidholdAsync(string remote)
+    {
+        if (remote.Length == 0)
+        {
+            return MayFollowAll || Share is not null ? remote : null;
+        }
+
+        var found = (await ReadSpaceAsync(RemoteTree.ParentOf(remote)).ConfigureAwait(true)).Where(entry => entry.IsFolder && string.Equals(entry.Path, remote, StringComparison.OrdinalIgnoreCase)).Select(entry => entry.Path).ToList();
+        return found.Contains(remote, StringComparer.Ordinal) ? remote : found.FirstOrDefault();
+    }
 
     private void ShowOthers()
     {
@@ -128,7 +136,7 @@ public sealed partial class FolderEditorViewModel
     // They are about the folder they were taken for. Kept, they would go with a folder that has nothing of them.
     private void ForgetTaken()
     {
-        if (_link is not null || _taken.Count == 0)
+        if (_taken.Count == 0)
         {
             return;
         }

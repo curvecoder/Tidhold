@@ -17,16 +17,25 @@ internal sealed partial class SyncHost
         Linker.ForgetComputerAsync(server, userName, password, id, cancellationToken);
 
     public Task<(LinkProblem? Problem, IReadOnlyList<NotRestored> Left)> RestoreAsync(
-        string server, string userName, string password, IReadOnlyList<SavedFolder> folders, SavedSettings? settings, CancellationToken cancellationToken) =>
+        string server, string userName, string password, IReadOnlyList<SavedFolder> folders, SavedSettings? settings, CancellationToken cancellationToken, IReadOnlyList<SavedFolder>? leftAside = null) =>
         WithChoicesAsync(either => WhileClosedAsync([], async token =>
         {
-            var restored = await Linker.RestoreAsync(MainLink, server, userName, password, folders, token).ConfigureAwait(true);
-            if (settings is not null && restored.Problem is null && restored.Left.Count < folders.Count)
+            (LinkProblem? Problem, IReadOnlyList<NotRestored> Left) restored = (null, []);
+            Exception? notWritten = null;
+            try
             {
-                await TakeSettingsAsync(settings, token).ConfigureAwait(true);
+                restored = await Linker.RestoreAsync(MainLink, server, userName, password, folders, token, leftAside).ConfigureAwait(true);
+            }
+            finally
+            {
+                // Also once given up: a folder that is linked by now must not run without the limits the user was shown.
+                if (settings is not null && restored.Problem is null && await Linker.LoadAsync(MainLink, CancellationToken.None).ConfigureAwait(true) is not null)
+                {
+                    notWritten = await TakeSettingsAsync(settings).ConfigureAwait(true);
+                }
             }
 
-            return restored;
+            return notWritten is null ? restored : (null, [.. restored.Left, new NotRestored(usual.SettingsFile, null, notWritten)]);
         }, either), cancellationToken);
 
     public async Task KeepComputerAsync(bool isKept)
@@ -36,20 +45,18 @@ internal sealed partial class SyncHost
     }
 
     // The folders are linked already, and a file of settings that cannot be written must not undo them.
-    private async Task TakeSettingsAsync(SavedSettings settings, CancellationToken cancellationToken)
+    private async Task<Exception?> TakeSettingsAsync(SavedSettings settings)
     {
         try
         {
-            foreach (var (name, value) in settings.ReadUsable())
-            {
-                await UserSettings.SetAsync(usual.SettingsFile, name, value, cancellationToken).ConfigureAwait(true);
-            }
-
+            await UserSettings.SetAsync(usual.SettingsFile, settings.ReadUsable(), CancellationToken.None).ConfigureAwait(true);
             Settings = SettingsLoader.Load(usual);
+            return null;
         }
         catch (Exception exception) when (ExpectedFailure.Is(exception))
         {
             LogSettingsNotTaken(exception);
+            return exception;
         }
     }
 
@@ -65,7 +72,13 @@ internal sealed partial class SyncHost
             }
             else if (_links.Any(link => !link.IsPaused) && await AloneAsync(token => Linker.ReadForSavingAsync(MainLink, token), _life.Token).ConfigureAwait(true) is { } known)
             {
-                IsSaved = await Linker.SaveComputerAsync(known.Account, known.Content, _life.Token).ConfigureAwait(true);
+                var isSaved = await Linker.SaveComputerAsync(known.Account, known.Content, _life.Token).ConfigureAwait(true);
+                if (!await IsStillLinkedAsync(known.Account).ConfigureAwait(true))
+                {
+                    return;
+                }
+
+                IsSaved = isSaved;
                 SavedAt = IsSaved == true ? TimeProvider.System.GetUtcNow() : SavedAt;
             }
         }
@@ -82,6 +95,24 @@ internal sealed partial class SyncHost
         }
 
         toWindow(() => Updated?.Invoke(this, EventArgs.Empty));
+    }
+
+    // The user may have disconnected meanwhile, or signed in to another account, whose backup this one says nothing about.
+    // Switched off before that, the backup would stay, since nothing here knows its account any more.
+    private async Task<bool> IsStillLinkedAsync(KnownAccount account)
+    {
+        var now = await AloneAsync(token => Linker.LoadAsync(MainLink, token), _life.Token).ConfigureAwait(true);
+        if (now?.ComputerId == account.Profile.ComputerId)
+        {
+            return true;
+        }
+
+        if (!Settings.KeepComputerInTidhold)
+        {
+            await Linker.ForgetThisComputerAsync(account, _life.Token).ConfigureAwait(true);
+        }
+
+        return false;
     }
 
     private async Task ForgetThisComputerAsync()

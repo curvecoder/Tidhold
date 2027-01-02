@@ -94,7 +94,7 @@
     "none": "Aucun ordinateur n'est sauvegardé pour ce compte.",
     "unknown": "Ce serveur ne sauvegarde pas les ordinateurs, ou votre mot de passe d'application ne donne accès qu'à un seul dossier.",
     "folders": "Dossiers à relier",
-    "foldersDetail": "Vérifiez où va chaque dossier sur cet ordinateur. Les fichiers déjà présents sont comparés à ceux de Tidhold et rien n'est supprimé.",
+    "foldersDetail": "Vérifiez où va chaque dossier sur cet ordinateur. Les fichiers déjà présents sont comparés à ceux de Tidhold et rien n'est supprimé. Un dossier que vous décochez n'est pas copié ici, même avec un dossier qui le contient.",
     "allFiles": "Tous vos fichiers Tidhold",
     "wasAt": "Emplacement sur {0} : {1}",
     "excluded": "Exclusions : {0}",
@@ -106,9 +106,9 @@
     "confirm": "Effacer la sauvegarde de cet ordinateur ? Ses fichiers ne changent pas.",
     "keep": "Garder",
     "forgetNow": "Effacer",
-    "left": "Dossiers non reliés",
+    "left": "Ce qui manque encore",
     "reason": "{0} : {1}",
-    "leftDetail": "Les autres dossiers sont reliés. Vous pourrez ajouter ceux-ci depuis la page Dossiers.",
+    "leftDetail": "Le reste est en place. Vous pourrez ajouter un dossier depuis la page Dossiers et changer les réglages depuis la page Réglages.",
     "continue": "Continuer"
   },
   "signIn": {

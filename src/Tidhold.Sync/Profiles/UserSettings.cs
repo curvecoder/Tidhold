@@ -13,7 +13,10 @@ internal static class UserSettings
     private static readonly JsonNodeOptions AnyCase = new() { PropertyNameCaseInsensitive = true };
     private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    public static async Task SetAsync(string file, string name, JsonNode value, CancellationToken cancellationToken)
+    public static Task SetAsync(string file, string name, JsonNode value, CancellationToken cancellationToken) => SetAsync(file, [(name, value)], cancellationToken);
+
+    /// <summary>Writes several at once: all of them, or none.</summary>
+    public static async Task SetAsync(string file, IReadOnlyList<(string Name, JsonNode Value)> values, CancellationToken cancellationToken)
     {
         var root = File.Exists(file) ? JsonNode.Parse(await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false), AnyCase, Lenient) as JsonObject : null;
         root ??= [];
@@ -23,7 +26,11 @@ internal static class UserSettings
             root[SettingsLoader.Section] = section;
         }
 
-        section[name] = value;
+        foreach (var (name, value) in values)
+        {
+            section[name] = value;
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(file) ?? string.Empty);
         await AtomicFileWriter.WriteAllTextAsync(file, root.ToJsonString(Indented), cancellationToken: cancellationToken).ConfigureAwait(false);
     }

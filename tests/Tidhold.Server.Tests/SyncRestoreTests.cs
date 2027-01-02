@@ -242,6 +242,104 @@ public sealed class SyncRestoreTests : IDisposable
         (await ComputersAsync(host, password)).Should().ContainSingle("many disconnect just before they install the system anew");
     }
 
+    // The main folder follows all the files. Without the others, it would download theirs, and send what stands at their place.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Restore_WhenAFolderIsNotLinked_KeepsItOutOfTheMainOne(bool isChosen)
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Photos");
+        await ana.CreateFolderAsync("Music");
+        (await ana.UploadAsync("Photos/a.txt")).Dispose();
+        (await ana.UploadAsync("zz.txt")).Dispose();
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        await using var host = Host("anew", _ => factory.Server.CreateHandler());
+        var photos = new SavedFolder(isChosen ? "not a full path" : PlaceOf("anew/files/pics"), "Photos");
+        IReadOnlyList<SavedFolder> taken = [new SavedFolder(PlaceOf("anew/files"), string.Empty) { IsMain = true, Excluded = ["Old"] }, new SavedFolder(PlaceOf("anew/music"), "Music")];
+
+        var (_, left) = await host.RestoreAsync(Address, "ana", password, isChosen ? [.. taken, photos] : taken, null, Token, isChosen ? [] : [photos]);
+
+        left.Count.Should().Be(isChosen ? 1 : 0);
+        var main = host.Links.Single(link => link.Profile.RemoteFolder.Length == 0).Profile;
+        main.ExcludedFolders.Should().BeEquivalentTo(isChosen ? ["Old", "Photos"] : ["Old", "Photos", "pics"], "what is linked is left to its own link, and is no choice of the user");
+        await UntilAsync(() => Task.FromResult(File.Exists(PlaceOf("anew/files/zz.txt"))));
+        Directory.Exists(PlaceOf("anew/files/Photos")).Should().BeFalse();
+    }
+
+    // The limits of deletions protect the files: a folder that runs without them would be less safe than the user was told.
+    [Fact]
+    public async Task Restore_WhenGivenUpAfterAFolderWasLinked_TakesTheSettingsAllTheSame()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("Photos");
+        await ana.CreateFolderAsync("Music");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        using var given = new CancellationTokenSource();
+        await using var host = Host("anew", _ => new GivesUp(factory.Server.CreateHandler(), "/Music", given));
+
+        var restoring = () => host.RestoreAsync(
+            Address, "ana", password, [new SavedFolder(PlaceOf("anew/photos"), "Photos"), new SavedFolder(PlaceOf("anew/music"), "Music")], new SavedSettings(MaximumDeletions: 7, MaximumDeletedPercent: 3), given.Token);
+
+        await restoring.Should().ThrowAsync<OperationCanceledException>();
+        (host.Links.Count, host.Settings.MaximumDeletions, host.Settings.MaximumDeletedPercent).Should().Be((1, 7, 3));
+    }
+
+    [Fact]
+    public async Task Restore_WhenTheSettingsCannotBeWritten_TellsIt()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var file = new SyncPlaces(PlaceOf("anew/config"), PlaceOf("anew/data")).SettingsFile;
+        Directory.CreateDirectory(file);
+        await using var host = Host("anew", _ => factory.Server.CreateHandler());
+
+        var (_, left) = await host.RestoreAsync(Address, "ana", password, [new SavedFolder(PlaceOf("anew/files"), string.Empty)], new SavedSettings(MaximumDeletions: 7), Token);
+
+        host.Links.Should().ContainSingle();
+        left.Should().ContainSingle().Which.Folder.Should().Be(file);
+    }
+
+    [Fact]
+    public async Task Restore_WhenTheMainFolderChangedCase_LinksTheOneTidholdHas()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        await ana.CreateFolderAsync("work");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        await using var host = Host("anew", _ => factory.Server.CreateHandler());
+
+        await host.RestoreAsync(Address, "ana", password, [new SavedFolder(PlaceOf("anew/work"), "Work") { IsMain = true, Excluded = ["/a//b/"], Filters = [new ExclusionFilter(IsFolder: true, "x\\y/")] }], null, Token);
+
+        var profile = host.Links.Should().ContainSingle().Subject.Profile;
+        profile.RemoteFolder.Should().Be("work");
+        profile.ExcludedFolders.Should().Equal("a/b");
+        profile.Filters.Should().Equal(new ExclusionFilter(IsFolder: true, "x/y"));
+    }
+
+    // The switch and the disconnection both come while the last backup is on its way.
+    [Fact]
+    public async Task KeepComputer_WhenSwitchedOffAndDisconnectedDuringTheBackup_LeavesNothing()
+    {
+        using var factory = new TidholdServerFactory();
+        using var ana = await ShareTestSession.SignInAsync(factory, "ana");
+        var password = (await CreateAppPasswordAsync(ana, "PC")).Password;
+        var (arrived, goOn) = (new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        await using var host = Host("former", _ => new HeldBackup(factory.Server.CreateHandler(), arrived, goOn.Task));
+        (await host.ConnectAsync(Address, "ana", PlaceOf("former/files"), password, Token)).Should().BeNull();
+        await arrived.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        await host.KeepComputerAsync(isKept: false);
+        (await host.DisconnectAsync()).Should().BeNull();
+        goOn.SetResult();
+
+        await UntilAsync(async () => HeldBackup.Answered > 0 && (await ComputersAsync(host, password)).Count == 0);
+        (host.SavedAt, host.IsSaved).Should().Be((null, null));
+    }
+
     private static async Task<IReadOnlyList<SavedComputer>> ComputersAsync(SyncHost host, string password) =>
         (await host.ReadComputersAsync(Address, "ana", password, Token)).Computers ?? [];
 
@@ -269,6 +367,42 @@ public sealed class SyncRestoreTests : IDisposable
                 arrived.TrySetResult();
                 await goOn.WaitAsync(cancellationToken);
                 throw new HttpRequestException("The network is gone.");
+            }
+
+            return await base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    private sealed class HeldBackup(HttpMessageHandler inner, TaskCompletionSource arrived, Task goOn) : DelegatingHandler(inner)
+    {
+        private static int _answered;
+
+        /// <summary>Backups the server took.</summary>
+        public static int Answered => Volatile.Read(ref _answered);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method != HttpMethod.Put || request.RequestUri?.AbsolutePath.Contains("/computers/", StringComparison.Ordinal) != true)
+            {
+                return await base.SendAsync(request, cancellationToken);
+            }
+
+            arrived.TrySetResult();
+            await goOn.WaitAsync(cancellationToken);
+            var answer = await base.SendAsync(request, cancellationToken);
+            Interlocked.Increment(ref _answered);
+            return answer;
+        }
+    }
+
+    private sealed class GivesUp(HttpMessageHandler inner, string path, CancellationTokenSource given) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri?.AbsolutePath.EndsWith(path, StringComparison.Ordinal) == true)
+            {
+                await given.CancelAsync();
+                cancellationToken.ThrowIfCancellationRequested();
             }
 
             return await base.SendAsync(request, cancellationToken);

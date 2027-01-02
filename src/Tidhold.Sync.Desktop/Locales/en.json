@@ -94,7 +94,7 @@
     "none": "No computer is backed up for this account.",
     "unknown": "This server does not back up computers, or your app password only opens one folder.",
     "folders": "Folders to link",
-    "foldersDetail": "Check where each folder goes on this computer. Files that are already there are compared with those of Tidhold, and nothing is deleted.",
+    "foldersDetail": "Check where each folder goes on this computer. Files that are already there are compared with those of Tidhold, and nothing is deleted. A folder you clear is not copied here, even with a folder that holds it.",
     "allFiles": "All your files in Tidhold",
     "wasAt": "Location on {0}: {1}",
     "excluded": "Exclusions: {0}",
@@ -106,9 +106,9 @@
     "confirm": "Delete the backup of this computer? Its files do not change.",
     "keep": "Keep",
     "forgetNow": "Delete",
-    "left": "Folders that are not linked",
+    "left": "Still missing",
     "reason": "{0}: {1}",
-    "leftDetail": "The other folders are linked. You can add these from the Folders page.",
+    "leftDetail": "The rest is in place. You can add a folder from the Folders page, and change the settings from the Settings page.",
     "continue": "Continue"
   },
   "signIn": {

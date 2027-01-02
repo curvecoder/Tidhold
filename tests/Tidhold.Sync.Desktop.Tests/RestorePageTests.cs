@@ -49,6 +49,7 @@ public sealed class RestorePageTests
         var folder = (host.Restored?.Folders).Should().ContainSingle().Subject;
         folder.Folder.Should().Be(Path.Combine(Here, "moved"));
         folder.Excluded.Should().Equal("Archives");
+        (host.Restored?.LeftAside).Should().ContainSingle("the main folder must not bring it back").Which.RemoteFolder.Should().Be("Photos");
         (host.Restored?.Settings).Should().BeNull();
         page.IsOpen.Should().BeFalse();
     });
@@ -95,6 +96,7 @@ public sealed class RestorePageTests
     {
         var page = Opened(new SampleHost
         {
+            Profile = null,
             Computers = [ComputerOf(new SavedFolder(Here, string.Empty))],
             NotRestored = [new NotRestored(Here, null, new IOException("The disk is full."))],
         });
@@ -141,6 +143,71 @@ public sealed class RestorePageTests
         answer.SetResult();
 
         during.Should().BeFalse();
+    });
+
+    // The fields stay in sight while the server answers.
+    [Fact]
+    public Task Restore_WhenTheUserNameChangedDuringTheSearch_UsesTheAccountThatWasRead() => InEnglishAsync(() =>
+    {
+        var answer = new TaskCompletionSource();
+        var host = new SampleHost { Reading = answer.Task, Computers = [ComputerOf(new SavedFolder(Here, string.Empty))] };
+        var page = new SignInViewModel(host, host) { Server = "cloud.example.org", UserName = "camille", Password = "a" };
+
+        page.Restore.SearchCommand.Execute(null);
+        page.UserName = "paul";
+        answer.SetResult();
+        page.Restore.RestoreCommand.Execute(null);
+
+        (host.Restored?.UserName).Should().Be("camille");
+    });
+
+    // Otherwise the list closes under a restoration, and with it the only button that leads further.
+    [Fact]
+    public Task Restore_WhenTheComputerIsBeingForgotten_Waits() => InEnglishAsync(() =>
+    {
+        var answer = new TaskCompletionSource();
+        var page = Opened(new SampleHost { Forgetting = answer.Task, Computers = [ComputerOf(new SavedFolder(Here, string.Empty))] });
+
+        page.ForgetCommand.Execute(null);
+        var during = (page.RestoreCommand.CanExecute(null), page.CloseCommand.CanExecute(null));
+        answer.SetResult();
+
+        during.Should().Be((false, false));
+        page.IsOpen.Should().BeFalse();
+    });
+
+    [Fact]
+    public Task Restore_WhenTheSettingsCannotBeWritten_StaysUntilTheUserReadIt() => InEnglishAsync(() =>
+    {
+        var page = Opened(new SampleHost { Computers = [ComputerOf(new SavedFolder(Here, string.Empty))], NotRestored = [new NotRestored("settings.json", null, new IOException("The disk is full."))] });
+
+        page.RestoreCommand.Execute(null);
+
+        (page.IsTelling, page.Left.Count).Should().Be((true, 1), "the only folder is linked, and the settings are missing");
+    });
+
+    [Fact]
+    public Task Search_WhenTheServerGivesLimitsThatCannotBe_ShowsTheOnesThatWillBeUsed() => InEnglishAsync(() =>
+    {
+        var page = Opened(new SampleHost { Computers = [ComputerOf(new SavedFolder(Here, string.Empty)) with { Settings = new SavedSettings(MaximumDeletions: -5, MaximumDeletedPercent: 200) }] });
+
+        page.SettingsDetail.Should().Contain("500").And.Contain("50").And.NotContain("200");
+    });
+
+    [Fact]
+    public Task Settings_WhenTheLimitsChangedElsewhere_ShowsThemAndKeepsWhatIsTyped() => InEnglishAsync(() =>
+    {
+        var host = new SampleHost();
+        var page = new SettingsViewModel(host, host, host);
+
+        host.Settings = new SyncSettings { MaximumDeletions = 10, MaximumDeletedPercent = 5 };
+        page.Show();
+        var taken = (page.MaximumDeletions, page.MaximumDeletedPercent);
+        page.MaximumDeletions = "20";
+        page.Show();
+
+        taken.Should().Be(("10", "5"));
+        page.MaximumDeletions.Should().Be("20");
     });
 
     [Fact]

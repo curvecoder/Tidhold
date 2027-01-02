@@ -19,6 +19,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IDesk _desk;
     private readonly IAppUpdates _updates;
 
+    // The limits shown last: what the user is typing stays as long as they are the same.
+    private (int Deletions, int Percent) _shownLimits;
+
     internal SettingsViewModel(ISyncHost host, IDesk desk, IAppUpdates updates)
     {
         _host = host;
@@ -34,6 +37,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Language = Languages.FirstOrDefault(language => string.Equals(language.Code, host.Settings.Language, StringComparison.OrdinalIgnoreCase)) ?? Languages[0];
         MaximumDeletions = host.Settings.MaximumDeletions.ToString(CultureInfo.InvariantCulture);
         MaximumDeletedPercent = host.Settings.MaximumDeletedPercent.ToString(CultureInfo.InvariantCulture);
+        _shownLimits = (host.Settings.MaximumDeletions, host.Settings.MaximumDeletedPercent);
         Show();
     }
 
@@ -126,6 +130,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     internal void Show()
     {
         StateFolder = _host.StateFolder;
+        var limits = (_host.Settings.MaximumDeletions, _host.Settings.MaximumDeletedPercent);
+        if (limits != _shownLimits)
+        {
+            _shownLimits = limits;
+            (MaximumDeletions, MaximumDeletedPercent) = (limits.MaximumDeletions.ToString(CultureInfo.InvariantCulture), limits.MaximumDeletedPercent.ToString(CultureInfo.InvariantCulture));
+        }
+
         if (!UseGraphicsCardCommand.IsRunning)
         {
             UsesGraphicsCard = _host.Settings.UseGraphicsCard;

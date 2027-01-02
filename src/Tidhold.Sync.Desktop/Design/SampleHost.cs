@@ -164,7 +164,14 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
 
     public Task<IReadOnlyList<ComputerChoices>> ReadChoicesAsync(string server, string userName, string password, string remoteFolder, CancellationToken cancellationToken) => Task.FromResult(Choices);
 
-    public Task<IReadOnlyList<ComputerChoices>?> ReadChoicesAsync(string remoteFolder, Guid? share, CancellationToken cancellationToken) => Task.FromResult(HasNoChoices ? null : Choices);
+    public Task<IReadOnlyList<ComputerChoices>?> ReadChoicesAsync(string remoteFolder, Guid? share, CancellationToken cancellationToken)
+    {
+        AskedChoices = remoteFolder;
+        return Task.FromResult(HasNoChoices ? null : Choices);
+    }
+
+    /// <summary>The folder whose exclusions were asked for last.</summary>
+    public string? AskedChoices { get; private set; }
 
     /// <summary>Whether the server cannot tell what the computers leave out.</summary>
     public bool HasNoChoices { get; init; }
@@ -212,21 +219,25 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
     /// <summary>The computer Tidhold was asked to forget.</summary>
     public Guid? Forgotten { get; private set; }
 
+    /// <summary>What the server waits for before it forgets one.</summary>
+    public Task Forgetting { get; init; } = Task.CompletedTask;
+
     public Task ForgetComputerAsync(string server, string userName, string password, Guid id, CancellationToken cancellationToken)
     {
         Forgotten = id;
-        return Task.CompletedTask;
+        return Forgetting;
     }
 
     /// <summary>The folders that were linked again, and the settings taken with them.</summary>
-    public (IReadOnlyList<SavedFolder> Folders, SavedSettings? Settings)? Restored { get; private set; }
+    public (IReadOnlyList<SavedFolder> Folders, SavedSettings? Settings, string UserName, IReadOnlyList<SavedFolder> LeftAside)? Restored { get; private set; }
 
     /// <summary>Those that could not be.</summary>
     public IReadOnlyList<NotRestored> NotRestored { get; init; } = [];
 
-    public Task<(LinkProblem? Problem, IReadOnlyList<NotRestored> Left)> RestoreAsync(string server, string userName, string password, IReadOnlyList<SavedFolder> folders, SavedSettings? settings, CancellationToken cancellationToken)
+    public Task<(LinkProblem? Problem, IReadOnlyList<NotRestored> Left)> RestoreAsync(
+        string server, string userName, string password, IReadOnlyList<SavedFolder> folders, SavedSettings? settings, CancellationToken cancellationToken, IReadOnlyList<SavedFolder>? leftAside = null)
     {
-        Restored = (folders, settings);
+        Restored = (folders, settings, userName, leftAside ?? []);
         return RestoreFailure is { } failure
             ? Task.FromException<(LinkProblem?, IReadOnlyList<NotRestored>)>(failure)
             : Task.FromResult<(LinkProblem?, IReadOnlyList<NotRestored>)>((null, NotRestored));

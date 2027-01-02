@@ -433,7 +433,8 @@ To take everything back after a new installation:
 
 1. Install Tidhold Sync, then give the server, your user name and an app password.
 2. Select **Find a backed up computer** and choose the computer.
-3. Check where each folder goes. Clear those you do not want.
+3. Check where each folder goes. Clear those you do not want: they are not copied here, even with a folder that holds
+   them.
 4. Select **Link these folders**.
 
 ![Folders of a backed up computer, ready to be linked](../images/sync/restore.en.png)

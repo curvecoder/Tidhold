@@ -1,3 +1,4 @@
+using Tidhold.Sync.Local;
 using Tidhold.Sync.Planning;
 using Tidhold.Sync.Remote;
 
@@ -90,8 +91,15 @@ internal sealed partial class ProfileLinker
     /// Links the folders of another computer, or of this one before it was installed anew. Each is compared as a new one: a
     /// file is never deleted, and both versions are kept when they differ. A folder that cannot be linked does not stop the others.
     /// </summary>
+    /// <param name="main">Name of the main link.</param>
+    /// <param name="server">Address of the server.</param>
+    /// <param name="userName">User name in Tidhold.</param>
+    /// <param name="password">App password.</param>
+    /// <param name="folders">The folders to link.</param>
+    /// <param name="cancellationToken">Gives up the attempt.</param>
+    /// <param name="leftAside">The other folders of that computer, which the user does not want here.</param>
     /// <returns>Why the account cannot be used, or the folders that were left.</returns>
-    public async Task<(LinkProblem? Problem, IReadOnlyList<NotRestored> Left)> RestoreAsync(string main, string server, string userName, string password, IReadOnlyList<SavedFolder> folders, CancellationToken cancellationToken)
+    public async Task<(LinkProblem? Problem, IReadOnlyList<NotRestored> Left)> RestoreAsync(string main, string server, string userName, string password, IReadOnlyList<SavedFolder> folders, CancellationToken cancellationToken, IReadOnlyList<SavedFolder>? leftAside = null)
     {
         var (account, refused) = await ReadAccountAsync(main, server, userName, password, cancellationToken).ConfigureAwait(false);
         if (account is null)
@@ -107,19 +115,33 @@ internal sealed partial class ProfileLinker
             await KeepPasswordAsync(main, password, cancellationToken).ConfigureAwait(false);
 
             // The main link goes first: the others take their folders from it.
-            foreach (var folder in folders.Select(folder => folder.Complete()).OrderBy(folder => folder.IsMain ? 0 : 1))
+            var all = new RestoredFolders(account, [.. folders.Select(folder => folder.Complete()).OrderBy(folder => folder.IsMain ? 0 : 1)], [.. (leftAside ?? []).Select(folder => folder.Complete())]);
+            var linked = new List<(string Name, SavedFolder Folder)>();
+            foreach (var folder in all.Wanted)
             {
                 try
                 {
-                    if (await RestoreAsync(main, folder, cancellationToken).ConfigureAwait(false) is { } problem)
+                    var (name, problem) = await RestoreAsync(main, folder, all.Kept(folder), cancellationToken).ConfigureAwait(false);
+                    if (name is null)
                     {
                         left.Add(new NotRestored(folder.Folder ?? string.Empty, problem, null));
+                    }
+                    else
+                    {
+                        linked.Add((name, folder));
                     }
                 }
                 catch (Exception exception) when (ExpectedFailure.Is(exception))
                 {
                     left.Add(new NotRestored(folder.Folder ?? string.Empty, null, exception));
                 }
+            }
+
+            // A folder that has its own link is left to it, as for any other: the user may remove that link one day.
+            foreach (var (name, folder) in linked)
+            {
+                var released = all.Kept(folder).Except(all.Kept(folder, [.. linked.Select(link => link.Folder)]), StringComparer.OrdinalIgnoreCase).Except(folder.Excluded ?? [], StringComparer.OrdinalIgnoreCase).ToList();
+                await SyncProfile.UpdateAsync(places.ProfileFile(name), known => known with { ExcludedFolders = [.. known.ExcludedFolders.Except(released, StringComparer.OrdinalIgnoreCase)] }, cancellationToken).ConfigureAwait(false);
             }
         }
         finally
@@ -134,12 +156,12 @@ internal sealed partial class ProfileLinker
         return (null, left);
     }
 
-    private async Task<LinkProblem?> RestoreAsync(string main, SavedFolder folder, CancellationToken cancellationToken)
+    private async Task<(string? Name, LinkProblem? Problem)> RestoreAsync(string main, SavedFolder folder, IEnumerable<string> kept, CancellationToken cancellationToken)
     {
         // The path of another system would be taken for one below the current folder.
         if (folder.Folder is not { Length: > 0 } path || !Path.IsPathFullyQualified(path))
         {
-            return new LinkProblem(LinkProblemKind.FolderMissing);
+            return (null, new LinkProblem(LinkProblemKind.FolderMissing));
         }
 
         RemoteShare? share = null;
@@ -148,21 +170,25 @@ internal sealed partial class ProfileLinker
             share = (await ReadSharesAsync(main, cancellationToken).ConfigureAwait(false)).FirstOrDefault(known => known.Id == id);
             if (share is null)
             {
-                return new LinkProblem(LinkProblemKind.ShareNotFound, folder.ShareLabel ?? string.Empty);
+                return (null, new LinkProblem(LinkProblemKind.ShareNotFound, folder.ShareLabel ?? string.Empty));
             }
         }
 
         var pair = new FolderPair(path, folder.RemoteFolder ?? string.Empty, folder.Files ?? [])
         {
-            Excluded = folder.Excluded ?? [],
-            Filters = new FilterChange(folder.Filters ?? [], []),
+            Excluded = [.. (folder.Excluded ?? []).Union(kept, StringComparer.OrdinalIgnoreCase)],
+            Filters = new FilterChange(folder.ReadFilters(LocalNames.Of(settings)), []),
             HasSameChoices = folder.HasSameChoices,
             Share = share,
             First = FirstComparison.KeepsBoth,
         };
-        return folder is { IsMain: true, Share: null } && await LoadAsync(main, cancellationToken).ConfigureAwait(false) is { HasFolder: false } account
-            ? await TakeMainFolderAsync(main, account, pair with { Files = [] }, cancellationToken).ConfigureAwait(false)
-            : (await AddAsync(main, pair, cancellationToken).ConfigureAwait(false)).Problem;
+        if (folder is { IsMain: true, Share: null } && await LoadAsync(main, cancellationToken).ConfigureAwait(false) is { HasFolder: false } account)
+        {
+            var refusal = await TakeMainFolderAsync(main, account, pair with { Files = [] }, cancellationToken).ConfigureAwait(false);
+            return (refusal is null ? main : null, refusal);
+        }
+
+        return await AddAsync(main, pair, cancellationToken).ConfigureAwait(false);
     }
 
     // An account without a folder, as after the main one was removed: every folder is then added in the same way.

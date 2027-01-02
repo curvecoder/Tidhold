@@ -60,8 +60,16 @@ internal interface ISyncHost
     Task ForgetComputerAsync(string server, string userName, string password, Guid id, CancellationToken cancellationToken);
 
     /// <summary>Links the folders of such a computer, and takes its settings when they are given.</summary>
-    /// <returns>Why the account cannot be used, or the folders that could not be linked.</returns>
-    Task<(LinkProblem? Problem, IReadOnlyList<NotRestored> Left)> RestoreAsync(string server, string userName, string password, IReadOnlyList<SavedFolder> folders, SavedSettings? settings, CancellationToken cancellationToken);
+    /// <param name="server">Address of the server.</param>
+    /// <param name="userName">User name in Tidhold.</param>
+    /// <param name="password">App password.</param>
+    /// <param name="folders">The folders to link.</param>
+    /// <param name="settings">The settings to take, or null.</param>
+    /// <param name="cancellationToken">Gives up the attempt.</param>
+    /// <param name="leftAside">The folders of that computer the user does not want here. The others must not bring them back.</param>
+    /// <returns>Why the account cannot be used, or what could not be taken.</returns>
+    Task<(LinkProblem? Problem, IReadOnlyList<NotRestored> Left)> RestoreAsync(
+        string server, string userName, string password, IReadOnlyList<SavedFolder> folders, SavedSettings? settings, CancellationToken cancellationToken, IReadOnlyList<SavedFolder>? leftAside = null);
 
     /// <summary>Keeps what the user decided about the other computers.</summary>
     /// <param name="link">Name of the link.</param>

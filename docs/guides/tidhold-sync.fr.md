@@ -459,7 +459,8 @@ Pour tout reprendre après une réinstallation :
 
 1. Installez Tidhold Sync, puis indiquez le serveur, votre nom d'utilisateur et un mot de passe d'application.
 2. Cliquez sur **Retrouver un ordinateur sauvegardé** et choisissez l'ordinateur.
-3. Vérifiez où va chaque dossier. Décochez ceux que vous ne voulez pas.
+3. Vérifiez où va chaque dossier. Décochez ceux que vous ne voulez pas : ils ne seront pas copiés ici, même avec un
+   dossier qui les contient.
 4. Cliquez sur **Relier ces dossiers**.
 
 ![Dossiers d'un ordinateur sauvegardé, prêts à être reliés](../images/sync/restore.fr.png)

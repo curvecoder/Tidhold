@@ -314,6 +314,7 @@ public sealed partial class FolderEditorViewModel : ObservableObject
             return;
         }
 
+        ForgetTaken();
         _space = new Dictionary<string, Task<IReadOnlyList<KnownEntry>>>(StringComparer.Ordinal);
         _leftOut = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         ChosenRemote = null;
@@ -367,10 +368,11 @@ public sealed partial class FolderEditorViewModel : ObservableObject
 
     partial void OnFolderChanged(string value)
     {
-        // The names cleared in another folder mean nothing in this one, unless the link moves with its files.
+        // The names cleared in another folder mean nothing in this one, unless the link moves with its files. Those taken from
+        // another computer are about the folder of Tidhold, and stay.
         if (_link is null)
         {
-            _leftOut = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            _leftOut = new HashSet<string>(_taken.SelectMany(choices => choices.Excluded), StringComparer.OrdinalIgnoreCase);
             Fill(Content, []);
             OnPropertyChanged(nameof(HasContent));
         }

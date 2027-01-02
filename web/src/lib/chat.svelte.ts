@@ -92,7 +92,7 @@ export class Chat {
   #refusals = 0
   /** The oldest message the page being read comes before, so that a second click reads nothing twice. */
   #earlierThan: number | undefined
-  /** The message on its way to the server, settled once answered or refused. */
+  /** The messages on their way to the server, settled once all are answered or refused. */
   #sending: Promise<unknown> = Promise.resolve()
 
   constructor(
@@ -215,7 +215,7 @@ export class Chat {
     }
 
     const answer = this.api.post<ChatMessage>(messagesPath(id), { text })
-    this.#sending = Promise.allSettled([answer])
+    this.#sending = Promise.allSettled([this.#sending, answer])
     this.#receive(await answer)
   }
 

@@ -207,6 +207,7 @@ internal sealed partial class ProfileLinker(
             return new LinkProblem(LinkProblemKind.PasswordUnreadable, name);
         }
 
+        wanted = wanted with { RemoteFolder = await FindKnownAsync(wanted, password, wanted.RemoteFolder, cancellationToken).ConfigureAwait(false) };
         return await SetAsideAsync([name], null, wanted, cancellationToken).ConfigureAwait(false)
             ?? (await JoinAsync(name, wanted, password, pair.First, cancellationToken).ConfigureAwait(false)).Problem;
     }

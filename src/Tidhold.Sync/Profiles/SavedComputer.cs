@@ -42,9 +42,12 @@ internal sealed record SavedFolder(string? Folder, string? RemoteFolder)
         RemoteFolder = RemoteFolder ?? string.Empty,
         ShareLabel = PlainText.Of(ShareLabel ?? string.Empty),
         Files = [.. (Files ?? []).Where(file => !string.IsNullOrEmpty(file))],
-        Excluded = [.. (Excluded ?? []).Where(path => !string.IsNullOrEmpty(path))],
+        Excluded = [.. (Excluded ?? []).Select(path => string.Join('/', (path ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries))).Where(path => path.Length > 0)],
         Filters = [.. (Filters ?? []).Where(filter => filter is { Pattern.Length: > 0 })],
     };
+
+    /// <summary>The filters as this application writes them. Written otherwise, one would be shown and leave nothing out.</summary>
+    public IReadOnlyList<ExclusionFilter> ReadFilters(LocalNames names) => [.. (Filters ?? []).Select(filter => ExclusionFilter.Read(filter.Pattern, filter.IsFolder, names) ?? filter)];
 }
 
 /// <summary>The settings the user changes in the window. Those of the file alone, such as the place of the state, belong to one computer.</summary>
@@ -53,13 +56,17 @@ internal sealed record SavedSettings(string? Language = null, int? MaximumDeleti
     public static SavedSettings Of(SyncSettings settings) =>
         new(settings.Language, settings.MaximumDeletions, settings.MaximumDeletedPercent, settings.UseGraphicsCard, settings.ShowRecentChanges);
 
+    public int? ReadMaximumDeletions() => MaximumDeletions is >= 1 ? MaximumDeletions : null;
+
+    public int? ReadMaximumDeletedPercent() => MaximumDeletedPercent is >= 1 and <= 100 ? MaximumDeletedPercent : null;
+
     /// <summary>The values that can be used, by the name of their setting. A wrong one would keep the application from starting.</summary>
     public IReadOnlyList<(string Name, JsonNode Value)> ReadUsable()
     {
         var found = new List<(string, JsonNode)>();
         Add(nameof(SyncSettings.Language), Language is { } language && new SyncSettings { Language = language }.FindProblem() is null ? JsonValue.Create(language) : null);
-        Add(nameof(SyncSettings.MaximumDeletions), MaximumDeletions is >= 1 and var most ? JsonValue.Create(most) : null);
-        Add(nameof(SyncSettings.MaximumDeletedPercent), MaximumDeletedPercent is >= 1 and <= 100 and var percent ? JsonValue.Create(percent) : null);
+        Add(nameof(SyncSettings.MaximumDeletions), ReadMaximumDeletions() is { } most ? JsonValue.Create(most) : null);
+        Add(nameof(SyncSettings.MaximumDeletedPercent), ReadMaximumDeletedPercent() is { } percent ? JsonValue.Create(percent) : null);
         Add(nameof(SyncSettings.UseGraphicsCard), UseGraphicsCard is { } isUsed ? JsonValue.Create(isUsed) : null);
         Add(nameof(SyncSettings.ShowRecentChanges), ShowRecentChanges is { } isShown ? JsonValue.Create(isShown) : null);
         return found;
