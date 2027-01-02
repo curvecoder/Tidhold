@@ -92,6 +92,8 @@ export class Chat {
   #refusals = 0
   /** The oldest message the page being read comes before, so that a second click reads nothing twice. */
   #earlierThan: number | undefined
+  /** The message on its way to the server, settled once answered or refused. */
+  #sending: Promise<unknown> = Promise.resolve()
 
   constructor(
     private readonly api: ChatApi,
@@ -212,7 +214,9 @@ export class Chat {
       return
     }
 
-    this.#receive(await this.api.post<ChatMessage>(messagesPath(id), { text }))
+    const answer = this.api.post<ChatMessage>(messagesPath(id), { text })
+    this.#sending = Promise.allSettled([answer])
+    this.#receive(await answer)
   }
 
   /** Starts a conversation, or finds the one already held with the same single person. */
@@ -266,6 +270,8 @@ export class Chat {
 
   /** Takes the conversation off the list until its next message. The account stays in it (ADR 0036). */
   async hide(id: string): Promise<void> {
+    // A message that reached the server after this choice would show the conversation again.
+    await this.#sending
     await this.api.post(`${conversationsPath}/${id}/hide`)
     this.#drop(id)
     await this.loadHidden()
@@ -306,6 +312,12 @@ export class Chat {
 
     const known = this.conversations.find((conversation) => conversation.id === message.conversationId)
     if (known === undefined) {
+      // Told late: the conversation was hidden after this message.
+      const last = this.hidden.find((conversation) => conversation.id === message.conversationId)?.lastMessage?.id
+      if (last !== undefined && message.id <= last) {
+        return
+      }
+
       // A conversation someone else just started, or one this account hid: the list does not have it. A new message shows a
       // hidden conversation again (ADR 0036), so it leaves the hidden ones.
       this.hidden = this.hidden.filter((conversation) => conversation.id !== message.conversationId)

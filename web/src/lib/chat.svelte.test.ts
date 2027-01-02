@@ -187,6 +187,51 @@ describe('Chat', () => {
     expect(chat.hidden.map((conversation) => conversation.id)).toEqual([ana])
   })
 
+  // The server shows a hidden conversation again at its next message: one still on its way would undo the choice.
+  it('hide_WhenAMessageIsStillBeingSent_WaitsForItFirst', async () => {
+    const { api, posted } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => new FakeStream())
+    await chat.start()
+    await chat.open(ana)
+    let answer: (message: ChatMessage) => void = () => undefined
+    vi.mocked(api.post).mockImplementationOnce(() => new Promise<ChatMessage>((done) => (answer = done)))
+    const sent = chat.send('sent')
+
+    const hidden = chat.hide(ana)
+    await Promise.resolve()
+    expect(posted).not.toContain(`/api/chat/conversations/${ana}/hide`)
+    answer(message(99, ana, 'sent', true))
+    await Promise.all([sent, hidden])
+
+    expect(posted).toContain(`/api/chat/conversations/${ana}/hide`)
+    expect(chat.conversations).toEqual([])
+  })
+
+  it('hide_WhenTheMessageBeingSentIsRefused_HidesAllTheSame', async () => {
+    const { api, posted } = scriptedApi([summary(ana, 0)])
+    const chat = new Chat(api, () => new FakeStream())
+    await chat.start()
+    await chat.open(ana)
+    vi.mocked(api.post).mockImplementationOnce(() => Promise.reject(new Error('refused')))
+    const sent = chat.send('sent')
+
+    await Promise.all([expect(sent).rejects.toThrow('refused'), chat.hide(ana)])
+
+    expect(posted).toContain(`/api/chat/conversations/${ana}/hide`)
+  })
+
+  it('stream_WhenTheLastMessageOfAHiddenConversationArrivesLate_KeepsItHidden', async () => {
+    const stream = new FakeStream()
+    const { api } = scriptedApi([summary(team, 0)])
+    const chat = new Chat(api, () => stream)
+    await chat.start()
+    chat.hidden = [{ ...summary(ana, 0), lastMessage: message(5, ana, 'sent', true) }]
+
+    stream.emit('message', JSON.stringify(message(5, ana, 'sent', true)))
+
+    expect(chat.hidden.map((conversation) => conversation.id)).toEqual([ana])
+  })
+
   it('show_WhenTheReaderShowsAHiddenConversation_AsksTheServerAndPutsItBackInTheList', async () => {
     const { api, posted } = scriptedApi([summary(ana, 0)])
     const chat = new Chat(api, () => new FakeStream())
