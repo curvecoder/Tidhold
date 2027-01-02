@@ -353,7 +353,7 @@ internal sealed partial class ProfileLinker(
             }
 
             await ForgetChoicesAsync(name, profile, cancellationToken).ConfigureAwait(false);
-            var account = new SyncProfile(profile.Server, profile.UserName, string.Empty, profile.Computer);
+            var account = new SyncProfile(profile.Server, profile.UserName, string.Empty, profile.Computer) { ComputerId = profile.ComputerId };
             await account.SaveAsync(places.ProfileFile(name), cancellationToken).ConfigureAwait(false);
         }
 

@@ -49,7 +49,7 @@ public sealed partial class ShellViewModel : ObservableObject
         _overview = new OverviewViewModel(host, desk, clock, () => Selected = _reviewLink);
         _folders = new FoldersViewModel(host, desk);
         _settings = new SettingsViewModel(host, desk, updates);
-        _signIn = new SignInViewModel(host, desk);
+        _signIn = new SignInViewModel(host, desk, Show);
         Pages =
         [
             new PageLink(IconKind.Upload, UserText.Of("nav.sync"), _overview),
@@ -63,7 +63,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public IReadOnlyList<PageLink> Pages { get; }
 
-    public bool IsLinked => _host.Profile is not null;
+    public bool IsLinked => _host.Profile is not null && !_signIn.Restore.IsTelling;
 
     public string ServerName => _host.Profile?.Server.Host ?? string.Empty;
 

@@ -456,7 +456,9 @@ A synchronisation client keeps a folder of a computer the same as the account's 
 | `Tidhold:Sync:MaximumPendingUploads` | `20` | Files one account may have half sent at once, between 1 and 10000. Their full size counts against the storage quota from the start. |
 | `Tidhold:Sync:MaximumChoicesPerAccount` | `50` | Computers of one account whose exclusions are kept for its other computers, between 1 and 10000. Beyond it, the one silent for longest is forgotten. |
 | `Tidhold:Sync:MaximumChoicesBytes` | `262144` | Most bytes the exclusions of one computer may take for one folder, between 1024 and 16777216. Longer ones are refused, and the other computers are not offered them. |
-| `Tidhold:Sync:ChoicesRetentionDays` | `365` | Days the exclusions of a computer are kept after its last word, between 1 and 3650. |
+| `Tidhold:Sync:MaximumComputersPerAccount` | `20` | Computers of one account whose linked folders and settings are backed up. From 1 to 1000. Beyond that, the computer silent for longest is forgotten. |
+| `Tidhold:Sync:MaximumComputerBytes` | `1048576` | Largest size, in bytes, of the linked folders and settings of one computer. From 1024 to 16777216. Longer ones are not backed up. |
+| `Tidhold:Sync:ChoicesRetentionDays` | `365` | Days the exclusions, the linked folders and the settings of a computer are kept after its last word, between 1 and 3650. |
 | `Tidhold:Sync:MaximumStreamsPerAccount` | `20` | Computers of one account that may wait for changes at once, between 1 and 1000. More are refused with 429. |
 | `Tidhold:Sync:PendingUploadLifetime` | `3.00:00:00` | Time after its last part when an unfinished upload is deleted. At least one hour. |
 | `Tidhold:Sync:StreamLifetime` | `01:00:00` | Time after which the server ends a stream of changes. The client opens another one at once. Not shorter than `KeepAliveInterval`. |

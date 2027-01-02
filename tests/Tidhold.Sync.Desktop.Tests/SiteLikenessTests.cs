@@ -110,6 +110,6 @@ public sealed partial class SiteLikenessTests
     [GeneratedRegex(@"\{\d", RegexOptions.None, 1000)]
     private static partial Regex Place();
 
-    [GeneratedRegex(@"[""\s](?<key>(nav|overview|folders|state|change|attention|progress|size|signIn|review|settings|problem|tray|waiting)\.[a-zA-Z]+)[""}]", RegexOptions.ExplicitCapture, 1000)]
+    [GeneratedRegex(@"[""\s](?<key>(nav|overview|folders|state|change|attention|progress|size|signIn|restore|review|settings|problem|tray|waiting)\.[a-zA-Z]+)[""}]", RegexOptions.ExplicitCapture, 1000)]
     private static partial Regex Key();
 }

@@ -696,3 +696,13 @@ Only Tidhold Sync changes, the code of the server is the one of 0.21.0. The tag 
 - The filters of the main folder, proposed to a new one, are now told as such.
 - The folder of the settings is refused with its real reason, and so are the folders inside it.
 - Checks: `verify.ps1` green with the Quality Gate PASSED, synchronisation tests green under Linux.
+
+## T94: computers found again (2027-01-01)
+
+- The server keeps one line for each computer (`SyncComputers`, migration `20270101175551`), under `/dav-sync/computers`. Two new settings limit their number and size.
+- The application writes it after each change, unless `KeepComputerInTidhold` is off. The sign-in page links the folders again (ADR 0082).
+- The command line makes no backup.
+- A blind review found eight defects, all corrected with a test when one could show them: an account changed during a backup, a server content with something missing, a path that cannot exist, a page with no way out, a folder below the main one refused, a request that held the window.
+- `Run_WhenTheRestIsLong_StillSendsAndReceivesWhatIsNew` failed once under Linux while the verification was running. Replayed with busy processors: the test gave up after 20 seconds, then closed the database under the runner. The application is not at fault. The limit of the test is now two minutes.
+- Linux tests, alone on the machine: D 242, S 568, E 12, H 133, no failure.
+- Full verification green: 4264 tests, 149 in a browser, Quality Gate PASSED. A path in one test was renamed afterwards, and its class run again.

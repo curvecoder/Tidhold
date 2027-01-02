@@ -17,12 +17,27 @@ public sealed partial class SignInViewModel : ObservableObject
     // The account and the folder whose exclusions were shown: they are asked for once.
     private (string Server, string UserName, string RemoteFolder) _shown;
 
-    internal SignInViewModel(ISyncHost host, IDesk desk)
+    internal SignInViewModel(ISyncHost host, IDesk desk, Action? onContinued = null)
     {
         _host = host;
         _desk = desk;
         Folder = Path.Combine(desk.HomeFolder, "Tidhold");
+        Restore = new RestoreViewModel(host, desk, () => (Server.Trim(), UserName.Trim(), Password.Trim()), () =>
+        {
+            Password = string.Empty;
+            onContinued?.Invoke();
+        });
+        Restore.SearchCommand.PropertyChanged += (_, _) => ConnectCommand.NotifyCanExecuteChanged();
     }
+
+    /// <summary>The way back for a computer that was linked before.</summary>
+    public RestoreViewModel Restore { get; }
+
+    partial void OnServerChanged(string value) => Restore?.ShowAccount();
+
+    partial void OnUserNameChanged(string value) => Restore?.ShowAccount();
+
+    partial void OnPasswordChanged(string value) => Restore?.ShowAccount();
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
@@ -62,7 +77,8 @@ public sealed partial class SignInViewModel : ObservableObject
 
     public bool HasProblem => Problem.Length > 0;
 
-    private bool CanConnect => new[] { Server, UserName, Password, Folder }.All(value => !string.IsNullOrWhiteSpace(value));
+    // Not while the computers are read: their list would open behind the window.
+    private bool CanConnect => !Restore.SearchCommand.IsRunning && new[] { Server, UserName, Password, Folder }.All(value => !string.IsNullOrWhiteSpace(value));
 
     [RelayCommand(CanExecute = nameof(CanConnect))]
     private async Task ConnectAsync(CancellationToken cancellationToken)

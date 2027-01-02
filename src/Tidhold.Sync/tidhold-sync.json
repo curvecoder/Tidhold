@@ -31,6 +31,7 @@
     "UpdateInterval": "1.00:00:00",
     "RecentChanges": 50,
     "ShowRecentChanges": true,
+    "KeepComputerInTidhold": true,
     "TrashDays": 30
   }
 }

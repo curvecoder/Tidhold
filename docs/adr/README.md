@@ -83,3 +83,4 @@
 | [0079](0079-first-synchronisation-and-many-conflicts.md) | The first synchronisation of a folder that holds files, and many conflicts | accepted | 2026-12-31 |
 | [0080](0080-exclusions-known-to-the-other-computers.md) | Exclusions known to the other computers | accepted | 2026-12-31 |
 | [0081](0081-full-listing-read-in-pieces.md) | The full listing of the server never held in memory | accepted | 2027-01-01 |
+| [0082](0082-computers-found-again-after-a-new-installation.md) | Computers found again after a new installation | accepted | 2027-01-01 |

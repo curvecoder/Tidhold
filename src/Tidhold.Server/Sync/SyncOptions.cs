@@ -58,7 +58,13 @@ internal sealed class SyncOptions
     /// <summary>Most bytes the exclusions of one computer may take for one folder. More are refused.</summary>
     public int MaximumChoicesBytes { get; init; } = 256 * 1024;
 
-    /// <summary>Days the exclusions of a computer are kept after its last word.</summary>
+    /// <summary>Computers of one account whose folders and settings are kept. The one silent for longest goes first.</summary>
+    public int MaximumComputersPerAccount { get; init; } = 20;
+
+    /// <summary>Most bytes the folders and settings of one computer may take. More are refused.</summary>
+    public int MaximumComputerBytes { get; init; } = 1024 * 1024;
+
+    /// <summary>Days the exclusions, the folders and the settings of a computer are kept after its last word.</summary>
     public int ChoicesRetentionDays { get; init; } = 365;
 
     /// <summary>Time after its last part when an upload left unfinished is deleted.</summary>

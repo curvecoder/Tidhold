@@ -420,14 +420,33 @@ When the app password was revoked, make another one in Tidhold, then give it wit
 Do not use the application and `tidhold-sync` at the same time for the same account: the second one to start stops and
 says so.
 
-## Keep a copy of the settings
+## Find a reinstalled computer again
 
-Your linked folders, exclusions and settings are in `%APPDATA%\tidhold-sync` on Windows and `~/.config/tidhold-sync` on
-Linux. Copy that folder elsewhere to keep a record of them. Tidhold Sync refuses to synchronise it directly, because an old
-version could replace the settings in use.
+The application backs up your linked folders, your exclusions and the settings of the window in your Tidhold account, after
+each change. It never sends the password. The date of the last backup is in the **Settings**, under **Back up this computer
+in Tidhold**. Clear that box to stop: the existing backup is then deleted.
 
-This copy is not enough to bring back a computer that was reinstalled: link your folders again. Your exclusions are then
-offered to you for as long as Tidhold keeps them, one year by default.
+To take everything back after a new installation:
+
+1. Install Tidhold Sync, then give the server, your user name and an app password.
+2. Select **Find a backed up computer** and choose the computer.
+3. Check where each folder goes. Clear those you do not want.
+4. Select **Link these folders**.
+
+![Folders of a backed up computer, ready to be linked](../images/sync/restore.en.png)
+
+Files that are already there are compared with those of Tidhold. Nothing is deleted, and when two versions differ, you keep
+both. If a folder cannot be linked, the others still are, and the application tells you why.
+
+You can also take the folders of another computer, even with another system: choose a new place for each of them then. The
+former computer does not change.
+
+- Tidhold keeps the backup of a computer for one year after its last word, unless your administrator changed that time.
+- An app password limited to one folder does not allow this backup.
+- The `tidhold-sync` command makes no backup.
+
+The folder of the settings itself, `%APPDATA%\tidhold-sync` on Windows and `~/.config/tidhold-sync` on Linux, cannot be
+synchronised: an old version could replace the settings in use.
 
 ## Uninstall
 

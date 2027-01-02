@@ -58,6 +58,8 @@ internal sealed partial class SyncHost
             {
                 await ExchangeChoicesAsync(name).ConfigureAwait(true);
             }
+
+            await SaveComputerAsync().ConfigureAwait(true);
         }
         finally
         {

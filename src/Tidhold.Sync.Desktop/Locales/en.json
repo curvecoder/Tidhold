@@ -85,6 +85,31 @@
     "gigabytes": "{0} GB",
     "terabytes": "{0} TB"
   },
+  "restore": {
+    "open": "Find a backed up computer",
+    "openDetail": "After a new installation, for example. Fill in the three fields above first. You can then take back the linked folders, the exclusions and the settings.",
+    "title": "Backed up computers",
+    "seen": "Linked folders: {0}. Backed up on {1:g}.",
+    "none": "No computer is backed up for this account.",
+    "unknown": "This server does not back up computers, or your app password only opens one folder.",
+    "folders": "Folders to link",
+    "foldersDetail": "Check where each folder goes on this computer. Files that are already there are compared with those of Tidhold, and nothing is deleted.",
+    "allFiles": "All your files in Tidhold",
+    "wasAt": "Location on {0}: {1}",
+    "excluded": "Exclusions: {0}",
+    "settings": "Take the settings too",
+    "settingsDetail": "You are asked first above {0} deletions, or {1}% of a folder.",
+    "restore": "Link these folders",
+    "cancel": "Cancel",
+    "forget": "Forget this computer",
+    "confirm": "Delete the backup of this computer? Its files do not change.",
+    "keep": "Keep",
+    "forgetNow": "Delete",
+    "left": "Folders that are not linked",
+    "reason": "{0}: {1}",
+    "leftDetail": "The other folders are linked. You can add these from the Folders page.",
+    "continue": "Continue"
+  },
   "signIn": {
     "others": "Your other computers already have exclusions",
     "othersDetail": "Those that stay ticked are used here too. Then click Link again. You can change them later in Folders.",
@@ -195,6 +220,11 @@
     "readOnly": "Changed or added here, in a share you can only read. It stays on this computer."
   },
   "settings": {
+    "keepComputer": "Back up this computer in Tidhold",
+    "keepComputerDetail": "Its linked folders, exclusions and settings, to find them again after a new installation. The password is never sent.",
+    "savedAt": "Last backup: {0:g}.",
+    "notSaved": "The last backup failed. The application tries again regularly.",
+    "notForgotten": "The backup could not be deleted yet. The application tries again regularly.",
     "savedForNextStart": "Saved. It applies the next time Tidhold Sync starts.",
     "graphicsCard": "Draw the window with the graphics card",
     "graphicsCardDetail": "To try if the window is slow. The application then takes about twice as much memory. Applies at the next start.",

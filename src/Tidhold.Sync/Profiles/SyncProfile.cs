@@ -49,6 +49,9 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
     /// <summary>Patterns of the files and folders the user leaves out, wherever they are (ADR 0069).</summary>
     public IReadOnlyList<ExclusionFilter> Filters { get; init; } = [];
 
+    /// <summary>Under which number Tidhold keeps this computer, in the main link alone (ADR 0082). Empty until it does.</summary>
+    public Guid ComputerId { get; init; }
+
     /// <summary>Under which number the other computers of the account find what this link leaves out (ADR 0080). Empty until it is told.</summary>
     public Guid ChoicesId { get; init; }
 
@@ -100,7 +103,8 @@ internal sealed record SyncProfile(Uri Server, string UserName, string Folder, s
     /// <param name="isForFiles">Whether only some files of it are synchronised. The rest is then never read.</param>
     public static (string? Folder, LinkProblem? Problem) ReadFolder(string text, SyncPlaces places, bool isForFiles = false)
     {
-        if (string.IsNullOrWhiteSpace(text))
+        // No system has a path with that letter, and reading one would throw.
+        if (string.IsNullOrWhiteSpace(text) || text.Contains('\0', StringComparison.Ordinal))
         {
             return (null, new LinkProblem(LinkProblemKind.FolderMissing));
         }

@@ -117,6 +117,9 @@ internal sealed record SyncSettings
     /// <summary>Whether the first page of the application shows them.</summary>
     public bool ShowRecentChanges { get; init; } = true;
 
+    /// <summary>Whether Tidhold keeps the linked folders and the settings of this computer, to find them again (ADR 0082).</summary>
+    public bool KeepComputerInTidhold { get; init; } = true;
+
     /// <summary>Days the files replaced or deleted by the synchronisation stay in the trash of the folder.</summary>
     public int TrashDays { get; init; } = 30;
 

@@ -98,6 +98,17 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool UsesGraphicsCard { get; set; }
 
+    /// <summary>Whether Tidhold keeps the folders and settings of this computer.</summary>
+    [ObservableProperty]
+    public partial bool KeepsComputer { get; set; }
+
+    /// <summary>When it last did, or that it could not. Empty before the first try.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSaved))]
+    public partial string Saved { get; private set; } = string.Empty;
+
+    public bool HasSaved => Saved.Length > 0;
+
     private bool HasPassword => !string.IsNullOrWhiteSpace(Password);
 
     internal void ShowUpdate()
@@ -120,6 +131,19 @@ public sealed partial class SettingsViewModel : ObservableObject
             UsesGraphicsCard = _host.Settings.UseGraphicsCard;
         }
 
+        if (!KeepComputerCommand.IsRunning)
+        {
+            KeepsComputer = _host.Settings.KeepComputerInTidhold;
+        }
+
+        Saved = (_host.Settings.KeepComputerInTidhold, _host.IsSaved, _host.SavedAt) switch
+        {
+            (true, false, _) => UserText.Of("settings.notSaved"),
+            (false, false, _) => UserText.Of("settings.notForgotten"),
+            (true, true, { } at) => UserText.Of("settings.savedAt", at.LocalDateTime),
+            _ => string.Empty,
+        };
+
         if (_host.Profile is { } profile)
         {
             (Server, Account) = (profile.Server.Host, profile.UserName);
@@ -131,6 +155,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (value != _host.Settings.UseGraphicsCard)
         {
             UseGraphicsCardCommand.Execute(value);
+        }
+    }
+
+    partial void OnKeepsComputerChanged(bool value)
+    {
+        if (value != _host.Settings.KeepComputerInTidhold)
+        {
+            KeepComputerCommand.Execute(value);
         }
     }
 
@@ -163,6 +195,19 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         // The box shows what was kept, also when the file could not be written.
         UsesGraphicsCard = _host.Settings.UseGraphicsCard;
+    }
+
+    [RelayCommand]
+    private async Task KeepComputerAsync(bool isKept)
+    {
+        // As for the graphics card: the box must not stay on a value that was not kept.
+        await Task.Yield();
+        await TryAsync(async () =>
+        {
+            await _host.KeepComputerAsync(isKept).ConfigureAwait(true);
+            return null;
+        }, "settings.saved").ConfigureAwait(true);
+        KeepsComputer = _host.Settings.KeepComputerInTidhold;
     }
 
     [RelayCommand(CanExecute = nameof(HasPassword))]

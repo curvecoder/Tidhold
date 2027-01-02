@@ -211,6 +211,22 @@ public static class SampleData
         }
     }
 
+    /// <summary>While the folders of a computer that was installed anew are found again.</summary>
+    public static ShellViewModel RestoreShell
+    {
+        get
+        {
+            var shell = ShellOf(new SampleHost { Profile = null });
+            if (shell.Page is SignInViewModel page)
+            {
+                (page.Server, page.UserName, page.Password) = ("cloud.example.org", "camille", "sample");
+                page.Restore.SearchCommand.Execute(null);
+            }
+
+            return shell;
+        }
+    }
+
     /// <summary>While another computer leaves out more.</summary>
     public static ShellViewModel OfferShell
     {

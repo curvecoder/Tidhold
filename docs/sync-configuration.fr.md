@@ -60,6 +60,7 @@ cause.
 | `UpdateInterval` | `1.00:00:00` | Temps entre deux recherches de mise à jour. D'une heure à 24 jours. |
 | `RecentChanges` | `50` | Nombre de changements récents affichés sur la première page de l'application. Minimum : 1. |
 | `ShowRecentChanges` | `true` | Affiche les changements récents sur la première page de l'application. Le bouton de cette page change ce réglage. |
+| `KeepComputerInTidhold` | `true` | Sauvegarde dans Tidhold les dossiers reliés, les exclusions et les réglages de cet ordinateur, sans le mot de passe. Si vous le désactivez, la sauvegarde existante est effacée. Une case des réglages change ce choix. Seule l'application fait cette sauvegarde, pas la commande. |
 | `TrashDays` | `30` | Nombre de jours pendant lesquels un fichier remplacé ou supprimé reste dans la corbeille du dossier synchronisé. Minimum : 1. |
 
 Si Tidhold Sync fonctionne comme un service, son utilisateur n'a peut-être pas de dossier personnel. Dans ce cas,

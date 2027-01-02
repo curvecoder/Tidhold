@@ -284,6 +284,8 @@ Tidhold:Sync:KeepAliveInterval
 Tidhold:Sync:MaximumChangesPerAnswer
 Tidhold:Sync:MaximumChoicesBytes
 Tidhold:Sync:MaximumChoicesPerAccount
+Tidhold:Sync:MaximumComputerBytes
+Tidhold:Sync:MaximumComputersPerAccount
 Tidhold:Sync:MaximumConcurrentListings
 Tidhold:Sync:MaximumJournalLines
 Tidhold:Sync:MaximumPartBytes

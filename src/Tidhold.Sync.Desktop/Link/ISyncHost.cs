@@ -44,6 +44,25 @@ internal interface ISyncHost
     /// </summary>
     Task<IReadOnlyList<ComputerChoices>?> ReadChoicesAsync(string remoteFolder, Guid? share, CancellationToken cancellationToken);
 
+    /// <summary>When Tidhold last kept the folders and settings of this computer, or null.</summary>
+    DateTimeOffset? SavedAt { get; }
+
+    /// <summary>Whether the last try succeeded, or null before it.</summary>
+    bool? IsSaved { get; }
+
+    /// <summary>Keeps whether Tidhold keeps them. Otherwise, it forgets them.</summary>
+    Task KeepComputerAsync(bool isKept);
+
+    /// <summary>The computers of an account Tidhold keeps, before it is linked here. Null when the server cannot tell.</summary>
+    Task<(IReadOnlyList<SavedComputer>? Computers, LinkProblem? Problem)> ReadComputersAsync(string server, string userName, string password, CancellationToken cancellationToken);
+
+    /// <summary>Has Tidhold forget one of them.</summary>
+    Task ForgetComputerAsync(string server, string userName, string password, Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Links the folders of such a computer, and takes its settings when they are given.</summary>
+    /// <returns>Why the account cannot be used, or the folders that could not be linked.</returns>
+    Task<(LinkProblem? Problem, IReadOnlyList<NotRestored> Left)> RestoreAsync(string server, string userName, string password, IReadOnlyList<SavedFolder> folders, SavedSettings? settings, CancellationToken cancellationToken);
+
     /// <summary>Keeps what the user decided about the other computers.</summary>
     /// <param name="link">Name of the link.</param>
     /// <param name="seenAt">The last change the user looked at.</param>

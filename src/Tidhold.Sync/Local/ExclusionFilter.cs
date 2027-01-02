@@ -124,8 +124,8 @@ internal sealed record ExclusionFilter(bool IsFolder, string Pattern)
         return filters.Any(filter => (kind == EntryKind.Unavailable || filter.IsFolder == (kind == EntryKind.Folder)) && (filter.Matches(path, depth) || (original is not null && filter.Matches(original, depth))));
     }
 
-    // The names of the pattern, from the top, or its only one.
-    private readonly string[] _names = Pattern.TrimStart('/').Split('/');
+    // The names of the pattern, from the top, or its only one. A server may leave the pattern out: who reads it drops the filter.
+    private readonly string[] _names = Pattern?.TrimStart('/').Split('/') ?? [];
 
     private bool Matches(string path, int depth)
     {

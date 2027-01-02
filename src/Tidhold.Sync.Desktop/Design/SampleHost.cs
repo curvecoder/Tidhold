@@ -175,6 +175,63 @@ internal sealed class SampleHost : ISyncHost, IDesk, IAppUpdates
         return Task.CompletedTask;
     }
 
+    public DateTimeOffset? SavedAt { get; init; } = Now;
+
+    public bool? IsSaved { get; init; } = true;
+
+    public Task KeepComputerAsync(bool isKept)
+    {
+        Settings = new SyncSettings { KeepComputerInTidhold = isKept };
+        return Task.CompletedTask;
+    }
+
+    /// <summary>A computer of the family before it was installed anew.</summary>
+    public static SavedComputer FormerComputer { get; } = new(
+        new Guid(3, 0, 0, new byte[8]), "PC-BUREAU", Now,
+        [
+            new SavedFolder(Home("Tidhold"), string.Empty) { Excluded = ["Archives"] },
+            new SavedFolder(OtherDisk("Photos"), "Photos") { Excluded = ["Brouillons"], Filters = [new ExclusionFilter(IsFolder: false, "*.tmp")] },
+        ],
+        new SavedSettings("fr", 200, 30, UseGraphicsCard: false, ShowRecentChanges: true));
+
+    /// <summary>The computers Tidhold keeps, or null when the server cannot tell.</summary>
+    public IReadOnlyList<SavedComputer>? Computers { get; set; } = [FormerComputer];
+
+    /// <summary>What the server waits for before it tells them.</summary>
+    public Task Reading { get; init; } = Task.CompletedTask;
+
+    public async Task<(IReadOnlyList<SavedComputer>? Computers, LinkProblem? Problem)> ReadComputersAsync(string server, string userName, string password, CancellationToken cancellationToken)
+    {
+        await Reading.ConfigureAwait(true);
+        return (Computers, null);
+    }
+
+    /// <summary>What goes wrong while the folders are linked, or null.</summary>
+    public Exception? RestoreFailure { get; init; }
+
+    /// <summary>The computer Tidhold was asked to forget.</summary>
+    public Guid? Forgotten { get; private set; }
+
+    public Task ForgetComputerAsync(string server, string userName, string password, Guid id, CancellationToken cancellationToken)
+    {
+        Forgotten = id;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The folders that were linked again, and the settings taken with them.</summary>
+    public (IReadOnlyList<SavedFolder> Folders, SavedSettings? Settings)? Restored { get; private set; }
+
+    /// <summary>Those that could not be.</summary>
+    public IReadOnlyList<NotRestored> NotRestored { get; init; } = [];
+
+    public Task<(LinkProblem? Problem, IReadOnlyList<NotRestored> Left)> RestoreAsync(string server, string userName, string password, IReadOnlyList<SavedFolder> folders, SavedSettings? settings, CancellationToken cancellationToken)
+    {
+        Restored = (folders, settings);
+        return RestoreFailure is { } failure
+            ? Task.FromException<(LinkProblem?, IReadOnlyList<NotRestored>)>(failure)
+            : Task.FromResult<(LinkProblem?, IReadOnlyList<NotRestored>)>((null, NotRestored));
+    }
+
     /// <summary>The conflicts that were ended at once.</summary>
     public (string Link, IReadOnlyList<string> Paths, ConflictChoice Choice)? Ended { get; private set; }
 

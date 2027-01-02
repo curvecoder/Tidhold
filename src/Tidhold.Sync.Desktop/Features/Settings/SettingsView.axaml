@@ -47,6 +47,15 @@
                         </CheckBox>
                     </Border>
                     <Border Classes="row">
+                        <CheckBox IsChecked="{Binding KeepsComputer}" IsEnabled="{Binding !KeepComputerCommand.IsRunning}" AutomationProperties.Name="{DynamicResource settings.keepComputer}" AutomationProperties.HelpText="{DynamicResource settings.keepComputerDetail}">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource settings.keepComputer}" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Classes="muted small" Text="{DynamicResource settings.keepComputerDetail}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Classes="muted small" IsVisible="{Binding HasSaved}" Text="{Binding Saved}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                        </CheckBox>
+                    </Border>
+                    <Border Classes="row">
                         <Grid ColumnDefinitions="200,Auto">
                             <TextBlock Classes="secondary" Text="{DynamicResource settings.language}" VerticalAlignment="Center" />
                             <ComboBox Grid.Column="1" MinWidth="200" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name, DataType=settings:LanguageChoice}"

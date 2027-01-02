@@ -85,6 +85,31 @@
     "gigabytes": "{0} Go",
     "terabytes": "{0} To"
   },
+  "restore": {
+    "open": "Retrouver un ordinateur sauvegardé",
+    "openDetail": "Après une réinstallation, par exemple. Renseignez d'abord les trois champs ci-dessus. Vous pourrez reprendre les dossiers reliés, les exclusions et les réglages.",
+    "title": "Ordinateurs sauvegardés",
+    "seen": "Dossiers reliés : {0}. Sauvegarde du {1:g}.",
+    "none": "Aucun ordinateur n'est sauvegardé pour ce compte.",
+    "unknown": "Ce serveur ne sauvegarde pas les ordinateurs, ou votre mot de passe d'application ne donne accès qu'à un seul dossier.",
+    "folders": "Dossiers à relier",
+    "foldersDetail": "Vérifiez où va chaque dossier sur cet ordinateur. Les fichiers déjà présents sont comparés à ceux de Tidhold et rien n'est supprimé.",
+    "allFiles": "Tous vos fichiers Tidhold",
+    "wasAt": "Emplacement sur {0} : {1}",
+    "excluded": "Exclusions : {0}",
+    "settings": "Reprendre aussi les réglages",
+    "settingsDetail": "Confirmation demandée au-delà de {0} suppressions ou de {1} % d'un dossier.",
+    "restore": "Relier ces dossiers",
+    "cancel": "Annuler",
+    "forget": "Oublier cet ordinateur",
+    "confirm": "Effacer la sauvegarde de cet ordinateur ? Ses fichiers ne changent pas.",
+    "keep": "Garder",
+    "forgetNow": "Effacer",
+    "left": "Dossiers non reliés",
+    "reason": "{0} : {1}",
+    "leftDetail": "Les autres dossiers sont reliés. Vous pourrez ajouter ceux-ci depuis la page Dossiers.",
+    "continue": "Continuer"
+  },
   "signIn": {
     "others": "Vos autres ordinateurs ont déjà des exclusions",
     "othersDetail": "Celles qui restent cochées seront reprises ici. Cliquez ensuite de nouveau sur Relier. Vous pourrez les modifier plus tard dans Dossiers.",
@@ -195,6 +220,11 @@
     "readOnly": "Modifié ou ajouté ici, dans un partage en lecture seule. Le fichier reste sur cet ordinateur."
   },
   "settings": {
+    "keepComputer": "Sauvegarder cet ordinateur dans Tidhold",
+    "keepComputerDetail": "Ses dossiers reliés, ses exclusions et ses réglages, pour les retrouver après une réinstallation. Le mot de passe n'est jamais envoyé.",
+    "savedAt": "Dernière sauvegarde : {0:g}.",
+    "notSaved": "La dernière sauvegarde a échoué. L'application réessaie régulièrement.",
+    "notForgotten": "La sauvegarde n'a pas encore pu être effacée. L'application réessaie régulièrement.",
     "savedForNextStart": "Enregistré. Pris en compte au prochain démarrage de Tidhold Sync.",
     "graphicsCard": "Afficher la fenêtre avec la carte graphique",
     "graphicsCardDetail": "À essayer si la fenêtre est lente. L'application occupe alors environ deux fois plus de mémoire. Pris en compte au prochain démarrage.",

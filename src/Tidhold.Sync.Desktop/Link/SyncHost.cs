@@ -435,6 +435,7 @@ internal sealed partial class SyncHost(SyncPlaces usual, Func<SyncSettings, Uri,
         if (await Linker.LoadAsync(MainLink, cancellationToken).ConfigureAwait(true) is not { } main)
         {
             (_links, _account) = ([], null);
+            (SavedAt, IsSaved) = (null, null);
             return;
         }
 

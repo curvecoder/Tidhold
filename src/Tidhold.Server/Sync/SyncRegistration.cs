@@ -25,6 +25,8 @@ internal static class SyncRegistration
             .Validate(options => options.MaximumPendingUploads is >= 1 and <= 10000, $"The setting {section}:MaximumPendingUploads must be between 1 and 10000.")
             .Validate(options => options.MaximumChoicesPerAccount is >= 1 and <= 10000, $"The setting {section}:MaximumChoicesPerAccount must be between 1 and 10000.")
             .Validate(options => options.MaximumChoicesBytes is >= 1024 and <= 16777216, $"The setting {section}:MaximumChoicesBytes must be between 1024 and 16777216.")
+            .Validate(options => options.MaximumComputersPerAccount is >= 1 and <= 1000, $"The setting {section}:MaximumComputersPerAccount must be between 1 and 1000.")
+            .Validate(options => options.MaximumComputerBytes is >= 1024 and <= 16777216, $"The setting {section}:MaximumComputerBytes must be between 1024 and 16777216.")
             .Validate(options => options.ChoicesRetentionDays is >= 1 and <= 3650, $"The setting {section}:ChoicesRetentionDays must be between 1 and 3650.")
             .Validate(options => options.PendingUploadLifetime >= SyncOptions.MinimumPendingUploadLifetime, $"The setting {section}:PendingUploadLifetime must be at least one hour.")
             .ValidateOnStart();
@@ -55,6 +57,12 @@ internal static class SyncRegistration
         group.MapGet("/shares", SyncShareEndpoints.ListAsync).AddEndpointFilter(DavFolderLimit.RefuseSharesAsync);
         MapReading(group.MapGroup(SyncShareEndpoints.Route).AddEndpointFilter(DavFolderLimit.RefuseSharesAsync).AddEndpointFilter(SyncShareEndpoints.OpenAsync), services);
 
+        // They name folders a limited app password must not know.
+        var computers = group.MapGroup("/computers").AddEndpointFilter(DavFolderLimit.RefuseSharesAsync);
+        computers.MapGet(string.Empty, SyncComputerEndpoints.ListAsync);
+        computers.MapPut("/{id:guid}", SyncComputerEndpoints.WriteAsync).WithMetadata(new JsonSizeLimit(services, options => options.MaximumComputerBytes));
+        computers.MapDelete("/{id:guid}", SyncComputerEndpoints.ForgetAsync);
+
         // For the account's own files only: unfinished uploads count against the owner, whose places a guest could use up.
         group.MapPost("/uploads", PartialUploadEndpoints.BeginAsync);
         group.MapGet("/uploads/{id:guid}", PartialUploadEndpoints.StateAsync);
@@ -74,7 +82,7 @@ internal static class SyncRegistration
 
         // Also for who may only read a share: it writes what this account leaves out of it, and changes none of its files.
         group.MapGet("/choices", SyncChoicesEndpoints.ListAsync);
-        group.MapPut("/choices/{id:guid}", SyncChoicesEndpoints.WriteAsync).WithMetadata(new ChoicesSizeLimit(services));
+        group.MapPut("/choices/{id:guid}", SyncChoicesEndpoints.WriteAsync).WithMetadata(new JsonSizeLimit(services, options => options.MaximumChoicesBytes));
         group.MapDelete("/choices/{id:guid}", SyncChoicesEndpoints.ForgetAsync);
     }
 
@@ -103,11 +111,11 @@ internal static class SyncRegistration
         public long? MaxRequestBodySize => services.GetRequiredService<IOptions<SyncOptions>>().Value.MaximumPartBytes;
     }
 
-    /// <summary>Refuses exclusions that are far too long before they are read. JSON may write a letter with six.</summary>
-    private sealed class ChoicesSizeLimit(IServiceProvider services) : IRequestSizeLimitMetadata
+    /// <summary>Refuses a text that is far too long before it is read. JSON may write a letter with six.</summary>
+    private sealed class JsonSizeLimit(IServiceProvider services, Func<SyncOptions, int> read) : IRequestSizeLimitMetadata
     {
         private const int LongestEscape = 6;
 
-        public long? MaxRequestBodySize => (long)services.GetRequiredService<IOptions<SyncOptions>>().Value.MaximumChoicesBytes * LongestEscape;
+        public long? MaxRequestBodySize => (long)read(services.GetRequiredService<IOptions<SyncOptions>>().Value) * LongestEscape;
     }
 }

@@ -1521,6 +1521,36 @@ namespace Tidhold.Server.Data.Migrations
                     b.ToTable("SyncChoices", (string)null);
                 });
 
+            modelBuilder.Entity("Tidhold.Server.Sync.SyncComputer", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ChangedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SeenAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId", "Id");
+
+                    b.HasIndex("SeenAt");
+
+                    b.ToTable("SyncComputers", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Tidhold.Server.Data.TidholdRole", null)
@@ -1937,6 +1967,15 @@ namespace Tidhold.Server.Data.Migrations
                 });
 
             modelBuilder.Entity("Tidhold.Server.Sync.SyncChoices", b =>
+                {
+                    b.HasOne("Tidhold.Server.Data.TidholdUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Tidhold.Server.Sync.SyncComputer", b =>
                 {
                     b.HasOne("Tidhold.Server.Data.TidholdUser", null)
                         .WithMany()

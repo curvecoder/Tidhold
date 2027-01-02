@@ -412,7 +412,9 @@ public sealed class SyncRunnerTests
     private static async Task UntilAsync(Func<bool> isTrue)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        limit.CancelAfter(TimeSpan.FromSeconds(20));
+
+        // Only a runner that never gets there reaches it: on a busy computer, twenty seconds were not enough for 300 files.
+        limit.CancelAfter(TimeSpan.FromMinutes(2));
         while (!isTrue())
         {
             await Task.Delay(20, limit.Token);

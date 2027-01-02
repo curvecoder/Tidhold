@@ -573,7 +573,9 @@ complète.
 | `Tidhold:Sync:MaximumPendingUploads` | `20` | Nombre de fichiers qu'un compte peut avoir en cours d'envoi. De 1 à 10000. Dès le début d'un envoi, la taille complète du fichier est réservée dans le quota. |
 | `Tidhold:Sync:MaximumChoicesPerAccount` | `50` | Nombre d'ordinateurs d'un même compte dont les exclusions sont gardées pour les autres. De 1 à 10000. Au-delà, l'ordinateur silencieux depuis le plus longtemps est oublié. |
 | `Tidhold:Sync:MaximumChoicesBytes` | `262144` | Taille maximale, en octets, des exclusions d'un ordinateur pour un dossier. De 1024 à 16777216. Une liste plus longue est refusée et n'est pas proposée aux autres ordinateurs. |
-| `Tidhold:Sync:ChoicesRetentionDays` | `365` | Nombre de jours pendant lesquels les exclusions d'un ordinateur sont gardées après son dernier signe de vie. De 1 à 3650. |
+| `Tidhold:Sync:MaximumComputersPerAccount` | `20` | Nombre d'ordinateurs d'un même compte dont les dossiers reliés et les réglages sont sauvegardés. De 1 à 1000. Au-delà, l'ordinateur silencieux depuis le plus longtemps est oublié. |
+| `Tidhold:Sync:MaximumComputerBytes` | `1048576` | Taille maximale, en octets, des dossiers reliés et des réglages d'un ordinateur. De 1024 à 16777216. Au-delà, ils ne sont pas sauvegardés. |
+| `Tidhold:Sync:ChoicesRetentionDays` | `365` | Nombre de jours pendant lesquels les exclusions, les dossiers reliés et les réglages d'un ordinateur sont gardés après son dernier signe de vie. De 1 à 3650. |
 | `Tidhold:Sync:MaximumStreamsPerAccount` | `20` | Nombre d'ordinateurs d'un même compte qui peuvent attendre les changements en même temps. De 1 à 1000. Au-delà, le serveur répond 429. |
 | `Tidhold:Sync:PendingUploadLifetime` | `3.00:00:00` | Temps après lequel un envoi inachevé est supprimé, à partir de la dernière partie reçue. Minimum : une heure. |
 | `Tidhold:Sync:StreamLifetime` | `01:00:00` | Temps après lequel le serveur ferme un flux de changements. Le client en rouvre un aussitôt. Ne peut pas être inférieur à `KeepAliveInterval`. |

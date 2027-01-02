@@ -14,7 +14,7 @@ using Tidhold.Sync.State;
 namespace Tidhold.Sync.Remote;
 
 /// <summary>Talks to a Tidhold server with an app password (ADR 0059).</summary>
-internal sealed class HttpSyncServer : ISyncServer, IDisposable
+internal sealed partial class HttpSyncServer : ISyncServer, IDisposable
 {
     private const string DateHeader = "Tidhold-Modified-At";
     private const string DigestHeader = "Tidhold-Sha256";

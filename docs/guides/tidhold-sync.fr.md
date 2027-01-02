@@ -445,14 +445,35 @@ Si le mot de passe d'application a été révoqué, créez-en un autre dans Tidh
 N'utilisez pas l'application et `tidhold-sync` en même temps sur le même compte : le second qui démarre s'arrête et le
 signale.
 
-## Conserver une copie des réglages
+## Retrouver un ordinateur réinstallé
 
-Vos dossiers reliés, vos exclusions et vos réglages sont dans `%APPDATA%\tidhold-sync` sous Windows et dans
-`~/.config/tidhold-sync` sous Linux. Copiez ce dossier ailleurs pour en garder une trace. Tidhold Sync refuse de le
-synchroniser directement, car une ancienne version pourrait remplacer les réglages en cours.
+L'application sauvegarde dans votre compte Tidhold vos dossiers reliés, vos exclusions et les réglages de la fenêtre, après
+chaque changement. Elle n'envoie jamais le mot de passe. La date de la dernière sauvegarde est affichée dans les
+**Réglages**, sous **Sauvegarder cet ordinateur dans Tidhold**. Décochez cette case pour arrêter : la sauvegarde existante
+est alors effacée.
 
-Cette copie ne suffit pas pour remettre en route un ordinateur réinstallé : reliez de nouveau vos dossiers. Vos exclusions
-vous sont alors proposées, tant que Tidhold les garde, un an par défaut.
+Pour tout reprendre après une réinstallation :
+
+1. Installez Tidhold Sync, puis indiquez le serveur, votre nom d'utilisateur et un mot de passe d'application.
+2. Cliquez sur **Retrouver un ordinateur sauvegardé** et choisissez l'ordinateur.
+3. Vérifiez où va chaque dossier. Décochez ceux que vous ne voulez pas.
+4. Cliquez sur **Relier ces dossiers**.
+
+![Dossiers d'un ordinateur sauvegardé, prêts à être reliés](../images/sync/restore.fr.png)
+
+Les fichiers déjà présents sont comparés à ceux de Tidhold. Rien n'est supprimé, et si deux versions diffèrent, vous gardez
+les deux. Si un dossier ne peut pas être relié, les autres le sont quand même et l'application vous dit pourquoi.
+
+Vous pouvez aussi reprendre les dossiers d'un autre ordinateur, même s'il n'a pas le même système : choisissez alors un
+nouvel emplacement pour chacun. L'ancien ordinateur n'est pas modifié.
+
+- Tidhold garde la sauvegarde d'un ordinateur pendant un an après son dernier signe de vie, sauf si votre administrateur a
+  changé cette durée.
+- Un mot de passe d'application limité à un dossier ne permet pas cette sauvegarde.
+- La commande `tidhold-sync` ne fait pas de sauvegarde.
+
+Le dossier des réglages lui-même, `%APPDATA%\tidhold-sync` sous Windows et `~/.config/tidhold-sync` sous Linux, ne peut pas
+être synchronisé : une ancienne version pourrait remplacer les réglages en cours.
 
 ## Désinstaller
 
