@@ -20,11 +20,13 @@ namespace Tidhold.Sync.Desktop.Features.Overview;
 /// <param name="Time">When, as the user reads a time.</param>
 public sealed record ChangeRow(string Name, string Folder, IconKind Icon, IconKind ChangeIcon, string Change, string Time)
 {
-    public string Extension => Icon == IconKind.Folder ? string.Empty : Path.GetExtension(Name).TrimStart('.');
+    public string Extension => Icon == IconKind.Folder ? string.Empty : System.IO.Path.GetExtension(Name).TrimStart('.');
 
     public bool HasExtension => Extension.Length > 0;
 
     public bool HasFolder => Folder.Length > 0;
+
+    public string Path => HasFolder ? $"{Folder}/{Name}" : Name;
 }
 
 /// <summary>The first page: whether the files are up to date, what waits for the user, and the last changes.</summary>

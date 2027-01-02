@@ -123,12 +123,15 @@
                             <DataTemplate DataType="overview:ChangeRow">
                                 <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="16,0" MinHeight="56">
                                     <Grid ColumnDefinitions="*,190,90" ColumnSpacing="12">
-                                        <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
-                                            <icons:SiteIcon Kind="{Binding Icon}" Width="24" Height="24" Margin="8,0" />
-                                            <TextBlock Grid.Column="1" Classes="strong" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                            <Border Grid.Column="2" Classes="label-tag" IsVisible="{Binding HasExtension}"><TextBlock Text="{Binding Extension}" /></Border>
-                                            <TextBlock Grid.Column="3" Classes="muted small" Text="{Binding Folder}" IsVisible="{Binding HasFolder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        </Grid>
+                                        <!-- A long name is cut before its extension, and the folder takes what is left. The tip tells the whole path. -->
+                                        <DockPanel VerticalAlignment="Center" ToolTip.Tip="{Binding Path}" Background="Transparent">
+                                            <icons:SiteIcon DockPanel.Dock="Left" Kind="{Binding Icon}" Width="24" Height="24" Margin="8,0,20,0" />
+                                            <Grid DockPanel.Dock="Left" ColumnDefinitions="*,Auto" ColumnSpacing="12" VerticalAlignment="Center">
+                                                <TextBlock Classes="strong" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                <Border Grid.Column="1" Classes="label-tag" IsVisible="{Binding HasExtension}"><TextBlock Text="{Binding Extension}" /></Border>
+                                            </Grid>
+                                            <TextBlock Classes="muted small" Text="{Binding Folder}" IsVisible="{Binding HasFolder}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <icons:SiteIcon Kind="{Binding ChangeIcon}" Width="16" Height="16" />
                                             <TextBlock Classes="secondary" Text="{Binding Change}" />

@@ -728,3 +728,4 @@ Only Tidhold Sync changes, the code of the server is the one of 0.21.0. The tag 
 - Antigravity read what changed since 0.21.1 and gave twelve findings. Eleven were real and are corrected, with tests. The one about patterns does not happen, and its test stays.
 - The serious one: a folder left aside or refused while a computer was found again would have been downloaded, or sent, with the main folder.
 - The others: settings taken in one write and told when they fail, the account read by the search kept until the end, a list taken from another computer forgotten with its folder, a backup on its way when the user disconnects, and a limit of 256 KB for the backup of one computer.
+- The trial of the real window showed a long file name over the next column of the recent changes. It is cut before its extension now, and the tip tells the whole path.
