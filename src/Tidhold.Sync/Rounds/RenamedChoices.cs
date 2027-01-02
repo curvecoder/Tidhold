@@ -18,10 +18,29 @@ internal sealed class RenamedChoices(SyncFolder folder, IReadOnlyDictionary<stri
 
     /// <summary>
     /// Whether <see cref="Find"/> may find something. The entries that are the same on both sides may be missing here: they
-    /// can only make the answer true too often, never false.
+    /// can only make the answer true too often, never false. A folder that is gone for good must not make it true, or moving
+    /// files to another disk would bring the whole list in memory.
     /// </summary>
-    public bool MayFind(IReadOnlyDictionary<string, LocalEntry> local, IReadOnlyDictionary<string, RemoteEntry> remote) =>
-        Array.Exists(ReadSides(local, remote), side => side.LostAFolder || side.Renamed.Count > 0);
+    /// <param name="local">What the computer holds.</param>
+    /// <param name="remote">What the server holds.</param>
+    /// <param name="leavesOut">Whether entries of folders that are left out are missing here too.</param>
+    /// <param name="leavesOutAChoice">Whether one of these has the last name of a choice.</param>
+    public bool MayFind(IReadOnlyDictionary<string, LocalEntry> local, IReadOnlyDictionary<string, RemoteEntry> remote, bool leavesOut, bool leavesOutAChoice)
+    {
+        var sides = ReadSides(local, remote);
+        var names = new ChoiceNames(folder);
+        return Array.Exists(sides, side => side.Renamed.Any(HoldsAChoice) || (side.LostAFolder && (leavesOutAChoice || side.Entries.Any(entry => names.HasOneOf(entry.Path)))))
+            || MayStandUnread(sides[0], leavesOut);
+    }
+
+    private bool HoldsAChoice((string From, string To) renamed) =>
+        folder.Excluded.Any(path => path.StartsWith(renamed.From + "/", StringComparison.OrdinalIgnoreCase)) || folder.Filters.Any(filter => !filter.IsName && filter.Under(renamed.From, renamed.To) is not null);
+
+    // What FollowUnread looks for: a new folder, where the disk may hold what the user left out of one that is gone.
+    private bool MayStandUnread(Side computer, bool leavesOut) =>
+        computer.LostAFolder
+        && (leavesOut || computer.Entries.Any(entry => entry.Kind == EntryKind.Folder && !agreed.ContainsKey(entry.Path)))
+        && agreed.Any(entry => !computer.Names.Contains(entry.Key) && folder.Excluded.Any(path => path.StartsWith(entry.Key + "/", StringComparison.OrdinalIgnoreCase)));
 
     private Side[] ReadSides(IReadOnlyDictionary<string, LocalEntry> local, IReadOnlyDictionary<string, RemoteEntry> remote) =>
     [

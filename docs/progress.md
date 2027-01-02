@@ -712,3 +712,13 @@ Only Tidhold Sync changes, the code of the server is the one of 0.21.0. The tag 
 - Seen with 14,032 deletions after a large move: the page still told "16 of 16 files", as if it were stuck. About 16 deletions per second, one request each.
 - Memory of 0.21.1 on Windows, at rest, with about 100,000 followed entries: 118 MB of its own (private), 228 MB with the shared libraries of the system. Peak of 469 MB since the start, which included 33,000 deletions. The peak is still to be looked at.
 - Full verification green: 4267 tests, 149 in a browser, Quality Gate PASSED. Not seen yet: the icon in the real window, on Windows and on Linux.
+
+## T96: memory after a large move (2027-01-02)
+
+- Cause of the peak: with an exclusion that is a path, any folder that was gone made the comparison hold both sides whole, in case it only had a new name.
+- It is now held whole only when a renamed folder holds a choice, or when the last name of a choice stands somewhere it may have gone to.
+- Checked against the whole comparison on 108,000 random states where choices are always set: 35,651 light readings, no difference. A rule made wrong on purpose was caught. Two of these series stay in the tests.
+- A blind review gave three states where the rule could be wrong. Two were real and are corrected, each with a test: a file moved into a folder left out under another case, and a choice below what was a file. The third does not happen, and its test stays.
+- Whole application under Linux, 140,000 entries, a third moved away: 146 MB more than at rest with 0.21.1, 67 MB now. Not measured on Windows.
+- Left as it is: this memory is held while the deletions run, and each deletion is one request.
+- Found by the full verification, apart from memory: a conversation hidden right after a message was sent could come back, because the message reached the server after the choice. Hiding now waits for it.

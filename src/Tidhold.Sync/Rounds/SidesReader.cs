@@ -60,7 +60,7 @@ internal sealed class SidesReader(SyncFolder folder, LocalNames names, SyncDatab
 
         AddOtherCases(found, held);
         var marked = NameClashes.Mark(found.Local, found.Remote, found.Agreed, names);
-        if (found.Known.Count > 0 && RenamedChoices.AreNeededBy(folder) && (found.MayHaveMovedIntoLeftOut() || new RenamedChoices(folder, found.Known).MayFind(found.Local, marked)))
+        if (found.Known.Count > 0 && RenamedChoices.AreNeededBy(folder) && (found.MayHaveMovedIntoLeftOut() || new RenamedChoices(folder, found.Known).MayFind(found.Local, marked, found.LeftOut.Count > 0, found.LeavesOutAChoice)))
         {
             return null;
         }

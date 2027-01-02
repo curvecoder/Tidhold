@@ -127,6 +127,9 @@ internal sealed record ExclusionFilter(bool IsFolder, string Pattern)
     // The names of the pattern, from the top, or its only one. A server may leave the pattern out: who reads it drops the filter.
     private readonly string[] _names = Pattern?.TrimStart('/').Split('/') ?? [];
 
+    /// <summary>Whether a name matches the last one of the pattern.</summary>
+    public bool EndsLike(string name) => IsLike(_names[^1], name);
+
     private bool Matches(string path, int depth)
     {
         if (IsName)

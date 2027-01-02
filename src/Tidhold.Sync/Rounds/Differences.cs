@@ -14,6 +14,7 @@ internal sealed class Differences(SyncFolder folder, LocalNames names, HashSet<s
 {
     private readonly KeptOutLookup _keptOut = new(folder);
     private readonly bool _choicesFollowRenames = RenamedChoices.AreNeededBy(folder);
+    private readonly ChoiceNames _choices = new(folder);
     private readonly HashSet<int> _heldLeftOut = [];
     private (string Folder, bool IsRefused) _lastFolder = (string.Empty, false);
 
@@ -35,6 +36,9 @@ internal sealed class Differences(SyncFolder folder, LocalNames names, HashSet<s
 
     /// <summary>The highest folders the user left out, when they hold something.</summary>
     public HashSet<string> LeftOut { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Whether a folder that is left out holds an entry with the last name of a choice. It is not kept either.</summary>
+    public bool LeavesOutAChoice { get; private set; }
 
     /// <summary>The conflicts among the entries that are the same on both sides.</summary>
     public List<string> Conflicts { get; } = [];
@@ -83,6 +87,7 @@ internal sealed class Differences(SyncFolder folder, LocalNames names, HashSet<s
         if (IsBelowLeftOut(path, local, remote))
         {
             NoteLeftOut(path);
+            LeavesOutAChoice |= _choicesFollowRenames && _choices.HasOneOf(path);
             NoteFile(path, local?.Kind, local?.Stamp);
             NoteFile(path, remote?.Kind, remote?.Tag);
             return false;
@@ -114,14 +119,14 @@ internal sealed class Differences(SyncFolder folder, LocalNames names, HashSet<s
 
     /// <summary>
     /// Whether a file one side no longer has under its name may stand in a folder that is left out. The files there are not
-    /// held, only a number made of the version and the name of each. Two files may have the same: the answer is then true too
+    /// held, only a number made of the version and the name of each, whatever its case. Two files may have the same: the answer is then true too
     /// often, never false.
     /// </summary>
     public bool MayHaveMovedIntoLeftOut() =>
         _heldLeftOut.Count > 0
         && Known.Any(entry => entry.Value.Kind == EntryKind.File && (_heldLeftOut.Contains(NumberOf(entry.Key, entry.Value.Stamp)) || _heldLeftOut.Contains(NumberOf(entry.Key, entry.Value.Tag))));
 
-    private static int NumberOf(string path, string version) => HashCode.Combine(string.GetHashCode(path.AsSpan(path.LastIndexOf('/') + 1), StringComparison.Ordinal), version);
+    private static int NumberOf(string path, string version) => HashCode.Combine(string.GetHashCode(path.AsSpan(path.LastIndexOf('/') + 1), StringComparison.OrdinalIgnoreCase), version);
 
     private void NoteFile(string path, EntryKind? kind, string? version)
     {

@@ -29,7 +29,18 @@ public sealed class SidesReaderTests
     [InlineData(4, true)]
     [InlineData(5, false)]
     [InlineData(6, false)]
-    public void ReadDifferences_OnRandomStates_DecidesTheSameAsTheWholeComparison(int seed, bool isWindows)
+    public void ReadDifferences_OnRandomStates_DecidesTheSameAsTheWholeComparison(int seed, bool isWindows) =>
+        CompareBoth(seed, isWindows, State.Make, Runs * 2 / 3);
+
+    // The choices of the user are always there, and most name nothing that exists: a folder that is gone is then seldom one that
+    // has a new name.
+    [Theory]
+    [InlineData(7, true)]
+    [InlineData(8, false)]
+    public void ReadDifferences_OnRandomStatesWithChoices_DecidesTheSameAsTheWholeComparison(int seed, bool isWindows) =>
+        CompareBoth(seed, isWindows, State.MakeWithChoices, Runs / 4);
+
+    private static void CompareBoth(int seed, bool isWindows, Func<Random, State> make, int fewest)
     {
         var read = 0;
         Parallel.For(0, Workers, worker =>
@@ -37,7 +48,7 @@ public sealed class SidesReaderTests
             using var place = new Place(isWindows);
             for (var run = worker; run < Runs; run += Workers)
             {
-                var state = State.Make(new Random((seed * 1000000) + run));
+                var state = make(new Random((seed * 1000000) + run));
                 var whole = place.Decide(state, isWhole: true);
                 if (place.Decide(state, isWhole: false) is { } light)
                 {
@@ -47,7 +58,7 @@ public sealed class SidesReaderTests
             }
         });
 
-        read.Should().BeGreaterThan(Runs * 2 / 3, "a comparison that always gives up would prove nothing");
+        read.Should().BeGreaterThan(fewest, "a comparison that always gives up would prove nothing");
     }
 
     /// <summary>A folder was renamed while eight files with the same name and version are the same on both sides, and a name in another case brings them back.</summary>
@@ -94,14 +105,105 @@ public sealed class SidesReaderTests
         ShouldDecideTheSame(state);
     }
 
+    // Seen on a real folder: thousands of files had been moved to another disk, and a filter named a path in one of the folders
+    // that left. Everything was held each time, for a folder that had no new name at all.
+    [Theory]
+    [InlineData("gone/deep/secret", "")]
+    [InlineData("", "gone/deep/secret")]
+    [InlineData("stays/secret", "stays/other")]
+    public void ReadDifferences_WhenAFolderIsGoneForGood_HoldsOnlyWhatIsGone(string excluded, string filter)
+    {
+        var state = State.Of(MakeAgreed(["gone", "gone/deep", "stays"], ["gone/deep/a.txt", "stays/b.txt"]), excluded.Length == 0 ? [] : [excluded]) with
+        {
+            Filters = filter.Length == 0 ? [] : [new ExclusionFilter(IsFolder: true, filter)],
+        };
+        foreach (var path in state.Local.Keys.Where(path => path.StartsWith("gone", StringComparison.Ordinal)).ToList())
+        {
+            state.Local.Remove(path);
+        }
+
+        using var place = new Place(isWindows: true);
+
+        place.Decide(state, isWhole: false).Should().NotBeNull("nothing has a new name").And.Be(place.Decide(state, isWhole: true));
+    }
+
+    [Fact]
+    public void ReadDifferences_WhenAFolderWithoutAnyChoiceIsRenamed_DoesNotHoldEverything()
+    {
+        var state = State.Of(MakeAgreed(["old", "stays"], ["old/a.txt", "stays/b.txt"]), ["stays/secret"]);
+        state.Local.Remove("old");
+        state.Local.Remove("old/a.txt");
+        state.Local["new"] = new LocalEntry(EntryKind.Folder);
+        state.Local["new/a.txt"] = new LocalEntry(EntryKind.File, "1");
+        using var place = new Place(isWindows: true);
+
+        place.Decide(state, isWhole: false).Should().NotBeNull("the choice is elsewhere").And.Be(place.Decide(state, isWhole: true));
+    }
+
+    // The new place of the choice is itself in a folder that is left out, whose entries are not held.
+    [Fact]
+    public void ReadDifferences_WhenTheChoiceReappearsInAFolderLeftOut_DecidesTheSame()
+    {
+        var state = State.Of(MakeAgreed(["proj"], []), ["proj/secret"]) with { Filters = [new ExclusionFilter(IsFolder: true, "L")] };
+        state.Remote.Remove("proj");
+        state.Remote["L"] = new RemoteEntry(EntryKind.Folder);
+        state.Remote["L/proj"] = new RemoteEntry(EntryKind.Folder);
+        state.Remote["L/proj/secret"] = new RemoteEntry(EntryKind.Folder);
+
+        ShouldDecideTheSame(state);
+    }
+
+    // The files that stayed in "a" are not held, so that "a" itself seems to have moved to the top.
+    [Fact]
+    public void ReadDifferences_WhenAFolderMovesToTheTopUnderAPattern_StillFollowsTheChoiceOfTheUser()
+    {
+        var state = State.Of(MakeAgreed(["a", "a/sub"], ["a/f2.txt", "a/f3.txt", "a/sub/f1.txt"]), []) with { Filters = [new ExclusionFilter(IsFolder: true, "*/sub/secret")] };
+        state.Local.Remove("a/sub/f1.txt");
+        state.Local["sub"] = new LocalEntry(EntryKind.Folder);
+        state.Local["sub/f1.txt"] = new LocalEntry(EntryKind.File, "1");
+        state.Local["sub/secret"] = new LocalEntry(EntryKind.Folder);
+        state.Local["sub/secret/key.txt"] = new LocalEntry(EntryKind.File, "9");
+
+        ShouldDecideTheSame(state);
+    }
+
+    // To read only, a file of the computer takes the case the server gives its name.
+    [Fact]
+    public void ReadDifferences_WhenAFileMovedIntoAFolderLeftOutInAnotherCase_DecidesTheSame()
+    {
+        var state = State.Of(MakeAgreed(["proj"], ["proj/A.txt"]), []) with { Filters = [new ExclusionFilter(IsFolder: true, "L"), new ExclusionFilter(IsFolder: true, "proj/secret")], IsReadOnly = true };
+        state.Local.Clear();
+        foreach (var path in new[] { "L", "L/sub" })
+        {
+            state.Local[path] = new LocalEntry(EntryKind.Folder);
+            state.Remote[path] = new RemoteEntry(EntryKind.Folder);
+        }
+
+        state.Local["L/sub/a.txt"] = new LocalEntry(EntryKind.File, "1");
+        state.Remote["L/sub/A.txt"] = new RemoteEntry(EntryKind.File, "t2");
+
+        ShouldDecideTheSame(state);
+    }
+
+    [Fact]
+    public void ReadDifferences_WhenAChoiceIsBelowWhatWasAFile_DecidesTheSame()
+    {
+        var state = State.Of(MakeAgreed(["x"], ["proj"]), ["proj/secret"]) with { Filters = [new ExclusionFilter(IsFolder: true, "other")] };
+        state.Local.Clear();
+        state.Local["other"] = new LocalEntry(EntryKind.Folder);
+
+        ShouldDecideTheSame(state, onDisk: "other/secret");
+    }
+
     private static Dictionary<string, AgreedEntry> MakeAgreed(IEnumerable<string> folders, IEnumerable<string> files) =>
         folders.Select(path => KeyValuePair.Create(path, new AgreedEntry(EntryKind.Folder))).Concat(files.Select(path => KeyValuePair.Create(path, new AgreedEntry(EntryKind.File, "1", "t1"))))
             .ToDictionary(StringComparer.Ordinal);
 
     // Without an answer, the round reads everything, which is always right.
-    private static void ShouldDecideTheSame(State state)
+    private static void ShouldDecideTheSame(State state, string? onDisk = null)
     {
         using var place = new Place(isWindows: true);
+        place.MakeFolder(onDisk);
         var whole = place.Decide(state, isWhole: true);
 
         (place.Decide(state, isWhole: false) ?? whole).Should().Be(whole);
@@ -133,13 +235,26 @@ public sealed class SidesReaderTests
             WasCut: false,
             IsWholeDisk: false);
 
-        public static State Make(Random random)
+        public static State Make(Random random) => Make(random, versions: 4) with
+        {
+            Excluded = Pick(random, 5, "f/g", "h", "f/a", "k/f/g"),
+            Filters = Pick(random, 5, new ExclusionFilter(IsFolder: false, "b"), new ExclusionFilter(IsFolder: true, "g"), new ExclusionFilter(IsFolder: false, "f/a"), new ExclusionFilter(IsFolder: true, "*/g")),
+        };
+
+        /// <summary>A state where two files seldom look alike, and where the user always left something out.</summary>
+        public static State MakeWithChoices(Random random) => Make(random, versions: 400) with
+        {
+            Excluded = Pick(random, 1, "f/g", "h/q", "k/f/q", "k/b", "é/z", "h/g/b"),
+            Filters = Pick(random, 2, new ExclusionFilter(IsFolder: false, "f/b"), new ExclusionFilter(IsFolder: true, "k/f/q*"), new ExclusionFilter(IsFolder: false, "h/w"), new ExclusionFilter(IsFolder: true, "*/g"), new ExclusionFilter(IsFolder: true, "h")),
+        };
+
+        private static State Make(Random random, int versions)
         {
             var agreed = new Dictionary<string, AgreedEntry>(StringComparer.Ordinal);
             foreach (var path in Paths.Where(_ => random.Next(10) < 7))
             {
                 var isFolder = Paths.Any(other => other.StartsWith(path + "/", StringComparison.Ordinal)) && random.Next(12) > 0;
-                var version = random.Next(4).ToString(CultureInfo.InvariantCulture);
+                var version = random.Next(versions).ToString(CultureInfo.InvariantCulture);
                 agreed[path] = isFolder ? new AgreedEntry(EntryKind.Folder) : new AgreedEntry(EntryKind.File, version, "t" + version);
             }
 
@@ -149,8 +264,8 @@ public sealed class SidesReaderTests
             var remote = agreed.ToDictionary(entry => entry.Key, entry => new RemoteEntry(entry.Value.Kind, entry.Value.Tag), StringComparer.Ordinal);
             for (var change = 0; change < changes; change++)
             {
-                Change(random, local, () => MakeEntry(random, (kind, version) => new LocalEntry(kind, version)));
-                Change(random, remote, () => MakeEntry(random, (kind, version) => new RemoteEntry(kind, version.Length == 0 ? version : "t" + version)));
+                Change(random, local, () => MakeEntry(random, versions, (kind, version) => new LocalEntry(kind, version)));
+                Change(random, remote, () => MakeEntry(random, versions, (kind, version) => new RemoteEntry(kind, version.Length == 0 ? version : "t" + version)));
             }
 
             // Now and then, both sides lost the same folder.
@@ -165,13 +280,13 @@ public sealed class SidesReaderTests
                 local,
                 remote,
                 agreed,
-                Pick(random, 5, "f/g", "h", "f/a", "k/f/g"),
-                Pick(random, 5, new ExclusionFilter(IsFolder: false, "b"), new ExclusionFilter(IsFolder: true, "g"), new ExclusionFilter(IsFolder: false, "f/a"), new ExclusionFilter(IsFolder: true, "*/g")),
-                Pick(random, 20, "a", "c", "F"),
-                Pick(random, 12, "h", "f/g"),
-                random.Next(6) == 0,
-                random.Next(6) == 0,
-                random.Next(12) == 0);
+                Excluded: [],
+                Filters: [],
+                Files: Pick(random, 20, "a", "c", "F"),
+                Disks: Pick(random, 12, "h", "f/g"),
+                IsReadOnly: random.Next(6) == 0,
+                WasCut: random.Next(6) == 0,
+                IsWholeDisk: random.Next(12) == 0);
         }
 
         public override string ToString() => string.Join(
@@ -182,11 +297,11 @@ public sealed class SidesReaderTests
 
         private static IReadOnlyList<T> Pick<T>(Random random, int oneIn, params T[] choices) => random.Next(oneIn) == 0 ? [.. choices.Where(_ => random.Next(choices.Length) < 2)] : [];
 
-        private static T MakeEntry<T>(Random random, Func<EntryKind, string, T> make) => random.Next(8) switch
+        private static T MakeEntry<T>(Random random, int versions, Func<EntryKind, string, T> make) => random.Next(8) switch
         {
             0 => make(EntryKind.Unavailable, string.Empty),
             1 or 2 => make(EntryKind.Folder, string.Empty),
-            _ => make(EntryKind.File, random.Next(4).ToString(CultureInfo.InvariantCulture)),
+            _ => make(EntryKind.File, random.Next(versions).ToString(CultureInfo.InvariantCulture)),
         };
 
         // One entry, or a folder with all it holds: renamed, deleted or copied.
@@ -224,6 +339,15 @@ public sealed class SidesReaderTests
     {
         private readonly DirectoryInfo _place = Directory.CreateTempSubdirectory("tidhold-sync-tests-");
         private SyncDatabase? _database;
+
+        /// <summary>Makes a folder the comparison can only see by asking the disk.</summary>
+        public void MakeFolder(string? path)
+        {
+            if (path is not null)
+            {
+                _place.CreateSubdirectory(path);
+            }
+        }
 
         /// <summary>All that a round takes from a comparison, as one text.</summary>
         public string? Decide(State state, bool isWhole)
